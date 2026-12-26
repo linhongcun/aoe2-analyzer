@@ -5,7 +5,7 @@
 import { civByEn } from '../data';
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { BALLISTICS_TECH_ID, ballisticsScope } from './ballistics';
-import { isDuelExcludedUnit } from './duelBudget';
+import { isDuelExcludedUnit } from './gameIds';
 import { applicableTrainingTechs, selectTrainingIds, type TrainingAgeMarker, type TrainingCostTech } from './duelTrainingCost';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import type { SideSpec, TechSpec } from './duelState';

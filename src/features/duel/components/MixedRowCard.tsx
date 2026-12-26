@@ -18,6 +18,7 @@ import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
 import { selectedTechsOf } from '../logic/duelSide';
 import { formatMixedIdentitySubtitle, type MixedRowView, type MixedSideView } from '../logic/mixedDuel';
 import type { MixedAuraFrontlineHint, MixedRowRoleTag } from '../logic/mixedFormationView';
+import type { MixedRowTechCountView } from '../logic/mixedTechCounts';
 import { DuelFormToggle } from './DuelFormToggle';
 import { NumericStepper } from './DuelSharedParts';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
@@ -27,14 +28,14 @@ import '../duel-env-stagger.css';
 export function MixedRowCard({
   side, index, rowCount, row, state, sideView, input, core, ctx, age, receiptCtx, units, formatUnitLabel,
   percentage, qtySourceText, qtyIssueText, hasSideErrors, hasUnitError, hasQtyError, unitErrorNode, qtyErrorNode,
-  rowRoleTag, auraHint, onMove, onMoveTo, onDelete, onChangeRow,
+  rowRoleTag, rowTechCountView, auraHint, onMove, onMoveTo, onDelete, onChangeRow,
 }: {
   side: 'a' | 'b'; index: number; rowCount: number; row: MixedSideInput['rows'][number];
   state: MixedRowView | undefined; sideView?: MixedSideView; input: MixedSideInput; core: Core; ctx?: SimContext;
   age: number; receiptCtx?: MixedTechReceiptContext; units: { u: Unit }[]; formatUnitLabel: (unit: Unit) => string;
   percentage: string; qtySourceText?: string; qtyIssueText?: string | null;
   hasSideErrors: boolean; hasUnitError: boolean; hasQtyError: boolean; unitErrorNode: ReactNode; qtyErrorNode: ReactNode;
-  rowRoleTag?: MixedRowRoleTag | null; auraHint?: MixedAuraFrontlineHint | null;
+  rowRoleTag?: MixedRowRoleTag | null; rowTechCountView?: MixedRowTechCountView | null; auraHint?: MixedAuraFrontlineHint | null;
   onMove: (delta: number) => void; onMoveTo?: (target: number, unitName: string) => void; onDelete: () => void;
   onChangeRow: (value: Partial<MixedSideInput['rows'][number]>) => void;
 }) {
@@ -177,6 +178,11 @@ export function MixedRowCard({
               </div>
             ))}
             <p className="note">以上类别直接用于逐击伤害；负类别攻击按原公式抵扣，零类别护甲不代表忽略该类攻击。</p>
+            {rowTechCountView && (
+              <p className="note mix-row-tech-summary" data-t={`${prefix}-row-tech-summary-${index}`}>
+                <span className="num nw">{rowTechCountView.sideSummaryText}</span> · {rowTechCountView.rowBreakdownText}
+              </p>
+            )}
             <p className="note">{battleTechLabel}{[...r.sel].filter((id) => battleIds.has(id)).map((id) => core.techById[id]?.zh).join('、') || '无'}</p>
             {ctx && sideView && <MixedRowTechReceiptGroup ctx={ctx} side={side} rowIndex={index} unit={r.u} input={input} sideView={sideView} receiptCtx={receiptCtx} />}
             <p className="note">本行团队数值效果：<NumWrappedText text={formatMixedRowTeamEffects(r.civ, r.u)} /></p>

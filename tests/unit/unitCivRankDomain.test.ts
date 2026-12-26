@@ -77,7 +77,7 @@ describe('Unit civilization ranking full-catalog invariants (#1387)', () => {
         for (const r of res.rows) {
           expect(Number.isFinite(r.hp) && r.hp > 0).toBe(true);
           expect(Number.isFinite(r.totalCost) && r.totalCost >= 0).toBe(true);
-          expect(buildCivRankSimHref(u.id, r, age)).toContain(`/unit/${u.id}`);
+          expect(buildCivRankSimHref(u.id, r, age)).toContain(`/simulator?u=${u.id}&`);
         }
         const summary = computeUnitCivRankSummary(res.rows, res.applicableCols);
         expect(summary.bestValues).toBeDefined();

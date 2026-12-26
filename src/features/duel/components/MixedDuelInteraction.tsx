@@ -12,6 +12,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import type { DuelRadarController } from '../hooks/useDuelRadar';
+import { useDuelPanelState } from '../hooks/useDuelPanelState';
 import { useMixedDuelExit, type MixedExitMode } from '../hooks/useMixedDuelExit';
 import { useMixedSteadyModal } from '../hooks/useMixedSteadyModal';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
@@ -25,15 +26,15 @@ import { mixedSideCanKite } from '../logic/duelKiteView';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
+import type { MixedSideTechCountView } from '../logic/mixedTechCounts';
 import { buildMixedPresetInput, type MixedHighlightPreset, type MixedPresetUndoSnapshot } from '../logic/mixedPresets';
 import { matchesMixedSteadyOrigin, type MixedSteadyOriginSession } from '../logic/mixedQuickLoadBridge';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MIXED_ENGINE_MODEL_LABEL, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
 import { BattleEnvBar } from './BattleEnvBar';
-import { MixedDuelSummaryCard } from './DuelComparison';
 import { DuelModeBar, type TopMode } from './DuelModeBar';
 import { DuelPageHead } from './DuelPageHead';
-import { SwapSidesButton, useDeterministicSeedFocus } from './DuelSharedParts';
+import { useDeterministicSeedFocus } from './DuelSharedParts';
 import { DuelStickyResult, type DuelStickyTone } from './DuelStickyResult';
 import { FriendlyFireToggle } from './FriendlyFireToggle';
 import { MixedBanners, type MixedNotice } from './MixedBanners';
@@ -42,9 +43,9 @@ import { MixedPresetsBar } from './MixedPresetsBar';
 import { MixedRules } from './MixedResult';
 import { MixedResultSection } from './MixedResultSection';
 import { MixedSideEditor } from './MixedSideEditor';
+import { MixedSidesSection } from './MixedSidesSection';
 import { MixedSteadyLoadModal } from './MixedSteadyLoadModal';
 import { MixedSteadyOriginBanner } from './MixedSteadyOriginBanner';
-import { MixedSubmitBar } from './MixedSubmitBar';
 import type { MixedReceiptPhase } from './MixedTechReceipt';
 import { canonicalMixedSidesSig } from '../logic/mixedSteadyLoad';
 
@@ -59,6 +60,7 @@ interface MixedDuelInteractionProps {
   raw: string; input: MixedDuelInput; seed: number; bPending: boolean; modeMemory: DuelModeMemory; setParams: SetURLSearchParams;
   core: CoreData | null; ctx: SimContext | null; view: MixedViewState;
   techAnalysis: { a: MixedTechIssueAnalysis; b: MixedTechIssueAnalysis } | null;
+  techCounts?: { a: MixedSideTechCountView; b: MixedSideTechCountView } | null;
   training: { a: MixedTrainingTransfer; b: MixedTrainingTransfer } | null;
   unitEntries: { u: Unit }[]; formatUnitLabel: (unit: Unit) => string;
   investments: { a: MixedInvestment; b: MixedInvestment } | null;
@@ -95,7 +97,7 @@ interface MixedDuelInteractionProps {
 
 export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const {
-    raw, input, seed, bPending, modeMemory, setParams, core, ctx, view, techAnalysis, training, unitEntries, formatUnitLabel, investments,
+    raw, input, seed, bPending, modeMemory, setParams, core, ctx, view, techAnalysis, techCounts, training, unitEntries, formatUnitLabel, investments,
     ready, legacy, dataMismatch, loadError, protocolErrors, fields, canCompute, shouldRun, stale, mixedHasModeledSplash, effectiveFf,
     envView, aEntityTotal, bEntityTotal, predictedOverCap, receiptPhase, runState, batch, radar, onRequestRadarScan, autoPlayNonce,
     presetsOpen, setPresetsOpen, presetError, setPresetError, undoSnapshot, setUndoSnapshot,
@@ -113,8 +115,21 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
 
   const latestRawRef = useRef(raw);
   const noticeRafRef = useRef<number | null>(null);
+  const pendingCollapseRef = useRef<string | null>(null);
   const [steadyOrigin, setSteadyOrigin] = useState<MixedSteadyOriginSession | null>(null);
+  const forcedA = Boolean(view?.a?.errors.length || techAnalysis?.a.inapplicable.length || techAnalysis?.a.conditional.length);
+  const forcedB = Boolean(bPending || view?.b?.errors.length || techAnalysis?.b.inapplicable.length || techAnalysis?.b.conditional.length);
+  const panelState = useDuelPanelState({ a: forcedA, b: forcedB });
+  const anyPanelOpen = panelState.open.a || panelState.open.b;
+  const anyTechInvalid = Boolean(techCounts?.a.hasInvalid || techCounts?.b.hasInvalid);
+  const controlsIds = (side: 'a' | 'b') => (panelState.linked ? 'mix-form-a mix-form-b' : `mix-form-${side}`);
   const clearSteadyOrigin = () => { allowedSteadyRawRef.current = null; setSteadyOrigin(null); };
+  useLayoutEffect(() => {
+    if (hasVisibleResult && pendingCollapseRef.current === raw) {
+      pendingCollapseRef.current = null;
+      panelState.collapseAll();
+    }
+  }, [hasVisibleResult, raw, panelState]);
   const canQuickLoad = Boolean(ready && !loadError && protocolErrors.length === 0 && !legacy && !dataMismatch);
   const canQuickPickB = Boolean(canQuickLoad && bPending && !view?.error && fields.length === 0 && Boolean(view?.a?.army));
   useLayoutEffect(() => { latestRawRef.current = raw; }, [raw]);
@@ -193,11 +208,15 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     clearPreloadedSnap();
     radar.invalidate('clear');
     clearSteadyOrigin();
+    resetSteadyModal();
     setPresetError(null);
     setPresetsOpen(false);
     setUndoSnapshot(snap);
+    const nextParams = encodeMixedDuel(built.input);
+    pendingCollapseRef.current = nextParams.toString();
+    panelState.collapseAll();
     setPresetFocusSignal((s) => ({ kind: 'receipt', nonce: (s?.nonce ?? 0) + 1 }));
-    commitInstantParams(encodeMixedDuel(built.input));
+    commitInstantParams(nextParams);
   };
   const handleUndoPreset = () => {
     if (!canQuickLoad || !undoSnapshot) return;
@@ -252,6 +271,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     lastEditRef.current = { side: detected ?? lastEditRef.current?.side ?? 'a', ...(active?.id ? { id: active.id } : {}) };
   };
   const update = (next: MixedDuelInput, opts?: { preserveSeed?: boolean; editSide?: 'a' | 'b' }) => {
+    if (opts?.editSide) panelState.pinOpen(opts.editSide);
     clearSteadyOrigin();
     cancelPendingNotice();
     rememberEdit(opts?.editSide);
@@ -288,6 +308,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const updateFriendlyFire = (nextOn: boolean) => applyInstantToggle(nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false });
   const focusField = (id: string) => {
+    const side = id.startsWith('mix-b-') ? 'b' : id.startsWith('mix-a-') ? 'a' : 'both';
+    if (side === 'a' || side === 'b') { panelState.expandAndFocus(side, id); return; }
     const el = document.getElementById(id);
     if (!el) return;
     const details = el.closest('details');
@@ -297,6 +319,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const compute = (scrollToResult = false) => {
     if (!canCompute) return;
+    panelState.collapseAll();
+    pendingCollapseRef.current = raw;
     setHasRun(true);
     setAutoEligible(false);
     setComputeSig(raw);
@@ -366,6 +390,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       focusField={focusField}
       receiptCtx={{ phase: receiptPhase, predictedOverCap, outcome: resolvedBundle?.outcome ?? null }}
       techAnalysis={techAnalysis?.[side]}
+      techCountView={techCounts?.[side]}
       techObjectHint={techObjectHints[side] ?? null}
       modeMemory={modeMemory}
       pending={side === 'b' && bPending}
@@ -398,10 +423,6 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       />
       {replacedPositions.length > 0 && <p className="note" role="status" data-t="duel-unit-replaced">{formatMixedUnitReplacedNote(replacedPositions)}</p>}
       {showBuildingsCleanedBanner && <p className="mix-info" role="status" data-t="duel-buildings-cleaned">链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。</p>}
-      <MixedRules
-        hasBuildings={Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0)}
-        hasKite={Boolean((input.a.kite === true && view?.a && mixedSideCanKite(view.a)) || (input.b.kite === true && view?.b && mixedSideCanKite(view.b)))}
-      />
       <MixedPresetsBar
         open={presetsOpen}
         disabled={!canQuickLoad}
@@ -415,6 +436,12 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         receiptError={presetError}
         onUndo={handleUndoPreset}
         focusSignal={presetFocusSignal}
+        rulesSlot={
+          <MixedRules
+            hasBuildings={Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0)}
+            hasKite={Boolean((input.a.kite === true && view?.a && mixedSideCanKite(view.a)) || (input.b.kite === true && view?.b && mixedSideCanKite(view.b)))}
+          />
+        }
         steadyButtonSlot={
           <button
             ref={steadyTriggerRef}
@@ -429,13 +456,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           </button>
         }
       />
-      {steadyOrigin && (
-        <MixedSteadyOriginBanner
-          bannerRef={steadyOriginBannerRef}
-          origin={steadyOrigin}
-          onToggleScale={handleToggleSteadyScale}
-        />
-      )}
+      {steadyOrigin && <MixedSteadyOriginBanner bannerRef={steadyOriginBannerRef} origin={steadyOrigin} onToggleScale={handleToggleSteadyScale} />}
       <MixedBanners
         bPending={bPending} canQuickPickB={canQuickPickB} bBannerTriggerRef={bBannerTriggerRef}
         onOpenPickB={() => openSteadyModal('single-b', 'b-banner')}
@@ -446,55 +467,30 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         onRetry={retryResources} onFocusField={focusField}
       />
       <DuelStickyResult
-        summary={stickyState?.summary ?? null}
-        targetEl={stickyState?.targetEl ?? null}
-        headingRef={resultHeading}
-        tone={stickyState?.tone}
-        ariaLabel={stickyState?.ariaLabel}
-        action={
-          stickyState && stickyState.tone !== 'result'
-            ? { label: stickyState.tone === 'stale' ? '重新计算' : '计算', icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator', iconPosition: 'before', onClick: () => compute(true) }
-            : undefined
-        }
+        summary={stickyState?.summary ?? null} targetEl={stickyState?.targetEl ?? null} headingRef={resultHeading}
+        tone={stickyState?.tone} ariaLabel={stickyState?.ariaLabel}
+        action={stickyState && stickyState.tone !== 'result' ? { label: stickyState.tone === 'stale' ? '重新计算' : '计算', icon: stickyState.tone === 'stale' ? 'rotate-ccw' : 'calculator', iconPosition: 'before', onClick: () => compute(true) } : undefined}
       />
       {core && view?.a && view.b && training && (
-        <fieldset disabled={!ready || !!protocolErrors.length} className="mix-editor-fieldset">
-          <legend className="sr-only">双方混编配置</legend>
-          <div className={`mix-sides${canQuickPickB ? ' has-b-pending-cta' : ''}`}>
-            {investments && <MixedDuelSummaryCard side="a" input={input.a} view={view.a!} investment={investments.a} />}
-            <SwapSidesButton
-              variant="mix"
-              id="mix-swap"
-              disabled={bPending}
-              onClick={() => {
-                if (bPending) return;
-                clearSteadyOrigin();
-                swapDuelGroupMemory(modeMemory);
-                swapMixedQtyMemory(modeMemory);
-                setTechObjectHints((current) => ({ a: current.b, b: current.a }));
-                update(swapMixedDuelInput(input), { preserveSeed: true });
-              }}
-            />
-            {investments && <MixedDuelSummaryCard side="b" input={input.b} view={view.b!} investment={investments.b} pending={bPending} />}
-            {canQuickPickB && (
-              <div className="mix-b-pending-card-cta">
-                <button
-                  ref={bCardTriggerRef}
-                  type="button"
-                  className="mix-quick-load-btn mix-b-pending-card-btn"
-                  data-testid="mix-b-pending-card-trigger"
-                  aria-label="选推荐对手：从推荐阵容选 B 方对手（保留当前 A 方）"
-                  onClick={() => openSteadyModal('single-b', 'b-card')}
-                >
-                  <Icon name="scale" className="ic" />
-                  <span>选推荐对手</span>
-                </button>
-              </div>
-            )}
-            <div className="mix-form-slot mix-form-a">{renderSide('a')}</div>
-            <div className="mix-form-slot mix-form-b">{renderSide('b')}</div>
-          </div>
-        </fieldset>
+        <MixedSidesSection
+          disabled={!ready || !!protocolErrors.length} input={input} viewA={view.a} viewB={view.b}
+          investments={investments} techCounts={techCounts} bPending={bPending}
+          canQuickPickB={canQuickPickB} bCardTriggerRef={bCardTriggerRef}
+          onOpenPickB={() => openSteadyModal('single-b', 'b-card')}
+          open={panelState.open} linked={panelState.linked} forcedA={forcedA} forcedB={forcedB}
+          controlsIds={controlsIds} onToggle={panelState.toggle}
+          onSwap={() => {
+            if (bPending) return;
+            clearSteadyOrigin(); swapDuelGroupMemory(modeMemory); swapMixedQtyMemory(modeMemory);
+            setTechObjectHints((current) => ({ a: current.b, b: current.a }));
+            update(swapMixedDuelInput(input), { preserveSeed: true });
+          }}
+          showSubmitBar={stale || bPending || !canCompute || anyPanelOpen || !hasVisibleResult}
+          canCompute={canCompute} legacy={legacy} running={shouldRun && !matchedBundle} stale={stale}
+          hasVisibleResult={hasVisibleResult} hasTechInvalid={anyTechInvalid} shareFallback={shareFallback}
+          calcRef={setCalcEl} shareFallbackRef={shareFallbackRef} onCompute={() => compute(true)}
+          onShare={() => share('config')} renderSide={renderSide}
+        />
       )}
       {core && view?.a && view.b && !protocolErrors.length && !legacy && !dataMismatch && (
         <BattleEnvBar
@@ -516,11 +512,6 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           onChange={updateFriendlyFire}
         />
       )}
-      <MixedSubmitBar
-        bPending={bPending} canCompute={canCompute} legacy={legacy} running={shouldRun && !matchedBundle}
-        shareFallback={shareFallback} calcRef={setCalcEl} shareFallbackRef={shareFallbackRef}
-        onCompute={() => compute(false)} onShare={() => share('config')}
-      />
       <MixedResultSection
         bPending={bPending} shouldRun={shouldRun} legacy={legacy} stale={stale} matchedBundle={matchedBundle}
         fallbackError={fallbackError} resolvedBundle={resolvedBundle} runState={runState} batch={batch}
@@ -529,6 +520,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         formatUnitLabel={formatUnitLabel} bindResultEl={bindResultEl} resultHeading={resultHeading}
         lastEditRef={lastEditRef} pendingDetFocusRef={pendingDetFocusRef} focusField={focusField}
         updateFriendlyFire={updateFriendlyFire} updateSeed={updateSeed} onShareResult={() => share('result')}
+        onExpandForEdit={panelState.expandAndFocus}
       />
       <p className="note mix-footer" data-t="mix-footer">
         固定数据 <span className="num nw">DE {DATA_SOURCES.patch?.build ?? '待确认'}</span> ·{' '}

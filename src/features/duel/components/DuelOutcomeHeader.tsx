@@ -34,9 +34,11 @@ export interface DuelOutcomeHeaderProps {
   readonly headingId?: string;
   readonly onBackToConfig?: () => void;
   readonly backLabel?: string;
+  readonly riskAnchorLabel?: string | null;
+  readonly onJumpToMechBox?: () => void;
 }
 
-/** 单位 PK 结果卡头：终局结论、模型、推算时长、胜方剩余与返回配置共用一处主题自适应布局。 */
+/** 单位 PK 结果卡头：终局结论、模型、推算时长、胜方剩余、风险锚标与返回配置共用一处主题自适应布局。 */
 export function DuelOutcomeHeader({
   title,
   model,
@@ -52,6 +54,8 @@ export function DuelOutcomeHeader({
   headingId,
   onBackToConfig,
   backLabel = '返回配置',
+  riskAnchorLabel,
+  onJumpToMechBox,
 }: DuelOutcomeHeaderProps) {
   const headerClass = `duel-outcome-head is-${tone}${showSecondaryOnMobile ? ' has-mobile-secondary' : ''}${keyClashNote ? ' has-key-clash' : ''}`;
   return (
@@ -65,6 +69,12 @@ export function DuelOutcomeHeader({
             <span className={`duel-engine-pill ${model === '2D 逐单位仿真' ? 'is-sim2d' : 'is-fallback'}`} data-t="duel-engine-pill">
               {model}
             </span>
+            {riskAnchorLabel && onJumpToMechBox && (
+              <button type="button" className="duel-risk-anchor" data-t="duel-risk-anchor" onClick={onJumpToMechBox}>
+                <Icon name="triangle-alert" className="ic" />
+                <span>{riskAnchorLabel}</span>
+              </button>
+            )}
           </h2>
           {durationText && (
             <div className="duel-outcome-duration">

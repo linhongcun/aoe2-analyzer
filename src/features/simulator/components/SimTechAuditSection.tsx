@@ -32,15 +32,21 @@ export interface SimTechAuditSectionProps {
   activeOppParam: string | null;
   entryNotice?: string | null;
   headingRef: RefObject<HTMLHeadingElement>;
+  nValue: number;
+  onChangeNValue: (next: number) => void;
   onSelectOpp: (oppParam: string, notice?: string) => void;
   onClearOpp: () => void;
 }
 
 export function SimTechAuditSection({
-  ctx, state, unitList, unitById, techById, fam, buildingById, opponent, activeOppParam, entryNotice, headingRef, onSelectOpp, onClearOpp,
+  ctx, state, unitList, unitById, techById, fam, buildingById, opponent, activeOppParam, entryNotice, headingRef, nValue, onChangeNValue, onSelectOpp, onClearOpp,
 }: SimTechAuditSectionProps) {
-  const [nText, setNText] = useState('20');
-  const [nValue, setNValue] = useState(20);
+  const [nText, setNText] = useState(() => String(nValue));
+  const [prevNValue, setPrevNValue] = useState(nValue);
+  if (prevNValue !== nValue) {
+    setPrevNValue(nValue);
+    setNText(String(nValue));
+  }
   const [nError, setNError] = useState<string | null>(null);
   const [nNotice, setNNotice] = useState<string | null>(null);
   const [pickerNotice, setPickerNotice] = useState<string | null>(null);
@@ -66,7 +72,7 @@ export function SimTechAuditSection({
     }
     const clamped = Math.max(1, Math.min(120, num));
     setNError(null);
-    setNValue(clamped);
+    onChangeNValue(clamped);
     setNText(String(clamped));
     setNNotice(clamped !== num ? `已按范围调整为 ${clamped} 名。` : null);
   };
@@ -79,7 +85,7 @@ export function SimTechAuditSection({
   const handleClearOpp = () => {
     setPickerNotice(null);
     onClearOpp();
-    setTimeout(() => selectTabRef.current?.focus(), 0);
+    requestAnimationFrame(() => selectTabRef.current?.focus());
   };
 
   const myCivZh = civByEn(state.civ)?.zh ?? state.civ;
@@ -263,7 +269,7 @@ export function SimTechAuditSection({
                   type="button"
                   className="sta-btn"
                   aria-pressed={nValue === val && !nError}
-                  onClick={() => { setNValue(val); setNText(String(val)); setNError(null); setNNotice(null); }}
+                  onClick={() => { onChangeNValue(val); setNText(String(val)); setNError(null); setNNotice(null); }}
                 >
                   <span className="num nw">{val}</span>
                 </button>
@@ -289,7 +295,7 @@ export function SimTechAuditSection({
           {nError && (
             <div id="sta-n-error" className="sta-alert is-bad" role="alert">
               <span className="sta-alert-copy"><Icon name="circle-alert" className="ic" />{nError}</span>
-              <button type="button" className="sta-btn" onClick={() => { setNValue(20); setNText('20'); setNError(null); setNNotice(null); }}>
+              <button type="button" className="sta-btn" onClick={() => { onChangeNValue(20); setNText('20'); setNError(null); setNNotice(null); }}>
                 恢复 20 名
               </button>
             </div>

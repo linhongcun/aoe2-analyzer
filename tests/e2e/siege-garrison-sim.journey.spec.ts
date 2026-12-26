@@ -157,11 +157,11 @@ test('/simulator: tech toggle, share roundtrip, unit/civ pruning, Konnik form, e
   await page.getByRole('button', { name: '切换至可训练文明（法兰克）', exact: true }).click();
   await expect(page.locator('#simwork .simtab')).toBeVisible();
 
-  // Ballistics scope: Saxons Huskarl charge-only, Italians HC excluded
-  await openRoute(page, '/unit/2705?tab=sim&civ=Saxons', '#sim');
-  await expect(page.locator('#sim .simt', { has: page.getByRole('link', { name: '弹道学', exact: true }) }).locator('[data-t="sim-scope-note"]')).toContainText('仅蓄力远程攻击适用');
-  await openRoute(page, '/unit/5?tab=sim&civ=Italians', '#sim');
-  await expect(page.locator('#sim .simt', { has: page.getByRole('link', { name: '弹道学', exact: true }) })).toHaveCount(0);
+  // Ballistics scope on standalone simulator: Saxons Huskarl charge-only, Italians HC excluded
+  await openRoute(page, '/simulator?u=2705&civ=Saxons&age=4&techs=', '#simwork .simtab');
+  await expect(page.locator('#simwork .simw-tech-row', { has: page.getByRole('link', { name: '弹道学', exact: true }) })).toContainText('仅蓄力远程攻击适用');
+  await openRoute(page, '/simulator?u=5&civ=Italians&age=4&techs=', '#simwork .simtab');
+  await expect(page.locator('#simwork .simw-tech-row', { has: page.getByRole('link', { name: '弹道学', exact: true }) })).toHaveCount(0);
 
   await openRoute(page, '/simulator', '#simwork .simtab');
   await expectResponsiveClean(page, { scope: '#simwork', widths: [360, 1280], themes: ['light', 'dark'], label: 'simulator' });
@@ -311,27 +311,14 @@ test('/simulator & unit tab=sim: dynamic preset active state, aria-pressed, deep
     }
   }
 
-  // AC4: Unit detail tab=sim uses shared SimPanel with same dynamic state rules
-  await openRoute(page, '/unit/38?civ=Franks&tab=sim', '#sim .simp-presets', { viewport: { width: 390, height: 844 } });
-  const unitGroup = page.locator('#sim .simp-presets');
-  const unitStatus = unitGroup.locator('[data-t="simp-preset-status"]');
-  await expect(unitGroup).toHaveAttribute('aria-describedby', 'simp-preset-status');
-  await expect(unitStatus).toHaveAttribute('role', 'status');
-  await expect(unitGroup.getByRole('button', { name: '清空', exact: true })).not.toHaveAttribute('aria-pressed');
-  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
-  await expect(unitStatus).toContainText('未选科技');
-  await unitGroup.getByRole('button', { name: '帝王满科技', exact: true }).click();
-  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(unitStatus).toContainText('帝王满科技');
-  await page.locator('#sim .simt', { has: page.getByRole('link', { name: '畜牧', exact: true }) }).locator('label input').uncheck();
-  await expect(unitGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'false');
-  await expect(unitStatus).toContainText('自选 6 项');
-  await unitGroup.getByRole('button', { name: '城堡预设', exact: true }).click();
-  await expect(unitGroup.getByRole('button', { name: '城堡预设', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await unitGroup.getByRole('button', { name: '清空', exact: true }).click();
-  await expect(unitStatus).toContainText('未选科技');
-  await assertPresetGeometry(page, '#sim .simp-presets', 'unit-sim@390');
-  await expectAxeClean(page, { include: '#sim .simp-presets', tags: AXE_TAGS, label: 'unit-sim presets axe' });
+  // AC4: Building detail tab=sim uses shared SimPanel with same dynamic state rules
+  await openRoute(page, '/building/82?civ=Franks&tab=sim', '#sim .simp-presets', { viewport: { width: 390, height: 844 } });
+  const bldGroup = page.locator('#sim .simp-presets');
+  await expect(bldGroup).toHaveAttribute('aria-describedby', 'simp-preset-status');
+  await bldGroup.getByRole('button', { name: '帝王满科技', exact: true }).click();
+  await expect(bldGroup.getByRole('button', { name: '帝王满科技', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await assertPresetGeometry(page, '#sim .simp-presets', 'bld-sim@390');
+  await expectAxeClean(page, { include: '#sim .simp-presets', tags: AXE_TAGS, label: 'bld-sim presets axe' });
 });
 
 async function measureControlBorder(page: Page, selector: string, pseudo?: '::before') {
@@ -469,9 +456,9 @@ test('checkbox contrast, shapes, disabled feedback & anti-misclick separation ac
     expect(await page.locator('.ucr-table--desktop .ucr-sel-btn.is-full').first().evaluate((el) => getComputedStyle(el).cursor)).toBe('not-allowed');
   }
 
-  // Embedded SimPanel: 20x20 native checkbox, 44x44 targets, midpoint does not toggle or navigate
-  await openRoute(page, '/unit/569?tab=sim&civ=Franks&age=4', '#sim .simt.sim-embed', { viewport: { width: 390, height: 844 }, theme: 'light' });
-  const row = page.locator('#sim .simt.sim-embed', { has: page.getByRole('link', { name: '锻造', exact: true }) }).first();
+  // Embedded SimPanel on building detail: 20x20 native checkbox, 44x44 targets, midpoint does not toggle or navigate
+  await openRoute(page, '/building/82?tab=sim&civ=Franks', '#sim .simt.sim-embed', { viewport: { width: 390, height: 844 }, theme: 'light' });
+  const row = page.locator('#sim .simt.sim-embed').first();
   await row.scrollIntoViewIfNeeded();
   const geom = await row.evaluate((el) => {
     const lbl = el.querySelector<HTMLElement>('.sim-check')!;
@@ -590,7 +577,8 @@ test('tool form surfaces, step badges & healing 26->25 conditional alert across 
   await expectStepBadges(page, ['1', '2', '3'], 'relic steps');
   await expectEditableFormFields(page, '.relic-settings :is(#relic-civ, #relic-count, #relic-minutes, #relic-target, #relic-atheism)', 'relic fields');
   expect(await page.locator('#relic-atheism').evaluate((el) => getComputedStyle(el).paddingRight)).toBe('36px');
-  await openRoute(page, '/duel', '#duel .duel-pickers .cp-trigger', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/duel', '#duel-compare-edit-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#duel-compare-edit-a').click();
   expect(await page.locator('#duel .duel-pickers .cp-trigger').evaluateAll((els) => els.slice(0, 4).map((el) => getComputedStyle(el).fontSize))).toEqual(['15px', '15px', '15px', '15px']);
 
   await openRoute(page, '/market', '#market-civ-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });

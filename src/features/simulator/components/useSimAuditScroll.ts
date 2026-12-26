@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { NavigationType } from 'react-router-dom';
+import type { SimLandingTabResolution } from '../../../domain/simWorkbenchCodec';
 import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 const OWNER_ID = 'sim-audit-focus';
@@ -7,31 +8,18 @@ const OWNER_ID = 'sim-audit-focus';
 function measureAuditTopSafe(): number {
   const topbar = document.querySelector<HTMLElement>('header.topbar');
   const headerBottom = topbar ? Math.max(0, topbar.getBoundingClientRect().bottom) : 0;
-  let topSafe = headerBottom;
-  const resultBar = document.querySelector<HTMLElement>('#simwork .simw-result-bar');
-  if (resultBar) {
-    const cs = getComputedStyle(resultBar);
-    if (cs.display !== 'none' && (cs.position === 'sticky' || cs.position === 'fixed')) {
-      const r = resultBar.getBoundingClientRect();
-      const pinnedTop = Number.parseFloat(cs.top);
-      const effectiveTop = Number.isFinite(pinnedTop) ? Math.max(headerBottom, pinnedTop) : headerBottom;
-      if (r.height > 0) topSafe = Math.max(topSafe, effectiveTop + r.height);
-    }
-  }
-  return topSafe + 12;
+  return headerBottom + 12;
 }
 
-/** 协调科技体检直达分享与看板跳转滚动，区分首次直达/前进与历史返回（issue 2585）。 */
+/** 协调科技体检直达分享与看板跳转聚焦，首屏已可见时不触发滚屏（issue 2585 / issue 2619）。 */
 export function useSimAuditScroll({
   ready,
-  hasOppParam,
-  focusAudit,
+  landing,
   navigationType,
   headingRef,
 }: {
   ready: boolean;
-  hasOppParam: boolean;
-  focusAudit: boolean;
+  landing: SimLandingTabResolution;
   navigationType: NavigationType;
   headingRef: RefObject<HTMLHeadingElement>;
 }) {
@@ -53,10 +41,11 @@ export function useSimAuditScroll({
   useEffect(() => {
     if (!ready || isTrueHistoryPop) return;
     if (handledEntryIdRef.current === currentEntryId) return;
-    const isInitialDirect = handledEntryIdRef.current === null && hasOppParam;
-    const isForwardJump = navigationType === 'PUSH' && (focusAudit || hasOppParam);
-    const isExplicitFocus = focusAudit && navigationType !== 'POP';
-    if (!isInitialDirect && !isForwardJump && !isExplicitFocus) return;
+    // 仅站内直达/PUSH 接焦；冷直开、刷新与历史 POP 不抢焦不强制滚屏
+    const shouldFocus =
+      landing.targetsAuditFocus &&
+      (landing.source === 'focus-audit' || (navigationType === 'PUSH' && landing.targetsAuditFocus));
+    if (!shouldFocus) return;
 
     const el = headingRef.current;
     if (!el) return;
@@ -95,9 +84,12 @@ export function useSimAuditScroll({
       const head = target.closest<HTMLElement>('.sta-head') ?? target;
       const topSafe = measureAuditTopSafe();
       const rect = head.getBoundingClientRect();
-      const delta = rect.top - topSafe;
-      if (Math.abs(delta) > 1) {
-        window.scrollBy({ top: delta, behavior: 'auto' });
+      const inViewport = rect.top >= topSafe - 1 && rect.bottom <= window.innerHeight;
+      if (!inViewport) {
+        const delta = rect.top - topSafe;
+        if (Math.abs(delta) > 1) {
+          window.scrollBy({ top: delta, behavior: 'auto' });
+        }
       }
       target.focus({ preventScroll: true });
     };
@@ -121,8 +113,7 @@ export function useSimAuditScroll({
     };
   }, [
     ready,
-    hasOppParam,
-    focusAudit,
+    landing,
     navigationType,
     headingRef,
     transitionSeq,

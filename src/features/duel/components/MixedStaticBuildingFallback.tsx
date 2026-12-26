@@ -4,7 +4,6 @@ import { civByEn } from '../../../data';
 import { FIGHT_CAP, FIGHT_TIME } from '../../../domain/contactFight';
 import { TEAM_BONUSES } from '../../../domain/effects';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
-import { MIXED_RULE_LABEL } from '../../../domain/mixedFight';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
@@ -27,8 +26,8 @@ export function MixedRules({ hasBuildings = false, hasKite = false }: { hasBuild
         <summary className="mix-rules-summary">
           <span className="mix-rules-main">
             <Icon name="info" className="ic mix-rules-ic" />
-            <strong className="mix-rules-title">{MIXED_RULE_LABEL}</strong>
-            <span className="mix-rules-brief">每侧最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个</span>实体，超限自动回落快速解析</span>
+            <strong className="mix-rules-title">混编规则</strong>
+            <span className="mix-rules-brief">每方最多 <span className="num nw">{SIM2D_MAX_PER_SIDE} 个</span>实体可用 2D</span>
           </span>
           <span className="mix-rules-toggle ds-disclosure-end">
             <span className="mix-rules-more">查看完整规则</span>

@@ -1,5 +1,5 @@
 /** #2471: 1v1 回看的主动接管、科技摘要持焦与合成激活即时焦点框。 */
-import { expectReplayAligned, replayViewState } from './helpers/duel';
+import { ensureDuelSideExpanded, expectReplayAligned, replayViewState } from './helpers/duel';
 import { expect, openRoute, test, withIsolatedPage, type Page } from './helpers/journey';
 import {
   activeElementSnapshot,
@@ -43,6 +43,7 @@ test('回看待执行窗口内的原生正反向 Tab 不被旧回看夺走', asy
         browser,
         async (page) => {
           await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: view.viewport });
+          await ensureDuelSideExpanded(page, 'a');
           await activateHeldFirstHit(page);
           await page.keyboard.press(key);
           const moved = await activeElementSnapshot(page);
@@ -79,6 +80,7 @@ test('切局与离开当前页时待执行回看失效，不迟到聚焦', async
     browser,
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 900 } });
+      await ensureDuelSideExpanded(page, 'a');
       await activateHeldFirstHit(page);
       const resourceMode = page.getByRole('radio', { name: '等资源', exact: true });
       await resourceMode.click();
@@ -98,6 +100,7 @@ test('切局与离开当前页时待执行回看失效，不迟到聚焦', async
     browser,
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 900 } });
+      await ensureDuelSideExpanded(page, 'a');
       await activateHeldFirstHit(page);
       const preLeaveRafCount = await page.evaluate(() => ((window as { __heldRafQueue?: unknown[] }).__heldRafQueue ?? []).length);
       await page.evaluate(() => {
@@ -126,6 +129,7 @@ test('科技摘要聚焦先于确认、确认先于放行、稳定后原生导�
         browser,
         async (page) => {
           await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: view.viewport });
+          await ensureDuelSideExpanded(page, 'a');
           await activateHeldFirstHit(page);
           const summary = page.locator(TECH_SUMMARY_A);
           const details = page.locator(TECH_DETAILS_A);
@@ -154,6 +158,8 @@ test('科技摘要聚焦先于确认、确认先于放行、稳定后原生导�
       browser,
       async (page) => {
         await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: view.viewport });
+        await ensureDuelSideExpanded(page, 'a');
+        await ensureDuelSideExpanded(page, 'b');
         const firstHit = page.locator(FIRST_HIT);
         await firstHit.scrollIntoViewIfNeeded();
         await firstHit.click();
@@ -191,6 +197,7 @@ test('高屏同屏与普通屏指针回点科技摘要均取消旧回看并展�
     browser,
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 1700 } });
+      await ensureDuelSideExpanded(page, 'a');
       await page.evaluate(() => window.scrollTo({ top: 700, behavior: 'auto' }));
       const firstHit = page.locator(FIRST_HIT);
       const summaryA = page.locator(TECH_SUMMARY_A);
@@ -212,6 +219,7 @@ test('高屏同屏与普通屏指针回点科技摘要均取消旧回看并展�
     browser,
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 900 } });
+      await ensureDuelSideExpanded(page, 'a');
       await activateHeldFirstHit(page);
       const summaryA = page.locator(TECH_SUMMARY_A);
       await summaryA.scrollIntoViewIfNeeded();
@@ -291,17 +299,18 @@ test('鼠标操作后原生合成激活在首个焦点事件即给滑块完整�
     async (page) => {
       await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 1600 } });
       await installRangeFocusProbe(page);
-      await page.evaluate(() => window.scrollTo({ top: 1100, behavior: 'auto' }));
-      await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(1100);
+      const scrollTargetY = await page.evaluate(() => Math.max(0, Math.round(window.scrollY + (document.querySelector('[data-t="duel-outcome-head"]')?.getBoundingClientRect().top ?? 0) - 120)));
+      await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'auto' }), scrollTargetY);
+      await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(scrollTargetY);
       await page.locator(FIRST_HIT).click();
       await page.waitForTimeout(160);
-      expect((await replayViewState(page)).scrollY).toBe(1100);
+      expect((await replayViewState(page)).scrollY).toBe(scrollTargetY);
       await page.locator(MID_HIT).evaluate((el) => {
         (el as HTMLElement).focus();
         (el as HTMLElement).click();
       });
       await expect(page.locator('[data-t="replay-range"]')).toBeFocused();
-      expect((await replayViewState(page)).scrollY).toBe(1100);
+      expect((await replayViewState(page)).scrollY).toBe(scrollTargetY);
       expect((await readRangePresentation(page))).toMatchObject({
         focused: true, outlineStyle: 'solid', outlineWidth: '2px', outlineOffset: '2px', outlineColor: 'rgb(15, 118, 110)',
       });

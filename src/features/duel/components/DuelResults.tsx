@@ -1,5 +1,6 @@
 /** 单兵 1v1 与群战结果区。 */
 import { useMemo, type Ref, type RefObject } from 'react';
+import type { KiteOptions } from '../../../domain/contactKite';
 import type { DuelCapPatch } from '../../../domain/duelCapCompare';
 import type { Mode } from '../../../domain/duelState';
 import type { SimContext } from '../../../domain/simulator';
@@ -20,18 +21,17 @@ import { GroupContact, Sim2dGroupMechanicsRow, Sim2dGroupSummary } from './Conta
 import { CounterSummary } from './CounterSummary';
 import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
+import { DuelAuditHandoffGroup } from './DuelAuditHandoffGroup';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelMechLedger } from './DuelMechLedger';
+import { computeDuelRiskAnchor, DuelMechanicsBox, jumpToDuelMechBox } from './DuelMechanicsBox';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelRadarPanel } from './DuelRadarPanel';
 import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
-import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
-import { FriendlyFireResultBox } from './FriendlyFireResultBox';
-import { DuelMechNotes } from './IgnoreArmorNotes';
+import { DuelMechNotes, hasDuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice } from './KiteSummaryCard';
 import '../duel-extras.css';
 import '../duel-result.css';
@@ -45,12 +45,12 @@ const fallbackEditLabelOf = (mode: Mode, na: number, nb: number, capLimit: numbe
     : mode === 'r' ? '修改资源预算' : mode === 'w' ? '修改加权预算' : mode === 't' ? '修改村民或时间' : '修改当前配置';
 
 export function Group({
-  ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView,
+  ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView, kite,
   friendlyFireOnAllies = true, onRestoreFriendlyFire, showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch,
   radar, onRequestRadarScan, resultElRef, headingRef, onBackToConfig, onApplyCapPatch,
 }: {
   ctx: SimContext; A: Resolved; B: Resolved; na: number; nb: number; mode: Mode; bud: number; budgetMode?: 'r' | 'w' | 't';
-  vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; friendlyFireOnAllies?: boolean;
+  vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; kite?: KiteOptions; friendlyFireOnAllies?: boolean;
   onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean; autoPlayNonce?: number; onRetrySeed?: () => void; onResetSeed?: () => void;
   onRetrySim2d?: () => void; batch?: UseSim2dBatchController; radar?: DuelRadarController<unknown>; onRequestRadarScan?: () => void;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onApplyCapPatch?: (patch: DuelCapPatch) => void;
@@ -88,12 +88,17 @@ export function Group({
     ? [[shareDurationLabel(s.status, 'sim2d'), `${formatGameSeconds(s.duration)} 游戏秒`], ['A 存活', formatShareGroupAlive(s.a.total.alive, s.a.total.dismountedAlive)], ['B 存活', formatShareGroupAlive(s.b.total.alive, s.b.total.dismountedAlive)]]
     : [[shareDurationLabel(fbGroup!.status, shareMode), `${formatGameSeconds(fbGroup!.duration)} 游戏秒`], ['A 存活', fbGroup!.aAlive], ['B 存活', fbGroup!.bAlive]];
 
+  const entriesGroup = unmodeledEntries(A, B, na, nb);
+  const riskAnchorLabel = computeDuelRiskAnchor({ entries: entriesGroup, engineKind: outcome.engineKind, activeSim2dMechs: sim?.activeSim2dMechs, friendlyFireOnAllies, hasModeledSplash });
+  const hasGroupStaticNotes = hasDuelMechNotes(A, B);
+
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
       {s ? (
         <DuelOutcomeHeader
           title={duelOutcomeTitle(s.status, s.winner, (s.winner === 'a' ? A : B).u.zh)} model="2D 逐单位仿真" tone={summary.winner} neutral={s.status !== 'win'}
           headingRef={headingRef} onBackToConfig={onBackToConfig}
+          riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox}
           durationText={<>含接近 <span className="num nw">{formatGameSeconds(s.duration)} 游戏秒</span></>}
           primaryMetric={
             s.status === 'win' && winnerTotals ? (
@@ -105,7 +110,7 @@ export function Group({
           secondaryMetrics={<DuelKeyTimePills firstFireAt={s.keyTimes.firstFireAt} meleeContactAt={s.keyTimes.meleeContactAt} />}
         />
       ) : (
-        <GroupFallbackOutcomeHeader g={fbGroup!} A={A} B={B} na={na} nb={nb} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} />
+        <GroupFallbackOutcomeHeader g={fbGroup!} A={A} B={B} na={na} nb={nb} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox} />
       )}
       <DuelReplaySlot
         outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
@@ -114,29 +119,7 @@ export function Group({
         editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? fallbackEditLabelOf(mode, na, nb, outcome.fallbackNotice.limit ?? 120) : undefined}
         capCompare={outcome.capCompare} onApplyCapPatch={onApplyCapPatch}
       />
-      {radar && onRequestRadarScan && (
-        <DuelRadarPanel
-          mode={mode}
-          engineKind={outcome.engineKind}
-          summary={s}
-          bldgSideCount={0}
-          radar={radar}
-          onRequestScan={onRequestRadarScan}
-        />
-      )}
-      <DuelMechLedger
-        group entries={unmodeledEntries(A, B, na, nb)} engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry} simSummary={s}
-      />
-      <DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       {isDisengaged && (s || fbGroup?.contact.kite) && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={disengagedAt} />}
-      <DuelUnmodeledNotes
-        group entries={unmodeledEntries(A, B, na, nb)}
-        vgSides={vgSidesOf(A, B, s ? (simVgSec?.[0] ?? 0) : fbGroup!.contact.a[0]!.meleeUnitSeconds, s ? (simVgSec?.[1] ?? 0) : fbGroup!.contact.b[0]!.meleeUnitSeconds)}
-        engineKind={outcome.engineKind} activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry}
-        simSummary={s} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
-      />
-      {s && <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />}
       {sim ? (
         <Sim2dGroupSummary
           summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening}
@@ -188,9 +171,55 @@ export function Group({
             )}
           </>
         }
+        between={
+          <>
+            <DuelMechanicsBox
+              group
+              entries={entriesGroup}
+              vgSides={vgSidesOf(A, B, s ? (simVgSec?.[0] ?? 0) : fbGroup!.contact.a[0]!.meleeUnitSeconds, s ? (simVgSec?.[1] ?? 0) : fbGroup!.contact.b[0]!.meleeUnitSeconds)}
+              engineKind={outcome.engineKind}
+              activeSim2dMechs={sim?.activeSim2dMechs}
+              specialTelemetry={s?.specialTelemetry}
+              simSummary={s}
+              fallbackLimit={outcome.fallbackNotice?.limit}
+              fallbackReason={outcome.fallbackNotice?.reason}
+              friendlyFireOnAllies={friendlyFireOnAllies}
+              hasModeledSplash={hasModeledSplash}
+              friendlyFireResult={s ? buildSingleFriendlyFireResultView(s, A, B) : null}
+              onRestoreFriendlyFire={onRestoreFriendlyFire}
+              hasStaticNotes={hasGroupStaticNotes}
+              staticNotes={<DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />}
+            />
+            {radar && onRequestRadarScan && (
+              <DuelRadarPanel
+                mode={mode}
+                engineKind={outcome.engineKind}
+                summary={s}
+                bldgSideCount={0}
+                radar={radar}
+                onRequestScan={onRequestRadarScan}
+              />
+            )}
+          </>
+        }
         context={
           <>
             <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={s ? undefined : outcome.fallbackNotice?.kind} />
+            <DuelAuditHandoffGroup
+              ctx={ctx}
+              configSig={outcome.configSig}
+              aOptions={[{ key: 'a-0', label: A.u.zh, side: { uid: A.u.id, civ: A.civ, age: A.age, techIds: [...A.sel], relics: A.relics } }]}
+              bOptions={[{ key: 'b-0', label: B.u.zh, side: { uid: B.u.id, civ: B.civ, age: B.age, techIds: [...B.sel], relics: B.relics } }]}
+              env={{
+                mode,
+                elevation: envView?.elevation ?? 'flat',
+                effectiveTerrain: envView?.effectiveTerrain ?? 'open',
+                effectiveStaggered: envView?.effectiveStaggered ?? 'none',
+                kiteA: Boolean(kite?.a),
+                kiteB: Boolean(kite?.b),
+                friendlyFireOff: hasModeledSplash && !friendlyFireOnAllies,
+              }}
+            />
             <ShareImage title={`${na} ${A.u.zh} 对 ${nb} ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
           </>
         }

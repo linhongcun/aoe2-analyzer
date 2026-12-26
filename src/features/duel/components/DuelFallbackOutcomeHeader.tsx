@@ -11,6 +11,8 @@ interface CommonProps {
   readonly tone: DuelSummaryWinner;
   readonly headingRef?: RefObject<HTMLHeadingElement>;
   readonly onBackToConfig?: () => void;
+  readonly riskAnchorLabel?: string | null;
+  readonly onJumpToMechBox?: () => void;
 }
 
 function staticTitle(r: Extract<OneVOneResult, { mode: 'static-fallback' }>, aName: string, bName: string): string {
@@ -29,6 +31,8 @@ export function OneFallbackOutcomeHeader({
   tone,
   headingRef,
   onBackToConfig,
+  riskAnchorLabel,
+  onJumpToMechBox,
 }: CommonProps & {
   readonly r: OneVOneResult;
   readonly A: Resolved;
@@ -56,6 +60,8 @@ export function OneFallbackOutcomeHeader({
       neutral={!hasWin || model === '静态对照'}
       headingRef={headingRef}
       onBackToConfig={onBackToConfig}
+      riskAnchorLabel={riskAnchorLabel}
+      onJumpToMechBox={onJumpToMechBox}
       durationText={durationText}
       primaryMetric={
         !contact || model === '静态对照' ? null : hasWin ? (
@@ -80,6 +86,8 @@ export function GroupFallbackOutcomeHeader({
   tone,
   headingRef,
   onBackToConfig,
+  riskAnchorLabel,
+  onJumpToMechBox,
 }: CommonProps & {
   readonly g: Exclude<GroupResult, { status: 'error' }>;
   readonly A: Resolved;
@@ -97,6 +105,8 @@ export function GroupFallbackOutcomeHeader({
       neutral={!hasWin || model === '静态对照'}
       headingRef={headingRef}
       onBackToConfig={onBackToConfig}
+      riskAnchorLabel={riskAnchorLabel}
+      onJumpToMechBox={onJumpToMechBox}
       durationText={
         <>
           估算 <span className="num nw">{formatGameSeconds(g.duration)} 游戏秒</span>

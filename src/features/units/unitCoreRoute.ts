@@ -6,9 +6,14 @@ import { parseUnitPath, unitPath, type SimContext } from '../../domain/simulator
 import type { Tech, Unit } from '../../domain/types';
 import { resolveUnitCoreFullTechIds, unitCoreNaturalAge, type UnitCoreMode } from '../../domain/unitCorePreview';
 import { buildUnitTargetTransition, sanitizeTechSelectionWithPrereqs } from '../../domain/unitCoreTransition';
-import { closeUnitSimLocation, replaceUnitCiv, stripUnitRouteToBase } from '../../domain/unitDetailView';
+import { replaceUnitCiv, stripUnitRouteToBase } from '../../domain/unitDetailView';
 import { asSearchParams } from '../../shared/utils/queryCodec';
-import type { UnitSimLocation } from './unitSimReturnProvenance';
+
+export interface UnitSimLocation {
+  readonly pathname: string;
+  readonly search: string;
+  readonly hash: string;
+}
 
 export interface CivSwitchNotice {
   readonly unitId: number;
@@ -16,12 +21,66 @@ export interface CivSwitchNotice {
   readonly text: string;
 }
 
+export interface ExplicitEmptyCustomEntry {
+  readonly unitId: number;
+  readonly civ: string;
+  readonly age: number;
+  readonly pathname: string;
+  readonly search: string;
+}
+
+export interface PendingCustomEmptyEntry extends ExplicitEmptyCustomEntry {
+  readonly boundLocKey: string | null;
+  readonly originPathname: string;
+  readonly originSearch: string;
+  readonly originLocKey: string;
+}
+
+export function matchesExplicitEmpty(
+  entry: ExplicitEmptyCustomEntry | null | undefined,
+  current: ExplicitEmptyCustomEntry,
+): boolean {
+  return Boolean(
+    entry &&
+    entry.unitId === current.unitId &&
+    entry.civ === current.civ &&
+    entry.age === current.age &&
+    entry.pathname === current.pathname &&
+    entry.search === current.search,
+  );
+}
+
+/** 协调待绑定自选空集：仅跟随本次切换落地并绑定单个 locKey，切文明或离开后立即失效（issue 2619）。 */
+export function reconcilePendingCustomEmpty(
+  pending: PendingCustomEmptyEntry | null,
+  currentCandidate: ExplicitEmptyCustomEntry | null,
+  loc: { pathname: string; search: string; locKey: string },
+): { action: 'none' | 'bind' | 'clear'; next: PendingCustomEmptyEntry | null } {
+  if (!pending) return { action: 'none', next: null };
+  if (currentCandidate && matchesExplicitEmpty(pending, currentCandidate)) {
+    if (pending.boundLocKey === null) {
+      return { action: 'bind', next: { ...pending, boundLocKey: loc.locKey } };
+    }
+    return pending.boundLocKey === loc.locKey
+      ? { action: 'none', next: pending }
+      : { action: 'clear', next: null };
+  }
+  if (
+    pending.boundLocKey !== null ||
+    loc.pathname !== pending.originPathname ||
+    loc.search !== pending.originSearch ||
+    loc.locKey !== pending.originLocKey
+  ) {
+    return { action: 'clear', next: null };
+  }
+  return { action: 'none', next: pending };
+}
+
 export interface FirstPickEligibilityInput {
   readonly hasUnit: boolean;
   readonly hasPeerTable: boolean;
   readonly isSingleCiv: boolean;
   readonly invalidCombatProjection: boolean;
-  readonly workspace: boolean;
   readonly effectiveCiv: string | null;
   readonly cannotTrain: boolean;
   readonly hasUnknownCivInput: boolean;
@@ -44,7 +103,6 @@ export function isBareFirstPickEligible(input: FirstPickEligibilityInput): boole
     !input.hasPeerTable ||
     input.isSingleCiv ||
     input.invalidCombatProjection ||
-    input.workspace ||
     input.effectiveCiv !== null ||
     input.cannotTrain ||
     input.hasUnknownCivInput ||
@@ -121,7 +179,7 @@ export function buildCivSwitchTarget(
     const params = strippedParams(loc.search);
     if (currentMode === 'full-tech') {
       const nextFullIds = resolveUnitCoreFullTechIds(simCtx, u, owner, nextCiv);
-      if (nextFullIds.length === 0 && params.get('tab') !== 'sim') params.set('preset', 'full');
+      if (nextFullIds.length === 0) params.set('preset', 'full');
       const q = params.toString();
       return { pathname: unitPath(u.id, nextCiv, 4, nextFullIds), search: q ? `?${q}` : '', notice: null };
     }
@@ -143,9 +201,6 @@ export function buildCivSwitchTarget(
   return { ...replaceUnitCiv(loc.pathname, loc.search, nextCiv), notice: null };
 }
 
-export const buildCloseSimTarget = (current: UnitSimLocation, source: UnitSimLocation | null): UnitSimLocation =>
-  source && current.pathname === source.pathname ? source : closeUnitSimLocation(current);
-
 export function buildCoreSyncTarget(
   loc: Pick<UnitSimLocation, 'pathname' | 'search'>,
   unitId: number,
@@ -155,29 +210,9 @@ export function buildCoreSyncTarget(
   preset?: 'full',
 ): { pathname: string; search: string } {
   const params = strippedParams(loc.search);
-  if (preset === 'full' && params.get('tab') !== 'sim') params.set('preset', 'full');
+  if (preset === 'full') params.set('preset', 'full');
   const q = params.toString();
   return { pathname: unitPath(unitId, civ, age, [...new Set(techIds)].sort((a, b) => a - b)), search: q ? `?${q}` : '' };
-}
-
-export function buildOpenSimPresetTarget(
-  loc: Pick<UnitSimLocation, 'pathname' | 'search'>,
-  unitId: number,
-  civ: string,
-  age: number,
-  techIds: readonly number[],
-): { same: boolean; pathname: string; search: string } {
-  const sorted = [...new Set(techIds)].sort((a, b) => a - b);
-  const params = strippedParams(loc.search);
-  params.set('tab', 'sim');
-  const search = `?${params.toString()}`;
-  const pathname = unitPath(unitId, civ, age, sorted);
-  const cur = parseUnitPath(loc.pathname);
-  return {
-    same: cur?.id === unitId && cur.civ === civ && cur.age === age && loc.search === search && cur.ids.join(',') === sorted.join(','),
-    pathname,
-    search,
-  };
 }
 
 export const buildCoreBaseTarget = (loc: Pick<UnitSimLocation, 'pathname' | 'search'>, civ: string | null, isSingleCiv: boolean) =>

@@ -198,7 +198,6 @@ export async function checkShellRouteScroll(page: Page): Promise<void> {
 
   for (const [route, sel] of [
     ['/civ/Franks#techtree', '#techtree'],
-    ['/unit/569?tab=sim', '#unit-sim'],
     ['/unit/569?tab=history', '#unit-history'],
     ['/duel#duel-model', '#duel-model'],
   ] as const) {

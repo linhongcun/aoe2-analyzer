@@ -2,7 +2,7 @@
  * Duel core journey: 4-mode switching, A/B swap, cost discounts, upgrade comparison,
  * result breakdown & hit timeline, invalid drafts, stepper geometry, cap compare & mobile layout.
  */
-import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, expectReplayAligned, measureStepperTrio, openDetails, replayViewState } from './helpers/duel';
+import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, ensureDuelSideExpanded, expectReplayAligned, measureStepperTrio, openDetails, replayViewState } from './helpers/duel';
 import {
   expect,
   expectAxeClean,
@@ -48,17 +48,19 @@ test('core modes, A/B swap, unavailable unit & broken deep-link recovery', async
 });
 
 test('equal resource & gather time: civ discounts, half-price, popover, trade ratio & upgrade diff', async ({ page }) => {
-  await openRoute(page, `/duel?m=r&bud=3000&${AB}`, '[data-t="pk-cost-a"]', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, `/duel?m=r&bud=3000&${AB}`, '[data-t="duel-compare-a"]', { viewport: { width: 1280, height: 900 } });
+  await ensureDuelSideExpanded(page, 'a');
   const costA = page.locator('[data-t="pk-cost-a"]');
   const costB = page.locator('[data-t="pk-cost-b"]');
   await expect(costA.locator('[data-t="pk-count"] b')).toHaveText('66');
   await expect(costA.locator('[data-t="pk-applied"]')).toContainText('已计入：拜占庭');
   await expect(costB.locator('[data-t="pk-count"] b')).toHaveText('22');
 
-  await openRoute(page, '/duel?m=r&bud=3000&a=24.Koreans.3.c.&b=569.Franks.4.f.', '[data-t="pk-cost-a"]');
+  await openRoute(page, '/duel?m=r&bud=3000&a=24.Koreans.3.c.&b=569.Franks.4.f.', '[data-t="duel-compare-a"]');
   await expect(page.locator('[data-t="duel-compare-a"] [data-t="pk-price"]')).toContainText('12.5');
 
-  await openRoute(page, '/duel?m=r&bud=3000&a=441.Magyars.4.f.&b=359.Japanese.4.f.', '[data-t="pk-cost-a"]');
+  await openRoute(page, '/duel?m=r&bud=3000&a=441.Magyars.4.f.&b=359.Japanese.4.f.', '[data-t="duel-compare-a"]');
+  await ensureDuelSideExpanded(page, 'a');
   await costA.locator('[data-t="pk-src-btn"]').click();
   await expect(costA.locator('[data-t="pk-pop"]')).toBeVisible();
   await expect(costA.locator('[data-t="pk-nocost"]')).toContainText('近战攻击升级免费');
@@ -80,6 +82,7 @@ test('equal resource & gather time: civ discounts, half-price, popover, trade ra
   await openRoute(page, '/duel?a=38.Byzantines.3.&b=38.Byzantines.3.&m=1', '[data-t="upgrade-comparison"]');
   const comp = await openDetails(page, '[data-t="upgrade-comparison"]');
   await comp.getByRole('button', { name: '保存为升级前', exact: true }).click();
+  await ensureDuelSideExpanded(page, 'a');
   const techDetails = await openDetails(page, '#duel-a details.duel-tech');
   await techDetails
     .locator('.simt')
@@ -117,6 +120,7 @@ test('result header, damage analysis, hit timeline keyboard jump & monk static f
   await expect(page.locator('[data-t="replay-live-hp-b"]')).toHaveText('45');
 
   // Tech details & upgrade chevron keyboard toggle
+  await ensureDuelSideExpanded(page, 'a');
   const techA = page.locator('#duel-a .duel-tech');
   await techA.locator('> summary').focus();
   await page.keyboard.press('Enter');
@@ -182,26 +186,27 @@ test('1v1 hit timeline explicit review scroll, keyboard focus, playback cut-in &
   await expect(playButton).toContainText('播放');
 
   await page.setViewportSize({ width: 1280, height: 1600 });
-  await page.evaluate(() => window.scrollTo({ top: 1100, behavior: 'auto' }));
-  await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(1100);
+  const scrollTargetY = await page.evaluate(() => Math.max(0, Math.round(window.scrollY + (document.querySelector('[data-t="duel-outcome-head"]')?.getBoundingClientRect().top ?? 0) - 120)));
+  await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'auto' }), scrollTargetY);
+  await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(scrollTargetY);
   const visibleState = await replayViewState(page);
   expect(visibleState.headTop).toBeGreaterThanOrEqual(72);
   expect(visibleState.canvasBottom).toBeLessThanOrEqual(visibleState.viewportHeight - 8);
   await midHit.click();
   await page.waitForTimeout(350);
   state = await replayViewState(page);
-  expect(state.scrollY).toBe(1100);
+  expect(state.scrollY).toBe(scrollTargetY);
   expect(state.activeTestId).toBe('duel-hit-point-ba-b-2');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  expect((await replayViewState(page)).scrollY).toBe(1100);
+  expect((await replayViewState(page)).scrollY).toBe(scrollTargetY);
   await replay.locator('[data-t="replay-marker-end"]').click();
   await page.waitForTimeout(150);
-  expect((await replayViewState(page)).scrollY).toBe(1100);
+  expect((await replayViewState(page)).scrollY).toBe(scrollTargetY);
   await range.focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(150);
-  expect((await replayViewState(page)).scrollY).toBe(1100);
+  expect((await replayViewState(page)).scrollY).toBe(scrollTargetY);
 });
 
 test('dense hit list replay review stays open & short-screen compact layout', async ({ browser }) => {
@@ -332,7 +337,8 @@ test('N vs M manual validation, kiting retreat cap & min-range blind zone', asyn
   await expect(replay.locator('.br-stage-wrap')).toHaveAttribute('data-blind-zone', 'b');
 
   // Ranged kiting toggle, 40-tile cap & disengagement
-  await openRoute(page, '/duel?a=474.Magyars.4.f.&b=359.Franks.4.f.&m=r&bud=1000', '[data-t="duel-kite-block-a"]');
+  await openRoute(page, '/duel?a=474.Magyars.4.f.&b=359.Franks.4.f.&m=r&bud=1000', '[data-t="duel-compare-a"]');
+  await ensureDuelSideExpanded(page, 'a');
   await page.locator('[data-t="duel-kite-toggle-a"] [role="radio"]').nth(1).click();
   await expect(page).toHaveURL(/ka=1/);
   await expect(page.locator('[data-t="duel-kite-card"]')).toContainText('A · 边走边射（未触底）');
@@ -383,7 +389,8 @@ test('stepper geometry, mobile layout hygiene & Axe WCAG AA', async ({ page }) =
     { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }, { uid: '531', qty: '10' }] },
     { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
   );
-  await openRoute(page, mixUrl, '#mix-a-qty-0', { viewport: { width: 375, height: 844 } });
+  await openRoute(page, mixUrl, '#mix-compare-edit-a', { viewport: { width: 375, height: 844 } });
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   const mixTrio = await measureStepperTrio(page, 'mix-a-qty-0');
   expect(mixTrio.stepper.scrollWidth).toBeLessThanOrEqual(mixTrio.stepper.clientWidth + 0.5);
 
@@ -496,10 +503,11 @@ test('终局切局、预算不足后恢复、单挑与群战下马口径、无�
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(head).toContainText('A 方 · 法兰克 获胜');
   await expect(head).toContainText('终局存活 8 / 10 名');
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('#mix-a-qty-0').fill('9');
   await expect(head).toHaveCount(0);
   await expect(replay).toHaveCount(0);
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await page.getByRole('button', { name: '重新计算并查看结果', exact: true }).click();
   await expect(head).toContainText('/ 9 名');
   await expect(page.locator('.br-range')).toBeVisible();
 

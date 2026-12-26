@@ -1,12 +1,13 @@
 import { civByEn, civs } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { catalogCivByRouteEn } from '../../../domain/civRoute';
-import { isDuelExcludedUnit } from '../../../domain/duelBudget';
-import { resolveDuelSelection } from '../../../domain/duelSideContract';
-import { fmtSide } from '../../../domain/duelState';
+import { isDuelExcludedUnit } from '../../../domain/gameIds';
+import { resolveDuelSelection, verifyDuelSideLosslessExport } from '../../../domain/duelSideContract';
+import { fmtSide, type SideSpec } from '../../../domain/duelState';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
 import { AGE_ZH } from '../../../domain/ratings';
 import { simTechs, type SimContext } from '../../../domain/simulator';
+import type { ResolvedAuditOpponent } from '../../../domain/simTechAuditTypes';
 import {
   parseSimWorkbenchQuery,
   type SimCatalogInput,
@@ -14,9 +15,13 @@ import {
   type SimTransitionResult,
   type SimWorkbenchState,
 } from '../../../domain/simWorkbench';
-import type { Tech } from '../../../domain/types';
+import type { Tech, Unit } from '../../../domain/types';
 
-export type SimDuelExport = { supported: true; href: string } | { supported: false };
+export type SimDuelExport =
+  | { supported: true; mode: 'self-only'; href: string }
+  | { supported: true; mode: 'pair'; href: string; selfLabel: string; oppLabel: string }
+  | { supported: true; mode: 'opp-degraded'; href: string; reason: string }
+  | { supported: false };
 
 /** Explain one-time URL normalizations/adjustments before canonical replace runs. */
 export function explainUrlAdjustments(rawSearch: string, state: SimReadyState, catalog: SimCatalogInput): string | null {
@@ -138,8 +143,14 @@ export function formatActiveTransitionNotice(prev: SimWorkbenchState, res: SimTr
   return base;
 }
 
-/** Verify Duel can receive the exact unit form, civ, age, techs, and relics losslessly before emitting a link. */
-export function buildSimulatorDuelHref(state: SimReadyState, ctx: SimContext): SimDuelExport {
+/** Verify Duel can receive the exact unit form, civ, age, techs, relics, and optional audit opponent losslessly. */
+export function buildSimulatorDuelHref(
+  state: SimReadyState,
+  ctx: SimContext,
+  unitById?: Record<number, Unit>,
+  techById?: Record<number, Tech>,
+  auditOpponent?: ResolvedAuditOpponent,
+): SimDuelExport {
   const unit = state.resolved.unit;
   const owner = state.resolved.owner;
   if (isDuelExcludedUnit(unit.id) || isDuelExcludedUnit(owner.id)) return { supported: false };
@@ -153,18 +164,64 @@ export function buildSimulatorDuelHref(state: SimReadyState, ctx: SimContext): S
     if (!resolvedIds.has(id)) return { supported: false };
   }
 
-  const side = fmtSide({
+  const selfSpec: SideSpec = {
     uid: unit.id,
     civ: state.civ,
     age: state.age,
     ageSet: true,
     techs: sortedTechs,
-  });
+  };
+  if (unitById && techById && !verifyDuelSideLosslessExport(ctx, unitById, techById, selfSpec).ok) {
+    return { supported: false };
+  }
+
   const params = new URLSearchParams();
-  params.set('a', side);
+  params.set('a', fmtSide(selfSpec));
   params.set('m', '1');
   if (state.relicBonus && state.relics > 0) {
     params.set('ra', String(state.relics));
   }
-  return { supported: true, href: `/duel?${params.toString()}` };
+
+  if (auditOpponent && auditOpponent.status === 'ready') {
+    const oppUnit = auditOpponent.resolved.unit;
+    const oppOwner = auditOpponent.resolved.owner;
+    const oppSpec: SideSpec = {
+      uid: oppUnit.id,
+      civ: auditOpponent.spec.civ,
+      age: auditOpponent.spec.age,
+      ageSet: true,
+      techs: [...auditOpponent.selectedTechIds],
+    };
+    if (isDuelExcludedUnit(oppUnit.id) || isDuelExcludedUnit(oppOwner.id)) {
+      return {
+        supported: true,
+        mode: 'opp-degraded',
+        href: `/duel?${params.toString()}`,
+        reason: `${oppUnit.zh}为免费召唤单位，单位 PK 不支持。`,
+      };
+    }
+    if (unitById && techById) {
+      const lossB = verifyDuelSideLosslessExport(ctx, unitById, techById, oppSpec);
+      if (!lossB.ok) {
+        return {
+          supported: true,
+          mode: 'opp-degraded',
+          href: `/duel?${params.toString()}`,
+          reason: lossB.reason ?? '单位 PK 无法完整带入当前对手。',
+        };
+      }
+    }
+    params.set('b', fmtSide(oppSpec));
+    const selfCivZh = civByEn(state.civ)?.zh ?? state.civ;
+    const oppCivZh = civByEn(auditOpponent.spec.civ)?.zh ?? auditOpponent.spec.civ;
+    return {
+      supported: true,
+      mode: 'pair',
+      href: `/duel?${params.toString()}`,
+      selfLabel: `${selfCivZh}${unit.zh}`,
+      oppLabel: `${oppCivZh}${oppUnit.zh}`,
+    };
+  }
+
+  return { supported: true, mode: 'self-only', href: `/duel?${params.toString()}` };
 }

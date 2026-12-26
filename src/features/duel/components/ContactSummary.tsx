@@ -143,7 +143,7 @@ export function Sim2dGroupMechanicsRow({
             )}
             {line.fighter.ranged && line.rangedSplash && (
               <GroupAoeBox dataT={`contact-splash-${side}`} heading={`远程溅射（${line.rangedSplash.sourceShortLabel}）`} singleTarget={single && (!friendlyFireOnAllies || line.count <= 1)}>
-                半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · <AoeDetail fixed={line.rangedSplash.isFixedTrueDamage} damage={line.rangedSplash.damage} fmtFixed={formatRangedAoeFixed} fmtPct={formatRangedAoePercent} /> · {friendlyFireOnAllies ? '含友军误伤' : '已关闭友军误伤'}
+                半径 <span className="num nw">{formatRangedAoeRadius(line.rangedSplash.radius)} 格</span> · {friendlyFireOnAllies ? '含友伤' : '友伤已关'}
               </GroupAoeBox>
             )}
             {line.fighter.ranged && line.passThrough && (

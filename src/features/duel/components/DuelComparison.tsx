@@ -1,4 +1,4 @@
-/** 单位 PK 双方首屏对照卡头。表单只保留编辑控件，读数在此唯一展示。 */
+/** 单位 PK 双方首屏对照卡头。摘要卡承担常态配置展示与真实可折展「编辑/收起」开关。 */
 import { Fragment, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
@@ -15,24 +15,25 @@ import {
   type SingleInvestment,
 } from '../logic/duelInvestment';
 import type { MixedSideView } from '../logic/mixedDuel';
+import type { MixedSideTechCountView } from '../logic/mixedTechCounts';
 import { BuildingThumb } from './BuildingOptionPicker';
 import { PkCost } from './PkCost';
 
-const focusById = (id: string) => {
-  const el = document.getElementById(id);
-  if (!el) return;
-  const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
-  el.focus({ preventScroll: true });
-};
-
-function Metric({ label, value, invalid }: { label: string; value: ReactNode; invalid?: boolean }) {
+function Metric({ label, value, invalid, wrap }: { label: string; value: ReactNode; invalid?: boolean; wrap?: boolean }) {
   return (
     <div className={`duel-compare-metric metric-${label === '训练投入' || label === '加权投入' || label === '配置投入' ? 'investment' : label === '已选科技' ? 'techs' : 'count'}`}>
       <dt>{label}</dt>
-      <dd className={invalid ? 'duel-compare-value num nw is-invalid' : 'duel-compare-value num nw'}>{value}</dd>
+      <dd className={`duel-compare-value${wrap ? '' : ' num nw'}${invalid ? ' is-invalid' : ''}`}>{value}</dd>
     </div>
   );
+}
+
+export interface CompareToggleProps {
+  readonly open?: boolean;
+  readonly forcedOpen?: boolean;
+  readonly forcedReason?: string;
+  readonly controlsIds?: string;
+  readonly onToggle?: () => void;
 }
 
 export function SingleDuelSummaryCard({
@@ -43,6 +44,11 @@ export function SingleDuelSummaryCard({
   mode,
   unitSec = 0,
   vils = 1,
+  open = false,
+  forcedOpen = false,
+  forcedReason,
+  controlsIds,
+  onToggle,
 }: {
   k: 'a' | 'b';
   side: SideState;
@@ -51,21 +57,28 @@ export function SingleDuelSummaryCard({
   mode: '1' | 'n' | 'r' | 'w' | 't';
   unitSec?: number;
   vils?: number;
-}) {
+} & CompareToggleProps) {
   const unavailable = isUnavail(side);
   const civ = civByEn(side.civ);
   const explicitTechs = Array.isArray(side.spec.techs) ? new Set(side.spec.techs).size : null;
   const techCount = unavailable ? explicitTechs : side.sel.size;
   const displayCount = unavailable ? null : count;
   const trainCount = unitTrainCount(side.owner);
+  const sideLabel = `${k.toUpperCase()} 方`;
+  const effectiveOpen = open || forcedOpen;
+  const actionLabel = effectiveOpen ? '收起' : '编辑';
+  const reasonId = forcedOpen && forcedReason ? `duel-compare-lock-${k}` : undefined;
   return (
-    <article className={`duel-compare-card duel-compare-${k} side-${k}`} data-t={`duel-compare-${k}`}>
+    <article className={`duel-compare-card duel-compare-${k} side-${k}${effectiveOpen ? ' is-open' : ''}`} data-t={`duel-compare-${k}`}>
       <div className="duel-compare-top">
-        <UnitIcon u={side.u} big />
+        <div className="duel-compare-media">
+          <UnitIcon u={side.u} big />
+          <span className={`ds-pill civ-side-badge is-${k} duel-compare-badge-narrow`}>{sideLabel}</span>
+        </div>
         <div className="duel-compare-identity">
           <h2>
-            <span className={`ds-pill civ-side-badge is-${k}`}>{k.toUpperCase()} 方</span>
-            <span>{side.u.zh}</span>
+            <span className={`ds-pill civ-side-badge is-${k} duel-compare-badge-wide`}>{sideLabel}</span>
+            <span className="duel-compare-name">{side.u.zh}</span>
           </h2>
           <p>
             {civ && <CivIcon c={civ} alt="" />}
@@ -80,9 +93,22 @@ export function SingleDuelSummaryCard({
             </small>
           )}
         </div>
-        <button type="button" id={`duel-compare-edit-${k}`} className="duel-compare-edit" aria-label={`编辑 ${k.toUpperCase()} 方`} onClick={() => focusById(`duel-${k}-unit`)}>
-          编辑
-          <Icon name="chevron-down" className="ic" />
+        <button
+          type="button"
+          id={`duel-compare-edit-${k}`}
+          className={`duel-compare-edit${effectiveOpen ? ' is-open' : ''}`}
+          aria-expanded={effectiveOpen}
+          aria-controls={controlsIds ?? `duel-form-${k}`}
+          aria-disabled={forcedOpen ? 'true' : undefined}
+          aria-describedby={reasonId}
+          aria-label={`${actionLabel} ${sideLabel}`}
+          onClick={() => {
+            if (forcedOpen) return;
+            onToggle?.();
+          }}
+        >
+          <span>{actionLabel}</span>
+          <Icon name={effectiveOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
         </button>
       </div>
       <dl className="duel-compare-metrics">
@@ -97,7 +123,8 @@ export function SingleDuelSummaryCard({
       {singleInvestmentDetailText(investment, mode, unitSec, vils) && (
         <p className="duel-compare-breakdown">{singleInvestmentDetailText(investment, mode, unitSec, vils)}</p>
       )}
-      {unavailable && <p className="duel-compare-warning">待修正：当前文明无法训练该单位</p>}
+      {unavailable && <p id={reasonId} className="duel-compare-warning">待修正：当前文明无法训练该单位</p>}
+      {!unavailable && reasonId && forcedReason && <p id={reasonId} className="duel-compare-warning">{forcedReason}</p>}
     </article>
   );
 }
@@ -108,36 +135,56 @@ export function MixedDuelSummaryCard({
   view,
   investment,
   pending = false,
+  open = false,
+  forcedOpen = false,
+  forcedReason,
+  controlsIds,
+  onToggle,
+  techCountView,
 }: {
   side: 'a' | 'b';
   input: MixedSideInput;
   view: MixedSideView;
   investment: MixedInvestment;
   pending?: boolean;
-}) {
+  techCountView?: MixedSideTechCountView | null;
+} & CompareToggleProps) {
   const civ = civByEn(input.civ);
   const firstRow = view.rows[0];
   const firstBuilding = view.buildings?.[0];
   const title = pending ? '待配置对手' : (firstRow?.unit?.zh ?? firstBuilding?.building?.zh ?? '待配置');
-  const techCount = new Set(input.techs.filter(Boolean)).size;
   const summary = buildMixedSummaryViewModel(input, view, investment, pending);
+  const fallbackTechCount = new Set(input.techs.filter(Boolean)).size;
+  const techSummaryText = techCountView
+    ? techCountView.summaryText
+    : fallbackTechCount === 0
+      ? '已选 0 项（无科技）'
+      : `已选 ${fallbackTechCount} 项`;
+  const techInvalid = techCountView ? techCountView.hasInvalid : summary.techInvalid;
+  const sideLabel = `${side.toUpperCase()} 方`;
+  const effectiveOpen = open || forcedOpen;
+  const actionLabel = effectiveOpen ? '收起' : '编辑';
+  const reasonId = forcedOpen && forcedReason ? `mix-compare-lock-${side}` : undefined;
   return (
     <article
-      className={`duel-compare-card mix-compare-card duel-compare-${side} mix-compare-${side} side-${side} is-mixed${pending ? ' is-pending' : ''}`}
+      className={`duel-compare-card mix-compare-card duel-compare-${side} mix-compare-${side} side-${side} is-mixed${pending ? ' is-pending' : ''}${effectiveOpen ? ' is-open' : ''}`}
       data-t={`mix-compare-${side}`}
     >
       <div className="duel-compare-top">
-        {!pending && firstRow?.unit ? (
-          <UnitIcon u={firstRow.unit} big />
-        ) : !pending && firstBuilding ? (
-          <BuildingThumb pic={firstBuilding.building?.pic} size="md" />
-        ) : (
-          <span className="duel-compare-emptyicon" aria-hidden="true"><Icon name="castle" /></span>
-        )}
+        <div className="duel-compare-media">
+          {!pending && firstRow?.unit ? (
+            <UnitIcon u={firstRow.unit} big />
+          ) : !pending && firstBuilding ? (
+            <BuildingThumb pic={firstBuilding.building?.pic} size="md" />
+          ) : (
+            <span className="duel-compare-emptyicon" aria-hidden="true"><Icon name="castle" /></span>
+          )}
+          <span className={`ds-pill civ-side-badge is-${side} duel-compare-badge-narrow`}>{sideLabel}</span>
+        </div>
         <div className="duel-compare-identity">
           <h2>
-            <span className={`ds-pill civ-side-badge is-${side}`}>{side.toUpperCase()} 方</span>
-            <span>{title}</span>
+            <span className={`ds-pill civ-side-badge is-${side} duel-compare-badge-wide`}>{sideLabel}</span>
+            <span className="duel-compare-name">{title}</span>
           </h2>
           {pending ? (
             <p>
@@ -176,24 +223,31 @@ export function MixedDuelSummaryCard({
         <button
           type="button"
           id={`mix-compare-edit-${side}`}
-          className="duel-compare-edit"
-          aria-label={`编辑 ${side.toUpperCase()} 方`}
-          onClick={() => focusById(pending || !input.rows.length ? `mix-${side}-civ` : `mix-${side}-unit-0`)}
+          className={`duel-compare-edit${effectiveOpen ? ' is-open' : ''}`}
+          aria-expanded={effectiveOpen}
+          aria-controls={controlsIds ?? `mix-form-${side}`}
+          aria-disabled={forcedOpen ? 'true' : undefined}
+          aria-describedby={reasonId}
+          aria-label={`${actionLabel} ${sideLabel}`}
+          onClick={() => {
+            if (forcedOpen) return;
+            onToggle?.();
+          }}
         >
-          编辑
-          <Icon name="chevron-down" className="ic" />
+          <span>{actionLabel}</span>
+          <Icon name={effectiveOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
         </button>
       </div>
       {pending ? (
-        <p className="duel-compare-pending" data-testid={`mix-compare-pending-${side}`}>
-          配置完成后可核对双方投入
-        </p>
+        <div className="duel-compare-pending" data-testid={`mix-compare-pending-${side}`}>
+          <p id={reasonId}>请先配置 B 方；配置完成后可核对双方投入</p>
+        </div>
       ) : (
         <>
           <dl className="duel-compare-metrics">
             <Metric label={summary.countLabel} value={summary.countValue} invalid={summary.countInvalid} />
             <Metric label="配置投入" value={summary.investmentValue} invalid={summary.investmentInvalid} />
-            <Metric label="已选科技" value={`${techCount} 项`} invalid={summary.techInvalid} />
+            <Metric label="已选科技" value={techSummaryText} invalid={techInvalid} wrap={techInvalid || techSummaryText.length > 8} />
           </dl>
           {summary.breakdownItems.length > 0 && (
             <p className="duel-compare-breakdown">
@@ -212,7 +266,8 @@ export function MixedDuelSummaryCard({
               ))}
             </p>
           )}
-          {summary.showWarning && <p className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
+          {summary.showWarning && <p id={reasonId} className="duel-compare-warning">待修正：修正本方配置后可核对训练费用。</p>}
+          {!summary.showWarning && reasonId && forcedReason && <p id={reasonId} className="duel-compare-warning">{forcedReason}</p>}
         </>
       )}
     </article>

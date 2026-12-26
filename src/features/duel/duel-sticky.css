@@ -1,7 +1,7 @@
 /* 窄屏（<= 780px）单兵与混编共用浮底结果摘要/重算条；全限 #duel，禁用相邻组合符。 */
 @media (max-width: 780px) {
   #duel .duel-sticky {
-    position: fixed; left: var(--space-3); right: var(--space-3); bottom: var(--space-3); z-index: 19; display: flex; align-items: center;
+    position: fixed; left: var(--space-3); right: var(--space-3); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 19; display: flex; align-items: center;
     justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-accent);
     border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-3);
   }
@@ -27,6 +27,9 @@
     padding: 0 var(--space-3); border: 1px solid var(--color-accent); border-radius: var(--radius-pill); background: var(--color-accent);
     color: var(--color-on-accent); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; cursor: pointer;
   }
+}
+@media (min-width: 721px) and (max-width: 780px) {
+  #duel .duel-sticky { right: 188px; }
 }
 @media (max-width: 720px) {
   #duel .duel-sticky { padding-block: var(--space-1); }

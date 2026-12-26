@@ -205,6 +205,10 @@ test('越界校验、坏链/损坏队列隔离、生产弹层与单侧 PK/总价
   await page.locator('#fm-duel').click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId('mix-b-pending-banner')).toBeVisible();
+  await expect(page.locator('#mix-compare-edit-a')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#mix-compare-edit-a')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('#mix-form-a')).toBeVisible();
+  await expect(page.locator('#mix-a-qty-0')).toHaveValue('37');
   await page.locator('#mix-a-qty-0').fill('12');
   await page.locator('#mix-a-qty-0').press('Enter');
   await expect.poll(() => decodeMixedDuel(hashParams(page)).input.a.rows[0]?.qty).toBe('12');

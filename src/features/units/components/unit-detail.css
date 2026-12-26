@@ -116,11 +116,12 @@
 .usp-warn .ic { flex: 0 0 auto; width: 14px; height: 14px; }
 .ud-aside-ctas { gap: var(--space-2); }
 .ud-aside-ctas :is(.ds-cta-primary, .ds-cta-secondary, .ud-tools, .ud-tools .ud-btn) { width: 100%; }
+.ud-aside-ctas button.ds-cta-secondary:disabled { opacity: 0.6; cursor: not-allowed; }
 .ud-aside-ctas .ud-tools { margin: 0; }
 
-/* 区块、兵种线、形态条、模拟器入口与按钮 */
+/* 区块、兵种线、形态条与按钮 */
 .ud-section { margin: 0; min-width: 0; }
-.ud .ud-section:not(#unit-sim), .ud-history { padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
+.ud .ud-section, .ud-history { padding: var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
 .ud-combat { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--space-6); margin-bottom: var(--space-4); }
 .ud-combat > :only-child { grid-column: 1 / -1; }
 .ud-combat:empty { display: none; }
@@ -148,19 +149,10 @@
 .ud-desc { margin: 0; color: var(--color-text-2); font-size: 16px; line-height: 1.65; white-space: pre-wrap; }
 .ud .detail-section { margin: 0 0 16px; padding: 16px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
 .ud-rel { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--color-text); text-decoration: none; }
-.ud-sim-entry { align-items: flex-start; justify-content: space-between; gap: 12px; padding: var(--space-5); }
-.ud-sim-entry h2 { margin-bottom: 6px; padding-top: 0; border-top: 0; }
-.ud-sim-entry p { margin: 0; max-width: 46rem; color: var(--color-text-2); font-size: 16px; }
-.ud-workspace { max-width: 100%; margin-top: 10px; padding: 14px 16px 16px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
-.ud-workspace .simtab { width: max-content; min-width: 100%; }
-#unit-sim #sim .two > div { min-width: 0; }
-#unit-sim #sim .two > div:last-child { overflow-x: auto; }
 .ud-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text-2); font-size: 13px; text-decoration: none; }
 .ud-btn:hover { background: var(--color-surface-2); color: var(--color-text); }
 .ud-tools { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0 0 22px; }
 .ud-history { margin-bottom: 0; }
-.ud-sim-entry .ud-btn { background: var(--color-accent-soft); color: var(--color-text-2); border-color: transparent; font-weight: 700; }
-:root[data-theme='dark'] .ud-sim-entry .ud-btn { color: var(--color-accent); }
 .ud [id] { scroll-margin-top: calc(var(--detail-nav-top, var(--nav-h)) + var(--detail-chapter-bar-h, 57px) + 12px); }
 .ds-shell > .ud-form-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin: 0; padding: var(--space-3) max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2)); border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; background: var(--color-surface-2); box-shadow: none; }
 .ds-shell > .ud-form-bar.ud-form-one-way { box-shadow: inset 4px 0 0 var(--color-accent); }
@@ -319,15 +311,13 @@
 #unit.ud .ud-hero-stat.is-accent dd { color: var(--color-accent); }
 #unit.ud .dh-hero-top :is(a, button):focus-visible,
 #unit.ud .dh-hero-body :is(a, button, input):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
-#unit.ud :is(.ds-main, .ds-main-rest, .ds-aside, .ds-full, #unit-sim) { gap: var(--space-5); }
+#unit.ud :is(.ds-main, .ds-main-rest, .ds-aside, .ds-full) { gap: var(--space-5); }
 #unit.ud .ds-full { margin-top: var(--space-5); }
 #unit.ud .ds-grid.has-aside { row-gap: var(--space-5); }
-#unit.ud :is(.ud-core, .ds-main-rest > section:not(#unit-sim), .ds-full > section:not(#unit-sim), .ds-aside .ds-card, .ud-sim-entry, .ud-workspace) { margin: 0; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); }
-#unit.ud :is(.ud-core, .ds-main-rest > section:not(#unit-sim), .ds-full > section:not(#unit-sim), .ds-aside .ds-card, .ud-sim-entry) { padding: var(--space-6); }
-#unit.ud .ud-workspace { padding: var(--space-4); }
+#unit.ud :is(.ud-core, .ds-main-rest > section, .ds-full > section, .ds-aside .ds-card) { margin: 0; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-1); }
+#unit.ud :is(.ud-core, .ds-main-rest > section, .ds-full > section, .ds-aside .ds-card) { padding: var(--space-6); }
 #unit.ud :is(.ds-main-rest, .ds-full) > section { margin: 0; }
-#unit.ud #unit-sim { display: flex; flex-direction: column; margin: 0; }
-#unit.ud :is(.ud-sim-entry .ud-btn, .ud-aside-ctas .ds-cta-primary, .ud-aside-ctas .ds-cta-secondary, #unit-core .ud-core-modes, #unit-core .ud-core-modes button, #unit-core .ud-core-open-sim, .ds-aside .ud-btn, .ud-civ-guide-btn) { border-radius: var(--radius-pill); }
+#unit.ud :is(.ud-aside-ctas .ds-cta-primary, .ud-aside-ctas .ds-cta-secondary, #unit-core .ud-core-modes, #unit-core .ud-core-modes button, #unit-core .ud-core-open-sim, .ds-aside .ud-btn, .ud-civ-guide-btn) { border-radius: var(--radius-pill); }
 
 /* 响应式断点 */
 @media (min-width: 901px) and (max-width: 959px) {
@@ -384,19 +374,17 @@
   #unit.ud .dh-hero .ud-tags { gap: 6px; }
   #unit.ud .dh-hero .ud-tags :is(span.ud-tag, .dlcb.big) { min-height: 30px; padding-block: 3px; }
   #unit.ud .dh-hero .ud-tags > a.ud-tag { min-height: 44px; }
-  #unit.ud :is(.ds-main, .ds-main-rest, .ds-aside, .ds-full, #unit-sim) { gap: var(--space-4); }
+  #unit.ud :is(.ds-main, .ds-main-rest, .ds-aside, .ds-full) { gap: var(--space-4); }
   #unit.ud .ds-full { margin-top: var(--space-4); }
-  #unit.ud :is(.ud-core, .ds-main-rest > section:not(#unit-sim), .ds-full > section:not(#unit-sim), .ds-aside .ds-card, .ud-sim-entry) { padding: var(--space-4); border-radius: 18px; }
+  #unit.ud :is(.ud-core, .ds-main-rest > section, .ds-full > section, .ds-aside .ds-card) { padding: var(--space-4); border-radius: 18px; }
   #unit.ud .ud-core-head { flex-direction: column; align-items: stretch; }
   #unit.ud .ud-core-head > * { flex-basis: auto; }
 }
 @media (max-width: 480px) {
-  .ud-core, .ud .ud-section:not(#unit-sim), .ud-sim-entry, .ud-siege-tool, .ud-history { padding: var(--space-4); }
+  .ud-core, .ud .ud-section, .ud-siege-tool, .ud-history { padding: var(--space-4); }
   .ud-stat-grid > .ud-stat, .ud-attack-timing > .ud-stat { padding: 14px 10px; }
   .ud-stat-grid > .ud-stat:nth-child(odd) { padding-left: 0; }
   .ud-stat-val { font-size: 24px; }
-  #unit-sim .ud-workspace { padding: 10px 8px 12px; }
-  #unit-sim #sim.posbox, #unit-sim #sim .simg { padding: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #unit.ud * { scroll-behavior: auto; transition: none; animation: none; }

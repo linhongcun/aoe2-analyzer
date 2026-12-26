@@ -51,7 +51,7 @@ export function RelicConditionCallout({ relicFx }: { relicFx: CivRelicBonus }) {
         <strong>条件计入</strong>：每在修道院驻守 <span className="num nw">1 件</span>圣物，骑士系和烈堤司攻击{' '}
         <span className="num nw">+{relicFx.perRelicAtk}</span>，最多 <span className="num nw">+{relicFx.maxAtk}</span>。本站默认按{' '}
         <span className="num nw">0 件</span>计算，不自动叠加；在
-        <Link className="ulink" to="/unit/569/Lithuanians/4/?civ=Lithuanians&tab=sim">科技模拟器</Link>和
+        <Link className="ulink" to="/simulator?u=569&civ=Lithuanians&age=4&techs=">科技模拟器</Link>和
         <Link className="ulink" to="/duel?a=569.Lithuanians.4.f&b=569.Franks.4.f&m=1">单位 PK</Link>{' '}
         里可选 <span className="num nw">0–{relicFx.maxRelics} 件</span>，城堡时代起生效。
       </p>

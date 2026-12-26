@@ -1,6 +1,6 @@
 /** 单位详情的视图与造价口径：只决定看哪一块、地址怎么留、折后价能不能出示；不重算折扣或战斗。 */
 import type { CostDiscount } from './costDiscount';
-import { parseUnitPath, type SimRoute } from './simRoute';
+import { parseUnitPath } from './simRoute';
 import type { Cost } from './types';
 
 const TYPE_ZH: Record<string, string> = { UniqueUnit: '独特单位', RegionalUnit: '区域单位', Unit: '通用单位', UnitUpgrade: '升级单位' };
@@ -11,14 +11,42 @@ const fmtSearch = (params: URLSearchParams) => {
 };
 
 export const unitTypeLabel = (type: string | null | undefined): string | null => (type ? (TYPE_ZH[type] ?? null) : null);
-export const unitWorkspaceOpen = (_route: Pick<SimRoute, 'age' | 'ids'>, search: string): boolean => paramsOf(search).get('tab') === 'sim';
 
-export function closeUnitSimLocation(current: { pathname: string; search: string; hash: string }): { pathname: string; search: string; hash: string } {
-  const params = paramsOf(current.search);
-  params.delete('tab');
-  params.delete('relics');
-  if (parseUnitPath(current.pathname)?.civ) params.delete('civ');
-  return { pathname: current.pathname, search: fmtSearch(params), hash: current.hash };
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** 外部/历史 `/unit/:id[/:civ[/:age[/:techs]]]?tab=sim` 原始分段无损重定向至 `/simulator?...`（issue 2619）。 */
+export function buildLegacyUnitSimRedirect(pathname: string, search: string): string | null {
+  const params = paramsOf(search);
+  if (params.get('tab') !== 'sim') return null;
+  const clean = pathname.replace(/^\/+/, '');
+  const segs = clean.split('/');
+  if (segs[0] !== 'unit' || !segs[1] || !/^\d+$/.test(segs[1])) return null;
+  const out = new URLSearchParams();
+  out.set('u', segs[1]);
+  const pathCiv = segs[2] !== undefined && segs[2] !== '' ? segs[2] : null;
+  const queryCiv = params.get('civ');
+  const civ = pathCiv ?? (queryCiv !== null && queryCiv !== '' ? queryCiv : null);
+  if (civ !== null) out.set('civ', civ);
+  const pathAge = segs[3] !== undefined && segs[3] !== '' ? segs[3] : null;
+  const queryAge = params.get('age');
+  const age = pathAge ?? (queryAge !== null && queryAge !== '' ? queryAge : null);
+  if (age !== null) out.set('age', age);
+  if (segs.length >= 5) {
+    out.set('techs', safeDecodeSegment(segs[4] ?? ''));
+  } else if (params.has('techs')) {
+    out.set('techs', params.get('techs') ?? '');
+  } else {
+    out.set('techs', '');
+  }
+  const relics = params.get('relics');
+  if (relics !== null && relics !== '') out.set('relics', relics);
+  return `/simulator?${out.toString().replace(/%2C/gi, ',')}`;
 }
 
 export function stripUnitRouteToBase(pathname: string, search: string, civ: string | null, isSingleCiv: boolean): { pathname: string; search: string } {
@@ -35,7 +63,6 @@ export function stripUnitRouteToBase(pathname: string, search: string, civ: stri
 export function withUnitTab(search: string, tab: string): string {
   const params = paramsOf(search);
   params.set('tab', tab);
-  if (tab === 'sim') params.delete('preset');
   return fmtSearch(params);
 }
 

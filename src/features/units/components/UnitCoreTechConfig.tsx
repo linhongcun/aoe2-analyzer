@@ -102,7 +102,7 @@ export function UnitCoreTechConfig({ u, state, treesPending, treesError, onPickC
             {!treesReady ? (
               <p className="ud-config-empty ds-text2-sm">{treesError ? '科技树加载失败，请先重试科技树后再勾选。' : treesPending ? '正在加载文明科技树…' : '等待科技树就绪…'}</p>
             ) : totalSelectable === 0 ? (
-              <p className="ud-config-empty ds-text2-sm" data-t="unit-core-no-techs">该文明暂无影响本单位的已建模数值或造价科技；仅文本机制与完整对照见下方模拟器。</p>
+              <p className="ud-config-empty ds-text2-sm" data-t="unit-core-no-techs">该文明暂无影响本单位的已建模数值或造价科技。仅文本机制与完整对照见科技模拟器。</p>
             ) : (
               selectableGroups.map((group) => (
                 <div className="ud-portrait-tech-group" key={group.building}>

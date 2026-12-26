@@ -10,6 +10,8 @@ import {
   decideUnitCoreModeSelect,
   isBareFirstPickEligible,
   isPendingFirstPickValid,
+  reconcilePendingCustomEmpty,
+  type PendingCustomEmptyEntry,
   type PendingFirstPick,
 } from '../../src/features/units/unitCoreRoute';
 import { SIM_CTX } from './helpers/coreContext';
@@ -26,7 +28,6 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     hasPeerTable: true,
     isSingleCiv: false,
     invalidCombatProjection: false,
-    workspace: false,
     effectiveCiv: null,
     cannotTrain: false,
     hasUnknownCivInput: false,
@@ -42,7 +43,6 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     expect(isBareFirstPickEligible({ ...bareInput, hasPeerTable: false })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, isSingleCiv: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, invalidCombatProjection: true })).toBe(false);
-    expect(isBareFirstPickEligible({ ...bareInput, workspace: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, effectiveCiv: 'Franks' })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, cannotTrain: true })).toBe(false);
     expect(isBareFirstPickEligible({ ...bareInput, hasUnknownCivInput: true })).toBe(false);
@@ -92,6 +92,34 @@ describe('首次主动选文明资格与延迟待恢复校验', () => {
     expect(decideUnitCoreModeSelect({ ...base, cannotTrain: true, pendingFirstPickCiv: null, target: 'full-tech' })).toEqual({ kind: 'noop' });
     expect(decideUnitCoreModeSelect({ ...base, cannotTrain: true, pendingFirstPickCiv: null, target: 'base' })).toEqual({ kind: 'base', civ: null });
     expect(decideUnitCoreModeSelect({ ...base, invalidCombatProjection: true, target: 'civ-bonus' })).toEqual({ kind: 'noop' });
+  });
+
+  it('待绑定自选空集仅绑定本次跳转 locKey，切文明或离开后立即失效（issue 2619）', () => {
+    const target = { unitId: 569, civ: 'Franks', age: 4, pathname: '/unit/569/Franks/4', search: '' };
+    const armed: PendingCustomEmptyEntry = {
+      ...target,
+      boundLocKey: null,
+      originPathname: '/unit/569/Franks/4/67',
+      originSearch: '',
+      originLocKey: 'k1',
+    };
+    expect(reconcilePendingCustomEmpty(armed, null, { pathname: '/unit/569/Franks/4/67', search: '', locKey: 'k1' })).toEqual({
+      action: 'none',
+      next: armed,
+    });
+    const bound = reconcilePendingCustomEmpty(armed, target, { pathname: '/unit/569/Franks/4', search: '', locKey: 'k2' });
+    expect(bound.action).toBe('bind');
+    expect(bound.next?.boundLocKey).toBe('k2');
+    expect(reconcilePendingCustomEmpty(bound.next, target, { pathname: '/unit/569/Franks/4', search: '', locKey: 'k2' }).action).toBe('none');
+    const huns = { unitId: 569, civ: 'Huns', age: 4, pathname: '/unit/569/Huns/4', search: '' };
+    expect(reconcilePendingCustomEmpty(bound.next, huns, { pathname: '/unit/569/Huns/4', search: '', locKey: 'k3' })).toEqual({
+      action: 'clear',
+      next: null,
+    });
+    expect(reconcilePendingCustomEmpty(bound.next, target, { pathname: '/unit/569/Franks/4', search: '', locKey: 'k4' })).toEqual({
+      action: 'clear',
+      next: null,
+    });
   });
 });
 
