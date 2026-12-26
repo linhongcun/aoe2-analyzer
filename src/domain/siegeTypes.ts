@@ -1,9 +1,20 @@
-/** issue 308 / 1469 / 1629 / 1873：攻城拆建筑常量、解析器与类型契约（零循环依赖、无 core.ts 静态边）。 */
+/** issue 308 / 1469 / 1629 / 1873 / 2613：攻城拆建筑常量、解析器与类型契约（零循环依赖、无 core.ts 静态边）。 */
 import { MOUNTED_REDUCTION_CLASS } from './affects';
-import type { SiegeBdrBreakdown } from './siegeEvidence';
+import type { DamageRow } from './damageCore';
 import type { Building, Tech, Trees, Unit } from './types';
 
-export type { SiegeBdrBreakdown };
+export interface SiegeBdrBreakdown {
+  readonly rate: number;
+  readonly baseDamage: number;
+  readonly rawBonusDamage: number;
+  readonly reducedBonusDamage: number;
+}
+
+export interface SiegeDamageMeta {
+  readonly damageBreakdown: readonly DamageRow[];
+  readonly minimumDamageFloor: boolean;
+  readonly ownTeamBonusNotes: readonly string[];
+}
 
 // 有界的小规模理想齐射工具；避免把任意大军数量误读成包含碰撞/寻路的模拟。
 export const SIEGE_MAX_COUNT = 40;
@@ -15,11 +26,8 @@ export const SIEGE_DEFAULT_BUDGET = 1600;
 export const SIEGE_BUDGET_MIN = 200;
 export const SIEGE_BUDGET_MAX = 10000;
 export const SIEGE_BUDGET_CHIPS: readonly number[] = [800, 1200, 1600, 2400, 3200];
-export const SIEGE_UNIT_IDS: readonly number[] = [1258, 422, 548, 1744, 1746, 331, 1942, 280, 550, 588, 36, 1709];
 export const SIEGE_MANGONEL_IDS: readonly number[] = [280, 550, 588];
-export const SIEGE_EVIDENCE_UNIT_ID = 36;
-export const SIEGE_EVIDENCE_UNIT_IDS: readonly number[] = [36, 1709];
-/** 与建筑无关的攻方附加攻击类别；issue 2583 起常规分支解码完整 building.armours，此处继续排除非建筑类。 */
+/** 与建筑无关的攻方附加攻击类别；issue 2583 起解码完整 building.armours，此处继续排除非建筑类。 */
 export const SIEGE_IRRELEVANT_ATTACK_CLASSES: ReadonlySet<string> = new Set(['攻城武器', '重型攻城武器', '船只', '僧侣', MOUNTED_REDUCTION_CLASS, '掷矛手']);
 export const SIEGE_COMPARE_IDS: readonly number[] = [109, 82, 79, 117, 487];
 export const SIEGE_MANGONEL_REASON = '主弹与副弹的伤害结算尚未对齐，不推算击数与用时。';
@@ -49,6 +57,33 @@ export const SIEGE_UNIT_DEFAULT_AGE: Readonly<Record<number, SiegeTargetAge>> = 
   1709: 4,
 };
 
+export type SiegeUnitCounter = '台' | '头' | '艘' | '名';
+
+export type SiegeUnitBucket =
+  | 'zero-cost-summon'
+  | 'no-normal-attack'
+  | 'suicide'
+  | 'burning-ground'
+  | 'scatter-dromon'
+  | 'mangonel-secondary'
+  | 'secondary-projectile'
+  | 'multi-projectile'
+  | 'calculable';
+
+export interface SiegeUnitClassification {
+  readonly kind: SiegeUnitBucket;
+  readonly selectable: boolean;
+  readonly calculable: boolean;
+  readonly heading?: string;
+  readonly reason?: string;
+}
+
+export type SiegeUnitParamIssue = 'ok' | 'omitted' | 'invalid-format' | 'unknown-id';
+export interface SiegeAgeAdjustment {
+  readonly from: SiegeTargetAge;
+  readonly to: SiegeTargetAge;
+}
+
 export function defaultSiegeTargetAge(u: Pick<Unit, 'age'>): SiegeTargetAge {
   if (u.age === 1 || u.age === 2 || u.age === 3 || u.age === 4) return u.age;
   return 4;
@@ -56,18 +91,6 @@ export function defaultSiegeTargetAge(u: Pick<Unit, 'age'>): SiegeTargetAge {
 
 export function defaultSiegeAttackerAge(u: Pick<Unit, 'age'>): SiegeTargetAge {
   return defaultSiegeTargetAge(u);
-}
-
-export function isEvidenceSiegeUnit(unitId: number): boolean {
-  return SIEGE_EVIDENCE_UNIT_IDS.includes(unitId);
-}
-
-export function isRegularSiegeUnit(unitId: number): boolean {
-  return SIEGE_UNIT_IDS.includes(unitId) && !isEvidenceSiegeUnit(unitId) && !SIEGE_MANGONEL_IDS.includes(unitId);
-}
-
-export function siegeUnitCounter(unitId: number): '头' | '台' {
-  return unitId === 1744 || unitId === 1746 ? '头' : '台';
 }
 
 /** 仅接受严格十进制正整数且落在 [1, SIEGE_MAX_COUNT]（拒绝空串、前导零、正负号、空白、小数、科学计数法与非数字）。 */
@@ -111,6 +134,10 @@ export interface SiegeDecodeWithTrim {
   config: DecodedSiegeConfig;
   trimmedTechs: number[];
   trimmedArmor: number[];
+  unitIssue: SiegeUnitParamIssue;
+  aageAdjusted: SiegeAgeAdjustment | null;
+  /** 显式传入但未通过严格正整数 1..40 校验（严禁先 trim）的原始 n 串；合法或省略时为 null。 */
+  invalidCountRaw: string | null;
 }
 
 export interface SiegeDefenderTech {
@@ -139,7 +166,7 @@ export interface SiegeRegenInfo {
   readonly withoutRegenGameSeconds: number;
 }
 
-export interface SiegeUnbreakableInfo {
+export interface SiegeUnbreakableInfo extends SiegeDamageMeta {
   readonly damage: number;
   readonly volleyDamage: number;
   readonly regenPerMin: number;
@@ -151,7 +178,7 @@ export interface SiegeUnbreakableInfo {
 
 export type SiegeFailureCode = 'untrainable' | 'unbuildable' | 'unbreakable' | 'missing-target-hp' | 'missing-target-armor';
 export type SiegeResult =
-  | {
+  | ({
       verified: true;
       damage: number;
       hits: number;
@@ -160,7 +187,7 @@ export type SiegeResult =
       targetHp: number;
       bdr?: SiegeBdrBreakdown;
       regen?: SiegeRegenInfo;
-    }
+    } & SiegeDamageMeta)
   | {
       verified: false;
       reason: string;

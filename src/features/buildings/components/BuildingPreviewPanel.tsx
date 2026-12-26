@@ -149,11 +149,7 @@ export default function BuildingPreviewPanel({
           </div>
           <div className="ec-tool-field">
             <span className="ec-tool-label">带入时代</span>
-            {!tools.effectiveCiv ? (
-              <span className="ec-tool-locked">待选文明</span>
-            ) : (
-              <AgePicker variant="popover" id="building-preview-age" label="带入时代" value={String(tools.effectiveAge)} options={buildAgeOptions([1, 2, 3, 4])} onChange={(nextAge) => patchLocal({ age: nextAge })} />
-            )}
+            <AgePicker variant="popover" id="building-preview-age" label="带入时代" value={String(tools.effectiveAge)} options={buildAgeOptions([1, 2, 3, 4])} onChange={(nextAge) => patchLocal({ age: nextAge })} />
           </div>
         </div>
         {treesError && (

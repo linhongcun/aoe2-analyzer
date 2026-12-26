@@ -6,9 +6,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { GARRISON_HOST_IDS } from '../../src/data/garrisonHosts';
 import { resolveBuildingConstructionPlan } from '../../src/domain/buildingConditionState';
+import { decodeSiege } from '../../src/domain/siege';
 import type { Building, Trees } from '../../src/domain/types';
 import { BuildingCostSidebarCard } from '../../src/features/buildings/components/BuildingCostSidebarCard';
 import BuildingDetail from '../../src/features/buildings/components/BuildingDetail';
+import { buildBuildingCatalog, readBuildingCatalogQuery } from '../../src/features/buildings/logic/buildingCatalog';
+import { evaluateBuildingPreviewTools } from '../../src/features/buildings/logic/buildingPreviewTools';
 import { preferredScrollBehavior, runWorkspaceFocusIntent } from '../../src/features/buildings/workspaceFocus';
 
 let core: Core;
@@ -57,8 +60,9 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
         }
         if (b.id === 199) {
           expect(html, route).toContain('data-t="construction-unsupported"');
-          expect(html, route).not.toContain('bd-tools-wrap');
-          expect(html, route).not.toContain('用工具继续研究');
+          expect(html, route).not.toContain('building-construction-entry');
+          expect(html, route).not.toContain('building-healing-entry');
+          expect(html, route).toContain('building-siege-entry');
         }
       }
     }
@@ -126,6 +130,8 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
             researchSummary: null,
             constructionPlan,
             showSiege: Boolean(opts.showSiege),
+            siegeHref: opts.showSiege ? `/siege?bldg=${b.id}&dciv=Franks&bage=3` : undefined,
+            siegeNote: opts.showSiege ? '守方为法兰克 · 城堡时代 · 未选防御科技' : undefined,
             healingState: { supported: Boolean(opts.healingSupported), status: 'loading', href: null, summary: null, retry: () => {} },
             showCivRank: false,
             treesPending: Boolean(opts.treesPending),
@@ -153,6 +159,8 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
       expect(castleHtml).toContain('bd-tools-wrap');
       expect(castleHtml).toContain('用工具继续研究');
       expect(castleHtml).toContain('building-siege-entry');
+      expect(castleHtml).toContain('dciv=Franks&amp;bage=3');
+      expect(castleHtml).toContain('守方为法兰克 · 城堡时代 · 未选防御科技');
     }
 
     const noticeOnlyHtml = renderSidebar(blacksmith, { treesPending: true, unlockNotice: true });
@@ -312,5 +320,31 @@ describe('workspaceFocus 显式意图滚屏与焦点管理', () => {
     expect(unlock2.focus).not.toHaveBeenCalled();
     expect(unlock2.scrollIntoView).not.toHaveBeenCalled();
     cleanup2();
+  });
+
+  it('无文明且未手改时代时，全 38 座建筑目录速览攻城链接与落地时代严格一致（issue 2613）', () => {
+    const allBuildings = buildBuildingCatalog(core, readBuildingCatalogQuery(new URLSearchParams()).query).items;
+    expect(allBuildings).toHaveLength(38);
+    const siegeCat = { ...core, trees };
+    for (const entry of allBuildings) {
+      const tools = evaluateBuildingPreviewTools({
+        entry,
+        core,
+        trees,
+        treesError: false,
+        pickedCiv: '',
+        pickedAge: '',
+        tcChoice: null,
+      });
+      expect(tools.siege.supported, String(entry.b.id)).toBe(true);
+      const expectedHref = tools.effectiveCiv
+        ? `/siege?bldg=${entry.b.id}&dciv=${encodeURIComponent(tools.effectiveCiv)}&bage=${tools.effectiveAge}`
+        : `/siege?bldg=${entry.b.id}&bage=${tools.effectiveAge}`;
+      expect(tools.siege.href, String(entry.b.id)).toBe(expectedHref);
+      const landed = decodeSiege(tools.siege.href!.slice('/siege'.length), siegeCat);
+      expect(landed.bldg, String(entry.b.id)).toBe(entry.b.id);
+      expect(landed.dciv, String(entry.b.id)).toBe(tools.effectiveCiv);
+      expect(landed.bage, String(entry.b.id)).toBe(tools.effectiveAge);
+    }
   });
 });

@@ -1,4 +1,4 @@
-/* 经济科技收益结果栏、分项卡与容器响应式规则 */
+/* 经济科技收益结果栏、三态精度块、推车/农田专卡与容器响应式规则（issue 2614） */
 .eco-result-card {
   border-color: var(--color-accent-border);
   border-top: 3px solid var(--color-accent);
@@ -24,9 +24,57 @@
 .eco-kpi-value { font-family: var(--font-num); font-size: clamp(24px, 3vw, 40px); line-height: 1.15; font-weight: 750; color: var(--color-text); overflow-wrap: anywhere; }
 .eco-clock-value { font-size: var(--fs-h3); line-height: 1.3; font-weight: 700; color: var(--color-accent); }
 
+.eco-precision-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+}
+.eco-precision-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.eco-est-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px var(--space-2); font-weight: 700; }
+.eco-est-badge .ic { width: 14px; height: 14px; flex-shrink: 0; }
+.eco-omission-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--color-text); }
+.eco-omission-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.eco-omission-dir { font-weight: 700; color: var(--color-warn); white-space: nowrap; }
+.eco-omission-detail { color: var(--color-text-2); min-width: 0; }
+
+.eco-blocked-box { display: grid; gap: var(--space-2); }
+.eco-blocked-list {
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-soft);
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--color-text);
+}
+
 .eco-metric-tile { display: grid; gap: var(--space-1); min-width: 0; }
 .eco-metric-tile > span { font-weight: 600; }
 .eco-metric-tile > strong { font-size: var(--fs-h3); color: var(--color-text); }
+
+.eco-special-card { display: grid; gap: var(--space-3); }
+.eco-special-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.eco-special-span { grid-column: 1 / -1; }
+.eco-farm-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.eco-special-note { margin: 0; }
+.eco-special-card .eco-section-bar .ic { width: 14px; height: 14px; vertical-align: -2px; }
+
+.eco-cost-equiv {
+  margin: var(--space-3) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--color-text-2);
+}
+.eco-cost-equiv > strong { color: var(--color-text); }
 
 .eco-callout { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); font-size: var(--fs-sm); line-height: 1.55; color: var(--color-text); }
 .eco-callout-warn { background: var(--color-warn-soft); border-left: 3px solid var(--color-warn); }
@@ -123,10 +171,6 @@
 .eco-error-sub { margin: var(--space-1) 0 0; font-size: var(--fs-sm); color: var(--color-text-2); }
 .eco-error-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); color: var(--color-text); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 
-.eco-warnings { border-left: 3px solid var(--color-warn); }
-.eco-warnings h2 { color: var(--color-warn); margin-bottom: var(--space-3); }
-.eco-warnings ul { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-2); font-size: var(--fs-sm); color: var(--color-text-2); }
-
 .eco-source { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-2); }
 .eco-source a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
 
@@ -140,6 +184,9 @@
 @container (max-width: 540px) {
   .eco-kpi-hero { grid-template-columns: minmax(0, 1fr); }
   .eco-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 480px) {
+  .eco-special-grid, .eco-farm-split { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 450px) {
   .eco-kpi-pair { grid-template-columns: minmax(0, 1fr); }

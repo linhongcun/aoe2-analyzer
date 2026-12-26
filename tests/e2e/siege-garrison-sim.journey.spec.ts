@@ -13,7 +13,6 @@ import {
   openRoute,
   pickAge,
   pickCiv,
-  pickUnitOption,
   test,
   withIsolatedPage,
   type Page,
@@ -57,10 +56,12 @@ test('/siege: Ram/Castle baseline, age separation, Houfnice/Citadels, Stone Wall
   await expect(page.getByTestId('siege-shot-damage')).toHaveText('117.9');
   expect(hashParams(page).get('aage')).toBe('4');
 
-  // Imperial-only unit -> Castle unit resets aage; Danes tech trimming
+  // Imperial-only unit -> Castle unit keeps explicit/current attacker & defender age (issue 2613)
   await openRoute(page, '/siege?unit=36&n=1&bldg=82', '[data-testid="siege-attacker-age-lock"]');
-  await pickUnitOption(page, '#siege-unit', '1744');
-  expect(hashParams(page).get('aage')).toBeNull();
+  await page.locator('#siege-unit').click();
+  const unitDialog = page.getByRole('dialog', { name: '攻城单位', exact: true });
+  await unitDialog.getByRole('combobox').fill('装甲战象'); await unitDialog.locator('[role="option"][data-unit="1744"]').click();
+  expect(hashParams(page).get('aage')).toBe('4');
 
   // Houfnice + Persians Citadels & Stone Wall tech pruning
   await openRoute(page, '/siege?unit=1709&n=1&bldg=82&civ=Bohemians&armor=50%2C51&techs=377', '[data-testid="siege-hits"]');

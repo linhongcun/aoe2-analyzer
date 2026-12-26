@@ -55,7 +55,7 @@ export interface SicilianDonjonResult {
   readonly href: string;
 }
 
-/** 7 项通用经济科技的统一 10 人 / 3 格 / 10 分钟基准。 */
+/** 7 项通用经济科技的统一 10 人 / 木金石 3 格 / 农田 1 格 / 10 分钟基准。 */
 export const ECO_PAYOFF_BENCHMARK_META: Readonly<Record<number, EcoPayoffBenchmarkMeta>> = Object.freeze({
   202: { resource: 'Wood', prereqs: [] },
   203: { resource: 'Wood', prereqs: [202] },
@@ -66,12 +66,12 @@ export const ECO_PAYOFF_BENCHMARK_META: Readonly<Record<number, EcoPayoffBenchma
   279: { resource: 'Stone', prereqs: [278] },
 });
 
-/** 4 项仅作诚实边界展示的经济科技；严禁平行估算回本数字。 */
+/** 不入 10 人单资源通用榜的推车与农田系列科技（已开放于收益工具自定义测算；issue 2614）。 */
 export const UNSUPPORTED_PAYOFF_TARGETS: readonly UnsupportedPayoffTargetMeta[] = Object.freeze([
-  { id: 14, badge: '农田补种容量', reason: '收益取决于农田补种容量与实战运营节奏，固定人口劳动量模型不支持作为目标。' },
-  { id: 13, badge: '农田容量 + 携带量', reason: '同时触及农田容量与携带量，当前模型无法把补种机会成本并入同一回本。' },
-  { id: 213, badge: '仅作已有前置条件', reason: '独轮推车改变城镇中心产农机会成本，只能在收益工具中作为已有前置参与测算。' },
-  { id: 249, badge: '仅作已有前置条件', reason: '手推车同样改变城镇中心产农机会成本，只能在收益工具中作为已有前置参与测算。' },
+  { id: 14, badge: '农田补种周期', reason: '收益取决于采集人数配比、城镇中心占用或补种周期，不参加统一的 10 人单资源排行。' },
+  { id: 13, badge: '农田补种 + 携带量', reason: '收益取决于采集人数配比、城镇中心占用或补种周期，不参加统一的 10 人单资源排行。' },
+  { id: 213, badge: '城镇中心占用', reason: '收益取决于采集人数配比、城镇中心占用或补种周期，不参加统一的 10 人单资源排行。' },
+  { id: 249, badge: '城镇中心占用', reason: '收益取决于采集人数配比、城镇中心占用或补种周期，不参加统一的 10 人单资源排行。' },
 ]);
 
 export const PRODUCTION_BENCHMARKS: readonly ProductionBenchmarkMeta[] = Object.freeze([

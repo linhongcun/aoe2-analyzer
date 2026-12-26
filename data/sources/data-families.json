@@ -98,14 +98,6 @@
       "auditStatus": "reproduced-by-check"
     },
     {
-      "file": "data/game/siege.json",
-      "generator": "scripts/siege_build.py",
-      "pin": "dat",
-      "check": ["python3 scripts/siege_build.py --check"],
-      "tests": ["tests/py/test_siege1064.py", "tests/unit/siegeCalculator.test.ts"],
-      "auditStatus": "reproduced-by-check"
-    },
-    {
       "file": "data/game/effects.json",
       "generator": "scripts/effects_build.py",
       "pin": "dat",

@@ -247,9 +247,9 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'eco-payoff', path: '/eco-payoff', kind: 'page', lane: 'secondary', group: 'economy',
     label: '经济科技收益', en: 'Economic Technology Payoff', icon: 'trending-up',
-    desc: '固定村民与距离，对比单项采集科技的研究投入与回本收益', match: /^\/eco-payoff$/,
+    desc: '按人数与距离比较营地、推车、农田和文明独特科技的收益', match: /^\/eco-payoff$/,
     searchAliases: ['经济回本', '科技回本', '采集回本', '伐木回本', '回本', 'jjhb', 'eco payoff'], component: 'EcoPayoff',
-    metaTitle: '经济科技收益', metaDescription: '固定村民人数与采集条件，比较伐木、采矿科技的研究投入、增量收入和等采集时间收支平衡。',
+    metaTitle: '经济科技收益', metaDescription: '比较研究费用、采集增量与平衡时间，查看城镇中心占用和补种省木。',
   },
   {
     key: 'market', path: '/market', kind: 'page', lane: 'secondary', group: 'economy',
