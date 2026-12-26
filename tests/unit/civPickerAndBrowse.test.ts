@@ -242,15 +242,17 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
       ALL_BONUSES.filter((b) => bonusLevel(b) === 'none').length,
       ALL_BONUSES.filter((b) => b.zh.includes('城堡')).length,
       ALL_BONUSES.filter((b) => b.zh.includes('城堡') && bonusLevel(b) === 'none').length,
-    ]).toEqual([56, 281, 198, 180, 18, 83, 47, 17]);
+    ]).toEqual([56, 281, 238, 199, 39, 43, 47, 7]);
 
     const palHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks/bonus/2' }, createElement(BonusBodyContent, { b: bonusById('Franks-2'), core: CORE, head: false })));
     expect(palHtml).toContain('data-usage="simulator" data-on="true"');
     expect(palHtml).toContain('href="/simulator?civ=Franks"');
     expect(palHtml).toContain('192');
+    const lithHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Lithuanians/bonus/0' }, createElement(BonusBodyContent, { b: bonusById('Lithuanians-0'), core: CORE, head: false })));
+    expect(lithHtml).toContain('这条加成在游戏内生效，本站计算工具目前未计入。');
+    expect(lithHtml).not.toContain('暂无结构化对象明细');
     const forHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks/bonus/0' }, createElement(BonusBodyContent, { b: bonusById('Franks-0'), core: CORE, head: false })));
-    expect(forHtml).toContain('这条加成在游戏内生效，本站计算工具目前未计入。');
-    expect(forHtml).not.toContain('暂无结构化对象明细');
+    expect(forHtml).toContain('data-usage="supply" data-on="true"');
     const aztHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Aztecs/bonus/team' }, createElement(BonusBodyContent, { b: bonusById('Aztecs-team'), core: CORE, head: false })));
     expect(aztHtml.indexOf('data-usage="relic" data-on="true"')).toBeLessThan(aztHtml.indexOf('data-usage="sim" data-on="false"'));
   });

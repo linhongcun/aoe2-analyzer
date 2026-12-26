@@ -146,7 +146,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
 
   it('三档/103 已编码/五类仅文本子态、281 条双入口 SSR 审计与数字 .num.nw 包裹', () => {
     expect([ALL.length, ALL.filter((b) => bonusLevel(b) === 'all').length, ALL.filter((b) => bonusLevel(b) === 'part').length, ALL.filter((b) => bonusLevel(b) === 'none').length]).toEqual([
-      281, 180, 18, 83,
+      281, 199, 39, 43,
     ]);
     const encoded = ALL.filter((b) => b.encoded);
     const uProps = encoded.filter(isUnitProp);
@@ -161,14 +161,21 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
       const u = bonusUsage(b).length > 0;
       if (u) sub.usage++; else if (m > 0 && r) sub.both++; else if (m > 0) sub.mention++; else if (r) sub.raw++; else sub.none++;
     }
-    expect(sub).toEqual({ none: 10, mention: 20, raw: 9, both: 16, usage: 28 });
+    expect(sub).toEqual({ none: 4, mention: 13, raw: 4, both: 6, usage: 16 });
 
-    const forbiddenCopy = ['暂无已计入的记录', '暂无结构化对象明细', '暂无逐工具明细', '暂无本条对应的原始数据记录', '仅文本，未计入数值：', '施工工具', '真实成本', '模拟器属性面板', '模拟器不计算', '经济/费用类效果', '游戏数据含经济/费用效果'];
+    expect(Object.keys(USAGE_TOOL_ZH)).toHaveLength(18);
+    for (const [k, label] of Object.entries(USAGE_TOOL_ZH)) {
+      expect(label, k).not.toMatch(/\d/u);
+      expect((label.match(/\p{Script=Han}/gu) ?? []).length, k).toBeLessThanOrEqual(8);
+    }
+    const forbiddenCopy = ['暂无已计入的记录', '暂无结构化对象明细', '暂无逐工具明细', '暂无本条对应的原始数据记录', '仅文本，未计入数值：', '施工工具', '真实成本', '模拟器属性面板', '模拟器不计算', '经济/费用类效果', '游戏数据含经济/费用效果', '单挑面板未计入'];
     let unitRows = 0;
     let bldgRows = 0;
+    let rendered = 0;
     for (const b of ALL) {
       for (const variant of ['default', 'evidence'] as const) {
         const html = renderBody(b, variant);
+        rendered++;
         expect(occurrences(html, '本站计算覆盖'), `${b.id} ${variant}`).toBe(1);
         for (const bad of forbiddenCopy) expect(html, `${b.id} ${bad}`).not.toContain(bad);
         if (variant === 'evidence') expect(occurrences(html, `<span class="tag ${levelClass[bonusLevel(b)]}">${LEVEL_ZH[bonusLevel(b)]}</span>`)).toBe(1);
@@ -176,6 +183,18 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
         if (b.encoded && isBldgProp(b)) { expect(html).toContain('data-usage="building" data-on="true"'); if (variant === 'default') bldgRows++; }
         const chips = mentionHtml(html);
         if (chips) { const ids = [...chips.matchAll(/href="\/building\/(\d+)"/gu)].map((m) => m[1]); expect(new Set(ids).size).toBe(ids.length); }
+        const ul = /<div class="note busage">[\s\S]*?<ul>([\s\S]*?)<\/ul>/u.exec(html);
+        if (ul) {
+          const stripped = ul[1]!.replace(/<span class="num nw">[^<]*<\/span>/gu, '').replace(/<[^>]+>/gu, '');
+          expect(stripped, `${b.id} ${variant} bare digit`).not.toMatch(/\d/u);
+          expect(stripped, `${b.id} ${variant} orphan unit`).not.toMatch(/(?:^|[\s，；、])(?:座|箭|D|HP)(?:[\s，；、]|$)/u);
+          const keys = [...ul[1]!.matchAll(/data-usage="([^"]+)"/gu)].map((m) => m[1]);
+          expect(new Set(keys).size, `${b.id} ${variant} dup tool`).toBe(keys.length);
+          for (const hm of ul[1]!.matchAll(/href="([^"]+)"/gu)) {
+            expect(hm[1], `${b.id} ${variant} href`).toMatch(/^\/[a-z0-9-]+(?:\/\d+)?(?:\?[^"]*)?$/iu);
+            expect(hm[1], `${b.id} ${variant} market query`).not.toMatch(/^\/market\?/u);
+          }
+        }
       }
       if (bonusUsage(b).some((l) => /\d/.test(l.note))) {
         const html = renderToStaticMarkup(createElement(StaticRouter, { location: `/civ/${b.civ}` }, createElement(BonusBody, { b })));
@@ -184,17 +203,19 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
         expect(ul![1]!.replace(/<span class="num nw">[^<]*<\/span>/gu, '').replace(/<[^>]+>/gu, ''), b.id).not.toMatch(/\d/u);
       }
     }
-    expect([unitRows, bldgRows]).toEqual([88, 15]);
+    expect([rendered, unitRows, bldgRows]).toEqual([562, 88, 15]);
   }, 120_000);
 
   it('代表条目、措辞说明 46/4/231、来源记录与 arrangeUsageLines 排序', () => {
-    expect(renderBody(byId('Franks-0'))).toContain('未收录结构化对象名单和原始效果记录。生效时代以游戏原文为准。');
+    expect(renderBody(byId('Wu-0'))).toContain('未收录结构化对象名单和原始效果记录。生效时代以游戏原文为准。');
+    expect(renderBody(byId('Franks-0'))).toContain('data-usage="sim" data-on="true"');
+    expect(renderBody(byId('Franks-0'))).toContain('data-usage="supply" data-on="true"');
     expect(renderBody(byId('Franks-3'))).toContain('游戏数据原始效果（<span class="num nw">2</span> 条）');
     expect(renderBody(byId('Chinese-1'))).toContain('<span class="num nw">-5/10/15%</span>');
     expect(renderBody(byId('Romans-0'))).toContain('村民采集与建造加成已计入；修理未模拟');
     expect(renderBody(byId('Britons-team'))).toContain('href="/construction"');
     expect(renderBody(byId('Spanish-0')).indexOf('data-usage="building" data-on="true"')).toBeLessThan(renderBody(byId('Spanish-0')).indexOf('data-usage="construction" data-on="true"'));
-    expect(renderBody(byId('Armenians-4'), 'default', true)).toContain('游戏数据含原始记录（未计入计算）');
+    expect(renderBody(byId('Armenians-3'), 'default', true)).toContain('游戏数据含原始记录（未计入计算）');
     expect(renderBody(byId('Gurjaras-2'), 'default', true)).toContain('游戏说明文字与游戏数据数值不一致（以游戏数据为准）');
     expect(renderBody(byId('Wei-1'), 'evidence')).toContain('保留两边的原记录；本工具沿用现有回退规则，不以本弹层重新裁定游戏数值。');
 

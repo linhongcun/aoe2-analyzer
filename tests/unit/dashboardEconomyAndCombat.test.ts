@@ -258,6 +258,7 @@ describe('dashboard combat: 17 breakpoints, 25 high counters, mechanisms & 54 te
     ]);
     expect([data.teamBonuses.totalKept, data.teamBonuses.excluded.map((r) => r.civEn).sort()]).toEqual([54, ['Bengalis', 'Spanish']]);
     expect(data.teamBonuses.countsByCategory).toEqual({ speed: 12, unlock: 3, combat: 12, eco: 16, vision: 11 });
+    expect(data.teamBonuses.countsByLevel).toEqual({ all: 27, part: 10, none: 17 });
     expect([
       filterTeamBonusHighlights(data.teamBonuses.rows, { waterOnly: true }).length,
       filterTeamBonusHighlights(data.teamBonuses.rows, { ageOnly: true }).length,

@@ -61,9 +61,11 @@ describe('19 个文明开局模拟支持矩阵与归属', () => {
     expect(bonusUsage(bon('Tatars-2')).some((l) => l.tool === 'sim' && l.on)).toBe(false);
     expect(bonusUsage(bon('Sicilians-4')).filter((l) => l.on).map((l) => l.tool)).toEqual(['sim', 'construction']);
     expect(bonusUsage(bon('Sicilians-1')).some((l) => l.tool === 'sim' && l.on)).toBe(false);
-    for (const id of ['Armenians-1', 'Bengalis-0', 'Chinese-0', 'Chinese-1', 'Chinese-2', 'Khmer-0', 'Khmer-1', 'Slavs-0', 'Wei-0']) {
+    for (const id of ['Armenians-1', 'Bengalis-0', 'Britons-0', 'Chinese-0', 'Chinese-1', 'Chinese-2', 'Franks-0', 'Incas-0', 'Khmer-0', 'Khmer-1', 'Mongols-0', 'Slavs-0', 'Wei-0']) {
       expect(bonusUsage(bon(id)).some((l) => l.tool === 'sim' && l.on), id).toBe(true);
     }
+    expect(bonusUsage(bon('Lithuanians-0'))).toEqual([]);
+    expect(bonusUsage(bon('Goths-4')).map((l) => [l.tool, l.on])).toEqual([['formations', true], ['sim', false]]);
   });
 });
 
