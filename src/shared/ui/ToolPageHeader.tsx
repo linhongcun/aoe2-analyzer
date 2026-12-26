@@ -26,7 +26,7 @@ export type ToolRelatedLink =
       /** 带方案主跳转强调（如「带方案去单位 PK」）。 */
       primary?: boolean;
       /** 仅关联当前链接的独立长提示（通过 aria-describedby 关联）。 */
-      note?: string;
+      note?: ReactNode;
       /** 外部已有说明元素的 id（如模拟器页尾说明）。 */
       describedBy?: string;
       /** 窄屏两列网格下占满整行。 */

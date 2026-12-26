@@ -543,3 +543,19 @@ test('loom & catalog pickers remove empty circles, align left edges, keep icons 
   const trigIcon = await page.locator('#tech-age-picker .agep-ico').boundingBox();
   expect(Math.round(trigIcon?.width ?? 0)).toBe(20);
 });
+
+test('tech detail sidebar exposes wheel/farm payoff links with default worker counts and free check (issue 2614)', async ({ page }) => {
+  await openRoute(page, '/tech/213?civ=Britons&age=2', '[data-t="tech-payoff-block"]', { viewport: { width: 1280, height: 900 } });
+  const wbBlock = page.locator('[data-t="tech-payoff-block"]');
+  await expect(wbBlock).toContainText('10 名农夫');
+  await expect(wbBlock.locator('[data-t="tech-payoff-link"]')).toHaveAttribute('href', /food=10.*wood=10/);
+
+  await openRoute(page, '/tech/13?civ=Britons&age=3', '[data-t="tech-payoff-block"]');
+  const hpBlock = page.locator('[data-t="tech-payoff-block"]');
+  await expect(hpBlock).toContainText('请先确认已研究前置科技');
+  await hpBlock.getByRole('checkbox', { name: '确认已研究马轭' }).check();
+  await expect(hpBlock.locator('[data-t="tech-payoff-link"]')).toHaveAttribute('href', /known=14.*food=10/);
+
+  await openRoute(page, '/tech/12?civ=Franks&age=4', '[data-t="tech-payoff-block"]');
+  await expect(page.locator('[data-t="tech-payoff-block"]')).toContainText('免费获得');
+});

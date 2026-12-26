@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../data';
 import type { EcoPayoffConfig, EcoPayoffResult as EcoPayoffResultData } from '../../domain/ecoPayoff';
 import { AGE_ZH, RES_ZH } from '../../domain/ratings';
+import { formatClock } from '../../domain/formatTime';
 import { fmtClock } from '../../domain/realCost';
 import type { Tech } from '../../domain/types';
 import { AgeImg, CivIcon, RK, StatIcon, TechIcon } from '../../shared/ui/art';
@@ -17,6 +18,7 @@ import {
   hasSingleRateChange,
   partitionPayoffResources,
 } from './ecoPayoffFormat';
+import { EcoBlockedNotice, EcoFarmReseedCard, EcoPrecisionNotice, EcoTcOccupancyCard } from './EcoPayoffSpecialCards';
 
 const PCT_RE = /([+\-\u2212]?\d+(?:\.\d+)?%)/g;
 const NUM_UNIT_RE = /([+\-\u2212]?\d+(?:\.\d+)?(?:\s*(?:秒|分钟|村民秒|格|人))?)/g;
@@ -42,7 +44,7 @@ export interface EcoPayoffResultProps {
   returnLabel: string;
   onReturnToInput: () => void;
   onReset: () => void;
-  onFocusPrereq: (techId: number) => void;
+  onApplyMissingPrereqs: (techIds: number[]) => void;
   onViewInvalidKnown: () => void;
   onClearInvalidKnown: () => void;
   onFocusAge: () => void;
@@ -63,7 +65,7 @@ export function EcoPayoffResult({
   returnLabel,
   onReturnToInput,
   onReset,
-  onFocusPrereq,
+  onApplyMissingPrereqs,
   onViewInvalidKnown,
   onClearInvalidKnown,
   onFocusAge,
@@ -76,6 +78,18 @@ export function EcoPayoffResult({
   const civ = civByEn(config.civ);
   const { visible: visibleResources, idle: idleResources } = partitionPayoffResources(result.resources);
   const idleNames = idleResources.map((r) => RES_ZH[r.key]).join('、');
+  const isFarm = result.targetCategory === 'farm';
+  const isWheel = result.targetCategory === 'wheel';
+  const isBlocked = result.state === 'ready' && result.precision === 'blocked';
+  const isEstimated = result.state === 'ready' && result.precision === 'estimated';
+  const hasUnreliableResources = result.resources.some((r) => !r.reliable);
+
+  const primaryNetLabel = isFarm ? '稳态净折合' : '净折合';
+  const clockLabel = isFarm ? '稳态平衡' : isWheel ? '直接资源平衡' : '长期平衡';
+  const prereqBtnLabel =
+    missingPrereqs.length === 1
+      ? `去勾选${missingPrereqs[0]!.zh}`
+      : `去勾选前置（${missingPrereqs.map((t) => t.zh).join('、')}）`;
 
   return (
     <div className={`eco-results${hasErrors ? ' is-sticky-error' : ''}`} id="eco-result">
@@ -106,15 +120,20 @@ export function EcoPayoffResult({
                 {targetUnavailable && !hasNoTargets && (
                   <button type="button" className="btn btn-secondary ds-touch-y" onClick={() => onFocusField('eco-target')}>改选科技</button>
                 )}
-                {missingPrereqs.map((tech) => (
-                  <button key={tech.id} type="button" className="btn btn-primary ds-touch-y" onClick={() => onFocusPrereq(tech.id)}>
-                    去勾选{tech.zh}
+                {missingPrereqs.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary ds-touch-y"
+                    data-testid="eco-apply-prereqs"
+                    onClick={() => onApplyMissingPrereqs(missingPrereqs.map((t) => t.id))}
+                  >
+                    {prereqBtnLabel}
                   </button>
-                ))}
+                )}
                 {hasInvalidKnown && (
                   <>
                     <button type="button" className="btn btn-secondary ds-touch-y" onClick={onViewInvalidKnown}>查看失效科技</button>
-                    <button type="button" className="btn btn-secondary ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
+                    <button type="button" id="eco-clear-invalid-known-error" className="btn btn-secondary ds-touch-y" onClick={onClearInvalidKnown}>清除不可用的已有科技</button>
                   </>
                 )}
                 {hasNoTargets && <button type="button" className="btn btn-secondary ds-touch-y" onClick={onFocusAge}>改选时代</button>}
@@ -148,12 +167,12 @@ export function EcoPayoffResult({
               </span>
             </div>
 
-            {result.state === 'ready' && result.complete ? (
+            {result.state === 'ready' && !isBlocked ? (
               <div className="ds-grid">
                 <div className="eco-kpi-hero">
                   <div className="eco-kpi-primary ds-kpi ds-kpi-primary">
                     <span className="eco-kpi-label">
-                      <span className="num nw">{config.minutes.trim()} 分钟</span>内净折合
+                      <span className="num nw">{config.minutes.trim()} 分钟</span>内{primaryNetLabel}
                     </span>
                     <strong className="eco-kpi-value" data-testid="eco-net">
                       {renderNumText(analysis.netText, NUM_UNIT_RE)}
@@ -162,7 +181,7 @@ export function EcoPayoffResult({
                   <div className="eco-kpi-clock ds-kpi" data-testid="eco-balance">
                     <span className="eco-kpi-label">
                       <Icon name="clock" />
-                      <span>长期平衡</span>
+                      <span>{clockLabel}</span>
                     </span>
                     <strong className="eco-clock-value">
                       {result.balance !== null ? (
@@ -173,6 +192,40 @@ export function EcoPayoffResult({
                     </strong>
                   </div>
                 </div>
+
+                {(() => {
+                  const hasInlineFarmLifespan = Boolean(result.farmReseed && !result.farmReseed.zeroFarmers);
+                  const farmLifespan = hasInlineFarmLifespan
+                    ? formatClock(result.farmReseed!.singleFarmLifespanSec, { hours: true, rounding: 'nearest' })
+                    : null;
+                  const extraOmissions = hasInlineFarmLifespan
+                    ? result.omissions.filter((o) => o.key !== 'approx:farm-reseed')
+                    : result.omissions;
+                  const inlineOnlyFarmApprox = hasInlineFarmLifespan && isEstimated && extraOmissions.length === 0;
+                  return (
+                    <>
+                      {hasInlineFarmLifespan && farmLifespan && (
+                        <div className={inlineOnlyFarmApprox ? 'eco-precision-box' : 'eco-callout eco-callout-info'} data-testid="eco-farm-lifespan">
+                          {inlineOnlyFarmApprox && (
+                            <div className="eco-precision-head">
+                              <span className="ds-pill ds-tone-warn eco-est-badge" data-testid="eco-precision-badge">
+                                <Icon name="triangle-alert" />
+                                <span>估算</span>
+                              </span>
+                              <span className="ds-muted-xs">稳态补种近似</span>
+                            </div>
+                          )}
+                          <p className="eco-special-note">
+                            净折合与平衡时间按新田稳态估算，回本可能偏早。旧田不增储量，单块满田约{' '}
+                            <strong className="num nw">{farmLifespan}</strong> 耗尽，换新田后才开始省木。若先研后铺，首批新田到{' '}
+                            <strong className="num nw">{farmLifespan}</strong> 时可省一次补种木耗。
+                          </p>
+                        </div>
+                      )}
+                      {isEstimated && extraOmissions.length > 0 && <EcoPrecisionNotice omissions={extraOmissions} />}
+                    </>
+                  );
+                })()}
 
                 <div className="eco-kpi-pair ds-grid-2">
                   {[
@@ -208,10 +261,7 @@ export function EcoPayoffResult({
                 </p>
               </div>
             ) : (
-              <div className="ds-grid">
-                <p className="eco-state-headline eco-incomplete" data-testid="eco-balance">仅展示已核实的分项，暂不计算净折合与平衡时间。</p>
-                <p className="note" data-testid="eco-incomplete">下方「具体未计入项」列出了本方案未涵盖的机制。</p>
-              </div>
+              <EcoBlockedNotice reasons={result.blockingReasons} />
             )}
 
             <p className="eco-disclaimer ds-muted-xs">只比较采集工时，平衡不代表资源已到账。</p>
@@ -254,7 +304,9 @@ export function EcoPayoffResult({
                   ))}
                 </div>
               ) : (
-                <p className="eco-empty-note ds-muted-sm" data-testid="eco-summary-empty">分配村民后，可查看每分钟和期内增量。</p>
+                <p className="eco-empty-note ds-muted-sm" data-testid="eco-summary-empty">
+                  {isBlocked && hasUnreliableResources ? '没有可核实的采集增量。' : '分配村民后，可查看每分钟和期内增量。'}
+                </p>
               )}
             </div>
 
@@ -265,6 +317,9 @@ export function EcoPayoffResult({
               </button>
             </div>
           </section>
+
+          {result.tcOccupancy && <EcoTcOccupancyCard tc={result.tcOccupancy} />}
+          {result.farmReseed && <EcoFarmReseedCard farm={result.farmReseed} />}
 
           <section className="eco-card ds-card-lg">
             <div className="eco-section-bar">
@@ -284,6 +339,18 @@ export function EcoPayoffResult({
                 </div>
               ))}
             </div>
+            {result.tcOccupancy && (
+              <p className="eco-cost-equiv ds-inset" data-testid="eco-cost-equiv-food">
+                <span>等效村民食费（不并入研究费）</span>
+                <strong className="num nw">
+                  {fmtCompact(result.tcOccupancy.equivalentVillagerFood)} 食物
+                </strong>
+                <span className="ds-muted-xs">
+                  （<span className="num nw">{fmtFixed2(result.tcOccupancy.forgoneVillagers)} 名</span> ×{' '}
+                  <span className="num nw">{fmtCompact(result.tcOccupancy.villagerFoodCost)} 食物</span>）
+                </span>
+              </p>
+            )}
             {result.costNotes.length > 0 && <p className="note eco-cost-notes">科研修正：{result.costNotes.join('；')}</p>}
             <p className="note">研究期间村民照常采集，完成后开始累计额外收入。</p>
           </section>
@@ -324,7 +391,9 @@ export function EcoPayoffResult({
                 ))}
               </div>
             ) : (
-              <p className="eco-empty-note ds-muted-sm" data-testid="eco-detail-empty">四项资源均未分配村民，暂无总收入与增量。</p>
+              <p className="eco-empty-note ds-muted-sm" data-testid="eco-detail-empty">
+                {isBlocked && hasUnreliableResources ? '没有可核实的采集增量。' : '四项资源均未分配村民，暂无总收入与增量。'}
+              </p>
             )}
             {idleResources.length > 0 && (
               <div className="eco-idle-rates ds-surface" data-testid="eco-idle-rates">
@@ -387,15 +456,6 @@ export function EcoPayoffResult({
             )}
             <p className="note eco-detail-note">各资源分别核对，不直接相加。</p>
           </section>
-
-          {result.warnings.length > 0 && (
-            <section className="eco-card eco-warnings ds-card-lg" data-testid="eco-warnings">
-              <h2>具体未计入项</h2>
-              <ul>
-                {result.warnings.map((w) => <li key={w}>{w}</li>)}
-              </ul>
-            </section>
-          )}
         </>
       )}
 

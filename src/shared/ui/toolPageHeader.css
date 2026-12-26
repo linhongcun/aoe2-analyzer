@@ -325,6 +325,12 @@ nav.tool-related.tool-related-flush { margin-bottom: 0; }
     box-shadow: var(--shadow-2);
   }
   header.tool-head .calc-dock, header.tool-head .calc-dock-actions { display: contents; }
+  header.tool-head .calc-dock-summary {
+    display: block;
+    order: -2;
+    flex: 1 0 100%;
+    text-align: left;
+  }
   header.tool-head .calc-dock-note {
     order: -1;
     flex: 1 0 100%;
