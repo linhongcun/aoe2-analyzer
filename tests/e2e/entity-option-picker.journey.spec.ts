@@ -233,6 +233,38 @@ test('P1-1 & P1-2: desktop single-column list, badge hit-test, and modal footer 
     await page.getByTestId('mix-steady-route-b').click();
     await assertFooterClear(`${width} pair-B complete`, 'mix-steady-route-b', 'japanese-samurai-light-cavalry');
 
+    // R2 P1 回归：双侧已选齐日本首项重开 B，校验逐行纵向不重叠与徽标下缘精确命中
+    const probeBadgeHit = async (optIdx: number, dxFromRight: number, dyFromBottom: number, expectedVal: string, tag: string) => {
+      await page.getByTestId('mix-steady-route-b').click();
+      const panel = page.locator('.cp-panel.eop-panel');
+      await expect(panel).toBeVisible();
+      const rowsGeom = await page.evaluate(() => {
+        const opts = [...document.querySelectorAll('.cp-panel.eop-panel [role="option"]')].slice(0, 3);
+        return opts.map((el) => {
+          const r = el.getBoundingClientRect();
+          const b = el.querySelector('.eop-badge')?.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, bRight: b?.right ?? 0, bBottom: b?.bottom ?? 0 };
+        });
+      });
+      expect(rowsGeom[0]!.bBottom, `${tag} badge1 bottom <= row1 bottom`).toBeLessThanOrEqual(rowsGeom[0]!.bottom + 0.5);
+      expect(rowsGeom[1]!.bBottom, `${tag} badge2 bottom <= row2 bottom`).toBeLessThanOrEqual(rowsGeom[1]!.bottom + 0.5);
+      expect(rowsGeom[1]!.top, `${tag} row2.top >= row1.bottom`).toBeGreaterThanOrEqual(rowsGeom[0]!.bottom - 0.5);
+      expect(rowsGeom[2]!.top, `${tag} row3.top >= row2.bottom`).toBeGreaterThanOrEqual(rowsGeom[1]!.bottom - 0.5);
+      const px = rowsGeom[optIdx]!.bRight - dxFromRight;
+      const py = rowsGeom[optIdx]!.bBottom - dyFromBottom;
+      const hitVal = await page.evaluate(({ x, y }) => {
+        return document.elementFromPoint(x, y)?.closest('[role="option"]')?.getAttribute('data-option-value') ?? null;
+      }, { x: px, y: py });
+      expect(hitVal, `${tag} elementFromPoint`).toBe(expectedVal);
+      await page.mouse.click(px, py);
+      await expect(panel).toHaveCount(0);
+      await expect(page.getByTestId('mix-steady-route-b'), `${tag} B value`).toHaveAttribute('data-value', expectedVal);
+      await expect(page.getByTestId('mix-steady-route-a'), `${tag} A unchanged`).toHaveAttribute('data-value', 'japanese-samurai-light-cavalry');
+    };
+    await probeBadgeHit(0, 4, 3, 'japanese-samurai-light-cavalry', `${width} b1-r4-b3`);
+    await probeBadgeHit(0, 9, 2, 'japanese-samurai-light-cavalry', `${width} b1-r9-b2`);
+    await probeBadgeHit(1, 39, 3, 'japanese-halberdier-hca-trebuchet', `${width} b2-r39-b3`);
+
     // 单侧 B 选日本同样避让且无横向溢出
     await page.getByTestId('mix-steady-tab-single').click();
     await page.locator('#mix-single-b-civ').click();
