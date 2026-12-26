@@ -1,5 +1,5 @@
 /** 多规模地图角色规范化、空间路段查询引擎与无像素环列物理拓扑（零 CORE / 零 ECO / 零 React）。 */
-import { getMapPhysicalModel } from '../data/mapModels';
+import { getLoadedMapModel } from '../data/mapModelsLoader';
 import { computeReplayMetricRange, getDefaultMatchSizeForMap, isMapMatchSize, isMapPlayerRole, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from './mapMatchSizeSpecs';
 import type {
   MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialEndpointKind, MapSpatialRelationKind, MapSpatialRoute,
@@ -8,6 +8,16 @@ import type {
 import { round2 } from './shared/formatNumbers';
 
 export { computeReplayMetricRange, getDefaultMatchSizeForMap, isMapMatchSize, isMapPlayerRole, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS };
+
+type SyncModelLookup = (mapId: string, matchSize: MapMatchSize) => MapPhysicalModel | undefined;
+let syncModelLookup: SyncModelLookup | null = null;
+/** 供 Node/Vitest 入口 src/data/mapModels.ts 注册全量同步查询；浏览器侧仅命中已加载缓存（issue 2624）。 */
+export function registerMapModelSyncLookup(fn: SyncModelLookup | null): void {
+  syncModelLookup = fn;
+}
+export function lookupMapModelSync(mapId: string, matchSize: MapMatchSize = '1v1'): MapPhysicalModel | undefined {
+  return getLoadedMapModel(mapId, matchSize) ?? syncModelLookup?.(mapId, matchSize);
+}
 
 const TWO_PI = Math.PI * 2;
 const DEFAULT_SPAWN_RING_RATIO = 0.38;
@@ -59,7 +69,7 @@ export function resolveSpatialDistance(input: ResolveSpatialDistanceInput): Reso
   if (!isMapMatchSize(targetSize)) {
     return { status: 'missing_model', mapId: input.mapId, matchSize: targetSize, role: validRole, routeId: input.routeId, reason: `对局规模「${String(targetSize)}」无效，仅支持排位默认规模 1v1 / 2v2 / 3v3 / 4v4。` };
   }
-  const model = getMapPhysicalModel(input.mapId, targetSize);
+  const model = input.model ?? lookupMapModelSync(input.mapId, targetSize);
   if (!model) return { status: 'missing_model', mapId: input.mapId, matchSize: targetSize, role: validRole, routeId: input.routeId, reason: `地图「${input.mapId}」暂无 ${targetSize} 物理模型数据。` };
   const allowedRoles = getAvailableRolesForModel(model);
   if (input.role !== undefined && (!isMapPlayerRole(input.role) || !allowedRoles.includes(input.role))) {

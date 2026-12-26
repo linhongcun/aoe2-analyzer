@@ -4,7 +4,7 @@
  */
 import { civByEn, civs } from '../data';
 import { DLCS } from './dlc';
-import { pyMatch } from './search';
+import { pyMatch } from './searchText';
 import { civZhOf } from './shared/formatNumbers';
 import type { Civ } from './types';
 

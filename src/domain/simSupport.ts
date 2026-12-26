@@ -1,7 +1,7 @@
 /** #42：开局模拟是否完整支持某文明（UI 据此置灰，#39 使用）。规则与数据见 buildSim.ts 的 classifyCivEffect。 */
 import { ECO as eco } from '../data/eco';
-import { buildOrders } from '../data/buildOrders';
-import { simSupport as detail } from './buildSim';
+import { buildOrderScopes as buildOrders } from '../data/buildOrderScopes';
+import { simSupport as detail } from './buildSimCoverage';
 
 const cache = new Map<string, boolean>();
 const reasonsCache = new Map<string, string[]>();

@@ -1,5 +1,6 @@
 /** 跨页与四图共享的多局实测校准三态派生摘要与背金不可判定文案（零 React / CORE / ECO）。 */
-import type { DistanceMetric, KnownDistanceMetric, MapDistanceReplaySampleGroup, MapPhysicalModel, MapReplayManifestSummary } from './mapModelTypes';
+import { getMapModelIndex } from '../data/mapModelsIndex';
+import type { DistanceMetric, KnownDistanceMetric, MapDistanceReplaySampleGroup, MapMatchSize, MapPhysicalModel, MapReplayManifestSummary } from './mapModelTypes';
 
 const MULTI_SEED_MIN_MATCHES = 30;
 const DEFAULT_DATA_BUILD = 188329;
@@ -69,6 +70,22 @@ export function resolveMapCalibrationSummary(model: MapPhysicalModel): MapCalibr
     state: isMultiSeedCalibrated ? 'calibrated' : sampleMatchCount > 0 ? 'small_sample' : 'rms_only',
     isMultiSeedCalibrated, sampleMatchCount, observedCount, manifestMapId: meta.manifestMapId, manifestSummary: meta.manifestSummary,
     dataBuild: meta.manifestSummary?.build ?? DEFAULT_DATA_BUILD, scriptFile: base || `${model.en}.rms`, hasWalkableMetrics: meta.hasWalkableMetrics,
+  };
+}
+
+export function resolveMapCalibrationLightSummary(mapId: string, matchSize: MapMatchSize = '1v1'): MapCalibrationSummary | null {
+  const idx = getMapModelIndex(mapId, matchSize);
+  if (!idx) return null;
+  return {
+    state: idx.state,
+    isMultiSeedCalibrated: idx.isMultiSeedCalibrated,
+    sampleMatchCount: idx.sampleMatchCount,
+    observedCount: null,
+    manifestMapId: null,
+    manifestSummary: null,
+    dataBuild: idx.dataBuild,
+    scriptFile: idx.scriptFile,
+    hasWalkableMetrics: idx.hasWalkableMetrics,
   };
 }
 

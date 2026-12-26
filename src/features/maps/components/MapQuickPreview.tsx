@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { getMapPhysicalModel } from '../../../data/mapModels';
-import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { preloadMapModel, useMapPhysicalModel } from '../../../data/mapModelsLoader';
+import { resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
@@ -56,11 +56,13 @@ export function MapQuickPreview({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [item.id, open]);
 
+  const modelRes = useMapPhysicalModel(item.id, activeSize, open && hasModel);
+
   if (!open) return null;
 
   const groupLabel = MAP_GROUP_LABELS[item.group as MapGroupKey] ?? MAP_GROUP_LABELS.other;
-  const model = hasModel ? getMapPhysicalModel(item.id, activeSize) : undefined;
-  const calibration = model ? resolveMapCalibrationSummary(model) : null;
+  const model = hasModel ? modelRes.model : undefined;
+  const calibration = model ? resolveMapCalibrationSummary(model) : hasModel ? resolveMapCalibrationLightSummary(item.id, activeSize) : null;
   const sizeCounts = hasModel ? getModeledSizeCounts(item.id) : [];
   const titleId = 'map-quick-preview-title';
 
@@ -127,7 +129,7 @@ export function MapQuickPreview({
           </Link>
         </div>
 
-        {hasModel && model && calibration && (
+        {hasModel && calibration && (
           <>
             <MapSandboxCard
               mapId={item.id}
@@ -153,6 +155,8 @@ export function MapQuickPreview({
                         type="button"
                         className={`map-preview-size-btn${active ? ' on' : ''}`}
                         aria-pressed={active}
+                        onPointerEnter={() => preloadMapModel(item.id, row.size)}
+                        onFocus={() => preloadMapModel(item.id, row.size)}
                         onClick={() => onSelectSize(row.size)}
                       >
                         <span className="map-wb-size-main nw">{row.size}</span>
@@ -164,14 +168,27 @@ export function MapQuickPreview({
               </div>
 
               <div className="map-preview-provenance">
-                <MapProvenanceDetails
-                  id="map-wb-provenance-details"
-                  model={model}
-                  role={model.teamLayout.defaultRole}
-                  calibration={calibration}
-                  open={provenanceOpen}
-                  onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
-                />
+                {model ? (
+                  <MapProvenanceDetails
+                    id="map-wb-provenance-details"
+                    model={model}
+                    role={model.teamLayout.defaultRole}
+                    calibration={calibration}
+                    open={provenanceOpen}
+                    onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
+                  />
+                ) : modelRes.error ? (
+                  <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
+                    <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+                    <span>正在读取地图资料…</span>
+                    <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={modelRes.retry}>
+                      <Icon name="refresh-cw" className="ic map-wb-inline-ic" />
+                      <span>重新加载</span>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="note map-wb-fallback" role="status">正在读取地图资料…</p>
+                )}
               </div>
             </div>
           </>

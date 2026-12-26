@@ -1,7 +1,6 @@
 /** 地图目录分页无关的筛选、覆盖分级、排序、URL 编解码与去重计数纯函数模块。 */
 import type { MAP_CATALOG } from '../../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../data/mapModels';
-import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import { getIndexedMapAvailableSizes, getMapModelIndex } from '../../data/mapModelsIndex';
 import type { MapMatchSize } from '../../domain/mapModelTypes';
 import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_MATCH_SIZES } from '../../domain/mapSpatial';
 import { isMapGroupKey, MAP_GROUP_LABELS, MAP_GROUP_ORDER, type MapGroupKey } from '../../domain/mapSearchMeta';
@@ -160,7 +159,7 @@ const matchesNonCoverage = (map: MapCatalogItem, sizes: readonly MapMatchSize[],
 export function computeCoverageCounts(maps: readonly MapCatalogItem[], state: MapCatalogFilterState): MapCoverageCounts {
   let all = 0, model = 0, basic = 0, featured = 0;
   for (const map of maps) {
-    const sizes = getMapAvailableMatchSizes(map.id);
+    const sizes = getIndexedMapAvailableSizes(map.id);
     const hasModel = sizes.length > 0;
     if (!matchesNonCoverage(map, sizes, state)) continue;
     if (!state.featured || map.featured) {
@@ -176,23 +175,22 @@ export function computeCoverageCounts(maps: readonly MapCatalogItem[], state: Ma
 export function filterAndSortMaps(maps: readonly MapCatalogItem[], state: MapCatalogFilterState): MapCatalogEntrySummary[] {
   const matched: MapCatalogEntrySummary[] = [];
   for (const item of maps) {
-    const availableSizes = getMapAvailableMatchSizes(item.id);
+    const availableSizes = getIndexedMapAvailableSizes(item.id);
     const hasModel = availableSizes.length > 0;
     if (!matchesNonCoverage(item, availableSizes, state)) continue;
     if ((state.coverage === 'model' && !hasModel) || (state.coverage === 'basic' && hasModel) || (state.featured && !item.featured)) continue;
 
     const defaultSize = hasModel ? getDefaultMatchSizeForMap(item.id, availableSizes) : '1v1';
     const activeSize = hasModel && state.forSize && availableSizes.includes(state.forSize) ? state.forSize : defaultSize;
-    const model = hasModel ? getMapPhysicalModel(item.id, activeSize) : undefined;
-    const calibration = model ? resolveMapCalibrationSummary(model) : null;
+    const idx = hasModel ? getMapModelIndex(item.id, activeSize) : undefined;
     matched.push({
       item,
       availableSizes,
       hasModel,
       defaultSize,
       activeSize,
-      matchCount: calibration?.sampleMatchCount ?? 0,
-      calibrationState: calibration?.state ?? 'basic',
+      matchCount: idx?.sampleMatchCount ?? 0,
+      calibrationState: idx?.state ?? 'basic',
       shortDescription: stripMapNamePrefix(item.description, item.name),
     });
   }
@@ -204,7 +202,7 @@ export function filterAndSortMaps(maps: readonly MapCatalogItem[], state: MapCat
 
 export function buildMapDetailHref(mapId: string, forSize?: MapMatchSize | ''): string {
   const sp = new URLSearchParams({ map: mapId });
-  const sizes = getMapAvailableMatchSizes(mapId);
+  const sizes = getIndexedMapAvailableSizes(mapId);
   if (sizes.length > 0 && forSize && sizes.includes(forSize) && forSize !== getDefaultMatchSizeForMap(mapId, sizes)) {
     sp.set('size', forSize);
   }
@@ -216,11 +214,10 @@ export function getModeledSizeCounts(mapId: string): readonly {
   readonly matchCount: number;
   readonly state: 'calibrated' | 'small_sample' | 'rms_only';
 }[] {
-  const sizes = getMapAvailableMatchSizes(mapId);
+  const sizes = getIndexedMapAvailableSizes(mapId);
   return MAP_MATCH_SIZES.filter((sz) => sizes.includes(sz)).map((size) => {
-    const model = getMapPhysicalModel(mapId, size);
-    const cal = model ? resolveMapCalibrationSummary(model) : null;
-    return { size, matchCount: cal?.sampleMatchCount ?? 0, state: cal?.state ?? 'rms_only' };
+    const idx = getMapModelIndex(mapId, size);
+    return { size, matchCount: idx?.sampleMatchCount ?? 0, state: idx?.state ?? 'rms_only' };
   });
 }
 

@@ -21,7 +21,7 @@ import { unitTierOf } from '../../../domain/family';
 import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../../domain/gameIds';
 import { healingLink } from '../../../domain/garrisonHealing';
 import { AGE_ZH } from '../../../domain/ratings';
-import { sharePageUrl } from '../../../domain/sharePage';
+import { sharePageUrl } from '../../../domain/shareUrl';
 import type { Building } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';

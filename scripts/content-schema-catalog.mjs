@@ -42,6 +42,7 @@ export const SCHEMA_CATALOG = {
       ['mapPreviews', 'map-previews'],
       ['search-py', 'search-py'],
       ['page-metadata', 'page-metadata'],
+      ['civ-share-meta', 'civ-share-meta'],
       ['scripted_unmodeled_mechanisms', 'scripted-unmodeled-mechanisms'],
     ].map(([file, schema]) => [`data/game/${file}.json`, `data-${schema}.json`]),
   ),

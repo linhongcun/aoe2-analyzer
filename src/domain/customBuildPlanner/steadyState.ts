@@ -1,5 +1,7 @@
 /** Step A：稳态训练、房屋与续田维护开销及有限自然食物预算。 */
 import { evaluateFarmFood } from '../foodAmountFacts';
+import { FORAGE_BUSH_FOOD } from '../naturalFoodConstants';
+export { FORAGE_BUSH_FOOD };
 import { estimateSteadyEffectiveCamps } from '../buildSimCampPayback';
 import { EXPANDABLE_CAMP_TASKS, computeTaskTotalRatePerMin, type ExpandableCampTask } from '../buildSimCampSlots';
 import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
@@ -15,7 +17,6 @@ import { filterSandboxProductionWarnings } from './sandboxProductionWarnings';
 
 const steadyCampPhysicsCache = new WeakMap<SteadyStateSummary, CivCampPhysicsSnapshot>();
 
-export const FORAGE_BUSH_FOOD = 125;
 const RES: Res[] = ['food', 'wood', 'gold', 'stone'];
 const zero = (): Stock => ({ food: 0, wood: 0, gold: 0, stone: 0 });
 const addStock = (a: Stock, b: Stock) => {

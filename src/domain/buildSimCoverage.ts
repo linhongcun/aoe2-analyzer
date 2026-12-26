@@ -11,7 +11,7 @@ import {
 } from './gurjaraEconomy';
 import { mapucheContext, mapucheRowClass, hasMapucheMarker, MAPUCHE_SOURCE_REASON, type MapucheRawTech } from './mapucheEconomy';
 import { chineseContext, chineseRowClass, hasChineseMarker, CHINESE_SOURCE_REASON, type ChineseRawTech } from './chineseEconomy';
-import { civMechanism, mechanismContext } from './buildSimMechanisms';
+import { mechanismContext, mechanismStartingBuildings, prepareMechanismBuildOrder } from './buildSimMechanismMeta';
 import type { BuildOrder } from './buildOrder';
 import type { EcoData, EffectRow } from './buildSim';
 import { TC_UNITS, TECH_OPS, RES_START, COST_ATTR, RES_STOCK, TECH_RES, RES_DEPOSIT } from './buildSimEffects';
@@ -115,10 +115,10 @@ export function simScope(eco: EcoData, bos: BuildOrder[], civ?: string) {
   const context = mechanismContext(eco, civ);
   const { armenians, georgians } = context;
   if (armenians?.infrastructure || georgians?.infrastructure || context.mapuche?.infrastructure || context.poles?.infrastructure)
-    bos = bos.map((order) => civMechanism(civ).prepare!(order, civ!, eco));
+    bos = bos.map((order) => prepareMechanismBuildOrder(order, civ!, eco));
   const units = new Set<number>([VILLAGER_UNIT_ID]);
   const buildings = new Set<number>([...TC_UNITS, HOUSE_ID, ...FARM_UNITS]);
-  for (const id of civMechanism(civ).startingBuildings?.(context) ?? []) buildings.add(id);
+  for (const id of mechanismStartingBuildings(civ, context)) buildings.add(id);
   const techs = new Set<number>([...AGE_TECH_IDS, ...Object.keys(eco.ecoTechs).map(Number)]);
   for (const b of bos)
     for (const st of b.steps)

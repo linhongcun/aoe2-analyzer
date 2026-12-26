@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
+import { resolve as resolvePath } from 'node:path';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { parseImports } from '../../scripts/check-layers.mjs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 纯 JS CI 策略脚本
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
@@ -564,5 +567,25 @@ describe('1v1 掉血时间线双轨布局与精确列表', () => {
     expect(noSeek).toContain('按对方生命下降的画面采样，同帧可能有多次伤害。');
     expect(noSeek).not.toContain('可回看');
     expect((noSeek.match(/<button[^>]*disabled/g) ?? []).length).toBe(3);
+  });
+
+  it('默认 1v1 Duel 与 BattleReplaySides 静态闭包隔离 MixedDuel/garrisonGeneral（issue 2624）', () => {
+    const visited = new Set<string>();
+    const queue = ['src/features/duel/components/Duel.tsx', 'src/features/duel/components/BattleReplaySides.tsx'];
+    while (queue.length) {
+      const rel = queue.shift()!;
+      if (visited.has(rel)) continue;
+      visited.add(rel);
+      if (!/\.(?:ts|tsx|js|jsx|mjs|cjs)$/u.test(rel)) continue;
+      for (const edge of parseImports(resolvePath(rel))) if (edge.to && !edge.dynamic && !edge.typeOnly && !visited.has(edge.to)) queue.push(edge.to);
+    }
+    for (const forbidden of [
+      'src/features/duel/components/MixedDuel.tsx',
+      'src/features/duel/logic/mixedBuildings.ts',
+      'src/domain/garrisonGeneral.ts',
+      'src/domain/garrison/types.ts',
+      'src/domain/garrison/techFilter.ts',
+      'data/game/garrison_general.json',
+    ]) expect(visited.has(forbidden), forbidden).toBe(false);
   });
 });

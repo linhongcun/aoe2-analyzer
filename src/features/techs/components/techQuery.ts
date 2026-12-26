@@ -2,7 +2,7 @@ import { TECH_AKA } from '../../../data/aliases';
 import { civByEn } from '../../../data';
 import { DLCS } from '../../../domain/dlc';
 import { techReleaseMatches } from '../../../domain/introductions';
-import { norm, pyMatch } from '../../../domain/search';
+import { norm, pyMatch } from '../../../domain/searchText';
 import type { Tech } from '../../../domain/types';
 
 export interface TechListFilters {

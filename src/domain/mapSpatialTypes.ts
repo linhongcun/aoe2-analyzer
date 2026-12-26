@@ -69,6 +69,7 @@ export type MapGoldPositionReferenceGroup = ClosedMapGoldPositionReferenceGroup 
 
 export interface ResolveSpatialDistanceInput {
   readonly mapId: string; readonly matchSize?: MapMatchSize; readonly role?: MapPlayerRole; readonly routeId: MapSpatialRouteId;
+  readonly model?: MapPhysicalModel;
 }
 export type ResolvedSpatialDistance =
   | { readonly status: 'found'; readonly mapId: string; readonly matchSize: MapMatchSize; readonly role: MapPlayerRole; readonly routeId: MapSpatialRouteId; readonly model: MapPhysicalModel; readonly route: MapSpatialRoute; readonly metric: DistanceMetric }

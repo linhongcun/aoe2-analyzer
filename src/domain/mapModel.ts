@@ -7,45 +7,26 @@ import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, baseMods, RES_START, type Mods } from './buildSimEffects';
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
-import { FORAGE_BUSH_FOOD } from './customBuildPlanner/steadyState';
+import { FORAGE_BUSH_FOOD } from './naturalFoodConstants';
+import { DEFAULT_NATURAL_FOOD_DECAY, mergeDecayRates, scaleTileRange, summarizeMineralSpecPure, summarizeZoneResourcesPure, sumTileRanges } from './mapZoneSummary';
 import type { NaturalFoodConfig } from './customBuildPlanner/types';
-import { DEFAULT_MAP_HERD_PRESET_ID, resolveLivestockUnitFood, resolveMapHerdPreset } from './mapHerdPresets';
+import { resolveLivestockUnitFood, resolveMapHerdPreset } from './mapHerdPresets';
 import type {
   BuildingFootprint, KnownDistanceMetric, MapBarrierPermissions, MapBuildConstraints, MapHerdPresetId,
-  MapHerdPresetSummary, MapPhysicalModel, MapStartingAssetSummary, MapZoneMineralSpec, MapZoneResourceSummary,
-  NaturalFoodAmountRef, NaturalFoodDecayRates, Provenance, ResolvedRelicEscortUnit, TileRange, ZoneFoodItemSummary, ZoneMineralSummary,
+  MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary,
+  NaturalFoodAmountRef, NaturalFoodDecayRates, Provenance, ResolvedRelicEscortUnit, TileRange, ZoneMineralSummary,
 } from './mapModelTypes';
-import { clamp } from './shared/formatNumbers';
 import type { Trees } from './types';
 
 export * from './mapModelTypes';
 export * from './mapHerdPresets';
+export { DEFAULT_NATURAL_FOOD_DECAY };
 
 export const STARTING_SCOUT_PRIORITY_IDS: readonly [2550, 1755, 751, 448] = [2550, 1755, 751, 448];
-export const DEFAULT_NATURAL_FOOD_DECAY: Readonly<NaturalFoodDecayRates> = { sheep: 0.1, boar: 0.12, berries: 0, deer: 0.12 };
 
 const RELIC_ESCORT_CASTLE_IDS = [546, 753, 2552, 448] as const;
 const RELIC_ESCORT_EARLY_IDS = [1755, 751, 2550, 448] as const;
 const BASE_START_RESOURCES = { food: 200, wood: 200, gold: 100, stone: 200 } as const;
-
-function buildDecayProvenance(herd: MapHerdPresetId): Provenance {
-  const herdWord = herd === 'cow' ? '牛' : '羊';
-  return {
-    kind: 'modeled_estimate', version: 'DE Update 188329', sourceRef: 'customBuildPlanner:DEFAULT_NATURAL_FOOD_DECAY', unit: 'ratio',
-    conditions: `常规自然食物采集腐败参考比例（${herdWord} 10%、野猪 12%、浆果 0%、鹿 12%）`,
-    summary: '采用与自定义开局规划器一致的默认腐败率估算可采净食物，实际损耗随微操变化。',
-    assumptions: [`${herdWord}按 10% 腐败、野猪按 12% 腐败、鹿按 12% 腐败、浆果 0% 腐败估算。`],
-  };
-}
-
-const clampDecay = (v: number | undefined, fb: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : fb);
-const mergeDecayRates = (decay?: Partial<NaturalFoodDecayRates>): NaturalFoodDecayRates => ({
-  sheep: clampDecay(decay?.sheep, DEFAULT_NATURAL_FOOD_DECAY.sheep),
-  boar: clampDecay(decay?.boar, DEFAULT_NATURAL_FOOD_DECAY.boar),
-  berries: clampDecay(decay?.berries, DEFAULT_NATURAL_FOOD_DECAY.berries),
-  deer: clampDecay(decay?.deer, DEFAULT_NATURAL_FOOD_DECAY.deer),
-});
-const scaleTileRange = (r: TileRange, mul: number): TileRange => ({ min: r.min * mul, typical: r.typical * mul, max: r.max * mul });
 
 /** 与 buildSim 同源的黑暗时代文明经济效果推导。 */
 function computeDarkAgeCivEco(civ: string): { mods: Mods; startingVillagers: number | undefined } {
@@ -150,62 +131,21 @@ export const getBuildingFootprint = (model: MapPhysicalModel, buildingId: number
   return Object.hasOwn(model.buildingFootprints, key) ? model.buildingFootprints[key]! : null;
 };
 
-function summarizeMineralSpec(spec: MapZoneMineralSpec): ZoneMineralSummary {
-  const clusters = spec.clusters.map((c) => ({ ...c, nominalAmount: c.tiles * spec.perTileAmount }));
-  const totalTiles = clusters.reduce((sum, c) => sum + c.tiles, 0);
-  return {
-    gaiaEntityId: spec.gaiaEntityId, perTileAmount: spec.perTileAmount, totalTiles, nominalAmount: totalTiles * spec.perTileAmount,
-    clusters, boundaryNote: spec.boundaryNote, perTileProvenance: spec.perTileProvenance,
-    ...(spec.spilloverRatio ? { spilloverRatio: spec.spilloverRatio } : {}),
-  };
-}
-
-const sumTileRanges = (ranges: readonly TileRange[]): TileRange =>
-  ranges.reduce((acc, r) => ({ min: acc.min + r.min, typical: acc.typical + r.typical, max: acc.max + r.max }), { min: 0, typical: 0, max: 0 });
-
 export function summarizeZoneResources(
   model: MapPhysicalModel, options?: { civ?: string; decay?: Partial<NaturalFoodDecayRates>; herd?: MapHerdPresetId },
 ): MapZoneResourceSummary {
-  const decayRates = mergeDecayRates(options?.decay), nf = model.zones.inside.naturalFood;
-  const preset = resolveMapHerdPreset(model, options?.herd), activeHerd: MapHerdPresetId = preset?.id ?? DEFAULT_MAP_HERD_PRESET_ID;
-  const naturalFoodItems: ZoneFoodItemSummary[] = (['sheep', 'boar', 'berries', 'deer'] as const).map((kind) => {
-    const base = nf[kind], usePreset = kind === 'sheep' && preset;
-    const count = usePreset ? preset.count : base.count;
-    const unitFood = resolveNaturalFoodUnitAmount(usePreset ? preset.amountRef : base.amountRef);
-    const decayRate = decayRates[kind];
-    const grossFood = scaleTileRange(count, unitFood);
-    return {
-      kind, entityId: usePreset ? preset.gaiaUnitId : base.entityId, count, unitFood, decayRate, grossFood,
-      estimatedGatherableFood: scaleTileRange(grossFood, 1 - decayRate),
-      themeSubstitutable: base.themeSubstitutable, provenance: usePreset ? preset.provenance : base.provenance,
-    };
-  });
-  const livestock = naturalFoodItems[0]!;
-  const herdPreset: MapHerdPresetSummary | null = preset
-    ? { id: preset.id, shortLabelZh: preset.shortLabelZh, unitZh: preset.unitZh, count: preset.count.typical, unitFood: livestock.unitFood, grossFood: livestock.grossFood.typical, netFoodTypical: livestock.estimatedGatherableFood.typical }
-    : null;
+  const baseSummary = summarizeZoneResourcesPure(model, options, resolveNaturalFoodUnitAmount);
   const civ = options?.civ && civByEn(options.civ) ? options.civ : null;
-  let civAdjustedNetFood: TileRange | null = null;
-  if (civ) {
-    const { mods: m } = computeDarkAgeCivEco(civ), dep = 1 + (m.depositBonus.food ?? 0);
-    const mul: Record<ZoneFoodItemSummary['kind'], number> = {
-      sheep: m.sheepFoodMul * (m.mayanProductivity.sheep ?? 1) * dep,
-      boar: m.huntFoodMul * (m.mayanProductivity.hunt ?? 1) * dep,
-      deer: m.huntFoodMul * (m.mayanProductivity.hunt ?? 1) * dep,
-      berries: (m.mayanProductivity.berries ?? 1) * (dep + m.foragerFood),
-    };
-    civAdjustedNetFood = sumTileRanges(naturalFoodItems.map((i) => scaleTileRange(i.estimatedGatherableFood, mul[i.kind])));
-  }
-  return {
-    mapId: model.mapId, civ, herd: activeHerd, herdPreset, decayRates, decayProvenance: buildDecayProvenance(activeHerd),
-    inside: {
-      naturalFoodItems, grossFood: sumTileRanges(naturalFoodItems.map((i) => i.grossFood)),
-      estimatedGatherableFood: sumTileRanges(naturalFoodItems.map((i) => i.estimatedGatherableFood)),
-      civAdjustedNetFood, gold: summarizeMineralSpec(model.zones.inside.gold), stone: summarizeMineralSpec(model.zones.inside.stone), wood: model.zones.inside.wood,
-    },
-    outsideNear: { gold: summarizeMineralSpec(model.zones.outsideNear.gold), stone: summarizeMineralSpec(model.zones.outsideNear.stone), hasOuterForest: model.zones.outsideNear.hasOuterForest },
-    center: model.zones.center,
+  if (!civ) return baseSummary;
+  const { mods: m } = computeDarkAgeCivEco(civ), dep = 1 + (m.depositBonus.food ?? 0);
+  const mul: Record<MapZoneResourceSummary['inside']['naturalFoodItems'][number]['kind'], number> = {
+    sheep: m.sheepFoodMul * (m.mayanProductivity.sheep ?? 1) * dep,
+    boar: m.huntFoodMul * (m.mayanProductivity.hunt ?? 1) * dep,
+    deer: m.huntFoodMul * (m.mayanProductivity.hunt ?? 1) * dep,
+    berries: (m.mayanProductivity.berries ?? 1) * (dep + m.foragerFood),
   };
+  const civAdjustedNetFood = sumTileRanges(baseSummary.inside.naturalFoodItems.map((i) => scaleTileRange(i.estimatedGatherableFood, mul[i.kind])));
+  return { ...baseSummary, civ, inside: { ...baseSummary.inside, civAdjustedNetFood } };
 }
 
 export function projectMapToNaturalFoodConfig(
@@ -234,7 +174,7 @@ export function projectMapToBuildConstraints(
     mapId: model.mapId, hasWater: model.topology.hasWater, enclosedKind: model.topology.enclosedKind,
     freeEarlyEnclosure: model.startingAssets.freeEarlyEnclosure, backForestCuttable: model.topology.backForestCuttable,
     barriers: resolveMapBarrierPermissions(model, civ, ctx), naturalFood: projectMapToNaturalFoodConfig(model, options),
-    insideGoldCap: capOf(summarizeMineralSpec(model.zones.inside.gold)), insideStoneCap: capOf(summarizeMineralSpec(model.zones.inside.stone)),
+    insideGoldCap: capOf(summarizeMineralSpecPure(model.zones.inside.gold)), insideStoneCap: capOf(summarizeMineralSpecPure(model.zones.inside.stone)),
     siteDistanceTiles: { wood: d.siteWoodFromTcTiles, berries: d.siteBerriesFromTcTiles, gold: d.siteGoldFromTcTiles, stone: d.siteStoneFromTcTiles, boar: d.siteBoarFromTcTiles },
   };
 }

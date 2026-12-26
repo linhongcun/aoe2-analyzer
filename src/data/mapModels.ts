@@ -4,6 +4,7 @@
  */
 import raw from '../../data/game/mapModels.json';
 import { computeReplayMetricRange, isMapMatchSize, MAP_MATCH_SIZES, MAP_RANKED_SIZE_SPECS } from '../domain/mapMatchSizeSpecs';
+import { registerMapModelSyncLookup } from '../domain/mapSpatial';
 import type {
   DistanceMetric,
   MapBackGoldReference,
@@ -424,3 +425,6 @@ export function hasMultiSizeMapModels(mapId: string): boolean {
 export function getMapModelsForMap(mapId: string): readonly MapPhysicalModel[] {
   return MAP_MODELS_BY_MAP_ID.get(mapId) ?? EMPTY_MODELS;
 }
+
+// Node/Vitest 同步导入 src/data/mapModels.ts 时自动登记同步回退查询（issue 2624）。
+registerMapModelSyncLookup(getMapPhysicalModel);

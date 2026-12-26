@@ -16,11 +16,14 @@ export interface UseSandboxMapFlowParams {
   readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
   readonly clearMapRequestError: () => void;
   readonly clearOpeningDecodeError: () => void;
+  readonly cancelPendingMapSwitch?: () => void;
+  readonly hasPendingOrFailedMapSwitch?: () => boolean;
   readonly requestSwitchConfirm: (pending: PendingStartSwitch) => void;
 }
 
 export function useSandboxMapFlow({
-  draft, opening, mapRequestError, hasCompatibleFullPlanBundle, updateDraft, clearMapRequestError, clearOpeningDecodeError, requestSwitchConfirm,
+  draft, opening, mapRequestError, hasCompatibleFullPlanBundle, updateDraft, clearMapRequestError, clearOpeningDecodeError,
+  cancelPendingMapSwitch, hasPendingOrFailedMapSwitch, requestSwitchConfirm,
 }: UseSandboxMapFlowParams) {
   const applyMapSelection = useCallback(
     (
@@ -47,7 +50,10 @@ export function useSandboxMapFlow({
   );
 
   const handleSelectMap = useCallback((nextMapId: string | null, triggerEl: HTMLElement | null = null) => {
-    if (mapRequestError === null && nextMapId === draft.mapId) return;
+    if (mapRequestError === null && nextMapId === draft.mapId) {
+      if (hasPendingOrFailedMapSwitch?.()) cancelPendingMapSwitch?.();
+      return;
+    }
     if (nextMapId === 'nomad') {
       const linkNomad = isDefaultStandardOpening(draft.opening);
       applyMapSelection('nomad', {
@@ -79,7 +85,7 @@ export function useSandboxMapFlow({
       herd: nextMapId === null ? 'sheep' : draft.herd,
       autosolve: canAutoSolve, message: canAutoSolve ? undefined : '已更新计算条件，请确认后生成。',
     });
-  }, [draft, opening, mapRequestError, hasCompatibleFullPlanBundle, applyMapSelection, requestSwitchConfirm]);
+  }, [draft, opening, mapRequestError, hasCompatibleFullPlanBundle, applyMapSelection, requestSwitchConfirm, hasPendingOrFailedMapSwitch, cancelPendingMapSwitch]);
 
   const canAutoSolveFullPlan = (draft.mapId === 'arabia' || draft.mapId === 'arena') && hasCompatibleFullPlanBundle && opening.playability.kind === 'playable';
   const handleSelectTier = useCallback((tier: DistanceTier) => {

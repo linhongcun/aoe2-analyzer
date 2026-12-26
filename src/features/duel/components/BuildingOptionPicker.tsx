@@ -2,7 +2,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { buildingAge } from '../../../domain/availabilityAge';
 import { AGE_ZH } from '../../../domain/ratings';
-import { norm, pyMatch } from '../../../domain/search';
+import { norm, pyMatch } from '../../../domain/searchText';
 import type { Building, Trees } from '../../../domain/types';
 import { img } from '../../../shared/ui/art';
 import { PICKER_FOCUSABLE_SELECTOR, visibleFocusables } from '../../../shared/ui/focusTrap';

@@ -1,5 +1,5 @@
 import { dlcMatch } from '../../../domain/dlc';
-import { norm, pyMatch } from '../../../domain/search';
+import { norm, pyMatch } from '../../../domain/searchText';
 import type { Building } from '../../../domain/types';
 
 export interface BuildingFilter {

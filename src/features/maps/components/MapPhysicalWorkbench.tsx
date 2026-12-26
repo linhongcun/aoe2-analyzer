@@ -1,9 +1,9 @@
 /** 多规模纯物理地图建模工作台总控容器（按需懒加载，零 CORE / trees / relicIncome）。 */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { getMapAvailableMatchSizes } from '../../../data/mapModels';
+import { getIndexedMapAvailableSizes } from '../../../data/mapModelsIndex';
 import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
-import { summarizeZoneResources } from '../../../domain/mapModel';
+import { summarizeZoneResourcesPure } from '../../../domain/mapZoneSummary';
 import type { DistanceMetric, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
 import { getAvailableRolesForModel, getDefaultMatchSizeForMap, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { computeSwitchSizeTransition, parseMapAnalysisParams, serializeMapAnalysisParams } from '../mapAnalysisParams';
@@ -40,7 +40,7 @@ export default function MapPhysicalWorkbench({
   mapId, model, availableSizes, params, onUpdateParams, statusNotice,
   provenanceOpen: controlledProvOpen, onProvenanceOpenChange, provenanceDetailsRef: externalProvRef, mobileAfterSpatial,
 }: MapPhysicalWorkbenchProps) {
-  const effectiveAvailableSizes = useMemo(() => availableSizes ?? getMapAvailableMatchSizes(mapId), [availableSizes, mapId]);
+  const effectiveAvailableSizes = useMemo(() => availableSizes ?? getIndexedMapAvailableSizes(mapId), [availableSizes, mapId]);
   const capabilities = useMemo(() => resolveMapWorkbenchCapabilities(model, effectiveAvailableSizes), [model, effectiveAvailableSizes]);
   const calibration = useMemo(() => resolveMapCalibrationSummary(model), [model]);
 
@@ -82,7 +82,7 @@ export default function MapPhysicalWorkbench({
     [params, analysisOpts, effectiveAvailableSizes, mapId, model.name],
   );
   const activeState = parsed.state;
-  const zoneSummary = useMemo(() => summarizeZoneResources(model, { herd: activeState.herd }), [model, activeState.herd]);
+  const zoneSummary = useMemo(() => summarizeZoneResourcesPure(model, { herd: activeState.herd }), [model, activeState.herd]);
   const routeFamily = useMemo(() => resolveRouteFamilyForModel(model, capabilities.isOpenMap), [model, capabilities.isOpenMap]);
 
   const commitState = useCallback(

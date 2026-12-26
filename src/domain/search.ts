@@ -1,6 +1,9 @@
 /** 全局搜索：文明/单位/科技/建筑/地图/加成/页面统一索引与打分（纯函数） */
 import extraPy from '../../data/game/search-py.json';
 import { PAGES } from '../shared/nav/pageRegistry';
+import { norm, pyMatch } from './searchText';
+
+export { norm, pyMatch };
 
 export interface SearchItem {
   kind: 'civ' | 'unit' | 'tech' | 'building' | 'map' | 'bonus' | 'page';
@@ -34,9 +37,6 @@ export interface SearchItem {
   altPy?: { py?: string; pyi?: string }[];
 }
 
-/** 归一化：不分大小写、忽略所有空白（「Fast Castle」=「fastcastle」） */
-export const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
-
 /** 补全加成、页面与地图在构建期生成的拼音字段，排序与其他类型一致。 */
 export function withSearchPy(it: SearchItem): SearchItem {
   if (it.kind !== 'bonus' && it.kind !== 'page' && it.kind !== 'map') return it;
@@ -61,12 +61,6 @@ export function score(it: SearchItem, raw: string): number {
   const keyword = it.keywords?.some((x) => norm(x).includes(q)) ? 10 : 0;
   return Math.max(main, ...a, ...al, abbrScore, pyMatch(it, q) || (it.altPy ?? []).some((x) => pyMatch(x, q)) ? TIER.py : 0, keyword, 0);
 }
-/** issue 123 拼音只认前缀，ü 写 v 和写 u 都算 */
-export const pyMatch = (it: { py?: string; pyi?: string }, q: string) => {
-  if (!/^[a-z]+$/.test(q)) return false;
-  const u = q.replace(/v/g, 'u');
-  return [it.py, it.pyi].some((p) => !!p && p.replace(/v/g, 'u').startsWith(u));
-};
 function score1(zh: string, en: string, q: string): number {
   const z = norm(zh),
     e = norm(en);

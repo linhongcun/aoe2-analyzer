@@ -1,7 +1,7 @@
 /** 自定义开局目标校验与文明替代建筑规范化。 */
 import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
-import { getMapPhysicalModel } from '../../data/mapModels';
+import { lookupMapModelSync } from '../mapSpatial';
 import { buildingAge, litTreeIds } from '../availabilityAge';
 import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../buildSimNotes';
 import { FISHING_SHIP_UNIT_ID, isSandboxEconomyMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
@@ -99,7 +99,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       ctx.mapModelOverride && ctx.mapModelOverride.mapId === rawMapId
         ? ctx.mapModelOverride
         : rawMapId
-          ? getMapPhysicalModel(rawMapId)
+          ? lookupMapModelSync(rawMapId, '1v1')
           : undefined;
     if (!isSandboxEconomyMapModel(model)) {
       errors.push(err('invalid_sim_params', 'mapContext.mapId', `地图环境「${rawMapId || '空'}」暂未建立物理模型。`));

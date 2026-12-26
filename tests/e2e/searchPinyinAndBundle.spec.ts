@@ -1,10 +1,11 @@
 /**
  * 全局搜索拼音边界（ü 输入 u、精锐合并前缀）与构建产物入口包体预算检查
- * （原 v080-123 有效回归迁入业务域 E2E，Issue 2391）。
+ * （原 v080-123 有效回归迁入业务域 E2E，Issue 2391；7 路预算与跨路由零泄漏护栏，issue 2624）。
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import ts from 'typescript';
 import { expect, test, type Page } from '@playwright/test';
 
 async function searchPalette(page: Page, q: string) {
@@ -16,6 +17,38 @@ async function searchPalette(page: Page, q: string) {
   await box.fill(q);
   await expect(page.locator('.cmdk-list li, .cmdk-empty').first()).toBeVisible();
   return page.locator('.cmdk-list li, .cmdk-empty');
+}
+
+function buildStaticGraph() {
+  const dir = resolve('dist/assets');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.js'));
+  const info = new Map<string, { f: string; buf: Buffer; txt: string; gz: number; imports: string[] }>();
+  for (const f of files) {
+    const buf = readFileSync(join(dir, f));
+    const txt = buf.toString('utf8');
+    const sf = ts.createSourceFile(f, txt, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+    const imports = new Set<string>();
+    for (const st of sf.statements) {
+      if ((ts.isImportDeclaration(st) || ts.isExportDeclaration(st)) && st.moduleSpecifier && ts.isStringLiteral(st.moduleSpecifier)) {
+        const spec = st.moduleSpecifier.text;
+        if (spec.startsWith('./') && spec.endsWith('.js')) imports.add(spec.slice(2));
+      }
+    }
+    info.set(f, { f, buf, txt, gz: gzipSync(buf).length, imports: [...imports] });
+  }
+  const find = (re: RegExp) => files.filter((f) => re.test(f));
+  const closure = (roots: readonly string[]) => {
+    const seen = new Set<string>();
+    const q = [...roots];
+    while (q.length) {
+      const f = q.shift()!;
+      if (!f || seen.has(f) || !info.has(f)) continue;
+      seen.add(f);
+      for (const imp of info.get(f)!.imports) if (!seen.has(imp)) q.push(imp);
+    }
+    return [...seen].sort();
+  };
+  return { files, info, find, closure };
 }
 
 test.describe('全局搜索拼音边界', () => {
@@ -34,39 +67,50 @@ test.describe('全局搜索拼音边界', () => {
 test.describe('构建产物与入口包体预算', () => {
   // 基线 162,023 字节（v0.27.0 改前入口 gzip）减 40 KB = 121,063 字节
   const MAIN_GZIP_LIMIT = 162_023 - 40 * 1024;
-  const distJs = () => {
-    const dir = resolve('dist/assets');
-    return readdirSync(dir)
-      .filter((f) => f.endsWith('.js'))
-      .map((f) => ({ f, buf: readFileSync(join(dir, f)) }));
-  };
+  const LOCKED_PREFIXES = [
+    'index-', 'core-', 'trees-', 'relicIncome-', 'bonusUsage-', 'BonusBody-', 'CommandPalette-',
+    'search-', 'mapCatalog-', 'civFormations-', 'BuildingDetail-', 'SandboxArabiaStrategyPanel-', 'SandboxArenaStrategyPanel-',
+  ] as const;
 
-  test('dist JS 不包含运行时拼音库代码', () => {
-    const hits = distJs()
-      .filter(({ buf }) => /pinyin/i.test(buf.toString('utf8')))
-      .map(({ f }) => f);
-    expect(hits).toEqual([]);
-  });
-
-  test('gzip 后入口 JS 不超过 121,063 字节', () => {
-    const entries = distJs()
-      .filter(({ f }) => /^index-.*\.js$/.test(f))
-      .map(({ f, buf }) => ({ f, gz: gzipSync(buf).length }));
+  test('dist JS 不包含运行时拼音库代码且入口 gzip <= 121,063 字节', () => {
+    const { files, info, find } = buildStaticGraph();
+    expect(files.filter((f) => /pinyin/i.test(info.get(f)!.txt))).toEqual([]);
+    const entries = find(/^index-.*\.js$/).map((f) => ({ f, gz: info.get(f)!.gz }));
     expect(entries.length, entries.map((e) => e.f).join(', ')).toBe(1);
     expect(MAIN_GZIP_LIMIT).toBe(121_063);
-    expect(entries[0]!.gz, `入口 ${entries[0]!.f} gzip ${entries[0]!.gz}，上限 ${MAIN_GZIP_LIMIT}`).toBeLessThanOrEqual(MAIN_GZIP_LIMIT);
+    expect(entries[0]!.gz, `入口 ${entries[0]!.f} gzip ${entries[0]!.gz}`).toBeLessThanOrEqual(MAIN_GZIP_LIMIT);
   });
 
-  test('入口主包不包含地图目录载荷，搜索分包不引入物理模型 mapModels', () => {
-    const all = distJs();
-    const entry = all.find(({ f }) => /^index-.*\.js$/.test(f))!;
-    const entryText = entry.buf.toString('utf8');
+  test('12 组 13 个锁定前缀恰好各 1 个，7 条 PRD 路由静态闭包与零泄漏护栏全过（issue 2624）', () => {
+    const { files, info, find, closure } = buildStaticGraph();
+    for (const prefix of LOCKED_PREFIXES) {
+      expect(files.filter((f) => f.startsWith(prefix)), prefix).toHaveLength(1);
+    }
+    const entryText = info.get(find(/^index-.*\.js$/)[0]!)!.txt;
     expect(entryText).not.toMatch(/black-forest|golden-swamp|salt-marsh|黑森林/);
     expect(entryText).not.toMatch(/mapModels|actualGridDimensionTiles|enclosedKind/);
-    const searchChunks = all.filter(({ f }) => /^(CommandPalette|search|mapCatalog)-.*\.js$/.test(f));
-    expect(searchChunks.length).toBeGreaterThanOrEqual(3);
-    for (const chunk of searchChunks) {
-      expect(chunk.buf.toString('utf8'), chunk.f).not.toMatch(/mapModels|actualGridDimensionTiles|enclosedKind/);
+    expect(closure(find(/^CommandPalette-.*\.js$/)).filter((f) => /^(mapCatalog|map-shared|productionMode)-/.test(f))).toEqual([]);
+
+    const routes: readonly (readonly [string, string[], readonly [number, number, number], RegExp])[] = [
+      ['#/', [...find(/^index-/), ...find(/^Home-/)], [5, 440, 138], /relic-logic|relicIncome|page-metadata|buildSim|mapModel-|mapCatalog|productionMode/],
+      ['#/civ/Franks', [...find(/^index-/), ...find(/^CivDetailPage-/), ...find(/^CivDetail-/), ...find(/^BonusRows-/), ...find(/^BonusBody-/), ...find(/^CivDetailShareCard-/)], [22, 2100, 435], /relic-logic|relicIncome|page-metadata|mapModel-|mapCatalog|duel-core|duel-engine|sim2d-runtime|garrison_general/],
+      ['#/maps', [...find(/^index-/), ...find(/^Maps-/)], [12, 720, 225], /mapModel-|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
+      ['#/maps?map=arena', [...find(/^index-/), ...find(/^Maps-/), ...find(/^MapPhysicalWorkbench-/), ...find(/^mapModel-arena-1v1-/)], [18, 1100, 320], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
+      ['#/sandbox', [...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/)], [24, 2350, 665], /mapModel-|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
+      ['#/sandbox?map=arena', [...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/), ...find(/^mapModel-arena-1v1-/), ...find(/^SandboxMapStrategySlot-/)], [26, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
+      ['#/duel', [...find(/^index-/), ...find(/^Duel-/)], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-/],
+    ];
+    for (const [label, roots, [maxCh, maxRawK, maxGzK], forbidden] of routes) {
+      const list = closure(roots);
+      const raw = list.reduce((s, f) => s + info.get(f)!.buf.length, 0);
+      const gz = list.reduce((s, f) => s + info.get(f)!.gz, 0);
+      expect(list.length, `${label} chunks`).toBeLessThanOrEqual(maxCh);
+      expect(raw, `${label} raw`).toBeLessThanOrEqual(maxRawK * 1024);
+      expect(gz, `${label} gz`).toBeLessThanOrEqual(maxGzK * 1024);
+      expect(list.filter((f) => forbidden.test(f)), `${label} leaks`).toEqual([]);
     }
+    expect(closure([...find(/^index-/), ...find(/^Maps-/), ...find(/^MapPhysicalWorkbench-/), ...find(/^mapModel-arena-1v1-/)]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
+    expect(closure([...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/), ...find(/^mapModel-arena-1v1-/), ...find(/^SandboxMapStrategySlot-/)]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
+    expect(files.filter((f) => f.startsWith('mapModel-'))).toHaveLength(16);
   });
 });

@@ -76,6 +76,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
   const mapFlow = useSandboxMapFlow({
     draft, opening, mapRequestError: planner.mapRequestError, hasCompatibleFullPlanBundle: bundle?.kind === 'plan' && bundle.trialKind === null,
     updateDraft: planner.updateDraft, clearMapRequestError: planner.clearMapRequestError, clearOpeningDecodeError: planner.clearOpeningDecodeError,
+    cancelPendingMapSwitch: planner.cancelPendingMapSwitch, hasPendingOrFailedMapSwitch: planner.hasPendingOrFailedMapSwitch,
     requestSwitchConfirm: startFlow.requestSwitchConfirm,
   });
 

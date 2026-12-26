@@ -9,7 +9,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { parseImports } from '../../scripts/check-layers.mjs';
 
 import { loadCore, loadTrees, type Core } from '../../src/data';
+import ecoJson from '../../data/game/eco.json';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/mapModels';
+import { getIndexedMapAvailableSizes, getMapModelIndex, MAP_MODELS_INDEX_RAW, MODELED_BUILD_MAP_IDS } from '../../src/data/mapModelsIndex';
+import { loadMapModel, resetMapModelsLoaderForTest } from '../../src/data/mapModelsLoader';
+import { NATURAL_ANIMAL_FOOD } from '../../src/domain/naturalFoodConstants';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { decodeConstruction } from '../../src/domain/construction';
 import {
@@ -418,5 +422,80 @@ describe('Map workbench URL codecs, 2D topology layouts & pure physical contract
         }
       }
     }
+  });
+});
+
+describe('mapModels 16 档懒加载与轻量索引护栏（issue 2624）', () => {
+  function staticClosure(roots: readonly string[]): Set<string> {
+    const visited = new Set<string>();
+    const queue = [...roots];
+    while (queue.length) {
+      const rel = queue.shift()!;
+      if (visited.has(rel)) continue;
+      visited.add(rel);
+      if (!/\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/u.test(rel)) continue;
+      for (const edge of parseImports(resolve(rel))) {
+        if (edge.to && !edge.dynamic && !edge.typeOnly && !visited.has(edge.to)) queue.push(edge.to);
+      }
+    }
+    return visited;
+  }
+
+  it('地图与沙盘入口静态闭包零完整 mapModels/buildSim/steadyState/eco/construction/datEffects', () => {
+    const closure = staticClosure([
+      'src/features/maps/Maps.tsx',
+      'src/features/maps/components/MapQuickPreview.tsx',
+      'src/features/maps/components/MapDetailView.tsx',
+      'src/features/maps/components/MapPhysicalWorkbench.tsx',
+      'src/features/builds/custom/CustomBuildLoader.tsx',
+      'src/features/builds/SandboxScienceFooter.tsx',
+      'src/domain/mapZoneSummary.ts',
+      'src/domain/mapCalibrationSummary.ts',
+    ]);
+    for (const forbidden of [
+      'src/data/mapModels.ts',
+      'data/game/mapModels.json',
+      'src/domain/buildSim.ts',
+      'src/domain/customBuildPlanner/steadyState.ts',
+      'data/game/eco.json',
+      'data/game/construction.json',
+      'src/domain/datEffects.ts',
+    ]) {
+      expect(closure.has(forbidden), forbidden).toBe(false);
+    }
+  });
+
+  it('NATURAL_ANIMAL_FOOD 与固定 eco.json 对账一致，紧凑索引 < 2,560 B 且全 16 档字段对齐', () => {
+    const eco = ecoJson as { animals: { sheep: { food: number }; boar: { food: number }; deer: { food: number } }; civSupply: { gurjaraMill: { livestock: { cow: { food: number } } } } };
+    expect(NATURAL_ANIMAL_FOOD.sheep).toBe(eco.animals.sheep.food);
+    expect(NATURAL_ANIMAL_FOOD.cow).toBe(eco.civSupply.gurjaraMill.livestock.cow.food);
+    expect(NATURAL_ANIMAL_FOOD.boar).toBe(eco.animals.boar.food);
+    expect(NATURAL_ANIMAL_FOOD.deer).toBe(eco.animals.deer.food);
+
+    expect(Buffer.byteLength(JSON.stringify(MAP_MODELS_INDEX_RAW), 'utf8')).toBeLessThan(2560);
+    expect(MAP_MODELS_INDEX_RAW.r).toHaveLength(40);
+    expect([...MODELED_BUILD_MAP_IDS]).toEqual(['arena', 'arabia']);
+    for (const mapId of ['arena', 'arabia', 'nomad', 'black-forest'] as const) {
+      expect(getIndexedMapAvailableSizes(mapId)).toEqual(['1v1', '2v2', '3v3', '4v4']);
+      for (const size of ['1v1', '2v2', '3v3', '4v4'] as const) {
+        const idx = getMapModelIndex(mapId, size)!;
+        const model = getMapPhysicalModel(mapId, size)!;
+        const cal = resolveMapCalibrationSummary(model);
+        expect(idx.state).toBe(cal.state);
+        expect(idx.sampleMatchCount).toBe(cal.sampleMatchCount);
+        expect(idx.enclosedKind).toBe(model.topology.enclosedKind);
+        expect([...idx.availableRoles]).toEqual([...model.teamLayout.availableRoles]);
+        expect(idx.defaultRole).toBe(model.teamLayout.defaultRole);
+      }
+    }
+  });
+
+  it('loadMapModel 并发去重并支持显式 model 入参的 resolveSpatialDistance', async () => {
+    resetMapModelsLoaderForTest();
+    const [a, b] = await Promise.all([loadMapModel('arena', '1v1'), loadMapModel('arena', '1v1')]);
+    expect(a).toBe(b);
+    const hit = resolveSpatialDistance({ mapId: 'arena', matchSize: '1v1', routeId: 'solo_to_enemy_wall', model: a });
+    expect(hit.status).toBe('found');
+    await expect(loadMapModel('unknown-map', '1v1')).rejects.toThrow();
   });
 });

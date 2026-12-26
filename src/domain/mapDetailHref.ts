@@ -1,10 +1,10 @@
 /** 纯领域 6 键地图详情规范化与地图页 ↔ 沙盘双向带参链接真源（CORE-free / ECO-free / 零 React）。 */
 import { MAP_CATALOG } from '../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../data/mapModels';
+import { getIndexedMapAvailableSizes, getMapModelIndex } from '../data/mapModelsIndex';
 import { setIfNotDefault } from '../shared/utils/queryCodec';
 import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from './mapHerdPresets';
 import type { DistanceTier, EnclosedKind, MapHerdPresetId, MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId } from './mapModelTypes';
-import { defaultRoleForMatchSize, defaultRoleForModel, getDefaultMatchSizeForMap, getSpatialRoutes, isMapMatchSize, normalizeRoleForMatchSize, normalizeRoleForModel } from './mapSpatial';
+import { defaultRoleForMatchSize, defaultRoleForModel, getDefaultMatchSizeForMap, getSpatialRoutes, isMapMatchSize, lookupMapModelSync, normalizeRoleForMatchSize, normalizeRoleForModel } from './mapSpatial';
 import { resolveSandboxMapCapability, type SandboxMapOrigin } from './sandboxMapCapability';
 
 const DEFAULT_SEED: DistanceTier = 'typical';
@@ -37,13 +37,18 @@ function defaultRouteFor(enclosedKind: EnclosedKind | undefined, size: MapMatchS
 export function normalizeCanonicalMapRouteId(
   model: MapPhysicalModel | undefined, size: MapMatchSize, role: MapPlayerRole,
   rawRoute: string | null | undefined, enclosedKindOverride?: EnclosedKind,
+  fallbackIndex?: { readonly mapId: string; readonly size: MapMatchSize },
 ): { readonly route: MapSpatialRouteId | null; readonly defaultRoute: MapSpatialRouteId | null } {
-  if ((model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad') return { route: null, defaultRoute: null };
-  const enclosedKind = enclosedKindOverride ?? model?.topology.enclosedKind;
+  const idx = !model && fallbackIndex ? getMapModelIndex(fallbackIndex.mapId, fallbackIndex.size) : undefined;
+  const isNomad = model ? (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad' : Boolean(idx?.isScatteredNomad);
+  if (isNomad) return { route: null, defaultRoute: null };
+  const enclosedKind = enclosedKindOverride ?? model?.topology.enclosedKind ?? idx?.enclosedKind;
   const defRoute = defaultRouteFor(enclosedKind, size, role);
   if (defRoute === null) return { route: null, defaultRoute: null };
   const secMap = secondaryMapFor(enclosedKind);
-  const primaryAllowed = (model ? getSpatialRoutes(model, { role }) : []).map((r) => r.routeId).filter((id) => !Object.hasOwn(secMap, id));
+  const primaryAllowed = model
+    ? getSpatialRoutes(model, { role }).map((r) => r.routeId).filter((id) => !Object.hasOwn(secMap, id))
+    : [...(idx?.primaryRoutesByRole[role] ?? [])];
   const fallback = primaryAllowed.length === 0 || primaryAllowed.includes(defRoute) ? defRoute : (primaryAllowed[0] ?? null);
   if (fallback === null) return { route: null, defaultRoute: null };
   const trimmed = rawRoute?.trim() ?? '';
@@ -64,7 +69,7 @@ export interface CanonicalMapDetailParamsInput {
 export function serializeCanonicalMapDetailParams(input: CanonicalMapDetailParamsInput): URLSearchParams | null {
   const mapId = input.mapId.trim();
   if (!mapId || !CATALOG_IDS.has(mapId)) return null;
-  const availableSizes = getMapAvailableMatchSizes(mapId);
+  const availableSizes = getIndexedMapAvailableSizes(mapId);
   if (availableSizes.length === 0) {
     const out = new URLSearchParams({ map: mapId });
     if (input.size && isMapMatchSize(input.size) && input.size !== '1v1') out.set('size', input.size);
@@ -72,21 +77,22 @@ export function serializeCanonicalMapDetailParams(input: CanonicalMapDetailParam
   }
   const defaultSize = input.options?.defaultSize ?? getDefaultMatchSizeForMap(mapId, availableSizes);
   const effectiveSize: MapMatchSize = input.size && isMapMatchSize(input.size) && availableSizes.includes(input.size) ? input.size : defaultSize;
-  const sizeModel = getMapPhysicalModel(mapId, effectiveSize);
-  const model = sizeModel ?? getMapPhysicalModel(mapId, defaultSize) ?? getMapPhysicalModel(mapId);
-  const isNomadLayout = input.options?.isScatteredNomad ?? (model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+  const sizeIdx = getMapModelIndex(mapId, effectiveSize);
+  const sizeModel = lookupMapModelSync(mapId, effectiveSize);
+  const model = sizeModel ?? lookupMapModelSync(mapId, defaultSize);
+  const isNomadLayout = input.options?.isScatteredNomad ?? (model ? (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad' : Boolean(sizeIdx?.isScatteredNomad));
 
   const out = new URLSearchParams({ map: mapId });
   setIfNotDefault(out, 'size', effectiveSize, defaultSize);
   if (!isNomadLayout) {
-    const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : defaultRoleForMatchSize(effectiveSize);
+    const defaultRole = sizeModel ? defaultRoleForModel(sizeModel) : sizeIdx ? sizeIdx.defaultRole : defaultRoleForMatchSize(effectiveSize);
     const normRole = sizeModel ? normalizeRoleForModel(sizeModel, input.role).role : normalizeRoleForMatchSize(effectiveSize, input.role).role;
     setIfNotDefault(out, 'role', normRole, defaultRole);
-    const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(sizeModel ?? model, effectiveSize, normRole, input.route, input.options?.enclosedKind);
+    const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(sizeModel ?? model, effectiveSize, normRole, input.route, input.options?.enclosedKind, { mapId, size: effectiveSize });
     if (normRoute !== null && normRoute !== defaultRoute) out.set('route', normRoute);
   }
   setIfNotDefault(out, 'seed', input.seed === 'min' || input.seed === 'max' ? input.seed : DEFAULT_SEED, DEFAULT_SEED);
-  const allowHerd = input.options?.hasHerdChoice ?? (model ? hasMapHerdChoice(model) : false);
+  const allowHerd = input.options?.hasHerdChoice ?? (model ? hasMapHerdChoice(model) : Boolean(sizeIdx?.hasHerdChoice));
   if (!isNomadLayout && allowHerd && input.herd && isMapHerdPresetId(input.herd)) setIfNotDefault(out, 'herd', input.herd, DEFAULT_MAP_HERD_PRESET_ID);
   return out;
 }
@@ -118,17 +124,19 @@ export function buildDomainMapSandboxHref(
     }
     if (isConvert) {
       sp.set('src_map', mapId); sp.set('src_size', state.size);
-      const srcModel = getMapPhysicalModel(mapId, state.size);
-      const isNomad = (srcModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+      const srcModel = lookupMapModelSync(mapId, state.size);
+      const srcIdx = getMapModelIndex(mapId, state.size);
+      const isNomad = srcModel ? (srcModel.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad' : Boolean(srcIdx?.isScatteredNomad);
       if (!isNomad) {
-        const defRole = srcModel ? defaultRoleForModel(srcModel) : defaultRoleForMatchSize(state.size);
+        const defRole = srcModel ? defaultRoleForModel(srcModel) : srcIdx ? srcIdx.defaultRole : defaultRoleForMatchSize(state.size);
         const normRole = srcModel ? normalizeRoleForModel(srcModel, state.role).role : normalizeRoleForMatchSize(state.size, state.role).role;
         setIfNotDefault(sp, 'src_role', normRole, defRole);
-        const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(srcModel, state.size, normRole, state.route);
+        const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(srcModel, state.size, normRole, state.route, undefined, { mapId, size: state.size });
         if (normRoute !== null && normRoute !== defaultRoute) sp.set('src_route', normRoute);
       }
       if (state.seed !== DEFAULT_SEED) sp.set('src_seed', state.seed);
-      if (!isNomad && srcModel && hasMapHerdChoice(srcModel) && state.herd === 'cow') sp.set('src_herd', 'cow');
+      const srcHasHerd = srcModel ? hasMapHerdChoice(srcModel) : Boolean(srcIdx?.hasHerdChoice);
+      if (!isNomad && srcHasHerd && state.herd === 'cow') sp.set('src_herd', 'cow');
     }
     return `/sandbox?${sp.toString()}`;
   }

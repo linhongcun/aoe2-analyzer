@@ -3,7 +3,7 @@ import { civByEn } from '../data';
 import { UNIT_ALIASES } from '../data/aliases';
 import { displayUnitAge } from './availabilityAge';
 import type { FamilyEntry } from './family';
-import { norm, pyMatch } from './search';
+import { norm, pyMatch } from './searchText';
 import { civZhOf } from './shared/formatNumbers';
 import type { Unit } from './types';
 import { unitQueryMatches } from './unitFilters';

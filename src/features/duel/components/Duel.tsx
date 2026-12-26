@@ -1,5 +1,5 @@
 /** 工具：单位 PK（1v1 / N vs M / 等资源 / 混编），URL 与结果协调。 */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
@@ -52,7 +52,7 @@ import { Side } from './DuelSelection';
 import { SwapSidesButton } from './DuelSharedParts';
 import { DuelStage } from './DuelStage';
 import { pairBatchQtyPatch } from './DuelTradeAndBudget';
-import { MixedDuel } from './MixedDuel';
+const MixedDuel = lazy(() => import('./MixedDuel').then((m) => ({ default: m.MixedDuel })));
 import { UpgradeComparison } from './UpgradeComparison';
 import { useDuelNumericState } from './useDuelNumericState';
 

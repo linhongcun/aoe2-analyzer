@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { formatHp } from '../../domain/hpFormat';
 import { DATA_SOURCES } from '../utils/dataInfo';
+import { sharePageUrl } from '../../domain/shareUrl';
 import { Icon } from './Icon';
 import { StatIcon } from './art';
 
@@ -132,7 +133,6 @@ export function CopyPageLink({
     clearTimeout(timer.current);
     let url = window.location.href;
     try {
-      const { sharePageUrl } = await import('../../domain/sharePage');
       const searchPart = effectiveSearch ? (effectiveSearch.startsWith('?') ? effectiveSearch : `?${effectiveSearch}`) : '';
       url = sharePageUrl(loc.pathname, searchPart, document.baseURI);
       await navigator.clipboard.writeText(url);

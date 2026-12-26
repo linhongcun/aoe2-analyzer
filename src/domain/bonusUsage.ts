@@ -1,13 +1,13 @@
 /** 经济/费用类文明加成与团队加成在站内各工具的计入情况（只读各工具自身判定）。 */
 import { ARMY_COST_USAGE, type EcoOnlyUnitId } from '../data/armyCostUsage';
-import { buildOrders } from '../data/buildOrders';
+import { buildOrderScopes as buildOrders } from '../data/buildOrderScopes';
 import { CONSTRUCTION_DATA as construction } from '../data/construction';
 import { CORE } from '../data/core';
 import { ECO as eco } from '../data/eco';
-import { RELIC_INCOME_RAW as relicRaw } from '../data/relicIncome';
 import { ARMENIAN_RESEARCH_IDS, ARMENIAN_RESEARCH_NOTE, armenianContext } from './armenianEconomy';
 import { BENGALI_SPAWN_NOTE } from './bengaliEconomy';
-import { CIV_MECHANISM_KEYS, classifyCivEffect, simScope, simSupport as currentSimSupport, techAtomicOk } from './buildSim';
+import { classifyCivEffect, simScope, simSupport as currentSimSupport, techAtomicOk } from './buildSimCoverage';
+import { CIV_MECHANISM_KEYS } from './buildSimMechanismMeta';
 import { CHINESE_OPENING_NOTE, chineseContext } from './chineseEconomy';
 import type { CivBonusEnt } from './civBonus';
 import { bonusDiscountCounted } from './costPolicy';
@@ -19,7 +19,7 @@ import { KHMER_FARM_NOTE, KHMER_PREREQUISITE_NOTE, khmerContext } from './khmerE
 import { MAPUCHE_TRAIN_NOTE, mapucheContext } from './mapucheEconomy';
 import { BONUS_USAGE_EXCLUDED } from './mechanismExclusions';
 import { POLISH_FARM_NOTE, POLISH_OPENING_NOTE, POLISH_STONE_NOTE, polishContext } from './polishEconomy';
-import { PRODUCTION_MODE_LABELS } from './productionMode';
+import { PRODUCTION_MODE_LABELS } from './productionModeLabels';
 import { gatherBonusIdx, gatherModel, touchesGather } from './realCost';
 import { ROMAN_WORK_NOTE, romanContext } from './romanEconomy';
 import { simSupport } from './simSupport';
@@ -29,7 +29,6 @@ import { WEI_SPAWN_NOTE } from './weiEconomy';
 /** 从机制注册表派生；排除项集中在 mechanismExclusions.ts。 */
 export const BONUS_USAGE_CIVS = Object.freeze(CIV_MECHANISM_KEYS.filter((civ) => !Object.hasOwn(BONUS_USAGE_EXCLUDED, civ)));
 type Cmd = { C: number; A: number; B: number };
-const relicMods = Object.values((relicRaw as { modifiers: Record<string, { civ: string; scope: string }> }).modifiers);
 
 export type UsageTool = 'sim' | 'gather' | 'cost' | 'armyCost' | 'construction' | 'relic' | 'repair';
 export type BonusLevel = 'all' | 'part' | 'none';
@@ -298,7 +297,7 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
       note: used ? '本方常驻团队加成已计入' : '多人施工会套用本方常驻团队加成。本条只改变建筑的工作速率，不影响建造者速率和施工工期。',
     });
   }
-  if (relicMods.some((m) => m.scope === 'team' && m.civ === b.civ))
+  if ((eco.civEco[b.civ] ?? []).some((r) => r.source === 'team' && r.effects.some((e) => e.res === 191 || e.res === 225)))
     out.push({ tool: 'relic', name: USAGE_TOOL_ZH.relic, on: true, note: '已计入：本方选用该文明时自动生效', href: '/relic-income' });
   if (/repair/i.test(b.en)) out.push({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
   return out;

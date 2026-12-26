@@ -7,6 +7,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { parseImports } from '../../scripts/check-layers.mjs';
 import {
   CHUNK_RELOAD_STORAGE_KEY, CHUNK_RELOAD_WINDOW_MS, clearChunkReloadMarker, decideChunkReload,
   extractEntryModuleScriptSrc, formatErrorDetail, isChunkLoadError, isCrossDeployEntryHtml,
@@ -545,27 +547,15 @@ describe('Cross-deploy chunk recovery & browser preload recovery', () => {
     ]);
 
     const store = memStorage();
-    expect([
-      decideChunkReload(store, '#/duel', 1_000).shouldReload,
-      readChunkReloadState(store, '#/duel', 1_500),
-      decideChunkReload(store, '#/duel', 1_500).shouldReload,
-      clearChunkReloadMarker(store, '#/duel', 1_000 + CHUNK_RELOAD_WINDOW_MS + 1),
-    ]).toEqual([true, 'already-retried', false, true]);
-
+    expect([decideChunkReload(store, '#/duel', 1_000).shouldReload, readChunkReloadState(store, '#/duel', 1_500), decideChunkReload(store, '#/duel', 1_500).shouldReload, clearChunkReloadMarker(store, '#/duel', 1_000 + CHUNK_RELOAD_WINDOW_MS + 1)]).toEqual([true, 'already-retried', false, true]);
     const err = new Error('preload failed');
     markPreloadError(err);
     const scriptEl = { getAttribute: () => './assets/index-OLD.js', src: 'https://x.test/app/assets/index-OLD.js' };
     const fakeDoc = { baseURI: 'https://x.test/app/', querySelector: () => scriptEl, querySelectorAll: () => [scriptEl] } as unknown as Document;
     const fetch200 = (async () => ({ ok: true, status: 200, text: async () => html })) as unknown as typeof fetch;
     let reloaded = false;
-    const rec = await tryRecoverCrossDeployChunkError(err, {
-      doc: fakeDoc, win: { location: { hash: '#/duel' } } as unknown as Window, getStorage: () => memStorage(),
-      now: () => 10_000, fetchImpl: fetch200, reload: () => { reloaded = true; },
-    });
-    expect([isMarkedPreloadError(err), await probeCrossDeployEntry({ doc: fakeDoc, fetchImpl: fetch200 }), rec.recovered, rec.reason, reloaded]).toEqual([
-      true, 'cross-deploy', true, 'reloaded', true,
-    ]);
-
+    const rec = await tryRecoverCrossDeployChunkError(err, { doc: fakeDoc, win: { location: { hash: '#/duel' } } as unknown as Window, getStorage: () => memStorage(), now: () => 10_000, fetchImpl: fetch200, reload: () => { reloaded = true; } });
+    expect([isMarkedPreloadError(err), await probeCrossDeployEntry({ doc: fakeDoc, fetchImpl: fetch200 }), rec.recovered, rec.reason, reloaded]).toEqual([true, 'cross-deploy', true, 'reloaded', true]);
     const listeners: Array<(ev: unknown) => void> = [];
     const cleanup = installPreloadErrorRecovery({ addEventListener: (_t: string, fn: (ev: unknown) => void) => listeners.push(fn), removeEventListener: () => {} } as unknown as Window);
     expect(listeners.length).toBeGreaterThan(0);
@@ -575,23 +565,26 @@ describe('Cross-deploy chunk recovery & browser preload recovery', () => {
 
 describe('Platform, qtyStepper & AgePicker options', () => {
   it('validates platform shortcut labels, strict decimal stepper, age options & retired atmosphere art', () => {
-    const bounds = { min: 1, max: 10, step: 1 };
+    const b = { min: 1, max: 10, step: 1 };
     expect([
-      isApplePlatform({ platform: 'MacIntel' }), isApplePlatform({ platform: 'Win32' }),
-      searchShortcutLabel({ platform: 'MacIntel' }), searchShortcutLabel({ platform: 'Win32' }),
-      parseStrictDecimal('3.5'), parseStrictDecimal('1e3'),
-      canStepQuantity('1', -1, bounds), canStepQuantity('1', 1, bounds),
-      stepQuantity('2', 1, bounds), stepQuantity('10', 1, bounds),
-      buildAgeOptions([2, 3, 4]).map((o) => o.age),
-      existsSync('public/img/atmosphere'), existsSync('src/shared/utils/atmosphereArt.ts'),
-      /cleanBuildingName\(u\.bz\)/.test(readFileSync('src/features/search/hooks.ts', 'utf8')),
-      /cleanBuildingName\(u\.bz\)/.test(readFileSync('src/features/units/components/UnitDetail.tsx', 'utf8')),
-      /cleanBuildingName\(unit\.bz\)/.test(readFileSync('src/features/units/components/UnitCatalogResults.tsx', 'utf8')),
-      /cleanBuildingName\(activeUnit\.bz\)/.test(readFileSync('src/features/units/components/UnitPreviewPanel.tsx', 'utf8')),
-      /cleanBuildingName\(unit\.bz\)/.test(readFileSync('src/domain/dashboardEconomyUnits.ts', 'utf8')),
-    ]).toEqual([
-      true, false, expect.stringContaining('K'), expect.stringContaining('K'),
-      3.5, null, false, true, '3', '10', [2, 3, 4], false, false, true, true, true, true, true,
-    ]);
+      isApplePlatform({ platform: 'MacIntel' }), isApplePlatform({ platform: 'Win32' }), searchShortcutLabel({ platform: 'MacIntel' }), searchShortcutLabel({ platform: 'Win32' }),
+      parseStrictDecimal('3.5'), parseStrictDecimal('1e3'), canStepQuantity('1', -1, b), canStepQuantity('1', 1, b), stepQuantity('2', 1, b), stepQuantity('10', 1, b),
+      buildAgeOptions([2, 3, 4]).map((o) => o.age), existsSync('public/img/atmosphere'), existsSync('src/shared/utils/atmosphereArt.ts'),
+      ...['src/features/search/hooks.ts', 'src/features/units/components/UnitDetail.tsx', 'src/features/units/components/UnitCatalogResults.tsx', 'src/features/units/components/UnitPreviewPanel.tsx', 'src/domain/dashboardEconomyUnits.ts'].map((f) => /cleanBuildingName\((?:u|unit|activeUnit)\.bz\)/.test(readFileSync(f, 'utf8'))),
+    ]).toEqual([true, false, expect.stringContaining('K'), expect.stringContaining('K'), 3.5, null, false, true, '3', '10', [2, 3, 4], false, false, true, true, true, true, true]);
+  });
+
+  it('壳层与 CommandPalette 静态闭包零泄漏 page-metadata/productionMode/relicIncome/mapCatalog/mapModelsIndex（issue 2624）', () => {
+    const visited = new Set<string>();
+    const queue = ['src/main.tsx', 'src/features/share/PageMeta.tsx', 'src/domain/shareUrl.ts', 'src/features/civs/components/CivDetailShareCard.tsx', 'src/features/search/components/CommandPalette.tsx', 'src/features/search/hooks.ts'];
+    while (queue.length) {
+      const rel = queue.shift()!;
+      if (visited.has(rel) || !/\.(?:ts|tsx|js|jsx|mjs|cjs)$/u.test(rel)) continue;
+      visited.add(rel);
+      for (const edge of parseImports(rel)) if (edge.to && !edge.dynamic && !edge.typeOnly && !visited.has(edge.to)) queue.push(edge.to);
+    }
+    for (const f of ['data/game/page-metadata.json', 'src/domain/productionMode.ts', 'src/data/relicIncome.ts', 'src/domain/relicIncome.ts', 'src/data/mapCatalog.ts', 'data/game/mapCatalog.json', 'src/data/mapModelsIndex.ts']) {
+      expect(visited.has(f), f).toBe(false);
+    }
   });
 });

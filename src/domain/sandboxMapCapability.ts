@@ -1,10 +1,10 @@
 /** 四张物理建模地图 × 四档规模（16 档）唯一能力判定矩阵、水域证据双谓词与来源分离契约（CORE-free / ECO-free / 零 React）。 */
 import { MAP_CATALOG } from '../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../data/mapModels';
-import { resolveMapCalibrationSummary } from './mapCalibrationSummary';
+import { getIndexedMapAvailableSizes, getMapModelIndex } from '../data/mapModelsIndex';
+import { resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from './mapCalibrationSummary';
 import { hasMapHerdChoice } from './mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId, MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId } from './mapModelTypes';
-import { getDefaultMatchSizeForMap, isMapMatchSize } from './mapSpatial';
+import { getDefaultMatchSizeForMap, isMapMatchSize, lookupMapModelSync } from './mapSpatial';
 
 export const NOMAD_TRIAL_PUBLIC_ENABLED = true;
 let nomadTrialPublicOverride: boolean | null = null;
@@ -101,39 +101,55 @@ export function resolveSandboxMapCapability(
   const item = CATALOG_MAP_BY_ID.get(trimmed);
   if (!item) return makeCap({ mapId: null, mapNameZh: trimmed, matchSize: validSize, kind: 'unknown_map' });
 
-  const availableSizes = getMapAvailableMatchSizes(trimmed);
+  const availableSizes = getIndexedMapAvailableSizes(trimmed);
   const hasPhysicalModel = availableSizes.length > 0;
   const catalogMeta = { id: item.id, name: item.name, en: item.en, hasPhysicalModel };
   const mapNameZh = item.id === 'nomad' ? '标准游牧' : item.name;
   if (!hasPhysicalModel) return makeCap({ mapId: item.id, mapNameZh, matchSize: validSize, kind: 'unmodeled_catalog', catalogMeta });
 
   const effectiveSize: MapMatchSize = validSize ?? getDefaultMatchSizeForMap(trimmed, availableSizes);
-  const model = options?.modelOverride ?? getMapPhysicalModel(trimmed, effectiveSize) ?? null;
-  const cal = model ? resolveMapCalibrationSummary(model) : null;
+  const model = options?.modelOverride ?? lookupMapModelSync(trimmed, effectiveSize) ?? null;
+  const idx = getMapModelIndex(trimmed, effectiveSize);
+  const cal = model ? resolveMapCalibrationSummary(model) : resolveMapCalibrationLightSummary(trimmed, effectiveSize);
+  const waterEvidence: SandboxWaterEvidence = model
+    ? resolveSandboxWaterEvidence(model)
+    : idx
+      ? idx.isScatteredNomad || idx.mapId === 'nomad'
+        ? { kind: 'out_of_trial_scope' }
+        : idx.enclosedKind === 'forest_choke'
+          ? !idx.homePondPresence || idx.homePondPresence.count === 0
+            ? { kind: 'unverified_in_sample', observedCount: idx.homePondPresence?.count ?? 0, totalSpawns: idx.homePondPresence?.total ?? 2, reasonZh: '本局两家均未观察到家池。请移除依赖水域的目标或换图。' }
+            : { kind: 'assumed_available' }
+          : idx.hasWater
+            ? { kind: 'assumed_available' }
+            : { kind: 'none_in_rms' }
+      : { kind: 'assumed_available' };
+  const supportsHerd = model ? hasMapHerdChoice(model) : Boolean(idx?.hasHerdChoice);
+  const hasModelRef = model !== null || idx !== undefined;
   const shared = {
     mapId: item.id, mapNameZh, matchSize: effectiveSize, model, catalogMeta,
     sampleMatchCount: cal?.sampleMatchCount ?? 0, isMultiSeedCalibrated: cal?.isMultiSeedCalibrated ?? false,
-    waterEvidence: resolveSandboxWaterEvidence(model),
+    waterEvidence,
   };
 
   if (effectiveSize !== '1v1') return makeCap({ ...shared, kind: 'reference_only', convertibleTo1v1: convertibleTargetFor(item.id) });
   if (FULL_PLAN_MAP_IDS.has(item.id)) {
     return makeCap({
-      ...shared, matchSize: '1v1', kind: 'full_plan', canSolveDirectly: model !== null,
-      supportsTierChoice: true, supportsHerdChoice: hasMapHerdChoice(model), supportsFullStrategy: true, supportsUnitDuelPk: true,
+      ...shared, matchSize: '1v1', kind: 'full_plan', canSolveDirectly: hasModelRef,
+      supportsTierChoice: true, supportsHerdChoice: supportsHerd, supportsFullStrategy: true, supportsUnitDuelPk: true,
     });
   }
   if (item.id === 'black-forest') {
     return makeCap({
       ...shared, mapId: 'black-forest', matchSize: '1v1', kind: 'single_match_trial', trialKind: 'bf_1v1',
-      canSolveDirectly: model !== null, supportsHerdChoice: hasMapHerdChoice(model),
+      canSolveDirectly: hasModelRef, supportsHerdChoice: supportsHerd,
     });
   }
   if (item.id === 'nomad') {
     const nomadEnabled = options?.nomadPublicEnabled ?? isNomadTrialPublicEnabled();
     return makeCap({
       ...shared, mapId: 'nomad', matchSize: '1v1', kind: 'nomad_first_vil_trial', trialKind: 'nomad_1v1',
-      canSolveDirectly: model !== null && nomadEnabled, gatedByReleaseHold: !nomadEnabled, supportsTierChoice: true,
+      canSolveDirectly: hasModelRef && nomadEnabled, gatedByReleaseHold: !nomadEnabled, supportsTierChoice: true,
     });
   }
   return makeCap({ ...shared, kind: 'reference_only' });

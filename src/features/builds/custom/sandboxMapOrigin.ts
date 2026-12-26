@@ -2,15 +2,16 @@
  * 沙盘只读来源（src_*）解析、地图参数编码、来源文案与返回原地图资料链接。
  * 零 features/maps 导入：回程链接统一消费纯领域 src/domain/mapDetailHref.ts。
  */
-import { getMapPhysicalModel } from '../../../data/mapModels';
+import { getMapModelIndex } from '../../../data/mapModelsIndex';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
 import { buildReturnToMapDetailHref, normalizeCanonicalMapRouteId } from '../../../domain/mapDetailHref';
-import { hasMapHerdChoice, isMapHerdPresetId } from '../../../domain/mapHerdPresets';
+import { isMapHerdPresetId } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../../domain/mapModelTypes';
 import {
   defaultRoleForMatchSize,
   defaultRoleForModel,
   isMapMatchSize,
+  lookupMapModelSync,
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../../domain/mapSpatial';
@@ -94,19 +95,20 @@ function extractRoleAndRoute(
   rawRole: string | null,
   rawRoute: string | null,
 ): { readonly role?: MapPlayerRole; readonly route?: MapSpatialRouteId; readonly isNomad: boolean } {
-  const model = matchSize ? getMapPhysicalModel(mapId, matchSize) : undefined;
-  const isNomad = (model?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+  const model = matchSize ? lookupMapModelSync(mapId, matchSize) : undefined;
+  const idx = matchSize ? getMapModelIndex(mapId, matchSize) : undefined;
+  const isNomad = model ? (model.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad' : Boolean(idx?.isScatteredNomad);
   if (isNomad || !matchSize) return { isNomad };
   let role: MapPlayerRole | undefined;
   let route: MapSpatialRouteId | undefined;
   if (rawRole) {
     const norm = model ? normalizeRoleForModel(model, rawRole).role : normalizeRoleForMatchSize(matchSize, rawRole).role;
-    const def = model ? defaultRoleForModel(model) : defaultRoleForMatchSize(matchSize);
+    const def = model ? defaultRoleForModel(model) : idx ? idx.defaultRole : defaultRoleForMatchSize(matchSize);
     if (norm !== def) role = norm;
   }
   if (rawRoute) {
-    const effRole = role ?? (model ? defaultRoleForModel(model) : defaultRoleForMatchSize(matchSize));
-    const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(model, matchSize, effRole, rawRoute);
+    const effRole = role ?? (model ? defaultRoleForModel(model) : idx ? idx.defaultRole : defaultRoleForMatchSize(matchSize));
+    const { route: normRoute, defaultRoute } = normalizeCanonicalMapRouteId(model, matchSize, effRole, rawRoute, undefined, { mapId, size: matchSize });
     if (normRoute && normRoute !== defaultRoute) route = normRoute;
   }
   return { ...(role ? { role } : {}), ...(route ? { route } : {}), isNomad };
@@ -170,13 +172,11 @@ export function encodeSandboxMapParams(
   if (mapId === 'arabia' || mapId === 'arena') {
     sp.set('map', mapId);
     setIfNotDefault(sp, 'tier', tier, 'typical');
-    const model = getMapPhysicalModel(mapId, '1v1');
-    if (model && hasMapHerdChoice(model) && herd === 'cow') sp.set('herd', 'cow');
+    if (getMapModelIndex(mapId, '1v1')?.hasHerdChoice && herd === 'cow') sp.set('herd', 'cow');
   } else if (mapId === 'black-forest') {
     sp.set('map', 'black-forest');
     sp.set('size', '1v1');
-    const model = getMapPhysicalModel('black-forest', '1v1');
-    if (model && hasMapHerdChoice(model) && herd === 'cow') sp.set('herd', 'cow');
+    if (getMapModelIndex('black-forest', '1v1')?.hasHerdChoice && herd === 'cow') sp.set('herd', 'cow');
     if (generated) sp.set('trial', 'bf_1v1');
   } else if (mapId === 'nomad') {
     sp.set('map', 'nomad');
