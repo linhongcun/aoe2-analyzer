@@ -6,6 +6,7 @@ import { mainAttackType } from './duelFighter';
 import { TEAM_BONUSES, TEAM_BUILDING_BONUSES } from './effects';
 import { ageAutoGenericFx } from './genericEffects';
 import { prereqChain } from './prereq';
+import { computeRamGarrisonEffect, isRamUnitId, RAM_GARRISON_CAPACITY, type RamGarrisonEffect } from './ramGarrison';
 import { civZhOf } from './shared/formatNumbers';
 import { classifySiegeUnit, isSiegeCalculableUnit, minSiegeAttackerAge } from './siegeCatalog';
 import {
@@ -42,6 +43,7 @@ export * from './siegeUrl';
 export {
   firstEffectiveSiegeTechAge,
   isSiegeCostOnlyTech,
+  isSiegeSpeedOnlyTech,
   normalizeSiegeTechs,
   siegeArmorTechs,
   siegeAttackerTechs,
@@ -79,6 +81,7 @@ export function solveSiegeVolleys(
   regenPerMin = 0,
   bdr?: SiegeBdrBreakdown,
   damageMeta: SiegeDamageMeta = EMPTY_DAMAGE_META,
+  ramGarrison?: RamGarrisonEffect,
 ): SiegeResult {
   const volleyDamage = n * damage;
   if (![hp, damage, interval, volleyDamage].every((v) => Number.isFinite(v) && v > 0) || !Number.isFinite(regenPerMin) || regenPerMin < 0) {
@@ -94,7 +97,7 @@ export function solveSiegeVolleys(
     if (!Number.isSafeInteger(hits) || hits < 1 || !Number.isFinite(gameSeconds) || !Number.isFinite(realSeconds)) {
       return unknown('伤害或用时数据待补。');
     }
-    return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}), ...damageMeta };
+    return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}), ...(ramGarrison ? { ramGarrison } : {}), ...damageMeta };
   }
 
   const regenPerInterval = (regenPerMin * interval) / 60;
@@ -106,7 +109,7 @@ export function solveSiegeVolleys(
   const regen: SiegeRegenInfo = { regenPerMin, regenPerInterval, interval, withoutRegenHits, withoutRegenGameSeconds };
 
   if (volleyDamage >= targetHp) {
-    return { verified: true, damage, hits: 1, gameSeconds: 0, realSeconds: 0, targetHp, ...(bdr ? { bdr } : {}), regen, ...damageMeta };
+    return { verified: true, damage, hits: 1, gameSeconds: 0, realSeconds: 0, targetHp, ...(bdr ? { bdr } : {}), regen, ...(ramGarrison ? { ramGarrison } : {}), ...damageMeta };
   }
   const net60 = 60 * volleyDamage - regenPerMin * interval;
   if (!(net60 > 1e-9)) {
@@ -128,7 +131,7 @@ export function solveSiegeVolleys(
   if (!Number.isSafeInteger(hits) || hits < 1 || !Number.isFinite(gameSeconds) || !Number.isFinite(realSeconds)) {
     return unknown('伤害或用时数据待补。');
   }
-  return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}), regen, ...damageMeta };
+  return { verified: true, damage, hits, gameSeconds, realSeconds, targetHp, ...(bdr ? { bdr } : {}), regen, ...(ramGarrison ? { ramGarrison } : {}), ...damageMeta };
 }
 
 /** 单位详情「算拆建筑」：仅对 211 标准可算单位且对城堡已核实时返回 true。 */
@@ -258,6 +261,7 @@ export function calculateSiege(
   targetAge?: SiegeTargetAge,
   attackerAge?: SiegeTargetAge,
   defenderCiv = '',
+  gar = 0,
 ): SiegeResult {
   const unitCls = classifySiegeUnit(u);
   if (!unitCls.calculable) return unknown(unitCls.reason ?? '当前单位暂不支持攻城测算。');
@@ -317,6 +321,22 @@ export function calculateSiege(
 
   const attacker = resolveAttackerStats(u, civ, resolvedAttackerAge, selectedTechIds, techCtx);
   const attacks: Record<string, number> = { ...attacker.bonus };
+  let ramGarrison: RamGarrisonEffect | undefined;
+  if (isRamUnitId(u.id)) {
+    if (!Number.isInteger(gar) || gar < 0 || gar > RAM_GARRISON_CAPACITY) {
+      return unknown('驻兵人数须为 0–6 的整数。');
+    }
+    const eff = computeRamGarrisonEffect({
+      ramId: u.id,
+      infantryCount: gar,
+      baseAllBuildingAttack: attacks['所有建筑'] ?? 0,
+      baseSpeed: attacker.spd,
+    });
+    if (eff) {
+      ramGarrison = eff;
+      if (gar > 0) attacks['所有建筑'] = eff.effectiveAllBuildingAttack;
+    }
+  }
   const main = mainAttackType(u);
   for (const [category, amount] of u.atks) {
     if (category === '近战' || category === '穿刺') attacks[category] = category === main ? attacker.atk : amount;
@@ -387,5 +407,5 @@ export function calculateSiege(
     minimumDamageFloor: rawDamageSum < 1,
     ownTeamBonusNotes: collectOwnTeamBonusNotes(u, b, civ, defenderCiv, armors),
   };
-  return solveSiegeVolleys(defender.hp, damage, interval, n, defender.regenPerMin, bdr, damageMeta);
+  return solveSiegeVolleys(defender.hp, damage, interval, n, defender.regenPerMin, bdr, damageMeta, ramGarrison);
 }

@@ -98,13 +98,46 @@ export {
   type Sim2dRangedChargeVariant, type Sim2dRowChargeConfig, type Sim2dRowDamagedBonusConfig,
   type Sim2dRowDeathHealConfig, type Sim2dRowDismountConfig, type Sim2dRowDodgeShieldConfig,
   type Sim2dRowFormationAuraConfig, type Sim2dRowKillScalingConfig, type Sim2dRowLowHpTransformConfig,
-  type Sim2dRowMeleeReflectionConfig, type Sim2dRowMeleeShieldConfig, type Sim2dRowOnHitAttackSpeedConfig,
+  type Sim2dRowMeleePassThroughConfig, type Sim2dRowMeleeReflectionConfig, type Sim2dRowMeleeShieldConfig, type Sim2dRowOnHitAttackSpeedConfig,
   type Sim2dRowOnHitDotConfig, type Sim2dRowOnHitSlowConfig, type Sim2dRowProjectileGuidanceConfig,
   type Sim2dRowRangedChargeConfig, type Sim2dRowRegenConfig, type Sim2dRowSecondaryProjConfig,
   type Sim2dRowSpecialConfig, type Sim2dRowSpecialTelemetry, type Sim2dRowUnitAuraConfig,
   type Sim2dSideSpecialTelemetry, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dUnitAuraKind,
 } from './specialTypes';
 export type { Sim2dOpeningEndReason, Sim2dOpeningWindow } from './openingTracker';
+
+export const SIM2D_RAM_CARRIER_IDS: ReadonlySet<number> = new Set([1258, 422, 548]);
+export const SIM2D_RAM_ALLOWED_DAT_CLASSES: ReadonlySet<number> = new Set([6, 0, 44, 4]);
+export const SIM2D_RAM_GARRISON_MAX_PER_RAM = 6;
+export type Sim2dGarrisonSourceType = 'building' | 'ram';
+
+export interface Sim2dRamGarrisonInput {
+  readonly uid: number;
+  readonly countPerRam: number;
+  readonly fighter: Fighter;
+  readonly pic?: Unit['pic'];
+  readonly datClass: number;
+  readonly special?: Sim2dRowSpecialConfig;
+}
+
+export interface Sim2dHitBucket {
+  readonly hits: number;
+  readonly damage: number;
+}
+
+export interface Sim2dCombatBreakdown {
+  readonly primaryDirect: Sim2dHitBucket;
+  readonly primaryStray: Sim2dHitBucket;
+  readonly meleeSplash: Sim2dHitBucket;
+  readonly meleePassThrough: Sim2dHitBucket;
+  readonly chargePrimary: Sim2dHitBucket;
+  readonly chargeBlast: Sim2dHitBucket;
+  readonly primaryPassThrough: Sim2dHitBucket;
+  readonly secondaryFired: number;
+  readonly secondaryDirect: Sim2dHitBucket;
+  readonly secondaryPassThrough: Sim2dHitBucket;
+  readonly otherEnemyDamage: number;
+}
 
 export type Sim2dSide = 'a' | 'b';
 export type Sim2dStatus = 'win' | 'draw' | 'timeout' | 'disengaged';
@@ -119,6 +152,8 @@ export interface Sim2dRowInput {
   readonly datClass?: number;
   /** issue 2017：纯数据特色机制配置（100% structuredClone 可克隆） */
   readonly special?: Sim2dRowSpecialConfig;
+  /** issue 2628：冲车驻军纯数据配置（仅 1258/422/548 可用，100% structuredClone 可克隆） */
+  readonly ramGarrison?: Sim2dRamGarrisonInput;
 }
 
 /** 100% 纯数据可序列化选项（严禁包含函数；进程内钩子走 Sim2dRuntimeOptions） */
@@ -186,6 +221,7 @@ export interface Sim2dRowSummary {
   readonly dismountedTotal: number;
   readonly mountedLostCost: Sim2dCostBreakdown;
   readonly aliveMaxHpTotal: number;
+  readonly combatBreakdown: Sim2dCombatBreakdown;
 }
 
 export interface Sim2dSideSummary {
@@ -279,6 +315,9 @@ export interface Sim2dUnitMeta {
   readonly initialRelicCount?: number;
   readonly sourceBuildingIndex?: number;
   readonly sourceGarrisonGroupIndex?: number;
+  readonly sourceGarrisonType?: Sim2dGarrisonSourceType;
+  readonly sourceRowIndex?: number;
+  readonly sourceCarrierUnitId?: number;
   readonly chokepointDeferred?: boolean;
   readonly shieldMax?: number;
   readonly hasCharge?: boolean;
@@ -317,6 +356,9 @@ export interface Sim2dEvent {
   readonly buildingIndex?: number;
   readonly bid?: number;
   readonly ejectedCount?: number;
+  readonly sourceType?: Sim2dGarrisonSourceType;
+  readonly carrierUnitId?: number;
+  readonly ramUid?: number;
   readonly x?: number;
   readonly y?: number;
 }

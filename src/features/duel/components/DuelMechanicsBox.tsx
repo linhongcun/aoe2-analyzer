@@ -5,6 +5,7 @@
  * ③ 底部默认折叠「已计入规则口径」（6 类静态规则 + 瓦兰吉产金估算）。
  */
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
 import { formatHp } from '../../../domain/hpFormat';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
@@ -35,12 +36,14 @@ export interface DuelMechanicsBoxProps {
   readonly simSummary?: Sim2dSummary;
   readonly fallbackLimit?: number;
   readonly fallbackReason?: Sim2dFallbackNotice['reason'];
+  readonly hasRamGarrison?: boolean;
   readonly friendlyFireOnAllies?: boolean;
   readonly hasModeledSplash?: boolean;
   readonly friendlyFireResult?: FriendlyFireResultView | null;
   readonly onRestoreFriendlyFire?: () => void;
   readonly staticNotes?: ReactNode;
   readonly hasStaticNotes?: boolean;
+  readonly onSwitchToMix?: () => void;
 }
 
 export function jumpToDuelMechBox(): void {
@@ -81,9 +84,9 @@ export function computeDuelRiskAnchor(params: {
 export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
   const {
     entries, garrisonEntries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs,
-    specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason,
+    specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason, hasRamGarrison = false,
     friendlyFireOnAllies = true, hasModeledSplash = false, friendlyFireResult, onRestoreFriendlyFire,
-    staticNotes, hasStaticNotes = false,
+    staticNotes, hasStaticNotes = false, onSwitchToMix,
   } = props;
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -97,7 +100,12 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
   const { unmodeled } = partitionDuelSpecialMechanisms(allItems, { engineMode, activeSim2dMechs });
   const hasAssumeHit = entries.some((e) => e.assumeHit);
   const ffOff = engineKind === 'sim2d' && !friendlyFireOnAllies && hasModeledSplash;
-  const hasAnyRisk = unmodeled.length > 0 || hasAssumeHit || ffOff;
+  const ramEntry = !mixed ? entries.find((e) => e.unit.id === 1258 || e.unit.id === 422 || e.unit.id === 548) : undefined;
+  const hasRamGarrisonFallback = Boolean(
+    fallbackReason === 'worker-error' &&
+      (hasRamGarrison || simSummary?.a.garrison?.some((g) => g.sourceType === 'ram') || simSummary?.b.garrison?.some((g) => g.sourceType === 'ram')),
+  );
+  const hasAnyRisk = unmodeled.length > 0 || hasAssumeHit || ffOff || hasRamGarrisonFallback;
 
   const ledger = buildDuelMechLedgerModel({
     entries, garrisonEntries, group, mixed, engineKind, activeSim2dMechs, specialTelemetry, simSummary,
@@ -108,7 +116,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
   const vgDisplay = prepareVgDisplay(vgSides, { group, usesContact: effectiveContact });
   const hasLayer3 = hasStaticNotes || vgDisplay.hasContent;
 
-  if (!hasAnyRisk && !hasLayer2 && !hasLayer3) return null;
+  if (!hasAnyRisk && !hasLayer2 && !hasLayer3 && !ramEntry) return null;
 
   const hasLedgerChips = ledger.chipsA.length > 0 || ledger.chipsB.length > 0;
 
@@ -147,6 +155,11 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
             fallbackLimit={fallbackLimit}
             fallbackReason={fallbackReason}
           />
+          {hasRamGarrisonFallback && (
+            <p className="duel-mech-ram-fallback" data-t="duel-ram-gar-fallback">
+              未能模拟冲车驻军：车内庇护、步兵移速与拆建筑增伤、车毁满血弹出均未计入。
+            </p>
+          )}
           {ffOff && (
             <div className="ff-off-banner duel-mech-ff-off" role="status" data-t="duel-ff-off-banner">
               <div className="ff-off-body">
@@ -310,6 +323,19 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
             {vgDisplay.hasContent && <VgNotes sides={vgSides} group={group} usesContact={effectiveContact} />}
           </div>
         </details>
+      )}
+      {ramEntry && (
+        <div className="duel-mech-ram-guide" data-t="duel-ram-guide">
+          <p className="duel-mech-ram-guide-text">当前按空车计算。要让步兵进车，请切换到混编。</p>
+          <div className="duel-mech-ram-guide-links">
+            {onSwitchToMix ? (
+              <button type="button" className="duel-mech-ram-guide-btn" onClick={onSwitchToMix}>切换到混编</button>
+            ) : (
+              <Link className="duel-mech-ram-guide-btn" to="/duel?m=mix">切换到混编</Link>
+            )}
+            <Link className="duel-mech-ram-guide-btn" to={`/siege?unit=${ramEntry.unit.id}`}>试算拆建筑</Link>
+          </div>
+        </div>
       )}
     </section>
   );

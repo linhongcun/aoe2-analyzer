@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { formatHp } from '../../../domain/hpFormat';
-import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE, type Sim2dSummary } from '../../../domain/sim2d/types';
+import type { Sim2dSummary } from '../../../domain/sim2d/types';
 import { formatWeighted, weightedCost } from '../../../domain/weightedCost';
 import { formatMountedLong } from '../logic/dismountFormat';
 import { formatGameSeconds } from '../logic/duelTime';
-import { costBreakdownParts, formatCostBreakdown, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
+import { formatCostBreakdown } from '../logic/sim2dFrameCost';
+import { computeGarrisonDeathTimeline } from '../logic/sim2dGarrisonTimeline';
 import type { Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 
 interface LossRow {
@@ -25,10 +26,22 @@ const sideRows = (side: Sim2dSummary['a']): LossRow[] => [
     key: `building-${b.buildingIndex}`, source: b.name, lostCount: b.alive ? '0 / 1' : '1 / 1', output: b.damageDealt, cost: b.lostCost,
     note: b.garrisonInitial > 0 ? `原驻军 ${b.garrisonInitial} 人，弹出不等于损失` : undefined,
   })),
-  ...(side.garrison ?? []).map((g) => ({
-    key: `garrison-${g.buildingIndex}-${g.uid}`, source: `驻军 ${g.name}`, lostCount: `${g.lost} / ${g.initial}`, output: g.damageDealt, cost: g.lostCost,
-    note: g.ejected > g.lost ? `${g.ejectedAlive} 弹出存活不计损失` : undefined,
-  })),
+  ...(side.garrison ?? []).map((g) => {
+    const isRam = g.sourceType === 'ram';
+    const counts = isRam
+      ? `车内存活 ${g.shelteredAlive} 名 · 弹出存活 ${g.ejectedAlive} 名 · 弹出后阵亡 ${g.lost} 名`
+      : g.ejected > g.lost
+        ? `${g.ejectedAlive} 弹出存活不计损失`
+        : undefined;
+    return {
+      key: `garrison-${g.sourceType}-${g.garrisonGroupIndex}-${g.uid}`,
+      source: `${isRam ? '冲车驻军' : '建筑驻军'} ${g.name}`,
+      lostCount: `${g.lost} / ${g.initial}`,
+      output: g.damageDealt,
+      cost: g.lostCost,
+      note: counts,
+    };
+  }),
 ];
 
 const weightedLoss = (c: LossRow['cost']) => formatWeighted(weightedCost({ Food: c.Food, Wood: c.Wood, Gold: c.Gold, Stone: c.Stone }));
@@ -40,42 +53,7 @@ export function DuelFinalLosses({
 }) {
   const sides = [{ key: 'a' as const, label: 'A', data: summary.a }, { key: 'b' as const, label: 'B', data: summary.b }];
   const hasGarrison = sides.some(({ data }) => (data.garrison ?? []).some((g) => g.initial > 0));
-  const garGroupKey = (u: Sim2dReplayViewModel['replay']['units'][number]) =>
-    `${u.side}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
-  const garGroupsWithDismount = new Set<string>();
-  if (vm) {
-    for (const u of vm.replay.units) {
-      if (u.entityKind === 'garrison' && u.spawnKind === 'dismount' && (u.side === 'a' || u.side === 'b')) {
-        garGroupsWithDismount.add(garGroupKey(u));
-      }
-    }
-  }
-  const garrisonDeaths = vm
-    ? vm.replay.units.flatMap((unit, idx) => {
-        if (unit.entityKind !== 'garrison' || (unit.side !== 'a' && unit.side !== 'b')) return [];
-        const gKey = garGroupKey(unit);
-        if (garGroupsWithDismount.has(gKey) && unit.spawnKind !== 'dismount') return [];
-        let deathFrame = -1;
-        for (let f = 0; f < vm.replay.frameCount; f++) {
-          if (vm.replay.unitFrames[(f * vm.replay.unitCount + idx) * SIM2D_UNIT_FRAME_STRIDE + 4] === SIM2D_UNIT_STATE.Dead) { deathFrame = f; break; }
-        }
-        if (deathFrame < 0) return [];
-        const t = vm.replay.times[deathFrame] ?? 0;
-        const base = deathFrame * vm.replay.unitCount;
-        const sameGroup = vm.replay.units.flatMap((o, oi) =>
-          o.side === unit.side && o.entityKind === 'garrison' && garGroupKey(o) === gKey ? [{ o, oi }] : [],
-        );
-        const primaryUnits = sameGroup.filter(({ o }) => o.spawnKind !== 'dismount');
-        const displayName = primaryUnits[0]?.o.name ?? unit.name;
-        const denom = primaryUnits.length || sameGroup.length;
-        const alive = sameGroup.filter(({ oi }) => {
-          const st = vm.replay.unitFrames[(base + oi) * SIM2D_UNIT_FRAME_STRIDE + 4];
-          return st !== SIM2D_UNIT_STATE.Dead && st !== SIM2D_UNIT_STATE.Unborn;
-        }).length;
-        const loss = getSim2dFrameLossBreakdown(vm, deathFrame, unit.side);
-        return [{ key: `${unit.side}-${idx}-${deathFrame}`, t, label: `${formatGameSeconds(t)} 秒 ${unit.side.toUpperCase()} 驻军${displayName}阵亡 · 驻军剩余 ${alive}/${denom} · 累计损失 ${loss.total > 0 ? `${formatHp(loss.total)}（${costBreakdownParts(loss).join(' · ')}）` : '0'}` }];
-      }).sort((x, y) => x.t - y.t)
-    : [];
+  const garrisonDeaths = computeGarrisonDeathTimeline(summary, vm);
   const collapseNotes = (vm?.replay.events ?? [])
     .filter((ev) => ev.kind === 'building_destroyed' && (ev.side === 'a' || ev.side === 'b'))
     .map((ev, i) => {
@@ -84,14 +62,25 @@ export function DuelFinalLosses({
       return { key: `collapse-note-${i}`, text: `${ev.side?.toUpperCase()} ${name ?? '建筑'}倒塌事件 ${formatGameSeconds(ev.t)} 秒${marker ? `；首个可见帧 ${formatGameSeconds(marker.t)} 秒` : ''}` };
     });
   const ejections = (vm?.replay.events ?? [])
-    .filter((ev) => ev.kind === 'garrison_ejected' && (ev.side === 'a' || ev.side === 'b') && ev.buildingIndex !== undefined)
+    .filter((ev) => ev.kind === 'garrison_ejected' && (ev.side === 'a' || ev.side === 'b'))
     .sort((x, y) => x.t - y.t)
     .map((ev, i) => {
       const side = summary[ev.side as 'a' | 'b'];
-      const bldg = side.buildings?.[ev.buildingIndex!];
-      const names = [...new Set((side.garrison ?? []).filter((g) => g.buildingIndex === ev.buildingIndex).map((g) => g.name))].join('、');
+      if (ev.sourceType === 'ram') {
+        const g = (side.garrison ?? []).find((x) => x.sourceType === 'ram' && x.sourceRowIndex === ev.rowIndex);
+        const carrierName = ev.rowIndex !== undefined ? side.rows[ev.rowIndex]?.name : undefined;
+        return {
+          key: `ram-${ev.side}-${ev.rowIndex ?? i}-${i}`,
+          t: ev.t,
+          label: `${formatGameSeconds(ev.t)} 秒 ${carrierName ?? '冲车'}被毁弹出 ${ev.ejectedCount ?? 0}${g ? ` ${g.name}` : ''}`,
+        };
+      }
+      if (ev.buildingIndex === undefined) return null;
+      const bldg = side.buildings?.[ev.buildingIndex];
+      const names = [...new Set((side.garrison ?? []).filter((g) => g.sourceType !== 'ram' && g.buildingIndex === ev.buildingIndex).map((g) => g.name))].join('、');
       return { key: `${ev.side}-${ev.buildingIndex}-${i}`, t: ev.t, label: `${formatGameSeconds(ev.t)} 秒 ${bldg?.name ?? '建筑'}倒塌弹出 ${ev.ejectedCount ?? 0}${names ? ` ${names}` : ''}` };
-    });
+    })
+    .filter((x): x is { key: string; t: number; label: string } => x !== null);
 
   return (
     <section className="duel-result-card duel-final-losses" data-t="duel-final-losses" aria-labelledby="duel-final-losses-title">

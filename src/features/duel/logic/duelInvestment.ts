@@ -70,6 +70,15 @@ export function mixedSideInvestment(view: MixedSideView, input: MixedSideInput):
     seenUids.add(row.uid);
     fieldQtySum += qty;
     addCostAcc(out.field, resolved.training.price.cost, batchesForQty(qty, unitTrainCount(resolved.owner)));
+    if (row.garrison) {
+      const rg = view.rows[index]?.ramGarrison;
+      if (!rg?.valid || !rg.resolved || rg.countPerRam < 1) {
+        out.complete = false;
+      } else {
+        const garBatch = unitTrainCount(rg.resolved.owner);
+        addCostAcc(out.garrison, rg.resolved.training.price.cost, batchesForQty(qty * rg.countPerRam, garBatch));
+      }
+    }
   });
   if (input.rows.length > 0 && fieldQtySum > MIXED_MAX_FIELD_UNITS) out.complete = false;
 
@@ -119,25 +128,38 @@ export function buildMixedSummaryViewModel(input: MixedSideInput, view: MixedSid
     const keepInv = view.errors.length > 0 && view.errors.every((e) => isMixedTechErrorField(e.field)) && investment.complete;
     return makeSummaryVm({ kind: 'invalid', kindLabel: '配置待修正', countValue: '待修正', countInvalid: true, investmentValue: keepInv ? formatHp(investment.total.total) : '暂无法核算', investmentInvalid: !keepInv, techInvalid: true, showWarning: true });
   }
-  const { fieldTotal = 0, buildingCount = 0, combatGarrisonCount = 0, relicCount = 0 } = view.entityCounts ?? {};
-  const entityTotal = view.entityCounts?.entityTotal ?? fieldTotal + buildingCount + combatGarrisonCount;
+  const { fieldTotal = 0, buildingCount = 0, combatGarrisonCount = 0, relicCount = 0, ramGarrisonTotal = 0 } = view.entityCounts ?? {};
+  const entityTotal = view.entityCounts?.entityTotal ?? fieldTotal + buildingCount + combatGarrisonCount + ramGarrisonTotal;
   const extraRows = Math.max(0, input.rows.length - 1);
   const extraRowsLabel = extraRows > 0 ? `另 ${extraRows} 行` : null;
   const investmentValue = investment.complete ? formatHp(investment.total.total) : '暂无法核算';
   const investmentInvalid = !investment.complete;
 
-  if (fieldTotal > 0 && buildingCount === 0 && combatGarrisonCount === 0 && relicCount === 0) {
+  if (fieldTotal > 0 && buildingCount === 0 && combatGarrisonCount === 0 && relicCount === 0 && ramGarrisonTotal === 0) {
     return makeSummaryVm({
       kind: 'pure-field', isPureField: true, kindLabel: '纯野战', extraRowsLabel, countLabel: '野战兵力', countValue: `${fieldTotal} 名`,
       investmentValue, investmentInvalid, breakdownItems: investment.complete ? [{ key: 'field', label: null, value: formatCostParts(investment.field) }] : [],
     });
   }
   if (fieldTotal > 0) {
-    const compItems = [`${fieldTotal} 野战`, `${buildingCount} 建筑`, ...(combatGarrisonCount > 0 ? [`${combatGarrisonCount} 驻军`] : []), ...(relicCount > 0 ? [`${relicCount} 圣物`] : [])];
+    const kindLabel = buildingCount > 0 ? '阵地混编' : '驻车混编';
+    const hasAnyGar = combatGarrisonCount > 0 || ramGarrisonTotal > 0;
+    const garLabel = combatGarrisonCount > 0 ? '驻军' : '驻车';
+    const compItems = [
+      `${fieldTotal} 野战`,
+      ...(buildingCount > 0 ? [`${buildingCount} 建筑`] : []),
+      ...(combatGarrisonCount > 0 ? [`${combatGarrisonCount} 驻军`] : []),
+      ...(ramGarrisonTotal > 0 ? [`驻车 ${ramGarrisonTotal} 名`] : []),
+      ...(relicCount > 0 ? [`${relicCount} 圣物`] : []),
+    ];
     const breakdownItems: MixedSummaryBreakdownItem[] = investment.complete
-      ? [{ key: 'field', label: '野战', value: formatCostAcc(investment.field) }, { key: 'buildings', label: '建筑', value: formatCostAcc(investment.buildings) }, ...(combatGarrisonCount > 0 ? [{ key: 'garrison' as const, label: '驻军', value: formatCostAcc(investment.garrison) }] : [])]
+      ? [
+          { key: 'field', label: '野战', value: formatCostAcc(investment.field) },
+          ...(buildingCount > 0 ? [{ key: 'buildings' as const, label: '建筑', value: formatCostAcc(investment.buildings) }] : []),
+          ...(hasAnyGar ? [{ key: 'garrison' as const, label: garLabel, value: formatCostAcc(investment.garrison) }] : []),
+        ]
       : [];
-    return makeSummaryVm({ kind: 'field-buildings', kindLabel: '阵地混编', extraRowsLabel, compItems, countValue: `${entityTotal} 个`, investmentValue, investmentInvalid, breakdownItems });
+    return makeSummaryVm({ kind: 'field-buildings', kindLabel, extraRowsLabel, compItems, countValue: `${entityTotal} 个`, investmentValue, investmentInvalid, breakdownItems });
   }
   const compItems = [...(combatGarrisonCount > 0 ? [`${buildingCount} 建筑`, `${combatGarrisonCount} 驻军`] : []), ...(relicCount > 0 ? [`${relicCount} 圣物`] : [])];
   const breakdownItems: MixedSummaryBreakdownItem[] = investment.complete

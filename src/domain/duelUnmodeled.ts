@@ -199,8 +199,12 @@ export function detectUnitUnmodeled(input: {
   // 3. 践踏 / 溅射伤害
   const omitSplash = (omitModeledMeleeTrample && resolveMeleeTrample(unit, civ, age, selectedTechs) !== null) || (omitModeledRangedSplash && resolveRangedSplash(unit, civ, age, selectedTechs) !== null);
   if (!omitSplash) {
+    const splashMech: Sim2dSpecialMechId | undefined =
+      unit.chargeType === 3 && unit.chargeEvent === 1 && (unit.blastDamage ?? 0) > 0 ? 'charge-attack'
+        : unit.rng <= 1 && unit.blastAttackLevel === 130 && (unit.blastDamage ?? 0) > 0 ? 'melee-pass-through'
+          : undefined;
     if (unit.blast > 0 || ((civMask & 1) !== 0 && activeCivBonuses.some((e) => hasPositiveSplash(e.eco, unit.id)))) {
-      out.push(mech('splash', '固有溅射伤害', '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。'));
+      out.push(mech('splash', '固有溅射伤害', '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。', undefined, splashMech));
     }
     forTechBit(1, (tech, eco) => {
       if (hasPositiveSplash(eco, unit.id)) out.push(mech('splash', '践踏 / 溅射伤害', `当前按单体逐击结算，未计入范围践踏/溅射伤害${techClause(tech)}；群战表现可能明显强于此处估算。`, tech));

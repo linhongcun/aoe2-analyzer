@@ -48,7 +48,7 @@ export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
   friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrain: 'open', staggered: 'none' },
   onChangeElevation, onChangeTerrain, onChangeStaggered, onApplyRadarEnv, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
-  onResultKindChange, onExpandConfigForFocus, children,
+  onResultKindChange, onExpandConfigForFocus, onSwitchToMix, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
@@ -58,7 +58,7 @@ export function DuelStage({
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
   onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void;
-  onExpandConfigForFocus?: (targetId: string) => void; children: ReactNode;
+  onExpandConfigForFocus?: (targetId: string) => void; onSwitchToMix?: () => void; children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -397,7 +397,7 @@ export function DuelStage({
           ctx={ctx} A={resolvedBundle.meta.A} B={resolvedBundle.meta.B} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
           kite={resolvedBundle.meta.kite}
           showPendingOverlay={runState.showPendingOverlay} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
-          onRetrySim2d={runState.retry} batch={batch} resultElRef={setResEl} headingRef={resHeadingRef} onBackToConfig={focusConfigControls}
+          onRetrySim2d={runState.retry} batch={batch} resultElRef={setResEl} headingRef={resHeadingRef} onBackToConfig={focusConfigControls} onSwitchToMix={onSwitchToMix}
         />
       ) : (
         <Group
@@ -409,7 +409,7 @@ export function DuelStage({
           showPendingOverlay={runState.showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry} batch={batch} radar={radar as unknown as DuelRadarController<unknown>} onRequestRadarScan={handleRequestRadarScan}
           resultElRef={setResEl} headingRef={resHeadingRef}
-          onBackToConfig={focusConfigControls} onApplyCapPatch={onApplyCapPatch ? applyCapPatchFromResult : undefined}
+          onBackToConfig={focusConfigControls} onApplyCapPatch={onApplyCapPatch ? applyCapPatchFromResult : undefined} onSwitchToMix={onSwitchToMix}
         />
       )}
     </>

@@ -292,6 +292,7 @@ function MixedResultContent({
               simSummary={sim?.summary}
               fallbackLimit={outcome.fallbackNotice?.limit}
               fallbackReason={outcome.fallbackNotice?.reason}
+              hasRamGarrison={Boolean(input.a.rows.some((r) => Boolean(r.garrison)) || input.b.rows.some((r) => Boolean(r.garrison)))}
               friendlyFireOnAllies={friendlyFireOnAllies}
               hasModeledSplash={hasModeledSplash}
               friendlyFireResult={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null}

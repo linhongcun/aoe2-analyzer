@@ -3,6 +3,7 @@ import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from 
 import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { buildStatusChargeMechanismView, statusChargeBasePillLabel } from './duelModeledStatusCopy';
+import { computeSecondaryProjectileExtraCount } from './sim2dSpecialAdapter';
 
 export type ModeledTelemetrySource = Sim2dRowSpecialTelemetry | Sim2dSideSpecialTelemetry;
 export interface ModeledMechanismView { readonly mech: UnmodeledMechanism; readonly baseLabel: string; readonly pillLabel: string; readonly active: boolean; readonly detail: string }
@@ -29,6 +30,7 @@ export function modeledBasePillLabel(m: UnmodeledMechanism, unit: Unit): string 
   if (id === 'armor-strip') return '撕裂护甲';
   if (id === 'kill-scaling') return unit.id === 1949 || unit.id === 1951 ? '击杀属性成长' : '击杀攻击成长';
   if (id === 'secondary-projectile') return `独立副弹丸${suffix}`;
+  if (id === 'melee-pass-through') return '直线穿透';
   if (id === 'dodge-shield') return '充能躲箭盾';
   if (id === 'hussite-cover') return '后排远程减伤 50%';
   return statusChargeBasePillLabel(m) ?? m.pill;
@@ -100,7 +102,7 @@ function buildUnitAuraView(item: DuelUnmodeledEntry, m: UnmodeledMechanism, base
   return { mech: m, baseLabel, pillLabel, active, detail };
 }
 
-function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: ModeledTelemetrySource): string {
+function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMechanism, unit: Unit, allEntries: readonly DuelUnmodeledInput[], tel?: ModeledTelemetrySource): string {
   const id = m.sim2dMechId;
   if (id === 'charge-attack') {
     const isCom = m.techId === 884;
@@ -119,7 +121,11 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
       : `每击杀 1 名敌方军事单位 +1 攻击（上限 +4）；本场单兵最高叠至 +${peak} 攻击。`;
   }
   if (id === 'secondary-projectile') {
-    const extra = Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
+    const matched = allEntries.find((e) => e.side === item.side && e.unit.id === unit.id && (item.rowIndex === undefined || e.rowIndex === item.rowIndex));
+    const computedExtra = unit.secondaryProjectile
+      ? computeSecondaryProjectileExtraCount(item.civ, matched?.age ?? 4, unit, matched?.selectedTechs ?? [])
+      : Math.max(0, (unit.totalProjectiles ?? 1) - 1);
+    const extra = computedExtra > 0 ? computedExtra : Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
     const hits = fmtInt(tel?.secondaryHits ?? 0);
     const dmg = fmtInt(tel?.secondaryDamage ?? 0);
     return unit.id === 1001 || unit.id === 1003
@@ -132,6 +138,11 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
     return `满盾 ${fmtInt(unit.maxCharge ?? 0)} 层直接吸收远程弹道并按 ${fmtSec(dur)} 秒回充；本场累计拦截 ${fmtInt(tel?.shieldBlocks ?? 0)} 支远程弹道（吸收约 ${blockedDmg} 点伤害）。`;
   }
   if (id === 'hussite-cover') return `敌方远程弹道穿过战车几何投影时，为身后友军减免 50% 伤害；本场累计为后排减免 ${fmtInt(tel?.hussiteMitigated ?? 0)} 点远程伤害。`;
+  if (id === 'melee-pass-through') {
+    const hits = Math.max(0, Math.round(tel?.meleePassThroughHits ?? 0));
+    const dmg = Math.round((tel?.meleePassThroughDamage ?? 0) * 10) / 10;
+    return `从主目标向前穿透 1.0 格，按各目标独立计甲后的 50% 结算，至少 1 点。通道半宽按 0.25 格加目标碰撞半径估算，尚未经游戏实测。只计主目标后方，不伤友军；本行额外命中 ${hits} 次 · ${dmg} 点。`;
+  }
   return m.detail;
 }
 
@@ -143,7 +154,8 @@ function existingMechanismActive(m: UnmodeledMechanism, tel?: ModeledTelemetrySo
   if (id === 'regen') return tel.regenHealed > 1e-6;
   if (id === 'armor-strip') return Math.round(tel.maxArmorStrippedBySelf) > 0;
   if (id === 'kill-scaling') return Math.round(tel.totalKillStacksGained) > 0 || Math.round(tel.maxKillStacks) > 0;
-  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0;
+  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0 || Math.round(tel.secondaryPassThroughHits) > 0 || Math.round(tel.secondaryFired) > 0;
+  if (id === 'melee-pass-through') return Math.round(tel.meleePassThroughHits) > 0;
   if (id === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0;
   if (id === 'hussite-cover') return tel.hussiteMitigated > 1e-6;
   return false;
@@ -179,7 +191,7 @@ export function buildModeledMechanismView(
   const statusView = buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed });
   if (statusView) return statusView;
   const active = existingMechanismActive(m, tel);
-  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(m, item.unit, tel) };
+  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(item, m, item.unit, allEntries, tel) };
 }
 
 export function collectUniqueHeroLimitNotices(entries: readonly DuelUnmodeledInput[]): UniqueHeroLimitNotice[] {

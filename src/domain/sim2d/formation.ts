@@ -17,6 +17,7 @@ import {
   SIM2D_UNIT_STATE,
   type Sim2dBuildingsBySide,
   type Sim2dEntityKind,
+  type Sim2dGarrisonSourceType,
   type Sim2dRowInput,
   type Sim2dRowSpecialConfig,
   type Sim2dRuntimeUnit,
@@ -89,6 +90,9 @@ export interface CreateUnitParams {
   entityKind?: Sim2dEntityKind;
   buildingIndex?: number;
   garrisonGroupIndex?: number;
+  sourceGarrisonType?: Sim2dGarrisonSourceType;
+  sourceRowIndex?: number;
+  sourceCarrierUnitId?: number;
   canFire?: boolean;
   chokepointDeferred?: boolean;
   collisionRadius?: number;
@@ -131,6 +135,9 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     entityKind: p.entityKind ?? 'field',
     ...(p.buildingIndex !== undefined ? { buildingIndex: p.buildingIndex } : {}),
     ...(p.garrisonGroupIndex !== undefined ? { garrisonGroupIndex: p.garrisonGroupIndex } : {}),
+    ...(p.sourceGarrisonType !== undefined ? { sourceGarrisonType: p.sourceGarrisonType } : {}),
+    ...(p.sourceRowIndex !== undefined ? { sourceRowIndex: p.sourceRowIndex } : {}),
+    ...(p.sourceCarrierUnitId !== undefined ? { sourceCarrierUnitId: p.sourceCarrierUnitId } : {}),
     ...(p.canFire !== undefined ? { canFire: p.canFire } : {}),
     ...(p.chokepointDeferred ? { chokepointDeferred: true } : {}),
     isDynamicSpawn: p.isDynamicSpawn,
@@ -185,6 +192,9 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
           entityKind: 'garrison' as const,
           sourceBuildingIndex: u.buildingIndex,
           ...(u.garrisonGroupIndex !== undefined ? { sourceGarrisonGroupIndex: u.garrisonGroupIndex } : {}),
+          ...(u.sourceGarrisonType !== undefined ? { sourceGarrisonType: u.sourceGarrisonType } : {}),
+          ...(u.sourceRowIndex !== undefined ? { sourceRowIndex: u.sourceRowIndex } : {}),
+          ...(u.sourceCarrierUnitId !== undefined ? { sourceCarrierUnitId: u.sourceCarrierUnitId } : {}),
           ...(u.minRange > 0 ? { minRange: u.minRange } : {}),
         }
       : {}),

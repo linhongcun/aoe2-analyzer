@@ -113,6 +113,12 @@ export function SiegeTwoLineConditions({
           <span className="nw">{atkCivZh}</span>
           <span aria-hidden="true"> · </span>
           <span className="nw">{SIEGE_AGE_LABELS[config.aage]}时代</span>
+          {u && (u.id === 1258 || u.id === 422 || u.id === 548) && (
+            <>
+              <span aria-hidden="true"> · </span>
+              <span className="nw" data-testid="siege-cond-gar">{config.gar > 0 ? <>每台驻兵 <span className="num nw">{config.gar} 名</span></> : '空车'}</span>
+            </>
+          )}
           <span aria-hidden="true"> · </span>
           <span>{attackTechNames.length ? attackTechNames.join('、') : '未选科技'}</span>
         </span>
@@ -179,6 +185,7 @@ export function SiegeVerifiedBody({
   showGarrisonNote,
   zeroRealAsZero = false,
   boundaryNotes = [],
+  hasSpeedTechNote = false,
   extraHowNotes,
 }: {
   result: Extract<SiegeResult, { verified: true }>;
@@ -189,16 +196,18 @@ export function SiegeVerifiedBody({
   showGarrisonNote: boolean;
   zeroRealAsZero?: boolean;
   boundaryNotes?: readonly string[];
+  hasSpeedTechNote?: boolean;
   extraHowNotes?: ReactNode;
 }) {
   const volleyDamage = result.damage * count;
   const realText = zeroRealAsZero && result.realSeconds === 0 ? '0' : formatSiegeRealSeconds(result.realSeconds);
+  const rg = result.ramGarrison;
 
   return (
     <>
       <div className="siege-hero-box">
         <div className="siege-hero-main">
-          <span className="siege-hero-label">预计拆除用时</span>
+          <span className="siege-hero-label">预计拆除用时 · 首击从 <span className="num nw">0 秒</span>起算</span>
           <div className="siege-hero-value">
             <span className="nw">
               <span className="siege-hero-num num" data-testid="siege-game-seconds">{formatSiegeSeconds(result.gameSeconds)}</span>
@@ -218,6 +227,21 @@ export function SiegeVerifiedBody({
           </div>
         </div>
       </div>
+
+      {rg && (
+        <div className="siege-march-bar" data-testid="siege-march-bar">
+          <p className="siege-march-line">
+            <Icon name="footprints" />
+            <span>
+              接敌前行军<span aria-hidden="true">　</span>
+              <strong className="num nw">{rg.effectiveSpeed.toFixed(2)} 格/秒</strong>
+              <span aria-hidden="true">　</span>
+              <span className="num nw">10 格</span>约 <strong className="num nw">{rg.march10TilesSeconds.toFixed(1)} 秒</strong>
+            </span>
+          </p>
+          <p className="siege-note siege-march-sub">仅供参考，行军时间不计入拆除用时。</p>
+        </div>
+      )}
 
       <dl className="siege-breakdown" data-testid="siege-breakdown">
         {([
@@ -240,6 +264,7 @@ export function SiegeVerifiedBody({
         realText={realText}
         showGarrisonNote={showGarrisonNote}
         boundaryNotes={boundaryNotes}
+        hasSpeedTechNote={hasSpeedTechNote}
         extraHowNotes={extraHowNotes}
       />
     </>
@@ -372,7 +397,12 @@ export function SiegeResultCard({
 
   if (result.verified) {
     const resolvedInterval = interval ?? u.rof;
-    const boundaryNotes = siegeBoundaryNotes(u, config.civ);
+    const baseBoundaryNotes = siegeBoundaryNotes(u, config.civ);
+    const boundaryNotes =
+      u.id === 1258 && config.techs.includes(575) && !baseBoundaryNotes.includes('只算主目标，未计邻近溅射。')
+        ? ['只算主目标，未计邻近溅射。', ...baseBoundaryNotes]
+        : baseBoundaryNotes;
+    const hasSpeedTechNote = config.techs.includes(6) || (config.civ === 'Shu' && config.aage >= 3);
     return (
       <section className={traction ? 'siege-result siege-traction-result' : 'siege-result'} data-testid="siege-result" aria-labelledby="siege-result-title">
         {header(true, result.bdr, result.regen, result.targetHp, result.ownTeamBonusNotes)}
@@ -385,6 +415,7 @@ export function SiegeResultCard({
           showGarrisonNote={siegeShowsGarrisonNote(b, config.dciv)}
           zeroRealAsZero={traction}
           boundaryNotes={boundaryNotes}
+          hasSpeedTechNote={hasSpeedTechNote}
           extraHowNotes={
             traction ? (
               <div className="siege-how" data-testid="siege-how">
@@ -403,6 +434,9 @@ export function SiegeResultCard({
               <Icon name="swords" />
               <span>带入 2D 混编实战（含防御建筑还击）</span>
             </Link>
+            {config.gar > 0 && (
+              <p className="siege-note siege-duel-gar-note" data-testid="siege-duel-gar-note">混编需另选乘员，带入时先按空车。</p>
+            )}
           </div>
         )}
         {actionsSlot}

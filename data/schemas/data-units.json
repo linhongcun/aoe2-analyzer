@@ -118,7 +118,10 @@
               "minItems": 2,
               "maxItems": 2
             }
-          }
+          },
+          "passThrough": {"type": "boolean"},
+          "acc": {"type": "number", "minimum": 0, "maximum": 100},
+          "disp": {"type": "number", "minimum": 0}
         },
         "required": ["speed", "atks"],
         "additionalProperties": false

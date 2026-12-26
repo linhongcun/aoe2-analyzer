@@ -8,8 +8,9 @@ import { inferProjectileKind } from './combatDamage';
 import { solveInterceptForSpeed } from './combatRangedCharge';
 import { effectiveCollisionRadius, effectiveOutlineRadius } from './eligibility';
 import { createRuntimeUnit, toUnitMeta } from './formation';
+import { initSideRamGarrisonSlots, type RamGarrisonSlot } from './ramGarrisonRuntime';
 import { nextRand, unitInitialSeed } from './rng';
-import type { RowCombatStats } from './summary';
+import { createEmptyRowCombatStats, type RowCombatStats } from './summary';
 import {
   SIM2D_EFFECT_KIND,
   SIM2D_PHYSICS,
@@ -17,6 +18,7 @@ import {
   type Sim2dBuildingsBySide,
   type Sim2dBuildingSlotInput,
   type Sim2dGarrisonGroupInput,
+  type Sim2dRowInput,
   type Sim2dRuntimeProjectile,
   type Sim2dRuntimeUnit,
   type Sim2dSide,
@@ -26,8 +28,12 @@ import {
 export interface BuildingRuntimeState {
   readonly hasBuildingsA: boolean;
   readonly hasBuildingsB: boolean;
+  readonly hasRamGarrisonA: boolean;
+  readonly hasRamGarrisonB: boolean;
   readonly slotsA: readonly Sim2dBuildingSlotInput[];
   readonly slotsB: readonly Sim2dBuildingSlotInput[];
+  readonly ramSlotsA: readonly (RamGarrisonSlot | null)[];
+  readonly ramSlotsB: readonly (RamGarrisonSlot | null)[];
   readonly buildingStatsA: RowCombatStats[];
   readonly buildingStatsB: RowCombatStats[];
   readonly garrisonStatsA: RowCombatStats[];
@@ -36,10 +42,12 @@ export interface BuildingRuntimeState {
   readonly garrisonGroupOffsetB: number[];
   readonly ejectedByBuildingA: number[];
   readonly ejectedByBuildingB: number[];
+  readonly ejectedByRamRowA: number[];
+  readonly ejectedByRamRowB: number[];
 }
 
 function emptyStats(): RowCombatStats {
-  return { damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 };
+  return createEmptyRowCombatStats();
 }
 
 function initSideBuildingState(slots: readonly Sim2dBuildingSlotInput[]): {
@@ -63,16 +71,27 @@ function initSideBuildingState(slots: readonly Sim2dBuildingSlotInput[]): {
   return { buildingStats, garrisonStats, garrisonGroupOffset, ejectedByBuilding };
 }
 
-export function createBuildingRuntimeState(buildings?: Sim2dBuildingsBySide): BuildingRuntimeState {
+export function createBuildingRuntimeState(
+  buildings?: Sim2dBuildingsBySide,
+  rowsA: readonly Sim2dRowInput[] = [],
+  rowsB: readonly Sim2dRowInput[] = [],
+): BuildingRuntimeState {
   const slotsA = buildings?.a ?? [];
   const slotsB = buildings?.b ?? [];
   const a = initSideBuildingState(slotsA);
   const b = initSideBuildingState(slotsB);
+  // issue 2628：冲车驻军统计槽紧接建筑驻军槽之后，下标严格对齐 unitSpecial.ts 展平顺序。
+  const ramA = initSideRamGarrisonSlots(rowsA, a.garrisonStats, emptyStats);
+  const ramB = initSideRamGarrisonSlots(rowsB, b.garrisonStats, emptyStats);
   return {
     hasBuildingsA: slotsA.length > 0,
     hasBuildingsB: slotsB.length > 0,
+    hasRamGarrisonA: ramA.hasRamGarrison,
+    hasRamGarrisonB: ramB.hasRamGarrison,
     slotsA,
     slotsB,
+    ramSlotsA: ramA.ramSlots,
+    ramSlotsB: ramB.ramSlots,
     buildingStatsA: a.buildingStats,
     buildingStatsB: b.buildingStats,
     garrisonStatsA: a.garrisonStats,
@@ -81,6 +100,8 @@ export function createBuildingRuntimeState(buildings?: Sim2dBuildingsBySide): Bu
     garrisonGroupOffsetB: b.garrisonGroupOffset,
     ejectedByBuildingA: a.ejectedByBuilding,
     ejectedByBuildingB: b.ejectedByBuilding,
+    ejectedByRamRowA: ramA.ejectedByRamRow,
+    ejectedByRamRowB: ramB.ejectedByRamRow,
   };
 }
 

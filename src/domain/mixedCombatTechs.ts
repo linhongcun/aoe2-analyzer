@@ -22,19 +22,22 @@ export interface MixedSideEntityCounts {
   readonly fieldTotal: number;
   readonly buildingCount: number;
   readonly combatGarrisonCount: number;
+  readonly ramGarrisonTotal: number;
   readonly relicCount: number;
-  /** 唯一权威 2D 实体上限口径：野战兵 + 建筑座数 + 可战斗驻军（不含圣物）。 */
+  /** 唯一权威 2D 实体上限口径：野战兵 + 建筑座数 + 可战斗驻军 + 冲车驻军（不含圣物）。 */
   readonly entityTotal: number;
 }
 
 const positiveEntityInt = (raw: string): number => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : 0);
 
-/** 单侧 2D 实体总数唯一真源：野战兵 + 建筑座数 + 可战斗驻军（圣物 285 / deposit 不计入上限）。 */
+/** 单侧 2D 实体总数唯一真源：野战兵 + 建筑座数 + 可战斗驻军 + 冲车驻军（圣物 285 / deposit 不计入上限）。 */
 export function computeMixedSideEntityTotal(
   fieldTotal: number,
   buildings?: readonly { readonly bid?: string; readonly pos?: string; readonly garrison?: readonly { readonly uid: string; readonly qty: string; readonly entry?: string }[] }[],
+  ramGarrisonTotal = 0,
 ): MixedSideEntityCounts {
   const safeField = Number.isFinite(fieldTotal) && fieldTotal > 0 ? fieldTotal : 0;
+  const safeRamGar = Number.isFinite(ramGarrisonTotal) && ramGarrisonTotal > 0 ? Math.trunc(ramGarrisonTotal) : 0;
   const buildingCount = buildings?.length ?? 0;
   let combatGarrisonCount = 0;
   let relicCount = 0;
@@ -46,7 +49,14 @@ export function computeMixedSideEntityTotal(
       else combatGarrisonCount += qty;
     }
   }
-  return { fieldTotal: safeField, buildingCount, combatGarrisonCount, relicCount, entityTotal: safeField + buildingCount + combatGarrisonCount };
+  return {
+    fieldTotal: safeField,
+    buildingCount,
+    combatGarrisonCount,
+    ramGarrisonTotal: safeRamGar,
+    relicCount,
+    entityTotal: safeField + buildingCount + combatGarrisonCount + safeRamGar,
+  };
 }
 
 export interface MixedTechOption {
@@ -66,6 +76,8 @@ export interface MixedTechOption {
   popSpace?: boolean;
   popSpaceRows?: number[];
   rows: number[];
+  /** issue 2628：冲车驻军乘员命中的原行索引（与野战 rows 隔离，绝不将乘员科技套用给车体）。 */
+  ramGarrisonRows?: number[];
   chargeOnlyRows?: number[];
   buildingIndices?: number[];
   garrisonBuildingIndices?: number[];
@@ -78,6 +90,8 @@ export interface MixedTechOption {
 export interface MixedFieldUnitEntry {
   readonly unit?: Unit;
   readonly owner?: Unit;
+  /** issue 2628：本行冲车乘员（仅用于独立候选科技收集，写入 ramGarrisonRows 而非 rows）。 */
+  readonly ramGarrison?: { readonly unit?: Unit; readonly owner?: Unit };
 }
 
 const pushUnique = (arr: number[], v: number) => {
@@ -111,24 +125,26 @@ export function collectFieldMixedTechOptions({
   readonly status?: Readonly<Record<string, number | boolean>>;
 }): Map<number, MixedTechOption> {
   const civValid = Boolean(civByEn(civ));
-  const ensureOpt = (t: Tech, rowIndex: number): MixedTechOption => {
+  const ensureOpt = (t: Tech, rowIndex: number, isRamGarrison = false): MixedTechOption => {
     let opt = candidates.get(t.id);
     if (!opt) {
-      opt = { t, numeric: false, cost: false, rows: [rowIndex] };
+      opt = { t, numeric: false, cost: false, rows: isRamGarrison ? [] : [rowIndex], ...(isRamGarrison ? { ramGarrisonRows: [rowIndex] } : {}) };
       candidates.set(t.id, opt);
+    } else if (isRamGarrison) {
+      pushUnique((opt.ramGarrisonRows ??= []), rowIndex);
     } else {
       pushUnique(opt.rows, rowIndex);
     }
     return opt;
   };
 
-  rows.forEach(({ unit: u, owner }, i) => {
+  const scanEntry = (u: Unit | undefined, owner: Unit | undefined, i: number, isRamGarrison: boolean) => {
     if (!u || !owner || isDuelExcludedUnit(u.id) || !civValid || !owner.civs.includes(civ)) return;
     const avail = simTechs(ctx, u, civ);
     const unmodeledIds = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
     for (const { t, ef, chargeOnly } of avail) {
       if ((ef === null && !keepsScopedUnmodeledTech(t, civ, u.id, u.chargeType ?? 0, u.cls)) || !status['t' + t.id]) continue;
-      const opt = ensureOpt(t, i);
+      const opt = ensureOpt(t, i, isRamGarrison);
       const trample = isModeledMeleeTrampleTech(u, t);
       const rangedSplash = isModeledRangedSplashTech(u, t);
       const passThrough = isModeledPassThroughTech(u, t, civ);
@@ -138,28 +154,35 @@ export function collectFieldMixedTechOptions({
       if (trample) opt.trample = true;
       if (rangedSplash) {
         opt.rangedSplash = true;
-        pushUnique((opt.splashRows ??= []), i);
+        if (!isRamGarrison) pushUnique((opt.splashRows ??= []), i);
       }
       if (passThrough) {
         opt.passThrough = true;
-        pushUnique((opt.passThroughRows ??= []), i);
+        if (!isRamGarrison) pushUnique((opt.passThroughRows ??= []), i);
       }
       if (rawUnmodeled) opt.unmodeled = true;
-      if (rawUnmodeled && !trample && !rangedSplash && !passThrough) pushUnique((opt.unmodeledRows ??= []), i);
-      if (chargeOnly) pushUnique((opt.chargeOnlyRows ??= []), i);
+      if (rawUnmodeled && !trample && !rangedSplash && !passThrough && !isRamGarrison) pushUnique((opt.unmodeledRows ??= []), i);
+      if (chargeOnly && !isRamGarrison) pushUnique((opt.chargeOnlyRows ??= []), i);
     }
-    for (const { tech, supported, partial } of applicableTrainingTechs(ctx, owner, civ, age ?? 4)) {
-      if (!status['t' + tech.id]) continue;
-      const opt = ensureOpt(tech, i);
-      if (supported && !partial) opt.cost = true;
-      if (partial) opt.partial = true;
+    if (!isRamGarrison) {
+      for (const { tech, supported, partial } of applicableTrainingTechs(ctx, owner, civ, age ?? 4)) {
+        if (!status['t' + tech.id]) continue;
+        const opt = ensureOpt(tech, i, false);
+        if (supported && !partial) opt.cost = true;
+        if (partial) opt.partial = true;
+      }
+      for (const { tech } of applicablePopSpaceTechs(ctx, u, civ, age ?? 4)) {
+        if (!status['t' + tech.id]) continue;
+        const opt = ensureOpt(tech, i, false);
+        opt.popSpace = true;
+        pushUnique((opt.popSpaceRows ??= []), i);
+      }
     }
-    for (const { tech } of applicablePopSpaceTechs(ctx, u, civ, age ?? 4)) {
-      if (!status['t' + tech.id]) continue;
-      const opt = ensureOpt(tech, i);
-      opt.popSpace = true;
-      pushUnique((opt.popSpaceRows ??= []), i);
-    }
+  };
+
+  rows.forEach(({ unit: u, owner, ramGarrison }, i) => {
+    scanEntry(u, owner, i, false);
+    if (ramGarrison) scanEntry(ramGarrison.unit, ramGarrison.owner, i, true);
   });
 
   return candidates;

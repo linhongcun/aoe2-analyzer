@@ -47,13 +47,14 @@ const fallbackEditLabelOf = (mode: Mode, na: number, nb: number, capLimit: numbe
 export function Group({
   ctx, A, B, na, nb, mode, bud, budgetMode = 'r', vils = 0, mins = 0, outcome, envView, kite,
   friendlyFireOnAllies = true, onRestoreFriendlyFire, showPendingOverlay, autoPlayNonce, onRetrySeed, onResetSeed, onRetrySim2d, batch,
-  radar, onRequestRadarScan, resultElRef, headingRef, onBackToConfig, onApplyCapPatch,
+  radar, onRequestRadarScan, resultElRef, headingRef, onBackToConfig, onApplyCapPatch, onSwitchToMix,
 }: {
   ctx: SimContext; A: Resolved; B: Resolved; na: number; nb: number; mode: Mode; bud: number; budgetMode?: 'r' | 'w' | 't';
   vils?: number; mins?: number; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; kite?: KiteOptions; friendlyFireOnAllies?: boolean;
   onRestoreFriendlyFire?: () => void; showPendingOverlay?: boolean; autoPlayNonce?: number; onRetrySeed?: () => void; onResetSeed?: () => void;
   onRetrySim2d?: () => void; batch?: UseSim2dBatchController; radar?: DuelRadarController<unknown>; onRequestRadarScan?: () => void;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onApplyCapPatch?: (patch: DuelCapPatch) => void;
+  onSwitchToMix?: () => void;
 }) {
   const sim = outcome.sim2d, g = outcome.groupFallback;
   const unitById = useMemo(() => ({ [A.u.id]: A.u, [B.u.id]: B.u }), [A.u, B.u]);
@@ -189,6 +190,7 @@ export function Group({
               onRestoreFriendlyFire={onRestoreFriendlyFire}
               hasStaticNotes={hasGroupStaticNotes}
               staticNotes={<DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />}
+              onSwitchToMix={onSwitchToMix}
             />
             {radar && onRequestRadarScan && (
               <DuelRadarPanel

@@ -3,6 +3,7 @@
  */
 import type { Cost } from '../types';
 import { augmentBatchSampleWithBuildings, augmentBatchSummaryWithBuildings } from './buildingSummary';
+import { createMutableCombatBreakdown, snapshotCombatBreakdown, type MutableCombatBreakdown } from './combatMeleeBlast';
 import { costSum } from './formation';
 import type { KiteSideState } from './steering';
 import {
@@ -25,6 +26,19 @@ export interface RowCombatStats {
   shotsFired: number;
   shotsHit: number;
   strayHits: number;
+  combatBreakdown: MutableCombatBreakdown;
+}
+
+export function createEmptyRowCombatStats(): RowCombatStats {
+  return {
+    damageDealt: 0,
+    friendlyFireDamage: 0,
+    friendlyFireKills: 0,
+    shotsFired: 0,
+    shotsHit: 0,
+    strayHits: 0,
+    combatBreakdown: createMutableCombatBreakdown(),
+  };
 }
 
 function zeroCost(): Sim2dCostBreakdown {
@@ -140,6 +154,7 @@ export function buildSideSummary(
       dismountedTotal,
       mountedLostCost: mlc,
       aliveMaxHpTotal,
+      combatBreakdown: snapshotCombatBreakdown(st.combatBreakdown),
     });
     totalInit += initial;
     totalSpawned += spawned;

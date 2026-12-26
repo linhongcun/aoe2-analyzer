@@ -43,6 +43,8 @@ export interface Sim2dSideBuildingFrameDelta {
   buildingsInitial: number;
   garrisonInitial: number;
   garrisonSheltered: number;
+  garrisonRamSheltered: number;
+  garrisonBuildingSheltered: number;
   garrisonEjected: number;
   garrisonEjectedAlive: number;
   buildings: Sim2dBuildingFrameMetric[];
@@ -70,7 +72,7 @@ const emptySideDelta = (summary: Sim2dSummary, side: Sim2dSide): Sim2dSideBuildi
   dismountedAlive: 0, dismountedTotal: 0,
   engaged: 0, moving: 0, buildingsAlive: 0, buildingsInitial: summary[side].buildings?.length ?? 0,
   garrisonInitial: (summary[side].garrison ?? []).reduce((s, g) => s + g.initial, 0),
-  garrisonSheltered: 0, garrisonEjected: 0, garrisonEjectedAlive: 0, buildings: [],
+  garrisonSheltered: 0, garrisonRamSheltered: 0, garrisonBuildingSheltered: 0, garrisonEjected: 0, garrisonEjectedAlive: 0, buildings: [],
 });
 
 interface GarGroupFrameState {
@@ -81,7 +83,7 @@ interface GarGroupFrameState {
 }
 
 const garrisonGroupKey = (u: Sim2dReplay['units'][number]): string =>
-  `${u.side}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
+  `${u.side}:${u.sourceGarrisonType ?? 'building'}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
 
 const addDeadCost = (acc: Sim2dSideBuildingFrameDelta, cost: Sim2dReplay['units'][number]['cost'], costTotal: number) => {
   const w = weightedCost(cost);
@@ -128,6 +130,7 @@ export function extractBuildingFrameDeltas(
       if (isAlive) {
         acc.buildingsAlive += 1;
         acc.garrisonSheltered += sheltered;
+        acc.garrisonBuildingSheltered += sheltered;
         acc.alive += 1 + sheltered;
         acc.hp += bHp + shelteredMaxHp;
         acc.aliveMaxHp += u.maxHp + shelteredMaxHp;
@@ -173,6 +176,26 @@ export function extractBuildingFrameDeltas(
     }
   }
 
+  // issue 2628：无建筑冲车驻军按每帧存活车数 × 每车人数计算庇护人数与血量
+  const totalRows = replay.aRowCount + replay.bRowCount;
+  const rowBase = frameIndex * totalRows;
+  for (const side of ['a', 'b'] as const) {
+    const sideOffset = side === 'a' ? 0 : replay.aRowCount;
+    const acc = out[side];
+    for (const g of summary[side].garrison ?? []) {
+      if (g.sourceType !== 'ram' || g.sourceRowIndex === undefined || g.countPerRam === undefined) continue;
+      const aliveRams = replay.rowAlive[rowBase + sideOffset + g.sourceRowIndex] ?? 0;
+      if (aliveRams <= 0) continue;
+      const ramSheltered = aliveRams * g.countPerRam;
+      const ramShelteredHp = ramSheltered * g.unitMaxHp;
+      acc.garrisonSheltered += ramSheltered;
+      acc.garrisonRamSheltered += ramSheltered;
+      acc.alive += ramSheltered;
+      acc.hp += ramShelteredHp;
+      acc.aliveMaxHp += ramShelteredHp;
+    }
+  }
+
   // issue 2580：驻军下马存活时不提前扣费，仅计入失马参照成本
   for (const side of ['a', 'b'] as const) {
     const acc = out[side];
@@ -190,7 +213,13 @@ export function extractBuildingFrameDeltas(
   if (frameIndex === lastFrame) {
     for (const side of ['a', 'b'] as const) {
       const gList = summary[side].garrison;
-      if (gList?.length) out[side].hp += gList.reduce((s, g) => s + (g.ejected > 0 ? g.hp : 0), 0) - ejectedHpBySide[side];
+      if (gList?.length) {
+        const expectedEjectedHp = gList.reduce(
+          (s, g) => s + (g.ejected > 0 ? Math.max(0, g.hp - g.shelteredAlive * g.unitMaxHp) : 0),
+          0,
+        );
+        out[side].hp += expectedEjectedHp - ejectedHpBySide[side];
+      }
     }
   }
   out.a.buildings.sort((x, y) => x.buildingIndex - y.buildingIndex);

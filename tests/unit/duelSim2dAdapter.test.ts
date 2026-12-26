@@ -274,14 +274,14 @@ describe('sim2dAdapter, perUnitCost parity, ballistics/guidance & 13-field kite 
       keyTimes: { firstFireAt: 0, firstFireSide: 'b', firstFireAtA: null, firstFireAtB: 0, returnFireAt: null, returnFireSide: null, meleeContactAt: 1, disengagedAt: null },
       stochasticRolls: 0, opening: null, computeMs: 1,
       a: {
-        rows: [{ uid: 569, name: '游侠', initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 10, shotsHit: 10, strayHits: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192 }],
+        rows: [{ uid: 569, name: '游侠', initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 10, shotsHit: 10, strayHits: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192, combatBreakdown: { primaryDirect: { hits: 10, damage: 770 }, primaryStray: { hits: 0, damage: 0 }, meleeSplash: { hits: 0, damage: 0 }, meleePassThrough: { hits: 0, damage: 0 }, chargePrimary: { hits: 0, damage: 0 }, chargeBlast: { hits: 0, damage: 0 }, primaryPassThrough: { hits: 0, damage: 0 }, secondaryFired: 0, secondaryDirect: { hits: 0, damage: 0 }, secondaryPassThrough: { hits: 0, damage: 0 }, otherEnemyDamage: 0 } }],
         total: { initial: 1, spawned: 0, lost: 0, alive: 1, hp: 192, maxHpTotal: 192, lostCost: zeroCost, damageDealt: 770, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: zeroCost, aliveMaxHpTotal: 192, friendlyFireDamage: 0, friendlyFireKills: 0 },
         kite: kiteOff,
       },
       b: {
         rows: [],
         buildings: [{ buildingIndex: 0, bid: 79, name: '瞭望箭塔', placement: 'front', alive: false, hp: 0, maxHp: 700, cost: bldCost, lostCost: bldCost, damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 1, shotsHit: 0, strayHits: 0, garrisonInitial: 2, garrisonEjected: 2, relicCount: 0 }],
-        garrison: [{ buildingIndex: 0, bid: 79, uid: 24, name: '弩手', initial: 2, shelteredAlive: 0, ejected: 2, ejectedAlive: 0, lost: 2, alive: 0, hp: 0, maxHpTotal: 70, lostCost: { Food: 0, Wood: 50, Gold: 90, Stone: 0, total: 140 }, damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
+        garrison: [{ sourceType: 'building', garrisonGroupIndex: 0, unitMaxHp: 35, buildingIndex: 0, bid: 79, uid: 24, name: '弩手', initial: 2, shelteredAlive: 0, ejected: 2, ejectedAlive: 0, lost: 2, alive: 0, hp: 0, maxHpTotal: 70, lostCost: { Food: 0, Wood: 50, Gold: 90, Stone: 0, total: 140 }, damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
         total: { initial: 3, spawned: 0, lost: 3, alive: 0, hp: 0, maxHpTotal: 770, lostCost: bLost, damageDealt: 0, hasDismount: false, dismountedAlive: 0, dismountedTotal: 0, mountedLostCost: bLost, aliveMaxHpTotal: 0, friendlyFireDamage: 0, friendlyFireKills: 0 },
         kite: kiteOff,
       },

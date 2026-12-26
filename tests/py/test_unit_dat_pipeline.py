@@ -190,14 +190,19 @@ class UnitDatPipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             units_build.derive_unmodeled_dat_fields({'Projectiles': [1, -1], 'CombatTasks': []}, [None, {'ProjectileHitMode': True, 'ProjectileVanishMode': 0, 'ProjectileSmartMode': 0}])
 
-        # issue 2017：secondaryProjectile 派生（Effect 808 升级推导、穿透/溅射排除、fail-closed）
+        # issue 2017 / issue 2628：secondaryProjectile 派生（Effect 808 升级推导、穿透 vm 精确判定、精度散布、fail-closed）
         sp_dat_units = [
             None,
-            {'Speed': 7.5, 'Attacks': [[11, 3], [3, 3], [17, 3]], 'BlastWidth': 0, 'ProjectileHitMode': 0},
-            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0.2, 'ProjectileHitMode': 0},
-            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 1},
-            {'Speed': 0.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0},
-            {'Speed': 7.0, 'Attacks': [], 'BlastWidth': 0, 'ProjectileHitMode': 0},
+            {'Speed': 7.5, 'Attacks': [[11, 3], [3, 3], [17, 3]], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0.2, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 1, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 0.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 3]], 'BlastWidth': 0, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 0, 'AccuracyDispersion': 0.4, 'Accuracy': 33},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 1, 'ProjectileVanishMode': 3, 'AccuracyDispersion': 0, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': -0.1, 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': float('nan'), 'Accuracy': 100},
+            {'Speed': 7.0, 'Attacks': [[3, 1]], 'BlastWidth': 0, 'ProjectileHitMode': 0, 'ProjectileVanishMode': 0, 'AccuracyDispersion': True, 'Accuracy': 100},
         ]
         sp_effects = [
             {'EffectCommands': [{'Type': 3, 'A': 1704, 'B': 1706, 'C': -1, 'D': 0}, {'Type': 4, 'A': 1, 'B': -1, 'C': 9, 'D': 770}]},
@@ -209,12 +214,23 @@ class UnitDatPipelineTests(unittest.TestCase):
             {'speed': 7.5, 'atks': [['所有建筑', 3], ['穿刺', 5], ['冲车', 3]]},
         )
         self.assertIsNone(secondary_projectile.derive_secondary_projectile(1942, {'Projectiles': [0, 2]}, sp_dat_units, [], {1942}))
-        self.assertIsNone(secondary_projectile.derive_secondary_projectile(4, {'Projectiles': [0, 3]}, sp_dat_units, [], {4}))
+        self.assertEqual(
+            secondary_projectile.derive_secondary_projectile(279, {'Projectiles': [0, 3]}, sp_dat_units, [], {279}),
+            {'speed': 7, 'atks': [['穿刺', 1]], 'passThrough': True},
+        )
+        self.assertEqual(
+            secondary_projectile.derive_secondary_projectile(4, {'Projectiles': [0, 6]}, sp_dat_units, [], {4}),
+            {'speed': 7, 'atks': [['穿刺', 3]], 'acc': 33, 'disp': 0.4},
+        )
         for bad_unit, bad_effs, has_sec in (
             ({'Projectiles': [0, -1]}, [], True),
             ({'Projectiles': [0, 99]}, [], True),
             ({'Projectiles': [0, 4]}, [], True),
             ({'Projectiles': [0, 5]}, [], True),
+            ({'Projectiles': [0, 7]}, [], True),
+            ({'Projectiles': [0, 8]}, [], True),
+            ({'Projectiles': [0, 9]}, [], True),
+            ({'Projectiles': [0, 10]}, [], True),
             ({'Projectiles': [0, 1]}, [{'EffectCommands': [{'Type': 3, 'B': 1706}, {'Type': 4, 'A': 1, 'C': 9, 'D': -1}]}], True),
         ):
             with self.assertRaises(ValueError):
@@ -298,14 +314,20 @@ class UnitDatPipelineTests(unittest.TestCase):
         })
         self.assertEqual({u['id'] for u in self.units if u.get('chargeMultiProjectiles')}, {1968, 1970, 1901, 1903, 1948, 1952})
         self.assertEqual({u['id'] for u in self.units if u.get('hasSecondaryProjectile')}, {73, 559, 1231, 1233, 1260, 1704, 1706, 1750})
-        # issue 2017：units.json 精确导出 16 条 secondaryProjectile（含 1706 经 Effect 808 穿刺=5 与目录 1260；排除 1904/1907/1001/1003/4/279/1942）
+        # issue 2017 / issue 2628：units.json 精确导出 23 条 secondaryProjectile（原 16 条零漂移 + 高棉 279/542/1120/1122 穿透副弹 + 蜀弓手 4/24/492 副弹 1930；排除 1904/1907/1001/1003/1942/1948/831/1795）
         sec_map = {u['id']: u['secondaryProjectile'] for u in self.units if 'secondaryProjectile' in u}
-        self.assertEqual(len(sec_map), 16)
-        self.assertEqual(set(sec_map), {6, 7, 21, 73, 442, 539, 559, 1010, 1012, 1155, 1231, 1233, 1260, 1704, 1706, 1750})
+        self.assertEqual(len(sec_map), 23)
+        self.assertEqual(set(sec_map), {4, 6, 7, 21, 24, 73, 279, 442, 492, 539, 542, 559, 1010, 1012, 1120, 1122, 1155, 1231, 1233, 1260, 1704, 1706, 1750})
         self.assertEqual(sec_map[1706], {'speed': 7.5, 'atks': [['所有建筑', 3], ['穿刺', 5], ['冲车', 3]]})
         self.assertEqual(sec_map[73], {'speed': 7, 'atks': [['近战', 0], ['穿刺', 3]]})
         self.assertEqual(sec_map[539], {'speed': 6, 'atks': [['船只', 1], ['骆驼', 1]]})
-        for excluded in (1904, 1907, 1001, 1003, 4, 279, 1942, 1948, 831, 1795):
+        self.assertEqual(sec_map[279], {'speed': 6, 'atks': [['所有建筑', 1], ['战象', 4], ['穿刺', 5], ['步兵', 1]], 'passThrough': True})
+        self.assertEqual(sec_map[542], {'speed': 6, 'atks': [['所有建筑', 4], ['战象', 6], ['穿刺', 10], ['冲车', 1], ['步兵', 2]], 'passThrough': True})
+        self.assertEqual(sec_map[1120], {'speed': 6, 'atks': [['所有建筑', 1], ['战象', 3], ['穿刺', 6]], 'passThrough': True})
+        self.assertEqual(sec_map[1122], {'speed': 6, 'atks': [['所有建筑', 1], ['战象', 3], ['穿刺', 6]], 'passThrough': True})
+        for uid in (4, 24, 492):
+            self.assertEqual(sec_map[uid], {'speed': 7, 'atks': [['近战', 0], ['穿刺', 3]], 'acc': 33, 'disp': 0.4})
+        for excluded in (1904, 1907, 1001, 1003, 1942, 1948, 831, 1795, 1911, 1962):
             self.assertNotIn(excluded, sec_map)
         self.assertEqual(len([u for u in self.units if any(a == 0 for _, a in u['atks'])]), 215)
         self.assertEqual(sorted(u['id'] for u in self.units if {'近战', '穿刺'}.issubset({n for n, _ in u['atks']})), [73, 279, 542, 559])

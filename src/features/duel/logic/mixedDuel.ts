@@ -15,6 +15,7 @@ import {
 import { MIXED_MAX_BUILDINGS_PER_SIDE, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight';
 import { prereqChain } from '../../../domain/prereq';
+import { canGarrisonInRam, computeRamGarrisonEffect, doesRamOccupantBoost, isRamUnitId, RAM_GARRISON_CAPACITY } from '../../../domain/ramGarrison';
 import { isStandardRangedBlastLevel } from '../../../domain/rangedAoe';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
@@ -29,7 +30,16 @@ import { mergeBuildingTechCandidates } from './mixedBuildingsSanitize';
 export { isPresetSelectableMixedTech, type MixedTechOption };
 
 export interface MixedFieldError { field: string; message: string }
-export interface MixedRowView { unit?: Unit; owner?: Unit; resolved?: Resolved }
+export interface MixedRamGarrisonView {
+  uid: number;
+  countPerRam: number;
+  unit?: Unit;
+  owner?: Unit;
+  resolved?: Resolved;
+  boosts: boolean;
+  valid: boolean;
+}
+export interface MixedRowView { unit?: Unit; owner?: Unit; resolved?: Resolved; ramGarrison?: MixedRamGarrisonView }
 export interface MixedSideView {
   errors: MixedFieldError[];
   rows: MixedRowView[];
@@ -96,6 +106,7 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   if ((input.buildings?.length ?? 0) > MIXED_MAX_BUILDINGS_PER_SIDE) fail('rows', `每侧最多配置 ${MIXED_MAX_BUILDINGS_PER_SIDE} 座防御建筑`);
 
   const seen = new Set<number>();
+  let ramGarrisonTotal = 0;
   const rows: MixedRowView[] = input.rows.map((row, i) => {
     const uid = positiveId(row.uid);
     const resolved = uid === null ? undefined : resolveUnitOrForm(core.units, core.unitById, uid);
@@ -110,13 +121,57 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
       if (!owner.civs.includes(input.civ)) fail(`unit-${i}`, `第 ${i + 1} 行${civ.zh}不可用${u.zh}，请更换单位或文明`);
       else if (!unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age)) fail(`unit-${i}`, `第 ${i + 1} 行${u.zh}在本方时代不可用，请显式提高本方时代或更换单位`);
     }
-    return { unit: u, owner };
+    let ramGarrison: MixedRamGarrisonView | undefined;
+    if (row.garrison) {
+      const gUid = positiveId(row.garrison.uid);
+      const gQty = positiveId(row.garrison.qty);
+      const gRes = gUid === null ? undefined : resolveUnitOrForm(core.units, core.unitById, gUid);
+      const gu = gRes?.unit, gOwner = gRes?.owner;
+      let garValid = true;
+      if (!u || !isRamUnitId(u.id)) {
+        garValid = false;
+        fail(`gar-${i}`, `第 ${i + 1} 行非冲车单位不能搭载乘员，请清除乘员`);
+      }
+      if (gQty === null || gQty < 1 || gQty > RAM_GARRISON_CAPACITY) {
+        garValid = false;
+        fail(`gar-qty-${i}`, `第 ${i + 1} 行每台限载 1–6 名，请改为范围内的整数或选空车`);
+      }
+      if (!gu || !gOwner || !gOwner.civs.length || isDuelExcludedUnit(gu.id) || !canGarrisonInRam(gu)) {
+        garValid = false;
+        fail(`gar-uid-${i}`, `第 ${i + 1} 行这名乘员不能搭乘本方冲车。请重选或改为空车。`);
+      } else if (civ && age && (!gOwner.civs.includes(input.civ) || !unitAvailable({ core, trees: ctx.trees }, input.civ, gOwner.id, age))) {
+        garValid = false;
+        fail(`gar-uid-${i}`, `第 ${i + 1} 行这名乘员在本方文明或时代不可用，请重选或改为空车。`);
+      }
+      if (garValid && qty !== null && gQty !== null) ramGarrisonTotal += qty * gQty;
+      ramGarrison = {
+        uid: gUid ?? 0,
+        countPerRam: gQty ?? 0,
+        unit: gu,
+        owner: gOwner,
+        boosts: Boolean(gu && doesRamOccupantBoost(gu)),
+        valid: garValid,
+      };
+    }
+    return { unit: u, owner, ...(ramGarrison ? { ramGarrison } : {}) };
   });
   const total = input.rows.length === 0 ? 0 : input.rows.every((r) => positiveId(r.qty) !== null) ? input.rows.reduce((s, r) => s + +r.qty, 0) : null;
   if (input.rows.length > 0 && total !== null && (!Number.isSafeInteger(total) || total < 1 || total > 200)) fail('rows', '合计须为 1–200 个单位');
 
   const status = civ ? civStatus(ctx.trees, input.civ) : {};
-  const candidates = collectFieldMixedTechOptions({ ctx, civ: input.civ, age, rows, status });
+  const candidates = collectFieldMixedTechOptions({
+    ctx,
+    civ: input.civ,
+    age,
+    rows: rows.map((r) => ({
+      unit: r.unit,
+      owner: r.owner,
+      ...(r.ramGarrison?.valid && r.ramGarrison.unit && r.ramGarrison.owner
+        ? { ramGarrison: { unit: r.ramGarrison.unit, owner: r.ramGarrison.owner } }
+        : {}),
+    })),
+    status,
+  });
 
   const gctx: GeneralGarrisonContext = { core, trees: ctx.trees };
   const murderHolesByBldg = mergeBuildingTechCandidates({ simCtx: ctx, gctx, input, civValid: Boolean(civ), age, status, candidates });
@@ -136,13 +191,44 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   const sideRelics = parseRelicCount(input.relics);
   rows.forEach((row, i) => {
     const u = row.unit, owner = row.owner;
-    if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !age || !unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age)) return;
-    const applicable = [...selected].filter((id) => candidates.get(id)?.rows.includes(i));
-    const result = resolve(ctx, core.unitById, { uid: u.id, civ: input.civ, age, ageSet: true, techs: applicable }, u.id, sideRelics);
-    if (isUnavail(result) || result.civ !== input.civ || result.age !== age || result.u.id !== u.id) { fail(`unit-${i}`, `第 ${i + 1} 行上下文解析不一致，未计算`); return; }
-    row.resolved = result;
-    const reason = mixedFighterError(result.F);
-    if (reason || !Number.isFinite(result.S.acc) || result.S.acc < 0 || result.S.acc > 100) fail(`unit-${i}`, `的${u.zh}${reason ?? '命中率无效'}`);
+    if (u && owner && !isDuelExcludedUnit(u.id) && civ && age && unitAvailable({ core, trees: ctx.trees }, input.civ, owner.id, age)) {
+      const applicable = [...selected].filter((id) => candidates.get(id)?.rows.includes(i));
+      const result = resolve(ctx, core.unitById, { uid: u.id, civ: input.civ, age, ageSet: true, techs: applicable }, u.id, sideRelics);
+      if (isUnavail(result) || result.civ !== input.civ || result.age !== age || result.u.id !== u.id) { fail(`unit-${i}`, `第 ${i + 1} 行上下文解析不一致，未计算`); return; }
+      let nextResolved = result;
+      // issue 2628：步兵乘员增效仅写入冲车 Fighter（先乘后加，不放大科技，不动近战对单位攻击）。
+      if (row.ramGarrison?.valid && row.ramGarrison.boosts && isRamUnitId(u.id) && row.ramGarrison.countPerRam > 0 && result.F.contact) {
+        const eff = computeRamGarrisonEffect({
+          ramId: u.id,
+          infantryCount: row.ramGarrison.countPerRam,
+          baseAllBuildingAttack: result.F.attack['所有建筑'] ?? 0,
+          baseSpeed: result.F.contact.speed,
+        });
+        if (eff) {
+          nextResolved = {
+            ...result,
+            F: {
+              ...result.F,
+              attack: { ...result.F.attack, 所有建筑: eff.effectiveAllBuildingAttack },
+              contact: { ...result.F.contact, speed: eff.effectiveSpeed },
+            },
+          };
+        }
+      }
+      row.resolved = nextResolved;
+      const reason = mixedFighterError(nextResolved.F);
+      if (reason || !Number.isFinite(result.S.acc) || result.S.acc < 0 || result.S.acc > 100) fail(`unit-${i}`, `的${u.zh}${reason ?? '命中率无效'}`);
+    }
+    if (row.ramGarrison?.valid && row.ramGarrison.unit && row.ramGarrison.owner && civ && age) {
+      const garApplicable = [...selected].filter((id) => candidates.get(id)?.ramGarrisonRows?.includes(i));
+      const gRes = resolve(ctx, core.unitById, { uid: row.ramGarrison.unit.id, civ: input.civ, age, ageSet: true, techs: garApplicable }, row.ramGarrison.unit.id, sideRelics);
+      if (!isUnavail(gRes)) {
+        row.ramGarrison.resolved = gRes;
+      } else {
+        row.ramGarrison.valid = false;
+        fail(`gar-uid-${i}`, `第 ${i + 1} 行乘员上下文解析不一致，未计算`);
+      }
+    }
   });
 
   const buildingViews: MixedResolvedBuildingSlot[] = (input.buildings ?? []).map((slotInput, bIdx) => {
@@ -152,12 +238,13 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     errors.push(...slotView.errors);
     return slotView;
   });
+  const entityCounts = computeMixedSideEntityTotal(total ?? 0, input.buildings, ramGarrisonTotal);
   return {
     errors, rows, techs,
-    total: errors.some((e) => e.field !== `mix-${side}-techs` && !e.field.startsWith(`mix-${side}-bldg-`)) ? null : total,
+    total: errors.some((e) => e.field !== `mix-${side}-techs` && !e.field.startsWith(`mix-${side}-bldg-`) && !e.field.startsWith(`mix-${side}-gar-`)) ? null : total,
     army: errors.length ? null : rows.map((r, i) => ({ uid: r.unit!.id, count: +input.rows[i]!.qty, fighter: r.resolved!.F })),
     ...(buildingViews.length ? { buildings: buildingViews } : {}),
-    entityCounts: computeMixedSideEntityTotal(total ?? 0, input.buildings),
+    entityCounts,
   };
 }
 

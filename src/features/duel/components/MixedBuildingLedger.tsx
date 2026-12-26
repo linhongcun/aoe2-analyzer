@@ -8,6 +8,7 @@ import type { Cost, Unit } from '../../../domain/types';
 import { BuildingThumb, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
+import { mixedSideInvestment } from '../logic/duelInvestment';
 import { formatGameSeconds } from '../logic/duelTime';
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
 import type { MixedSideView } from '../logic/mixedDuel';
@@ -61,12 +62,20 @@ export function MixedBuildingLedger({
   const collapsedAt = collapseTimeMap(replay, side);
   const relicTotal = buildingsExcludedByFallback ? viewBuildings.reduce((s, b) => s + (b.preview?.relicCount ?? 0), 0) : sideBuildings.reduce((s, b) => s + b.relicCount, 0);
 
-  const budgetAcc: CostAcc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
-  for (let i = 0; i < value.rows.length; i++) addCost(budgetAcc, view.army?.[i]?.fighter.cost, value.rows[i]!.initial);
-  if (!buildingsExcludedByFallback) {
-    for (const b of sideBuildings) addCost(budgetAcc, b.cost, 1);
-    for (const slotView of viewBuildings) for (const g of slotView.slot?.garrison ?? []) addCost(budgetAcc, g.fighter.cost, g.count);
-  }
+  const sideInv = !buildingsExcludedByFallback ? mixedSideInvestment(view, input[side]) : null;
+  const budgetAcc: CostAcc = sideInv?.complete
+    ? { ...sideInv.total }
+    : (() => {
+        const acc: CostAcc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
+        for (let i = 0; i < value.rows.length; i++) addCost(acc, view.army?.[i]?.fighter.cost, value.rows[i]!.initial);
+        if (!buildingsExcludedByFallback) {
+          for (const b of sideBuildings) addCost(acc, b.cost, 1);
+          if (sideInv) addCost(acc, sideInv.garrison, 1);
+        }
+        return acc;
+      })();
+  const hasBuildingsSection = sideBuildings.length > 0 || (buildingsExcludedByFallback && viewBuildings.length > 0);
+  const hasRamGarrison = sideGarrison.some((g) => g.sourceType === 'ram');
   const lostAcc: CostAcc = value.total.lostCost ? { ...value.total.lostCost } : (() => {
     const acc: CostAcc = { Food: 0, Wood: 0, Gold: 0, Stone: 0, total: 0 };
     for (let i = 0; i < value.rows.length; i++) addCost(acc, view.army?.[i]?.fighter.cost, value.rows[i]!.lost);
@@ -92,15 +101,16 @@ export function MixedBuildingLedger({
         <span>总投入 <strong className="num nw">{fmtCostCompact(budgetAcc)}</strong> · 已损资源 <strong className="num nw">{fmtCostCompact(lostAcc)}</strong></span>
         {buildingsExcludedByFallback
           ? <span className="mix-ledger-badge is-warn" data-t={`mix-ledger-excluded-${side}`}>超限回落 · 建筑与驻军未计入</span>
-          : <span className="mix-ledger-badge" data-t={`mix-ledger-zero-double-${side}`}>建筑 + 野战 + 驻军零双算</span>}
+          : <span className="mix-ledger-badge" data-t={`mix-ledger-zero-double-${side}`}>{hasBuildingsSection ? '建筑 + 野战 + 驻军零双算' : '野战 + 驻车零双算'}</span>}
       </div>
 
       <table className="mix-results-table is-ledger">
-        <caption className="sr-only">{side.toUpperCase()} 方防御建筑、野战部队与驻军三段式战损及合计</caption>
+        <caption className="sr-only">{side.toUpperCase()} 方{hasBuildingsSection ? '防御建筑、野战部队与驻军' : '野战部队与冲车驻军'}战损及合计</caption>
         <thead>
           <tr>{['项目', '初始', '损毁 / 阵亡', '剩余', '剩余总生命', '战损资源'].map((s) => <th key={s} scope="col">{s}</th>)}</tr>
         </thead>
 
+        {hasBuildingsSection && (
         <tbody>
           <tr className="mix-group-row"><th colSpan={6} scope="colgroup">防御建筑（石 / 木 / 金建造成本）</th></tr>
           {buildingsExcludedByFallback
@@ -134,6 +144,7 @@ export function MixedBuildingLedger({
                 );
               })}
         </tbody>
+        )}
 
         {value.rows.length > 0 && (
           <tbody>
@@ -165,7 +176,13 @@ export function MixedBuildingLedger({
 
         {hasGarrisonSection && (
           <tbody>
-            <tr className="mix-group-row"><th colSpan={6} scope="colgroup">驻军部队（未塌塔内完好 · 爆塔满血弹出接战）</th></tr>
+            <tr className="mix-group-row">
+              <th colSpan={6} scope="colgroup">
+                {sideGarrison.some((g) => g.sourceType === 'ram')
+                  ? '驻军部队（未毁完好庇护 · 损毁满血弹出接战）'
+                  : '驻军部队（未塌塔内完好 · 爆塔满血弹出接战）'}
+              </th>
+            </tr>
             {buildingsExcludedByFallback ? (
               excludedGarrisonRows.map((eg) => (
                 <tr key={eg.key}>
@@ -175,13 +192,17 @@ export function MixedBuildingLedger({
               ))
             ) : (
               <>
-                {sideGarrison.map((g, gi) => (
-                  <tr key={`gar-${g.buildingIndex}-${g.uid}-${gi}`}>
+                {sideGarrison.map((g, gi) => {
+                  const isRam = g.sourceType === 'ram';
+                  const tagText = g.ejected > 0 ? (isRam ? '爆车弹出接战' : '爆塔弹出接战') : isRam ? '车内完好' : '塔内完好';
+                  const shelterLabel = isRam ? '车内' : '塔内';
+                  return (
+                  <tr key={`gar-${g.sourceType ?? 'building'}-${g.buildingIndex}-${g.uid}-${gi}`}>
                     <th scope="row">
                       <span className="mix-result-unit">
                         <span>
                           {g.name}
-                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>{g.ejected > 0 ? '爆塔弹出接战' : '塔内完好'}</span>
+                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>{tagText}</span>
                           {g.ejected > 0 && <span className="mix-ledger-sub">弹出后输出 <span className="num nw">{formatHp(g.damageDealt)}</span></span>}
                         </span>
                       </span>
@@ -189,12 +210,13 @@ export function MixedBuildingLedger({
                     <LedgerCells
                       init={g.initial}
                       lost={<span className="num nw">{g.lost}</span>}
-                      alive={<><span className="num nw">{g.alive}</span>{g.shelteredAlive > 0 && <> <span className="mix-cell-sub is-good num nw">塔内 {g.shelteredAlive}</span></>}</>}
+                      alive={<><span className="num nw">{g.alive}</span>{g.shelteredAlive > 0 && <> <span className="mix-cell-sub is-good num nw">{shelterLabel} {g.shelteredAlive}</span></>}</>}
                       hp={formatHp(g.hp)}
                       cost={fmtCostCompact(g.lostCost)}
                     />
                   </tr>
-                ))}
+                  );
+                })}
                 {relicTotal > 0 && (
                   <tr key="gar-relic">
                     <th scope="row"><span className="mix-result-unit"><Icon name="church" className="ic" /><span>圣物<span className="mix-ledger-tag nw">圣物 · 不弹出</span></span></span></th>
@@ -222,7 +244,11 @@ export function MixedBuildingLedger({
 
       {!buildingsExcludedByFallback && (
         <p className="mix-ledger-footnote">
-          零双算口径：总战损 = 损毁防御建筑造价 + 阵亡野战兵 + 爆塔弹出后阵亡驻军（倒塌瞬间仅计建筑损失，未倒塌建筑内驻军计为完好零战损，圣物不计训练费）。
+          {!hasBuildingsSection
+            ? '零双算口径：总战损 = 阵亡野战兵 + 爆车弹出后阵亡驻军（冲车损毁瞬间仅计冲车损失，车内完好驻军零战损）。'
+            : hasRamGarrison
+              ? '零双算口径：总战损 = 损毁防御建筑造价 + 阵亡野战兵 + 弹出后阵亡驻军（倒塌或损毁瞬间仅计建筑 / 冲车损失，完好驻军零战损，圣物不计训练费）。'
+              : '零双算口径：总战损 = 损毁防御建筑造价 + 阵亡野战兵 + 爆塔弹出后阵亡驻军（倒塌瞬间仅计建筑损失，未倒塌建筑内驻军计为完好零战损，圣物不计训练费）。'}
         </p>
       )}
       {(value.total.friendlyFireKills ?? 0) > 0 && (
