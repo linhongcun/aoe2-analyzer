@@ -6,9 +6,12 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { GARRISON_HOST_IDS } from '../../src/data/garrisonHosts';
 import { resolveBuildingConstructionPlan } from '../../src/domain/buildingConditionState';
+import { decodeSiege } from '../../src/domain/siege';
 import type { Building, Trees } from '../../src/domain/types';
 import { BuildingCostSidebarCard } from '../../src/features/buildings/components/BuildingCostSidebarCard';
 import BuildingDetail from '../../src/features/buildings/components/BuildingDetail';
+import { buildBuildingCatalog, readBuildingCatalogQuery } from '../../src/features/buildings/logic/buildingCatalog';
+import { evaluateBuildingPreviewTools } from '../../src/features/buildings/logic/buildingPreviewTools';
 import { preferredScrollBehavior, runWorkspaceFocusIntent } from '../../src/features/buildings/workspaceFocus';
 
 let core: Core;
@@ -317,5 +320,31 @@ describe('workspaceFocus 显式意图滚屏与焦点管理', () => {
     expect(unlock2.focus).not.toHaveBeenCalled();
     expect(unlock2.scrollIntoView).not.toHaveBeenCalled();
     cleanup2();
+  });
+
+  it('无文明且未手改时代时，全 38 座建筑目录速览攻城链接与落地时代严格一致（issue 2613）', () => {
+    const allBuildings = buildBuildingCatalog(core, readBuildingCatalogQuery(new URLSearchParams()).query).items;
+    expect(allBuildings).toHaveLength(38);
+    const siegeCat = { ...core, trees };
+    for (const entry of allBuildings) {
+      const tools = evaluateBuildingPreviewTools({
+        entry,
+        core,
+        trees,
+        treesError: false,
+        pickedCiv: '',
+        pickedAge: '',
+        tcChoice: null,
+      });
+      expect(tools.siege.supported, String(entry.b.id)).toBe(true);
+      const expectedHref = tools.effectiveCiv
+        ? `/siege?bldg=${entry.b.id}&dciv=${encodeURIComponent(tools.effectiveCiv)}&bage=${tools.effectiveAge}`
+        : `/siege?bldg=${entry.b.id}&bage=${tools.effectiveAge}`;
+      expect(tools.siege.href, String(entry.b.id)).toBe(expectedHref);
+      const landed = decodeSiege(tools.siege.href!.slice('/siege'.length), siegeCat);
+      expect(landed.bldg, String(entry.b.id)).toBe(entry.b.id);
+      expect(landed.dciv, String(entry.b.id)).toBe(tools.effectiveCiv);
+      expect(landed.bage, String(entry.b.id)).toBe(tools.effectiveAge);
+    }
   });
 });

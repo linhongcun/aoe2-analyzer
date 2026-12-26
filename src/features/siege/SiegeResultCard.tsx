@@ -18,10 +18,11 @@ import type { Building, Unit } from '../../domain/types';
 import { BuildingIcon, UnitIcon } from '../../shared/ui/art';
 import FeedbackLink from '../../shared/ui/FeedbackLink';
 import { Icon } from '../../shared/ui/Icon';
-import { SiegeBdrCallout, SiegeCalcDetails, SiegeRegenCallout } from './SiegeCalcDetails';
+import { SiegeBdrCallout, SiegeCalcDetails, SiegeDamageBreakdownLayer, SiegeRegenCallout } from './SiegeCalcDetails';
 import {
   formatRegenAmount,
   formatSiegeDamage,
+  formatSiegeExact,
   formatSiegeRealSeconds,
   formatSiegeSeconds,
   siegeShowsGarrisonNote,
@@ -263,7 +264,10 @@ export function SiegeUnbreakableSection({
           <span>持续打不掉</span>
         </h2>
       </div>
-      <p className="siege-unbreakable-lead">单轮齐射未击毁目标，且两轮间隔回复已完全抵消本轮伤害，不输出总时间或无穷大。</p>
+      <p className="siege-unbreakable-lead">
+        单轮齐射未击毁目标，且两轮间隔回复已完全抵消本轮伤害（每轮净损{' '}
+        <span className="num nw">{formatSiegeExact(ub.volleyDamage)} − {formatRegenAmount(ub.regenPerInterval)} = {formatSiegeExact(ub.volleyDamage - ub.regenPerInterval)} HP</span>），不输出总时间或无穷大。
+      </p>
       <dl className="siege-breakdown" data-testid="siege-breakdown">
         {([
           ['整队每轮', formatSiegeDamage(ub.volleyDamage)],
@@ -277,6 +281,12 @@ export function SiegeUnbreakableSection({
           </div>
         ))}
       </dl>
+      {ub.damageBreakdown.length > 0 && (
+        <SiegeDamageBreakdownLayer
+          damageBreakdown={ub.damageBreakdown}
+          minimumDamageFloor={ub.minimumDamageFloor}
+        />
+      )}
       {ub.bdr && <SiegeBdrCallout bdr={ub.bdr} />}
       <SiegeRegenCallout regen={{ regenPerMin: ub.regenPerMin }} showWithoutRegen={false} />
       <p className="siege-note siege-unbreakable-guide">可增加攻方数量、勾选攻方科技，或更换更高单轮爆发的攻城单位。</p>

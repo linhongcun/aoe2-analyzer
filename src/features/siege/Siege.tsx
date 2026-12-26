@@ -263,17 +263,10 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     setIncomingRawSearch(null);
     const nextUnit = core.unitById[patch.unit ?? config.unit] ?? u;
     const nextCiv = patch.civ ?? config.civ;
-    const nextDefaultBage = defaultSiegeTargetAge(nextUnit);
     const nextMinAage = minSiegeAttackerAge(nextUnit, nextCiv);
-    const unitChanged = patch.unit !== undefined && patch.unit !== config.unit;
-    const nextBage = patch.bage ?? (unitChanged && config.bage === defaultBage ? nextDefaultBage : config.bage);
-    const nextAage = (
-      patch.aage !== undefined
-        ? Math.max(nextMinAage, patch.aage)
-        : unitChanged && config.aage === defaultAage
-          ? nextMinAage
-          : Math.max(nextMinAage, config.aage)
-    ) as SiegeTargetAge;
+    // issue 2613：换兵保留守方时代与仍合法的攻方时代，仅按新条件裁剪失效科技。
+    const nextBage = patch.bage ?? config.bage;
+    const nextAage = Math.max(nextMinAage, patch.aage ?? config.aage) as SiegeTargetAge;
     const nextDecoded = normalizeSiegeConfig({ ...config, ...patch, aage: nextAage, bage: nextBage }, catalog);
     const next = nextDecoded.config;
     const resolvedNextUnit = core.unitById[next.unit] ?? nextUnit;

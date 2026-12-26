@@ -93,8 +93,7 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
 
   const { effectiveCiv, civLocked, civZh, civBadge } = resolvePreviewCiv(b.civs, { pickedCiv });
   const minAge = effectiveCiv && trees ? constructionBuildingAge(b, effectiveCiv, trees) : b.age;
-  const parsedPickedAge = parsePreviewAge(pickedAge);
-  const effectiveAge = parsedPickedAge ?? b.age;
+  const effectiveAge = parsePreviewAge(pickedAge) ?? b.age;
 
   const supportsHealing = hasGarrisonHealing(b.id);
   const guidanceNote = !effectiveCiv
@@ -179,17 +178,11 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
           href: `/siege?bldg=${b.id}&dciv=${encodeURIComponent(effectiveCiv)}&bage=${effectiveAge}`,
           summary: `守方为${civZh} · ${siegeAgeLabel} · 未选防御科技`,
         }
-      : parsedPickedAge !== null
-        ? {
-            supported: true,
-            href: `/siege?bldg=${b.id}&bage=${effectiveAge}`,
-            summary: `守方为通用 · ${siegeAgeLabel} · 未选防御科技`,
-          }
-        : {
-            supported: true,
-            href: `/siege?bldg=${b.id}`,
-            summary: `守方为通用 · ${siegeAgeLabel} · 未选防御科技`,
-          };
+      : {
+          supported: true,
+          href: `/siege?bldg=${b.id}&bage=${effectiveAge}`,
+          summary: `守方为通用 · ${siegeAgeLabel} · 未选防御科技`,
+        };
 
   let healing: BuildingHealingToolState = {
     supported: supportsHealing,

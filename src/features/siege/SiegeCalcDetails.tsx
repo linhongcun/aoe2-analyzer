@@ -1,6 +1,6 @@
-/** issue 2613：「计算方式」两层可复算明细（护甲类逐行拆解 + 动态保底 1 伤 + 1v1 口径 + 整队齐射复算）。 */
+/** issue 2613：「计算方式」两层可复算明细（护甲类逐行拆解 + 动态保底 1 伤 + 1v1 口径 + 整队齐射与自愈复算）。 */
 import type { ReactNode } from 'react';
-import { formatBdrPercent } from '../../domain/damageCore';
+import { formatBdrPercent, type DamageRow } from '../../domain/damageCore';
 import type { SiegeBdrBreakdown, SiegeRegenInfo, SiegeResult } from '../../domain/siege';
 import { Icon } from '../../shared/ui/Icon';
 import {
@@ -12,14 +12,14 @@ import {
 } from './siegeDisplay';
 
 export function SiegeBdrCallout({ bdr }: { bdr: SiegeBdrBreakdown }) {
-  const keepMul = Number((1 - bdr.rate).toFixed(2));
+  const keepMul = Number((1 - bdr.rate).toFixed(4));
   return (
     <p className="siege-callout siege-callout-bdr ds-row" data-testid="siege-bdr-note">
       <Icon name="shield-half" />
       <span>
-        波斯堡垒生效：基础近战与穿刺伤害全额保留（<span className="num nw">{formatSiegeDamage(bdr.baseDamage)}</span>），仅各类额外建筑伤害减免{' '}
+        波斯堡垒生效：基础近战与穿刺伤害全额保留（<span className="num nw">{formatSiegeExact(bdr.baseDamage)}</span>），仅各类额外建筑伤害减免{' '}
         <span className="num nw">{formatBdrPercent(bdr.rate)}</span>（
-        <span className="num nw">{formatSiegeDamage(bdr.rawBonusDamage)} × {keepMul} = {formatSiegeDamage(bdr.reducedBonusDamage)}</span>）。
+        <span className="num nw">{formatSiegeExact(bdr.rawBonusDamage)} × {formatSiegeExact(keepMul)} = {formatSiegeExact(bdr.reducedBonusDamage)}</span>）。
       </span>
     </p>
   );
@@ -49,6 +49,53 @@ export function SiegeRegenCallout({
   );
 }
 
+/** 复用单击伤害拆解与动态保底说明（正常结果展开区与持续打不掉共用）。 */
+export function SiegeDamageBreakdownLayer({
+  damageBreakdown,
+  minimumDamageFloor,
+}: {
+  damageBreakdown: readonly DamageRow[];
+  minimumDamageFloor: boolean;
+}) {
+  const rawDamageSum = damageBreakdown.reduce((sum, row) => sum + row.damage, 0);
+  return (
+    <div className="siege-calc-layer" data-testid="siege-damage-layer">
+      <h3 className="siege-calc-subhead">单击伤害</h3>
+      <p className="siege-calc-rule">每类攻击先减同类护甲，低于 0 按 0 计。按 1v1 计算，计入双方各自的本方常驻团队加成，不含盟友加成。</p>
+      {damageBreakdown.length > 0 && (
+        <ul className="siege-dmg-list" data-testid="siege-damage-breakdown">
+          {damageBreakdown.map((row) => {
+            const reduced = row.bonusDamageReduction !== undefined && row.rawDamage !== undefined;
+            const keepPct = reduced ? Math.round((1 - row.bonusDamageReduction!) * 100) : 100;
+            return (
+              <li key={row.category} className="siege-dmg-row">
+                <span className="siege-dmg-cat">{row.category}</span>
+                <span className="siege-dmg-expr num nw">攻 {formatSiegeExact(row.attack)} − 甲 {formatSiegeExact(row.armor)}</span>
+                <span className="siege-dmg-out">
+                  {reduced ? (
+                    <>
+                      <span className="siege-dmg-bdr num nw">折减前 {formatSiegeExact(row.rawDamage!)} · 保留 {keepPct}%</span>
+                      {' '}
+                      <strong className="num nw">贡献 {formatSiegeExact(row.damage)} 伤</strong>
+                    </>
+                  ) : (
+                    <strong className="num nw">贡献 {formatSiegeExact(row.damage)} 伤</strong>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {minimumDamageFloor && (
+        <p className="siege-floor-note" data-testid="siege-floor-note">
+          合计 <span className="num nw">{formatSiegeExact(rawDamageSum)} 伤</span>，触发最低 <span className="num nw">1 伤</span>保底。
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SiegeCalcDetails({
   result,
   count,
@@ -68,7 +115,9 @@ export function SiegeCalcDetails({
 }) {
   const volleyDamage = result.damage * count;
   const hasFractionalDamage = !Number.isInteger(result.damage) || !Number.isInteger(volleyDamage);
-  const rawDamageSum = result.damageBreakdown.reduce((sum, row) => sum + row.damage, 0);
+  const netPerVolley = result.regen ? volleyDamage - result.regen.regenPerInterval : null;
+  const extraHits = Math.max(0, result.hits - 1);
+  const remainAfterFirst = Math.max(0, result.targetHp - volleyDamage);
 
   return (
     <details className="siege-calc-details" data-testid="siege-calc-details">
@@ -77,40 +126,10 @@ export function SiegeCalcDetails({
         <Icon name="chevron-down" className="ic siege-calc-chevron" />
       </summary>
       <div className="siege-calc-body ds-text2-sm">
-        <div className="siege-calc-layer" data-testid="siege-damage-layer">
-          <h3 className="siege-calc-subhead">单击伤害</h3>
-          <p className="siege-calc-rule">每类攻击先减同类护甲，低于 0 按 0 计。按 1v1 计算，计入双方各自的本方常驻团队加成，不含盟友加成。</p>
-          {result.damageBreakdown.length > 0 && (
-            <ul className="siege-dmg-list" data-testid="siege-damage-breakdown">
-              {result.damageBreakdown.map((row) => {
-                const reduced = row.bonusDamageReduction !== undefined && row.rawDamage !== undefined;
-                const keepPct = reduced ? Math.round((1 - row.bonusDamageReduction!) * 100) : 100;
-                return (
-                  <li key={row.category} className="siege-dmg-row">
-                    <span className="siege-dmg-cat">{row.category}</span>
-                    <span className="siege-dmg-expr num nw">攻 {formatSiegeExact(row.attack)} − 甲 {formatSiegeExact(row.armor)}</span>
-                    <span className="siege-dmg-out">
-                      {reduced ? (
-                        <>
-                          <span className="siege-dmg-bdr num nw">折减前 {formatSiegeExact(row.rawDamage!)} · 保留 {keepPct}%</span>
-                          {' '}
-                          <strong className="num nw">贡献 {formatSiegeExact(row.damage)} 伤</strong>
-                        </>
-                      ) : (
-                        <strong className="num nw">贡献 {formatSiegeExact(row.damage)} 伤</strong>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {result.minimumDamageFloor && (
-            <p className="siege-floor-note" data-testid="siege-floor-note">
-              合计 <span className="num nw">{formatSiegeExact(rawDamageSum)} 伤</span>，触发最低 <span className="num nw">1 伤</span>保底。
-            </p>
-          )}
-        </div>
+        <SiegeDamageBreakdownLayer
+          damageBreakdown={result.damageBreakdown}
+          minimumDamageFloor={result.minimumDamageFloor}
+        />
 
         <div className="siege-calc-layer" data-testid="siege-volley-layer">
           <h3 className="siege-calc-subhead">整队齐射</h3>
@@ -121,15 +140,18 @@ export function SiegeCalcDetails({
             )}
             。
           </p>
-          {result.regen ? (
-            <p>
+          {result.regen && netPerVolley !== null ? (
+            <p data-testid="siege-regen-formula">
               轮间自愈上限 = <span className="num nw">+{formatRegenAmount(result.regen.regenPerInterval)} HP</span>
-              （<span className="num nw">{result.regen.regenPerMin} HP/游戏分</span> × <span className="num nw">{formatSiegeExact(interval)} 秒</span> ÷ <span className="num">60</span>）；计入自愈后需{' '}
-              <span className="num nw">{result.hits} 轮</span>
-              {result.hits > 1 && (
-                <>（关闭自愈为 <span className="num nw">{result.regen.withoutRegenHits} 轮</span> · <span className="num nw">{formatSiegeSeconds(result.regen.withoutRegenGameSeconds)} 游戏秒</span>）</>
+              （<span className="num nw">{result.regen.regenPerMin} HP/游戏分</span> × <span className="num nw">{formatSiegeExact(interval)} 秒</span> ÷ <span className="num">60</span>）；
+              {result.hits === 1 ? (
+                <>首轮击毁，无需轮间回复（共 <span className="num nw">1 轮</span>）。</>
+              ) : (
+                <>
+                  每轮净损 = <span className="num nw">{formatSiegeExact(volleyDamage)} − {formatRegenAmount(result.regen.regenPerInterval)} = {formatSiegeExact(netPerVolley)} HP</span>；
+                  首轮后剩余 <span className="num nw">{formatSiegeExact(remainAfterFirst)} HP</span>，追加 <span className="num nw">{extraHits} 轮</span>（共 <span className="num nw">{result.hits} 轮</span>，关闭自愈为 <span className="num nw">{result.regen.withoutRegenHits} 轮</span> · <span className="num nw">{formatSiegeSeconds(result.regen.withoutRegenGameSeconds)} 游戏秒</span>）。
+                </>
               )}
-              。
             </p>
           ) : (
             <p>

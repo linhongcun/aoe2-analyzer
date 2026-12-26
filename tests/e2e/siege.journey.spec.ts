@@ -1,20 +1,30 @@
 /**
  * Siege journey: unified simulate() team bonus (Saracens 3 dmg / generic floor 1),
  * Bombard/Houfnice 38 buildings, UnitPicker search/chips/unverified reselect,
+ * age/tech preservation across unit switch, catalog preview age parity,
  * bad count persistence across REPLACE blocking 2D duel entry,
- * cross-page Building/Unit entries & Bohemian cannon -> #/duel mixed fight.
+ * BDR exact equation, regen/unbreakable breakdown, Axe WCAG 2.0/2.1 A/AA & 2D launch.
  */
-import { applyTheme, expect, expectNoHorizontalOverflow, hashParams, openRoute, test } from './helpers/journey';
+import { applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, hashParams, openRoute, test } from './helpers/journey';
 
-test('Saracens archer 3 dmg breakdown, generic floor 1, Bombard/Houfnice 38 buildings & native select preserved', async ({ page }) => {
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+test('Saracens archer 3 dmg breakdown, generic floor 1, Tupi 0.75 BDR equation, Bombard/Houfnice 38 buildings & Axe 1280', async ({ page }) => {
   await openRoute(page, '/siege?unit=4&n=1&bldg=72&civ=Saracens&aage=2&bage=2', '[data-testid="siege-result"]', {
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 1280, height: 900 },
   });
   await expect(page.getByTestId('siege-shot-damage')).toHaveText('3');
   await expect(page.getByTestId('siege-hits')).toHaveText('84');
   await expect(page.getByTestId('siege-game-seconds')).toHaveText('166');
   await expect(page.getByTestId('siege-team-bonus-notes')).toContainText('萨拉森本方常驻团队加成 · 对标准建筑 +3');
   await expect(page.getByTestId('siege-duel-entry')).toHaveCount(0);
+
+  // issue 2613: UnitPicker accessible name includes visible zh + en (WCAG 2.1 A 2.5.3)
+  await expect(page.locator('#siege-unit')).toHaveAccessibleName('攻城单位：步弓手 Archer');
+  await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'siege 1280 light axe' });
+  await applyTheme(page, 'dark');
+  await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'siege 1280 dark axe' });
+  await applyTheme(page, 'light');
 
   await page.getByTestId('siege-calc-details').locator('summary').click();
   await expect(page.getByTestId('siege-damage-breakdown')).toContainText('标准建筑');
@@ -23,7 +33,7 @@ test('Saracens archer 3 dmg breakdown, generic floor 1, Bombard/Houfnice 38 buil
   // 目标建筑仍为原生 <select>（留归 issue 2625）
   expect(await page.locator('#siege-building').evaluate((el) => el.tagName)).toBe('SELECT');
 
-  // 通用步弓手触发保底 1 伤（0）与图皮 2582 打波斯堡垒城堡（0.75）
+  // 通用步弓手触发保底 1 伤（0）与图皮 2582 打波斯堡垒城堡（0.75 且减免等式精确为 1 × 0.75 = 0.75）
   await openRoute(page, '/siege?unit=4&n=1&bldg=72&aage=2&bage=2', '[data-testid="siege-shot-damage"]');
   await expect(page.getByTestId('siege-shot-damage')).toHaveText('1');
   await page.getByTestId('siege-calc-details').locator('summary').click();
@@ -33,6 +43,7 @@ test('Saracens archer 3 dmg breakdown, generic floor 1, Bombard/Houfnice 38 buil
   await expect(page.getByTestId('siege-shot-damage')).toHaveText('1');
   await page.getByTestId('siege-calc-details').locator('summary').click();
   await expect(page.getByTestId('siege-floor-note')).toContainText('合计 0.75 伤，触发最低 1 伤保底');
+  await expect(page.getByTestId('siege-bdr-note')).toContainText('1 × 0.75 = 0.75');
 
   // 手推炮拆兵营 12 与城楼 1665，榴弹炮拆城楼 1665
   await openRoute(page, '/siege?unit=36&n=4&bldg=12', '[data-testid="siege-shot-damage"]');
@@ -45,7 +56,7 @@ test('Saracens archer 3 dmg breakdown, generic floor 1, Bombard/Houfnice 38 buil
   await expect(page.getByTestId('siege-hits')).toHaveText('6');
 });
 
-test('UnitPicker 8 chips/empty reset, unverified Dromon reselect, invalid URL notice & 360/390 dark/light layout', async ({ page }) => {
+test('UnitPicker 8 chips/empty reset, unverified Dromon reselect, invalid URL notice & 360/390 dark/light layout + Axe', async ({ page }) => {
   await openRoute(page, '/siege?unit=1795&n=1&bldg=82', '[data-testid="siege-unverified"]', {
     viewport: { width: 390, height: 844 },
   });
@@ -67,38 +78,89 @@ test('UnitPicker 8 chips/empty reset, unverified Dromon reselect, invalid URL no
   await dialog.locator('[role="option"][data-unit="239"]').click();
   await expect(page.getByTestId('siege-result')).toBeVisible();
   await expectNoHorizontalOverflow(page);
+  await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'siege 390 light axe' });
 
   // 未知 ID 显示 role="status" 不被 REPLACE 抹掉
   await openRoute(page, '/siege?unit=999999&n=4&bldg=82', '[data-testid="siege-url-notice"]');
   await expect(page.getByTestId('siege-url-notice')).toContainText('链接中的单位不存在，已重置为攻城锤。');
 
-  // 360px 深色压测无横向溢出
-  await page.setViewportSize({ width: 360, height: 800 });
+  // 360px/390px 深色压测无横向溢出与 Axe 0 违规
   await applyTheme(page, 'dark');
   await openRoute(page, '/siege?unit=4&n=1&bldg=72&civ=Saracens&aage=2&bage=2', '[data-testid="siege-result"]');
+  await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'siege 390 dark axe' });
+  await page.setViewportSize({ width: 360, height: 800 });
   await expectNoHorizontalOverflow(page);
   await page.getByTestId('siege-calc-details').locator('summary').click();
   await expectNoHorizontalOverflow(page);
+});
+
+test('switching unit preserves defender bage/armor and legal attacker aage/techs across reload (issue 2613)', async ({ page }) => {
+  // Path 1: 4 cannon vs Byzantine Imperial Castle w/ Hoardings -> switch to Ram keeps Imperial + Hoardings (8131 HP / 15 / 70s)
+  await openRoute(page, '/siege?unit=36&n=4&bldg=82&dciv=Byzantines&bage=4&armor=379', '[data-testid="siege-result"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.locator('#siege-unit').click();
+  let dialog = page.getByRole('dialog', { name: '攻城单位', exact: true });
+  await dialog.getByRole('combobox').fill('攻城锤');
+  await dialog.locator('[role="option"][data-unit="1258"]').click();
+  await expect(page.getByTestId('siege-target-hp')).toHaveText('8131 HP');
+  await expect(page.getByTestId('siege-hits')).toHaveText('15');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveText('70');
+  const savedUrl1 = page.url();
+  await page.reload();
+  await expect(page.getByTestId('siege-target-hp')).toHaveText('8131 HP');
+  await expect(page.getByTestId('siege-hits')).toHaveText('15');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveText('70');
+  expect(savedUrl1).toContain('bage=4');
+  expect(savedUrl1).toContain('armor=379');
+
+  // Path 2: Saracens Castle Crossbowman w/ Fletching + Bodkin -> switch to Archer keeps Castle + both techs (4 dmg / 63 / 124s)
+  await openRoute(page, '/siege?unit=24&civ=Saracens&aage=3&n=1&bldg=72&bage=3&techs=199,200', '[data-testid="siege-result"]');
+  await page.locator('#siege-unit').click();
+  dialog = page.getByRole('dialog', { name: '攻城单位', exact: true });
+  await dialog.getByRole('combobox').fill('步弓手');
+  await dialog.locator('[role="option"][data-unit="4"]').click();
+  await expect(page.getByTestId('siege-shot-damage')).toHaveText('4');
+  await expect(page.getByTestId('siege-hits')).toHaveText('63');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveText('124');
+  expect(hashParams(page).get('aage')).toBe('3');
+  expect(hashParams(page).get('bage')).toBe('3');
+  expect(hashParams(page).get('techs')).toBe('199,200');
+  await page.reload();
+  await expect(page.getByTestId('siege-shot-damage')).toHaveText('4');
+  await expect(page.getByTestId('siege-hits')).toHaveText('63');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveText('124');
+});
+
+test('Jurchens regen breakdown shows net damage/extra hits and unbreakable shows single-hit breakdown', async ({ page }) => {
+  await openRoute(page, '/siege?unit=36&n=4&bldg=82&dciv=Jurchens&bage=4&armor=996', '[data-testid="siege-result"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await page.getByTestId('siege-calc-details').locator('summary').click();
+  await expect(page.getByTestId('siege-regen-formula')).toContainText('每轮净损');
+  await expect(page.getByTestId('siege-regen-formula')).toContainText('追加');
+
+  await openRoute(page, '/siege?unit=4&n=1&bldg=82&dciv=Jurchens&bage=4&armor=996', '[data-testid="siege-unbreakable"]');
+  await expect(page.getByTestId('siege-unbreakable')).toContainText('每轮净损');
+  await expect(page.getByTestId('siege-damage-breakdown')).toContainText('穿刺');
+  await expect(page.getByTestId('siege-floor-note')).toContainText('合计 0 伤，触发最低 1 伤保底');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveCount(0);
 });
 
 test('bad count (41 / %205%20 / empty) persists across REPLACE & blocks 2D entry until valid edit; 2D launch works', async ({ page }) => {
   for (const rawN of ['41', '%205%20', '']) {
     const query = `/siege?unit=36&n=${rawN}&bldg=82&civ=Bohemians&dciv=Persians&aage=4&bage=4&armor=7`;
     await openRoute(page, query, '[data-testid="siege-invalid"]', { viewport: { width: 1440, height: 900 } });
-    // 等规范化 REPLACE 完成后修改无关项（取消守方科技 7），仍须保持暂停且无 2D 入口
     await expect(page.getByTestId('siege-duel-entry')).toHaveCount(0);
     await page.getByTestId('siege-defender-techs').getByRole('checkbox', { name: /堡垒/ }).uncheck();
     await expect(page.getByTestId('siege-invalid')).toBeVisible();
     await expect(page.getByTestId('siege-duel-entry')).toHaveCount(0);
   }
 
-  // 改为合法值 40 后恢复主算与 2D 混编链接
   await page.locator('#siege-count').fill('40');
   await expect(page.getByTestId('siege-result')).toBeVisible();
-  const duelHref = await page.getByTestId('siege-duel-entry').getAttribute('href');
-  expect(duelHref).toBeTruthy();
+  expect(await page.getByTestId('siege-duel-entry').getAttribute('href')).toBeTruthy();
 
-  // 波希米亚 4 手推炮打波斯堡垒城堡直入 #/duel 混编 0 报错
   const pageErrors: string[] = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
   await openRoute(page, '/siege?unit=36&n=4&bldg=82&civ=Bohemians&dciv=Persians&aage=4&bage=4&armor=7', '[data-testid="siege-duel-entry"]');
@@ -115,6 +177,15 @@ test('Building/Unit detail & catalog preview propagate dciv/bage/armor/civ/aage 
   await expect(page.getByTestId('siege-target-hp')).toHaveText('6720 HP');
   await expect(page.getByTestId('siege-hits')).toHaveText('12');
   await expect(page.getByTestId('siege-game-seconds')).toHaveText('55');
+
+  // issue 2613: 石墙目录速览无文明默认封建，点击后须落到 bage=2（1080 HP / 3 轮 / 10 秒）
+  await openRoute(page, '/buildings?q=石墙', '[data-testid="building-tool-siege"]');
+  await expect(page.getByTestId('building-tool-siege')).toContainText('封建时代');
+  await page.getByTestId('building-tool-siege').getByRole('link', { name: '攻城拆建筑' }).click();
+  await expect(page.getByTestId('siege-target-hp')).toHaveText('1080 HP');
+  await expect(page.getByTestId('siege-hits')).toHaveText('3');
+  await expect(page.getByTestId('siege-game-seconds')).toHaveText('10');
+  expect(hashParams(page).get('bage')).toBe('2');
 
   // 单位详情：萨拉森封建步弓手带入参数；西班牙不可训弩手仅带 unit
   await openRoute(page, '/unit/4?civ=Saracens&age=2', '[data-testid="unit-siege-entry"]');

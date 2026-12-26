@@ -445,5 +445,26 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
     });
     expect(jurHref).toBeTruthy();
     expect(decodeMixedDuel(new URLSearchParams(jurHref!.slice('/duel?'.length))).input?.b.techs).toEqual([]);
+
+    // 女真 82+996 自愈复算与 1 名通用步弓手持续打不掉单击拆解（issue 2613）
+    const jur4 = calculateSiege(cannon, castle, 4, '', [996], [], catalog, 4, 4, 'Jurchens');
+    expect(jur4.verified).toBe(true);
+    if (jur4.verified) {
+      expect(jur4.regen).toBeDefined();
+      expect(jur4.hits).toBeGreaterThanOrEqual(jur4.regen!.withoutRegenHits);
+      expect(4 * jur4.damage - jur4.regen!.regenPerInterval).toBeCloseTo(896 - (500 * 6.5) / 60, 8);
+    }
+    const jur1 = calculateSiege(cannon, castle, 1, '', [996], [], catalog, 4, 4, 'Jurchens');
+    expect(jur1.verified).toBe(true);
+    if (jur1.verified) {
+      expect(jur1.hits).toBeGreaterThan(jur1.regen!.withoutRegenHits);
+    }
+    const jurUnb = calculateSiege(CORE.unitById[4]!, castle, 1, '', [996], [], catalog, 4, 4, 'Jurchens');
+    expect(jurUnb.verified).toBe(false);
+    if (!jurUnb.verified) {
+      expect(jurUnb.code).toBe('unbreakable');
+      expect(jurUnb.unbreakable?.minimumDamageFloor).toBe(true);
+      expect(jurUnb.unbreakable?.damageBreakdown.length).toBeGreaterThan(0);
+    }
   });
 });
