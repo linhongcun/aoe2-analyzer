@@ -55,7 +55,7 @@ export const SANDBOX_SELECTABLE_MAPS: readonly SandboxSelectableMapOption[] = Ob
   mapOpt('arabia', '阿拉伯', '1v1 方案', '阿拉伯半岛', '1v1'),
   mapOpt('arena', '竞技场', '1v1 方案', '竞技场', '1v1'),
   mapOpt('black-forest', '黑森林', '1v1 单局', '黑森林', '1v1'),
-  mapOpt('nomad', '标准游牧', '1v1 首民', '标准游牧', '1v1'),
+  mapOpt('nomad', '标准游牧', '1v1 算至首民', '标准游牧', '1v1'),
 ]);
 
 export function resolveSandboxWaterEvidence(model: MapPhysicalModel | null): SandboxWaterEvidence {

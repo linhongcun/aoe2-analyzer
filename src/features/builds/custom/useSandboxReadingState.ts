@@ -72,7 +72,12 @@ export function useSandboxReadingState({
     [timeline, order, resultGeneration, effectiveEndSec],
   );
 
-  const restored = restoredSnapshot && restoredSnapshot.plan.resultGeneration === resultGeneration ? restoredSnapshot : null;
+  const restored =
+    restoredSnapshot &&
+    (restoredSnapshot.plan.resultGeneration === resultGeneration ||
+      (configKey !== '' && restoredSnapshot.plan.configKey === configKey))
+      ? restoredSnapshot
+      : null;
   const initStep = urlStep !== null ? (orderedSteps.find((s) => s.stepIndex === urlStep) ?? null) : null;
 
   const [currentTenth, setCurrentTenth] = useState(() =>
@@ -81,11 +86,11 @@ export function useSandboxReadingState({
   const [isCursorLocked, setIsCursorLocked] = useState(() => (restored ? restored.currentTenth !== defaultAnchorTenth : initStep !== null));
   const [playback, setPlayback] = useState<SandboxPlaybackStatus>('paused');
   const [rate, setRateState] = useState<SandboxPlaybackRate>(() => restored?.rate ?? DEFAULT_PLAYBACK_RATE);
-  const [activeTab, setActiveTabState] = useState<SandboxReadingTab>(() => restored?.activeTab ?? (initStep ? 'steps' : 'animation'));
+  const [activeTab, setActiveTabState] = useState<SandboxReadingTab>(() => restored?.activeTab ?? (initStep ? 'steps' : 'chart'));
   const [selectedStepIndex, setSelectedStepIndex] = useState<number | null>(() => (restored ? restored.selectedStepIndex : (initStep?.stepIndex ?? null)));
   const [filter, setFilter] = useState<SandboxStepFilter>(() => restored?.filter ?? 'all');
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
-  const [outOfRangeNotice, setOutOfRangeNotice] = useState<string | null>(() => (urlStep !== null && orderedSteps.length > 0 && !initStep ? '未找到这一步，已返回默认时刻。' : null));
+  const [outOfRangeNotice, setOutOfRangeNotice] = useState<string | null>(() => (urlStep !== null && orderedSteps.length > 0 && !initStep ? '展开步号无效，已忽略。' : null));
   const [prevGen, setPrevGen] = useState(resultGeneration);
 
   const rafRef = useRef<number | null>(null);
@@ -99,9 +104,9 @@ export function useSandboxReadingState({
     const target = urlStep !== null ? orderedSteps.find((s) => s.stepIndex === urlStep) : undefined;
     setSelectedStepIndex(target?.stepIndex ?? null);
     setCurrentTenth(target ? clampTenth(target.startAtTenth, effectiveEndTenth) : defaultAnchorTenth);
-    setActiveTabState(target ? 'steps' : 'animation');
+    setActiveTabState(target ? 'steps' : 'chart');
     setIsCursorLocked(Boolean(target));
-    setOutOfRangeNotice(!target && urlStep !== null && orderedSteps.length > 0 ? '未找到这一步，已返回默认时刻。' : null);
+    setOutOfRangeNotice(!target && urlStep !== null && orderedSteps.length > 0 ? '展开步号无效，已忽略。' : null);
   }
 
   const effectivePlayback: SandboxPlaybackStatus = (isStale || !isFeasible) && playback === 'playing' ? 'paused' : playback;

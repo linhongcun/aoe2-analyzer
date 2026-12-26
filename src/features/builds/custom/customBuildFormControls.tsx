@@ -11,7 +11,7 @@ import type { useSandboxStartFlow } from './useSandboxStartFlow';
 
 export type UpdateCustomBuildDraft = (
   fn: (draft: CustomBuildDraft) => CustomBuildDraft,
-  options?: { autosolve?: boolean; message?: string; debounceMs?: number },
+  options?: { intent?: 'formEdit' | 'explicitGenerate' | 'resultTweak' | 'counterfactualApply'; autosolve?: boolean; message?: string; debounceMs?: number },
 ) => void;
 
 export interface CustomBuildFormProps {
@@ -33,6 +33,7 @@ export interface CustomBuildFormProps {
   siteDistances?: Partial<SiteDistances>;
   mapGoldDefaults?: HarassmentMapGoldDefaults;
   harassmentRevealSignal: number;
+  revealRequest?: { readonly seq: number; readonly section: import('./SandboxCounterfactualTab').ConfigRevealSection } | null;
   updateDraft: UpdateCustomBuildDraft;
   setTimelineSetting: (key: string, value: string | null) => void;
   onHorizonInvalidChange: (invalid: boolean) => void;

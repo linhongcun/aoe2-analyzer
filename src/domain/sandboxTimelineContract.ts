@@ -4,7 +4,7 @@ import type { SimCashflowEvent } from './buildSimLedgerTypes';
 import type { SimStepActionRecord } from './buildSimObservationTypes';
 import type { TimelineSeriesVillagers } from './buildSimTimelineSeries';
 
-export type SandboxReadingTab = 'animation' | 'steps' | 'chart';
+export type SandboxReadingTab = 'chart' | 'animation' | 'steps' | 'counterfactual';
 export type SandboxPlaybackRate = 1 | 4 | 12;
 export type SandboxPlaybackStatus = 'paused' | 'playing' | 'ended';
 export type SandboxStepFilter = 'all' | 'key';

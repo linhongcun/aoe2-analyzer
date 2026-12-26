@@ -1,15 +1,17 @@
-/** 沙盘单方案同刻阅读视图主容器：串联四格页头、三页签、同刻播放器、基地、资源账本与单位 PK 导出。 */
-import { useEffect, useMemo, useState } from 'react';
+/** 沙盘单方案同刻阅读视图主容器：串联四格页头、四主页签（懒载反事实）、播放器、持续生产与单位 PK 导出。 */
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { civByEn } from '../../../data';
 import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
 import { isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
+import { evaluateCounterfactualApplicability, type CounterfactualKind } from '../../../domain/sandboxCounterfactualMeta';
 import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, formatSandboxClock, lastCombatBatchDoneAt } from '../../../domain/sandboxDuelExport';
 import { isWithinEffectiveWindow, resolveMilestones, resolveSandboxVillagerPeak } from '../../../domain/sandboxReadingModel';
 import { resolveBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import { effectiveTimelineEndSec, extractSandboxSnapshotAt } from '../../../domain/sandboxSnapshot';
+import { LazyBoundary } from '../../../shared/ui/LazyBoundary';
 import { TimelineChart } from '../TimelineChart';
 import { fallbackTimelineSeriesFromSteps, resolveDefaultCursor } from '../timelineChartModel';
 import { buildView } from '../timelineModel';
@@ -17,11 +19,11 @@ import { countDraftOverrides, customBuildConfigKey, hasCustomOverrides } from '.
 import type { CustomBuildResultProps } from './customBuildResultTypes';
 import { previewSteadyState, targetAgeTiming } from './plannerAdapter';
 import { SandboxBaseStage } from './SandboxBaseStage';
-import { SandboxDuelExportModal } from './SandboxDuelExportModal';
 import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCodec';
 import { SandboxMiniPlayer } from './SandboxMiniPlayer';
 import { resolveSandboxMiniPlayerEligibility } from './sandboxMiniPlayerModel';
 import { SandboxPlanHeader } from './SandboxPlanHeader';
+import { SandboxProductionHandoff } from './SandboxProductionHandoffCard';
 import { SandboxReadingTabs } from './SandboxReadingTabs';
 import { SandboxResourceLedger } from './SandboxResourceLedger';
 import { SandboxResultActions, sandboxExportBlocked } from './SandboxResultActions';
@@ -30,11 +32,15 @@ import { SandboxResultSecondaryPanels } from './SandboxResultSecondaryPanels';
 import { SandboxResultTimePlayer } from './SandboxResultTimePlayer';
 import { resolveSandboxStartState } from './sandboxStartState';
 import { SandboxStepList } from './SandboxStepList';
+import { counterfactualTitleId, useCounterfactualTasks } from './useCounterfactualTask';
 import { useCurveCommitAnchor } from './useCurveCommitAnchor';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 import { useSandboxOpeningText } from './useSandboxOpeningText';
 import { useSandboxReadingState } from './useSandboxReadingState';
 import { useSandboxResultSharing } from './useSandboxResultSharing';
+
+const LazySandboxCounterfactualTab = lazy(() => import('./SandboxCounterfactualTab'));
+const LazySandboxDuelExportModal = lazy(() => import('./SandboxDuelExportModal').then((m) => ({ default: m.SandboxDuelExportModal })));
 
 const AGE_SHORT: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
 const WALK_LABEL: Record<number, string> = { 2: '近 2 格', 4: '中 4 格', 7: '远 7 格' };
@@ -51,12 +57,14 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     ctx,
     snapshotLookup,
     trialKind = null,
+    isDefaultPreview = false,
     blackForestChoke = null,
     hasInvalidHorizon = false,
     hasOpeningBlocked = false,
     suppressAlert = false,
     isDirty = false,
     isSolving = false,
+    isMapSwitching = false,
     solverError = false,
     previewOk = true,
     onGenerate,
@@ -67,6 +75,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     resetOverrides,
     setStep,
     onEdit,
+    onRevealConfigSection,
     summaryTotalVillagers = null,
     summaryTargetAge,
     onOpenSummary,
@@ -88,8 +97,10 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const duel = useSandboxDuelModal();
 
   const previewInvalid = hasInvalidHorizon || hasOpeningBlocked || !previewOk;
-  const blocked = sandboxExportBlocked({ isDirty, previewInvalid, solverError, resultStatus: result.status, isSolving });
+  const blocked = sandboxExportBlocked({ isDirty, previewInvalid, solverError, resultStatus: result.status, isSolving }) || isMapSwitching;
   const hasFixedResultBar = previewInvalid || solverError || isDirty || result.status !== 'feasible';
+  const [cfLoadFailed, setCfLoadFailed] = useState(false);
+  const [cfLoadAttempt, setCfLoadAttempt] = useState(0);
   const canRegenerate = !isSolving && !previewInvalid && Boolean(onGenerate);
   const wasInfeasible = result.status !== 'feasible';
   const isBfTrial = trialKind === 'bf_1v1';
@@ -128,6 +139,26 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     onSaveSnapshot: onSaveReading,
   });
 
+  const cfApplicability = useMemo(
+    () =>
+      evaluateCounterfactualApplicability({
+        mapId: draft.mapId,
+        buildings: draft.buildings,
+        marketStrategy: draft.market.strategy,
+        timeline,
+        hasOrder: Boolean(result.order),
+        hasSimOptions: Boolean(result.simOptions),
+        isFeasible: result.status === 'feasible',
+      }),
+    [draft.mapId, draft.buildings, draft.market.strategy, timeline, result.order, result.simOptions, result.status],
+  );
+  const counterfactual = useCounterfactualTasks({
+    resultGeneration,
+    configKey,
+    blocked,
+    isCounterfactualTabActive: reading.activeTab === 'counterfactual',
+    onAnnounce: reading.announce,
+  });
   const miniEligible = resolveSandboxMiniPlayerEligibility({
     blocked,
     isFeasible: result.status === 'feasible',
@@ -135,6 +166,24 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     activeTab: reading.activeTab,
   });
   const { stepsAnchorCompensation, beginCurveCommit, releaseCurveAnchorCompensation } = useCurveCommitAnchor(reading.activeTab, resultGeneration);
+
+  const jumpToCounterfactualCard = useCallback(
+    (kind: CounterfactualKind) => {
+      releaseCurveAnchorCompensation();
+      reading.setActiveTab('counterfactual');
+      const focusTarget = (retries = 8) => {
+        const el = document.getElementById(counterfactualTitleId(kind));
+        if (el) {
+          el.scrollIntoView({ block: 'start' });
+          el.focus({ preventScroll: true });
+          return;
+        }
+        if (retries > 0) requestAnimationFrame(() => focusTarget(retries - 1));
+      };
+      requestAnimationFrame(() => focusTarget());
+    },
+    [reading, releaseCurveAnchorCompensation],
+  );
 
   const combatCtx = useMemo(() => ({ core, trees: ctx.trees, civ: goal.civ, lookup: snapshotLookup, maxSec: effectiveEndSec }), [core, ctx.trees, goal.civ, snapshotLookup, effectiveEndSec]);
   const firstCombatUnitAt = useMemo(() => (timeline ? findFirstCombatUnitTime(timeline, combatCtx) : null), [timeline, combatCtx]);
@@ -252,7 +301,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         core={core}
         resultHeadingText={resultHeadingText} targetZh={targetZh} walkLabel={walkLabel} houseLabel={houseLabel} overrideCount={overrideCount}
         mapModel={mapModel} herdShortLabelZh={herdPreset?.shortLabelZh ?? null}
-        isBfTrial={isBfTrial} solverError={solverError} isDirty={isDirty} wasInfeasible={wasInfeasible} blocked={blocked}
+        isBfTrial={isBfTrial} isDefaultPreview={isDefaultPreview} solverError={solverError} isDirty={isDirty} wasInfeasible={wasInfeasible} blocked={blocked}
         shareCopied={sharing.headShareCopied} shareDescribed={shareDescribed} shareStatus={sharing.headShareStatus}
         shareStatusProps={sharing.share.statusProps} shareManualLink={sharing.headShareManualLink}
         textCopied={sharing.openingTextShare.copied} textStatus={sharing.openingTextShare.status}
@@ -282,10 +331,28 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
 
         {v && timeline && order && (
           <>
-            <SandboxReadingTabs activeTab={reading.activeTab} onSelect={(next) => { releaseCurveAnchorCompensation(); reading.setActiveTab(next); }} />
+            <SandboxReadingTabs
+              activeTab={reading.activeTab}
+              counterfactualCount={cfApplicability.applicableCount}
+              isDirty={isDirty}
+              isSolving={isSolving}
+              onSelect={(next) => { releaseCurveAnchorCompensation(); reading.setActiveTab(next); }}
+            />
 
             <div className="sbx-read-main">
-              <div id="sbx-panel-animation" role="tabpanel" aria-labelledby="sbx-tab-animation" className="sbx-card sbx-animation-card" data-current-clock={displayClock} hidden={reading.activeTab !== 'animation'}>
+              <div id="sbx-panel-chart" role="tabpanel" tabIndex={0} aria-labelledby="sbx-tab-chart" data-current-clock={displayClock} hidden={reading.activeTab !== 'chart'}>
+                {reading.activeTab === 'chart' && (
+                  <TimelineChart
+                    v={v} tl={timeline} selectedStep={reading.selectedStepIndex} showAssume={showAssume} setShowAssume={setShowAssume}
+                    chartMode="custom" orderedSteps={reading.orderedSteps} onSelectStep={jumpToStep} controlledSec={reading.currentSec} isControlledLocked={reading.isCursorLocked}
+                    onSeekSec={(sec) => { beginCurveCommit(); reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` }); }}
+                    onUnlockCursor={() => { beginCurveCommit(); reading.unlockCursor(); }}
+                    onAnnounce={reading.announce} prefs={chartPrefs} onPrefsChange={onChartPrefsChange}
+                  />
+                )}
+              </div>
+
+              <div id="sbx-panel-animation" role="tabpanel" tabIndex={0} aria-labelledby="sbx-tab-animation" className="sbx-card sbx-animation-card" data-current-clock={displayClock} hidden={reading.activeTab !== 'animation'}>
                 {reading.activeTab === 'animation' && (
                   <>
                     <SandboxResultTimePlayer reading={reading} canPlay={canPlay} timeline={timeline} firstCombatUnitAt={firstCombatUnitAt} />
@@ -307,7 +374,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               </div>
 
               <div
-                id="sbx-panel-steps" role="tabpanel" aria-labelledby="sbx-tab-steps" data-current-clock={displayClock}
+                id="sbx-panel-steps" role="tabpanel" tabIndex={0} aria-labelledby="sbx-tab-steps" data-current-clock={displayClock}
                 hidden={reading.activeTab !== 'steps'}
                 style={{ paddingBottom: reading.activeTab === 'steps' && stepsAnchorCompensation > 0 ? stepsAnchorCompensation : undefined }}
               >
@@ -326,15 +393,38 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
                 )}
               </div>
 
-              <div id="sbx-panel-chart" role="tabpanel" aria-labelledby="sbx-tab-chart" data-current-clock={displayClock} hidden={reading.activeTab !== 'chart'}>
-                {reading.activeTab === 'chart' && (
-                  <TimelineChart
-                    v={v} tl={timeline} selectedStep={reading.selectedStepIndex} showAssume={showAssume} setShowAssume={setShowAssume}
-                    chartMode="custom" orderedSteps={reading.orderedSteps} onSelectStep={jumpToStep} controlledSec={reading.currentSec} isControlledLocked={reading.isCursorLocked}
-                    onSeekSec={(sec) => { beginCurveCommit(); reading.seekSec(sec, { announce: `已定位至 ${formatSandboxClock(sec)}` }); }}
-                    onUnlockCursor={() => { beginCurveCommit(); reading.unlockCursor(); }}
-                    onAnnounce={reading.announce} prefs={chartPrefs} onPrefsChange={onChartPrefsChange}
-                  />
+              <div id="sbx-panel-counterfactual" role="tabpanel" tabIndex={0} aria-labelledby="sbx-tab-counterfactual" hidden={reading.activeTab !== 'counterfactual'}>
+                {reading.activeTab === 'counterfactual' && (
+                  cfLoadFailed ? (
+                    <div className="sbx-cf-load-error" role="alert">
+                      <span>反事实对照面板加载失败，请重试。</span>
+                      <button type="button" className="sbx-compare-btn" onClick={() => { setCfLoadFailed(false); setCfLoadAttempt((n) => n + 1); }}>
+                        重试
+                      </button>
+                    </div>
+                  ) : (
+                    <LazyBoundary key={cfLoadAttempt} onError={() => setCfLoadFailed(true)}>
+                      <Suspense fallback={<p className="sbx-inline-status" role="status">正在加载反事实对照…</p>}>
+                        <LazySandboxCounterfactualTab
+                          draft={draft}
+                          result={result}
+                          timeline={timeline}
+                          ctx={ctx}
+                          applicability={cfApplicability}
+                          slots={counterfactual.slots}
+                          blocked={blocked}
+                          isDirty={isDirty}
+                          isSolving={isSolving}
+                          onRunTask={counterfactual.runTask}
+                          onApplyArenaBuyStone={onApplyArenaBuyStone}
+                          onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy}
+                          onRevealConfigSection={onRevealConfigSection}
+                          onRegenerate={onGenerate}
+                          onEdit={handleEditClick}
+                        />
+                      </Suspense>
+                    </LazyBoundary>
+                  )
                 )}
               </div>
             </div>
@@ -348,11 +438,24 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               shareDescribed={shareDescribed} renderSnapshotActions={renderSnapshotActions}
               onOpenDuelEndpoint={(el) => openDuelAt(el, horizonEndSnap?.atSec ?? effectiveEndSec, 'endpoint')}
               updateOverrides={updateOverrides} resetOverrides={resetOverrides}
-              onAddGoldRelocate={onAddGoldRelocate} onRevealHarassment={onRevealHarassment} onEdit={handleEditClick}
-              onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy} onApplyArenaBuyStone={onApplyArenaBuyStone}
+              onAddGoldRelocate={onAddGoldRelocate} onRevealHarassment={onRevealHarassment}
+              onJumpToWoodlineCf={() => jumpToCounterfactualCard('woodline')}
+              onJumpToHarassCf={() => jumpToCounterfactualCard('harassment_gold')}
             />
           </>
         )}
+
+        <SandboxProductionHandoff
+          ctx={ctx}
+          draft={draft}
+          blocked={blocked}
+          isDirty={isDirty}
+          isSolving={isSolving}
+          isMapSwitching={isMapSwitching}
+          previewInvalid={previewInvalid}
+          solverError={solverError}
+          resultStatus={result.status}
+        />
 
         <SandboxResultActions
           isBfTrial={isBfTrial} blocked={blocked} hasTimeline={Boolean(v && timeline && order)}
@@ -377,7 +480,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
       />
 
       {!isBfTrial && !isDirty && duel.open && timeline && (
-        <SandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
+        <Suspense fallback={null}>
+          <LazySandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
+        </Suspense>
       )}
     </section>
   );

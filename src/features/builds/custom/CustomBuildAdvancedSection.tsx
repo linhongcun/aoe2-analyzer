@@ -9,7 +9,7 @@ import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import type { SiteDistances } from '../../../domain/buildSimPhysics';
 import { getMapHerdPresets, hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
 import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
-import { isArenaCastleBuyStoneEligible } from '../../../domain/sandboxCounterfactual';
+import { isArenaCastleBuyStoneEligible } from '../../../domain/sandboxCounterfactualMeta';
 import { TechIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
@@ -21,6 +21,7 @@ import type { CustomBuildDraft } from './customBuildCodec';
 import { supportsMapHerdChoice } from './customBuildHerdCodec';
 import { FeudalTransitionCard } from './FeudalTransitionCard';
 import { MarketStrategyCard } from './MarketStrategyCard';
+import type { ConfigRevealSection } from './SandboxCounterfactualTab';
 import { SandboxHorizonControl } from './SandboxHorizonControl';
 
 const TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
@@ -74,19 +75,30 @@ export interface CustomBuildAdvancedSectionProps {
   readonly siteDistances?: Partial<SiteDistances>;
   readonly mapGoldDefaults?: HarassmentMapGoldDefaults;
   readonly harassmentRevealSignal: number;
-  readonly updateDraft: (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
+  readonly revealRequest?: { readonly seq: number; readonly section: ConfigRevealSection } | null;
+  readonly updateDraft: (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { intent?: 'formEdit'; autosolve?: boolean; message?: string; debounceMs?: number }) => void;
   readonly setTimelineSetting: (key: string, value: string | null) => void;
   readonly onHorizonInvalidChange: (invalid: boolean) => void;
 }
 
 export function CustomBuildAdvancedSection({
-  draft, catalog, core, siteDistances, mapGoldDefaults, harassmentRevealSignal, updateDraft, setTimelineSetting, onHorizonInvalidChange,
+  draft, catalog, core, siteDistances, mapGoldDefaults, harassmentRevealSignal, revealRequest, updateDraft, setTimelineSetting, onHorizonInvalidChange,
 }: CustomBuildAdvancedSectionProps) {
-  const [advOpen, setAdvOpen] = useState(harassmentRevealSignal > 0);
+  const needsAdvOpen =
+    harassmentRevealSignal > 0 ||
+    revealRequest?.section === 'horizon' ||
+    revealRequest?.section === 'market' ||
+    revealRequest?.section === 'harassment';
+  const [advOpen, setAdvOpen] = useState(needsAdvOpen);
   const [syncedReveal, setSyncedReveal] = useState(harassmentRevealSignal);
+  const [syncedReqSeq, setSyncedReqSeq] = useState(revealRequest?.seq ?? 0);
   if (harassmentRevealSignal !== syncedReveal) {
     setSyncedReveal(harassmentRevealSignal);
     if (!advOpen) setAdvOpen(true);
+  }
+  if ((revealRequest?.seq ?? 0) !== syncedReqSeq) {
+    setSyncedReqSeq(revealRequest?.seq ?? 0);
+    if (needsAdvOpen && !advOpen) setAdvOpen(true);
   }
 
   const toggleAdv = () => {
@@ -95,19 +107,41 @@ export function CustomBuildAdvancedSection({
   };
 
   const handledRevealRef = useRef(0);
+  const handledReqSeqRef = useRef(0);
   const harassAnchorRef = useRef<HTMLDivElement | null>(null);
+  const horizonAnchorRef = useRef<HTMLDivElement | null>(null);
+  const marketAnchorRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (harassmentRevealSignal <= handledRevealRef.current) return;
     handledRevealRef.current = harassmentRevealSignal;
     const frame = requestAnimationFrame(() => {
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const target =
         harassAnchorRef.current?.querySelector<HTMLElement>('[data-harass-preset="gold-relocate-camp-1200"]') ??
         harassAnchorRef.current?.querySelector<HTMLElement>('[data-testid="sandbox-harassment-panel"]');
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
       target?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [harassmentRevealSignal]);
+
+  useEffect(() => {
+    if (!revealRequest || revealRequest.seq <= handledReqSeqRef.current) return;
+    if (revealRequest.section !== 'horizon' && revealRequest.section !== 'market' && revealRequest.section !== 'harassment') return;
+    handledReqSeqRef.current = revealRequest.seq;
+    const frame = requestAnimationFrame(() => {
+      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const target =
+        revealRequest.section === 'horizon'
+          ? (horizonAnchorRef.current?.querySelector<HTMLElement>('#cbo-horizon-input') ?? horizonAnchorRef.current)
+          : revealRequest.section === 'market'
+            ? (marketAnchorRef.current?.querySelector<HTMLElement>('[role="radio"]') ?? marketAnchorRef.current)
+            : (harassAnchorRef.current?.querySelector<HTMLElement>('[data-harass-preset="gold-relocate-camp-1200"]') ?? harassAnchorRef.current?.querySelector<HTMLElement>('[data-testid="sandbox-harassment-panel"]'));
+      target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealRequest]);
 
   const pills = buildAdvancedSummaryPills(draft, core);
   const hasCastleGoal =
@@ -188,7 +222,7 @@ export function CustomBuildAdvancedSection({
                   {herdPresets.map((preset) => {
                     const checked = (activeHerdPreset?.id ?? draft.herd) === preset.id;
                     return (
-                      <button key={preset.id} type="button" role="radio" aria-checked={checked} tabIndex={checked ? 0 : -1} className={checked ? 'is-on' : undefined} onClick={() => updateDraft((d) => ({ ...d, herd: preset.id }), { autosolve: true })}>
+                      <button key={preset.id} type="button" role="radio" aria-checked={checked} tabIndex={checked ? 0 : -1} className={checked ? 'is-on' : undefined} onClick={() => updateDraft((d) => ({ ...d, herd: preset.id }), { intent: 'formEdit', autosolve: false })}>
                         <span className="num nw">{preset.shortLabelZh}</span>
                       </button>
                     );
@@ -218,11 +252,11 @@ export function CustomBuildAdvancedSection({
             </div>
           )}
 
-          <div className="cbo-adv-sec">
-            <SandboxHorizonControl compact value={draft.horizonMin} targetAge={draft.targetAge} idPrefix="cbo-horizon" onChange={(next) => updateDraft((d) => ({ ...d, horizonMin: next }), { autosolve: true })} onInvalidChange={onHorizonInvalidChange} />
+          <div className="cbo-adv-sec" ref={horizonAnchorRef}>
+            <SandboxHorizonControl compact value={draft.horizonMin} targetAge={draft.targetAge} idPrefix="cbo-horizon" onChange={(next) => updateDraft((d) => ({ ...d, horizonMin: next }), { intent: 'formEdit', autosolve: false })} onInvalidChange={onHorizonInvalidChange} />
           </div>
 
-          <div className="cbo-adv-sec">
+          <div className="cbo-adv-sec" ref={marketAnchorRef}>
             <MarketStrategyCard
               civ={draft.civ}
               targetAge={draft.targetAge}
@@ -230,14 +264,14 @@ export function CustomBuildAdvancedSection({
               hasCastleGoal={hasCastleGoal}
               market={draft.market}
               showArenaCastleHint={showArenaCastleHint}
-              onChange={(market) => updateDraft((d) => ({ ...d, market }))}
-              onPickBuyStone2={() => updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }))}
+              onChange={(market) => updateDraft((d) => ({ ...d, market }), { intent: 'formEdit', autosolve: false })}
+              onPickBuyStone2={() => updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), { intent: 'formEdit', autosolve: false })}
             />
           </div>
 
           <div className="cbo-adv-sec ds-grid-sm" ref={harassAnchorRef}>
             <div className="cbo-adv-sec-title ds-row-sm"><Icon name="shield-half" /><h4>外部骚扰预设</h4></div>
-            <SandboxHarassmentPanel embedded events={draft.harassmentEvents} civ={draft.civ} walkTiles={draft.dist} siteDistances={siteDistances} mapGoldDefaults={mapGoldDefaults} onChange={(next) => updateDraft((d) => ({ ...d, harassmentEvents: next }), { autosolve: true })} />
+            <SandboxHarassmentPanel embedded events={draft.harassmentEvents} civ={draft.civ} walkTiles={draft.dist} siteDistances={siteDistances} mapGoldDefaults={mapGoldDefaults} onChange={(next) => updateDraft((d) => ({ ...d, harassmentEvents: next }), { intent: 'formEdit', autosolve: false })} />
           </div>
         </div>
       )}

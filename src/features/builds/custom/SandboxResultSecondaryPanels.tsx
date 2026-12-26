@@ -1,12 +1,13 @@
-/** 沙盘结果次级面板区：延展快照、黑森林试算、矿量核对、进阶节点、微调、骚扰回执与地图策略。 */
+/** 沙盘结果次级面板区：延展快照、黑森林试算、矿量核对、进阶节点、微调、纯骚扰回执与地图策略（issue 2620）。 */
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import type { BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
 import type { BuildTimeline } from '../../../domain/buildSim';
 import { clampStrategyAge, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
-import type { MapPhysicalModel } from '../../../domain/mapModel';
+import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../../../domain/buildSimNotes';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import type { MapPhysicalModel } from '../../../domain/mapModel';
 import type { SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
 import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
@@ -14,9 +15,7 @@ import { BlackForestTrialPanel } from './BlackForestTrialPanel';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
-import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../../../domain/buildSimNotes';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
-import { SandboxArenaCastleCompare } from './SandboxArenaCastleCompare';
 import { SandboxHorizonSnapCard } from './SandboxResultFooter';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
@@ -57,9 +56,8 @@ export interface SandboxResultSecondaryPanelsProps {
   readonly resetOverrides: () => void;
   readonly onAddGoldRelocate?: () => void;
   readonly onRevealHarassment?: () => void;
-  readonly onEdit?: () => void;
-  readonly onApplyGoldRelocateStrategy?: (strategy: 'build_camp' | 'walk_tc') => void;
-  readonly onApplyArenaBuyStone?: () => void;
+  readonly onJumpToWoodlineCf?: () => void;
+  readonly onJumpToHarassCf?: () => void;
 }
 
 const PINNED_UNMODELED_NOTES: ReadonlySet<string> = new Set([
@@ -87,8 +85,6 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
     isBfTrial,
     blocked,
     isDirty,
-    resultGeneration = 0,
-    configKey = '',
     suppressAlert,
     shareDescribed,
     renderSnapshotActions,
@@ -97,9 +93,8 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
     resetOverrides,
     onAddGoldRelocate,
     onRevealHarassment,
-    onEdit,
-    onApplyGoldRelocateStrategy,
-    onApplyArenaBuyStone,
+    onJumpToWoodlineCf,
+    onJumpToHarassCf,
   } = props;
   const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
   const pinnedNotes = result.feasibilityNotes.filter((x) => PINNED_UNMODELED_NOTES.has(x));
@@ -113,15 +108,12 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
           horizonEndSnap={horizonEndSnap}
           timeline={timeline}
           core={core}
-          result={result}
-          ctx={ctx}
-          resultGeneration={resultGeneration}
-          configKey={configKey}
           isBfTrial={isBfTrial}
           blocked={blocked}
           shareDescribed={shareDescribed}
           renderSnapshotActions={renderSnapshotActions}
           onOpenDuelEndpoint={onOpenDuelEndpoint}
+          onJumpToWoodlineCf={onJumpToWoodlineCf}
         />
       )}
 
@@ -130,17 +122,6 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
       )}
       {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
       <ResultAdvancedNodes result={result} timeline={timeline} core={core} />
-      <SandboxArenaCastleCompare
-        draft={draft}
-        result={result}
-        timeline={timeline}
-        ctx={ctx}
-        resultGeneration={resultGeneration}
-        configKey={configKey}
-        blocked={blocked}
-        onApplyBuyStone={onApplyArenaBuyStone}
-        onReturnConfig={onEdit}
-      />
       {visibleNotes.length > 0 && (
         <ol className="cbo-turning ds-grid-sm" data-testid="cbo-feasibility-notes">
           {visibleNotes.map((x) => (
@@ -161,14 +142,7 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
         <HarassmentReceiptStrip
           report={timeline.harassmentReport}
           replayedLockedBaseline={Boolean(result.replayedLockedBaseline)}
-          ctx={ctx}
-          result={result}
-          timeline={timeline}
-          resultGeneration={resultGeneration}
-          configKey={configKey}
-          blocked={blocked}
-          onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy}
-          onReturnConfig={onRevealHarassment}
+          onJumpToHarassCf={onJumpToHarassCf}
         />
       )}
       {isFullPlanMap && mapModel && (

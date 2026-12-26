@@ -325,11 +325,11 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
 
       // 5. reconciled.notices 自动重算保留提示
       act(() => {
-        planner.updateDraft((d) => ({ ...d, mapId: 'arena', civ: 'Cumans', targetAge: 3 }), { autosolve: true });
+        planner.updateDraft((d) => ({ ...d, mapId: 'arena', civ: 'Cumans', targetAge: 3 }), { intent: 'resultTweak', autosolve: true });
       });
       flushRaf();
       act(() => {
-        planner.updateDraft((d) => ({ ...d, civ: 'Franks', targetAge: 2, buildings: [{ buildingId: 109, count: 1 }] }), { autosolve: true });
+        planner.updateDraft((d) => ({ ...d, civ: 'Franks', targetAge: 2, buildings: [{ buildingId: 109, count: 1 }] }), { intent: 'resultTweak', autosolve: true });
       });
       flushRaf();
       expect(planner.statusMessage).toBe('城镇中心在当前文明或目标时代不可用，已从落地建筑移除。');
@@ -340,7 +340,7 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
       });
       try {
         act(() => {
-          planner.updateDraft((d) => ({ ...d, civ: 'Mayans' }), { autosolve: true, message: '旧提示' });
+          planner.updateDraft((d) => ({ ...d, civ: 'Mayans' }), { intent: 'resultTweak', autosolve: true, message: '旧提示' });
         });
         flushRaf();
         expect(planner.solveError).not.toBeNull();
@@ -452,7 +452,7 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
         planner.updateDraft((d) => ({ ...d, civ: 'Generic', mapId: null }), { syncUrl: true });
       });
       act(() => {
-        navFn('/sandbox', { replace: true });
+        navFn('/sandbox?mode=custom', { replace: true });
       });
       flushRaf();
       mapModelsLoader.resetMapModelsLoaderForTest();
@@ -461,7 +461,7 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
       });
       expect(planner.isMapSwitching).toBe(true);
       act(() => {
-        navFn('/sandbox?civ=Franks', { replace: true });
+        navFn('/sandbox?mode=custom&civ=Franks', { replace: true });
       });
       // 不调用 flushRaf，先放行真实模型响应，再推进被延后的 rAF
       await act(async () => {

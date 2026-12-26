@@ -19,9 +19,14 @@ import { activateSandboxChart, ensureSandboxSummaryOpen, SANDBOX_AXE_TAGS } from
 const START_EDITOR = '[data-testid="cbo-start-editor"]';
 
 test('direct entry, civ/map env bar, civ detail handoff & legacy URL degradation', async ({ page }) => {
-  await openRoute(page, '/sandbox', '.cbo-layout', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.getByRole('heading', { name: '沙盘', exact: true })).toBeVisible();
-  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByTestId('sbx-default-preview-badge')).toContainText('默认基准方案');
+  await expect(page.getByTestId('sbx-tab-chart')).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(/#\/sandbox$/);
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await expect(page.locator('.cbo-layout')).toBeVisible();
+  await expect(page.getByRole('tablist', { name: '沙盘推演模式' })).toHaveCount(0);
   await expect(page.getByTestId('build-map-env-bar')).toBeVisible();
 
   const footer = page.getByTestId('sandbox-science-footer');
@@ -292,9 +297,26 @@ test('sandbox target age cards keep card radius, soft fill & inset bottom accent
 });
 
 test('sandbox civ picker removes placeholder circle and keeps stable width across civ toggle', async ({ page }) => {
+  // 360/390 map layout: generic full row + 2x2 named maps, 36x36 imgs & nomad sublabel
   for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
-    await openRoute(page, '/sandbox', '#bociv', { viewport: vp, theme: 'light', waitFonts: true });
+    await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: vp, theme: 'light', waitFonts: true });
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await expect(page.locator('#bociv')).toBeVisible();
     await expect(page.locator('#bociv .cp-noico')).toHaveCount(0);
+    if (vp.width <= 390) {
+      await expect(page.getByTestId('sbx-map-opt-nomad')).toContainText('1v1 算至首民');
+      const imgSizes = await page.locator('[data-testid="sandbox-map-group"] .sbx-map-thumb img').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { w: Math.round(r.width), h: Math.round(r.height) };
+        }),
+      );
+      expect(imgSizes.length).toBeGreaterThanOrEqual(4);
+      for (const s of imgSizes) {
+        expect(s.w).toBe(36);
+        expect(s.h).toBe(36);
+      }
+    }
     const wEmpty = (await page.locator('#bociv').boundingBox())!.width;
     await pickCiv(page, '#bociv', 'Franks');
     const wFranks = (await page.locator('#bociv').boundingBox())!.width;
@@ -304,6 +326,50 @@ test('sandbox civ picker removes placeholder circle and keeps stable width acros
     const wBack = (await page.locator('#bociv').boundingBox())!.width;
     expect(Math.abs(wBack - wEmpty), `bociv width restore @${vp.width}: ${wEmpty} -> ${wBack}`).toBeLessThanOrEqual(0.5);
   }
+});
+
+test('default preview clean URL, zero mapModel cold load, result tweak 25->26 & error/mode isolation (issue 2620)', async ({ browser }) => {
+  await withIsolatedPage(browser, async (p) => {
+    const modelReqs: string[] = [];
+    p.on('request', (req) => {
+      if (/\/mapModel-.*\.js(\?|$)/.test(req.url())) modelReqs.push(req.url());
+    });
+    await p.goto('./#/sandbox');
+    await expect(p.getByTestId('sbx-default-preview-badge')).toContainText('默认基准方案', { timeout: 20_000 });
+    await expect(p).toHaveURL(/#\/sandbox$/);
+    await expect(p.getByTestId('sbx-cf-tab-badge')).toHaveText('0/3');
+    expect(modelReqs).toEqual([]);
+
+    // Active reading (select step) keeps clean URL
+    await p.getByTestId('sbx-tab-steps').click();
+    await p.locator('button.tl-step').nth(4).click();
+    await expect(p).toHaveURL(/#\/sandbox$/);
+
+    // Active result tweak 25 -> 26 writes v=1&ov=fv%3A26, clears old step, updates castle arrival
+    await p.getByTestId('cbo-overrides-toggle').click();
+    await p.getByRole('button', { name: '点封建村民增加' }).click();
+    await expect(p).toHaveURL(/v=1&ov=fv%3A26/, { timeout: 15_000 });
+    await expect(p).not.toHaveURL(/step=/);
+    await expect(p.getByTestId('sbx-default-preview-badge')).toHaveCount(0);
+    await expect(p.locator('.sbx-kpi-grid')).toContainText('18:20.7');
+  });
+
+  // ?v=2&bo=scouts-18 keeps version error; ?mode=custom stays on form
+  await withIsolatedPage(browser, async (p) => {
+    await p.goto('./#/sandbox?v=2&bo=scouts-18');
+    await expect(p.locator('.cbo-layout')).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByTestId('sbx-reading-tabs')).toHaveCount(0);
+    await p.goto('./#/sandbox?mode=custom');
+    await expect(p.locator('.cbo-layout')).toBeVisible();
+    await expect(p.getByTestId('sbx-reading-tabs')).toHaveCount(0);
+  });
+
+  // External deep link explicit step=5 preserved
+  await withIsolatedPage(browser, async (p) => {
+    await p.goto('./#/sandbox?v=1&civ=Franks&step=5');
+    await expect(p.getByTestId('sbx-tab-steps')).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
+    await expect(p).toHaveURL(/step=5/);
+  });
 });
 
 test('sandbox pending map switch preserves Franks across same-frame rAF ordering (issue 2624)', async ({ browser }) => {
@@ -319,7 +385,7 @@ test('sandbox pending map switch preserves Franks across same-frame rAF ordering
         await new Promise<void>((res) => { releaseArabia = res; });
         await route.fulfill({ response: fetched });
       });
-      await page.goto('./#/sandbox', { waitUntil: 'domcontentloaded' });
+      await page.goto('./#/sandbox?mode=custom', { waitUntil: 'domcontentloaded' });
       await page.locator('#bociv').waitFor();
 
       // 触发阿拉伯慢请求
@@ -336,7 +402,7 @@ test('sandbox pending map switch preserves Franks across same-frame rAF ordering
       await page.clock.pauseAt(Date.now() + 1000);
 
       await option.click();
-      await expect(page).toHaveURL(/#\/sandbox\?civ=Franks$/);
+      await expect(page).toHaveURL(/#\/sandbox\?mode=custom&civ=Franks$/);
       await expect(page.locator('#bociv')).toHaveAttribute('data-value', 'Franks');
 
       if (order === 'model-before-raf') {

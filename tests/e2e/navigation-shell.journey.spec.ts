@@ -508,7 +508,7 @@ test('shared footer keyboard order, contracts, disclosure and isolated feedback 
   await expect(crumbFeedback).not.toHaveClass(/fblink/);
   await expect(page.locator('footer.editorial-footer')).toHaveCount(1);
 
-  await openRoute(page, '/builds', '#builds .cbo-layout', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/builds', '#builds [data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
   const buildFeedback = page.locator('main .bo-feedback-empty a.fblink');
   await expect(buildFeedback).toBeVisible();
   expect(await buildFeedback.evaluate((el) => el.closest('footer.editorial-footer'))).toBeNull();

@@ -56,3 +56,40 @@ export function hasPendingSandboxLegacyClean(sp: URLSearchParams): boolean {
   if (SANDBOX_LEGACY_CLASSIC_KEYS.some((k) => sp.has(k))) return true;
   return false;
 }
+
+/**
+ * 唯一退役参数清洗纯函数（issue 2620）：
+ * 仅在退役链接无有效目标键时清除 step 与孤立合法 v=1（保留 v=2 与重复 v 错误态）。
+ */
+export function buildCleanedSandboxSearchParams(prev: URLSearchParams): URLSearchParams {
+  const hasLegacyAb =
+    prev.get('mode') === 'ab' ||
+    SANDBOX_LEGACY_AB_B_KEYS.some((k) => prev.has(k)) ||
+    prev.has('b_bo') ||
+    prev.has('b_kind');
+  const hasLegacyBo = prev.has('bo');
+  const hasLegacyOtherMode = prev.has('mode') && prev.get('mode') !== 'custom' && prev.get('mode') !== 'ab';
+  const hasCustomTargetKeys = SANDBOX_CUSTOM_TARGET_KEYS.some((k) => prev.has(k));
+
+  const next = new URLSearchParams(prev);
+  for (const key of SANDBOX_LEGACY_AB_B_KEYS) next.delete(key);
+  for (const key of SANDBOX_LEGACY_CLASSIC_KEYS) next.delete(key);
+  if (hasLegacyAb || hasLegacyOtherMode) next.delete('mode');
+  if ((hasLegacyAb || hasLegacyBo) && !hasCustomTargetKeys) {
+    next.delete('step');
+    const vAll = prev.getAll('v');
+    if (vAll.length === 1 && vAll[0] === '1') next.delete('v');
+  }
+  return next;
+}
+
+/** 严格空参判定（拒绝 ?mode=custom、?v=2、?civ=...、?step=5 与任何未知键，issue 2620）。 */
+export function isStrictEmptySandboxSearch(sp: URLSearchParams): boolean {
+  return !hasPendingSandboxLegacyClean(sp) && sp.toString() === '';
+}
+
+/** 判定当前参数直接为空或经退役清洗后将变为空参（issue 2620）。 */
+export function willCleanToStrictEmptySandboxSearch(sp: URLSearchParams): boolean {
+  if (!hasPendingSandboxLegacyClean(sp)) return sp.toString() === '';
+  return buildCleanedSandboxSearchParams(sp).toString() === '';
+}

@@ -79,12 +79,20 @@
 #builds.pane .sbx-reading-shell .sbx-plan-audit-open { grid-area: audit; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
 #builds.pane .sbx-reading-shell .sbx-ms-last-empty { color: var(--color-muted); }
 #builds.pane .sbx-reading-shell .sbx-ms-last-unit { justify-self: start; min-width: 44px; min-height: 44px; padding: 3px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 750; }
-#builds.pane .sbx-reading-shell .sbx-reading-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: min(100%, 436px); min-height: 44px; margin: 0; }
-#builds.pane .sbx-reading-shell .sbx-reading-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0 10px; overflow: hidden; border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+#builds.pane .sbx-reading-shell .sbx-reading-tabs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.42fr); gap: 4px; width: min(100%, 624px); min-height: 44px; margin: 0; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 44px; padding: 0 10px; overflow: hidden; border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--color-muted); font-size: 14px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 #builds.pane .sbx-reading-shell .sbx-reading-tab:hover { background: var(--color-surface-2); color: var(--color-text); }
-#builds.pane .sbx-reading-shell .sbx-reading-tab.is-on { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-#builds.pane .sbx-reading-shell .sbx-reading-tab .ic { width: 15px; height: 15px; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab.is-on { border-color: var(--color-selected); background: var(--color-selected); color: var(--color-on-selected); }
+#builds.pane .sbx-reading-shell .sbx-reading-tab:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab.is-on:focus-visible { outline: 2px solid var(--color-on-selected); outline-offset: -4px; }
+#builds.pane .sbx-reading-shell .sbx-reading-tab .ic { width: 15px; height: 15px; flex: none; }
+#builds.pane .sbx-reading-shell .sbx-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; flex: none; }
+#builds.pane .sbx-reading-shell .sbx-tab-badge.is-zero { background: var(--color-surface-2); color: var(--color-muted); }
+#builds.pane .sbx-reading-shell .sbx-reading-tab.is-on .sbx-tab-badge { background: color-mix(in srgb, var(--color-on-selected) 18%, transparent); color: var(--color-on-selected); }
+#builds.pane .sbx-reading-shell .sbx-default-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.4; }
+#builds.pane .sbx-reading-shell .sbx-default-id-sep { white-space: nowrap; }
 #builds.pane .sbx-reading-shell [role='tabpanel'][hidden] { display: none !important; }
+#builds.pane .sbx-reading-shell [role='tabpanel']:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-md); }
 /* —— 文档流结果尾操作条与吸底迷你回看条 —— */
 #builds.pane .sbx-reading-shell .sbx-result-actions { display: grid; gap: 6px; margin-top: var(--space-4); padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-1); }
 #builds.pane .sbx-reading-shell .sbx-result-actions-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.22fr); gap: 8px; width: min(100%, 720px); margin-inline: auto; }
@@ -131,8 +139,10 @@
   #builds.pane .sbx-reading-shell .sbx-bn-jump { display: flex; width: 100%; max-width: none; min-height: 54px; padding: 7px 10px; white-space: normal; overflow: visible; }
   #builds.pane .sbx-reading-shell .sbx-bn-main { display: grid; gap: 1px; flex: 1 1 auto; min-width: 0; }
   #builds.pane .sbx-reading-shell .sbx-summary-toggle { align-self: flex-end; }
-  #builds.pane .sbx-reading-shell .sbx-reading-tabs { width: 100%; gap: 3px; }
-  #builds.pane .sbx-reading-shell .sbx-reading-tab { padding: 0 4px; }
+  #builds.pane .sbx-reading-shell .sbx-reading-tabs { width: 100%; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: 3px; }
+  #builds.pane .sbx-reading-shell .sbx-reading-tab { padding: 0 4px; font-size: var(--fs-xs); gap: 3px; }
+  #builds.pane .sbx-reading-shell .sbx-reading-tab .ic { display: none; }
+  #builds.pane .sbx-reading-shell .sbx-tab-badge { min-width: 24px; padding: 1px 4px; }
   #builds.pane .sbx-reading-shell .sbx-opening-manual { height: 42vh; }
 }
 @media (max-width: 600px) {

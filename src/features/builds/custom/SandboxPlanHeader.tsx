@@ -51,6 +51,7 @@ export interface SandboxPlanHeaderProps {
   readonly mapModel: MapPhysicalModel | null;
   readonly herdShortLabelZh: string | null;
   readonly isBfTrial: boolean;
+  readonly isDefaultPreview?: boolean;
   readonly solverError: boolean;
   readonly isDirty: boolean;
   readonly wasInfeasible: boolean;
@@ -128,7 +129,7 @@ function firstBatchSummary(
 export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const {
     resultGeneration, targetReachedInWindow, draft, result, timeline, v, core, resultHeadingText, targetZh,
-    walkLabel, houseLabel, overrideCount, mapModel, herdShortLabelZh, isBfTrial, solverError, isDirty,
+    walkLabel, houseLabel, overrideCount, mapModel, herdShortLabelZh, isBfTrial, isDefaultPreview = false, solverError, isDirty,
     wasInfeasible, blocked, shareCopied, shareDescribed, shareStatus, shareStatusProps, shareManualLink,
     textCopied, textStatus, textStatusProps, textManual, originBanner, originHref, milestones, activeSec,
     timing, startScouts, targetSample, targetSteady, buildingCostSummary,
@@ -137,6 +138,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
 
   const goal = result.goal as { targetAge: 2 | 3 | 4; civ: string };
   const ageView = v?.ages.find((x) => x.age === (goal.targetAge === 2 ? 'feudal' : goal.targetAge === 3 ? 'castle' : 'imperial'));
+  const feudalAgeView = v?.ages.find((x) => x.age === 'feudal');
   const milestone = result.milestones;
   const requiredIds = new Set(('requiredBuildings' in result.goal ? result.goal.requiredBuildings : []).map((row) => row.buildingId));
   const bldgEvents = (result.trace?.buildingEvents ?? []).filter((e) => requiredIds.has(e.building));
@@ -257,28 +259,41 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
         </div>
 
         <div className="sbx-plan-conditions">
-          {statusNode}
-          {(isBfTrial || overrideCount > 0) && (
-            <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
-              {isBfTrial ? '黑森林 1v1 · 单局样本试算' : `含手动微调（${overrideCount} 项）`}
-            </span>
-          )}
-          {!isBfTrial && (
-            <span className="sbx-condition-chip">
-              {mapModel ? (
-                <>
-                  {mapModel.name} <span className="num nw">1v1</span>
-                  {` · ${BUILD_MAP_TIER_LABELS[draft.tier]}`}
-                </>
-              ) : (
-                '通用地图'
+          {isDefaultPreview && !isDirty && !solverError && isFeasible ? (
+            <div className="sbx-default-identity" data-testid="sbx-default-preview-badge">
+              <span className="cbo-status is-good">默认基准方案</span>
+              <span className="sbx-default-id-sep">通用文明 · 通用陆图 · 标准开局城堡</span>
+              <span className="sbx-default-id-sep">点「修改配置」可自定义</span>
+              {feudalAgeView && (
+                <span className="sbx-default-id-sep num nw">封建 {formatSandboxClock(feudalAgeView.reachAt)}</span>
               )}
-            </span>
+            </div>
+          ) : (
+            <>
+              {statusNode}
+              {(isBfTrial || overrideCount > 0) && (
+                <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
+                  {isBfTrial ? '黑森林 1v1 · 单局样本试算' : `含手动微调（${overrideCount} 项）`}
+                </span>
+              )}
+              {!isBfTrial && (
+                <span className="sbx-condition-chip">
+                  {mapModel ? (
+                    <>
+                      {mapModel.name} <span className="num nw">1v1</span>
+                      {` · ${BUILD_MAP_TIER_LABELS[draft.tier]}`}
+                    </>
+                  ) : (
+                    '通用地图'
+                  )}
+                </span>
+              )}
+              {herdShortLabelZh && <span className="sbx-condition-chip num nw">{herdShortLabelZh}</span>}
+              <span className="sbx-condition-chip num nw">走距 {walkLabel}</span>
+              <span className="sbx-condition-chip num nw">推鹿 {draft.deer}</span>
+              <span className="sbx-condition-chip">{houseLabel}</span>
+            </>
           )}
-          {herdShortLabelZh && <span className="sbx-condition-chip num nw">{herdShortLabelZh}</span>}
-          <span className="sbx-condition-chip num nw">走距 {walkLabel}</span>
-          <span className="sbx-condition-chip num nw">推鹿 {draft.deer}</span>
-          <span className="sbx-condition-chip">{houseLabel}</span>
         </div>
 
         {hasHeadFeedback && (
