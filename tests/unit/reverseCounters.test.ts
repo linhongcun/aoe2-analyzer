@@ -160,9 +160,8 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       expect(PAGES.find((x) => x.path === p)).toBeUndefined();
       expect(navPlacement(p)).toEqual({ type: 'none' });
     }
-    expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'reference']);
+    expect(SECTION_GROUPS.map((g) => g.key)).toEqual(['combat', 'economy', 'dashboard', 'reference']);
     expect(HOME_GROUPS.find((g) => g.key === 'reference')!.sections.map((s) => s.key)).toEqual([
-      'dashboard',
       'civs',
       'units',
       'buildings',
@@ -175,7 +174,7 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/availabilityAgeDomain.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([847, 379]);
+    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([855, 387]);
     expect(pageMeta['/compare']).toBeUndefined();
     expect(searchPy['文明对比']).toBeUndefined();
     for (const p of retired) expect(pageMeta[p]).toBeUndefined();

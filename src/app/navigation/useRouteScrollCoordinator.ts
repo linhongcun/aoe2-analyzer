@@ -1,7 +1,7 @@
 /** 应用壳层统一路由滚动协调器：四重防污染捕获、全程取消守卫与可取消执行器。 */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
-import { normalizeFullRoute } from '../../domain/portalNavigation';
+import { extractSameDocHashRoute, normalizeFullRoute } from '../../domain/portalNavigation';
 import {
   classifyRouteScrollTransition,
   detectExplicitScrollTarget,
@@ -524,7 +524,7 @@ export function useRouteScrollCoordinator(): RouteScrollCoordinatorHandle {
     const onClickCapture = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-      if (!(anchor?.getAttribute('href') ?? '').startsWith('#/')) return;
+      if (!extractSameDocHashRoute(anchor?.getAttribute('href') ?? null, window.location.href)) return;
       const active = activeCaptureRef.current;
       if (!active.entryId || !active.pageKey || readWindowHashRoute() !== active.fullUrl || isMainShowingLoading(mainElRef.current)) return;
       store.record(active.entryId, active.pageKey, window.scrollY, true);

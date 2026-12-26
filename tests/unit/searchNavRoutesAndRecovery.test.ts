@@ -183,7 +183,7 @@ describe('首页门面与 heroStats 纯函数', () => {
       html.match(/class="home-card"/g)?.length,
       html.match(/class="home-bento-card /g)?.length,
       html.match(/class="home-quick-card"/g)?.length,
-    ]).toEqual([3, pages.length, pages.length, 3, 2]);
+    ]).toEqual([4, pages.length, pages.length, 3, 2]);
     for (const group of HOME_GROUPS) {
       for (const frag of [`data-group="${group.key}"`, `aria-labelledby="home-${group.key}"`, `<h3 class="home-group-title" id="home-${group.key}">${group.title}</h3>`]) {
         expect(html).toContain(frag);
@@ -435,7 +435,7 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
       ]);
     }
     const upg = searchGrouped(fullIndex, '升级');
-    expect([upg.groups.map((g) => g.key), upg.groups[0]!.items[0]?.id, upg.groups[1]!.items.length]).toEqual([['pages', 'bonuses'], 'dash-combat', BONUS_INLINE_LIMIT]);
+    expect([upg.groups.map((g) => g.key), upg.groups[0]!.items[0]?.id, upg.groups[1]!.items.length]).toEqual([['pages', 'bonuses'], 'dash-breakpoints', BONUS_INLINE_LIMIT]);
   });
 
   it('preserves PY_RESERVE in both primary and pure-bonus pools, handles pure-pinyin bonusMore fallback, and keeps siege ram href', () => {

@@ -21,14 +21,14 @@ export interface Section {
   hideNav?: boolean;
   /** 升格至桌面顶栏一级导航与移动抽屉首区直达（issue 1953） */
   primaryNav?: true;
+  /** 模型参考类入口标记（仅第 9 板时代与缺金模型） */
+  isModel?: true;
   /** 404「你是不是要找」的常见写法 / 旧路径（issue 315） */
   aliases?: readonly string[];
   /** 全局搜索俗称 */
   searchAliases?: readonly string[];
   /** 全局搜索里的短用途；缺省用 desc */
   searchSub?: string;
-  /** 首页顶部核心入口卡专属短用途；缺省用 desc */
-  homeCoreDesc?: string;
 }
 
 function toSection(page: PageDef): Section {
@@ -45,10 +45,10 @@ function toSection(page: PageDef): Section {
     status: page.status,
     hideNav: page.hideNav,
     primaryNav: page.primaryNav,
+    isModel: page.isModel,
     aliases: page.aliases,
     searchAliases: page.searchAliases,
     searchSub: page.searchSub,
-    homeCoreDesc: page.homeCoreDesc,
   };
 }
 
@@ -143,7 +143,7 @@ export const TOPBAR_TOOLS_EXCLUDED_KEYS: ReadonlySet<string> = PRIMARY_NAV_KEYS;
 export const SEARCH_QUICK_SECTIONS: readonly Section[] = resolveSections(SEARCH_QUICK_KEYS, '全局搜索快捷入口');
 
 /** 移动抽屉常用工具首区，首行三项核心推演主入口。 */
-export const DRAWER_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'simulator', 'dashboard'] as const;
+export const DRAWER_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production', 'simulator', 'eco-payoff'] as const;
 export const DRAWER_QUICK_SECTIONS: readonly Section[] = resolveSections(DRAWER_QUICK_KEYS, '抽屉常用工具');
 export const DRAWER_QUICK_KEY_SET: ReadonlySet<string> = new Set(DRAWER_QUICK_KEYS);
 

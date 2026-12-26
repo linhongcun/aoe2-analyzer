@@ -25,13 +25,11 @@ test('age windows, lazy naval slice loading, 390px Top-5 expand & zero retired c
     if (/civ_evaluation[^/]*\.json/.test(req.url())) evalUrls.push(req.url());
   });
 
-  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 } });
-  const primaryTabs = page.getByTestId('dash-primary-tabs');
-  await expect(primaryTabs.locator('[role="tab"]')).toHaveCount(6);
-  await expect(page.getByTestId('dash-primary-tabs').getByRole('tab', { name: '各时代强势' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.dash-tab-group-head.is-model')).toContainText('模型评分（仅供参考）');
-  await expect(page.locator('.dash-tab-group-head.is-objective')).toContainText('客观实算与资料');
-  await expect(page.locator('.dash-scope-brief')).toContainText('模型评分 · 不代表实战胜率');
+  await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: { width: 1280, height: 900 } });
+  const subTabs = page.getByTestId('dash-sub-tabs');
+  await expect(subTabs.locator('[role="tab"]')).toHaveCount(2);
+  await expect(subTabs.getByRole('tab', { name: '各时代强势' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.dash-scope-brief')).toContainText('模型评分 · 1v1 无贸易启发式模型，不代表实战胜率');
   expect(evalUrls.some((u) => u.includes('naval') || u.includes('_none'))).toBe(false);
   await expect(page.locator('a[href*="/compare"]')).toHaveCount(0);
 
@@ -49,10 +47,9 @@ test('age windows, lazy naval slice loading, 390px Top-5 expand & zero retired c
   await expect(page.locator('#dash-naval')).toBeVisible();
   await expect.poll(() => evalUrls.some((u) => u.includes('naval_a4'))).toBe(true);
   await page.getByRole('button', { name: '陆战 7 项' }).click();
-  await expect(page).toHaveURL(/#\/dashboard$/);
+  await expect(page).toHaveURL(/#\/dashboards\/civ-model$/);
 
-  // 390px Top-5 collapsed by default, expands to all 56 civs
-  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: { width: 390, height: 844 } });
   await page.reload();
   await expect(page.locator('#dash-age-windows')).toBeVisible({ timeout: 15_000 });
   const visibleRows = () =>
@@ -65,7 +62,7 @@ test('age windows, lazy naval slice loading, 390px Top-5 expand & zero retired c
 
 test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCAG AA', async ({ page }) => {
   // Ceilings & dominance (2 sub-tabs)
-  await openRoute(page, '/dashboard?tab=ceilings', '#thresholds-range', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/ceilings', '#thresholds-range', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('.dash-scope-brief')).toContainText('科技树资料 · DE');
   await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(2);
   const range = page.locator('#thresholds-range');
@@ -74,52 +71,47 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
   await range.getByRole('button', { name: /^海军/ }).click();
   await expect(range).toContainText('战船');
 
-  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*单项第一/ }).click();
-  await expect(page).toHaveURL(/tab=ceilings&sub=dominance/);
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: '单项第一' }).click();
+  await expect(page).toHaveURL(/\/dashboards\/ceilings\?sub=dominance/);
   const dom = page.locator('#thresholds-dominance');
   await dom.getByRole('button', { name: '建筑', exact: true }).click();
   await expect(dom).toContainText('城堡');
 
-  // Economy 7 sub-tabs & calculator links
-  await openRoute(page, '/dashboard?tab=economy', '#dash-econ-resources');
+  await openRoute(page, '/dashboards/gold-and-cost?sub=resources', '#dash-econ-resources');
   await expect(page.locator('.dash-scope-brief')).toContainText('条件实算 · DE');
-  await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(7);
   await page.locator('#dash-econ-resources').getByRole('radio', { name: '封建', exact: true }).click();
   await expect(page.locator('#dash-econ-resources')).toContainText('高丽掷矛手');
-  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*科技回本/ }).click();
+  await openRoute(page, '/dashboards/eco-benchmarks', '#dash-econ-payoff');
   await expect(page.locator('#dash-econ-payoff').getByRole('link', { name: '回本验算' }).first()).toHaveAttribute('href', /eco-payoff\?/);
-  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /04.*建城与血量/ }).click();
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: '建城与血量' }).click();
   await expect(page.locator('#dash-econ-construction').getByRole('link', { name: '施工验算' }).first()).toHaveAttribute('href', /construction\?/);
 
-  // Combat 3 sub-tabs: breakpoints, Saxons mechanisms & team bonuses
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints');
-  await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(3);
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints');
   const bp = page.locator('#dash-combat-breakpoints');
   await bp.getByRole('radio', { name: '帝王', exact: true }).click();
   await bp.getByRole('button', { name: '少打至少 1 下', exact: true }).click();
   await expect(bp).toContainText('精锐火矛兵换为契丹，获得本方团队加成');
-  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*克制与特殊机制/ }).click();
+  await openRoute(page, '/dashboards/mechanisms', '#dash-combat-special');
   await expect(page.locator('#dash-combat-special')).toContainText('撒克逊人');
   await page.goBack();
-  await expect(page).toHaveURL(/tab=combat&age=4&effect=crossed/);
+  await expect(page).toHaveURL(/\/dashboards\/breakpoints\?age=4&effect=crossed/);
   await expect(bp).toBeVisible();
 
-  // Nogold, early & combat tabs at 360px have zero banned jargon & zero overflow
-  for (const route of ['/dashboard?tab=nogold', '/dashboard?tab=early', '/dashboard?tab=combat'] as const) {
+  for (const route of ['/dashboards/civ-model?sub=nogold', '/dashboards/early-unlocks', '/dashboards/breakpoints'] as const) {
     await openRoute(page, route, 'main section[id]', { viewport: { width: 360, height: 800 } });
     const text = await page.locator('main').innerText();
     for (const term of BANNED_JARGON) expect(text, `${route} banned jargon ${term}`).not.toContain(term);
     await expectNoHorizontalOverflow(page);
   }
 
-  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: { width: 1280, height: 900 } });
   await expectResponsiveClean(page, { scope: '#dashboard', widths: [360, 1280], themes: ['light', 'dark'], label: 'dashboard' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectAxeClean(page, { include: '#dashboard', tags: AXE_TAGS, label: 'dashboard axe' });
 });
 
 test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 721/720 breakpoints, a11y order & focus', async ({ page }) => {
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const bp = page.locator('#dash-combat-breakpoints');
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(17);
   await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="shared"]')).toHaveCount(12);
@@ -216,7 +208,7 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
   }
   expect(splitAria).not.toContain('弩手全命中多 10 箭');
   expect(splitAria).not.toContain('弩手期望多出手 11 次');
-  expect(splitAria).toContain('变化后 PK');
+  expect(splitAria).toContain('变化后单位单挑 PK');
 
   // Breakpoint transitions: 1101/1100 (2 vs 1 card col) and 721/720 (split 2 vs 1 col, actions 3 vs 2 col, padding, icons)
   const colCount = async (sel: string) =>
@@ -267,7 +259,7 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
   // Keyboard focus ring on action link (3px outline, 2px offset)
   await applyTheme(page, 'light');
   await page.setViewportSize({ width: 390, height: 844 });
-  const firstAction = persians.getByRole('link', { name: '变化前 PK' });
+  const firstAction = persians.getByRole('link', { name: /变化前单位单挑 PK/ });
   await firstAction.focus();
   await page.keyboard.press('Tab');
   const focusedStyle = await page.evaluate(() => {
@@ -276,17 +268,17 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
     const cs = getComputedStyle(el);
     return { text: el.textContent?.trim(), outlineWidth: cs.outlineWidth, outlineOffset: cs.outlineOffset };
   });
-  expect(focusedStyle).toEqual({ text: '变化后 PK', outlineWidth: '3px', outlineOffset: '2px' });
+  expect(focusedStyle).toEqual({ text: '变化后单位单挑 PK', outlineWidth: '3px', outlineOffset: '2px' });
 });
 
 test('combat breakpoints deep links, 75 entry params, duel expectedHits & browser back restore', async ({ page }) => {
   // Deep links: Castle x crossed = 5/17, Castle x unchanged = 4/17, clear -> 9/17 -> 17/17
-  await openRoute(page, '/dashboard?tab=combat&age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints?age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const bp = page.locator('#dash-combat-breakpoints');
   await expect(bp.locator('.combat-count')).toContainText('5 / 17');
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(5);
 
-  await openRoute(page, '/dashboard?tab=combat&age=3&effect=unchanged', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints?age=3&effect=unchanged', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   await expect(bp.locator('.combat-count')).toContainText('4 / 17');
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(4);
 
@@ -305,29 +297,28 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
 
   // Parthian Tactics before/after PK match expectedHits 17 / 28 & Back restores focus
   const parthian = bp.locator('[data-breakpoint-id="persians-castle-parthian-ca"]');
-  for (const [label, expectedCell] of [['变化前 PK', '17 击'], ['变化后 PK', '28 击']] as const) {
-    const link = parthian.getByRole('link', { name: label });
+  for (const [label, expectedCell] of [['变化前单位单挑 PK', '17 击'], ['变化后单位单挑 PK', '28 击']] as const) {
+    const link = parthian.getByRole('link', { name: new RegExp(label) });
     await link.scrollIntoViewIfNeeded();
     await link.click();
     await expect(page.locator('table.duel-tab')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(expectedCell);
     await page.goBack();
     await expect(bp).toBeVisible({ timeout: 15_000 });
-    await expect(parthian.getByRole('link', { name: label })).toBeFocused();
+    await expect(parthian.getByRole('link', { name: new RegExp(label) })).toBeFocused();
   }
 
-  // Filtered Persians card: verify all 6 handoff targets + Back restores filter, scroll position & focus
-  await openRoute(page, '/dashboard?tab=combat&age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints?age=3&effect=crossed', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const persians = bp.locator('[data-breakpoint-id="persian-team-knight-crossbow"]');
   for (const check of [
-    { label: '变化前 PK', ready: 'table.duel-tab', hits: '4 击' },
-    { label: '变化后 PK', ready: 'table.duel-tab', hits: '3 击' },
+    { label: '变化前单位单挑 PK', ready: 'table.duel-tab', hits: '4 击' },
+    { label: '变化后单位单挑 PK', ready: 'table.duel-tab', hits: '3 击' },
     { label: '5v5', ready: '#duel', urlRe: /m=n&na=5&nb=5/ },
     { label: '资源 1000', ready: '#duel', urlRe: /m=r&bud=1000/ },
     { label: '科技体检', ready: '#sim-tech-audit', urlRe: /#\/simulator\?u=38&civ=Persians&age=3&techs=&opp=24\.Britons\.3\./ },
     { label: '加成证据', ready: 'main', urlRe: /#\/civ\/Persians\/bonus\/team/ },
   ]) {
-    const link = persians.getByRole('link', { name: check.label });
+    const link = persians.getByRole('link', { name: new RegExp(check.label) });
     await link.scrollIntoViewIfNeeded();
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await link.click();
@@ -336,12 +327,11 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     if (check.urlRe) await expect(page).toHaveURL(check.urlRe);
     await page.goBack();
     await expect(bp.locator('.combat-count')).toContainText('5 / 17', { timeout: 15_000 });
-    await expect(persians.getByRole('link', { name: check.label })).toBeFocused();
+    await expect(persians.getByRole('link', { name: new RegExp(check.label) })).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThanOrEqual(Math.max(0, scrollBefore - 120));
   }
 
-  // Verify remaining bonus evidence destinations (Sicilians, Varangians, Khitans) & Back restore
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   for (const [cardId, urlRe] of [
     ['sicilians-bdr-camel-knight', /#\/civ\/Sicilians\/bonus\/2/],
     ['varangians-team-knight-longsword', /#\/civ\/Varangians\/bonus\/team/],
@@ -360,7 +350,11 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
 
 test('时代窗口三卡：360/390 默认与全榜箭头同行且热区达标、长名不折、萨拉森依据开合回焦与桌面对照', async ({ page }) => {
   for (const vp of [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const) {
-    await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+    await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: vp, theme: vp.width === 360 ? 'light' : 'dark' });
+    if (vp.width === 390) {
+      await page.reload();
+      await expect(page.locator('#dash-age-windows')).toBeVisible({ timeout: 15_000 });
+    }
     const checkCards = async (label: string) => {
       const issues = await page.evaluate(() => {
         const cards = [...document.querySelectorAll<HTMLElement>('#dash-age-windows .dash-subcard')];
@@ -425,7 +419,9 @@ test('时代窗口三卡：360/390 默认与全榜箭头同行且热区达标、
   }
 
   // 1280 桌面对照：三卡并排、按钮同行 >= 44px
-  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.reload();
+  await expect(page.locator('#dash-age-windows')).toBeVisible({ timeout: 15_000 });
   const desk = await page.evaluate(() => {
     const cards = [...document.querySelectorAll<HTMLElement>('#dash-age-windows .dash-subcard')];
     const tops = cards.map((c) => Math.round(c.getBoundingClientRect().top));
@@ -576,7 +572,9 @@ test('issue 2572 三榜桌面与中屏对齐、轨道公式、长名与双栏、
     await btn.press('Enter'); await nextFrames(page, 3); await expect(btn).toBeFocused();
     expect(Math.abs((await btn.evaluate((el) => el.getBoundingClientRect().top)) - beforeTop), `close jump@${width}`).toBeLessThanOrEqual(1);
   }
-  await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.reload();
+  await expect(page.locator('#dash-age-windows')).toBeVisible({ timeout: 15_000 });
   expect(await page.locator('#dash-polarization ol.dash-mini-ranking > li').first().evaluate((el) => getComputedStyle(el).containerName)).toBe('none');
   await expectNoHorizontalOverflow(page, 'polarization/eco-cliff@1280');
   await page.setViewportSize({ width: 480, height: 900 }); await nextFrames(page, 2);

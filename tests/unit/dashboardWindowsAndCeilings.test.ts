@@ -21,12 +21,9 @@ import {
   toTenth,
 } from '../../src/domain/dashboardRank';
 import {
-  DASHBOARD_RESERVED_LABELS,
   dashboardLocationIsCurrent,
-  dashboardTabSearch,
-  resolveDashboardQuery,
-  updateDashboardViewSearch,
-  type DashboardViewMeta,
+  resolveBoardQuery,
+  updateBoardSearch,
 } from '../../src/domain/dashboardUrl';
 import {
   computeAgeWindows,
@@ -161,83 +158,51 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(computeNoGoldEcoShift(a3Full, a3None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians']);
     expect(computeNoGoldEcoShift(a2Full, a2None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians', 'Danes']);
 
-    const views: readonly DashboardViewMeta[] = [
-      { key: 'windows', label: DASHBOARD_RESERVED_LABELS.windows, shortDesc: '', ownedParams: ['theater'] },
-      { key: 'nogold', label: DASHBOARD_RESERVED_LABELS.nogold, shortDesc: '', ownedParams: [] },
-      { key: 'ceilings', label: DASHBOARD_RESERVED_LABELS.ceilings, shortDesc: '', ownedParams: ['scope'] },
-      { key: 'early', label: DASHBOARD_RESERVED_LABELS.early, shortDesc: '', ownedParams: [] },
-    ];
-    expect(resolveDashboardQuery('?tab=windows&theater=naval', views)).toMatchObject({
-      tab: 'windows',
+    expect(resolveBoardQuery('civ-model', '?theater=naval')).toMatchObject({
+      slug: 'civ-model',
+      sub: 'windows',
       theater: 'naval',
       search: '?theater=naval',
-      needsReplace: true,
+      needsReplace: false,
     });
-    expect(resolveDashboardQuery('', views, '#dash-scissors')).toMatchObject({ tab: 'nogold', search: '?tab=nogold', needsReplace: true });
-    expect(resolveDashboardQuery('?tab=bogus', views)).toMatchObject({ tab: 'windows', search: '', fallbackTab: 'bogus' });
-    expect([dashboardTabSearch('windows'), dashboardTabSearch('ceilings')]).toEqual(['', '?tab=ceilings']);
-    expect(updateDashboardViewSearch(views[0]!, '', { theater: 'naval' })).toBe('?theater=naval');
-    expect(dashboardLocationIsCurrent({ pathname: '/dashboard', search: '?tab=ceilings', hash: '' }, '#/dashboard?tab=ceilings')).toBe(true);
-    const allViews = (['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat'] as const).map((key) => ({
-      key,
-      label: DASHBOARD_RESERVED_LABELS[key],
-      shortDesc: '',
-      ownedParams: [],
-    }));
-    expect(resolveDashboardQuery('?tab=nogold&age=3&sort=noneAvg', allViews)).toMatchObject({
-      tab: 'nogold',
-      search: '?tab=nogold&age=3&sort=noneAvg',
+    expect(resolveBoardQuery('civ-model', '?sub=nogold&age=3&sort=noneAvg')).toMatchObject({
+      slug: 'civ-model',
+      sub: 'nogold',
+      search: '?sub=nogold&age=3&sort=noneAvg',
       invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=nogold&age=4&sort=drop', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: false, needsReplace: true });
-    expect(resolveDashboardQuery('?tab=nogold&age=1&sort=bogus&extra=1', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: true });
-    expect(resolveDashboardQuery('?tab=nogold&sort=drop&sort=noneAvg', allViews)).toMatchObject({ search: '?tab=nogold', invalidNotice: true });
-    expect(resolveDashboardQuery('?theater=naval&span=24&age=3', allViews)).toMatchObject({ search: '?theater=naval&age=3', invalidNotice: true });
-    expect(resolveDashboardQuery('?age=3', allViews)).toMatchObject({ search: '', invalidNotice: true });
-    expect(resolveDashboardQuery('?tab=ceilings&ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings', allViews)).toMatchObject({
+    expect(resolveBoardQuery('civ-model', '?sub=nogold&age=4&sort=drop')).toMatchObject({ search: '?sub=nogold', invalidNotice: false, needsReplace: true });
+    expect(resolveBoardQuery('civ-model', '?sub=nogold&age=1&sort=bogus&extra=1')).toMatchObject({ search: '?sub=nogold', invalidNotice: true });
+    expect(resolveBoardQuery('civ-model', '?theater=naval&span=24&age=3')).toMatchObject({ search: '?theater=naval&age=3', invalidNotice: true });
+    expect(updateBoardSearch('civ-model', '', { theater: 'naval' })).toBe('?theater=naval');
+    expect(dashboardLocationIsCurrent({ pathname: '/dashboards/ceilings', search: '?sub=dominance', hash: '' }, '#/dashboards/ceilings?sub=dominance')).toBe(true);
+    expect(resolveBoardQuery('ceilings', '?ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings')).toMatchObject({
       sub: 'range',
-      search: '?tab=ceilings&ra=3&rc=naval&rl=1',
+      search: '?ra=3&rc=naval&rl=1',
       invalidNotice: true,
     });
-    expect(resolveDashboardQuery('?tab=ceilings&sub=dominance&da=2&dc=building&metric=hp&civ=Vikings', allViews)).toMatchObject({
+    expect(resolveBoardQuery('ceilings', '?sub=dominance&da=2&dc=building&metric=hp&civ=Vikings')).toMatchObject({
       sub: 'dominance',
-      search: '?tab=ceilings&sub=dominance&da=2&dc=building&metric=hp&civ=Vikings',
+      search: '?sub=dominance&da=2&dc=building&metric=hp&civ=Vikings',
       invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=ceilings&dc=building&metric=spd&civ=NotACiv', allViews)).toMatchObject({
+    expect(resolveBoardQuery('ceilings', '?dc=building&metric=spd&civ=NotACiv')).toMatchObject({
       sub: 'dominance',
-      search: '?tab=ceilings&sub=dominance&dc=building',
+      search: '?sub=dominance&dc=building',
       invalidNotice: true,
     });
-    expect(resolveDashboardQuery('?tab=early&age=1&kind=building', allViews)).toMatchObject({ search: '?tab=early&age=1&kind=building', invalidNotice: false });
-    expect(
-      resolveDashboardQuery(
-        '?tab=economy&age=2&cost=single&tech=203&order=slow&knight=villagers&xbow=villagers&pike=villagers&scout=villagers&res=Gold',
-        allViews,
-      ),
-    ).toMatchObject({
-      sub: 'resources',
-      search: '?tab=economy&age=2&cost=single',
-      invalidNotice: true,
-    });
-    expect(resolveDashboardQuery('?tab=economy&sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers', allViews)).toMatchObject({
+    expect(resolveBoardQuery('early-unlocks', '?age=1&kind=building')).toMatchObject({ search: '?age=1&kind=building', invalidNotice: false });
+    expect(resolveBoardQuery('eco-benchmarks', '?sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers')).toMatchObject({
       sub: 'production',
-      search: '?tab=economy&sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers',
+      search: '?sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers',
       invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=combat&age=3&effect=crossed&armor=all&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1', allViews)).toMatchObject({
-      sub: 'breakpoints',
-      search: '?tab=combat&age=3&effect=crossed',
-      invalidNotice: true,
-    });
-    expect(resolveDashboardQuery('?tab=combat&sub=team-bonuses&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1', allViews)).toMatchObject({
-      sub: 'team-bonuses',
-      search: '?tab=combat&sub=team-bonuses&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1',
+    expect(resolveBoardQuery('team-bonuses', '?use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1')).toMatchObject({
+      search: '?use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1',
       invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=combat&water=0&limited=0', allViews)).toMatchObject({
-      sub: 'team-bonuses',
-      search: '?tab=combat&sub=team-bonuses',
+    expect(resolveBoardQuery('team-bonuses', '?water=0&limited=0')).toMatchObject({
+      search: '',
       invalidNotice: true,
     });
   });
@@ -320,10 +285,10 @@ describe('dashboard ceilings: range breakers, dominance & early unlocks (#1795)'
       ),
     ).toBe('/duel?a=36.Turks.4.f&b=36.Berbers.4.f&m=1');
 
-    // Static chunk isolation for CeilingsView entries
+    // Static chunk isolation for CeilingsPage / EarlyUnlocksPage entries (issue 2643)
     const entries = [
-      'src/features/dashboard/views/CeilingsView.tsx',
-      'src/features/dashboard/views/EarlyView.tsx',
+      'src/features/dashboard/pages/CeilingsPage.tsx',
+      'src/features/dashboard/pages/EarlyUnlocksPage.tsx',
       'src/features/dashboard/views/CeilingsShared.tsx',
       'src/features/dashboard/views/CeilingsRangeSection.tsx',
       'src/features/dashboard/views/CeilingsDominanceSection.tsx',

@@ -592,6 +592,6 @@ test('detail headings scale, lang=en, semantic levels, removed kickers & long na
     await expectNoHorizontalOverflow(page, `${p}@360`);
     await expectNoWrappedNums(page, 'h1', `${p} h1@360`);
   }
-  await openRoute(page, '/dashboard', '.ds-kicker', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/civ-model', '.ds-kicker', { viewport: { width: 1280, height: 900 } });
   expect(await page.locator('.ds-kicker').count()).toBeGreaterThan(0);
 });

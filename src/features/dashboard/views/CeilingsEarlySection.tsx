@@ -28,7 +28,7 @@ function itemActions(item: EarlyUnlockItem): CeilingsAction[] {
     { href: item.detailHref, label: `${item.kind === 'unit' ? '单位' : '建筑'}详情` },
   ];
   if (item.duelHref && item.opponentCivZh) {
-    actions.push({ href: item.duelHref, label: `1v1 单挑 PK（vs ${item.opponentCivZh}）`, title: `1v1 单挑 PK（${item.civZh} 对 ${item.opponentCivZh}）`, icon: 'swords' });
+    actions.push({ href: item.duelHref, label: `单位单挑 PK（vs ${item.opponentCivZh}）`, title: `单位单挑 PK（${item.civZh} 对 ${item.opponentCivZh}）`, icon: 'swords' });
   }
   return actions;
 }

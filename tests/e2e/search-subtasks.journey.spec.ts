@@ -11,7 +11,7 @@ async function settleTransitions(page: Page): Promise<void> {
 }
 
 test('global search direct entries: nogold, farm/woodline, about-data, army-supply, black-forest 1v1 & nomad', async ({ page }) => {
-  await openRoute(page, '/dashboard?tab=economy&sub=physical', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/dashboards/gathering', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog', { name: '全局搜索', exact: true });
   const box = dialog.getByRole('combobox', { name: '全局搜索', exact: true });
@@ -22,7 +22,7 @@ test('global search direct entries: nogold, farm/woodline, about-data, army-supp
   await expect(noGoldOpts).toHaveCount(1);
   await expect(noGoldOpts.first()).toContainText('后期缺金榜');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/dashboard\?tab=nogold$/);
+  await expect(page).toHaveURL(/#\/dashboards\/civ-model\?sub=nogold$/);
 
   // 2. 农田 -> building encyclopedia first, farm leaderboard right in pages group
   await page.keyboard.press('Control+k');
@@ -35,7 +35,7 @@ test('global search direct entries: nogold, farm/woodline, about-data, army-supp
   await box.fill('林线');
   await expect(dialog.getByRole('option').first()).toContainText('林线退 2 格实效榜');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#\/dashboard\?tab=economy&sub=physical$/);
+  await expect(page).toHaveURL(/#\/dashboards\/gathering#dash-econ-woodline$/);
   await expect(page.locator('#dash-econ-woodline-title')).toBeFocused();
 
   // 4. 关于数据 -> /about-data
@@ -73,24 +73,23 @@ test('global search direct entries: nogold, farm/woodline, about-data, army-supp
 
 test('dashboard copy link & reopen share URL, dual-group mobile overflow & Axe at 360/390/1280', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await openRoute(page, '/dashboard?tab=economy&sub=physical&farms=24&hc=1', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/dashboards/gathering?farms=24&hc=1', '#dash-econ-physical', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await page.getByRole('button', { name: '复制当前链接' }).click();
   await expect(page.getByRole('button', { name: '已复制链接' })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toContain('tab=economy&sub=physical&farms=24&hc=1');
+  expect(copied).toContain('dashboards/gathering/?farms=24&hc=1');
 
-  // Reopen canonical copied link & legacy no-sub link in fresh pages at 390x844 and 360x800; selected conditions must be in viewport (issue 2622)
   const parsedCopied = new URL(copied);
   const sharePath = parsedCopied.hash.startsWith('#/')
     ? parsedCopied.hash.slice(1)
-    : `/dashboard${parsedCopied.search}`;
+    : `/dashboards/gathering${parsedCopied.search}`;
   for (const route of [sharePath, '/dashboard?tab=economy&farms=24&hc=1'] as const) {
     for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
       const freshCtx = await page.context().browser()!.newContext({ viewport: vp });
       const fresh = await freshCtx.newPage();
       try {
         await openRoute(fresh, route, '#dash-econ-physical', { viewport: vp, theme: 'light' });
-        await expect(fresh).toHaveURL(/tab=economy&sub=physical&farms=24&hc=1$/);
+        await expect(fresh).toHaveURL(/\/dashboards\/gathering\?farms=24&hc=1$/);
         const btn24 = fresh.getByRole('radio', { name: '24 块' });
         const btnHc = fresh.getByRole('radio', { name: '已升' });
         await expect(btn24).toHaveAttribute('aria-checked', 'true');
@@ -106,12 +105,12 @@ test('dashboard copy link & reopen share URL, dual-group mobile overflow & Axe a
   }
 
   await openRoute(page, '/dashboard?view=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
-  await expect(page).toHaveURL(/#\/dashboard\?tab=combat$/);
+  await expect(page).toHaveURL(/#\/dashboards\/breakpoints$/);
   await expect(page.locator('.dash-fallback-banner')).toHaveCount(0);
 
   for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
     for (const theme of ['light', 'dark'] as const) {
-      await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: vp, theme });
+      await openRoute(page, '/dashboards/civ-model', '#dash-age-windows', { viewport: vp, theme });
       await expectNoHorizontalOverflow(page, `dash-grouped ${theme}@${vp.width}`);
       if ((vp.width === 1280 && theme === 'light') || (vp.width === 390 && theme === 'dark') || (vp.width === 360 && theme === 'light')) {
         await settleTransitions(page);

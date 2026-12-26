@@ -1,3 +1,4 @@
+/** Relic & passive gold section with trees-decoupled error fallback (issue 2643). */
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../../data';
@@ -40,12 +41,18 @@ function ThreeRelicRow({ item }: { item: ThreeRelicLineItem }) {
 
 export default function EconomyRelicSection({
   ctx,
+  treesPending = false,
+  treesError = false,
+  onRetryTrees,
   data,
   pending,
   error,
   onRetry,
 }: {
-  ctx: EconomyContext;
+  ctx: EconomyContext | null;
+  treesPending?: boolean;
+  treesError?: boolean;
+  onRetryTrees?: () => void;
   data: RelicIncomeData | null;
   pending: boolean;
   error: boolean;
@@ -53,8 +60,8 @@ export default function EconomyRelicSection({
 }) {
   const relicResult = useMemo(() => (data ? computeRelicLeverage(data) : null), [data]);
   const singleRelic = useMemo(() => (data ? computeSingleRelicBenchmark(data) : null), [data]);
-  const passiveRows = useMemo(() => computePassiveGoldRanking(ctx), [ctx]);
-  const threeRelic = useMemo(() => (data ? computeThreeRelicProductionMap(ctx, data) : null), [ctx, data]);
+  const passiveRows = useMemo(() => (ctx ? computePassiveGoldRanking(ctx) : null), [ctx]);
+  const threeRelic = useMemo(() => (ctx && data ? computeThreeRelicProductionMap(ctx, data) : null), [ctx, data]);
 
   const aztecs = relicResult?.rows.find((r) => r.civ === 'Aztecs');
   const burgundians = relicResult?.rows.find((r) => r.civ === 'Burgundians');
@@ -71,14 +78,14 @@ export default function EconomyRelicSection({
   return (
     <EconomySection
       id="dash-econ-relic"
-      kicker="05 · PASSIVE GOLD & RELICS"
+      kicker="PASSIVE GOLD & RELICS"
       title="非金矿产金与圣物杠杆"
       desc={<>将「零人口圣物」与「按经济人口持续产金」严格分栏，并按每分钟金耗核算 <Num>3 件</Num>普通圣物能否撑起单座建筑的持续生产及完整前提。</>}
     >
       {error ? (
-        <DashboardSliceError sliceLabel="1v1 圣物收益" onRetry={onRetry} />
+        <DashboardSliceError sliceLabel="圣物收益" onRetry={onRetry} />
       ) : pending || !relicResult || !singleRelic ? (
-        <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在加载「1v1 圣物收益」数据…</div>
+        <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在加载「圣物收益」数据…</div>
       ) : (
         <div className="econ-relic-grid ds-grid-2">
           <EconomyCard
@@ -118,39 +125,45 @@ export default function EconomyRelicSection({
       <div className="econ-subblock ds-grid" id="dash-econ-passive-gold">
         <div className="econ-subhead">
           <div>
-            <h3><Icon name="scale" /><span className="econ-heading-text">按经济人口持续产金榜（<Num>1v1</Num> 可再生源）</span></h3>
+            <h3><Icon name="scale" /><span className="econ-heading-text">按经济人口持续产金榜（非贸易可再生源）</span></h3>
             <p>按每实际经济人口每分钟产金降序排列；零人口圣物无法作此分母，单独列于上方。</p>
           </div>
-          <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>
+          {passiveRows && <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>}
         </div>
-        <ol className="econ-passive-list ds-grid-sm ds-list-reset">
-          {passiveRows.map(({ rank, tied, item }) => {
-            const civ = civByEn(item.civ);
-            return (
-              <li key={item.key} className="econ-passive-row ds-card" data-passive-gold-key={item.key}>
-                <div className="econ-passive-rank"><DashboardRankBadge rank={rank} tied={tied} /></div>
-                <div className="econ-passive-source">
-                  <span className="econ-civ-inline ds-row-sm">{civ && <CivIcon c={civ} />}<strong>{item.civZh} · {item.sourceLabel}</strong></span>
-                  <span className="econ-passive-cond ds-muted-xs"><NumText text={item.conditionLabel} /></span>
-                </div>
-                <div className="econ-passive-metric">
-                  <strong className="econ-accent"><Num>{fmt2(item.goldPerPopPerMin)} {item.unitLabel}</Num></strong>
-                  {item.subMetricText && <span className="econ-passive-sub ds-muted-xs"><NumText text={item.subMetricText} /></span>}
-                  {item.conditionalEstimate && (
-                    <span className="econ-est-pill ds-seg">含续建木工 <Num>约 {fmt2(item.conditionalEstimate.goldPerSupplyPopPerMin)} 金/人口/分</Num></span>
-                  )}
-                </div>
-                <p className="econ-passive-note ds-text2-xs"><NumText text={item.detailNote} /></p>
-                <div className="econ-passive-action">
-                  <Link className="btn btn-secondary econ-row-btn" to={item.href}>
-                    <span className="econ-btn-label">去持续生产</span>
-                    <Icon name="arrow-right" />
-                  </Link>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        {treesError ? (
+          <DashboardSliceError sliceLabel="非贸易可再生金源" onRetry={onRetryTrees ?? onRetry} />
+        ) : treesPending || !passiveRows ? (
+          <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在加载科技树以核算按人口非贸易金源…</div>
+        ) : (
+          <ol className="econ-passive-list ds-grid-sm ds-list-reset">
+            {passiveRows.map(({ rank, tied, item }) => {
+              const civ = civByEn(item.civ);
+              return (
+                <li key={item.key} className="econ-passive-row ds-card" data-passive-gold-key={item.key}>
+                  <div className="econ-passive-rank"><DashboardRankBadge rank={rank} tied={tied} /></div>
+                  <div className="econ-passive-source">
+                    <span className="econ-civ-inline ds-row-sm">{civ && <CivIcon c={civ} />}<strong>{item.civZh} · {item.sourceLabel}</strong></span>
+                    <span className="econ-passive-cond ds-muted-xs"><NumText text={item.conditionLabel} /></span>
+                  </div>
+                  <div className="econ-passive-metric">
+                    <strong className="econ-accent"><Num>{fmt2(item.goldPerPopPerMin)} {item.unitLabel}</Num></strong>
+                    {item.subMetricText && <span className="econ-passive-sub ds-muted-xs"><NumText text={item.subMetricText} /></span>}
+                    {item.conditionalEstimate && (
+                      <span className="econ-est-pill ds-seg">含续建木工 <Num>约 {fmt2(item.conditionalEstimate.goldPerSupplyPopPerMin)} 金/人口/分</Num></span>
+                    )}
+                  </div>
+                  <p className="econ-passive-note ds-text2-xs"><NumText text={item.detailNote} /></p>
+                  <div className="econ-passive-action">
+                    <Link className="btn btn-secondary econ-row-btn" to={item.href}>
+                      <span className="econ-btn-label">去持续生产</span>
+                      <Icon name="arrow-right" />
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
         <p className="econ-inline-note ds-inset ds-text2-xs">
           排除项：有限石矿（波兰采石换金）、有限鱼源（深海鱼/岸鱼）、战斗或拆建事件产金以及一次性科技产金，均不列入可持续被动产金榜。
         </p>
@@ -166,8 +179,10 @@ export default function EconomyRelicSection({
           </div>
         </div>
         {error ? (
-          <p className="econ-inline-note ds-inset ds-text2-xs">圣物数据暂未加载，请点击上方「1v1 圣物收益」区域的重新加载按钮恢复 <Num>3 件</Num>圣物单建筑产线收支映射。</p>
-        ) : pending || !threeRelic ? (
+          <p className="econ-inline-note ds-inset ds-text2-xs">圣物数据暂未加载，请点击上方「圣物收益」区域的重新加载按钮恢复 <Num>3 件</Num>圣物单建筑产线收支映射。</p>
+        ) : treesError ? (
+          <DashboardSliceError sliceLabel="3 圣物产线收支" onRetry={onRetryTrees ?? onRetry} />
+        ) : pending || treesPending || !threeRelic ? (
           <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在核算 3 圣物产线收支…</div>
         ) : (
           <div className="econ-three-groups">

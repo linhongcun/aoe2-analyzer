@@ -253,7 +253,7 @@ export default function EconomyPhysicalSection({
   return (
     <EconomySection
       id="dash-econ-physical"
-      kicker="07 · FARM RINGS & WOODLINE"
+      kicker="FARM RINGS & WOODLINE"
       title="多圈农田与林线实效榜"
       desc="城堡时代 · 56 国。先看补种要占用多少人，再看林线后退后能挽回多少木材。"
     >
@@ -288,7 +288,7 @@ export default function EconomyPhysicalSection({
                       role="radio"
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
-                      className={checked ? 'is-active' : undefined}
+                      className={checked ? 'on' : undefined}
                       onClick={() => onFilterChange({ farmCount: scale })}
                     >
                       <Num>{scale} 块</Num>
@@ -309,7 +309,7 @@ export default function EconomyPhysicalSection({
                       role="radio"
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
-                      className={checked ? 'is-active' : undefined}
+                      className={checked ? 'on' : undefined}
                       onClick={() => onFilterChange({ withHandcart: flag })}
                     >
                       {flag ? '已升' : '未升'}

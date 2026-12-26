@@ -95,7 +95,7 @@ export default function EconomyPopHybridSection({ ctx, resource, onResourceChang
   return (
     <EconomySection
       id="dash-econ-pop-hybrid"
-      kicker="06 · 200-POP & HYBRID FOOD"
+      kicker="200-POP & HYBRID FOOD"
       title="200 人口空间效率与混合图食物木耗"
       desc="把帝王采集速率除以实际占用人口，并与军队扩容/军队副产严格分栏；同步对比混合图农田与养鱼场的每千食木耗及渔船航距衰减。"
     >

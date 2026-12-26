@@ -227,19 +227,19 @@ test('/construction: multi-builder speed, idle-gather loss, Sicilians/Cumans TC 
 test('工具页页尾统一：9 页单一相关工具地标、模拟器双场景与手机排数/命中核验', async ({ page }) => {
   test.setTimeout(120_000);
   const oldLabels = ['相关入口', '相关经济工具', '去算分民'];
-  const routes: readonly { path: string; ready: string; maxRows360: number }[] = [
-    { path: '/siege', ready: '[data-testid="siege-page"] .tool-foot', maxRows360: 2 },
-    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"] .tool-foot', maxRows360: 2 },
-    { path: '/production', ready: '[data-testid="production-page"] .tool-foot', maxRows360: 2 },
-    { path: '/production?mode=train-total', ready: '[data-testid="train-total-page"] .tool-foot', maxRows360: 1 },
-    { path: '/market', ready: '.market-page .tool-foot', maxRows360: 1 },
-    { path: '/dashboard', ready: '#dashboard .tool-foot', maxRows360: 3 },
-    { path: '/dashboard?tab=combat', ready: '#dashboard .tool-foot', maxRows360: 3 },
-    { path: '/eco-payoff', ready: '[data-testid="eco-payoff-page"] .tool-foot', maxRows360: 1 },
-    { path: '/relic-income', ready: '[data-testid="relic-income-page"] .tool-foot', maxRows360: 2 },
-    { path: '/simulator?u=38&civ=Franks&age=3&techs=39,67,81,82&cmp=Mongols', ready: '[data-t="simw-related-tools"]', maxRows360: 3 },
-    { path: '/simulator?u=1260&civ=Cumans&age=4', ready: '[data-t="simw-related-tools"]', maxRows360: 3 },
-    { path: '/construction', ready: '[data-testid="construction-page"] .tool-foot', maxRows360: 1 },
+  const routes: readonly { path: string; ready: string; maxRows360: number; relatedLabel: '相关工具' | '相关看板' }[] = [
+    { path: '/siege', ready: '[data-testid="siege-page"] .tool-foot', maxRows360: 2, relatedLabel: '相关工具' },
+    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"] .tool-foot', maxRows360: 2, relatedLabel: '相关工具' },
+    { path: '/production', ready: '[data-testid="production-page"] .tool-foot', maxRows360: 2, relatedLabel: '相关工具' },
+    { path: '/production?mode=train-total', ready: '[data-testid="train-total-page"] .tool-foot', maxRows360: 1, relatedLabel: '相关工具' },
+    { path: '/market', ready: '.market-page .tool-foot', maxRows360: 1, relatedLabel: '相关工具' },
+    { path: '/dashboards/civ-model', ready: '#dashboard .tool-foot', maxRows360: 3, relatedLabel: '相关看板' },
+    { path: '/dashboards/breakpoints', ready: '#dashboard .tool-foot', maxRows360: 3, relatedLabel: '相关看板' },
+    { path: '/eco-payoff', ready: '[data-testid="eco-payoff-page"] .tool-foot', maxRows360: 1, relatedLabel: '相关工具' },
+    { path: '/relic-income', ready: '[data-testid="relic-income-page"] .tool-foot', maxRows360: 2, relatedLabel: '相关工具' },
+    { path: '/simulator?u=38&civ=Franks&age=3&techs=39,67,81,82&cmp=Mongols', ready: '[data-t="simw-related-tools"]', maxRows360: 3, relatedLabel: '相关工具' },
+    { path: '/simulator?u=1260&civ=Cumans&age=4', ready: '[data-t="simw-related-tools"]', maxRows360: 3, relatedLabel: '相关工具' },
+    { path: '/construction', ready: '[data-testid="construction-page"] .tool-foot', maxRows360: 1, relatedLabel: '相关工具' },
   ];
 
   await page.setViewportSize({ width: 360, height: 800 });
@@ -250,8 +250,8 @@ test('工具页页尾统一：9 页单一相关工具地标、模拟器双场景
     await expect(foot).toBeVisible();
     const bg = await foot.evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg, `${r.path} transparent footer bg`).toMatch(/rgba\(0,\s*0,\s*0,\s*0\)|transparent/);
-    const nav = foot.locator('nav.tool-related[aria-label="相关工具"]');
-    await expect(nav, `${r.path} single 相关工具 nav`).toHaveCount(1);
+    const nav = foot.locator(`nav.tool-related[aria-label="${r.relatedLabel}"]`);
+    await expect(nav, `${r.path} single ${r.relatedLabel} nav`).toHaveCount(1);
     const footText = (await foot.textContent()) ?? '';
     for (const old of oldLabels) expect(footText, `${r.path} removes ${old}`).not.toContain(old);
     const rowCount = await nav.locator('a.tool-related-link').evaluateAll((els) => {

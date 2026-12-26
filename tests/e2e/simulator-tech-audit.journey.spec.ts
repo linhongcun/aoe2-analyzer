@@ -341,19 +341,19 @@ test('simulator tech audit R1 regressions: conscription, 909->910, explicit tech
   await audit.locator('.sta-head').getByRole('button', { name: '清除对手' }).click();
   await expect(page).not.toHaveURL(/opp=/);
 
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   await page.locator('[data-breakpoint-id]').first().getByRole('link', { name: '科技体检' }).click();
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
   await assertHeadingInView('dashboard card 1280', true);
 
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
   await page.locator('[data-breakpoint-id]').first().getByRole('link', { name: '科技体检' }).click();
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
   await assertHeadingInView('dashboard card 390', true);
   await audit.locator('.sta-head').getByRole('button', { name: '清除对手' }).click();
   await expect(page).not.toHaveURL(/opp=/);
 
-  await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 390, height: 844 } });
   await page.getByRole('link', { name: '去科技模拟器体检任意对位' }).click();
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
   await assertHeadingInView('dashboard top CTA 390', false);

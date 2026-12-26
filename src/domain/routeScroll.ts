@@ -1,4 +1,5 @@
 /** 纯领域路由滚动决策与历史条目标识规则（零 React / DOM / core 依赖）。 */
+import { DASHBOARD_SLUGS } from '../shared/nav/pageRegistry';
 import { clamp } from './shared/formatNumbers';
 import { normalizeFullRoute } from './portalNavigation';
 import { parseUnitPath } from './simRoute';
@@ -97,6 +98,10 @@ const REDIRECT_EXACT_PATHS = new Set([
   '/list',
   '/garrison',
   '/garrison-general',
+  '/dashboard',
+  '/insights',
+  '/highlights',
+  '/strategy-dashboard',
 ]);
 
 const CATALOG_PATHS: Readonly<Record<string, string>> = {
@@ -109,7 +114,6 @@ const CATALOG_PATHS: Readonly<Record<string, string>> = {
 
 const TOOL_PATHS: Readonly<Record<string, string>> = {
   '/sandbox': 'tool:sandbox',
-  '/dashboard': 'tool:dashboard',
   '/simulator': 'tool:simulator',
   '/duel': 'tool:duel',
   '/siege': 'tool:siege',
@@ -120,6 +124,7 @@ const TOOL_PATHS: Readonly<Record<string, string>> = {
   '/eco-payoff': 'tool:eco-payoff',
   '/market': 'tool:market',
 };
+const DASHBOARD_SLUG_SET = new Set<string>(DASHBOARD_SLUGS);
 
 const TECH_TABS = new Set(['research', 'cost', 'population', 'affects', 'notes', 'links', 'civs', 'history']);
 const BUILDING_TABS = new Set(['sim', 'garrison', 'prod', 'tech', 'civs', 'history']);
@@ -195,6 +200,11 @@ export function routePageIdentity(pathname: string, search = ''): RoutePageIdent
     return { pageKey: `tool:formations:${civParam || 'empty'}`, isRedirect: false };
   }
 
+  if (norm.startsWith('/dashboards/')) {
+    const slug = norm.slice('/dashboards/'.length);
+    if (DASHBOARD_SLUG_SET.has(slug)) return { pageKey: `tool:dashboards/${slug}`, isRedirect: false };
+  }
+
   const tool = TOOL_PATHS[norm];
   if (tool) return { pageKey: tool, isRedirect: false };
 
@@ -249,6 +259,9 @@ export function detectExplicitScrollTarget(
       if (record.formationBackfillReceipt && typeof record.formationBackfillReceipt === 'object') {
         return { kind: 'state-focus', value: 'formationBackfillReceipt' };
       }
+    }
+    if (norm === '/dashboards/gold-and-cost' && record.focusSection === 'dash-econ-a2') {
+      return { kind: 'state-focus', value: 'dash-econ-a2' };
     }
     if (/^\/building\/[^/]+$/u.test(norm) && typeof record.scrollTo === 'string' && record.scrollTo.trim()) {
       return { kind: 'state-focus', value: record.scrollTo };

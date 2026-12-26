@@ -1,15 +1,15 @@
+/** Standalone ceilings dashboard page (issue 2643). */
 import { useCallback, useMemo } from 'react';
 import type { DominanceCategoryFilter, DominanceMetricFilter, RangeCategoryFilter } from '../../../domain/dashboardCeilings';
 import type { CeilingsAge } from '../../../domain/dashboardCeilingsPool';
-import { DASHBOARD_SUBTABS, defaultDashboardSubTab } from '../../../domain/dashboardUrl';
 import { SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
+import type { DashboardViewProps } from '../boardMeta';
+import { DashboardBoardShell } from '../components/DashboardBoardShell';
 import { DashboardSliceError } from '../components/DashboardPrimitives';
-import { DashboardSubTabs } from '../components/DashboardSubTabs';
-import type { DashboardViewProps } from '../dashboardRegistry';
-import CeilingsDominanceSection, { dominanceMetricColsForCategory } from './CeilingsDominanceSection';
-import CeilingsRangeSection from './CeilingsRangeSection';
-import './ceilings.css';
+import CeilingsDominanceSection, { dominanceMetricColsForCategory } from '../views/CeilingsDominanceSection';
+import CeilingsRangeSection from '../views/CeilingsRangeSection';
+import '../views/ceilings.css';
 
 type CeilingsEngineModule = typeof import('../../../domain/dashboardCeilings');
 let engineCache: CeilingsEngineModule | null = null;
@@ -23,11 +23,10 @@ function loadCeilingsEngine(): Promise<CeilingsEngineModule> {
   return enginePromise;
 }
 
-const CEILINGS_SUBTABS = DASHBOARD_SUBTABS.ceilings!;
 const ageOf = (v: string | null): CeilingsAge => (v === '2' || v === '3' ? (Number(v) as CeilingsAge) : 4);
 
-export default function CeilingsView({ search, subTab, onSubTabChange, onViewParamsChange }: DashboardViewProps) {
-  const activeSub = subTab && CEILINGS_SUBTABS.some((item) => item.key === subTab) ? subTab : defaultDashboardSubTab('ceilings')!;
+function CeilingsBody({ search, subTab, onViewParamsChange }: DashboardViewProps) {
+  const activeSub = subTab === 'dominance' ? 'dominance' : 'range';
   const coreTrees = useCoreTrees();
   const engineRes = useLazyResource(engineCache, loadCeilingsEngine);
   const params = new URLSearchParams(search);
@@ -82,58 +81,46 @@ export default function CeilingsView({ search, subTab, onSubTabChange, onViewPar
     : coreTrees.trees.error ? { label: '科技树', retry: coreTrees.trees.retry }
     : engineRes.error ? { label: '满科计算模块', retry: engineRes.retry }
     : null;
-  if (failure) {
-    return (
-      <div className="ceil-view">
-        <DashboardSubTabs groupKey="ceilings" ariaLabel="满科之最子专题" items={CEILINGS_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
-          <DashboardSliceError sliceLabel={failure.label} onRetry={failure.retry} />
-        </DashboardSubTabs>
-      </div>
-    );
-  }
+  if (failure) return <div className="ceil-view"><DashboardSliceError sliceLabel={failure.label} onRetry={failure.retry} /></div>;
   const activeReady = activeSub === 'range' ? Boolean(range) : Boolean(dominance);
   if (coreTrees.core.pending || coreTrees.trees.pending || engineRes.pending || !activeReady) {
-    return (
-      <div className="ceil-view">
-        <DashboardSubTabs groupKey="ceilings" ariaLabel="满科之最子专题" items={CEILINGS_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
-          <SliceStateGuard status="loading" label="满科之最" className="ceil-skeleton" />
-        </DashboardSubTabs>
-      </div>
-    );
+    return <div className="ceil-view"><SliceStateGuard status="loading" label="满科之最" className="ceil-skeleton" /></div>;
   }
 
   return (
     <div className="ceil-view">
-      <DashboardSubTabs groupKey="ceilings" ariaLabel="满科之最子专题" items={CEILINGS_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
-        {activeSub === 'range' && range && (
-          <CeilingsRangeSection
-            result={range}
-            age={rangeAge}
-            category={rangeCategory}
-            showLowerForms={rangeShowLower}
-            cachedCounts={cachedRangeCounts}
-            onAgeChange={(next) => update({ ra: next === 4 ? undefined : String(next) })}
-            onCategoryChange={(next) => update({ rc: next === 'all' ? undefined : next })}
-            onShowLowerFormsChange={(next) => update({ rl: next ? '1' : undefined })}
-          />
-        )}
-        {activeSub === 'dominance' && dominance && (
-          <CeilingsDominanceSection
-            view={dominance}
-            age={dominanceAge}
-            category={dominanceCategory}
-            metricCol={metricCol}
-            selectedCiv={selectedCiv}
-            showLowerForms={dominanceShowLower}
-            onAgeChange={(next) => update({ da: next === 4 ? undefined : String(next) })}
-            onCategoryChange={changeDominanceCategory}
-            onMetricChange={(next) => update({ metric: next === 'all' ? undefined : next })}
-            onSelectedCivChange={(next) => update({ civ: next ?? undefined })}
-            onShowLowerFormsChange={(next) => update({ dl: next ? '1' : undefined })}
-            onResetFilters={resetDominanceFilters}
-          />
-        )}
-      </DashboardSubTabs>
+      {activeSub === 'range' && range && (
+        <CeilingsRangeSection
+          result={range}
+          age={rangeAge}
+          category={rangeCategory}
+          showLowerForms={rangeShowLower}
+          cachedCounts={cachedRangeCounts}
+          onAgeChange={(next) => update({ ra: next === 4 ? undefined : String(next) })}
+          onCategoryChange={(next) => update({ rc: next === 'all' ? undefined : next })}
+          onShowLowerFormsChange={(next) => update({ rl: next ? '1' : undefined })}
+        />
+      )}
+      {activeSub === 'dominance' && dominance && (
+        <CeilingsDominanceSection
+          view={dominance}
+          age={dominanceAge}
+          category={dominanceCategory}
+          metricCol={metricCol}
+          selectedCiv={selectedCiv}
+          showLowerForms={dominanceShowLower}
+          onAgeChange={(next) => update({ da: next === 4 ? undefined : String(next) })}
+          onCategoryChange={changeDominanceCategory}
+          onMetricChange={(next) => update({ metric: next === 'all' ? undefined : next })}
+          onSelectedCivChange={(next) => update({ civ: next ?? undefined })}
+          onShowLowerFormsChange={(next) => update({ dl: next ? '1' : undefined })}
+          onResetFilters={resetDominanceFilters}
+        />
+      )}
     </div>
   );
+}
+
+export default function CeilingsPage() {
+  return <DashboardBoardShell slug="ceilings">{(props) => <CeilingsBody {...props} />}</DashboardBoardShell>;
 }

@@ -231,3 +231,17 @@
   .combat-mini-stats { grid-template-columns: 1fr; }
   .combat-team-text { min-height: 0; }
 }
+.combat-team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.combat-level-pill.level-pending { background: var(--color-surface-2); color: var(--color-muted); border-color: var(--color-border); }
+.combat-tag.trade { background: var(--color-warn-soft); color: var(--color-warn); border-color: var(--color-border); }
+.team-trade-link { margin-left: 4px; color: var(--color-link); font-weight: 600; text-decoration: underline; }
+.combat-check-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); cursor: pointer; }
+.combat-check-chip.is-checked { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-text); }
+.combat-check-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.combat-check-chip:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.combat-check-chip .ic { width: 14px; height: 14px; color: var(--color-accent); }
+@media (max-width: 1050px) { .combat-team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .combat-team-grid { grid-template-columns: 1fr; }
+  .combat-filter-panel.team .dash-segmented-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
