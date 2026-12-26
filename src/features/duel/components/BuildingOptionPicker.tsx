@@ -4,11 +4,13 @@ import { buildingAge } from '../../../domain/availabilityAge';
 import { AGE_ZH } from '../../../domain/ratings';
 import { norm, pyMatch } from '../../../domain/searchText';
 import type { Building, Trees } from '../../../domain/types';
-import { img } from '../../../shared/ui/art';
+import { BuildingThumb } from '../../../shared/ui/art';
 import { PICKER_FOCUSABLE_SELECTOR, visibleFocusables } from '../../../shared/ui/focusTrap';
 import { Icon } from '../../../shared/ui/Icon';
 import { handlePickerKeyDown, PickerEmptyState, PickerFoot, PickerPortalDialog, PickerSearchHead, usePickerDismiss, useResetOnDisable, useScrollActiveOption } from '../../../shared/ui/PickerShell';
 import { useFixedPopover } from '../../../shared/ui/useFixedPopover';
+
+export { BuildingThumb };
 
 export interface BuildingOptionPickerProps {
   readonly id: string;
@@ -22,16 +24,6 @@ export interface BuildingOptionPickerProps {
   readonly disabled?: boolean;
   readonly describedBy?: string;
   readonly onChange: (bid: string) => void;
-}
-
-export function BuildingThumb({ pic, size = 'sm', invalid = false }: { pic?: number | string | null; size?: 'sm' | 'md'; invalid?: boolean }) {
-  const key = pic !== undefined && pic !== null && String(pic) !== '' ? String(pic) : '';
-  const [broken, setBroken] = useState<string | null>(null);
-  const cls = size === 'md' ? ' uop-av-md' : '';
-  if (key && broken !== key) {
-    return <img className={`uico uop-av${cls}${invalid ? ' is-invalid' : ''}`} src={img(`buildings/${key}.webp`)} alt="" loading="lazy" decoding="async" onError={() => setBroken(key)} />;
-  }
-  return <span className={`uop-noico${cls}${invalid ? ' is-invalid' : ''}`} aria-hidden="true"><Icon name="castle" /></span>;
 }
 
 const buildingMatches = (b: Building, rawQuery: string) => {

@@ -101,8 +101,10 @@
 .fm-prod-row-unit-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); flex: 1; min-width: 0; }
 .fm-pill-paused, .fm-pill-warn { background: var(--color-warn-soft); color: var(--color-warn); }
 .fm-prod-site-field { flex: 1; min-width: 120px; }
+.fm-prod-site-field .eop-pick { width: 100%; min-width: 0; }
+.fm-prod-site-field .eop-trigger { width: 100%; min-height: 44px; border-color: var(--color-border); border-radius: var(--radius-md); }
 .fm-prod-select { width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-sm); }
-.fm-prod-site-readonly { color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; }
+.fm-prod-site-readonly { min-height: 44px; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; }
 .fm-stepper-control { display: inline-flex; align-items: center; }
 .fm-step-input { width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--color-text); font-size: var(--fs-body); font-weight: 700; text-align: center; }
 .fm-step-unit { padding-right: 4px; color: var(--color-muted); font-size: var(--fs-xs); }

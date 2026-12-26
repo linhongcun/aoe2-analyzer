@@ -45,6 +45,8 @@ export function FormationModalFrame({
   useEffect(() => {
     const onDocKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // issue 2625：内层定制选择器打开时交由内层处理 Escape，不穿透关闭外层弹窗
+      if (document.querySelector('.cp-panel')) return;
       event.preventDefault();
       event.stopPropagation();
       onClose();
@@ -55,12 +57,14 @@ export function FormationModalFrame({
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
+      if (document.querySelector('.cp-panel')) return;
       event.stopPropagation();
       event.preventDefault();
       onClose();
       return;
     }
     if (event.key !== 'Tab' || !dialogRef.current) return;
+    if (document.querySelector('.cp-panel')) return;
     const focusables = dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SEL);
     if (!focusables.length) return;
     const first = focusables[0]!;

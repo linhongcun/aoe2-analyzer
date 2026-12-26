@@ -1,11 +1,14 @@
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import { useMemo, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import type { Core } from '../../../data';
 import type { CatalogResultState } from '../../../domain/catalogResultCount';
 import { DLCS } from '../../../domain/dlc';
 import { AGE_ZH } from '../../../domain/ratings';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
+import { BuildingThumb } from '../../../shared/ui/art';
 import { CatalogFilterToggle, CatalogHelp, CatalogResultBar, CatalogResultCount, CatalogToolbar, CatalogViewToggle, type CatalogHelpItem } from '../../../shared/ui/CatalogShell';
 import { EntityActiveFilterBar, EntityCopyFilterLink, EntitySearchBox, EntitySortGroup, type EntityActiveChip } from '../../../shared/ui/EntityCatalogParts';
+import { EntityOptionPicker, type EntityOptionItem } from '../../../shared/ui/EntityOptionPicker';
+import { Icon } from '../../../shared/ui/Icon';
 import { isCatalogResultFilteredEmpty } from '../../../shared/utils/entityPreviewShared';
 import { TECH_SORT_OPTIONS, TECH_TYPE_OPTIONS, TECH_TYPE_ZH, type TechCatalogQuery, type TechInvalidParam } from '../logic/techCatalog';
 
@@ -37,6 +40,33 @@ export default function TechCatalogToolbar({
   const ageZh = query.age ? (AGE_ZH[+query.age] ?? query.age) : '';
   const bZh = query.building ? (core?.buildingById[Number(query.building)]?.zh ?? query.building) : '';
   const relZh = query.release ? releaseLabelForChip(query.release) : '';
+  const buildingOptions = useMemo<EntityOptionItem[]>(() => {
+    const items: EntityOptionItem[] = [
+      {
+        value: '',
+        label: '不限',
+        keywords: ['不限', 'buxian', 'bx', 'all'],
+        icon: (
+          <span className="eop-all-ico" aria-hidden="true">
+            <Icon name="layout-grid" />
+          </span>
+        ),
+      },
+    ];
+    for (const bid of buildingIds) {
+      const b = core?.buildingById[bid];
+      items.push({
+        value: String(bid),
+        label: b?.zh ?? String(bid),
+        en: b?.en,
+        py: b?.py,
+        pyi: b?.pyi,
+        icon: <BuildingThumb pic={b?.pic} />,
+        dataAttrs: { 'data-building': String(bid) },
+      });
+    }
+    return items;
+  }, [buildingIds, core]);
 
   const activeChips: EntityActiveChip[] = [
     qTrim && { key: 'q', label: `搜索 · “${qTrim}”`, removeLabel: `移除搜索${qTrim}`, onRemove: () => onRemoveFilter({ q: '' }) },
@@ -76,13 +106,24 @@ export default function TechCatalogToolbar({
               <label htmlFor="ta">时代</label>
               <AgePicker variant="popover" widthMode="auto" id="ta" label="时代" value={query.age} options={[{ value: '', label: '不限' }, ...buildAgeOptions()]} onChange={(val) => onChangeQuery({ age: val })} />
             </div>
-            <label className="tech-field">
-              <span>主研究建筑</span>
-              <select id="tb" className={query.building ? 'is-on' : undefined} value={query.building} onChange={(e) => onChangeQuery({ building: e.target.value })}>
-                <option value="">不限</option>
-                {buildingIds.map((bid) => <option key={bid} value={String(bid)}>{core?.buildingById[bid]?.zh ?? String(bid)}</option>)}
-              </select>
-            </label>
+            <div className="tech-field">
+              <label htmlFor="tb">主研究建筑</label>
+              <EntityOptionPicker
+                id="tb"
+                label="主研究建筑"
+                dialogTitle="选择主研究建筑"
+                searchable
+                searchPlaceholder="搜索建筑、英文或拼音"
+                searchAriaLabel="搜索主研究建筑"
+                emptySearchText="没有匹配的建筑"
+                popoverPreset="building"
+                widthMode="auto"
+                triggerClassName={query.building ? 'is-on' : undefined}
+                value={query.building}
+                options={buildingOptions}
+                onChange={(val) => onChangeQuery({ building: val })}
+              />
+            </div>
             <label className="tech-field">
               <span>首发版本</span>
               <select id="tdlc" className={query.release ? 'is-on' : undefined} value={query.release} onChange={(e) => onChangeQuery({ release: e.target.value })}>

@@ -6,7 +6,8 @@ import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
 import type { ImperialSteadyAnalysis, SameCivSteadyAlternative } from '../../../domain/formationSteadyAnalysis';
 import type { FormationSteadyQuery, FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import type { RelicIncomeLoadState } from '../../../shared/hooks/useRelicIncomeData';
-import { TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { BuildingThumb, TechIcon, UnitIcon } from '../../../shared/ui/art';
+import { EntityOptionPicker, EntityReadonlyField, type EntityOptionItem } from '../../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmtDurationSec, fmtInt, fmtOneDec, fmtPopMilli, formatSteadyModeBadge, formatSteadyPaceShort } from '../logic/formationQueryParams';
 import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchControls';
@@ -368,12 +369,36 @@ export function FormationSteadyWorkspace({
                 </div>
               </div>
               <div className="fm-steady-row-controls">
-                <label className="fm-steady-mini-field">
-                  <span>训练地点</span>
-                  <select data-testid={`fm-steady-site-${row.unitId}`} value={queueRow.building} disabled={inputsDisabled || (site?.allowedSites.length ?? 1) <= 1} onChange={(e) => setBuilding(Number(e.target.value))}>
-                    {(site?.allowedSites.length ? site.allowedSites : [row.building]).map((bid) => <option key={bid} value={bid}>{batch.production.buildingZhById[bid] ?? catalog.core.buildingById[bid]?.zh ?? `建筑 ${bid}`}</option>)}
-                  </select>
-                </label>
+                <div className="fm-steady-mini-field">
+                  <label htmlFor={`fm-steady-site-${row.unitId}`}>训练地点</label>
+                  {(site?.allowedSites.length ?? 1) <= 1 ? (
+                    <EntityReadonlyField
+                      id={`fm-steady-site-${row.unitId}`}
+                      testId={`fm-steady-site-${row.unitId}`}
+                      label={`${row.unitZh}训练地点`}
+                      valueText={batch.production.buildingZhById[queueRow.building] ?? catalog.core.buildingById[queueRow.building]?.zh ?? `建筑 ${queueRow.building}`}
+                      icon={<BuildingThumb pic={catalog.core.buildingById[queueRow.building]?.pic} />}
+                    />
+                  ) : (
+                    <EntityOptionPicker
+                      id={`fm-steady-site-${row.unitId}`}
+                      testId={`fm-steady-site-${row.unitId}`}
+                      label={`${row.unitZh}训练地点`}
+                      dialogTitle="选择训练地点"
+                      searchable={false}
+                      popoverPreset="site"
+                      disabled={inputsDisabled}
+                      value={String(queueRow.building)}
+                      options={(site?.allowedSites.length ? site.allowedSites : [row.building]).map<EntityOptionItem>((bid) => ({
+                        value: String(bid),
+                        label: batch.production.buildingZhById[bid] ?? catalog.core.buildingById[bid]?.zh ?? `建筑 ${bid}`,
+                        icon: <BuildingThumb pic={catalog.core.buildingById[bid]?.pic} />,
+                        dataAttrs: { 'data-building': String(bid) },
+                      }))}
+                      onChange={(val) => setBuilding(Number(val))}
+                    />
+                  )}
+                </div>
                 <label className="fm-steady-mini-field">
                   <span>建筑座数</span>
                   <input type="text" inputMode="numeric" maxLength={3} data-testid={`fm-steady-count-${row.unitId}`} aria-invalid={countDrafts[row.unitId] !== undefined && (!/^\d+$/.test(countDraft.trim()) || Number(countDraft.trim()) > 100) || undefined} value={countDraft} disabled={inputsDisabled} onChange={(e) => handleCountChange(e.target.value)} />

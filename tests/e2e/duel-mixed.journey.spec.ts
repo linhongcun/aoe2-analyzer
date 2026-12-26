@@ -4,6 +4,7 @@
  */
 import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { AXE_WCAG21, buildMixedDuelHash, CURRENT_MIXED_DATA, ensureDuelSideExpanded } from './helpers/duel';
+import { pickEntityOption } from './helpers/entityPicker';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, hashParams, openRoute, pickCiv, test, withWatchedTab } from './helpers/journey';
 
 test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit confirmation', async ({ page, context }) => {
@@ -463,8 +464,8 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await expect(page.getByTestId('mix-steady-modal')).toBeVisible();
   await page.locator('#mix-steady-civ-a').click();
   await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
-  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
-  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await pickEntityOption(page, '[data-testid="mix-steady-route-a"]', 'tupi-blackwood-halberdier');
+  await pickEntityOption(page, '[data-testid="mix-steady-route-b"]', 'britons-imperial-arbalester-halberdier');
   await expect(page.getByTestId('mix-steady-preview')).toContainText('156');
   await expect(page.getByTestId('mix-steady-preview')).toContainText('120');
   await expect(page.getByTestId('mix-steady-preview')).toContainText('87');
@@ -485,8 +486,8 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await page.getByTestId('mix-steady-load-trigger').click();
   await page.locator('#mix-steady-civ-a').click();
   await page.locator('.cp-panel .cp-opt[data-civ="Tupi"]').click();
-  await page.getByTestId('mix-steady-route-a').selectOption({ value: 'tupi-blackwood-halberdier' });
-  await page.getByTestId('mix-steady-route-b').selectOption({ value: 'britons-imperial-arbalester-halberdier' });
+  await pickEntityOption(page, '[data-testid="mix-steady-route-a"]', 'tupi-blackwood-halberdier');
+  await pickEntityOption(page, '[data-testid="mix-steady-route-b"]', 'britons-imperial-arbalester-halberdier');
   await page.getByTestId('mix-steady-confirm').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toBeVisible();
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('156');

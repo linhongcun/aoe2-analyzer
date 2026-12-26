@@ -17,6 +17,7 @@ import {
   withIsolatedPage,
   type Page,
 } from './helpers/journey';
+import { pickEntityOption } from './helpers/entityPicker';
 import { assertAllStatIconConsumersAndCostBaseline, assertSimConfigCardAlignment } from './helpers/simLayoutAndIcons';
 import { expectCompoundShellStates, expectEditableFormFields, expectInvalidFieldStyle, expectStepBadges } from './helpers/toolForms';
 
@@ -70,7 +71,7 @@ test('/siege: Ram/Castle baseline, age separation, Houfnice/Citadels, Stone Wall
   await defTechs.getByRole('checkbox', { name: /围墙/ }).check();
   await defTechs.getByRole('checkbox', { name: /堡垒/ }).check();
   await expect(page.getByTestId('siege-shot-damage')).toHaveText('254.5');
-  await page.getByLabel('目标建筑', { exact: true }).selectOption('117');
+  await pickEntityOption(page, '#siege-building', '117');
   await expect(defTechs.getByRole('checkbox', { name: /围墙/ })).toHaveCount(0);
 
   // 390px narrow budget fold shows top 5 then expands to 27

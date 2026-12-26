@@ -10,6 +10,7 @@ import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import type { SimContext } from '../../../domain/simulator';
 import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
+import { EntityOptionPicker } from '../../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import {
   buildSingleBASnapshot,
@@ -28,6 +29,7 @@ import {
   type MixedSteadyPreviewResult,
 } from '../logic/mixedSteadyLoad';
 import type { MixedSideView } from '../logic/mixedDuel';
+import { buildMixedSteadyRouteOptions } from './mixedSteadyRouteOptions';
 import { MixedSteadySinglePanel } from './MixedSteadySinglePanel';
 
 const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonly label: string }> = [
@@ -92,6 +94,7 @@ export function MixedSteadyLoadModal({
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   const backdropDownRef = useRef(false);
   const loadSeqRef = useRef(0);
   const sessionRef = useRef(1);
@@ -151,6 +154,8 @@ export function MixedSteadyLoadModal({
 
   const aOption = useMemo(() => aOptions.find((o) => o.key === aKey) ?? null, [aKey, aOptions]);
   const bOption = useMemo(() => bOptions.find((o) => o.key === bKey) ?? null, [bKey, bOptions]);
+  const aRouteItems = useMemo(() => buildMixedSteadyRouteOptions(aOptions, core.unitById), [aOptions, core.unitById]);
+  const bRouteItems = useMemo(() => buildMixedSteadyRouteOptions(bOptions, core.unitById), [bOptions, core.unitById]);
   const aCivZh = civByEn(aCiv)?.zh ?? aCiv;
   const bCivZh = civByEn(bCiv)?.zh ?? bCiv;
   const aPopCap = engine ? Math.floor(engine.steady.resolveImperialSteadyPopCapMilli(aCiv) / 1000) : 200;
@@ -274,20 +279,23 @@ export function MixedSteadyLoadModal({
         </div>
         <div className="mix-steady-field">
           <label htmlFor={routeInputId}>帝王搭配</label>
-          <select
+          <EntityOptionPicker
             id={routeInputId}
-            data-testid={`mix-steady-route-${side}`}
+            testId={`mix-steady-route-${side}`}
+            label={isA ? 'A 方帝王搭配' : 'B 方帝王搭配'}
+            dialogTitle={isA ? '选择 A 方帝王搭配' : '选择 B 方帝王搭配'}
+            searchable={false}
+            popoverPreset="route"
+            inModal
+            modalFooterRef={footerRef}
+            placeholder={options.length === 0 && loadStatus === 'ready' ? '没有可用的正式搭配，请更换文明。' : '请选择帝王搭配'}
+            placeholderIcon="swords"
+            emptyOptionsText="没有可用的正式搭配，请更换文明。"
             value={key}
             disabled={loadStatus !== 'ready' || options.length === 0}
-            onChange={(e) => (isA ? setAKey(e.target.value) : setBKey(e.target.value))}
-          >
-            <option value="">
-              {options.length === 0 && loadStatus === 'ready' ? '没有可用的正式搭配，请更换文明。' : '请选择帝王搭配'}
-            </option>
-            {options.map((opt) => (
-              <option key={opt.key} value={opt.key}>{opt.label}</option>
-            ))}
-          </select>
+            options={isA ? aRouteItems : bRouteItems}
+            onChange={(nextKey) => (isA ? setAKey(nextKey) : setBKey(nextKey))}
+          />
         </div>
         {popCap > 200 && (
           <p className="mix-steady-side-note"><span className="num nw">{popCap} 人口上限</span></p>
@@ -364,6 +372,8 @@ export function MixedSteadyLoadModal({
           {mode === 'single-b' ? (
             <MixedSteadySinglePanel
               loadStatus={loadStatus}
+              unitById={core.unitById}
+              modalFooterRef={footerRef}
               aSnapshot={aSnapshot}
               staleRawError={staleRawError}
               bCiv={sbCiv}
@@ -469,7 +479,16 @@ export function MixedSteadyLoadModal({
           )}
         </div>
 
-        <div className="mix-steady-foot">
+        <div ref={footerRef} className="mix-steady-foot">
+          <p className="mix-steady-foot-note">
+            {mode === 'single-b'
+              ? singleBPreview?.ok && singleBPreview.trebExcluded
+                ? '已选搭配含巨型投石机，PK 结算自动忽略；仅写入 B 方。'
+                : '仅写入 B 方，完整保留当前 A 方。'
+              : preview?.ok && (preview.a.trebExcluded || preview.b.trebExcluded)
+                ? '已选搭配含巨型投石机，PK 结算自动忽略；将替换双方并清除建筑与拉扯。'
+                : '将替换双方配置，清除建筑和拉扯。'}
+          </p>
           <button type="button" data-testid="mix-steady-cancel" onClick={closeAndRestore}>取消</button>
           <button
             type="button"
@@ -478,7 +497,7 @@ export function MixedSteadyLoadModal({
             disabled={confirmDisabled}
             onClick={handleConfirm}
           >
-            {mode === 'single-b' ? '填入 B 方并计算' : '载入并计算'}
+            {mode === 'single-b' ? '填入 B 方并计算' : '替换双方并计算'}
           </button>
         </div>
       </div>

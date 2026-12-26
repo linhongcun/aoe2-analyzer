@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import type { ArmySupplyRow, ArmySupplySettings, projectArmySupply } from '../../domain/armySupply';
 import type { ProductionContext, ProductionLine } from '../../domain/production';
-import { UnitIcon } from '../../shared/ui/art';
+import { BuildingThumb, UnitIcon } from '../../shared/ui/art';
+import { EntityOptionPicker, type EntityOptionItem } from '../../shared/ui/EntityOptionPicker';
 import { PairHintLine } from '../../shared/ui/PairTrainingHint';
 import { SUPPLY_COUNT_INPUT_LIMIT } from './armySupplyCodec';
 import { formatProductionNumber as num, ProductionLineMetrics } from './ProductionResources';
@@ -89,13 +90,33 @@ export function SupplyRow({ context, row, index, update, onCommitCount, line }: 
         确认该具体形态可训练
       </label>
       <div className="production-row-controls ds-grid-2">
-        <label>
-          专用生产建筑
-          <select aria-label={label + ' 专用生产建筑'} aria-describedby={issue ? id + '-issue' : undefined} disabled={!buildings.length} value={availableBuilding ? setup.building : ''} onChange={(e) => update({ building: Number(e.target.value) })}>
-            <option value="">请选择建筑</option>
-            {buildings.map((building) => <option key={building} value={building}>{context.core.buildingById[building]?.zh}</option>)}
-          </select>
-        </label>
+        <div className="production-field">
+          <label htmlFor={`army-supply-building-${index}`}>专用生产建筑</label>
+          <EntityOptionPicker
+            id={`army-supply-building-${index}`}
+            label={`${label} 专用生产建筑`}
+            dialogTitle="选择专用生产建筑"
+            searchable={false}
+            popoverPreset="site"
+            value={availableBuilding ? String(setup.building) : ''}
+            disabled={!buildings.length}
+            describedBy={issue ? id + '-issue' : undefined}
+            placeholder={!buildings.length ? '暂无可用建筑' : '请选择建筑'}
+            placeholderIcon="castle"
+            emptyOptionsText="暂无可用建筑"
+            options={buildings.map<EntityOptionItem>((building) => {
+              const b = context.core.buildingById[building];
+              return {
+                value: String(building),
+                label: b?.zh ?? `建筑 ${building}`,
+                icon: <BuildingThumb pic={b?.pic} />,
+                dataAttrs: { 'data-building': String(building) },
+              };
+            })}
+            clearAction={availableBuilding ? { label: '清除选择', onClear: () => update({ building: 0 }) } : undefined}
+            onChange={(val) => update({ building: Number(val) })}
+          />
+        </div>
         <label>
           建筑座数
           <input

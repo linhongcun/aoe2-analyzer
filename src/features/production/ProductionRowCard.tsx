@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
+import { BuildingThumb } from '../../shared/ui/art';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { EntityOptionPicker, EntityReadonlyField, type EntityOptionItem } from '../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { ToolFooter } from '../../shared/ui/ToolShell';
@@ -207,21 +209,46 @@ export function ProductionRowCard({
       </div>
       <div className="production-field production-row-building-field" onFocusCapture={() => onControlFocus(index, 'building')}>
         <label htmlFor={`production-building-${index}`}>专用生产建筑</label>
-        <select
-          id={`production-building-${index}`}
-          aria-label={`需求 ${index + 1} 建筑`}
-          aria-invalid={buildingInvalid || undefined}
-          aria-describedby={buildingInvalid ? `production-building-error-${index}` : undefined}
-          value={row.building}
-          onChange={(event) => onBuildingChange(index, Number(event.target.value))}
-        >
-          {buildingInvalid && <option value={row.building}>当前不可用：{ctx.core.buildingById[row.building]?.zh ?? row.building}</option>}
-          {buildings.map((id) => (
-            <option key={id} value={id}>
-              {ctx.core.buildingById[id]?.zh}
-            </option>
-          ))}
-        </select>
+        {!buildingInvalid && buildings.length === 1 ? (
+          <EntityReadonlyField
+            id={`production-building-${index}`}
+            label={`需求 ${index + 1} 建筑`}
+            valueText={ctx.core.buildingById[buildings[0]!]?.zh ?? `建筑 ${buildings[0]}`}
+            icon={<BuildingThumb pic={ctx.core.buildingById[buildings[0]!]?.pic} />}
+          />
+        ) : (
+          <EntityOptionPicker
+            id={`production-building-${index}`}
+            label={`需求 ${index + 1} 建筑`}
+            dialogTitle="选择生产建筑"
+            searchable={false}
+            popoverPreset="site"
+            value={String(row.building)}
+            options={buildings.map<EntityOptionItem>((bid) => {
+              const b = ctx.core.buildingById[bid];
+              return {
+                value: String(bid),
+                label: b?.zh ?? `建筑 ${bid}`,
+                icon: <BuildingThumb pic={b?.pic} />,
+                dataAttrs: { 'data-building': String(bid) },
+              };
+            })}
+            invalid={buildingInvalid}
+            describedBy={buildingInvalid ? `production-building-error-${index}` : undefined}
+            fallback={
+              buildingInvalid
+                ? {
+                    label: ctx.core.buildingById[row.building]?.zh ?? `建筑 ${row.building}`,
+                    icon: <BuildingThumb pic={ctx.core.buildingById[row.building]?.pic} invalid />,
+                    badges: [{ text: '当前不可用', tone: 'bad' }],
+                    statusText: '当前不可用',
+                    invalid: true,
+                  }
+                : undefined
+            }
+            onChange={(val) => onBuildingChange(index, Number(val))}
+          />
+        )}
         {buildingHint && !buildingInvalid && <p className="production-row-hint">{buildingHint}</p>}
         {buildingInvalid && <FieldError id={`production-building-error-${index}`}>生产建筑在当前单位、文明、时代和科技方案下不可用，请重新选择。</FieldError>}
       </div>

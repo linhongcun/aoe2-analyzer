@@ -19,8 +19,10 @@ import {
 } from '../../domain/construction';
 import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
+import { BuildingThumb } from '../../shared/ui/art';
 import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { EntityOptionPicker, type EntityOptionItem } from '../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { NumberStepper } from '../../shared/ui/NumberStepper';
 import { focusCalculatorControl, hashShareUrl, makeFieldHint, useMediaQuery } from '../../shared/ui/ToolShell';
@@ -121,6 +123,37 @@ function ConstructionBody({
   const available = constructionTechs(ctx, config);
   const buildings = constructionBuildings(ctx, config);
   const currentBuilding = ctx.core.buildingById[config.buildingId];
+  const buildingOutOfScope = Boolean(currentBuilding && !buildings.some((b) => b.id === currentBuilding.id));
+  const buildingOptions = useMemo<EntityOptionItem[]>(() => {
+    const list: EntityOptionItem[] = [];
+    if (buildingOutOfScope && currentBuilding) {
+      list.push({
+        value: String(currentBuilding.id),
+        label: currentBuilding.zh,
+        en: currentBuilding.en,
+        py: currentBuilding.py,
+        pyi: currentBuilding.pyi,
+        disabled: true,
+        disabledNote: '当前不可用',
+        badges: [{ text: '当前不可用', tone: 'muted' }],
+        icon: <BuildingThumb pic={currentBuilding.pic} dimmed />,
+        dataAttrs: { 'data-building': String(currentBuilding.id) },
+      });
+    }
+    for (const b of buildings) {
+      list.push({
+        value: String(b.id),
+        label: b.zh,
+        en: b.en,
+        py: b.py,
+        pyi: b.pyi,
+        ...(b.id === 199 ? { badges: [{ text: '非村民施工', tone: 'warn' as const }] } : {}),
+        icon: <BuildingThumb pic={b.pic} />,
+        dataAttrs: { 'data-building': String(b.id) },
+      });
+    }
+    return list;
+  }, [buildingOutOfScope, buildings, currentBuilding]);
   const validBuilders = parseBuilderCount(config.builders);
 
   const shapeChain = constructionShapeUnlockChain(ctx, config.buildingId);
@@ -259,29 +292,35 @@ function ConstructionBody({
                     onChange={(v) => changeScope(config.civ, Number(v))}
                   />
                 </div>
-                <label className="construction-wide">
-                  建筑
-                  <select
+                <div className="construction-field construction-wide">
+                  <label htmlFor="construction-building">建筑</label>
+                  <EntityOptionPicker
                     id="construction-building"
-                    aria-label="施工建筑"
-                    value={config.buildingId}
+                    label="施工建筑"
+                    dialogTitle="选择施工建筑"
+                    searchable
+                    searchPlaceholder="搜索建筑、英文或拼音"
+                    searchAriaLabel="搜索建筑"
+                    emptySearchText="没有匹配的建筑"
+                    emptyOptionsText="当前没有可选建筑"
+                    popoverPreset="building"
+                    value={String(config.buildingId)}
+                    options={buildingOptions}
                     disabled={locked || buildings.length === 0}
-                    onChange={(e) => update({ ...config, buildingId: Number(e.target.value) })}
-                  >
-                    {currentBuilding && !buildings.some((b) => b.id === currentBuilding.id) && (
-                      <option key={currentBuilding.id} value={String(currentBuilding.id)} disabled>
-                        {currentBuilding.zh}（当前不可用）
-                      </option>
-                    )}
-                    {buildings.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.zh}
-                        {b.id === 199 ? '（非村民施工）' : ''}
-                      </option>
-                    ))}
-                  </select>
+                    fallback={
+                      buildingOutOfScope && currentBuilding
+                        ? {
+                            label: currentBuilding.zh,
+                            icon: <BuildingThumb pic={currentBuilding.pic} dimmed />,
+                            badges: [{ text: '当前不可用', tone: 'muted' }],
+                            statusText: '当前不可用',
+                          }
+                        : undefined
+                    }
+                    onChange={(v) => update({ ...config, buildingId: Number(v) })}
+                  />
                   {buildings.length === 0 && <span className="con-field-note">当前没有可选建筑，请改选文明或时代。</span>}
-                </label>
+                </div>
               </div>
               <label className="construction-check con-tc-check ds-row ds-touch-y">
                 <input
