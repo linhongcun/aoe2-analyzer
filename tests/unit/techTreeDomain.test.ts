@@ -197,10 +197,11 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
     expect(endWin.prevBuffer).not.toBeNull();
   });
 
-  it('enforces initial narrow/wide budgets, monotonic growth, jump target cap and reset across sample civs', () => {
-    for (const civEn of ['Franks', 'Ethiopians', 'Khitans', 'Aztecs']) {
-      const { L, map } = cellCountsOf(civEn);
-      for (const clientWidth of [326, 356]) {
+  it('enforces initial narrow/wide budgets across all 56 civs, monotonic growth, jump target cap and reset', () => {
+    for (const c of civs) {
+      const { L, map } = cellCountsOf(c.en);
+      for (const clientWidth of [292, 314]) {
+        const win = computeVisibleWindow(L.buildings, 0, clientWidth);
         const sel = selectActivatedCols({
           buildings: L.buildings,
           cellCountByBid: map,
@@ -210,22 +211,26 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
           mode: 'initial',
           direction: 1,
         });
-        expect(sel.primary).toEqual([12]);
+        expect(sel.primary).toEqual([win.visible[0]]);
+        for (const bid of win.visible) expect(sel.allSelected).toContain(bid);
         const totalImgs = AGE_ICON_COUNT + sel.allSelected.reduce((sum, bid) => sum + colImageCost(bid, map), 0);
-        expect(totalImgs).toBeLessThanOrEqual(INITIAL_BUDGET_NARROW);
+        expect(totalImgs, `${c.en} clientWidth=${clientWidth}`).toBeLessThanOrEqual(INITIAL_BUDGET_NARROW);
+        expect(totalImgs).toBeLessThanOrEqual(42);
       }
 
+      const wideWin = computeVisibleWindow(L.buildings, 0, 1108);
       const wideSel = selectActivatedCols({
         buildings: L.buildings,
         cellCountByBid: map,
         scrollLeft: 0,
-        clientWidth: 1120,
+        clientWidth: 1108,
         alreadyActive: createEmptyActivatedBids(),
         mode: 'initial',
         direction: 1,
       });
+      for (const bid of wideWin.visible) expect(wideSel.allSelected).toContain(bid);
       const wideTotal = AGE_ICON_COUNT + wideSel.allSelected.reduce((sum, bid) => sum + colImageCost(bid, map), 0);
-      expect(wideTotal).toBeLessThanOrEqual(INITIAL_BUDGET_WIDE);
+      expect(wideTotal, `${c.en} clientWidth=1108`).toBeLessThanOrEqual(INITIAL_BUDGET_WIDE);
     }
 
     const { L, map } = cellCountsOf('Franks');
@@ -266,6 +271,18 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
     const afterJump = mergeActivatedBids(active, jumpSel.allSelected);
     expect(afterJump.size).toBeGreaterThan(active.size);
     for (const bid of active) expect(afterJump.has(bid)).toBe(true);
+
+    // 跳回已全部就绪的兵营窗口时，不额外预取屏外缓冲（0 新增）。
+    const returnSel = selectActivatedCols({
+      buildings: L.buildings,
+      cellCountByBid: map,
+      scrollLeft: 0,
+      clientWidth: 314,
+      alreadyActive: afterJump,
+      mode: 'jump',
+      primaryBid: 12,
+    });
+    expect(returnSel.allSelected.filter((bid) => !afterJump.has(bid))).toEqual([]);
     expect(createEmptyActivatedBids().size).toBe(0);
   });
 

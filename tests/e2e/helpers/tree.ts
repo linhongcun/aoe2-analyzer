@@ -271,9 +271,80 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
     await pickTreeCiv(page, 'touch', 'civ-tt-civ', 'Ethiopians');
     await expect(page.locator('#techtree[data-tree-civ="Ethiopians"]')).toBeVisible();
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(250);
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150)))));
     expect(await page.locator('.civ-techtree .tscroll').evaluate((el) => el.scrollLeft)).toBe(0);
     expect(imgUrls.slice(beforeSwitch).filter(isTreeImg).length).toBeLessThanOrEqual(42);
+    await ctx.close();
+  }
+
+  // P1 回归：契丹、阿兹特克（390/1280）与 390 宽 Mapuche 等待初次 ResizeObserver 后仍守预算（含从市场切主文明）
+  for (const spec of [
+    { civ: 'Khitans', width: 390, height: 844, touch: true, maxTree: 42, maxAll: 48 },
+    { civ: 'Aztecs', width: 390, height: 844, touch: true, maxTree: 42, maxAll: 48 },
+    { civ: 'Mapuche', width: 390, height: 844, touch: true, maxTree: 42, maxAll: 48 },
+    { civ: 'Khitans', width: 1280, height: 900, touch: false, maxTree: 85, maxAll: 92 },
+    { civ: 'Aztecs', width: 1280, height: 900, touch: false, maxTree: 85, maxAll: 92 },
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: spec.width, height: spec.height }, hasTouch: spec.touch, isMobile: spec.touch });
+    const page = await ctx.newPage();
+    const imgUrls: string[] = [];
+    page.on('request', (req) => {
+      if (req.resourceType() === 'image') imgUrls.push(req.url());
+    });
+    await page.goto(`/#/civ/${spec.civ}#techtree`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150)))));
+    const treeCount = await page.locator('.civ-tt-frame img[src]').count();
+    expect(treeCount, `${spec.civ} ${spec.width} cold tree`).toBeLessThanOrEqual(spec.maxTree);
+    expect(new Set(imgUrls).size, `${spec.civ} ${spec.width} cold total`).toBeLessThanOrEqual(spec.maxAll);
+    await ctx.close();
+  }
+
+  // 从法兰克市场切至契丹/阿兹特克（等待初次 ResizeObserver 后核预算与归零）
+  for (const [targetCiv, width, maxTree, maxAll] of [['Khitans', 1280, 85, 92], ['Aztecs', 1280, 85, 92], ['Mapuche', 390, 42, 48]] as const) {
+    const touch = width < 720;
+    const ctx = await browser.newContext({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch, isMobile: touch });
+    const page = await ctx.newPage();
+    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await activate(page.locator('.tjump-btn'), touch ? 'touch' : 'mouse');
+    await activate(page.locator('.tjump-list [role="option"][data-bid="84"]'), touch ? 'touch' : 'mouse');
+    await page.waitForTimeout(400);
+    await page.waitForLoadState('networkidle');
+    await activate(page.locator('#civ-tt-civ'), touch ? 'touch' : 'mouse');
+    await expect(page.locator('.cp-panel')).toBeVisible({ timeout: 10_000 });
+    const switchImgs: string[] = [];
+    page.on('request', (req) => {
+      if (req.resourceType() === 'image') switchImgs.push(req.url());
+    });
+    await activate(page.locator(`.cp-panel .cp-opt[data-civ="${targetCiv}"]`), touch ? 'touch' : 'mouse');
+    await expect(page.locator('.cp-panel')).toHaveCount(0);
+    await expect(page.locator(`#techtree[data-tree-civ="${targetCiv}"]`)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150)))));
+    expect(await page.locator('.civ-techtree .tscroll').evaluate((el) => el.scrollLeft)).toBe(0);
+    expect(await page.locator('.civ-tt-frame img[src]').count(), `switch Franks->${targetCiv} ${width} tree`).toBeLessThanOrEqual(maxTree);
+    expect(new Set(switchImgs.filter((u) => !/\/img\/civs\//.test(u))).size, `switch Franks->${targetCiv} ${width} non-picker imgs`).toBeLessThanOrEqual(maxAll);
+    await ctx.close();
+  }
+
+  // P2-1 回归：模拟 img.decode() 拒绝（即使 naturalWidth > 0）时保持短名兜底，不误标 ready
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      const orig = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function decodeGuard() {
+        if ((this.getAttribute('src') || '').includes('/img/units/8.webp')) {
+          return Promise.reject(new DOMException('simulated decode failure', 'EncodingError'));
+        }
+        return orig.call(this);
+      };
+    });
+    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    const militia = page.locator('.civ-techtree a.tcell[aria-label^="民兵"]');
+    expect(await militia.locator('img').evaluate((im: HTMLImageElement) => im.naturalWidth)).toBeGreaterThan(0);
+    await expect(militia).toHaveClass(/is-media-error/);
+    await expect(militia.locator('.tcell-fallback')).toBeVisible();
     await ctx.close();
   }
 }
@@ -284,8 +355,9 @@ export async function runCivChaptersAndPatchesLazyAudit(browser: Browser): Promi
     for (const theme of ['light', 'dark'] as const) {
       const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
       const page = await ctx.newPage();
-      await page.addInitScript((t) => localStorage.setItem('aoe2.theme', t), theme);
+      await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
       await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const nav = page.locator('nav.detail-chapters.civ-chapters');
       await expect(nav).toBeVisible();
       const metrics = await nav.evaluate((el) => {

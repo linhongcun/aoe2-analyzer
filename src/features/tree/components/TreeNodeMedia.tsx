@@ -49,11 +49,7 @@ function useDecodedImage(src: string | null, priority: MediaPriority): {
       if (typeof el.decode === 'function') {
         el.decode().then(
           () => mark('ready'),
-          () => {
-            // 部分浏览器在极快切换/后台标签时 decode() 可能拒绝，仅当仍无有效像素时判失败。
-            if (el.complete && el.naturalWidth > 0) mark('ready');
-            else mark('error');
-          },
+          () => mark('error'),
         );
       } else {
         mark('ready');
@@ -186,6 +182,7 @@ export function useTreeMedia({
   const activatedRef = useRef(activated);
   const activeBidsRef = useRef(activeBids);
   const lastScrollLeftRef = useRef(0);
+  const lastObservedWidthRef = useRef<number | null>(null);
   const jumpRef = useRef<JumpTargetState | null>(null);
   const jumpGenRef = useRef(0);
   const tierRafRef = useRef<number | null>(null);
@@ -393,7 +390,14 @@ export function useTreeMedia({
     scroller.addEventListener('keydown', onKeyDown);
 
     const observer = new ResizeObserver(() => {
+      const width = scroller.clientWidth;
+      const left = scroller.scrollLeft;
+      const prevWidth = lastObservedWidthRef.current;
+      lastObservedWidthRef.current = width;
       syncViewBounds();
+      // 首次尺寸通知或同宽同位移通知沿用首开预算，仅在真实滚动或宽度变化时补窗。
+      if (prevWidth === null) return;
+      if (Math.abs(width - prevWidth) < 1 && Math.abs(left - lastScrollLeftRef.current) < 1) return;
       if (activatedRef.current && !jumpRef.current) activateForScroll();
     });
     observer.observe(scroller);

@@ -12,8 +12,8 @@ export const STICKY_AGE_BAND_PX = 50;
 export const NARROW_CLIENT_MAX_PX = 720;
 /** 时代图标数量（黑暗/封建/城堡/帝王）。 */
 export const AGE_ICON_COUNT = 4;
-/** 窄屏冷开树图预算（含 4 张时代图 + 建筑头 + 格图）。 */
-export const INITIAL_BUDGET_NARROW = 42;
+/** 窄屏冷开树图预算（含 4 张时代图 + 建筑头 + 格图）；为最多 14 张非树图预留余量以保证全 56 国整页 <=48 且树图 <=42。 */
+export const INITIAL_BUDGET_NARROW = 34;
 /** 桌面冷开树图预算（含 4 张时代图 + 建筑头 + 格图）。 */
 export const INITIAL_BUDGET_WIDE = 85;
 /** 跳列动作单次新增树图预算（含目标列建筑头 + 格图）。 */
@@ -155,18 +155,21 @@ export function selectActivatedCols(input: SelectActivatedColsInput): SelectActi
       pushUnique(secondary, bid);
       added += cost;
     }
-    const bufferCandidates = [win.prevBuffer, win.nextBuffer]
-      .filter((bid): bid is number => bid != null && !picked.has(bid))
-      .sort((a, b) => Math.abs((indexByBid.get(a) ?? 0) - targetIdx) - Math.abs((indexByBid.get(b) ?? 0) - targetIdx));
-    for (const bid of bufferCandidates) {
-      if (alreadyActive.has(bid)) {
+    // 跳回已全部就绪的窗口时（如市场→兵营），不额外预取屏外缓冲以保持零新增请求。
+    if (added > 0 || !win.visible.every((bid) => alreadyActive.has(bid))) {
+      const bufferCandidates = [win.prevBuffer, win.nextBuffer]
+        .filter((bid): bid is number => bid != null && !picked.has(bid))
+        .sort((a, b) => Math.abs((indexByBid.get(a) ?? 0) - targetIdx) - Math.abs((indexByBid.get(b) ?? 0) - targetIdx));
+      for (const bid of bufferCandidates) {
+        if (alreadyActive.has(bid)) {
+          pushUnique(buffer, bid);
+          continue;
+        }
+        const cost = colImageCost(bid, cellCountByBid);
+        if (added + cost > budget) continue;
         pushUnique(buffer, bid);
-        continue;
+        added += cost;
       }
-      const cost = colImageCost(bid, cellCountByBid);
-      if (added + cost > budget) continue;
-      pushUnique(buffer, bid);
-      added += cost;
     }
     return { primary, secondary, buffer, allSelected: [...primary, ...secondary, ...buffer] };
   }
