@@ -201,7 +201,7 @@ test('bonus detail simplified hero covers four examples across widths and themes
   test.setTimeout(90_000);
   const cases = [
     { p: '/civ/Franks/bonus/1', w: 390, t: 'light', c: '法兰克 · 文明加成 2', zh: '磨坊科技免费', en: 'Mill technologies free', meta: ['经济 · 科技 · 费用'], s: '已计入' },
-    { p: '/civ/Franks/bonus/0', w: 390, t: 'dark', c: '法兰克 · 文明加成 1', zh: '采果工的工作速度 +15%', en: 'Foragers work +15% faster', meta: ['经济'], s: '仅文本' },
+    { p: '/civ/Lithuanians/bonus/0', w: 390, t: 'dark', c: '立陶宛 · 文明加成 1', zh: '每座城镇中心提供的食物 +100', en: 'Each Town Center provides +100 food', meta: ['经济 · 建筑'], s: '仅文本' },
     { p: '/civ/Persians/bonus/1', w: 1280, t: 'light', c: '波斯 · 文明加成 2', zh: '城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%', en: 'Town Centers and Docks +100% HP and work +5/10/15/20% faster in Dark/Feudal/Castle/Imperial Age', meta: ['经济 · 军事 · 建筑 · 海军', '黑暗/封建/城堡/帝王时代', '数值来自游戏数据'], s: '已计入' },
     { p: '/civ/Persians/bonus/1', w: 360, t: 'dark', c: '波斯 · 文明加成 2', zh: '城镇中心和码头的生命值 +100%，在黑暗/封建/城堡/帝王时代的工作速度 +5/10/15/20%', en: 'Town Centers and Docks +100% HP and work +5/10/15/20% faster in Dark/Feudal/Castle/Imperial Age', meta: ['经济 · 军事 · 建筑 · 海军', '黑暗/封建/城堡/帝王时代', '数值来自游戏数据'], s: '已计入' },
     { p: '/civ/Aztecs/bonus/team', w: 390, t: 'light', c: '阿兹特克 · 团队加成', zh: '圣物产生的黄金 +33%', en: 'Relics generate +33% gold', meta: ['经济 · 僧侣', '1v1 本方常驻'], s: '部分计入' },
@@ -250,12 +250,12 @@ test('bonus detail copy grant, denial fallback, keyboard focus, quick switching 
 test('bonus detail evidence failure retry restores only the current item', async ({ browser }) => {
   await withIsolatedPage(browser, async (page) => {
     let unblock!: () => void; const gate = new Promise<void>((resolve) => { unblock = resolve; });
-    await page.route(/\/assets\/BonusBody-[^/]+\.js/, (route) => void gate.then(() => route.abort())); await openRoute(page, '/civ/Franks/bonus/1', '#bonus h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
+    await page.route(/\/assets\/BonusBody-[^/]+\.js/, (route) => void gate.then(() => route.abort())); await openRoute(page, '/civ/Lithuanians/bonus/1', '#bonus h1', { viewport: { width: 390, height: 844 }, theme: 'light' });
     await expect(page.locator('.bon-status')).toHaveText('本站工具 · 读取中…'); unblock(); await expect(page.locator('.bon-status')).toHaveText('本站工具 · 计入状态暂不可用'); await expect(page.locator('.dmain')).toContainText('这条加成的明细读取失败。'); await expect(page.locator('.dmain')).toContainText('上方中英文原文仍可阅读，也可以重试加载作用对象、数值示例与逐工具计入情况。');
-    await page.locator('.bon-aside .bside li a').nth(0).click(); await expect(page).toHaveURL(/#\/civ\/Franks\/bonus\/0$/); await expect(page.locator('#bonus h1')).toHaveText('采果工的工作速度 +15%');
+    await page.locator('.bon-aside .bside li a').nth(0).click(); await expect(page).toHaveURL(/#\/civ\/Lithuanians\/bonus\/0$/); await expect(page.locator('#bonus h1')).toHaveText('每座城镇中心提供的食物 +100');
     await expect(page.locator('.bon-status')).toHaveText('本站工具 · 计入状态暂不可用');
     await page.unroute(/\/assets\/BonusBody-[^/]+\.js/); await page.getByRole('button', { name: '重试读取明细' }).click();
-    await expect(page.locator('.bon-status')).toHaveText('本站工具 · 仅文本'); await expect(page.locator('.dmain')).toContainText('这条加成在游戏内生效，本站计算工具目前未计入。'); await expect(page.locator('.dmain')).not.toContainText('开局方案已包含这项加成');
+    await expect(page.locator('.bon-status')).toHaveText('本站工具 · 仅文本'); await expect(page.locator('.dmain')).toContainText('这条加成在游戏内生效，本站计算工具目前未计入。'); await expect(page.locator('.dmain')).not.toContainText('开局方案已包含这项加成'); await expect(page.locator('.dmain [data-usage="simulator"]')).toHaveCount(0);
   }, { width: 390, height: 844 }, { ignoreConsole: /dynamically imported module|Failed to fetch|Failed to load resource|ChunkLoadError|preload/i });
 });
 
