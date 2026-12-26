@@ -119,6 +119,8 @@ const CIV_PICKER_FILES = new Set([
   'src/shared/ui/CivPicker.tsx',
   'src/shared/ui/CivFilter.tsx',
   'src/shared/ui/AgePicker.tsx',
+  'src/shared/ui/PickerShell.tsx',
+  'src/shared/ui/useFixedPopover.ts',
 ]);
 
 const UNIT_PICKER_FILES = new Set([
@@ -320,6 +322,7 @@ function manualChunks(id: string): string | undefined {
   if (rel.startsWith('src/features/duel/logic/') && !rel.includes('mixed')) return 'duel-helpers';
   if (rel.startsWith('src/shared/ui/sim/') || rel === 'src/shared/hooks/useSimState.ts' || rel === 'src/domain/upgradeComparison.ts' || rel === 'src/shared/utils/productionTransferState.ts' || rel === 'src/shared/ui/RealCost.tsx' || rel === 'src/shared/ui/RangeB.tsx' || rel === 'src/shared/ui/ProductionTransferBanner.tsx') return 'sim-ui-kit';
   if (CIV_PICKER_FILES.has(rel)) return 'civ-picker';
+  if (rel === 'src/shared/ui/EntityOptionPicker.tsx' || rel === 'src/shared/ui/entityOptionPickerModel.ts') return 'entity-option-picker';
   if (UNIT_PICKER_FILES.has(rel)) return 'unit-picker';
   if (ENTITY_DETAIL_KIT_FILES.has(rel)) return 'entity-detail-kit';
   if (CATALOG_UI_KIT_FILES.has(rel)) return 'catalog-ui-kit';

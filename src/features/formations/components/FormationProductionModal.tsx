@@ -3,7 +3,8 @@ import type { BatchProductionAction, FormationBatchEvaluation, FormationCatalog 
 import { FORMATION_PRODUCTION_BUILDING_MAX } from '../../../domain/formationBatchAlloc';
 import { validateProductionQueueDraft, type ProductionQueueDraftRow } from '../../../domain/formationProductionQueue';
 import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
-import { UnitIcon } from '../../../shared/ui/art';
+import { BuildingThumb, UnitIcon } from '../../../shared/ui/art';
+import { EntityOptionPicker, EntityReadonlyField, type EntityOptionItem } from '../../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { FormationModalFrame } from './FormationModalFrame';
 
@@ -18,6 +19,7 @@ interface FormationProductionModalProps {
 
 function ProductionModalInner({ evaluation, production, catalog, onClose, onConfirm }: Omit<FormationProductionModalProps, 'open'>) {
   const firstInputRef = useRef<HTMLInputElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
   const [drafts, setDrafts] = useState<ProductionQueueDraftRow[]>(() =>
     production.rowSites.map((site) => {
       const matched = production.activeQueue.find((r) => r.unit === site.unitId);
@@ -57,7 +59,7 @@ function ProductionModalInner({ evaluation, production, catalog, onClose, onConf
       onClose={onClose}
       onMountFocus={focusFirst}
       footer={
-        <div className="fm-modal-actions">
+        <div ref={footerRef} className="fm-modal-actions">
           <button type="button" className="fm-btn" data-testid="fm-prod-modal-cancel" onClick={onClose}>取消</button>
           <button
             type="button"
@@ -92,17 +94,31 @@ function ProductionModalInner({ evaluation, production, catalog, onClose, onConf
                 <div className="fm-prod-row-controls ds-row-wrap-between">
                   <div className="fm-prod-site-field">
                     {site.allowedSites.length > 1 ? (
-                      <select
-                        className="fm-prod-select"
-                        aria-label={`${site.unitZh}训练建筑`}
-                        data-testid={`fm-prod-site-${row.unit}`}
-                        value={row.building}
-                        onChange={(e) => updateRow(idx, { building: Number(e.target.value) })}
-                      >
-                        {site.allowedSites.map((bid) => <option key={bid} value={bid}>{production.buildingZhById[bid] ?? `建筑 ${bid}`}</option>)}
-                      </select>
+                      <EntityOptionPicker
+                        testId={`fm-prod-site-${row.unit}`}
+                        label={`${site.unitZh}训练建筑`}
+                        dialogTitle="选择训练建筑"
+                        searchable={false}
+                        popoverPreset="site"
+                        preferSideDesktop
+                        inModal
+                        modalFooterRef={footerRef}
+                        value={String(row.building)}
+                        options={site.allowedSites.map<EntityOptionItem>((bid) => ({
+                          value: String(bid),
+                          label: production.buildingZhById[bid] ?? catalog.core.buildingById[bid]?.zh ?? `建筑 ${bid}`,
+                          icon: <BuildingThumb pic={catalog.core.buildingById[bid]?.pic} />,
+                          dataAttrs: { 'data-building': String(bid) },
+                        }))}
+                        onChange={(val) => updateRow(idx, { building: Number(val) })}
+                      />
                     ) : (
-                      <span className="fm-prod-site-readonly">{production.buildingZhById[row.building] ?? `建筑 ${row.building}`}</span>
+                      <EntityReadonlyField
+                        className="fm-prod-site-readonly"
+                        label={`${site.unitZh}训练建筑`}
+                        valueText={production.buildingZhById[row.building] ?? `建筑 ${row.building}`}
+                        icon={<BuildingThumb pic={catalog.core.buildingById[row.building]?.pic} />}
+                      />
                     )}
                   </div>
                   <div className="fm-stepper-control ds-surface">

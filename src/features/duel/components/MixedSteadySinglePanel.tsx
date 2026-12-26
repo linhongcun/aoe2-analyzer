@@ -1,9 +1,12 @@
 /** 混编「只配 B 方对手（保留当前 A 方）」面板（issue 2615）。 */
+import { useMemo, type RefObject } from 'react';
 import { AGE_ZH } from '../../../domain/ratings';
+import type { Core } from '../../../data/core';
 import type { FormationSteadyPace } from '../../../domain/formationSteadyRoute';
 import { fmtTrim } from '../../../domain/shared/formatNumbers';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
+import { EntityOptionPicker } from '../../../shared/ui/EntityOptionPicker';
 import type {
   MixedSingleBASnapshot,
   MixedSingleBPreviewResult,
@@ -11,6 +14,7 @@ import type {
   MixedSteadyAge,
   MixedSteadyRouteOption,
 } from '../logic/mixedSteadyLoad';
+import { buildMixedSteadyRouteOptions } from './mixedSteadyRouteOptions';
 
 const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonly label: string }> = [
   { value: 4.5, label: '稳健 4.5 分' },
@@ -20,6 +24,8 @@ const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonl
 
 export interface MixedSteadySinglePanelProps {
   readonly loadStatus: 'loading' | 'ready' | 'error';
+  readonly unitById: Core['unitById'];
+  readonly modalFooterRef?: RefObject<HTMLElement>;
   readonly aSnapshot: MixedSingleBASnapshot;
   readonly staleRawError: string | null;
   readonly bCiv: string;
@@ -43,6 +49,8 @@ export interface MixedSteadySinglePanelProps {
 
 export function MixedSteadySinglePanel({
   loadStatus,
+  unitById,
+  modalFooterRef,
   aSnapshot,
   staleRawError,
   bCiv,
@@ -67,6 +75,7 @@ export function MixedSteadySinglePanel({
   const aPopText = `${fmtTrim(aSnapshot.fieldPopMilli / 1000, 1)} 人口`;
   const aInvalid = !aSnapshot.valid;
   const controlsDisabled = loadStatus !== 'ready' || aInvalid;
+  const routeItems = useMemo(() => buildMixedSteadyRouteOptions(bOptions, unitById), [bOptions, unitById]);
 
   return (
     <div className="mix-single-panel" data-testid="mix-steady-single-panel">
@@ -143,24 +152,29 @@ export function MixedSteadySinglePanel({
 
         <div className="mix-steady-field">
           <label htmlFor="mix-single-b-route">推荐搭配</label>
-          <select
+          <EntityOptionPicker
             id="mix-single-b-route"
-            data-testid="mix-single-b-route"
+            testId="mix-single-b-route"
+            label="B 方搭配"
+            dialogTitle="选择 B 方搭配"
+            searchable={false}
+            popoverPreset="route"
+            inModal
+            modalFooterRef={modalFooterRef}
+            placeholder={
+              !bCiv
+                ? '请先选择文明'
+                : bOptions.length === 0 && loadStatus === 'ready'
+                  ? '没有可用的正式搭配，请更换文明。'
+                  : '请选择搭配'
+            }
+            placeholderIcon="swords"
+            emptyOptionsText="没有可用的正式搭配，请更换文明。"
             value={bKey}
             disabled={controlsDisabled || !bCiv || bOptions.length === 0}
-            onChange={(e) => onChangeBKey(e.target.value)}
-          >
-            <option value="">
-              {!bCiv
-                ? '请先选择 B 方文明'
-                : bOptions.length === 0 && loadStatus === 'ready'
-                  ? '该时代暂无正式搭配，请切换时代或文明。'
-                  : '请选择推荐搭配'}
-            </option>
-            {bOptions.map((opt) => (
-              <option key={opt.key} value={opt.key}>{opt.label}</option>
-            ))}
-          </select>
+            options={routeItems}
+            onChange={onChangeBKey}
+          />
         </div>
 
         {bCiv && bPopCap > 200 && showSteadyControls && (

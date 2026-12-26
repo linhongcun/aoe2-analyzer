@@ -13,6 +13,7 @@ import {
   test,
   withIsolatedPage,
 } from './helpers/journey';
+import { pickEntityOption } from './helpers/entityPicker';
 import { armyCostHash, pickProdCiv, pickProdUnit, PROD_AXE_TAGS, RELIC_CHUNK_RE } from './helpers/production';
 
 test('core production CRUD, share roundtrip, validation, empty state & bad-link reset', async ({ page, context }) => {
@@ -369,7 +370,7 @@ test('semantic colors: army-supply neutral spend/diff and train-total estimate w
   await page.getByRole('link', { name: '用这些兵种规划持续生产' }).click();
   await expect(page.getByTestId('army-supply-page')).toBeVisible();
   await page.getByRole('checkbox', { name: '第 1 行 确认形态' }).check();
-  await page.getByRole('combobox', { name: '第 1 行 专用生产建筑' }).selectOption({ label: '马厩' });
+  await pickEntityOption(page, '#army-supply-building-0', { label: '马厩' });
   await page.getByRole('radio', { name: '仅按当前已完成研究' }).check();
   const countInput = page.locator('#army-supply-count-0');
   await countInput.fill('1');

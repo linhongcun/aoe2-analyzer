@@ -1,8 +1,11 @@
 /** 攻城拆建筑「2 目标与防御」输入面板（目标建筑、守方文明、目标建筑时代 4 档独占行、守方防御科技与驻军说明）。 */
+import { useMemo } from 'react';
 import { type SiegeDefenderTech, type SiegeTargetAge } from '../../domain/siege';
 import type { Building, Tech } from '../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
+import { BuildingThumb } from '../../shared/ui/art';
 import { CivPicker } from '../../shared/ui/CivPicker';
+import { EntityOptionPicker, type EntityOptionItem } from '../../shared/ui/EntityOptionPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { renderNumText } from '../../shared/ui/ToolShell';
 import { siegeDefenderCivNote, siegeDefenderTechNotes, siegeShowsGarrisonNote } from './siegeDisplay';
@@ -50,6 +53,20 @@ export function SiegeTargetPanel({
   const { hoardingsNote, selectedUniqueNotes } = siegeDefenderTechNotes(armorTechs, selectedArmor);
   const showGarrisonNote = siegeShowsGarrisonNote(selectedBuilding, defenderCiv);
 
+  const buildingOptions = useMemo<EntityOptionItem[]>(
+    () =>
+      buildings.map((b) => ({
+        value: String(b.id),
+        label: b.zh,
+        en: b.en,
+        py: b.py,
+        pyi: b.pyi,
+        icon: <BuildingThumb pic={b.pic} />,
+        dataAttrs: { 'data-building': String(b.id) },
+      })),
+    [buildings],
+  );
+
   const touch = (id: string, fn?: () => void) => {
     onFieldTouch?.(id);
     fn?.();
@@ -64,9 +81,20 @@ export function SiegeTargetPanel({
       <div className="siege-field-grid">
         <div className="siege-field">
           <label htmlFor="siege-building">目标建筑</label>
-          <select id="siege-building" value={selectedBuilding.id} onFocus={() => touch('siege-building')} onChange={(e) => touch('siege-building', () => onBuildingChange(Number(e.target.value)))}>
-            {buildings.map((target) => <option key={target.id} value={target.id}>{target.zh}</option>)}
-          </select>
+          <EntityOptionPicker
+            id="siege-building"
+            label="目标建筑"
+            dialogTitle="选择目标建筑"
+            searchable
+            searchPlaceholder="搜索建筑、英文或拼音"
+            searchAriaLabel="搜索建筑"
+            emptySearchText="没有匹配的建筑"
+            popoverPreset="building"
+            value={String(selectedBuilding.id)}
+            options={buildingOptions}
+            onFocus={() => touch('siege-building')}
+            onChange={(v) => touch('siege-building', () => onBuildingChange(Number(v)))}
+          />
         </div>
         <div className="siege-field">
           <label htmlFor="siege-defender-civ">守方文明</label>
