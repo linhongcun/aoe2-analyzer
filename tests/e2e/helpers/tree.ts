@@ -1,3 +1,4 @@
+import type { Browser } from '@playwright/test';
 import { expect, openRoute, type Locator, type Page } from './journey';
 
 export type TreeInput = 'mouse' | 'touch';
@@ -178,4 +179,165 @@ export async function expectTreeNodeTouchRoundTrip(page: Page, key: string, deta
   await expect(node).toBeFocused({ timeout: 10_000 });
   await settleTreeGeometry(page);
   expectTreeNodeDeviation(await readTreeNodeGeometry(page, key), before, `${label} detail back`);
+}
+
+/** 科技树视口窗图片预算、概览门控、首帧短名、404 兜底、跳市场增量与切文明重置审计（issue 2617）。 */
+export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<void> {
+  const isTreeImg = (url: string) => /\/img\/(?:ages|units|techs|buildings)\//.test(url);
+
+  // 概览顶屏零树图请求（以 .civ-tt-frame 为界，排除工具栏 CivPicker 徽章与 #kit 图标）
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto('/#/civ/Franks', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(300);
+    const treeSrcCount = await page.locator('.civ-tt-frame img[src]').count();
+    expect(treeSrcCount, 'overview techtree img[src]').toBe(0);
+    expect(await page.locator('.civ-techtree .tcell .tcell-fallback').first().innerText()).toBeTruthy();
+    await ctx.close();
+  }
+
+  // 390/360 与 1280/1440 冷开图片硬预算（含页尾 #patches 0 抢发）
+  for (const spec of [
+    { width: 390, height: 844, touch: true, path: '/#/civ/Franks?tab=techtree', maxTree: 42, maxAll: 48 },
+    { width: 360, height: 844, touch: true, path: '/#/civ/Franks#techtree', maxTree: 42, maxAll: 48 },
+    { width: 1280, height: 900, touch: false, path: '/#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
+    { width: 1440, height: 900, touch: false, path: '/#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: spec.width, height: spec.height }, hasTouch: spec.touch, isMobile: spec.touch });
+    const page = await ctx.newPage();
+    const imgUrls: string[] = [];
+    page.on('request', (req) => {
+      if (req.resourceType() === 'image') imgUrls.push(req.url());
+    });
+    await page.goto(spec.path, { waitUntil: 'networkidle' });
+    await expect(page.locator('.civ-techtree .tscroll a.tcell').first()).toBeVisible();
+    await page.waitForTimeout(250);
+    const treeSrcCount = await page.locator('.civ-tt-frame img[src]').count();
+    const patchSrcCount = await page.locator('#patches img[src]').count();
+    expect(treeSrcCount, `${spec.width} ${spec.path} treeImgs`).toBeLessThanOrEqual(spec.maxTree);
+    expect(imgUrls.length, `${spec.width} ${spec.path} totalImgs`).toBeLessThanOrEqual(spec.maxAll);
+    expect(patchSrcCount, `${spec.width} ${spec.path} patchImgs`).toBe(0);
+    await ctx.close();
+  }
+
+  // 404 兜底（民兵 pic=8、步弓手 pic=17、骑射手 pic=19）、不可用区分、跳市场增量与切文明重置
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const imgUrls: string[] = [];
+    await page.route(/\/img\/units\/(?:8|17|19)\.webp$/, (route) => route.fulfill({ status: 404, body: '' }));
+    page.on('request', (req) => {
+      if (req.resourceType() === 'image') imgUrls.push(req.url());
+    });
+    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await expect(page.locator('.civ-techtree .tscroll a.tcell').first()).toBeVisible();
+    await page.waitForTimeout(300);
+
+    const militia = page.locator('.civ-techtree a.tcell[aria-label^="民兵"]');
+    await expect(militia).toHaveClass(/is-media-error/);
+    await expect(militia).not.toHaveClass(/\bna\b/);
+    await expect(militia.locator('.tcell-short')).toContainText('民兵');
+    await militia.tap();
+    await expect(page.getByTestId('tree-node-preview')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const cavArcher = page.locator('.civ-techtree a.tcell[aria-label^="骑射手"]');
+    await expect(cavArcher).toHaveClass(/\bna\b/);
+    await expect(cavArcher.locator('.tcell-na-band')).toHaveText('不可用');
+    expect(await cavArcher.getAttribute('aria-describedby')).toBeTruthy();
+
+    const beforeJump = imgUrls.length;
+    await page.locator('.tjump-btn').tap();
+    await page.locator('.tjump-list [role="option"][data-bid="84"]').tap();
+    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
+    expect(imgUrls.length - beforeJump).toBeLessThanOrEqual(25);
+    const marketImgs = await page.locator('.civ-techtree a.tcell[data-preview-key^="cell:84:"]').evaluateAll((els) =>
+      els.every((el) => {
+        const im = el.querySelector('img');
+        return Boolean(im && im.complete && im.naturalWidth > 0);
+      }),
+    );
+    expect(marketImgs).toBe(true);
+
+    const beforeBack = imgUrls.length;
+    await page.locator('.tjump-btn').tap();
+    await page.locator('.tjump-list [role="option"][data-bid="12"]').tap();
+    await page.waitForTimeout(800);
+    expect(imgUrls.length - beforeBack).toBe(0);
+
+    const beforeSwitch = imgUrls.length;
+    await pickTreeCiv(page, 'touch', 'civ-tt-civ', 'Ethiopians');
+    await expect(page.locator('#techtree[data-tree-civ="Ethiopians"]')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(250);
+    expect(await page.locator('.civ-techtree .tscroll').evaluate((el) => el.scrollLeft)).toBe(0);
+    expect(imgUrls.slice(beforeSwitch).filter(isTreeImg).length).toBeLessThanOrEqual(42);
+    await ctx.close();
+  }
+}
+
+/** 文明详情五章节窄屏全显、零渐隐、481px/其他详情页零回归与页尾图标懒加载审计（issue 2617）。 */
+export async function runCivChaptersAndPatchesLazyAudit(browser: Browser): Promise<void> {
+  for (const width of [360, 390]) {
+    for (const theme of ['light', 'dark'] as const) {
+      const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+      const page = await ctx.newPage();
+      await page.addInitScript((t) => localStorage.setItem('aoe2.theme', t), theme);
+      await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+      const nav = page.locator('nav.detail-chapters.civ-chapters');
+      await expect(nav).toBeVisible();
+      const metrics = await nav.evaluate((el) => {
+        const track = el.querySelector<HTMLElement>('.dc-track')!;
+        const items = [...track.querySelectorAll<HTMLElement>('a, button')].map((item) => {
+          const r = item.getBoundingClientRect();
+          return { text: item.textContent?.trim() ?? '', width: r.width, height: r.height };
+        });
+        return {
+          barHeight: el.getBoundingClientRect().height,
+          scrollWidth: track.scrollWidth,
+          clientWidth: track.clientWidth,
+          hasRightFade: track.classList.contains('has-right-fade'),
+          docOverflow: document.documentElement.scrollWidth > window.innerWidth,
+          items,
+        };
+      });
+      expect(metrics.barHeight, `${width} ${theme} barHeight`).toBe(57);
+      expect(metrics.scrollWidth, `${width} ${theme} scrollWidth`).toBeLessThanOrEqual(metrics.clientWidth);
+      expect(metrics.hasRightFade, `${width} ${theme} rightFade`).toBe(false);
+      expect(metrics.docOverflow, `${width} ${theme} docOverflow`).toBe(false);
+      expect(metrics.items.map((i) => i.text)).toEqual(['概览', '加成', '兵种与科技', '科技树', '更新日志']);
+      for (const item of metrics.items) {
+        expect(item.width).toBeGreaterThanOrEqual(44);
+        expect(item.height).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.locator('#patches img[src]').count(), `${width} ${theme} #patches initial imgs`).toBe(0);
+
+      await nav.locator('a').filter({ hasText: '更新日志' }).tap();
+      await page.waitForTimeout(400);
+      await page.waitForLoadState('networkidle');
+      expect(await page.locator('#patches .et-timeline img').count()).toBeGreaterThan(0);
+      await ctx.close();
+    }
+  }
+
+  const ctx = await browser.newContext({ viewport: { width: 481, height: 844 } });
+  const page = await ctx.newPage();
+  await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+  const style481 = await page.locator('nav.detail-chapters.civ-chapters .dc-track').evaluate((el) => {
+    const a = el.querySelector('a')!;
+    return { gap: getComputedStyle(el).columnGap, padL: getComputedStyle(a).paddingLeft };
+  });
+  expect(style481).toEqual({ gap: '8px', padL: '12px' });
+  await page.goto('/#/unit/74', { waitUntil: 'networkidle' });
+  await expect(page.locator('nav.detail-chapters.civ-chapters')).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.waitForTimeout(100);
+  const unitStyle = await page.locator('nav.detail-chapters .dc-track').evaluate((el) => {
+    const a = el.querySelector('a, button')!;
+    return { gap: getComputedStyle(el).columnGap, padL: getComputedStyle(a).paddingLeft };
+  });
+  expect(unitStyle).toEqual({ gap: '8px', padL: '12px' });
+  await ctx.close();
 }

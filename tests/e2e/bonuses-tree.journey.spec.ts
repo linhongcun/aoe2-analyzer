@@ -8,7 +8,7 @@ import {
   applyTheme, expect, expectAxeClean, expectNoHorizontalOverflow, expectNoWrappedNums, expectResponsiveClean, expectUnobscured44Targets, nextFrames, openRoute, pickCiv, test, withIsolatedPage, type Locator, type Page,
 } from './helpers/journey';
 import { runBonusEffectFirstDensityAudit, runBonusFilterAndReturnAudit } from './helpers/bonusCatalogRows';
-import { expectTreeNodeTouchRoundTrip, openTechTreeScenario, pickTreeCiv, readTreeGeometry, settleTreeGeometry } from './helpers/tree';
+import { expectTreeNodeTouchRoundTrip, openTechTreeScenario, pickTreeCiv, readTreeGeometry, runTechTreeViewportPerfAudit, settleTreeGeometry } from './helpers/tree';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test('tech tree compressed first screen across widths, inputs, themes and entries', async ({ browser }) => {
@@ -597,3 +597,4 @@ test('bonuses exact filter counts, child click zones, Tab/Enter & cross-width re
   test.setTimeout(90_000);
   await runBonusFilterAndReturnAudit(browser);
 });
+test('tech tree viewport image budget, overview gate, zero-blank fallback, 404 resilience & jump cap (issue 2617)', async ({ browser }) => { test.setTimeout(120_000); await runTechTreeViewportPerfAudit(browser); });

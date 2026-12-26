@@ -26,6 +26,39 @@
 .tbld-kind.is-uq, .tother-kind.is-uq { color: var(--color-accent); }
 .tbld-kind.is-rg, .tother-kind.is-rg { color: var(--color-text-2); }
 .tbld.t-jump { overflow: visible; z-index: 4; outline: 2px dashed var(--color-text); outline-offset: 2px; }
+
+/* 节点与建筑头首帧短名、加载与不可用态区分（issue 2617） */
+.tbld-media { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 2px auto; pointer-events: none; }
+.tbld.has-kind .tbld-media { width: 34px; height: 34px; margin: 1px auto 0; }
+.tbld-ph { width: 24px; height: 24px; color: var(--color-muted); }
+.tbld-img { width: 100%; height: 100%; display: block; object-fit: contain; margin: 0; }
+.tbld.has-kind .tbld-img { width: 34px; height: 34px; margin: 0; }
+.tbld.is-media-ready .tbld-ph { display: none; }
+.tbld:not(.is-media-ready) .tbld-img { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+.tcell:not(.na):not(.unit-identity):is(.is-media-pending, .is-media-error) { background: var(--color-route-current); }
+.tcell:not(.na):not(.unit-identity):not(.rg):is(.is-media-pending, .is-media-error) { border-color: var(--color-accent); }
+.tcell.na { border-style: dashed; background: var(--color-control); }
+.tcell.na:not(.unit-identity):not(.uq):not(.rg) { border-color: var(--color-muted); }
+.tcell-img { display: block; width: 100%; height: 100%; border-radius: 4px; pointer-events: none; }
+.tcell:not(.is-media-ready) .tcell-img { opacity: 0; visibility: hidden; }
+.tcell.is-media-ready .tcell-img { opacity: 1; visibility: visible; }
+.tcell.na.is-media-ready .tcell-img { filter: grayscale(1); opacity: 0.28; }
+.tcell-fallback {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; border-radius: calc(var(--radius-md) - 2px); pointer-events: none;
+  color: var(--color-on-route-current); font-size: var(--fs-xs); font-weight: 650; line-height: 14px; text-align: center;
+  opacity: 1; visibility: visible; transition: opacity 150ms ease, visibility 0s linear 0s;
+}
+.tcell.na .tcell-fallback { justify-content: space-between; color: var(--color-text); }
+.tcell-short { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; line-height: 14px; }
+.tcell.na .tcell-short { flex: 0 0 26px; line-height: 13px; }
+.tcell-short > span { display: block; white-space: nowrap; }
+.tcell-na-band {
+  flex: 0 0 14px; display: flex; align-items: center; justify-content: center; width: 100%;
+  background: var(--color-muted); color: var(--color-surface); font-size: var(--fs-xs); font-weight: 600; line-height: 12px; white-space: nowrap;
+}
+.tcell.is-media-ready .tcell-fallback { opacity: 0; visibility: hidden; transition: opacity 150ms ease, visibility 0s linear 150ms; }
+.tcell.is-label-clear:not(.is-media-ready) { z-index: 6; }
 .tree-pane { min-width: 0; }
 .tother {
   margin: 4px 0 8px; padding: 8px 10px; max-width: 52rem;
@@ -178,7 +211,10 @@
 }
 .tsum-unresolved { gap: 4px; padding: 12px 8px; }
 
-@media (prefers-reduced-motion: reduce) { .tbld.t-jump { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .tbld.t-jump { transition: none; }
+  .tcell-fallback, .tcell.is-media-ready .tcell-fallback { transition: none; }
+}
 @media (max-width: 720px) {
   .tjump-field { flex: 1 1 100%; width: 100%; }
   .tjump-btn { width: 100%; }

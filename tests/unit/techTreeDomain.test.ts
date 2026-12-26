@@ -34,6 +34,20 @@ import {
   TREE_PREVIEW_OPEN_DELAY_MS,
   treePreviewVisibleSession,
 } from '../../src/features/tree/logic/previewMachine';
+import { buildTreeCellLabels, COMPACT_TREE_NAMES, wrapTreeShortName } from '../../src/features/tree/logic/shortLabel';
+import {
+  AGE_ICON_COUNT,
+  colImageCost,
+  computeVisibleWindow,
+  createEmptyActivatedBids,
+  hasJumpArrived,
+  INITIAL_BUDGET_NARROW,
+  INITIAL_BUDGET_WIDE,
+  isDirectTechTreeEntry,
+  JUMP_INCREMENT_BUDGET,
+  mergeActivatedBids,
+  selectActivatedCols,
+} from '../../src/features/tree/logic/viewportWindow';
 
 let core: Core;
 let trees: Trees;
@@ -146,5 +160,156 @@ describe('Tech tree unavailable summary & navigation return memory (#1119)', () 
     expect(readTreeSummaryMemory({ treeSummary: mem }, 'Britons')).toEqual(expect.objectContaining({ civ: 'Britons' }));
     expect(treeSummaryReturn(detail, 'Britons', 'u', 569, '/unit/569')).not.toBeNull();
     expect(consumeTreeSummaryHistory({ usr: { treeSummary: mem } }, 'Britons', true)).toEqual({ usr: {} });
+  });
+});
+
+describe('Tech tree viewport window, jump budget & short labels (issue 2617)', () => {
+  const exists = (k: 'u' | 't' | 'b', id: number) =>
+    k === 'u' ? !!core.unitById[id] : k === 't' ? !!core.techById[id] : !!core.buildingById[id];
+  const cellCountsOf = (civEn: string) => {
+    const L = layoutTree(trees, civEn, null, exists);
+    const map = new Map<number, number>();
+    for (const c of L.cells) map.set(c.bid, (map.get(c.bid) ?? 0) + 1);
+    return { L, map };
+  };
+
+  it('detects direct techtree entries and computes uneven-column windows with 50px sticky age band', () => {
+    expect([
+      isDirectTechTreeEntry('?tab=techtree', ''),
+      isDirectTechTreeEntry('', '#techtree'),
+      isDirectTechTreeEntry('?civList=foo&tab=techtree', ''),
+      isDirectTechTreeEntry('', ''),
+      isDirectTechTreeEntry('?tab=ov', '#bonuses'),
+    ]).toEqual([true, true, true, false, false]);
+
+    expect(computeVisibleWindow([], 0, 360)).toEqual({ visible: [], prevBuffer: null, nextBuffer: null });
+
+    const { L } = cellCountsOf('Franks');
+    const startWin = computeVisibleWindow(L.buildings, 0, 356);
+    expect(startWin.visible[0]).toBe(12);
+    expect(startWin.prevBuffer).toBeNull();
+    expect(startWin.nextBuffer).not.toBeNull();
+
+    const maxScroll = L.W - 356;
+    const endWin = computeVisibleWindow(L.buildings, maxScroll, 356);
+    expect(endWin.visible[endWin.visible.length - 1]).toBe(84);
+    expect(endWin.nextBuffer).toBeNull();
+    expect(endWin.prevBuffer).not.toBeNull();
+  });
+
+  it('enforces initial narrow/wide budgets, monotonic growth, jump target cap and reset across sample civs', () => {
+    for (const civEn of ['Franks', 'Ethiopians', 'Khitans', 'Aztecs']) {
+      const { L, map } = cellCountsOf(civEn);
+      for (const clientWidth of [326, 356]) {
+        const sel = selectActivatedCols({
+          buildings: L.buildings,
+          cellCountByBid: map,
+          scrollLeft: 0,
+          clientWidth,
+          alreadyActive: createEmptyActivatedBids(),
+          mode: 'initial',
+          direction: 1,
+        });
+        expect(sel.primary).toEqual([12]);
+        const totalImgs = AGE_ICON_COUNT + sel.allSelected.reduce((sum, bid) => sum + colImageCost(bid, map), 0);
+        expect(totalImgs).toBeLessThanOrEqual(INITIAL_BUDGET_NARROW);
+      }
+
+      const wideSel = selectActivatedCols({
+        buildings: L.buildings,
+        cellCountByBid: map,
+        scrollLeft: 0,
+        clientWidth: 1120,
+        alreadyActive: createEmptyActivatedBids(),
+        mode: 'initial',
+        direction: 1,
+      });
+      const wideTotal = AGE_ICON_COUNT + wideSel.allSelected.reduce((sum, bid) => sum + colImageCost(bid, map), 0);
+      expect(wideTotal).toBeLessThanOrEqual(INITIAL_BUDGET_WIDE);
+    }
+
+    const { L, map } = cellCountsOf('Franks');
+    const initial = selectActivatedCols({
+      buildings: L.buildings,
+      cellCountByBid: map,
+      scrollLeft: 0,
+      clientWidth: 356,
+      alreadyActive: createEmptyActivatedBids(),
+      mode: 'initial',
+    });
+    const active = mergeActivatedBids(createEmptyActivatedBids(), initial.allSelected);
+    expect(mergeActivatedBids(active, initial.primary)).toBe(active);
+
+    const marketCol = L.buildings.find((b) => b.bid === 84)!;
+    const dest = jumpScrollLeft(marketCol.x, L.W - 356, marketCol.w, 356);
+    const jumpSel = selectActivatedCols({
+      buildings: L.buildings,
+      cellCountByBid: map,
+      scrollLeft: dest,
+      clientWidth: 356,
+      alreadyActive: active,
+      mode: 'jump',
+      primaryBid: 84,
+    });
+    expect(jumpSel.primary).toEqual([84]);
+    const added = jumpSel.allSelected
+      .filter((bid) => !active.has(bid))
+      .reduce((sum, bid) => sum + colImageCost(bid, map), 0);
+    expect(added).toBeLessThanOrEqual(JUMP_INCREMENT_BUDGET);
+    // 中间列（攻城武器厂 49 / 城堡 82 / 修道院 104）不得被激活。
+    for (const midBid of [49, 82, 104]) {
+      expect(jumpSel.allSelected).not.toContain(midBid);
+    }
+    expect(hasJumpArrived(dest, { bid: 84, destScrollLeft: dest, token: 1 })).toBe(true);
+    expect(hasJumpArrived(dest - 200, { bid: 84, destScrollLeft: dest, token: 1 })).toBe(false);
+
+    const afterJump = mergeActivatedBids(active, jumpSel.allSelected);
+    expect(afterJump.size).toBeGreaterThan(active.size);
+    for (const bid of active) expect(afterJump.has(bid)).toBe(true);
+    expect(createEmptyActivatedBids().size).toBe(0);
+  });
+
+  it('covers all 26 compact long names, slash preservation, Cuman duplicate disambiguation and uniqueness across 56 civs', () => {
+    expect(Object.keys(COMPACT_TREE_NAMES)).toHaveLength(26);
+    expect(wrapTreeShortName('间谍/叛徒').lines).toEqual(['间谍/', '叛徒']);
+    expect(wrapTreeShortName('双手剑士').lines).toEqual(['双手', '剑士']);
+    expect(wrapTreeShortName('精锐掷矛手').lines).toEqual(['精锐', '掷矛手']);
+    expect(wrapTreeShortName('帕提亚战术').lines).toEqual(['帕提亚', '战术']);
+    expect(wrapTreeShortName('民兵').lines).toEqual(['民兵']);
+    expect(wrapTreeShortName('第一次十字军东征').lines).toEqual(['首次', '东征']);
+
+    for (const c of civs) {
+      const L = layoutTree(trees, c.en, null, exists);
+      const inputs = L.cells.map((cell) => {
+        const entity = cell.k === 'u' ? core.unitById[cell.id]! : cell.k === 't' ? core.techById[cell.id]! : core.buildingById[cell.id]!;
+        return { triggerKey: cell.triggerKey, bid: cell.bid, row: cell.row, col: cell.col, zh: entity.zh };
+      });
+      const labels = buildTreeCellLabels(inputs);
+      const seenByCol = new Map<number, Set<string>>();
+      for (const cell of L.cells) {
+        const lbl = labels.get(cell.triggerKey)!;
+        expect(lbl.lines.length).toBeGreaterThanOrEqual(1);
+        expect(lbl.lines.length).toBeLessThanOrEqual(2);
+        let colSet = seenByCol.get(cell.bid);
+        if (!colSet) {
+          colSet = new Set();
+          seenByCol.set(cell.bid, colSet);
+        }
+        expect(colSet.has(lbl.text), `${c.en} bid=${cell.bid} 重复短名: ${lbl.text}`).toBe(false);
+        colSet.add(lbl.text);
+      }
+
+      if (c.en === 'Cumans') {
+        const dup = L.cells
+          .filter((cell) => cell.bid === 82 && (cell.id === 1233 || cell.id === 1260))
+          .sort((a, b) => a.row - b.row || a.col - b.col)
+          .map((cell) => labels.get(cell.triggerKey)!);
+        expect(dup).toHaveLength(2);
+        expect(dup[0]!.lines).toEqual(['精锐', '钦察 1']);
+        expect(dup[0]!.duplicateHint).toBe('同名第 1 项');
+        expect(dup[1]!.lines).toEqual(['精锐', '钦察 2']);
+        expect(dup[1]!.duplicateHint).toBe('同名第 2 项');
+      }
+    }
   });
 });
