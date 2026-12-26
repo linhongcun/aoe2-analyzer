@@ -190,8 +190,20 @@ export function buildMixedSimSetup(params: {
   const hasBldgCtx = aBldgCtx.length > 0 || bBldgCtx.length > 0;
   const bundle = buildSim2dSpecialBundle(
     ctx,
-    aView.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.a.rows[i]!.qty })),
-    bView.rows.map((r, i) => ({ resolved: r.resolved!, count: +input.b.rows[i]!.qty })),
+    aView.rows.map((r, i) => ({
+      resolved: r.resolved!,
+      count: +input.a.rows[i]!.qty,
+      ...(r.ramGarrison?.valid && r.ramGarrison.resolved && r.ramGarrison.countPerRam > 0
+        ? { ramGarrison: { resolved: r.ramGarrison.resolved, countPerRam: r.ramGarrison.countPerRam } }
+        : {}),
+    })),
+    bView.rows.map((r, i) => ({
+      resolved: r.resolved!,
+      count: +input.b.rows[i]!.qty,
+      ...(r.ramGarrison?.valid && r.ramGarrison.resolved && r.ramGarrison.countPerRam > 0
+        ? { ramGarrison: { resolved: r.ramGarrison.resolved, countPerRam: r.ramGarrison.countPerRam } }
+        : {}),
+    })),
     hasBldgCtx ? { ...(aBldgCtx.length ? { a: aBldgCtx } : {}), ...(bBldgCtx.length ? { b: bBldgCtx } : {}) } : undefined,
   );
   const buildings = bundle.buildings ?? buildMixedSimBuildings(aView, bView);
@@ -246,7 +258,9 @@ export function buildMixedFallbackOutcome(params: {
     ? formatSim2dFallback(eligibilityFallback, naTotal, nbTotal)
     : formatSim2dWorkerErrorFallback(workerError ?? '', naTotal, nbTotal, workerErrorKind === 'timeout');
   const hasBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
-  const cannotRunAnalytic = aView.army!.length === 0 || bView.army!.length === 0 || (noticeFb.reason === 'zero-speed-unreachable' && hasBuildings);
+  const hasRamGarrison = Boolean(input.a.rows.some((r) => r.garrison) || input.b.rows.some((r) => r.garrison));
+  const cannotRunAnalytic =
+    hasRamGarrison || aView.army!.length === 0 || bView.army!.length === 0 || (noticeFb.reason === 'zero-speed-unreachable' && hasBuildings);
   if (cannotRunAnalytic) {
     return { engineKind: 'static-fallback', configSig: raw, seed, isCustomSeed, fallbackNotice: noticeFb, stickySummary: null };
   }

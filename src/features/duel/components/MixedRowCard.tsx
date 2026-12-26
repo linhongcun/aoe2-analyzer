@@ -5,6 +5,7 @@ import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTAC
 import { formatHp } from '../../../domain/hpFormat';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
+import { isRamUnitId } from '../../../domain/ramGarrison';
 import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import { civBonusNotes, type SimContext } from '../../../domain/simulator';
@@ -21,6 +22,7 @@ import type { MixedAuraFrontlineHint, MixedRowRoleTag } from '../logic/mixedForm
 import type { MixedRowTechCountView } from '../logic/mixedTechCounts';
 import { DuelFormToggle } from './DuelFormToggle';
 import { NumericStepper } from './DuelSharedParts';
+import { MixedRamGarrisonControl } from './MixedRamGarrisonControl';
 import { formatMixedRowTeamEffects } from './MixedTeamSection';
 import { MixedRowTechReceiptGroup, type MixedTechReceiptContext } from './MixedTechReceipt';
 import '../duel-env-stagger.css';
@@ -97,7 +99,13 @@ export function MixedRowCard({
             describedBy={hasUnitError ? `${prefix}-unit-${index}-error` : `${prefix}-identity-${index}`}
             onChange={(unit) => {
               const unitTc = unitTrainCount(unit);
-              onChangeRow(unitTc > 1 && (row.qty === '' || row.qty === '1') ? { uid: String(unit.id), qty: String(unitTc) } : { uid: String(unit.id) });
+              const nextQty = unitTc > 1 && (row.qty === '' || row.qty === '1') ? String(unitTc) : undefined;
+              const clearGar = row.garrison && !isRamUnitId(unit.id);
+              onChangeRow({
+                uid: String(unit.id),
+                ...(nextQty ? { qty: nextQty } : {}),
+                ...(clearGar ? { garrison: undefined } : {}),
+              });
             }}
           />
         </div>
@@ -136,6 +144,34 @@ export function MixedRowCard({
       {unitErrorNode}
       {qtyIssueText && <p className="mix-field-error" data-t={`${prefix}-qty-convert-${index}`}>{qtyIssueText}</p>}
       {qtyErrorNode}
+      <MixedRamGarrisonControl
+        side={side}
+        rowIndex={index}
+        ramUnit={u}
+        ramQtyRaw={row.qty}
+        garrison={row.garrison}
+        input={input}
+        core={core}
+        ctx={ctx}
+        age={age}
+        units={units}
+        formatUnitLabel={formatUnitLabel}
+        entityLine={
+          (sideView?.errors ?? []).some((e) => e.field.startsWith(`${prefix}-qty-`) || e.field.startsWith(`${prefix}-gar-`) || e.field.startsWith(`${prefix}-unit-`) || e.field.startsWith(`${prefix}-bldg-`))
+            ? '配置待修正，修正后核算本方实体数。'
+            : sideView?.entityCounts
+              ? `野战 ${sideView.entityCounts.fieldTotal} · 驻车 ${sideView.entityCounts.ramGarrisonTotal}${
+                  sideView.entityCounts.buildingCount > 0 ? ` · 建筑 ${sideView.entityCounts.buildingCount}` : ''
+                }${
+                  sideView.entityCounts.combatGarrisonCount > 0 ? ` · 建筑驻军 ${sideView.entityCounts.combatGarrisonCount}` : ''
+                } · ${label}实体 ${sideView.entityCounts.entityTotal} / ${SIM2D_MAX_PER_SIDE}`
+              : '修正后核算本方实体数。'
+        }
+        garErrors={(sideView?.errors ?? [])
+          .filter((e) => e.field === `${prefix}-gar-${index}` || e.field === `${prefix}-gar-uid-${index}` || e.field === `${prefix}-gar-qty-${index}`)
+          .map((e) => e.message)}
+        onChangeGarrison={(nextGar) => onChangeRow({ garrison: nextGar })}
+      />
       {auraHint && onMoveTo && (
         <div className="mix-aura-hint" role="note" data-t={`${prefix}-aura-hint-${index}`}>
           <div className="mix-aura-hint-copy">

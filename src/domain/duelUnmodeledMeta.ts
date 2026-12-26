@@ -37,7 +37,7 @@ export const FORM_ORIGIN_MAP: Record<string, readonly [UnmodeledKind, string, st
 };
 
 export const isOrganGunScatter = (u: Unit): boolean =>
-  (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0;
+  u.formOrigin?.kind !== 'barrage' && u.datClass === 13 && (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0;
 
 /** 陆战充能远程谓词（零单位 ID 硬编码）：排除船只（护甲类 16）与纯对船/建筑掩码（如约姆斯维京 320）。 */
 export const isModeledLandRangedCharge = (u: Pick<Unit, 'chargeTarget' | 'cls'>): boolean =>

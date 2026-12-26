@@ -19,6 +19,7 @@ import type {
   Sim2dSummary,
 } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
+import { buildCombatBreakdownAndRamRows, isCoveredByCombatBreakdown } from './duelMechLedgerRam';
 import { buildModeledMechanismView, collectUniqueHeroLimitNotices, modeledBasePillLabel, type UniqueHeroLimitNotice } from './duelModeledCopy';
 import type { DuelEngineKind } from './sim2dAdapter';
 
@@ -30,8 +31,11 @@ const fmtSec = (v: number) => String(Number(v.toFixed(1)));
 export const NON_FIELD_CUMULATIVE_LABEL = '非野战来源合计（防御建筑 + 弹出驻军）';
 
 export const LEDGER_CUMULATIVE_KEYS = [
-  'chargeHits', 'chargeBonusDamage', 'dismountCount', 'dismountDamage', 'regenHealed', 'totalKillStacksGained',
-  'secondaryHits', 'secondaryDamage', 'shieldBlocks', 'shieldBlockedDamage', 'hussiteMitigated', 'auraHealed',
+  'chargeHits', 'chargeBonusDamage', 'chargeBlastHits', 'chargeBlastDamage',
+  'meleePassThroughHits', 'meleePassThroughDamage',
+  'dismountCount', 'dismountDamage', 'regenHealed', 'totalKillStacksGained',
+  'secondaryFired', 'secondaryHits', 'secondaryDamage', 'secondaryPassThroughHits', 'secondaryPassThroughDamage',
+  'shieldBlocks', 'shieldBlockedDamage', 'hussiteMitigated', 'auraHealed',
   'meleeShieldBlocks', 'meleeShieldBlockedDamage', 'meleeReflectionHits', 'meleeReflectionDamage',
   'bleedTriggers', 'bleedDamage', 'poisonTriggers', 'poisonDamage', 'slowTriggers', 'atkSpeedTriggers',
   'damagedBonusDamage', 'hamaskBonusDamage', 'deathHealZones', 'deathHealHealed',
@@ -113,12 +117,19 @@ export function resolveStrictRowTelemetry(
 const CUMULATIVE_LABELS: Readonly<Record<(typeof LEDGER_CUMULATIVE_KEYS)[number], { mech: string; unit: string }>> = {
   chargeHits: { mech: '蓄力重击次数', unit: '次' },
   chargeBonusDamage: { mech: '蓄力额外伤害', unit: '点' },
+  chargeBlastHits: { mech: '蓄力溅射命中', unit: '次' },
+  chargeBlastDamage: { mech: '蓄力溅射伤害', unit: '点' },
+  meleePassThroughHits: { mech: '近战穿透命中', unit: '次' },
+  meleePassThroughDamage: { mech: '近战穿透伤害', unit: '点' },
   dismountCount: { mech: '下马续战次数', unit: '次' },
   dismountDamage: { mech: '下马续战伤害', unit: '点' },
   regenHealed: { mech: '战斗回复生命', unit: '点' },
   totalKillStacksGained: { mech: '击杀成长累计层数', unit: '层' },
+  secondaryFired: { mech: '副弹丸发射', unit: '枚' },
   secondaryHits: { mech: '副弹丸命中', unit: '发' },
   secondaryDamage: { mech: '副弹丸伤害', unit: '点' },
+  secondaryPassThroughHits: { mech: '副弹穿透命中', unit: '次' },
+  secondaryPassThroughDamage: { mech: '副弹穿透伤害', unit: '点' },
   shieldBlocks: { mech: '闪避盾拦截弹道', unit: '发' },
   shieldBlockedDamage: { mech: '闪避盾吸收伤害', unit: '点' },
   hussiteMitigated: { mech: '胡斯战车减伤', unit: '点' },
@@ -160,7 +171,8 @@ function isTriggeredZeroOutput(mechId: Sim2dSpecialMechId | undefined, tel: Sim2
   if (mechId === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0 && tel.shieldBlockedDamage <= EPS;
   if (mechId === 'melee-shield') return Math.round(tel.meleeShieldBlocks) > 0 && tel.meleeShieldBlockedDamage <= EPS;
   if (mechId === 'melee-reflection') return Math.round(tel.meleeReflectionHits) > 0 && tel.meleeReflectionDamage <= EPS;
-  if (mechId === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0 && tel.secondaryDamage <= EPS;
+  if (mechId === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0 && tel.secondaryDamage <= EPS && tel.secondaryPassThroughDamage <= EPS;
+  if (mechId === 'melee-pass-through') return Math.round(tel.meleePassThroughHits) > 0 && tel.meleePassThroughDamage <= EPS;
   if (mechId === 'on-hit-dot') return techId ? Math.round(tel.poisonTriggers) > 0 && tel.poisonDamage <= EPS : Math.round(tel.bleedTriggers) > 0 && tel.bleedDamage <= EPS;
   if (mechId === 'ranged-charge') return Math.round(tel.rangedChargeShots) > 0 && tel.rangedChargeDamage <= EPS;
   if (mechId === 'death-heal') return Math.round(tel.deathHealZones) > 0 && tel.deathHealHealed <= EPS;
@@ -176,7 +188,8 @@ function mechActiveFromTel(mechId: Sim2dSpecialMechId | undefined, tel: Sim2dRow
   if (mechId === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0;
   if (mechId === 'melee-shield') return Math.round(tel.meleeShieldBlocks) > 0;
   if (mechId === 'hussite-cover') return tel.hussiteMitigated > EPS;
-  if (mechId === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0;
+  if (mechId === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0 || Math.round(tel.secondaryPassThroughHits) > 0;
+  if (mechId === 'melee-pass-through') return Math.round(tel.meleePassThroughHits) > 0;
   if (mechId === 'armor-strip') return Math.round(tel.maxArmorStrippedBySelf) > 0;
   if (mechId === 'melee-reflection') return Math.round(tel.meleeReflectionHits) > 0;
   if (mechId === 'kill-scaling') return Math.round(tel.totalKillStacksGained) > 0 || Math.round(tel.maxKillStacks) > 0;
@@ -218,7 +231,8 @@ function summarizeContribution(
   if (mechId === 'dodge-shield') return `拦截 ${fmtInt(tel.shieldBlocks)} 发 · 吸收 ${fmtNum(tel.shieldBlockedDamage)} 点`;
   if (mechId === 'melee-shield') return `格挡 ${fmtInt(tel.meleeShieldBlocks)} 次 · 抵消 ${fmtNum(tel.meleeShieldBlockedDamage)} 点`;
   if (mechId === 'hussite-cover') return `减伤 ${fmtNum(tel.hussiteMitigated)} 点`;
-  if (mechId === 'secondary-projectile') return `命中 ${fmtInt(tel.secondaryHits)} 发 · 伤 ${fmtNum(tel.secondaryDamage)} 点`;
+  if (mechId === 'secondary-projectile') return `命中 ${fmtInt(tel.secondaryHits + tel.secondaryPassThroughHits)} 发 · 伤 ${fmtNum(tel.secondaryDamage + tel.secondaryPassThroughDamage)} 点`;
+  if (mechId === 'melee-pass-through') return active ? `${fmtInt(tel.meleePassThroughHits)} 次 · ${fmtNum(tel.meleePassThroughDamage)} 点` : '额外命中 0 次 · 0 点';
   if (mechId === 'armor-strip') return `削甲峰值 -${fmtInt(tel.maxArmorStrippedBySelf)}`;
   if (mechId === 'melee-reflection') return `${fmtInt(tel.meleeReflectionHits)} 次 · 反伤 ${fmtNum(tel.meleeReflectionDamage)} 点`;
   if (mechId === 'kill-scaling') return `峰值 +${fmtInt(tel.maxKillStacks)} 层 · 累计 ${fmtInt(tel.totalKillStacksGained)} 层`;
@@ -451,6 +465,9 @@ export function buildDuelMechLedgerModel(params: {
     for (let i = 0; i < item.mechanisms.length; i++) {
       const m = item.mechanisms[i]!;
       if (m.sim2dMechId) fieldMechsBySide[item.side].add(m.sim2dMechId);
+      if (!isFallback && rowTel && isCoveredByCombatBreakdown(item.unit.id, m.sim2dMechId, rowSummary?.combatBreakdown)) {
+        continue;
+      }
       const baseLabel = modeledBasePillLabel(m, item.unit);
       if (isFallback) {
         hasAnyInactive = true;
@@ -525,8 +542,12 @@ export function buildDuelMechLedgerModel(params: {
     }
   }
 
-  // 非野战侧级驻军明细行、承受撕裂护甲行 & 31 项累计类非野战正差额行（缺行严格阻断）
+  // 非野战侧级驻军明细行、承受撕裂护甲行 & 38 项累计类非野战正差额行（缺行严格阻断）
   if (!isFallback) {
+    const bdRes = buildCombatBreakdownAndRamRows({ simSummary, specialTelemetry, entries });
+    tableRows.push(...bdRes.rows);
+    chipsA.push(...bdRes.chipsA);
+    chipsB.push(...bdRes.chipsB);
     for (const side of ['a', 'b'] as const) {
       const recvRes = buildArmorStripReceivedRows(side, specialTelemetry?.[side], simSummary, entries);
       tableRows.push(...recvRes.rows);

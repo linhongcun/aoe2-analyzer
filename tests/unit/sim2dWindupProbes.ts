@@ -7,6 +7,7 @@ import { runSim2d, runSim2dBatch, SIM2D_DEFAULT_SEED, SIM2D_TICK_DT, SIM2D_UNIT_
 import { runPhase2WindupAndFire, type CombatContext } from '../../src/domain/sim2d/combat';
 import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
 import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
+import { createEmptyRowCombatStats } from '../../src/domain/sim2d/summary';
 import { createSteeringScratch, runPhase1Steering } from '../../src/domain/sim2d/steering';
 import { baseStats } from '../../src/domain/simulator';
 import { projectSubformUnit } from '../../src/domain/unitForm';
@@ -121,8 +122,8 @@ export function runWindupCancelStateMachineProbes() {
       pending: [],
       grid: new SpatialGrid(1.5, 4),
       neighbors: [],
-      statsA: [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
-      statsB: [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
+      statsA: [createEmptyRowCombatStats()],
+      statsB: [createEmptyRowCombatStats()],
       hooks: [],
       hookCtx: { time: 1.8, dt: SIM2D_TICK_DT, units, spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined },
       friendlyFireOnAllies: false,
@@ -201,8 +202,8 @@ export function runWindupCancelStateMachineProbes() {
       pending: [],
       grid,
       neighbors: [],
-      statsA: [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
-      statsB: [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }],
+      statsA: [createEmptyRowCombatStats()],
+      statsB: [createEmptyRowCombatStats()],
       hooks: [],
       hookCtx: { time: 3.05, dt: SIM2D_TICK_DT, units: stealUnits, spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined },
       friendlyFireOnAllies: false,

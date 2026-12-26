@@ -69,9 +69,9 @@ describe('issue 2586: chargeBonusDamage, shieldBlockedDamage, secondaryHits/Dama
   });
 });
 
-describe('issue 2586: 46 scalar classification, strict missing-row guard, garrison & Curare', () => {
-  it('classifies exactly 46 side telemetry scalars into 5 categories with zero overlap', () => {
-    expect(LEDGER_CUMULATIVE_KEYS).toHaveLength(31);
+describe('issue 2586 / issue 2628: 53 scalar classification, strict missing-row guard, garrison & Curare', () => {
+  it('classifies exactly 53 side telemetry scalars into 5 categories with zero overlap', () => {
+    expect(LEDGER_CUMULATIVE_KEYS).toHaveLength(38);
     expect(LEDGER_PEAK_KEYS).toHaveLength(11);
     expect(LEDGER_UNIQUE_KEYS).toHaveLength(1);
     expect(LEDGER_INSTANT_KEYS).toHaveLength(2);
@@ -83,7 +83,7 @@ describe('issue 2586: 46 scalar classification, strict missing-row guard, garris
       ...LEDGER_INSTANT_KEYS,
       ...LEDGER_NULLABLE_TIME_KEYS,
     ];
-    expect(new Set(all).size).toBe(46);
+    expect(new Set(all).size).toBe(53);
   });
 
   it('Wei 0-field garrison renders side-level aura/kill rows without delta label or 0s auraLostAt', () => {

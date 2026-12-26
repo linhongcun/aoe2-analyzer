@@ -477,3 +477,37 @@
     padding-bottom: var(--space-3);
   }
 }
+
+/* issue 2628：混编冲车行驻军编辑器（严格 #duel 作用域，零相邻/后续兄弟选择器）。 */
+#duel .mix-ram-gar {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#duel .mix-ram-gar.is-invalid { border-color: var(--color-bad); }
+#duel .mix-ram-gar-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+#duel .mix-ram-gar-picker { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+#duel .mix-ram-gar-qty { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; }
+#duel .mix-ram-gar-clear {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+#duel .mix-ram-gar-clear:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
+#duel .mix-ram-gar-note, #duel .mix-ram-gar-entities { margin: 0; font-size: 12px; line-height: 1.5; }
+#duel .mix-ram-gar-entities { color: var(--color-text-2); }

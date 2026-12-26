@@ -1,7 +1,7 @@
 /**
  * issue 2015：Phase 2 起手/前摇/近远释放与 Phase 4 同步伤害提交（含 P1-5 近战多弹丸走 damagePerHit）。
  */
-import { activeMeleeTrample, activePassThrough, activeRangedSplash } from '../contactValidate';
+import { activePassThrough, activeRangedSplash } from '../contactValidate';
 import { fighterProjectiles } from '../duelFighter';
 import type { Sim2dElevationContext } from './battleEnv';
 import { entityStatsOf, releaseBuildingAttack, type BuildingRuntimeState } from './buildingCombat';
@@ -18,6 +18,7 @@ import {
   type OverrideFighterCache,
 } from './combatDamage';
 import { commitPendingDots } from './combatDot';
+import { applyChargeBlast, applyMeleePassThroughCorridor, applyMeleeTrampleSplash, recordEnemyBreakdownHit } from './combatMeleeBlast';
 import {
   effectiveUnitRof,
   isMeleeOpenerReady,
@@ -110,6 +111,7 @@ export interface CombatContext {
   onMeleeContact: (u: Sim2dRuntimeUnit) => void;
   onRowDepleted: (side: Sim2dSide, rowIndex: number, uid: number) => void;
   onBuildingCollapse?: (victim: Sim2dRuntimeUnit) => void;
+  onRamDestroyed?: (victim: Sim2dRuntimeUnit) => void;
   onDamageOccurred: () => void;
   recordStochasticRoll?: () => void;
 }
@@ -179,56 +181,11 @@ function releaseMeleeAttack(ctx: CombatContext, u: Sim2dRuntimeUnit, target: Sim
       ...(isChargePrimary ? { isChargePrimary: true, chargeBaseWithout } : {}),
     });
 
-    if (patch?.chargeBlast && patch.chargeBlast.radius > 0 && patch.chargeBlast.damage > 0) {
-      const cb = patch.chargeBlast;
-      ctx.grid.queryRadius(target.x, target.y, cb.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
-      for (let i = 0; i < ctx.neighbors.length; i++) {
-        const k = ctx.units[ctx.neighbors[i]!]!;
-        if (!k.alive || k.side === u.side || k.id === target.id) continue;
-        if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > cb.radius + 1e-6) continue;
-        const blastDmg = Math.max(1, Math.floor(mainDmg * cb.damage));
-        if (runMeleeInterceptHooks(ctx.hooks, ctx.hookCtx, u, k, { isSplash: true, estimatedDamage: blastDmg })) continue;
-        ctx.pending.push({
-          attackerId: u.id,
-          attackerSide: u.side,
-          attackerRowIndex: u.rowIndex,
-          victimId: k.id,
-          damage: blastDmg,
-          isStray: false,
-          isSplash: true,
-          isPassThrough: false,
-          isMelee: true,
-          isChargeBlast: true,
-        });
-      }
-    }
-
+    if (patch?.chargeBlast) applyChargeBlast(ctx, u, target, patch);
+    // issue 2628：主击未被近战盾格挡后执行古拉姆窄廊穿透（内部逐副目标独立过近战盾）
+    applyMeleePassThroughCorridor(ctx, u, target, patch);
     // issue 2580：近战盾格挡主击时阻断本次挥击伴生践踏及特效
-    const trample = activeMeleeTrample(u.fighter);
-    if (trample) {
-      ctx.grid.queryRadius(target.x, target.y, trample.radius + ctx.maxCombatR + 0.1, ctx.neighbors);
-      for (let i = 0; i < ctx.neighbors.length; i++) {
-        const k = ctx.units[ctx.neighbors[i]!]!;
-        if (!k.alive || k.side === u.side || k.id === target.id) continue;
-        if (Math.hypot(k.x - target.x, k.y - target.y) - k.combatRadius > trample.radius + 1e-6) continue;
-        const secEle = ctx.elevation ? ctx.elevation.mult(u.side, k.side) : 1;
-        const secDmg = trample.damage < 0 ? Math.abs(trample.damage) : computeCachedHitDamage(u.fighter, k, u, undefined, secEle, ctx.baseDamageCache) * trample.damage;
-        if (secDmg > 0 && !runMeleeInterceptHooks(ctx.hooks, ctx.hookCtx, u, k, { isSplash: true, estimatedDamage: secDmg })) {
-          ctx.pending.push({
-            attackerId: u.id,
-            attackerSide: u.side,
-            attackerRowIndex: u.rowIndex,
-            victimId: k.id,
-            damage: secDmg,
-            isStray: false,
-            isSplash: true,
-            isPassThrough: false,
-            isMelee: true,
-          });
-        }
-      }
-      ctx.emitEffect({ kind: SIM2D_EFFECT_KIND.Trample, x: target.x, y: target.y, radius: trample.radius, duration: 0.25 });
-    }
+    applyMeleeTrampleSplash(ctx, u, target);
   }
 }
 
@@ -412,8 +369,27 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     ctx.onDamageOccurred();
     const rs = entityStatsOf(ctx, d.attackerId, d.attackerSide, d.attackerRowIndex);
     if (rs) {
-      if (victim.side !== d.attackerSide) rs.damageDealt += applied;
-      else rs.friendlyFireDamage += applied;
+      if (victim.side !== d.attackerSide) {
+        rs.damageDealt += applied;
+        recordEnemyBreakdownHit(rs.combatBreakdown, d, applied);
+      } else {
+        rs.friendlyFireDamage += applied;
+      }
+    }
+    if (ctx.specialTelemetry && victim.side !== d.attackerSide) {
+      if (d.isChargeBlast) {
+        const sTel = ctx.specialTelemetry[d.attackerSide];
+        const rTel = d.attackerRowIndex >= 0 ? sTel.rows[d.attackerRowIndex] : undefined;
+        sTel.chargeBlastHits += 1;
+        sTel.chargeBlastDamage += applied;
+        if (rTel) { rTel.chargeBlastHits += 1; rTel.chargeBlastDamage += applied; }
+      } else if (d.isMelee && d.isPassThrough) {
+        const sTel = ctx.specialTelemetry[d.attackerSide];
+        const rTel = d.attackerRowIndex >= 0 ? sTel.rows[d.attackerRowIndex] : undefined;
+        sTel.meleePassThroughHits += 1;
+        sTel.meleePassThroughDamage += applied;
+        if (rTel) { rTel.meleePassThroughHits += 1; rTel.meleePassThroughDamage += applied; }
+      }
     }
     if (victim.hp <= EPS && !killerByVictim.has(victim.id)) {
       killerByVictim.set(victim.id, { attacker, attackerSide: d.attackerSide, attackerRowIndex: d.attackerRowIndex });
@@ -514,8 +490,12 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     }
     if (victim.entityKind === 'building') {
       ctx.onBuildingCollapse?.(victim);
-    } else if (victim.rowIndex >= 0 && !units.some((x) => x.alive && x.side === victim.side && x.rowIndex === victim.rowIndex)) {
-      ctx.onRowDepleted(victim.side, victim.rowIndex, victim.uid);
+    } else if (victim.rowIndex >= 0) {
+      const hasRamGar = victim.side === 'a' ? ctx.buildingState?.hasRamGarrisonA : ctx.buildingState?.hasRamGarrisonB;
+      if (hasRamGar && !victim.isDynamicSpawn) ctx.onRamDestroyed?.(victim);
+      if (!units.some((x) => x.alive && x.side === victim.side && x.rowIndex === victim.rowIndex)) {
+        ctx.onRowDepleted(victim.side, victim.rowIndex, victim.uid);
+      }
     }
   }
   for (let h = 0; h < hooks.length; h++) hooks[h]!.onAfterDamageCommit?.(hookCtx);

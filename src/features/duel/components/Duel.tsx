@@ -427,6 +427,19 @@ function DuelCalculator({
     );
   };
 
+  const enterMixed = (viaKeyboard: boolean) => {
+    if (hasUnavail || hasNumericErrors) { pendingModeFocusRef.current = null; return; }
+    pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
+    setSideNotices({});
+    const issueFor = (resolved: ReturnType<typeof sideBudget>, count: number | null) =>
+      !eq ? null : resolved?.error === 'zero-cost' || count === null ? ('missing-price' as const) : count === 0 ? (mode === 't' ? ('under-time' as const) : ('under-budget' as const)) : count > 200 ? ('over-200' as const) : null;
+    const enterA = eq || mode === 'n' ? cntA : modeMemory.group.na, enterB = eq || mode === 'n' ? cntB : modeMemory.group.nb;
+    setMixedEntryQuantities(modeMemory, mode, enterA, enterB, { a: issueFor(budgetA, cntA), b: issueFor(budgetB, cntB) });
+    const nextParams = buildEnterMixedParams(A, B, mode, { na: modeMemory.group.na, nb: modeMemory.group.nb, cntA: enterA, cntB: enterB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env);
+    markDuelInternalNavigation(modeMemory, nextParams);
+    setSp(nextParams);
+  };
+
   return (
     <>
       <section id="duel" className="pane">
@@ -440,23 +453,7 @@ function DuelCalculator({
               mixedDisabled={hasUnavail || hasNumericErrors}
               mixedHint={resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
               onSelect={(nextMode, _trigger, viaKeyboard) => {
-                if (nextMode === 'mix') {
-                  if (hasUnavail || hasNumericErrors) { pendingModeFocusRef.current = null; return; }
-                  pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
-                  setSideNotices({});
-                  const issueFor = (resolved: ReturnType<typeof sideBudget>, count: number | null) =>
-                    !eq ? null : resolved?.error === 'zero-cost' || count === null ? ('missing-price' as const) : count === 0 ? (mode === 't' ? ('under-time' as const) : ('under-budget' as const)) : count > 200 ? ('over-200' as const) : null;
-                  const enterA = eq || mode === 'n' ? cntA : modeMemory.group.na;
-                  const enterB = eq || mode === 'n' ? cntB : modeMemory.group.nb;
-                  setMixedEntryQuantities(modeMemory, mode, enterA, enterB, { a: issueFor(budgetA, cntA), b: issueFor(budgetB, cntB) });
-                  const nextParams = buildEnterMixedParams(
-                    A, B, mode, { na: modeMemory.group.na, nb: modeMemory.group.nb, cntA: enterA, cntB: enterB },
-                    { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env,
-                  );
-                  markDuelInternalNavigation(modeMemory, nextParams);
-                  setSp(nextParams);
-                  return;
-                }
+                if (nextMode === 'mix') { enterMixed(viaKeyboard); return; }
                 const targetMode = nextMode === 'r' ? modeMemory.equalMode : nextMode;
                 set({ m: targetMode }, targetMode === '1' ? ['be', 'tf', 'sf'] : ['be'], targetMode !== mode);
               }}
@@ -533,6 +530,7 @@ function DuelCalculator({
           onApplyCapPatch={onApplyCapPatch}
           onResultKindChange={setResultKind}
           onExpandConfigForFocus={(targetId) => panelState.expandAndFocus(targetId === 'duel-b-unit' ? 'b' : 'a', targetId)}
+          onSwitchToMix={!hasUnavail && !hasNumericErrors ? () => enterMixed(false) : undefined}
         >
           <div className="duel-sides">
             <SingleDuelSummaryCard

@@ -1,5 +1,5 @@
 /**
- * 混编结果页单方逐兵种战损表（零建筑时 100% 保持原 5 列表格；含防御建筑时委托 MixedBuildingLedger 渲染单表三段零双算账本）。
+ * 混编结果页单方逐兵种战损表（零建筑且零冲车驻军时 100% 保持原 5 列表格；含防御建筑或冲车驻军时委托 MixedBuildingLedger 渲染单表零双算账本）。
  */
 import { civByEn } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
@@ -55,7 +55,8 @@ export function ArmyResult({
   formatUnitLabel: (unit: Unit) => string;
 }) {
   const hasAnyBuildings = (value.buildings?.length ?? 0) > 0 || (buildingsExcludedByFallback && (view.buildings?.length ?? 0) > 0);
-  if (hasAnyBuildings) {
+  const hasRamGarrison = (value.garrison ?? []).some((g) => g.sourceType === 'ram');
+  if (hasAnyBuildings || hasRamGarrison) {
     return (
       <MixedBuildingLedger
         side={side}

@@ -1,9 +1,11 @@
 /** 攻城拆建筑「1 攻城部队」输入面板（UnitPicker 240 可选单位、独立数量控件、攻方文明、动态时代与攻方科技）。 */
 import type { FamilyEntry } from '../../domain/family';
 import { canStepQuantity, stepQuantity } from '../../domain/qtyStepper';
+import { isRamElephantNoGarrison, isRamUnitId } from '../../domain/ramGarrison';
 import {
   isSiegeCalculableUnit,
   isSiegeCostOnlyTech,
+  isSiegeSpeedOnlyTech,
   minSiegeAttackerAge,
   siegeEarlyUnlockNote,
   SIEGE_MAX_COUNT,
@@ -18,6 +20,7 @@ import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
 import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
+import { SiegeRamGarrisonField } from './SiegeRamGarrisonField';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
 
@@ -29,6 +32,8 @@ interface SiegeAttackerPanelProps {
   counter: SiegeUnitCounter;
   countInputValue: string;
   isCountInvalid: boolean;
+  garInputValue: string;
+  isGarInvalid: boolean;
   civNote: string;
   attackerTechs: readonly Tech[];
   attackTechNames: readonly string[];
@@ -37,6 +42,8 @@ interface SiegeAttackerPanelProps {
   onUnitChange: (unit: number) => void;
   onCountInputChange: (raw: string) => void;
   onCountChange: (value: number) => void;
+  onGarInputChange: (raw: string) => void;
+  onGarChange: (value: number) => void;
   onCivChange: (civ: string) => void;
   onAttackerAgeChange: (aage: SiegeTargetAge) => void;
   onTechsChange: (techs: number[]) => void;
@@ -51,6 +58,8 @@ export function SiegeAttackerPanel({
   counter,
   countInputValue,
   isCountInvalid,
+  garInputValue,
+  isGarInvalid,
   civNote,
   attackerTechs,
   attackTechNames,
@@ -59,6 +68,8 @@ export function SiegeAttackerPanel({
   onUnitChange,
   onCountInputChange,
   onCountChange,
+  onGarInputChange,
+  onGarChange,
   onCivChange,
   onAttackerAgeChange,
   onTechsChange,
@@ -147,7 +158,23 @@ export function SiegeAttackerPanel({
             <span>数量须为 <span className="num nw">1–{SIEGE_MAX_COUNT}</span> 的整数。</span>
           </p>
         )}
+        {isRamElephantNoGarrison(unit.id) && (
+          <p className="siege-note siege-ram-ele-note" data-testid="siege-elephant-no-gar">{unit.zh}没有驻军容量。</p>
+        )}
       </div>
+
+      {isRamUnitId(unit.id) && (
+        <SiegeRamGarrisonField
+          ramCount={config.n}
+          isCountInvalid={isCountInvalid}
+          value={config.gar}
+          draftValue={garInputValue}
+          isInvalid={isGarInvalid}
+          onDraftChange={onGarInputChange}
+          onChange={onGarChange}
+          onTouch={() => touch('siege-gar')}
+        />
+      )}
 
       <fieldset className="siege-field siege-age" data-testid="siege-attacker-age">
         <legend>攻方时代</legend>
@@ -181,6 +208,7 @@ export function SiegeAttackerPanel({
               {attackerTechs.map((t) => {
                 const checked = config.techs.includes(t.id);
                 const costOnly = isSiegeCostOnlyTech(unit, t, config.civ, config.aage);
+                const speedOnly = isSiegeSpeedOnlyTech(unit, t, config.civ, config.aage);
                 return (
                   <label className={checked ? 'siege-check siege-check-active ds-surface ds-row' : 'siege-check ds-surface ds-row'} key={t.id}>
                     <input
@@ -190,6 +218,7 @@ export function SiegeAttackerPanel({
                     <span>{t.zh}</span>
                     {t.type === 'UniqueTech' && <span className="siege-tech-tag nw">独科</span>}
                     {costOnly && <span className="siege-tech-tag siege-tech-tag-cost nw">造价</span>}
+                    {speedOnly && <span className="siege-tech-tag siege-tech-tag-speed nw">移速</span>}
                   </label>
                 );
               })}

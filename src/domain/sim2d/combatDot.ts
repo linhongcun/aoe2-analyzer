@@ -33,8 +33,12 @@ export function commitPendingDots(params: CommitDotsParams): void {
 
     const rs = rowStatsOf(dot.attackerId, dot.attackerSide, dot.attackerRowIndex);
     if (rs) {
-      if (victim.side !== dot.attackerSide) rs.damageDealt += applied;
-      else rs.friendlyFireDamage += applied;
+      if (victim.side !== dot.attackerSide) {
+        rs.damageDealt += applied;
+        rs.combatBreakdown.otherEnemyDamage += applied;
+      } else {
+        rs.friendlyFireDamage += applied;
+      }
     }
 
     if (telemetry && victim.side !== dot.attackerSide) {

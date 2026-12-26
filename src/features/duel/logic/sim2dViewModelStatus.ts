@@ -119,7 +119,7 @@ export function collectActiveLegendMechs(allRowsIn: readonly Pick<Sim2dRowInput,
   const simpleFlags: readonly [keyof NonNullable<Sim2dRowInput['special']>, Sim2dSpecialMechId][] = [
     ['charge', 'charge-attack'], ['dismount', 'dismount'], ['regen', 'regen'], ['armorStrip', 'armor-strip'],
     ['killScaling', 'kill-scaling'], ['secondaryProjectile', 'secondary-projectile'], ['dodgeShield', 'dodge-shield'],
-    ['meleeShield', 'melee-shield'], ['hussiteCover', 'hussite-cover'],
+    ['meleeShield', 'melee-shield'], ['hussiteCover', 'hussite-cover'], ['meleePassThrough', 'melee-pass-through'],
   ];
   for (const r of allRowsIn) {
     const sp = r.special;

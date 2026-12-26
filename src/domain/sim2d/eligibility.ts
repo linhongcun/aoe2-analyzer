@@ -13,6 +13,9 @@ import {
   SIM2D_MAX_BUILDINGS_PER_SIDE,
   SIM2D_MAX_PER_SIDE,
   SIM2D_PHYSICS,
+  SIM2D_RAM_ALLOWED_DAT_CLASSES,
+  SIM2D_RAM_CARRIER_IDS,
+  SIM2D_RAM_GARRISON_MAX_PER_RAM,
   type Sim2dBuildingSlotInput,
   type Sim2dFallback,
   type Sim2dInput,
@@ -257,6 +260,27 @@ export function checkSim2dEligibility(
       seen.add(row.uid);
       totalCount += row.count;
       totalHp += row.count * row.fighter.hp;
+      if (row.ramGarrison) {
+        const rg = row.ramGarrison;
+        if (!SIM2D_RAM_CARRIER_IDS.has(row.uid)) {
+          return { status: 'fallback', reason: 'invalid-stats', message: `${label}方「${row.fighter.name}」不支持冲车驻军`, side, unitName: row.fighter.name };
+        }
+        if (
+          !Number.isSafeInteger(rg.uid) ||
+          rg.uid <= 0 ||
+          !Number.isSafeInteger(rg.countPerRam) ||
+          rg.countPerRam < 1 ||
+          rg.countPerRam > SIM2D_RAM_GARRISON_MAX_PER_RAM
+        ) {
+          return { status: 'fallback', reason: 'invalid-stats', message: `${label}方冲车驻军单位或人数无效`, side, unitName: row.fighter.name };
+        }
+        if (typeof rg.datClass !== 'number' || !SIM2D_RAM_ALLOWED_DAT_CLASSES.has(rg.datClass)) {
+          return { status: 'fallback', reason: 'invalid-stats', message: `${label}方冲车乘员类别不支持搭乘冲车`, side, unitName: rg.fighter.name };
+        }
+        const rgTotal = row.count * rg.countPerRam;
+        totalCount += rgTotal;
+        totalHp += rgTotal * rg.fighter.hp;
+      }
     }
     for (const bld of blds) {
       totalCount += 1 + buildingCombatGarrisonCount(bld);
@@ -275,6 +299,11 @@ export function checkSim2dEligibility(
     for (const row of rows) {
       const err = checkRowFighter(side, row);
       if (err) return err;
+      if (row.ramGarrison) {
+        const rg = row.ramGarrison;
+        const rgErr = checkRowFighter(side, { uid: rg.uid, count: row.count * rg.countPerRam, fighter: rg.fighter });
+        if (rgErr) return rgErr;
+      }
     }
     for (const bld of blds) {
       const err = checkBuildingSlot(side, bld);

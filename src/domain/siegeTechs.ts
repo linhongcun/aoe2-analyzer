@@ -5,12 +5,14 @@ import { civStatus } from './civStatus';
 import { DAT } from './datEffects';
 import { CIV_TECH_EXTRAS } from './effects';
 import { prereqChain, toggleSelected } from './prereq';
+import { isRamUnitId } from './ramGarrison';
 import { isSiegeCalculableUnit, minSiegeAttackerAge } from './siegeCatalog';
 import type { SiegeDefenderTech, SiegeTargetAge, SiegeTechContext } from './siegeTypes';
 import type { Building, Effect, Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
 const SIEGE_ATTACKER_STATS = new Set(['atk', 'bonus', 'rof']);
+const SIEGE_RAM_ATTACKER_STATS = new Set(['atk', 'bonus', 'rof', 'spd']);
 export const DEFENDER_SURVIVAL_STATS: ReadonlySet<Effect['s']> = new Set(['hp', 'ma', 'pa', 'barm', 'bdr', 'regenPerMin']);
 
 export function buildTechById(techs: readonly Tech[]): Record<number, Tech> {
@@ -55,13 +57,25 @@ export function siegeArmorTechs(building: Building, defenderCiv = '', ctx?: Sieg
   });
 }
 
-function hitsCivTechExtra(u: Unit, civ: string, techEn: string, attackerAge?: SiegeTargetAge): boolean {
+function hitsCivTechExtra(u: Unit, civ: string, techEn: string, attackerAge?: SiegeTargetAge, statSet: ReadonlySet<string> = SIEGE_ATTACKER_STATS): boolean {
   if (!civ) return false;
   return Boolean(
     CIV_TECH_EXTRAS[civ]?.[techEn]?.some(
-      (x) => !x.b && x.pred(u) && (attackerAge === undefined || x.age <= attackerAge) && x.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)),
+      (x) => !x.b && x.pred(u) && (attackerAge === undefined || x.age <= attackerAge) && x.fx.some((f) => statSet.has(f.s)),
     ),
   );
+}
+
+/** issue 2628：判断某攻方科技对冲车是否为纯移速科技（如蒙古操练 Tech 6），供预算榜过滤与 UI 徽章使用。 */
+export function isSiegeSpeedOnlyTech(u: Unit, tech: Tech, civ = '', attackerAge?: SiegeTargetAge): boolean {
+  if (!isRamUnitId(u.id)) return false;
+  const entry = DAT.techs[tech.en];
+  if (!entry) return false;
+  const hitsSpd = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => f.s === 'spd'));
+  const hitsCombat = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)));
+  const hitsExtra = hitsCivTechExtra(u, civ, tech.en, attackerAge, SIEGE_ATTACKER_STATS);
+  const hitsCost = entry.eco.some((e) => isUnitCostAttribute(e.a) && e.t?.includes(u.id));
+  return Boolean(hitsSpd) && !hitsCombat && !hitsExtra && !hitsCost;
 }
 
 /** 判断某攻方科技对该单位是否为纯造价科技（仅降训练造价，不改战斗属性或文明额外攻击效果）。 */
@@ -93,11 +107,12 @@ export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, 
     }
     return Boolean(status['t' + techId]);
   };
+  const statSet = isRamUnitId(u.id) ? SIEGE_RAM_ATTACKER_STATS : SIEGE_ATTACKER_STATS;
   const found: Tech[] = [];
   for (const [en, entry] of Object.entries(DAT.techs)) {
-    const hitsCombat = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)));
+    const hitsCombat = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => statSet.has(f.s)));
     const hitsCost = entry.eco.some((e) => isUnitCostAttribute(e.a) && e.t?.includes(u.id));
-    const hitsExtra = hitsCivTechExtra(u, civ, en, attackerAge);
+    const hitsExtra = hitsCivTechExtra(u, civ, en, attackerAge, statSet);
     if (!hitsCombat && !hitsCost && !hitsExtra) continue;
     const tech = techById[entry.id];
     if (!tech || tech.en !== en) continue;

@@ -14,15 +14,21 @@ export interface Sim2dSpecialLookup {
 }
 
 function flattenSideGarrisonSpecials(input: Sim2dInput, side: 'a' | 'b'): (Sim2dRowSpecialConfig | undefined)[] {
-  const slots = input.buildings?.[side];
-  if (!slots?.length) return [];
   const out: (Sim2dRowSpecialConfig | undefined)[] = [];
-  for (let i = 0; i < slots.length; i++) {
-    const groups = slots[i]!.garrison;
-    if (!groups?.length) continue;
-    for (let g = 0; g < groups.length; g++) {
-      out.push(groups[g]!.special);
+  const slots = input.buildings?.[side];
+  if (slots?.length) {
+    for (let i = 0; i < slots.length; i++) {
+      const groups = slots[i]!.garrison;
+      if (!groups?.length) continue;
+      for (let g = 0; g < groups.length; g++) {
+        out.push(groups[g]!.special);
+      }
     }
+  }
+  // issue 2628：冲车驻军特殊配置按原野战行序紧接建筑驻军组之后展平，下标严格对齐 garrisonGroupIndex。
+  const rows = side === 'a' ? input.a : input.b;
+  for (let r = 0; r < rows.length; r++) {
+    if (rows[r]!.ramGarrison) out.push(rows[r]!.ramGarrison!.special);
   }
   return out;
 }

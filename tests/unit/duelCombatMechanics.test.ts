@@ -99,9 +99,9 @@ describe('meleeTrample & signed blastDamage AoE (#1879 / #1877 / #1228)', () => 
         }
       }
     }
-    expect(matchedPairs).toHaveLength(32);
-    expect([...matchedIds].sort((a, b) => a - b)).toEqual([38, 40, 74, 75, 77, 93, 239, 283, 358, 359, 448, 473, 546, 553, 558, 567, 1132, 1134, 1707, 1738, 1740, 2703, 2704]);
-    expect(excludedPositive.size).toBe(34);
+    expect(matchedPairs).toHaveLength(120);
+    expect([...matchedIds].sort((a, b) => a - b)).toEqual([38, 40, 74, 75, 77, 93, 239, 283, 358, 359, 422, 448, 473, 546, 548, 553, 558, 567, 1132, 1134, 1258, 1707, 1738, 1740, 1746, 2703, 2704]);
+    expect(excludedPositive.size).toBe(30);
     expect(matchedPairs).toEqual(expect.arrayContaining(['Bengalis:1738:0.5:20', 'Persians:558:0.5:50', 'Khmer:1134:0.4:25', 'Poles:1707:0.5:33', 'Byzantines:553:0.5:-5', 'Slavs:567:0.5:-5', 'Varangians:38:0.5:-5']));
 
     const druzhina = CORE.techById[513]!;
@@ -109,7 +109,7 @@ describe('meleeTrample & signed blastDamage AoE (#1879 / #1877 / #1228)', () => 
       expect(resolveMeleeTrample(byId[id]!, 'Slavs', 4, [druzhina])).toBeNull();
     }
     const trampleTechs = CORE.techs.filter((t) => entries.some(({ unit: u }) => isModeledMeleeTrampleTech(u, t))).map((t) => t.id).sort((a, b) => a - b);
-    expect(trampleTechs).toEqual([61, 513, 783, 1473]);
+    expect(trampleTechs).toEqual([61, 513, 575, 783, 1473]);
 
     for (const [R, r, cap] of [[0.4, 0.15, 2], [0.5, 0.15, 4], [0.4, 0.20000000298023224, 1], [0.5, 0.20000000298023224, 2], [0.75, 0.2, 5], [1.0, 0.25, 6], [5.0, 0.1, 6], [0, 0.2, 0]] as const) {
       expect(trampleExtraTargetCap(R, r, r)).toBe(cap);

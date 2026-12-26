@@ -28,6 +28,7 @@ import { createSpecialMechTelemetry } from '../../src/domain/sim2d/specialMechs'
 import { createSecondaryProjectileHook } from '../../src/domain/sim2d/specialMechs/secondaryProjectile';
 import { batchRunSeed } from '../../src/domain/sim2d/rng';
 import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
+import { createEmptyRowCombatStats } from '../../src/domain/sim2d/summary';
 import { allNumeric, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import { isUnavail, resolve, type Resolved } from '../../src/features/duel/logic/duelSide';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
@@ -180,8 +181,8 @@ export function runPhase4OverkillProbe() {
   const victim = unit(1, 'b', 0, 2, makeSynth({ name: 'Victim', hp: 30 }), 1, 0);
   const ally = unit(2, 'a', 1, 3, makeSynth({ name: 'Ally', hp: 20 }), -1, 1);
   const units = [attacker, victim, ally];
-  const statsA = [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
-  const statsB = [{ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 }];
+  const statsA = [createEmptyRowCombatStats()];
+  const statsB = [createEmptyRowCombatStats()];
   const hits: Sim2dHitInfo[] = [];
   const damaged: number[] = [];
   let deaths = 0;

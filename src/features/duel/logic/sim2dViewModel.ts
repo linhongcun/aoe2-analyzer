@@ -130,6 +130,8 @@ export interface Sim2dSideFrameMetrics {
   readonly buildingsInitial?: number;
   readonly garrisonInitial?: number;
   readonly garrisonSheltered?: number;
+  readonly garrisonRamSheltered?: number;
+  readonly garrisonBuildingSheltered?: number;
   readonly garrisonEjected?: number;
   readonly garrisonEjectedAlive?: number;
   readonly rows: readonly {
@@ -198,6 +200,7 @@ export interface Sim2dReplayViewModel {
   readonly formationKindA: 'monaspa' | 'coiled-serpent' | 'shield-wall' | null;
   readonly formationKindB: 'monaspa' | 'coiled-serpent' | 'shield-wall' | null;
   readonly hasBuildings: boolean;
+  readonly hasGarrison: boolean;
   readonly hasAnyBuildingMinRange: boolean;
   readonly shelteredMaxHpBySide: Sim2dShelteredMaxHpBySide;
   readonly envView?: DuelBattleEnvView;
@@ -246,18 +249,22 @@ export function buildSim2dReplayViewModel(params: {
   const aRowMetas = mapRows('a', aRows, 0);
   const bRowMetas = mapRows('b', bRows, replay.aRowCount);
   const hasBuildings = Boolean((summary.a.buildings?.length ?? 0) > 0 || (summary.b.buildings?.length ?? 0) > 0);
+  const hasGarrison = Boolean((summary.a.garrison?.length ?? 0) > 0 || (summary.b.garrison?.length ?? 0) > 0);
   const hasAnyBuildingMinRange = replay.units.some((u) => u.entityKind === 'building' && (u.minRange ?? 0) > 0 && u.rng > 0);
   const shelteredMaxHpBySide = buildShelteredMaxHpBySide(summary);
   const aFieldInitial = aRowMetas.reduce((s, r) => s + r.initial, 0);
   const bFieldInitial = bRowMetas.reduce((s, r) => s + r.initial, 0);
-  const aInitial = hasBuildings ? summary.a.total.initial : aFieldInitial;
-  const bInitial = hasBuildings ? summary.b.total.initial : bFieldInitial;
+  const aInitial = hasBuildings || hasGarrison ? summary.a.total.initial : aFieldInitial;
+  const bInitial = hasBuildings || hasGarrison ? summary.b.total.initial : bFieldInitial;
   const garrisonSpecialSources = (side: Sim2dSide): Pick<Sim2dRowInput, 'special'>[] => {
     const out: Pick<Sim2dRowInput, 'special'>[] = [];
     for (const slot of buildings?.[side] ?? []) {
       for (const g of slot.garrison ?? []) {
         if (g.special) out.push({ special: g.special });
       }
+    }
+    for (const r of side === 'a' ? aRows : bRows) {
+      if (r.ramGarrison?.special) out.push({ special: r.ramGarrison.special });
     }
     return out;
   };
@@ -327,6 +334,7 @@ export function buildSim2dReplayViewModel(params: {
     formationKindA,
     formationKindB,
     hasBuildings,
+    hasGarrison,
     hasAnyBuildingMinRange,
     shelteredMaxHpBySide,
     ...(envView ? { envView } : {}),
@@ -377,7 +385,7 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
     else if (state === SIM2D_UNIT_STATE.Moving || state === SIM2D_UNIT_STATE.Kiting) rowMoving[flatRow]!++;
   }
 
-  const bldgDeltas = vm.hasBuildings ? extractBuildingFrameDeltas(replay, summary, vm.shelteredMaxHpBySide, f) : null;
+  const bldgDeltas = vm.hasBuildings || vm.hasGarrison ? extractBuildingFrameDeltas(replay, summary, vm.shelteredMaxHpBySide, f) : null;
   const isLastFrame = f === Math.max(0, replay.frameCount - 1);
 
   const buildSide = (side: Sim2dSide, metas: readonly Sim2dRowMeta[], offset: number): Sim2dSideFrameMetrics => {
@@ -456,13 +464,15 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
       allBlind: vm.frameAllBlindSide[f] === side || vm.frameAllBlindSide[f] === 'both',
       blindMinRange: side === 'a' ? aBlindMr : bBlindMr,
       specialPills: buildSideSpecialPills(vm, f, side, alive),
-      ...(bd && bd.buildingsInitial > 0
+      ...(bd && (bd.buildingsInitial > 0 || bd.garrisonInitial > 0)
         ? {
             buildings: bd.buildings,
             buildingsAlive: bd.buildingsAlive,
             buildingsInitial: bd.buildingsInitial,
             garrisonInitial: bd.garrisonInitial,
             garrisonSheltered: bd.garrisonSheltered,
+            garrisonRamSheltered: bd.garrisonRamSheltered,
+            garrisonBuildingSheltered: bd.garrisonBuildingSheltered,
             garrisonEjected: bd.garrisonEjected,
             garrisonEjectedAlive: bd.garrisonEjectedAlive,
           }

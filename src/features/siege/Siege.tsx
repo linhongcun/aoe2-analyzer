@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type { Core } from '../../data';
+import { isRamUnitId, parseRamGarrisonCount } from '../../domain/ramGarrison';
 import {
   calculateSiege,
   decideSiegeCanonical,
@@ -46,6 +47,7 @@ import {
   tractionSiegeTechHint,
 } from './siegeDisplay';
 import { SiegeResultCard } from './SiegeResultCard';
+import { buildSiegeGarNotice } from './SiegeRamGarrisonField';
 import { SiegeTargetPanel } from './SiegeTargetPanel';
 import './siege.css';
 
@@ -138,7 +140,9 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     decoded.invalidCountRaw !== null ? makeDraft(canonical, location.search, decoded.invalidCountRaw) : null,
   );
   const [budgetDraft, setBudgetDraft] = useState<DraftState | null>(null);
+  const [garDraft, setGarDraft] = useState<DraftState | null>(null);
   const [trimNotice, setTrimNotice] = useState<TrimNoticeState | null>(null);
+  const [garNotice, setGarNotice] = useState<{ search: string; text: string } | null>(() => buildSiegeGarNotice(decoded, canonical));
   const [urlNotice, setUrlNotice] = useState<UrlNoticeState | null>(() =>
     decoded.unitIssue === 'invalid-format' || decoded.unitIssue === 'unknown-id' || decoded.aageAdjusted !== null
       ? { search: canonical, unitIssue: decoded.unitIssue, aageAdjusted: decoded.aageAdjusted }
@@ -164,6 +168,12 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       ? nextExternalCountDraft
       : syncDraft(countDraft, locationChanged, navigationType, location.search);
   const syncedBudgetDraft = syncDraft(budgetDraft, locationChanged, navigationType, location.search);
+  const syncedGarDraft = syncDraft(garDraft, locationChanged, navigationType, location.search);
+  const syncedGarNotice = locationChanged
+    ? navigationType === 'REPLACE' && garNotice?.search === location.search
+      ? garNotice
+      : buildSiegeGarNotice(decoded, canonical)
+    : garNotice;
   const syncedTrimNotice = locationChanged
     ? navigationType === 'REPLACE' && trimNotice?.search === location.search
       ? trimNotice
@@ -183,6 +193,8 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     setObserved({ key: location.key, search: location.search });
     if (syncedDraft !== countDraft) setCountDraft(syncedDraft);
     if (syncedBudgetDraft !== budgetDraft) setBudgetDraft(syncedBudgetDraft);
+    if (syncedGarDraft !== garDraft) setGarDraft(syncedGarDraft);
+    if (syncedGarNotice !== garNotice) setGarNotice(syncedGarNotice);
     if (syncedTrimNotice !== trimNotice) setTrimNotice(syncedTrimNotice);
     if (syncedUrlNotice !== urlNotice) setUrlNotice(syncedUrlNotice);
     if (navigationType !== 'REPLACE') setIncomingRawSearch(location.search);
@@ -199,6 +211,8 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const isCountInvalid = activeDraft !== null;
   const activeBudgetDraft = readDraft(syncedBudgetDraft, location.search);
   const isBudgetInvalid = activeBudgetDraft !== null;
+  const activeGarDraft = readDraft(syncedGarDraft, location.search);
+  const isGarInvalid = activeGarDraft !== null && isRamUnitId(config.unit);
 
   useEffect(() => {
     if (decideSiegeCanonical(window.location.hash, canonical).kind === 'replace') {
@@ -214,7 +228,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
 
   const attackerTechs = useMemo(() => siegeAttackerTechs(u, config.civ, catalog, config.aage), [u, config.civ, catalog, config.aage]);
   const armorTechs = useMemo(() => siegeArmorTechs(b, config.dciv, catalog), [b, config.dciv, catalog]);
-  const result = isCountInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage, config.aage, config.dciv);
+  const result = isCountInvalid || isGarInvalid ? null : calculateSiege(u, b, config.n, config.civ, config.armor, config.techs, catalog, config.bage, config.aage, config.dciv, config.gar);
   const resultCode = result && !result.verified ? result.code : undefined;
   const interval = useMemo(
     () => (result?.verified ? resolveSiegeInterval(u, b, config, result, catalog) : null),
@@ -250,15 +264,16 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
   const armorTechNames = armorTechs.filter((t) => config.armor.includes(t.id)).map((t) => core.techById[t.id]!.zh);
   const trimmedTechIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.techIds : undefined;
   const trimmedArmorIds = syncedTrimNotice?.search === location.search ? syncedTrimNotice.armorIds : undefined;
-  const urlNoticeLines = useMemo(
-    () =>
+  const urlNoticeLines = useMemo(() => {
+    const base =
       syncedUrlNotice && syncedUrlNotice.search === location.search
         ? siegeUrlNoticeLines(u, syncedUrlNotice.unitIssue, syncedUrlNotice.aageAdjusted)
-        : [],
-    [syncedUrlNotice, location.search, u],
-  );
+        : [];
+    const garLine = syncedGarNotice && syncedGarNotice.search === location.search ? syncedGarNotice.text : null;
+    return garLine ? [...base, garLine] : base;
+  }, [syncedUrlNotice, syncedGarNotice, location.search, u]);
   const sourceNote = incomingRawSearch !== null ? describeSiegeIncomingSource(incomingRawSearch, config, counter).text : null;
-  const sharePolicy = siegeSharePolicy({ isCountInvalid, isBudgetInvalid, result, ready: true });
+  const sharePolicy = siegeSharePolicy({ isCountInvalid: isCountInvalid || isGarInvalid, isBudgetInvalid, result, ready: true });
 
   const update = (patch: Partial<SiegeConfig>) => {
     setIncomingRawSearch(null);
@@ -277,6 +292,9 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     else if (activeDraft !== null) setCountDraft(makeDraft(nextSearch, location.search, activeDraft));
     if (patch.budget !== undefined) setBudgetDraft(null);
     else if (activeBudgetDraft !== null) setBudgetDraft(makeDraft(nextSearch, location.search, activeBudgetDraft));
+    if (patch.gar !== undefined || (patch.unit !== undefined && !isRamUnitId(resolvedNextUnit.id))) setGarDraft(null);
+    else if (activeGarDraft !== null && isRamUnitId(resolvedNextUnit.id)) setGarDraft(makeDraft(nextSearch, location.search, activeGarDraft));
+    if (garNotice) setGarNotice(null);
     if (nextDecoded.trimmedTechs.length > 0 || nextDecoded.trimmedArmor.length > 0) {
       setTrimNotice({ search: nextSearch, techIds: nextDecoded.trimmedTechs, armorIds: nextDecoded.trimmedArmor });
     } else if (trimNotice) setTrimNotice(null);
@@ -298,8 +316,15 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     else update({ budget: parsed });
   };
 
+  const onGarInputChange = (raw: string) => {
+    setIncomingRawSearch(null);
+    const parsed = parseRamGarrisonCount(raw);
+    if (parsed === null) setGarDraft(makeDraft(canonical, location.search, raw));
+    else update({ gar: parsed });
+  };
+
   const handleApplyBudgetRow = (row: SiegeBudgetBreakableRow | SiegeBudgetUnbreakableRow) =>
-    update({ unit: row.unitId, n: row.count, civ: row.repCiv, aage: row.attackerAge, techs: [...row.techIds], bage: config.bage });
+    update({ unit: row.unitId, n: row.count, civ: row.repCiv, aage: row.attackerAge, techs: [...row.techIds], bage: config.bage, gar: 0 });
 
   const openUnitPicker = useCallback(() => {
     const trigger = document.getElementById('siege-unit');
@@ -367,8 +392,8 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
     focusCalculatorControl(resultHeadingId, { block: 'start' });
   }, [resultHeadingId]);
 
-  const showCompareTable = !isCountInvalid && Boolean(result?.verified || resultCode === 'unbuildable' || resultCode === 'unbreakable');
-  const hasPauseError = isCountInvalid || isBudgetInvalid || resultCode === 'untrainable' || resultCode === 'unbuildable';
+  const showCompareTable = !isCountInvalid && !isGarInvalid && Boolean(result?.verified || resultCode === 'unbuildable' || resultCode === 'unbreakable');
+  const hasPauseError = isCountInvalid || isGarInvalid || isBudgetInvalid || resultCode === 'untrainable' || resultCode === 'unbuildable';
   const condBtnLabel = conditionsOpen ? '回到条件' : hasPauseError ? '修正条件' : '调整条件';
 
   const actionsSlot = (
@@ -423,7 +448,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           </div>
         </div>
       )}
-      {isCountInvalid ? (
+      {isCountInvalid || isGarInvalid ? (
         <SiegeInvalidCard actionsSlot={actionsSlot} />
       ) : (
         result && (
@@ -459,10 +484,14 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
       )}
       <SiegeAttackerPanel
         unit={u} selectableUnits={selectableUnits} techById={core.techById} config={config} counter={counter}
-        countInputValue={activeDraft ?? String(config.n)} isCountInvalid={isCountInvalid} civNote={civNote}
+        countInputValue={activeDraft ?? String(config.n)} isCountInvalid={isCountInvalid}
+        garInputValue={activeGarDraft ?? String(config.gar)} isGarInvalid={isGarInvalid}
+        civNote={civNote}
         attackerTechs={attackerTechs} attackTechNames={attackTechNames} techsHint={techsHint} trimmedTechIds={trimmedTechIds}
         onUnitChange={(unit) => update({ unit })} onCountInputChange={onCountChange}
         onCountChange={(value) => update({ n: Math.max(1, Math.min(SIEGE_MAX_COUNT, value)) })}
+        onGarInputChange={onGarInputChange}
+        onGarChange={(gar) => update({ gar })}
         onCivChange={(civ) => update({ civ })} onAttackerAgeChange={(aage) => update({ aage })} onTechsChange={(techs) => update({ techs })}
         onFieldTouch={(id) => { lastEditedIdRef.current = id; }}
       />

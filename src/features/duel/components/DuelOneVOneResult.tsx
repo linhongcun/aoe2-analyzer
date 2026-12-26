@@ -35,11 +35,11 @@ import { DisengagedNotice, KiteSummaryCard } from './KiteSummaryCard';
 const NARROW_KEY_CLASH_QUERY = '(max-width: 720px)';
 
 export function OneVOne({
-  ctx, A, B, outcome, envView, kite, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef, onBackToConfig,
+  ctx, A, B, outcome, envView, kite, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef, onBackToConfig, onSwitchToMix,
 }: {
   ctx: SimContext; A: Resolved; B: Resolved; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; kite?: KiteOptions; showPendingOverlay?: boolean;
   onRetrySeed?: () => void; onResetSeed?: () => void; onRetrySim2d?: () => void; batch?: UseSim2dBatchController;
-  resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void;
+  resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void; onSwitchToMix?: () => void;
 }) {
   const sim = outcome.sim2d;
   const fallback = outcome.oneFallback;
@@ -254,6 +254,7 @@ export function OneVOne({
             fallbackReason={outcome.fallbackNotice?.reason}
             hasStaticNotes={hasOneStaticNotes}
             staticNotes={<DuelMechNotes a={A} b={B} />}
+            onSwitchToMix={onSwitchToMix}
           />
         }
         context={

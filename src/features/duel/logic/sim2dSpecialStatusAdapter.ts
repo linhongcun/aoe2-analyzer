@@ -5,6 +5,7 @@
 import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { DAT } from '../../../domain/datEffects';
 import { getProjectileGuidanceScope, hasProjectilePoison } from '../../../domain/duelUnmodeledEco';
+import { isOrganGunScatter } from '../../../domain/duelUnmodeledMeta';
 import { hasScriptedUnmodeledTechForUnit } from '../../../domain/scriptedUnmodeled';
 import type {
   Sim2dRangedChargeVariant,
@@ -18,16 +19,10 @@ import type {
   Sim2dRowRangedChargeConfig,
   Sim2dSpecialMechId,
 } from '../../../domain/sim2d/types';
-import type { Tech, Unit } from '../../../domain/types';
+import type { Tech } from '../../../domain/types';
 import type { Resolved } from './duelSide';
 
 const EPS = 1e-9;
-
-function isOrganGunScatterUnit(u: Unit): boolean {
-  return (
-    (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0
-  );
-}
 
 function sumEcoAttrAdd(selectedTechs: readonly Tech[], unitId: number, attr: number): number {
   let sum = 0;
@@ -266,7 +261,7 @@ export function deriveStatusAndChargeConfigs(resolved: Resolved, selectedTechs: 
           baseSpeed: u.projectileSpeed,
           boostedSpeed: Number((u.projectileSpeed + delta).toFixed(6)),
           delta,
-          isScatter: isOrganGunScatterUnit(u),
+          isScatter: isOrganGunScatter(u),
         };
         mechIds.push('projectile-guidance');
         break;

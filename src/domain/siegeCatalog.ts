@@ -138,7 +138,7 @@ export function siegeEarlyUnlockNote(u: Pick<Unit, 'id' | 'age' | 'zh'>, civ: st
 /** 按单位与文明返回需要明示的未建模机制边界提示。 */
 export function siegeBoundaryNotes(u: Pick<Unit, 'id' | 'acc' | 'rng'>, civ: string): string[] {
   const notes: string[] = [];
-  if (u.id === 1258 || u.id === 422 || u.id === 548) notes.push('冲车未计驻兵和溅射。');
+  if (u.id === 422 || u.id === 548 || u.id === 1746) notes.push('只算主目标，未计邻近溅射。');
   if (u.id === 1948) notes.push('仅计普通攻击，未计蓄力箭雨。');
   if (u.acc === 0 && u.rng > 1) notes.push('按命中估算，实际命中率未核实。');
   if (u.id === 331) notes.push('按展开态持续攻击，未计打包和展开。');
