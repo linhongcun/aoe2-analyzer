@@ -68,7 +68,9 @@ test('desktop 1280 3-tab row, cold-open old topics 360/390 2+1 full-width last t
   await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
   await expect(page.locator('#strategy-56-table .st-56-card')).toHaveCount(56);
   await page.locator('#strategy-56-table .st-56-card', { hasText: '土耳其' }).getByRole('button', { name: '查看土耳其依据' }).click();
-  await expect(page.locator('#strategy-56-table .st-56-evidence')).toBeVisible();
+  await expect(page.locator('#strategy-56-table .st-56-evidence')).toContainText('50 HP');
+  await expect(page.locator('#strategy-56-table .st-56-evidence')).toContainText('100 HP');
+  await expect(page.locator('#strategy-civ-matrix')).not.toContainText('抵帝零秒出火枪与手推炮');
 
   await applyTheme(page, 'light');
   await nextFrames(page, 4);
@@ -135,6 +137,78 @@ test('PUSH/POP re-entry clears draft vs same-URL cancel keeps draft, single merg
     waitFonts: true,
   });
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
-  await page.locator('#fi-conflict-gart').click();
+  await page.locator('#fi-conflict-gart').focus();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#fi-conflict-gart')).toHaveCount(0);
+  // P1-2: fixing gart MUST keep aimp=30 in URL, alert, copy disabled, and NOT misreport 火枪不可训
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+  await expect(page.locator('#strategy-results')).not.toContainText('火枪不可训');
+});
+
+test('R1 regressions: civ switch input rebind & hidden error clear, fail-closed invalid params, rollover, counters, zero labels', async ({ page }) => {
+  // P1-1a: cold open Britons -> switch to Turks -> edit ar/sw/gsn
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Britons', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  // P2-3: Britons dual-none army cost shows 不适用
+  await expect(page.locator('#strategy-results')).toContainText('不适用');
+  await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '土耳其' }).getByRole('button', { name: '将土耳其设为攻方' }).click();
+  await expect(page.locator('#fi-sw')).toBeVisible();
+  await page.locator('#fi-sw').fill('2');
+  await page.locator('#fi-ar').fill('4');
+  await page.locator('#fi-gsn').fill('3');
+  await expect(page).toHaveURL(/sw=2/);
+  await expect(page).toHaveURL(/ar=4/);
+  await expect(page).toHaveURL(/gsn=3/);
+
+  // P1-1b & c: clear fi-sw -> switch to Britons -> hidden error cleared & copy enabled -> switch back to Turks -> editable
+  await page.locator('#fi-sw').fill('');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '不列颠' }).getByRole('button', { name: '将不列颠设为攻方' }).click();
+  await expect(page.locator('#fi-sw')).toHaveCount(0);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeEnabled();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '土耳其' }).getByRole('button', { name: '将土耳其设为攻方' }).click();
+  await page.locator('#fi-sw').fill('2');
+  await expect(page).toHaveURL(/sw=2/);
+
+  // P1-2: invalid dtier / drole / pre / sw fail-closed + focus target
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&dtier=bad', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).not.toContainText('22:21.1');
+  await expect(page.locator('#strategy-results')).not.toContainText('6.65 分');
+  await page.locator('[data-dock-action^="action-3:"]').click();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('fi-dtier');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&size=4v4&drole=bad', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).not.toContainText('7.17 分');
+  await page.locator('[data-dock-action^="action-3:"]').click();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('fi-drole');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians&pre=2', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('预攒无效');
+  await expect(page.locator('#strategy-results')).not.toContainText('28 火枪');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&sw=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('请修正靶场、攻城厂、观察时长或预攒参数');
+
+  // P2-1 & P2-3: rollover 22:00 and post=0 -> 0 资源, 0 秒 in .num.nw
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Italians&aimp=20.33', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('22:00');
+  await expect(page.locator('#strategy-results')).not.toContainText('21:60');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Turks&post=0', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('0 资源');
+  const node2Wait = page.locator('.st-fi-node').nth(1).locator('.num.nw', { hasText: '0 秒' });
+  await expect(node2Wait).toBeVisible();
+  // P2-2: defender-specific scenario matching (#3 for Italians, #4 for Byzantines)
+  await expect(page.locator('.st-fi-duel-card.is-match')).toHaveCount(1);
+  await expect(page.locator('.st-fi-duel-card.is-match')).toContainText('3. 意大利零科佣兵');
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Turks&opp=Byzantines', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-fi-duel-card.is-match')).toHaveCount(1);
+  await expect(page.locator('.st-fi-duel-card.is-match')).toContainText('4. 拜占庭折扣精锐掷矛');
 });

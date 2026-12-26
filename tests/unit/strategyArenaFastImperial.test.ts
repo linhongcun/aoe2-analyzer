@@ -12,8 +12,11 @@ import rawMapModels from '../../data/game/mapModels.json';
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import { gatherModel } from '../../src/domain/realCost';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { fmtSide, parseSide, type SideSpec } from '../../src/domain/duelState';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { calculateSiege } from '../../src/domain/siege';
+import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
+import rawStrategies from '../../data/content/map-strategies.json';
 import { STRATEGY_COMMON_QUERY_KEYS } from '../../src/domain/strategyRoute';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
@@ -26,6 +29,7 @@ import {
   createDefaultFastImperialState,
   encodeFastImperialQuery,
   FAST_IMPERIAL_OWN_QUERY_KEYS,
+  formatMmSs,
   getArenaGoldExposureSnapshot,
   getArenaRouteSnapshot,
   getFastImperialAccess,
@@ -36,6 +40,7 @@ import {
   buildFastImperialMatrix56,
   computeVillagerDeficitLedger,
   FAST_IMPERIAL_DUEL_SCENARIOS,
+  resolveDefenderMatchedScenarioIds,
 } from '../../src/domain/strategyArenaFastImperialEco';
 import { trees } from './helpers';
 
@@ -308,12 +313,12 @@ describe('arena fast-imperial domain engine (issue 2659)', () => {
     expect(FAST_IMPERIAL_DUEL_SCENARIOS).toHaveLength(6);
     const simCtx = makeSimContext(CORE.techs, trees);
     for (const sc of FAST_IMPERIAL_DUEL_SCENARIOS) {
-      const hrefs = [sc.buildHrefA(), sc.altBuildHref ? sc.altBuildHref() : null].filter((x): x is string => x !== null);
+      const hrefs = [sc.buildHrefA(CORE, trees), sc.altBuildHref ? sc.altBuildHref() : null].filter((x): x is string => x !== null);
       expect(hrefs.length, `scenario ${sc.id}`).toBeGreaterThanOrEqual(sc.id === 6 ? 2 : 1);
       for (const href of hrefs) {
         expect(href).toContain('/duel?');
+        const sp = new URLSearchParams(href.slice(href.indexOf('?') + 1));
         if (href.includes('m=mix')) {
-          const sp = new URLSearchParams(href.slice(href.indexOf('?') + 1));
           const dec = decodeMixedDuel(sp);
           expect(dec.errors, `scenario ${sc.id} decode`).toEqual([]);
           const resA = resolveMixedSide(simCtx, CORE, dec.input.a, 'a');
@@ -324,9 +329,56 @@ describe('arena fast-imperial domain engine (issue 2659)', () => {
             // 6a must ONLY carry [211, 212]
             expect(dec.input.a.techs).toEqual(['211', '212']);
           }
+        } else {
+          const fallback: SideSpec = { uid: 38, civ: 'Franks', age: 3, techs: [] };
+          const rawA = sp.get('a');
+          const rawB = sp.get('b');
+          expect(rawA, `scenario ${sc.id} a param`).toBeTruthy();
+          expect(rawB, `scenario ${sc.id} b param`).toBeTruthy();
+          expect(fmtSide(parseSide(rawA, fallback)), `scenario ${sc.id} roundtrip a`).toBe(rawA);
+          expect(fmtSide(parseSide(rawB, fallback)), `scenario ${sc.id} roundtrip b`).toBe(rawB);
         }
       }
     }
+    expect(resolveDefenderMatchedScenarioIds('Italians', CORE, trees)).toContain(3);
+    expect(resolveDefenderMatchedScenarioIds('Byzantines', CORE, trees)).toContain(4);
+    expect(resolveDefenderMatchedScenarioIds('Burgundians', CORE, trees)).toContain(5);
+  });
+
+  it('closes R1 review regressions: formatMmSs rollover, Turks simulated evidence HP, invalid route/pre fail-closed', () => {
+    // P2-1: 20.33 * 60 + 100 = 1319.8s rounded to 0 decimals -> 22:00 (not 21:60)
+    expect(formatMmSs(20.33 * 60 + 100, 0)).toBe('22:00');
+    expect(formatMmSs(59.96, 1)).toBe('1:00.0');
+
+    // P1-3: Turks fast-imperial evidence reflects simulated 50/100 HP & copy distinguishes 0s wait vs train time
+    const fiTopic = rawStrategies.maps.find((m) => m.mapId === 'arena')!.topics.find((t) => t.slug === 'fast-imperial')!;
+    const turHl = fiTopic.highlights.find((h) => h.civ === 'Turks' && h.column === 'A')!;
+    expect(turHl.summary).not.toContain('抵帝零秒出火枪与手推炮');
+    expect(turHl.summary).toContain('0 秒等待');
+    expect(turHl.summary).toContain('27.2 秒');
+    expect(turHl.summary).toContain('44.8 秒');
+    const ev = resolveHighlightEvidence(turHl as Parameters<typeof resolveHighlightEvidence>[0], CORE, trees, 4, null);
+    expect(ev.dataBasis).toContain('50 HP');
+    expect(ev.dataBasis).toContain('100 HP');
+    expect(ev.dataBasis).toContain('基础 40');
+    expect(ev.dataBasis).toContain('基础 80');
+
+    // P1-2: invalid route & pre fail-closed
+    const badRoute = getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7, true);
+    expect(badRoute.status).toBe('unknown');
+    expect(badRoute.range).toBeNull();
+    expect(badRoute.marchSec).toBeNull();
+
+    const bohAcc = getFastImperialAccess(CORE, trees, 'Bohemians');
+    const bohAge = computeAgeUpLedger('Bohemians');
+    const bohChem = computeChemAndGoldLedger('Bohemians', CORE, trees, bohAge);
+    const bohTl = computeTimelineAndProduction(
+      createDefaultFastImperialState(), 'Bohemians', CORE, trees, bohAge, bohChem,
+      getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7), bohAcc,
+      { timeValid: true, arValid: true, swValid: true, postValid: true, preValid: false },
+    );
+    expect(bohTl.hcTotalCount).toBe(0);
+    expect(bohTl.firstHcOutSec).toBeNull();
   });
 
   it('handles URL round-trip, conflicts, and civ sanitization cleanly', () => {

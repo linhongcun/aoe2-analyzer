@@ -3,7 +3,7 @@
  * 按 mapId:topicSlug 动态 import 对应适配器，保证壳层零静态依赖 relicIncome、mapModels 与 civFormations。
  */
 import type { Core } from '../../data';
-import type { StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
+import type { StrategyInvalidField, StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
 import type { Trees } from '../../domain/types';
 import type { StrategyTopicAdapter, StrategyTopicSharedContext } from './strategyWorkbenchContract';
 
@@ -14,6 +14,7 @@ export interface StrategyAdapterRuntimeCtx {
   readonly trees: Trees | null;
   readonly prevShared: StrategyTopicSharedContext | null;
   readonly formationRoutes?: readonly { readonly id: string }[] | null;
+  readonly invalidFields?: readonly StrategyInvalidField[];
 }
 
 let activeRuntimeCtx: StrategyAdapterRuntimeCtx = { core: null, trees: null, prevShared: null, formationRoutes: null };

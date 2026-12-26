@@ -23,6 +23,7 @@ import {
   buildFastImperialMatrix56,
   computeVillagerDeficitLedger,
   FAST_IMPERIAL_DUEL_SCENARIOS,
+  resolveDefenderMatchedScenarioIds,
 } from '../../../domain/strategyArenaFastImperialEco';
 import {
   buildStrategyFormationsLink,
@@ -54,13 +55,15 @@ function computeAll(state: FastImperialState, shared: StrategyTopicSharedContext
   const prereqWood = computePrereqWoodLedger(civ, core, trees);
   const chem = computeChemAndGoldLedger(civ, core, trees, ageUp);
   const bbcSpeed = core.unitById[36]?.spd ?? 0.7;
-  const route = getArenaRouteSnapshot(model, size, state.drole, state.dtier, bbcSpeed);
+  const routeInvalid = invalidParams.has('dtier') || invalidParams.has('drole');
+  const route = getArenaRouteSnapshot(model, size, state.drole, state.dtier, bbcSpeed, routeInvalid);
   const goldExp = getArenaGoldExposureSnapshot(model, size, state.drole);
   const timeline = computeTimelineAndProduction(state, civ, core, trees, ageUp, chem, route, access, {
     timeValid: !invalidParams.has('aimp') && !invalidParams.has('dimp'),
     arValid: !invalidParams.has('ar'),
     swValid: !invalidParams.has('sw'),
     postValid: !invalidParams.has('post'),
+    preValid: !invalidParams.has('pre'),
   });
   const deficit = computeVillagerDeficitLedger(civ, opp, state.aimp, state.dimp, state.dtcs, state.post, core);
   const rangeDiff = computeSafeRangeDiff(core, trees, opp, state.se, state.gart, state.gsu, access);
@@ -77,7 +80,8 @@ function buildRenderModel(
   const { size, civ, opp, age } = shared;
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arena', 'fast-imperial')!;
-  const calc = computeAll(state, shared, deps, new Set());
+  const invalidParams = new Set((rt.invalidFields ?? []).map((f) => f.param));
+  const calc = computeAll(state, shared, deps, invalidParams);
   const matrixRaw = buildFastImperialMatrix56(core, trees);
   const evByCiv = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
   const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
@@ -138,8 +142,9 @@ function buildRenderModel(
   const siegeLink = buildStrategySiegeLink(calc.siege.siegeConfig, calc.siege.supported);
   const siegeDisabledReason = !calc.access.hasBbc ? '当前文明无手推炮。' : siegeLink.disabledReason;
   const formations = buildStrategyFormationsLink(civ, 4, 0, undefined, rt.formationRoutes);
-  const scenario = FAST_IMPERIAL_DUEL_SCENARIOS.find((s) => s.id === (state.ctr ?? 6)) ?? FAST_IMPERIAL_DUEL_SCENARIOS[5]!;
-  const duelHref = scenario.buildHrefA();
+  const defaultScenarioId = resolveDefenderMatchedScenarioIds(opp, core, trees)[0] ?? 6;
+  const scenario = FAST_IMPERIAL_DUEL_SCENARIOS.find((s) => s.id === (state.ctr ?? defaultScenarioId)) ?? FAST_IMPERIAL_DUEL_SCENARIOS[5]!;
+  const duelHref = scenario.buildHrefA(core, trees);
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（竞技场）', ...mapsLink },

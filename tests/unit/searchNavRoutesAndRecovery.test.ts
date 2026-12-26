@@ -309,7 +309,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     const samples = timeline.timelineSeries!.samples;
     const atArrival = findTimelineSeriesSampleAt(samples, reachAge.reachAt)!;
     expect([reachAge.reachAt, atArrival.aliveVillagers, atArrival.villagers.food, atArrival.villagers.wood]).toEqual([
-      s.arrivalSec, s.totalVillagers, s.foodWorkers, s.woodWorkers,
+      1071.5, s.totalVillagers, s.foodWorkers, s.woodWorkers,
     ]);
     const sampled = Array.from({ length: 17 }, (_, i) => findTimelineSeriesSampleAt(samples, (reachAge.reachAt * i) / 16)!);
     expect({
@@ -321,7 +321,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     // 2. Duel: default DEF_A vs DEF_B melee contact frame at 0.5s
     const d = TOOL_PREVIEW_SAMPLES.duel;
     expect([DEF_A.uid, DEF_A.civ, DEF_A.age, DEF_B.uid, DEF_B.civ, DEF_B.age]).toEqual([
-      d.left.icon.entityId, d.left.civ, d.left.age, d.right.icon.entityId, d.right.civ, d.right.age,
+      d.left.icon.entityId, 'Franks', 4, d.right.icon.entityId, 'Japanese', 4,
     ]);
     const resA = resolveDuelSide(SIM_CTX, CORE.unitById, { ...DEF_A, ageSet: true }, DEF_A.uid);
     const resB = resolveDuelSide(SIM_CTX, CORE.unitById, { ...DEF_B, ageSet: true }, DEF_B.uid);
@@ -330,7 +330,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     const bRows = [buildSim2dRowInput(resB, 1)];
     const sim = mustOk(runSim2d({ a: aRows, b: bRows, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: true } }));
     const vm = buildSim2dReplayViewModel({ kind: 'one', summary: sim.summary, replay: sim.replay!, aRows, bRows, aCivZh: '法兰克', bCivZh: '日本' });
-    const frameIndex = sim.replay!.times.findIndex((t) => Math.abs(t - d.sampleSec) < 0.001);
+    const frameIndex = sim.replay!.times.findIndex((t) => Math.abs(t - 0.5) < 0.001);
     expect(frameIndex).toBeGreaterThan(0);
     const fmStart = getSim2dFrameMetrics(vm, 0);
     const fm = getSim2dFrameMetrics(vm, frameIndex);
@@ -344,21 +344,21 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       civ: string;
       routes: Array<{ id: string; age: number; goldTier?: string; units: { core: number[]; choices?: number[][] } }>;
     }>;
-    const fr = cf.find((c) => c.civ === f.civ)!;
+    const fr = cf.find((c) => c.civ === 'Franks')!;
     const route = fr.routes[0]!;
-    expect([route.id, route.age, route.goldTier, f.condition]).toEqual([f.routeId, f.age, f.goldTier, '法兰克 · 帝王稳态']);
+    expect([route.id, route.age, route.goldTier, f.condition]).toEqual(['franks-paladin-skirmisher', 4, 'balanced', '法兰克 · 帝王稳态']);
     const unitIds = [...route.units.core, ...(route.units.choices?.[0] ?? [])];
     expect(unitIds).toEqual(f.units.map((u) => u.icon.entityId));
     const steady = solveFormationImperialSteady({
       ctx: { core: CORE, trees },
-      civ: f.civ,
+      civ: 'Franks',
       refillUnitIds: unitIds,
       steady: defaultFormationSteadyValues(false),
     });
     expect(steady.ok).toBe(true);
     if (!steady.ok) throw new Error('formation steady failed');
     expect(steady.status).toBe('ok');
-    expect((steady.heroPopMilli + steady.remainingPopMilli) / 1000).toBe(f.totalCount);
+    expect((steady.heroPopMilli + steady.remainingPopMilli) / 1000).toBe(88);
     expect(steady.rows.map((r) => [r.unitId, r.allocation?.qty, r.unitZh])).toEqual(
       f.units.map((u) => [u.icon.entityId, u.count, u.name]),
     );
@@ -369,12 +369,8 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
     const prod = calculateProduction(
       { core: CORE, trees },
       {
-        civ: p.civ,
-        age: p.age,
-        walk: p.walk,
-        farm: p.farm,
-        techs: [],
-        rows: p.rows.map((r) => ({ unit: r.unitId, building: r.buildingId, count: String(r.count) })),
+        civ: 'Franks', age: 3, walk: 3, farm: 1, techs: [],
+        rows: [{ unit: 83, building: 109, count: '1' }, { unit: 24, building: 87, count: '1' }],
       },
     );
     expect(prod.errors).toEqual([]);
@@ -386,7 +382,7 @@ describe('首页四卡静态样例契约与测试期防漂移', () => {
       ['gold', resMap.get('gold')?.rounded ?? 0],
       ['stone', resMap.get('stone')?.rounded ?? 0],
     ]);
-    expect(prod.total).toBe(p.totalWorkers);
+    expect(prod.total).toBe(15);
   });
 });
 

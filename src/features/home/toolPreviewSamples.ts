@@ -11,7 +11,6 @@ export interface PreviewEntityIcon {
 
 export interface PreviewResourceWorker {
   readonly resource: 'food' | 'wood' | 'gold' | 'stone';
-  readonly label: string;
   readonly workers: number;
   readonly fallback: string;
 }
@@ -21,7 +20,6 @@ export interface SandboxPreviewSample {
   readonly condition: string;
   readonly arrivalLabel: string;
   readonly villagersLabel: string;
-  readonly arrivalSec: number;
   readonly totalVillagers: number;
   readonly foodWorkers: number;
   readonly woodWorkers: number;
@@ -35,8 +33,6 @@ export interface SandboxPreviewSample {
 
 export interface DuelSideSample {
   readonly icon: PreviewEntityIcon;
-  readonly civ: string;
-  readonly age: 1 | 2 | 3 | 4;
   readonly hp: number;
   readonly maxHp: number;
 }
@@ -44,8 +40,6 @@ export interface DuelSideSample {
 export interface DuelPreviewSample {
   readonly key: 'duel';
   readonly condition: string;
-  readonly eventSec: number;
-  readonly sampleSec: number;
   readonly left: DuelSideSample;
   readonly right: DuelSideSample;
 }
@@ -59,23 +53,12 @@ export interface FormationUnitSample {
 export interface FormationsPreviewSample {
   readonly key: 'formations';
   readonly condition: string;
-  readonly civ: string;
-  readonly age: 1 | 2 | 3 | 4;
-  readonly goldTier: 'balanced';
-  readonly routeId: string;
-  readonly totalCount: number;
   readonly units: readonly [FormationUnitSample, FormationUnitSample];
 }
 
 export interface ProductionPreviewSample {
   readonly key: 'production';
   readonly condition: string;
-  readonly civ: string;
-  readonly age: 1 | 2 | 3 | 4;
-  readonly walk: number;
-  readonly farm: number;
-  readonly rows: readonly { readonly unitId: number; readonly buildingId: number; readonly count: number }[];
-  readonly totalWorkers: number;
   readonly resources: readonly [PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker];
 }
 
@@ -110,7 +93,6 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
     condition: '到达城堡 17:51 · 33 村民',
     arrivalLabel: '到达城堡 17:51',
     villagersLabel: '33 村民',
-    arrivalSec: 1071.5,
     totalVillagers: 33,
     foodWorkers: 18,
     woodWorkers: 15,
@@ -127,19 +109,13 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   duel: {
     key: 'duel',
     condition: '近战接敌 · 0.5 秒',
-    eventSec: 0.45,
-    sampleSec: 0.5,
     left: {
       icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' },
-      civ: 'Franks',
-      age: 4,
       hp: 155,
       maxHp: 192,
     },
     right: {
       icon: { kind: 'unit', entityId: 359, pic: 104, fallback: '戟' },
-      civ: 'Japanese',
-      age: 4,
       hp: 45,
       maxHp: 60,
     },
@@ -147,11 +123,6 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   formations: {
     key: 'formations',
     condition: '法兰克 · 帝王稳态',
-    civ: 'Franks',
-    age: 4,
-    goldTier: 'balanced',
-    routeId: 'franks-paladin-skirmisher',
-    totalCount: 88,
     units: [
       { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 44 },
       { icon: { kind: 'unit', entityId: 6, pic: 21, fallback: '矛' }, name: '精锐掷矛手', count: 44 },
@@ -165,20 +136,11 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   production: {
     key: 'production',
     condition: '持续生产村民和弩手',
-    civ: 'Franks',
-    age: 3,
-    walk: 3,
-    farm: 1,
-    rows: [
-      { unitId: 83, buildingId: 109, count: 1 },
-      { unitId: 24, buildingId: 87, count: 1 },
-    ],
-    totalWorkers: 15,
     resources: [
-      { resource: 'food', label: '食物', workers: 5, fallback: '食' },
-      { resource: 'wood', label: '木材', workers: 4, fallback: '木' },
-      { resource: 'gold', label: '黄金', workers: 6, fallback: '金' },
-      { resource: 'stone', label: '石料', workers: 0, fallback: '石' },
+      { resource: 'food', workers: 5, fallback: '食' },
+      { resource: 'wood', workers: 4, fallback: '木' },
+      { resource: 'gold', workers: 6, fallback: '金' },
+      { resource: 'stone', workers: 0, fallback: '石' },
     ],
   },
 };

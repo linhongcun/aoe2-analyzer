@@ -1,4 +1,5 @@
-/** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与字符串草稿 Hook）。 */
+/** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与随节点挂载寿命的字符串草稿输入）。 */
+import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import {
@@ -33,6 +34,62 @@ const TIER_OPTIONS: readonly (readonly [FastImperialDistTier, string])[] = [
 
 const DTCS_OPTIONS: readonly FastImperialDtcs[] = [2, 3, 4];
 
+/** 独立挂载的数字草稿字段：隐藏卸载即自动清本字段错误与监听，重挂即重新绑定实际 DOM input。 */
+function FiNumField({
+  draftKey,
+  param,
+  fieldId,
+  label,
+  value,
+  min,
+  max,
+  integer = false,
+  error,
+  onCommit,
+}: {
+  readonly draftKey: string;
+  readonly param: string;
+  readonly fieldId: string;
+  readonly label: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly integer?: boolean;
+  readonly error: string | null;
+  readonly onCommit: (next: number) => void;
+}) {
+  const draft = useStrategyNumericDraft({
+    key: draftKey,
+    param,
+    fieldId,
+    label,
+    value,
+    min,
+    max,
+    integer,
+    maxDecimals: 2,
+    onCommit,
+  });
+  const errId = `${fieldId}-err`;
+  return (
+    <div className="st-field">
+      <label className="st-label" htmlFor={fieldId}>{label}</label>
+      <input
+        id={fieldId}
+        type="text"
+        inputMode={integer ? 'numeric' : 'decimal'}
+        className="st-num-input num"
+        value={draft.text}
+        aria-invalid={draft.invalid || Boolean(error) ? 'true' : undefined}
+        aria-describedby={error ? errId : undefined}
+        onChange={(e) => draft.onChange(e.target.value)}
+        onBlur={draft.onBlur}
+      />
+      {error && <p id={errId} className="st-fi-field-err">{error}</p>}
+    </div>
+  );
+}
+
 export function StrategyFastImperialControls({
   size,
   civ,
@@ -44,45 +101,15 @@ export function StrategyFastImperialControls({
   onChangeShared,
   onChangeState,
 }: StrategyFastImperialControlsProps) {
-  const aimpDraft = useStrategyNumericDraft({
-    key: 'fi-aimp', param: 'aimp', fieldId: 'fi-aimp', label: '攻方抵帝',
-    value: state.aimp, min: 18, max: 24, maxDecimals: 2,
-    onCommit: (next) => onChangeState({ ...state, aimp: next }),
-  });
-  const dimpDraft = useStrategyNumericDraft({
-    key: 'fi-dimp', param: 'dimp', fieldId: 'fi-dimp', label: '守方抵帝',
-    value: state.dimp, min: 22, max: 35, maxDecimals: 2,
-    onCommit: (next) => onChangeState({ ...state, dimp: next }),
-  });
-  const postDraft = useStrategyNumericDraft({
-    key: 'fi-post', param: 'post', fieldId: 'fi-post', label: '抵帝后观察',
-    value: state.post, min: 0, max: 10, maxDecimals: 2,
-    onCommit: (next) => onChangeState({ ...state, post: next }),
-  });
-  const arDraft = useStrategyNumericDraft({
-    key: 'fi-ar', param: 'ar', fieldId: 'fi-ar', label: '靶场座数',
-    value: state.ar, min: 1, max: 4, integer: true,
-    onCommit: (next) => onChangeState({ ...state, ar: next }),
-  });
-  const swDraft = useStrategyNumericDraft({
-    key: 'fi-sw', param: 'sw', fieldId: 'fi-sw', label: '攻城厂座数',
-    value: state.sw, min: 1, max: 2, integer: true,
-    onCommit: (next) => onChangeState({ ...state, sw: next }),
-  });
-  const gsnDraft = useStrategyNumericDraft({
-    key: 'fi-gsn', param: 'gsn', fieldId: 'fi-gsn', label: '齐射炮数',
-    value: state.gsn, min: 1, max: 4, integer: true,
-    onCommit: (next) => onChangeState({ ...state, gsn: next }),
-  });
-
+  const [searchParams, setSearchParams] = useSearchParams();
   const fieldError = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
   const selfZh = civByEn(civ)?.zh ?? civ;
 
+  // 单项冲突修复只删除该单个 URL 键，完整保留其余未修复的非法/冲突参数与告警。
   const resolveConflict = (param: FastImperialConflictFlag['param']) => {
-    if (param === 'pre') onChangeState({ ...state, pre: false, preExplicit: false });
-    else if (param === 'gsu') onChangeState({ ...state, gsu: 36 });
-    else if (param === 'se') onChangeState({ ...state, se: false });
-    else if (param === 'gart') onChangeState({ ...state, gart: false });
+    const nextSp = new URLSearchParams(searchParams);
+    nextSp.delete(param);
+    setSearchParams(nextSp, { replace: true });
   };
 
   return (
@@ -121,41 +148,21 @@ export function StrategyFastImperialControls({
       <p className="st-muted-xs">攻方视角固定为帝王时代直帝；守方时代按时间节点判定。</p>
 
       <div className="st-field-pair">
-        <div className="st-field">
-          <label className="st-label" htmlFor="fi-aimp">攻方抵帝（分）</label>
-          <input
-            id="fi-aimp"
-            type="text"
-            inputMode="decimal"
-            className="st-num-input num"
-            value={aimpDraft.text}
-            aria-invalid={aimpDraft.invalid || Boolean(fieldError('aimp')) ? 'true' : undefined}
-            aria-describedby={fieldError('aimp') ? 'fi-aimp-err' : undefined}
-            onChange={(e) => aimpDraft.onChange(e.target.value)}
-            onBlur={aimpDraft.onBlur}
-          />
-          {fieldError('aimp') && <p id="fi-aimp-err" className="st-fi-field-err">{fieldError('aimp')}</p>}
-        </div>
-        <div className="st-field">
-          <label className="st-label" htmlFor="fi-dimp">守方抵帝（分）</label>
-          <input
-            id="fi-dimp"
-            type="text"
-            inputMode="decimal"
-            className="st-num-input num"
-            value={dimpDraft.text}
-            aria-invalid={dimpDraft.invalid || Boolean(fieldError('dimp')) ? 'true' : undefined}
-            aria-describedby={fieldError('dimp') ? 'fi-dimp-err' : undefined}
-            onChange={(e) => dimpDraft.onChange(e.target.value)}
-            onBlur={dimpDraft.onBlur}
-          />
-          {fieldError('dimp') && <p id="fi-dimp-err" className="st-fi-field-err">{fieldError('dimp')}</p>}
-        </div>
+        <FiNumField
+          draftKey="fi-aimp" param="aimp" fieldId="fi-aimp" label="攻方抵帝（分）"
+          value={state.aimp} min={18} max={24} error={fieldError('aimp')}
+          onCommit={(next) => onChangeState({ ...state, aimp: next })}
+        />
+        <FiNumField
+          draftKey="fi-dimp" param="dimp" fieldId="fi-dimp" label="守方抵帝（分）"
+          value={state.dimp} min={22} max={35} error={fieldError('dimp')}
+          onCommit={(next) => onChangeState({ ...state, dimp: next })}
+        />
       </div>
 
       <div className="st-field">
         <span className="st-label">守方城镇中心</span>
-        <div className="st-seg-row" role="group" aria-label="守方城镇中心">
+        <div id="fi-dtcs" tabIndex={-1} className="st-seg-row" role="group" aria-label="守方城镇中心">
           {DTCS_OPTIONS.map((tc) => (
             <button
               key={tc}
@@ -168,136 +175,105 @@ export function StrategyFastImperialControls({
             </button>
           ))}
         </div>
+        {fieldError('dtcs') && <p className="st-fi-field-err">{fieldError('dtcs')}</p>}
       </div>
 
-      <div className="st-field">
-        <label className="st-label" htmlFor="fi-post">抵帝后观察（分）</label>
-        <input
-          id="fi-post"
-          type="text"
-          inputMode="decimal"
-          className="st-num-input num"
-          value={postDraft.text}
-          aria-invalid={postDraft.invalid || Boolean(fieldError('post')) ? 'true' : undefined}
-          aria-describedby={fieldError('post') ? 'fi-post-err' : undefined}
-          onChange={(e) => postDraft.onChange(e.target.value)}
-          onBlur={postDraft.onBlur}
-        />
-        {fieldError('post') && <p id="fi-post-err" className="st-fi-field-err">{fieldError('post')}</p>}
-      </div>
+      <FiNumField
+        draftKey="fi-post" param="post" fieldId="fi-post" label="抵帝后观察（分）"
+        value={state.post} min={0} max={10} error={fieldError('post')}
+        onCommit={(next) => onChangeState({ ...state, post: next })}
+      />
 
       {!access.hasHc && !access.hasBbc ? (
         <p className="st-note-warn">{selfZh}无法训练火枪手和手推炮。可核对巨型投石机或强弩兵等其他路线。</p>
       ) : (
         <div className="st-field-pair">
           {access.hasHc && (
-            <div className="st-field">
-              <label className="st-label" htmlFor="fi-ar">靶场（座）</label>
-              <input
-                id="fi-ar"
-                type="text"
-                inputMode="numeric"
-                className="st-num-input num"
-                value={arDraft.text}
-                aria-invalid={arDraft.invalid || Boolean(fieldError('ar')) ? 'true' : undefined}
-                aria-describedby={fieldError('ar') ? 'fi-ar-err' : undefined}
-                onChange={(e) => arDraft.onChange(e.target.value)}
-                onBlur={arDraft.onBlur}
-              />
-              {fieldError('ar') && <p id="fi-ar-err" className="st-fi-field-err">{fieldError('ar')}</p>}
-            </div>
+            <FiNumField
+              draftKey="fi-ar" param="ar" fieldId="fi-ar" label="靶场（座）"
+              value={state.ar} min={1} max={4} integer error={fieldError('ar')}
+              onCommit={(next) => onChangeState({ ...state, ar: next })}
+            />
           )}
           {access.hasBbc && (
-            <div className="st-field">
-              <label className="st-label" htmlFor="fi-sw">攻城厂（座）</label>
-              <input
-                id="fi-sw"
-                type="text"
-                inputMode="numeric"
-                className="st-num-input num"
-                value={swDraft.text}
-                aria-invalid={swDraft.invalid || Boolean(fieldError('sw')) ? 'true' : undefined}
-                aria-describedby={fieldError('sw') ? 'fi-sw-err' : undefined}
-                onChange={(e) => swDraft.onChange(e.target.value)}
-                onBlur={swDraft.onBlur}
-              />
-              {fieldError('sw') && <p id="fi-sw-err" className="st-fi-field-err">{fieldError('sw')}</p>}
-            </div>
+            <FiNumField
+              draftKey="fi-sw" param="sw" fieldId="fi-sw" label="攻城厂（座）"
+              value={state.sw} min={1} max={2} integer error={fieldError('sw')}
+              onCommit={(next) => onChangeState({ ...state, sw: next })}
+            />
           )}
         </div>
       )}
 
       {civ === 'Bohemians' && access.hasHc && (
-        <label className="st-fi-check">
-          <input
-            id="fi-pre"
-            type="checkbox"
-            checked={state.pre}
-            onChange={(e) => onChangeState({ ...state, pre: e.target.checked, preExplicit: true })}
-          />
-          <span>升帝途中预攒火枪手</span>
-        </label>
+        <div className="st-field">
+          <label className="st-fi-check">
+            <input
+              id="fi-pre"
+              type="checkbox"
+              checked={state.pre}
+              aria-invalid={fieldError('pre') ? 'true' : undefined}
+              onChange={(e) => onChangeState({ ...state, pre: e.target.checked, preExplicit: true })}
+            />
+            <span>升帝途中预攒火枪手</span>
+          </label>
+          {fieldError('pre') && <p className="st-fi-field-err">{fieldError('pre')}</p>}
+        </div>
       )}
 
       {(size === '3v3' || size === '4v4') && (
         <div className="st-field">
           <span className="st-label">攻方位置</span>
-          <div className="st-seg-row" role="group" aria-label="攻方位置">
+          <div id="fi-drole" tabIndex={-1} className="st-seg-row" role="group" aria-label="攻方位置">
             <button type="button" className="st-chip" aria-pressed={state.drole === 'flank'} onClick={() => onChangeState({ ...state, drole: 'flank' })}>边家</button>
             <button type="button" className="st-chip" aria-pressed={state.drole === 'pocket'} onClick={() => onChangeState({ ...state, drole: 'pocket' })}>内家</button>
           </div>
+          {fieldError('drole') && <p className="st-fi-field-err">{fieldError('drole')}</p>}
         </div>
       )}
 
       <div className="st-field">
         <span className="st-label">推进距离</span>
-        <div className="st-seg-row" role="group" aria-label="推进距离">
+        <div id="fi-dtier" tabIndex={-1} className="st-seg-row" role="group" aria-label="推进距离">
           {TIER_OPTIONS.map(([val, label]) => (
             <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => onChangeState({ ...state, dtier: val })}>
               <span className="nw">{label}</span>
             </button>
           ))}
         </div>
+        {fieldError('dtier') && <p className="st-fi-field-err">{fieldError('dtier')}</p>}
       </div>
 
       {access.hasBbc && (
         <>
           <div className="st-field">
             <span className="st-label">拆除目标</span>
-            <div className="st-chip-wrap" role="group" aria-label="拆除目标">
+            <div id="fi-gtgt" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="拆除目标">
               {FAST_IMPERIAL_TARGETS.map((t) => (
                 <button key={t.id} type="button" className="st-chip" aria-pressed={state.gtgt === t.id} onClick={() => onChangeState({ ...state, gtgt: t.id })}>
                   {t.label}
                 </button>
               ))}
             </div>
+            {fieldError('gtgt') && <p className="st-fi-field-err">{fieldError('gtgt')}</p>}
           </div>
 
           {access.hasBombard && (
             <div className="st-field">
               <span className="st-label">齐射炮型</span>
-              <div className="st-seg-row" role="group" aria-label="齐射炮型">
+              <div id="fi-gsu" tabIndex={-1} className="st-seg-row" role="group" aria-label="齐射炮型">
                 <button type="button" className="st-chip" aria-pressed={state.gsu === 36} onClick={() => onChangeState({ ...state, gsu: 36 })}>手推炮</button>
                 <button type="button" className="st-chip" aria-pressed={state.gsu === 1709} onClick={() => onChangeState({ ...state, gsu: 1709 })}>榴弹炮</button>
               </div>
+              {fieldError('gsu') && <p className="st-fi-field-err">{fieldError('gsu')}</p>}
             </div>
           )}
 
-          <div className="st-field">
-            <label className="st-label" htmlFor="fi-gsn">齐射炮数（门）</label>
-            <input
-              id="fi-gsn"
-              type="text"
-              inputMode="numeric"
-              className="st-num-input num"
-              value={gsnDraft.text}
-              aria-invalid={gsnDraft.invalid || Boolean(fieldError('gsn')) ? 'true' : undefined}
-              aria-describedby={fieldError('gsn') ? 'fi-gsn-err' : undefined}
-              onChange={(e) => gsnDraft.onChange(e.target.value)}
-              onBlur={gsnDraft.onBlur}
-            />
-            {fieldError('gsn') && <p id="fi-gsn-err" className="st-fi-field-err">{fieldError('gsn')}</p>}
-          </div>
+          <FiNumField
+            draftKey="fi-gsn" param="gsn" fieldId="fi-gsn" label="齐射炮数（门）"
+            value={state.gsn} min={1} max={4} integer error={fieldError('gsn')}
+            onCommit={(next) => onChangeState({ ...state, gsn: next })}
+          />
 
           {access.hasSe && (
             <label className="st-fi-check">

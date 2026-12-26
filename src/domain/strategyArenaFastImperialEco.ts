@@ -17,6 +17,7 @@ import {
   getFastImperialAccess,
   type FastImperialDtcs,
 } from './strategyArenaFastImperial';
+import { buildStrategyDuelLink } from './strategyDeepLinks';
 import { techUsableInAge, unitUsableInAge } from './strategyMatrixHelpers';
 import { buildStrategyMixedDuelHref } from './strategyMixLink';
 import type { Trees } from './types';
@@ -67,7 +68,7 @@ export interface FastImperialDuelScenario {
   readonly batch10Result: string;
   readonly costNote: string;
   readonly matchCivs: readonly string[];
-  readonly buildHrefA: () => string | null;
+  readonly buildHrefA: (core: Core, trees: Trees) => string | null;
   readonly altLabel?: string;
   readonly altSingleSeedResult?: string;
   readonly altBatch10Result?: string;
@@ -326,7 +327,13 @@ export const FAST_IMPERIAL_DUEL_SCENARIOS: readonly FastImperialDuelScenario[] =
     batch10Result: '10A–0B（均存 9.8 对 0.0）',
     costNote: '1,360 对 1,330',
     matchCivs: ['Italians', 'Turks'],
-    buildHrefA: () => '/duel?a=882.Italians.4.&b=5.Turks.4.&m=n&na=16&nb=14',
+    buildHrefA: (core, trees) =>
+      buildStrategyDuelLink(core, trees, {
+        a: { uid: 882, civ: 'Italians', age: 4, techs: [] },
+        b: { uid: 5, civ: 'Turks', age: 4, techs: [] },
+        na: 16,
+        nb: 14,
+      }).href,
   },
   {
     id: 4,
@@ -338,7 +345,13 @@ export const FAST_IMPERIAL_DUEL_SCENARIOS: readonly FastImperialDuelScenario[] =
     batch10Result: '10A–0B（均存 21.3 对 0.0）',
     costNote: '1,305 无金 对 1,330',
     matchCivs: ['Byzantines', 'Turks'],
-    buildHrefA: () => '/duel?a=6.Byzantines.3.199-200-211-212-93&b=5.Turks.4.211-212&m=n&na=29&nb=14',
+    buildHrefA: (core, trees) =>
+      buildStrategyDuelLink(core, trees, {
+        a: { uid: 6, civ: 'Byzantines', age: 3, techs: [199, 200, 211, 212, 93] },
+        b: { uid: 5, civ: 'Turks', age: 4, techs: [211, 212] },
+        na: 29,
+        nb: 14,
+      }).href,
   },
   {
     id: 5,
@@ -415,6 +428,14 @@ export function resolveDefenderCounters(opp: string, core: Core, trees: Trees): 
     out.push({ label: '轻骑与投石车反制', detail: '无救赎或专属佣兵时，常见反制为机动骑兵切炮或投石车压制无前排火枪。', highlightScenarioId: 6 });
   }
   return out;
+}
+
+/** 按守方可用反制推导默认匹配情境集合（手动选 ctr 优先）。 */
+export function resolveDefenderMatchedScenarioIds(opp: string, core: Core, trees: Trees): readonly number[] {
+  const ids = resolveDefenderCounters(opp, core, trees)
+    .map((c) => c.highlightScenarioId)
+    .filter((id): id is number => id !== null);
+  return ids.length > 0 ? [...new Set(ids)] : [6];
 }
 
 export function buildFastImperialMatrix56(core: Core, trees: Trees): readonly FastImperialMatrix56Row[] {

@@ -13,16 +13,14 @@ import '../home.css';
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 const STRATEGY_CARD_DESC = '算圣物收益、拍堡耗时与直帝窗口';
 
-type TaskCardCopy = { desc: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
+type TaskCardCopy = { desc?: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
 
 const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
   sandbox: {
-    desc: '选择文明和地图，推演开局步骤与经济曲线。',
     descParts: ['选择文明和地图，', '推演开局步骤与经济曲线。'],
     mobileDesc: '推演开局，查看经济曲线',
   },
   duel: {
-    desc: '配置对战双方，比较伤害并查看战斗回放。',
     descParts: ['配置对战双方，', '比较伤害并查看战斗回放。'],
     mobileDesc: '看交战回放，对比双方掉血',
     gold: true,
@@ -33,7 +31,7 @@ const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
 };
 
 function renderTaskDesc(copy: TaskCardCopy) {
-  if (!copy.descParts) return copy.desc;
+  if (!copy.descParts) return copy.desc ?? '';
   return (
     <>
       <span className="home-task-desc-part">{copy.descParts[0]}</span>

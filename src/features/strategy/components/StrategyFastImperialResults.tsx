@@ -17,6 +17,7 @@ import {
 import {
   FAST_IMPERIAL_DUEL_SCENARIOS,
   resolveDefenderCounters,
+  resolveDefenderMatchedScenarioIds,
   type FastImperialVillagerDeficitLedger,
 } from '../../../domain/strategyArenaFastImperialEco';
 import type { Core } from '../../../data';
@@ -48,14 +49,14 @@ const fmt1 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 1
 const fmt2 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtSigned = (n: number) => (n > 0 ? `+${fmt0(n)}` : n < 0 ? `−${fmt0(Math.abs(n))}` : '0');
 
-function fmtCost(cost: Cost | null): string {
+function fmtCost(cost: Cost | null, zeroLabel = '0 资源'): string {
   if (!cost) return '—';
   const parts: string[] = [];
   if (cost.Food) parts.push(`${fmt0(cost.Food)} 食`);
   if (cost.Wood) parts.push(`${fmt0(cost.Wood)} 木`);
   if (cost.Gold) parts.push(`${fmt0(cost.Gold)} 金`);
   if (cost.Stone) parts.push(`${fmt0(cost.Stone)} 石`);
-  return parts.length ? parts.join(' + ') : '免费';
+  return parts.length ? parts.join(' + ') : zeroLabel;
 }
 
 export function StrategyFastImperialResults({
@@ -83,10 +84,15 @@ export function StrategyFastImperialResults({
   const postBlocked = invalidParams.has('post');
   const arBlocked = invalidParams.has('ar');
   const swBlocked = invalidParams.has('sw');
+  const preBlocked = civ === 'Bohemians' && invalidParams.has('pre');
+  const routeBlocked = invalidParams.has('dtier') || invalidParams.has('drole');
   const siegeBlocked = invalidParams.has('gtgt') || invalidParams.has('gsu') || invalidParams.has('gsn') || invalidParams.has('se');
   const gartBlocked = invalidParams.has('gart');
   const dtcsBlocked = invalidParams.has('dtcs');
+  const armyBlocked = postBlocked || (access.hasHc && (arBlocked || preBlocked)) || (access.hasBbc && swBlocked);
+  const dualNone = !access.hasHc && !access.hasBbc;
   const counters = resolveDefenderCounters(opp, core, trees);
+  const matchedScenarioIds = new Set(resolveDefenderMatchedScenarioIds(opp, core, trees));
 
   const monkDiffBad = rangeDiff.diffVsMonkImp !== null && rangeDiff.diffVsMonkImp < 0;
   const monkDiffWarn = rangeDiff.diffVsMonkImp === 0;
@@ -114,23 +120,25 @@ export function StrategyFastImperialResults({
                 : '请先修正抵帝时刻输入'}
             </span>
           </div>
-          <div className={`st-fi-kpi-card ${timeline.windowExpired ? 'is-warn' : access.hasBbc && !timeBlocked && !swBlocked ? 'is-primary' : ''}`}>
+          <div className={`st-fi-kpi-card ${!timeBlocked && !swBlocked && !routeBlocked && timeline.windowExpired ? 'is-warn' : access.hasBbc && !timeBlocked && !swBlocked && !routeBlocked && route.status === 'known' ? 'is-primary' : ''}`}>
             <span className="st-fi-kv-label">抵墙后有效推进</span>
             <span className="st-fi-kpi-val num nw">
-              {access.hasBbc && !timeBlocked && !swBlocked && timeline.effectivePushMin !== null
+              {access.hasBbc && !timeBlocked && !swBlocked && !routeBlocked && timeline.effectivePushMin !== null
                 ? `${fmt2(timeline.effectivePushMin)} 分`
                 : '—'}
             </span>
             <span className="st-fi-kv-sub">
               {!access.hasBbc
                 ? `${selfZh}无法训练手推炮，仅保留时代领先`
-                : timeline.windowExpired
-                  ? '抵墙时对手已抵帝，领先已消失'
-                  : route.status !== 'known'
-                    ? '等待本档推进距离样本'
-                    : timeBlocked || swBlocked
-                      ? '请先修正时刻或厂数'
-                      : `首炮到墙 ${formatMmSs(timeline.arriveWallSec!, 1)}（射程可提前约 ${fmt1(timeline.rangeEarlyFireSec)} 秒起射）`}
+                : routeBlocked
+                  ? '请先修正推进距离或攻方位置'
+                  : timeBlocked || swBlocked
+                    ? '请先修正时刻或厂数'
+                    : timeline.windowExpired
+                      ? '抵墙时对手已抵帝，领先已消失'
+                      : route.status !== 'known'
+                        ? '等待本档推进距离样本'
+                        : `首炮到墙 ${formatMmSs(timeline.arriveWallSec!, 1)}（射程可提前约 ${fmt1(timeline.rangeEarlyFireSec)} 秒起射）`}
             </span>
           </div>
         </div>
@@ -145,7 +153,11 @@ export function StrategyFastImperialResults({
             <span className="st-fi-node-title">2 · 化学就绪</span>
             <span className="st-fi-node-time num nw">{!timeBlocked ? formatMmSs(timeline.chemReadySec, 0) : '—'}</span>
             <span className="st-fi-node-sub">
-              {chem.isFree ? '免费免研 · 等待 0 秒' : chem.unlockAge <= 3 ? '城堡先研 · 等待 0 秒' : `抵帝后等 ${fmt1(chem.waitAfterImpSec)} 秒`}
+              {chem.isFree
+                ? <>免费免研 · 等待 <span className="num nw">0 秒</span></>
+                : chem.unlockAge <= 3
+                  ? <>城堡先研 · 等待 <span className="num nw">0 秒</span></>
+                  : <>抵帝后等 <span className="num nw">{fmt1(chem.waitAfterImpSec)} 秒</span></>}
             </span>
           </div>
           <div className="st-fi-node">
@@ -154,22 +166,30 @@ export function StrategyFastImperialResults({
               {access.hasBbc && !timeBlocked && timeline.firstBbcOutSec !== null ? formatMmSs(timeline.firstBbcOutSec, 1) : '—'}
             </span>
             <span className="st-fi-node-sub">
-              {access.hasHc && timeline.firstHcOutSec !== null
-                ? (timeline.firstHcReadyAtImp
-                    ? `首火枪抵帝已就绪（等待 0 秒）`
-                    : `首火枪 ${formatMmSs(timeline.firstHcOutSec, 1)}`)
-                : '火枪不可训'}
+              {!access.hasHc
+                ? '火枪不可训'
+                : timeBlocked
+                  ? '请修正抵帝时刻'
+                  : preBlocked
+                    ? '请修正预攒参数'
+                    : timeline.firstHcOutSec !== null
+                      ? (timeline.firstHcReadyAtImp
+                          ? <>首火枪抵帝已就绪（等待 <span className="num nw">0 秒</span>）</>
+                          : <>首火枪 <span className="num nw">{formatMmSs(timeline.firstHcOutSec, 1)}</span></>)
+                      : '—'}
             </span>
           </div>
           <div className="st-fi-node">
             <span className="st-fi-node-title">4 · 首炮到墙</span>
             <span className="st-fi-node-time num nw">
-              {access.hasBbc && !timeBlocked && !swBlocked && timeline.arriveWallSec !== null ? formatMmSs(timeline.arriveWallSec, 1) : '—'}
+              {access.hasBbc && !timeBlocked && !swBlocked && !routeBlocked && timeline.arriveWallSec !== null ? formatMmSs(timeline.arriveWallSec, 1) : '—'}
             </span>
             <span className="st-fi-node-sub">
-              {access.hasBbc && !timeBlocked && !swBlocked && timeline.secondBbcArriveWallSec !== null
-                ? `第 2 门炮 ${formatMmSs(timeline.secondBbcArriveWallSec, 1)}（${state.sw >= 2 ? '双厂同时开造' : '单厂顺序训练'}）`
-                : `${route.label} ${route.selectedTiles !== null ? `${fmt2(route.selectedTiles)} 格` : '读取中'}`}
+              {routeBlocked
+                ? '推进距离或位置无效'
+                : access.hasBbc && !timeBlocked && !swBlocked && timeline.secondBbcArriveWallSec !== null
+                  ? `第 2 门炮 ${formatMmSs(timeline.secondBbcArriveWallSec, 1)}（${state.sw >= 2 ? '双厂同时开造' : '单厂顺序训练'}）`
+                  : `${route.label} ${route.selectedTiles !== null ? `${fmt2(route.selectedTiles)} 格` : '读取中'}`}
             </span>
           </div>
           <div className="st-fi-sep-dashed" aria-hidden="true" />
@@ -204,9 +224,9 @@ export function StrategyFastImperialResults({
           </div>
           <div className="st-fi-kv">
             <span className="st-fi-kv-label">化学价格与等待</span>
-            <span className="st-fi-kv-val num nw">{chem.isFree ? '免费' : fmtCost(chem.cost)}</span>
+            <span className="st-fi-kv-val num nw">{chem.isFree ? '免费' : fmtCost(chem.cost, '免费')}</span>
             <span className="st-fi-kv-sub">
-              {chem.isFree ? '抵帝后等待 0.0 秒' : chem.unlockAge <= 3 ? '城堡时代可先研 · 抵帝等待 0.0 秒' : `抵帝后需等待 ${fmt1(chem.waitAfterImpSec)} 秒`}
+              {chem.isFree ? <>抵帝后等待 <span className="num nw">0.0 秒</span></> : chem.unlockAge <= 3 ? <>城堡时代可先研 · 抵帝等待 <span className="num nw">0.0 秒</span></> : <>抵帝后需等待 <span className="num nw">{fmt1(chem.waitAfterImpSec)} 秒</span></>}
             </span>
           </div>
           <div className="st-fi-kv">
@@ -235,24 +255,31 @@ export function StrategyFastImperialResults({
             <span className="st-fi-kv-val num nw">
               {!postBlocked
                 ? [
-                    access.hasHc && !arBlocked ? `${timeline.hcTotalCount} 火枪` : access.hasHc ? '靶场无效' : '火枪不可训',
-                    access.hasBbc && !swBlocked ? `${timeline.bbcTotalCount} 炮` : access.hasBbc ? '攻城厂无效' : '炮不可训',
+                    !access.hasHc ? '火枪不可训' : arBlocked ? '靶场无效' : preBlocked ? '预攒无效' : `${timeline.hcTotalCount} 火枪`,
+                    !access.hasBbc ? '炮不可训' : swBlocked ? '攻城厂无效' : `${timeline.bbcTotalCount} 炮`,
                   ].join(' + ')
                 : '—'}
             </span>
             <span className="st-fi-kv-sub">
-              {civ === 'Bohemians' && state.pre && access.hasHc
-                ? `预攒 ${timeline.hcPreBuiltCount} + 抵帝后新增 ${timeline.hcAfterImpAddedCount}（关预攒仅 ${timeline.hcNoPreCompareCount} 名火枪）`
-                : access.teamSpeedApplied
-                  ? `已计本文明团队加速（火枪 ${fmt1(timeline.hcCycleSec ?? 0)} 秒 / 炮 ${fmt1(timeline.bbcCycleSec ?? 0)} 秒）`
-                  : '训练费用不含升级费'}
+              {preBlocked
+                ? '预攒参数无效，已暂停火枪产出'
+                : civ === 'Bohemians' && state.pre && access.hasHc && !arBlocked && !postBlocked
+                  ? `预攒 ${timeline.hcPreBuiltCount} + 抵帝后新增 ${timeline.hcAfterImpAddedCount}（关预攒仅 ${timeline.hcNoPreCompareCount} 名火枪）`
+                  : access.teamSpeedApplied
+                    ? `已计本文明团队加速（火枪 ${fmt1(timeline.hcCycleSec ?? 0)} 秒 / 炮 ${fmt1(timeline.bbcCycleSec ?? 0)} 秒）`
+                    : '训练费用不含升级费'}
             </span>
           </div>
           <div className="st-fi-kv">
             <span className="st-fi-kv-label">成型兵力支出</span>
-            <span className="st-fi-kv-val num nw">{!postBlocked ? fmtCost(timeline.armyCost) : '—'}</span>
-            {timeline.armyNoPreCost && (
-              <span className="st-fi-kv-sub">关预攒对照支出：<span className="num nw">{fmtCost(timeline.armyNoPreCost)}</span></span>
+            <span className="st-fi-kv-val num nw">
+              {dualNone ? '不适用' : armyBlocked ? '—' : fmtCost(timeline.armyCost, '0 资源')}
+            </span>
+            {armyBlocked && !dualNone && (
+              <span className="st-fi-kv-sub">请修正靶场、攻城厂、观察时长或预攒参数</span>
+            )}
+            {!armyBlocked && timeline.armyNoPreCost && (
+              <span className="st-fi-kv-sub">关预攒对照支出：<span className="num nw">{fmtCost(timeline.armyNoPreCost, '0 资源')}</span></span>
             )}
           </div>
           <div className="st-fi-kv">
@@ -354,9 +381,9 @@ export function StrategyFastImperialResults({
         <h3 style={{ marginTop: 14 }}>典型战局 · 甲方结果 · 10 局样本</h3>
         <div className="st-fi-duel-grid">
           {FAST_IMPERIAL_DUEL_SCENARIOS.map((sc) => {
-            const hrefA = sc.buildHrefA();
+            const hrefA = sc.buildHrefA(core, trees);
             const altHref = sc.altBuildHref ? sc.altBuildHref() : null;
-            const isMatch = sc.matchCivs.includes(civ) || sc.matchCivs.includes(opp);
+            const isMatch = matchedScenarioIds.has(sc.id);
             const isSelected = state.ctr === sc.id;
             return (
               <article key={sc.id} className={`st-fi-duel-card${isMatch ? ' is-match' : ''}${isSelected ? ' is-selected' : ''}`}>

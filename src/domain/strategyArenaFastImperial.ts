@@ -199,12 +199,16 @@ export function getArenaRouteSnapshot(
   role: FastImperialRole,
   tier: FastImperialDistTier,
   bbcSpeed: number,
+  invalid = false,
 ): FastImperialRouteSnapshot {
   const effectiveRole: FastImperialRole = size === '3v3' || size === '4v4' ? role : 'flank';
   const routeId: MapSpatialRouteId = size === '1v1'
     ? 'solo_to_enemy_wall'
     : effectiveRole === 'pocket' ? 'pocket_to_same_enemy_flank_wall' : 'flank_to_direct_enemy_wall';
   const label = size === '1v1' ? '己门至敌墙' : effectiveRole === 'pocket' ? '内家至敌边墙' : '边家至敌边墙';
+  if (invalid) {
+    return { routeId, label, status: 'unknown', range: null, selectedTiles: null, marchSec: null, marchP10Sec: null, marchP90Sec: null, forwardWorkshopStatus: model?.distances.forwardWorkshopToEnemyWallTiles?.status === 'known' ? 'known' : 'unknown' };
+  }
   if (!model) {
     return { routeId, label, status: 'loading', range: null, selectedTiles: null, marchSec: null, marchP10Sec: null, marchP90Sec: null, forwardWorkshopStatus: 'loading' };
   }
@@ -257,8 +261,9 @@ export function computeTimelineAndProduction(
   chem: FastImperialChemGoldLedger,
   route: FastImperialRouteSnapshot,
   access: FastImperialAccess,
-  opts: { readonly timeValid: boolean; readonly arValid: boolean; readonly swValid: boolean; readonly postValid: boolean },
+  opts: { readonly timeValid: boolean; readonly arValid: boolean; readonly swValid: boolean; readonly postValid: boolean; readonly preValid?: boolean },
 ): FastImperialTimelineLedger {
+  const preValid = opts.preValid !== false;
   const aimpSec = state.aimp * 60;
   const dimpSec = state.dimp * 60;
   const chemReadySec = aimpSec + chem.waitAfterImpSec;
@@ -276,11 +281,12 @@ export function computeTimelineAndProduction(
   const hcCycleSec = hcLine?.seconds ?? null;
   const bbcCycleSec = bbcLine?.seconds ?? null;
 
-  const bohemiaPreActive = civ === 'Bohemians' && state.pre && access.hasHc;
+  const bohemiaPreActive = civ === 'Bohemians' && preValid && state.pre && access.hasHc;
+  const bohemiaPreBlocked = civ === 'Bohemians' && !preValid && access.hasHc;
   const rImp = ageUp.imperial.researchSec;
   const firstHcReadyAtImp = bohemiaPreActive && hcCycleSec !== null && rImp >= hcCycleSec - FLOOR_EPS;
   const firstHcPreBuiltSec = bohemiaPreActive && hcCycleSec !== null ? aimpSec - rImp + hcCycleSec : null;
-  const firstHcOutSec = opts.timeValid && hcCycleSec !== null
+  const firstHcOutSec = opts.timeValid && !bohemiaPreBlocked && hcCycleSec !== null
     ? (firstHcReadyAtImp ? aimpSec : chemReadySec + hcCycleSec)
     : null;
   const firstBbcOutSec = opts.timeValid && bbcCycleSec !== null ? chemReadySec + bbcCycleSec : null;
@@ -300,7 +306,7 @@ export function computeTimelineAndProduction(
   let hcAfterImpAddedCount = 0;
   let hcTotalCount = 0;
   let hcNoPreCompareCount = 0;
-  if (access.hasHc && hcCycleSec !== null && opts.arValid && opts.postValid) {
+  if (access.hasHc && !bohemiaPreBlocked && hcCycleSec !== null && opts.arValid && opts.postValid) {
     if (bohemiaPreActive) {
       hcPreBuiltCount = Math.floor(rImp / hcCycleSec + FLOOR_EPS) * state.ar;
       hcTotalCount = Math.floor((rImp + postSec) / hcCycleSec + FLOOR_EPS) * state.ar;
@@ -407,9 +413,10 @@ export function computeFastImperialSiege(
 export function formatMmSs(totalSec: number, decimals = 1): string {
   if (!Number.isFinite(totalSec)) return '—';
   const sign = totalSec < 0 ? '−' : '';
-  const abs = Math.abs(totalSec);
-  const mins = Math.floor(abs / 60);
-  const secs = abs - mins * 60;
+  const factor = 10 ** decimals;
+  const rounded = Math.round(Math.abs(totalSec) * factor) / factor;
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded - mins * 60;
   const secStr = decimals > 0 ? secs.toFixed(decimals).padStart(3 + decimals, '0') : String(Math.round(secs)).padStart(2, '0');
   return `${sign}${mins}:${secStr}`;
 }
