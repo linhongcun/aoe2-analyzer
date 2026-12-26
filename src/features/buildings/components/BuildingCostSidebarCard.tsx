@@ -33,6 +33,8 @@ export interface BuildingCostSidebarCardProps {
   readonly researchSummary: BuildingResearchSummaryView | null;
   readonly constructionPlan: BuildingConstructionPlan;
   readonly showSiege: boolean;
+  readonly siegeHref?: string;
+  readonly siegeNote?: string;
   readonly healingState: BuildingHealingLinkState;
   readonly showCivRank: boolean;
   readonly treesPending: boolean;
@@ -60,7 +62,7 @@ function buildGuideCopy(singleOwnerZh: string | null, unavailableCivName: string
 
 export function BuildingCostSidebarCard({
   b, civ, age, selectedTechCount, unavailableCivName, effectiveCost, researchSummary, constructionPlan,
-  showSiege, healingState, showCivRank, treesPending, treesError, unlockNotice,
+  showSiege, siegeHref, siegeNote, healingState, showCivRank, treesPending, treesError, unlockNotice,
   onRetryTrees, onJumpHeroCost, onCompareCurrentAgeCost, onFocusAgeControl, onOpenUnlockPanel, onGuideSelect,
 }: BuildingCostSidebarCardProps) {
   const guideDescId = useId();
@@ -81,6 +83,8 @@ export function BuildingCostSidebarCard({
   const hasEstimatedCost = effectiveCost !== null && (effectiveCost.undecodedTechNames.length > 0 || effectiveCost.unsupportedDiscountLabels.length > 0);
   const totalRes = effectiveCost ? fmtTrim(costSum(effectiveCost.cost), 1) : null;
 
+  const resolvedSiegeHref = siegeHref ?? `/siege?bldg=${b.id}`;
+  const resolvedSiegeNote = siegeNote ?? `仅带入${b.zh}，按通用目标计算。`;
   const guideButtons = [
     constructionSupported && { target: 'construction' as const, icon: 'users' as const, label: '比较多人施工', dt: 'construction-guide', tid: 'building-construction-guide' },
     healingState.supported && { target: 'healing' as const, icon: 'heart-pulse' as const, label: '算驻军回血', dt: 'healing-guide', tid: 'building-healing-guide' },
@@ -216,8 +220,8 @@ export function BuildingCostSidebarCard({
                   )}
                   {showSiege && (
                     <div className="bd-tool-item">
-                      <Link className="bd-btn bd-tool-full" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry"><Icon name="hammer" /><span>算攻城拆这座</span></Link>
-                      <p className="bd-kicker bd-tool-note">仅带入{b.zh}，按通用目标计算。</p>
+                      <Link className="bd-btn bd-tool-full" to={resolvedSiegeHref} data-testid="building-siege-entry"><Icon name="hammer" /><span>算攻城拆这座</span></Link>
+                      <p className="bd-kicker bd-tool-note">{resolvedSiegeNote}</p>
                     </div>
                   )}
                 </div>
@@ -237,11 +241,11 @@ export function BuildingCostSidebarCard({
                     <span className="bd-tools-ready-label"><Icon name="check" className="ic" />立即可用</span>
                     <span className="bd-tools-group-meta">无需选择文明</span>
                   </div>
-                  <Link className="bd-btn bd-btn-ready" to={`/siege?bldg=${b.id}`} data-testid="building-siege-entry">
+                  <Link className="bd-btn bd-btn-ready" to={resolvedSiegeHref} data-testid="building-siege-entry">
                     <span className="bd-tool-main"><Icon name="hammer" className="ic" />算攻城拆这座</span>
                     <Icon name="arrow-right" className="ic bd-tool-arrow" />
                   </Link>
-                  <p className="bd-kicker bd-tool-note">仅带入{b.zh}，按通用目标计算。</p>
+                  <p className="bd-kicker bd-tool-note">{resolvedSiegeNote}</p>
                 </div>
               )}
               {showGuideGroup && (

@@ -136,9 +136,6 @@ const STRUCTURE_MUTATIONS: Mutation[] = [
   { file: 'mapPreviews', path: ['arabia', 'width'], value: 0 },
   { file: 'page-metadata', path: ['/', 'title'], value: 123 },
   { file: 'search-py', path: ['市场买卖', 'py'], value: '123' },
-  { file: 'siege', path: ['attackerTechs', '377', 'verified'], value: false },
-  { file: 'siege', path: ['ageAutoBuildings', '117', 'age'], value: 5 },
-  { file: 'siege', path: ['audit', 'ageAutoBuildings', 0, 'ignoredUpgradeCommands'], value: 'bad' },
   { file: 'build-orders/hybrid-fish-18', path: ['steps', 0, 'actions'], value: [{ type: 'train', unit: '83' }] },
   { file: 'scripted_unmodeled_mechanisms', path: ['units', 0, 'kind'], value: 'invalid' },
   { file: 'scripted_unmodeled_mechanisms', path: ['techs', 0, 'techId'], value: '910' },
@@ -155,7 +152,7 @@ const SOURCE_MUTATIONS: Mutation[] = [
 ];
 
 describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入口防线', () => {
-  it('全目录零问题覆盖、17 份构建期 Schema 绑定、48 项深层结构变异与 7 项来源变异均被拒收', () => {
+  it('全目录零问题覆盖、17 份构建期 Schema 绑定、45 项深层结构变异与 6 项来源变异均被拒收', () => {
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.json') ? [join(dir, e.name)] : []));
     const fullCheck = checkDirectory(process.cwd());

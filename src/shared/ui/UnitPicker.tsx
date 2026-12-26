@@ -34,12 +34,13 @@ export interface UnitPickerProps {
   unavailableText?: string;
   rawValue?: number | string;
   formatLabel?: (unit: Unit) => string;
+  optionBadge?: (unit: Unit) => string | null;
   portalClassName?: string;
 }
 
 export function UnitPicker({
   id, value, list, onChange, label, civ, allowUnavailable = true, unavailableGroupTitle,
-  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel, portalClassName,
+  disabled, describedBy, invalid, unavailableText, rawValue, formatLabel, optionBadge, portalClassName,
 }: UnitPickerProps) {
   const validCiv = resolveValidCiv(civ);
   const [open, setOpen] = useState(false);
@@ -142,6 +143,8 @@ export function UnitPicker({
 
   const hasFilters = Boolean(role || effectiveOnlyAvailable);
   const triggerText = unavailableText ?? (value ? (formatLabel ? formatLabel(value) : value.zh) : '请选择单位');
+  const visibleSub = value && !unavailableText ? value.en : '';
+  const triggerAriaLabel = visibleSub ? `${label}：${triggerText} ${visibleSub}` : `${label}：${triggerText}`;
   const dataValue = rawValue !== undefined ? String(rawValue) : value?.id !== undefined ? String(value.id) : undefined;
 
   return (
@@ -154,7 +157,7 @@ export function UnitPicker({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-label={`${label}：${triggerText}`}
+        aria-label={triggerAriaLabel}
         aria-describedby={describedBy}
         aria-invalid={invalid || undefined}
         data-value={dataValue}
@@ -163,7 +166,7 @@ export function UnitPicker({
         {value && <UnitIcon u={value} eager />}
         <span className="cp-name">
           {triggerText}
-          {value && !unavailableText && <small> {value.en}</small>}
+          {visibleSub && <small> {visibleSub}</small>}
         </span>
         <Icon name="chevron-down" />
       </button>
@@ -256,6 +259,7 @@ export function UnitPicker({
                     {entry.elite && <EliteBadge />}
                     {validCiv && available && entry.u.type === 'UniqueUnit' && <span className="up-badge up-badge-uq">独特单位</span>}
                     {matchKind === 'py' && <span className="up-badge up-badge-py">拼音命中</span>}
+                    {optionBadge?.(entry.u) && <span className="up-badge up-badge-unavail">{optionBadge(entry.u)}</span>}
                     {!available && civZh && <span className="up-badge up-badge-unavail">{`${civZh}不可用`}</span>}
                   </span>
                   <small className="up-sub">{`${entry.u.en} · ${site}${ageText ? ` · ${ageText}` : ''}`}</small>
