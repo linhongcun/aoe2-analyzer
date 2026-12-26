@@ -8,8 +8,8 @@
 #builds.pane .sbx-map-card { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 64px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-2); color: var(--color-text-2); text-align: left; cursor: pointer; }
 #builds.pane .sbx-map-card:hover { border-color: var(--color-accent-border); color: var(--color-text); }
 #builds.pane .sbx-map-card.is-on { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
-#builds.pane .sbx-map-thumb { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
-#builds.pane .sbx-map-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#builds.pane .sbx-map-thumb { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); overflow: hidden; }
+#builds.pane .sbx-map-thumb img { width: 36px; height: 36px; object-fit: contain; display: block; }
 #builds.pane .sbx-map-card-copy { display: grid; gap: 2px; min-width: 0; }
 #builds.pane .sbx-map-card-copy strong { font-size: var(--fs-sm); line-height: 1.25; color: inherit; }
 #builds.pane .sbx-map-card-copy small { font-size: var(--fs-xs); line-height: 1.25; color: var(--color-muted); }
@@ -260,12 +260,13 @@
 #builds.pane .sbx-arena-income-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 #builds.pane .sbx-arena-cut-row { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); }
 
-/* —— 容器与响应式断点 —— */
+#builds.pane .sbx-map-card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* —— 容器与响应式断点（issue 2620：通用独占首行 + 4 图 2x2，实图 36x36） —— */
 @container cbo-start (max-width: 690px) {
-  #builds.pane .sbx-map-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  #builds.pane .sbx-map-card:nth-child(-n + 3) { grid-column: span 2; }
-  #builds.pane .sbx-map-card:nth-child(n + 4) { grid-column: span 3; }
-  #builds.pane .sbx-map-card:nth-child(-n + 3) .sbx-map-thumb { display: none; }
+  #builds.pane .sbx-map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  #builds.pane .sbx-map-card { min-height: 64px; padding: var(--space-2); }
+  #builds.pane .sbx-map-card:first-child { grid-column: 1 / -1; min-height: 54px; }
+  #builds.pane .sbx-map-card:first-child .sbx-map-card-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px var(--space-2); }
 }
 @media (min-width: 901px) {
   #builds.pane .sbx-ms-opp-field .cp-panel { left: auto; right: 0; }

@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
+import '../../src/data/mapModels';
 import { ASSUMPTIONS, type EcoData } from '../../src/domain/buildSim';
 import { createCashflowRecorder } from '../../src/domain/buildSimOpening';
 import type { BuildSimObservationTrace } from '../../src/domain/buildSimObservationTypes';

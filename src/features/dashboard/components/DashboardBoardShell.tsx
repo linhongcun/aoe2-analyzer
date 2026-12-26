@@ -132,6 +132,17 @@ function useDashboardShellFocusHelpers() {
   }, []);
 }
 
+function renderScopeBrief(text: string): ReactNode {
+  const tokenPattern = /(DE \d+|全?\s*\d+\s*国|1v1)/g;
+  return text.split(tokenPattern).map((part, i) =>
+    /^(?:DE \d+|全?\s*\d+\s*国|1v1)$/.test(part) ? (
+      <span key={i} className="num nw">{part}</span>
+    ) : (
+      part
+    ),
+  );
+}
+
 function focusAnchorTarget(target: HTMLElement): void {
   const safeTop = topbarBottom() + 16;
   const rect = target.getBoundingClientRect();
@@ -327,7 +338,7 @@ export function DashboardBoardShell({
         <summary className="dash-scope-summary ds-row-between">
           <span className="dash-scope-brief ds-row">
             <Icon name="database" />
-            <span>{board.scopeBrief}</span>
+            <span>{renderScopeBrief(board.scopeBrief)}</span>
           </span>
           <span className="dash-scope-toggle ds-inline-sm">
             <span className="dash-scope-more">口径说明</span>

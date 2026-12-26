@@ -336,3 +336,59 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* —— 第 4 主 Tab「反事实对照」与页底持续生产交接（issue 2620） —— */
+.sbx-cf-panel { display: grid; gap: var(--space-3); min-width: 0; }
+.sbx-cf-list { display: grid; gap: var(--space-3); min-width: 0; }
+.sbx-cf-card, .sbx-cf-empty, .sbx-prod-handoff { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-1); min-width: 0; container-type: inline-size; }
+.sbx-cf-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.sbx-cf-card-title { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); }
+.sbx-cf-card-title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.sbx-cf-card-title .ic { width: 16px; height: 16px; color: var(--color-accent); flex: none; }
+.sbx-cf-context { padding: 1px 7px; border: 1px solid var(--color-line); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-muted); font-size: var(--fs-xs); font-weight: 600; }
+.sbx-cf-card-sub { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.5; }
+.sbx-cf-result-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr); gap: var(--space-3); align-items: start; }
+.sbx-cf-table-col, .sbx-cf-side-col { display: grid; gap: var(--space-2); min-width: 0; }
+.sbx-cf-primary-row td { background: var(--color-surface-2); }
+.sbx-cf-zone-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.sbx-cf-zone-table th, .sbx-cf-zone-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-line); text-align: right; }
+.sbx-cf-zone-table th:first-child, .sbx-cf-zone-table td:first-child { text-align: left; }
+.sbx-cf-zone-table thead th { color: var(--color-muted); font-weight: 650; }
+.sbx-cf-empty-head h4 { margin: 0; font-size: var(--fs-sm); color: var(--color-text); }
+.sbx-cf-empty-head p { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.5; }
+.sbx-cf-cond-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.sbx-cf-cond-card { display: grid; align-content: space-between; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.sbx-cf-cond-card strong { display: block; font-size: var(--fs-xs); color: var(--color-text); }
+.sbx-cf-cond-card p { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.45; }
+.sbx-cf-more { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); padding: 0 var(--space-4) var(--space-3); }
+.sbx-cf-more > summary { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 650; color: var(--color-text-2); cursor: pointer; }
+.sbx-cf-more[open] > summary .sbx-fold-chevron { transform: rotate(180deg); }
+.sbx-cf-stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-warn); border-radius: var(--radius-card); background: var(--color-warn-soft); color: var(--color-text); font-size: var(--fs-xs); }
+.sbx-cf-stale-copy { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.sbx-cf-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-bad-soft); color: var(--color-text); font-size: var(--fs-xs); }
+.sbx-duel-load-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: color-mix(in srgb, var(--color-bg) 72%, transparent); }
+.sbx-duel-load-dialog { width: min(100%, 420px); display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3); }
+.sbx-duel-load-msg { margin: 0; font-size: var(--fs-sm); line-height: 1.5; }
+.sbx-cf-jump-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-link); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.sbx-cf-jump-link:hover { background: var(--color-link-soft); }
+.sbx-cf-jump-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sbx-cf-jump-link .ic { width: 14px; height: 14px; flex: none; }
+.sbx-harass-cf-jump { margin-top: 4px; display: flex; justify-content: flex-end; }
+.sbx-prod-handoff { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.sbx-prod-handoff-copy { display: grid; gap: 4px; flex: 1 1 320px; min-width: 0; }
+.sbx-prod-handoff-copy h4 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-text); }
+.sbx-prod-handoff-copy h4 .ic { width: 16px; height: 16px; color: var(--color-accent); flex: none; }
+.sbx-prod-handoff-copy p { margin: 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.5; }
+.sbx-prod-handoff-note { color: var(--color-muted); }
+.sbx-prod-handoff-hint { color: var(--color-link); font-weight: 600; }
+.sbx-prod-handoff-reason { color: var(--color-warn); font-weight: 600; }
+.sbx-prod-handoff-cta { flex: none; }
+.sbx-prod-handoff-cta a { text-decoration: none; }
+@media (max-width: 900px) {
+  .sbx-cf-result-grid, .sbx-cf-cond-grid { grid-template-columns: minmax(0, 1fr); }
+  .sbx-prod-handoff-cta, .sbx-prod-handoff-cta .sbx-compare-btn { width: 100%; }
+}
+@media (max-width: 720px) {
+  .sbx-cf-card, .sbx-cf-empty, .sbx-prod-handoff { padding: var(--space-3); }
+  .sbx-compare-table th, .sbx-compare-table td { padding-inline: 4px; }
+}

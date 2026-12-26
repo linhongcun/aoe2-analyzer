@@ -288,7 +288,7 @@ export default function EconomyPhysicalSection({
                       role="radio"
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
-                      className={checked ? 'is-active' : undefined}
+                      className={checked ? 'on' : undefined}
                       onClick={() => onFilterChange({ farmCount: scale })}
                     >
                       <Num>{scale} 块</Num>
@@ -309,7 +309,7 @@ export default function EconomyPhysicalSection({
                       role="radio"
                       aria-checked={checked}
                       tabIndex={checked ? 0 : -1}
-                      className={checked ? 'is-active' : undefined}
+                      className={checked ? 'on' : undefined}
                       onClick={() => onFilterChange({ withHandcart: flag })}
                     >
                       {flag ? '已升' : '未升'}

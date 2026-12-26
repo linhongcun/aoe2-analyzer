@@ -280,6 +280,12 @@ export interface BoardQuery {
   readonly anchorId?: string;
 }
 
+export function isCivModelAnchorConflict(theater: string | undefined, anchorId: string | undefined): boolean {
+  if (!anchorId) return false;
+  if (theater === 'naval') return LAND_ONLY_ANCHORS.has(anchorId);
+  return anchorId === 'dash-naval';
+}
+
 export function resolveBoardQuery(slug: DashboardSlug, input: string | URLSearchParams, hash = ''): BoardQuery {
   const params = asSearchParams(input);
   const rawInput = typeof input === 'string' ? input : input.toString();
@@ -310,8 +316,15 @@ export function resolveBoardQuery(slug: DashboardSlug, input: string | URLSearch
     subInvalid = true;
   }
 
-  // Bare #dash-naval on civ-model windows ensures NavalWindowsSection mounts.
-  if (slug === 'civ-model' && resolvedSub === 'windows' && anchorInfo?.anchorId === 'dash-naval' && !cleanParams.has('theater')) {
+  // Bare #dash-naval with no conflicting land params injects theater=naval on civ-model windows.
+  if (
+    slug === 'civ-model' &&
+    resolvedSub === 'windows' &&
+    anchorInfo?.anchorId === 'dash-naval' &&
+    !cleanParams.has('theater') &&
+    !cleanParams.has('span') &&
+    !cleanParams.has('scope')
+  ) {
     cleanParams.set('theater', 'naval');
   }
 
@@ -319,8 +332,7 @@ export function resolveBoardQuery(slug: DashboardSlug, input: string | URLSearch
   const navalConflict =
     slug === 'civ-model' &&
     resolvedSub === 'windows' &&
-    normalized.params.theater === 'naval' &&
-    Boolean(anchorInfo && LAND_ONLY_ANCHORS.has(anchorInfo.anchorId));
+    isCivModelAnchorConflict(normalized.params.theater, anchorInfo?.anchorId);
   const anchorMatches = Boolean(
     anchorInfo &&
     !navalConflict &&

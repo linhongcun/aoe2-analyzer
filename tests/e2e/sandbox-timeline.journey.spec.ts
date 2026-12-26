@@ -15,7 +15,7 @@ const FRANKS_25 = '/sandbox?v=1&civ=Franks&age=3&bld=101:1,104:1&tech=14,202&pro
 const FRANKS_HARASS = '/sandbox?v=1&civ=Franks&bld=101:2&prod=83:109:1,38:101:2&ev=gr:720:c,rs:630:w:4:30';
 
 test('4D timeline chart keyboard navigation, area/step toggle, anti-whiteboard & harassment readout lock', async ({ page }) => {
-  await openRoute(page, FRANKS_HARASS, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, FRANKS_HARASS, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
   await activateSandboxChart(page);
   await expect(page.locator('.tl-row, .tl-bar')).toHaveCount(0);
 
@@ -79,9 +79,9 @@ test('4D timeline chart keyboard navigation, area/step toggle, anti-whiteboard &
 
 test('animation/steps sync, bottleneck jump to paid sub-event, zero-residual ledger & same-tick siblings', async ({ page }) => {
   test.setTimeout(90_000);
-  await openRoute(page, FRANKS_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
-
-  // Zero practice / autofollow residue & single-column layout
+  await openRoute(page, FRANKS_25, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('sbx-tab-chart')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('sbx-tab-animation').click();
   await expect(page.getByTestId('sbx-tab-animation')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('sbx-rate-12')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-testid^="sbx-practice"], [data-testid="sbx-autofollow-switch"], .sbx-player-col')).toHaveCount(0);
@@ -135,8 +135,8 @@ test('horizon divider alignment, responsive layout hygiene & Axe WCAG AA', async
 
 test('main & mini player playback sync and positive growth feedback vs backward silence', async ({ page }) => {
   test.setTimeout(90_000);
-  // 1. Main player plays to end (25:00) and replays on click
-  await openRoute(page, FRANKS_25, '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, FRANKS_25, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('sbx-tab-animation').click();
   const clockInput = page.getByTestId('sbx-clock-input');
   await seekSandboxClock(page, '24:59');
   await page.getByTestId('sbx-btn-play').click();
@@ -149,8 +149,8 @@ test('main & mini player playback sync and positive growth feedback vs backward 
   await page.getByTestId('sbx-btn-play').click();
   await expect(page.getByTestId('sbx-play-status')).not.toContainText('播放中');
 
-  // 2. Mini-player at 390px advances shared clock without scrolling and pauses cleanly
-  await openRoute(page, FRANKS_25, '[data-testid="sbx-time-player"]', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, FRANKS_25, '[data-testid="sbx-reading-tabs"]', { viewport: { width: 390, height: 844 } });
+  await page.getByTestId('sbx-tab-animation').click();
   await seekSandboxClock(page, '18:50');
   await page.getByTestId('sbx-clock-input').blur();
   await nextFrames(page, 2);
@@ -174,8 +174,8 @@ test('main & mini player playback sync and positive growth feedback vs backward 
   await page.getByTestId('sbx-mini-play').click();
   await expect(page.getByTestId('sbx-play-status')).not.toContainText('播放中');
 
-  // 3. Forward seek triggers positive growth badges; backward seek stays silent
-  await openRoute(page, '/sandbox?v=1&civ=Franks', '[data-testid="sbx-time-player"]', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/sandbox?v=1&civ=Franks', '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('sbx-tab-animation').click();
   await expect(page.locator('[data-testid^="sbx-growth-"]')).toHaveCount(0);
   await seekSandboxClock(page, '0:00');
   await seekSandboxClock(page, '1:15.1');
@@ -187,7 +187,7 @@ test('main & mini player playback sync and positive growth feedback vs backward 
 });
 
 async function openChart(page: Page, route: string, width: number, theme: 'dark' | 'light', height = 850) {
-  await openRoute(page, route, '[data-testid="sbx-time-player"]', { viewport: { width, height }, theme, waitFonts: true });
+  await openRoute(page, route, '[data-testid="sbx-reading-tabs"]', { viewport: { width, height }, theme, waitFonts: true });
   await activateSandboxChart(page);
   await nextFrames(page);
 }

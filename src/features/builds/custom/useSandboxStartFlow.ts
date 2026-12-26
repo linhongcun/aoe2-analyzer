@@ -52,7 +52,7 @@ export function useSandboxStartFlow({
 }: {
   readonly draft: CustomBuildDraft;
   readonly opening: ResolvedOpeningState;
-  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
+  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { intent?: 'formEdit'; autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
   readonly syncMapInUrl?: (mapId: string | null) => void;
   readonly clearMapRequestError?: () => void;
   readonly clearOpeningDecodeError: () => void;
@@ -81,7 +81,7 @@ export function useSandboxStartFlow({
       localApply?.();
       clearOpeningDecodeError();
       if (nextMapId !== undefined) clearMapRequestError?.();
-      updateDraft(mutate, { message, syncUrl: nextMapId !== undefined });
+      updateDraft(mutate, { intent: 'formEdit', autosolve: false, message, syncUrl: nextMapId !== undefined });
     },
     [clearOpeningDecodeError, clearMapRequestError, updateDraft],
   );

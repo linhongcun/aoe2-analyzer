@@ -1,6 +1,7 @@
 /** Unit tests for single-hop lossless legacy dashboard redirects (issue 2643). */
 import { describe, expect, it } from 'vitest';
 import { resolveLegacyDashboardRedirect } from '../../src/domain/dashboardLegacyRedirect';
+import { resolveBoardQuery } from '../../src/domain/dashboardUrl';
 
 describe('resolveLegacyDashboardRedirect (issue 2643)', () => {
   it('routes default and top-level legacy tabs cleanly', () => {
@@ -46,6 +47,16 @@ describe('resolveLegacyDashboardRedirect (issue 2643)', () => {
       expect(res.invalidNotice, q).toBe(true);
       expect(res.invalidKeys, q).toContain('sub');
     }
+    const subWithTech = resolveLegacyDashboardRedirect('?tab=economy&sub=bogus&tech=203');
+    expect(subWithTech).toMatchObject({
+      pathname: '/dashboards/gathering',
+      sub: 'physical',
+      search: '',
+      hash: '',
+      invalidNotice: true,
+    });
+    expect(subWithTech.invalidKeys).toEqual(['sub', 'tech']);
+    expect(resolveBoardQuery(subWithTech.slug, subWithTech.search, subWithTech.hash).needsReplace).toBe(false);
   });
 
   it('handles cross-board legacy anchors, bare #dash-naval, and naval/land anchor conflicts', () => {
@@ -66,6 +77,24 @@ describe('resolveLegacyDashboardRedirect (issue 2643)', () => {
         pathname: '/dashboards/civ-model', search: '?theater=naval', hash: '', invalidNotice: true,
       });
     }
+    for (const [q, expectedSearch] of [
+      ['?tab=windows&span=24', '?span=24'],
+      ['?tab=windows&scope=all', '?scope=all'],
+    ] as const) {
+      const res = resolveLegacyDashboardRedirect(q, '#dash-naval');
+      expect(res, q).toMatchObject({
+        pathname: '/dashboards/civ-model',
+        sub: 'windows',
+        search: expectedSearch,
+        hash: '',
+        invalidNotice: true,
+      });
+      const boardRes = resolveBoardQuery(res.slug, res.search, res.hash);
+      expect(boardRes.needsReplace, `${q} idempotent`).toBe(false);
+      expect(boardRes.theater, `${q} stays land`).toBe('land');
+    }
+    const bareNaval = resolveLegacyDashboardRedirect('?tab=windows', '#dash-naval');
+    expect(resolveBoardQuery(bareNaval.slug, bareNaval.search, bareNaval.hash).needsReplace).toBe(false);
   });
 
   it('routes farm to eco-benchmarks, preserves hc on invalid farms=99, rejects query focus=, and passes state focusSection', () => {

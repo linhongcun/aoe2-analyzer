@@ -144,3 +144,91 @@ test('responsive dual-theme Axe and 360px hygiene on team-bonuses & gold-and-cos
     }
   }
 });
+
+test('R1 regressions: legacy naval conflict single-replace, state preservation, active farm toggle, and 360px scopeBrief', async ({ page }) => {
+  // P1-1: Cold-open legacy windows with land param + #dash-naval does exactly 1 replaceState, stays on land, drops anchor, shows notice
+  await page.addInitScript(() => {
+    const w = window as unknown as { __dashReplaces?: string[] };
+    w.__dashReplaces = [];
+    const orig = history.replaceState.bind(history);
+    history.replaceState = function (state: unknown, title: string, url?: string | URL | null) {
+      if (url != null && String(url) !== '') w.__dashReplaces!.push(String(url));
+      return orig(state, title, url);
+    };
+  });
+  await page.goto('./');
+  const rootUrl = page.url().split('#')[0]!;
+  for (const [legacyQuery, expectedHash] of [
+    ['?tab=windows&span=24#dash-naval', '#/dashboards/civ-model?span=24'],
+    ['?tab=windows&scope=all#dash-naval', '#/dashboards/civ-model?scope=all'],
+  ] as const) {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('about:blank');
+    await page.goto(`${rootUrl}#/dashboard${legacyQuery}`);
+    await expect(page.locator('#dashboard .dash-fallback-banner')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${expectedHash.replace(/[?#]/g, '\\$&')}$`));
+    await page.waitForTimeout(150);
+    const replaces = await page.evaluate(() => (window as unknown as { __dashReplaces?: string[] }).__dashReplaces ?? []);
+    expect(replaces, legacyQuery).toHaveLength(1);
+    expect(new URL(page.url()).hash, legacyQuery).toBe(expectedHash);
+  }
+
+  // P2-1: Legacy redirect preserves non-conflicting location.state fields alongside focusSection
+  await page.goto('./#/civs');
+  await expect(page.locator('#grid .card')).toHaveCount(56);
+  await page.evaluate(() => {
+    window.history.replaceState(
+      { usr: { focusSection: 'dash-econ-a2', fromMarker: 'keep-me' }, key: 'legacy-r1', idx: 0 },
+      '',
+      './#/dashboard?tab=economy',
+    );
+  });
+  await page.reload();
+  await expect(page).toHaveURL(/#\/dashboards\/gold-and-cost\?sub=resources$/);
+  const usrState = await page.evaluate(() => (window.history.state as { usr?: Record<string, unknown> } | null)?.usr ?? {});
+  expect(usrState.focusSection).toBe('dash-econ-a2');
+  expect(usrState.fromMarker).toBe('keep-me');
+
+  // P2-2: Farm scale & handcart segmented controls have visually distinct active styles after blur
+  for (const [vp, theme] of [
+    [{ width: 1280, height: 900 }, 'light'],
+    [{ width: 390, height: 844 }, 'dark'],
+  ] as const) {
+    await page.setViewportSize(vp);
+    await page.goto('./#/dashboards/gathering?farms=24&hc=1');
+    await applyTheme(page, theme);
+    await expect(page.locator('.econ-phys-seg')).toHaveCount(2);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
+    const readPair = async (groupIdx: number) => page.locator('.econ-phys-seg').nth(groupIdx).locator('button').evaluateAll((btns) => {
+      const pick = (el: Element) => {
+        const cs = getComputedStyle(el);
+        return { checked: el.getAttribute('aria-checked'), bg: cs.backgroundColor, color: cs.color, border: cs.borderColor, fw: cs.fontWeight };
+      };
+      return btns.map(pick);
+    });
+    const scaleBtns = await readPair(0);
+    const activeScale = scaleBtns.find((b) => b.checked === 'true')!;
+    const inactiveScale = scaleBtns.find((b) => b.checked === 'false')!;
+    expect(activeScale.bg, `scale bg ${theme}@${vp.width}`).not.toBe(inactiveScale.bg);
+    expect(activeScale.color, `scale color ${theme}@${vp.width}`).not.toBe(inactiveScale.color);
+    const hcBtns = await readPair(1);
+    const activeHc = hcBtns.find((b) => b.checked === 'true')!;
+    const inactiveHc = hcBtns.find((b) => b.checked === 'false')!;
+    expect(activeHc.bg, `hc bg ${theme}@${vp.width}`).not.toBe(inactiveHc.bg);
+  }
+
+  // P2-3: 360px team-bonuses scopeBrief keeps 全 56 国 on one single line
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('./#/dashboards/team-bonuses');
+  await expect(page.locator('.dash-scope-brief')).toBeVisible();
+  const scopeTops = await page.locator('.dash-scope-brief .num.nw').evaluateAll((els) => {
+    const target = els.find((el) => (el.textContent ?? '').includes('56 国'));
+    if (!target || !target.firstChild) return null;
+    const range = document.createRange();
+    range.selectNodeContents(target.firstChild);
+    const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+    return rects.map((r) => Math.round(r.top));
+  });
+  expect(scopeTops).not.toBeNull();
+  expect(new Set(scopeTops!).size).toBe(1);
+});

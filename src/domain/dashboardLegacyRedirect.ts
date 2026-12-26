@@ -3,6 +3,7 @@ import type { DashboardSlug } from '../shared/nav/pageRegistry';
 import {
   boardAnchorTarget,
   dashboardPath,
+  isCivModelAnchorConflict,
   normalizeBoardParams,
   serializeBoardSearch,
 } from './dashboardUrl';
@@ -11,7 +12,6 @@ import { asSearchParams } from './shared/queryCodec';
 type LegacyTab = 'windows' | 'nogold' | 'ceilings' | 'early' | 'economy' | 'combat';
 
 const LEGACY_TABS = new Set<LegacyTab>(['windows', 'nogold', 'ceilings', 'early', 'economy', 'combat']);
-const LAND_ONLY_ANCHORS = new Set(['dash-age-windows', 'dash-windows-eco-cliff', 'dash-polarization']);
 
 const LEGACY_TAB_SUBS: Readonly<Partial<Record<LegacyTab, Readonly<Record<string, { readonly slug: DashboardSlug; readonly sub?: string }>>>>> = Object.freeze({
   ceilings: {
@@ -144,7 +144,8 @@ export function resolveLegacyDashboardRedirect(
     }
   }
 
-  let target: { readonly slug: DashboardSlug; readonly sub?: string } | null = explicitValidSub;
+  let target: { readonly slug: DashboardSlug; readonly sub?: string } | null =
+    explicitValidSub ?? (subInvalid ? LEGACY_DEFAULT_TARGET[tab] : null);
 
   // Priority: explicit valid sub > cross-board legacy anchor > same-domain anchor > matching state.focusSection > exclusive param > default.
   if (!target && !fallbackTab && anchorInfo) {
@@ -189,8 +190,7 @@ export function resolveLegacyDashboardRedirect(
   const navalConflict =
     target.slug === 'civ-model' &&
     target.sub === 'windows' &&
-    normalized.params.theater === 'naval' &&
-    Boolean(anchorInfo && LAND_ONLY_ANCHORS.has(anchorInfo.anchorId));
+    isCivModelAnchorConflict(normalized.params.theater, anchorInfo?.anchorId);
 
   const anchorMatches = Boolean(
     anchorInfo &&

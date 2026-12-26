@@ -56,6 +56,18 @@ describe('dashboardUrl atomic 9-board protocol (issue 2643)', () => {
     const navalConflict = resolveBoardQuery('civ-model', '?theater=naval', '#dash-polarization');
     expect(navalConflict).toMatchObject({ slug: 'civ-model', sub: 'windows', theater: 'naval', invalidNotice: true, needsReplace: true });
     expect(navalConflict.anchorId).toBeUndefined();
+    for (const landQuery of ['?span=24', '?scope=all'] as const) {
+      const landVsNaval = resolveBoardQuery('civ-model', landQuery, '#dash-naval');
+      expect(landVsNaval, landQuery).toMatchObject({
+        slug: 'civ-model',
+        sub: 'windows',
+        theater: 'land',
+        search: landQuery,
+        invalidNotice: true,
+        needsReplace: true,
+      });
+      expect(landVsNaval.anchorId, landQuery).toBeUndefined();
+    }
     expect(resolveBoardQuery('civ-model', '', '#dash-naval')).toMatchObject({
       slug: 'civ-model', sub: 'windows', theater: 'naval', search: '?theater=naval', anchorId: 'dash-naval', needsReplace: true,
     });

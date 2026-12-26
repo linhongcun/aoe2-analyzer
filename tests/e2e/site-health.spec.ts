@@ -24,7 +24,7 @@ const ACTIVE_ROUTES: readonly RouteCheck[] = [
   { path: '/techs', ready: '#tgrid .tech-row', h1: /科技/ },
   { path: '/maps', ready: '.map-guide', h1: /地图/ },
   { path: '/bonuses', ready: '#blist li', h1: /文明加成/ },
-  { path: '/sandbox', ready: '#builds .cbo-layout', h1: /沙盘/, axe: true },
+  { path: '/sandbox', ready: '#builds [data-testid="sbx-reading-tabs"]', h1: /沙盘/, axe: true },
   { path: '/dashboards/ceilings', ready: '#dashboard', h1: /满科之最/ },
   { path: '/dashboards/early-unlocks', ready: '#dashboard', h1: /提前解锁/ },
   { path: '/dashboards/team-bonuses', ready: '#dashboard', h1: /全文明团队加成/ },

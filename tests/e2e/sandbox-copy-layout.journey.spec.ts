@@ -10,10 +10,12 @@ const STABLE_SCOUT = '/sandbox?v=1&prod=83%3A109%3A1%2C448%3A101%3A1&step=21';
 const CHINESE_PLAN = '/sandbox?v=1&civ=Chinese&age=3';
 
 test('desktop 1280 config sidebar & dark default result audit split (36 = 32 + 1 + 3)', async ({ page }) => {
-  await openRoute(page, '/sandbox', '[data-testid="cbo-goal-summary"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await expect(page.getByTestId('cbo-goal-summary')).toBeVisible();
   const summary = page.getByTestId('cbo-goal-summary');
   await expect(summary).toContainText('开局与生产');
-  await expect(summary).toContainText('生成后查看');
+  await expect(summary).toContainText('重新生成方案');
   await expect(summary.getByTestId('cbo-pop-pair')).toContainText('开局村民');
   await expect(summary.getByTestId('cbo-pop-pair')).toContainText('3 人');
   await expect(summary.getByTestId('cbo-pop-pair')).toContainText('维持生产所需');
@@ -68,45 +70,53 @@ test('desktop 1280 config sidebar & dark default result audit split (36 = 32 + 1
   await expectAxeClean(page, { include: '.cbo-result-head', tags: SANDBOX_AXE_TAGS });
 });
 
-test('mobile 390/360 summary sheet scrolling, focus loop, Esc & restore', async ({ page }) => {
+test('mobile 390/360 summary sheet scrolling, focus loop, Esc & restore', async ({ browser }) => {
   for (const cfg of [
     { width: 390, height: 844, theme: 'light' as const },
     { width: 360, height: 800, theme: 'dark' as const },
   ]) {
-    await openRoute(page, '/sandbox', '[data-testid="cbo-mobile-summary-open"]', { viewport: { width: cfg.width, height: cfg.height }, theme: cfg.theme });
-    const trigger = page.getByTestId('cbo-mobile-summary-open');
-    await expect(trigger).toContainText('维持生产所需 9 人');
-    await trigger.click();
+    const context = await browser.newContext({ viewport: { width: cfg.width, height: cfg.height } });
+    const page = await context.newPage();
+    try {
+      await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: cfg.width, height: cfg.height }, theme: cfg.theme });
+      await page.getByTestId('sbx-edit-config-btn').click();
+      await expect(page.getByTestId('cbo-mobile-summary-open')).toBeVisible();
+      const trigger = page.getByTestId('cbo-mobile-summary-open');
+      await expect(trigger).toContainText('维持生产所需 9 人');
+      await trigger.click();
 
-    const sheet = page.getByTestId('cbo-summary-sheet');
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('button', { name: '关闭摘要' })).toBeFocused();
-    const flowBtn = sheet.getByTestId('cbo-flow-focus-btn');
-    await expect(flowBtn).toBeVisible();
-    await expect(flowBtn).toContainText('下滑看收支');
+      const sheet = page.getByTestId('cbo-summary-sheet');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByRole('button', { name: '关闭摘要' })).toBeFocused();
+      const flowBtn = sheet.getByTestId('cbo-flow-focus-btn');
+      await expect(flowBtn).toBeVisible();
+      await expect(flowBtn).toContainText('下滑看收支');
 
-    const layout = await sheet.evaluate((el) => {
-      const scroller = el.querySelector('.cbo-steady-scroll')!.getBoundingClientRect();
-      const foot = el.querySelector('.cbo-steady-foot')!.getBoundingClientRect();
-      const alloc = el.querySelector('[data-testid="cbo-steady-allocation"]')!.getBoundingClientRect();
-      return { footGap: foot.top - scroller.bottom, allocStartsAfterFold: alloc.top >= scroller.bottom - 1 };
-    });
-    expect(layout.footGap).toBeGreaterThanOrEqual(0);
-    expect(layout.allocStartsAfterFold).toBe(true);
+      const layout = await sheet.evaluate((el) => {
+        const scroller = el.querySelector('.cbo-steady-scroll')!.getBoundingClientRect();
+        const foot = el.querySelector('.cbo-steady-foot')!.getBoundingClientRect();
+        const alloc = el.querySelector('[data-testid="cbo-steady-allocation"]')!.getBoundingClientRect();
+        return { footGap: foot.top - scroller.bottom, allocStartsAfterFold: alloc.top >= scroller.bottom - 1 };
+      });
+      expect(layout.footGap).toBeGreaterThanOrEqual(0);
+      expect(layout.allocStartsAfterFold).toBe(true);
 
-    await flowBtn.click();
-    await expect(sheet.getByTestId('cbo-allocation-food')).toBeInViewport();
-    await expect(flowBtn).toContainText('返回分工');
+      await flowBtn.click();
+      await expect(sheet.getByTestId('cbo-allocation-food')).toBeInViewport();
+      await expect(flowBtn).toContainText('返回分工');
 
-    // Shift+Tab from close button wraps to last focusable control inside dialog
-    await sheet.getByRole('button', { name: '关闭摘要' }).focus();
-    await page.keyboard.press('Shift+Tab');
-    expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+      // Shift+Tab from close button wraps to last focusable control inside dialog
+      await sheet.getByRole('button', { name: '关闭摘要' }).focus();
+      await page.keyboard.press('Shift+Tab');
+      expect(await sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 
-    await page.keyboard.press('Escape');
-    await expect(sheet).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-    await expectNoHorizontalOverflow(page);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expectNoHorizontalOverflow(page);
+    } finally {
+      await context.close();
+    }
   }
 });
 
@@ -257,7 +267,9 @@ test('stale edit, infeasible never green no-wait, no_legal_action focus & nomad 
 });
 
 test('sandbox 360px start steppers unclipped, step badges, start/horizon/arena error icons & conditional describedby', async ({ page }) => {
-  await openRoute(page, '/sandbox', '[data-testid="cbo-start-editor"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
+  await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: 360, height: 800 }, theme: 'light' });
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await expect(page.getByTestId('cbo-start-editor')).toBeVisible();
   await expectStepBadges(page, ['1', '2'], 'sandbox steps');
   await expectSandboxStartSteppersUnclipped(page);
 
@@ -302,7 +314,9 @@ test('sandbox status line clears after generate, regenerate & history sync while
     { width: 1280, height: 900, genBtn: 'cbo-generate' },
     { width: 390, height: 844, genBtn: 'cbo-mobile-generate' },
   ] as const) {
-    await openRoute(page, '/sandbox', `[data-testid="${vp.genBtn}"]`, { viewport: { width: vp.width, height: vp.height }, theme: 'light' });
+    await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: { width: vp.width, height: vp.height }, theme: 'light' });
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await expect(page.getByTestId(vp.genBtn)).toBeVisible();
     await page.getByTestId('sbx-map-opt-arena').click();
     await expect(page.locator('.cbo-status-line')).toContainText('已更新计算条件，请确认后生成。');
     await page.getByTestId(vp.genBtn).click();
