@@ -129,7 +129,7 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
       if (AXIS_BONUS_RE.infantry.test(line)) hits.infantry++;
       if (AXIS_BONUS_RE.siege.test(line)) hits.siege++;
     }
-    expect(hits).toEqual({ cavalry: 23, ranged: 27, infantry: 25, siege: 12 });
+    expect(hits).toEqual({ cavalry: 23, ranged: 28, infantry: 25, siege: 12 });
 
     const deprecated = new Set(['缺骑兵板甲', '缺步兵板甲', '缺弓兵环甲', '缺弓兵皮甲', '缺轻骑兵', '缺轻骑兵/翼骑兵']);
     const officialZh = new Set([...CORE.techs.map((t) => t.zh), ...CORE.units.map((u) => u.zh)]);

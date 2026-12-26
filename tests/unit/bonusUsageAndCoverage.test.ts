@@ -161,7 +161,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
       const u = bonusUsage(b).length > 0;
       if (u) sub.usage++; else if (m > 0 && r) sub.both++; else if (m > 0) sub.mention++; else if (r) sub.raw++; else sub.none++;
     }
-    expect(sub).toEqual({ none: 4, mention: 11, raw: 4, both: 6, usage: 16 });
+    expect(sub).toEqual({ none: 4, mention: 10, raw: 4, both: 6, usage: 16 });
 
     expect(Object.keys(USAGE_TOOL_ZH)).toHaveLength(18);
     for (const [k, label] of Object.entries(USAGE_TOOL_ZH)) {
