@@ -129,7 +129,7 @@ function buildRelicsModel(
   });
   const formations = mirrorPending
     ? { href: null, disabledReason: '请先选择亚美尼亚镜像赠送圣物归属。' }
-    : buildStrategyFormationsLink(civ, age, ledger?.self.totalRelics ?? 0);
+    : buildStrategyFormationsLink(civ, age, ledger?.self.totalRelics ?? 0, undefined, getStrategyAdapterRuntimeCtx().formationRoutes);
   const prod = buildStrategyProductionLink(core, trees, civ, age, state.cua, selfSite, []);
 
   const toolLinks: readonly StrategyToolLinkItem[] = [

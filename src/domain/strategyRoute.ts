@@ -31,7 +31,7 @@ export type StrategyCommonQueryKey = (typeof STRATEGY_COMMON_QUERY_KEYS)[number]
 const COMMON_KEY_SET: ReadonlySet<string> = new Set(STRATEGY_COMMON_QUERY_KEYS);
 const VALID_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 
-/** 一期仅登记 arena；二期 issue 2645 仅追加 arabia / black-forest / nomad，零壳层返工。 */
+/** 四大常驻地图战略登记表（issue 2644 一期 arena + issue 2645 二期 arabia / black-forest / nomad）。 */
 export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.freeze([
   {
     mapId: 'arena',
@@ -40,6 +40,30 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     topics: ['relics', 'castle-drop'] as const,
     title: '竞技场战略',
     cardSummary: '算墙外圣物的黄金差，或看隔墙拍堡能否压住主金。',
+  },
+  {
+    mapId: 'arabia',
+    defaultSize: '1v1',
+    defaultTopic: 'hill-control',
+    topics: ['hill-control', 'feudal-pressure'] as const,
+    title: '阿拉伯战略',
+    cardSummary: '算高低地控坡伤害与终局，或比封建快攻躲避与转矿代价。',
+  },
+  {
+    mapId: 'black-forest',
+    defaultSize: '4v4',
+    defaultTopic: 'chokepoint',
+    topics: ['chokepoint', 'tree-cut'] as const,
+    title: '黑森林战略',
+    cardSummary: '算窄口木石墙工期与展开面，或查薄林切林路线与升级费用。',
+  },
+  {
+    mapId: 'nomad',
+    defaultSize: '1v1',
+    defaultTopic: 'dock-boom',
+    topics: ['dock-boom', 'close-neighbor'] as const,
+    title: '游牧战略',
+    cardSummary: '算抢海渔船省木回本，或比近邻落基、建塔拍堡与拆城时间。',
   },
 ]);
 
