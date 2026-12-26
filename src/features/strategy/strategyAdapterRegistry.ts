@@ -1,6 +1,6 @@
 /**
- * 战略专题适配器懒加载注册表（issue 2644 P1-6）。
- * 按 mapId:topicSlug 动态 import 对应适配器，保证壳层零静态依赖 relicIncome 与 mapModels。
+ * 战略专题适配器懒加载注册表（issue 2644 / issue 2645）。
+ * 按 mapId:topicSlug 动态 import 对应适配器，保证壳层零静态依赖 relicIncome、mapModels 与 civFormations。
  */
 import type { Core } from '../../data';
 import type { StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
@@ -13,9 +13,10 @@ export interface StrategyAdapterRuntimeCtx {
   readonly core: Core | null;
   readonly trees: Trees | null;
   readonly prevShared: StrategyTopicSharedContext | null;
+  readonly formationRoutes?: readonly { readonly id: string }[] | null;
 }
 
-let activeRuntimeCtx: StrategyAdapterRuntimeCtx = { core: null, trees: null, prevShared: null };
+let activeRuntimeCtx: StrategyAdapterRuntimeCtx = { core: null, trees: null, prevShared: null, formationRoutes: null };
 
 export function setStrategyAdapterRuntimeCtx(ctx: StrategyAdapterRuntimeCtx): void {
   activeRuntimeCtx = ctx;
@@ -32,4 +33,10 @@ export function strategyAdapterKey(mapId: StrategyMapId, topicSlug: StrategyTopi
 export const DEFAULT_STRATEGY_ADAPTER_LOADERS: Readonly<Record<string, StrategyAdapterLoader>> = {
   'arena:relics': () => import('./adapters/arenaRelicsAdapter').then((m) => m.arenaRelicsAdapter as StrategyTopicAdapter<unknown>),
   'arena:castle-drop': () => import('./adapters/arenaCastleDropAdapter').then((m) => m.arenaCastleDropAdapter as StrategyTopicAdapter<unknown>),
+  'arabia:hill-control': () => import('./adapters/arabiaHillAdapter').then((m) => m.arabiaHillAdapter as StrategyTopicAdapter<unknown>),
+  'arabia:feudal-pressure': () => import('./adapters/arabiaFeudalAdapter').then((m) => m.arabiaFeudalAdapter as StrategyTopicAdapter<unknown>),
+  'black-forest:chokepoint': () => import('./adapters/blackForestChokeAdapter').then((m) => m.blackForestChokeAdapter as StrategyTopicAdapter<unknown>),
+  'black-forest:tree-cut': () => import('./adapters/blackForestTreeCutAdapter').then((m) => m.blackForestTreeCutAdapter as StrategyTopicAdapter<unknown>),
+  'nomad:dock-boom': () => import('./adapters/nomadDockAdapter').then((m) => m.nomadDockAdapter as StrategyTopicAdapter<unknown>),
+  'nomad:close-neighbor': () => import('./adapters/nomadCloseNeighborAdapter').then((m) => m.nomadCloseNeighborAdapter as StrategyTopicAdapter<unknown>),
 };

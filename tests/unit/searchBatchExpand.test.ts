@@ -43,7 +43,7 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
       expect([entities.shown, entities.total], q).toEqual([total, total]);
     }
     const war = extra('战', 'entities', SEARCH_EXPAND_STEP);
-    expect([group(war, 'entities').shown, group(war, 'entities').total]).toEqual([56, 169]);
+    expect([group(war, 'entities').shown, group(war, 'entities').total]).toEqual([50, 169]);
     const a = extra('a', 'entities', SEARCH_EXPAND_STEP);
     expect([group(a, 'entities').shown, group(a, 'entities').total]).toEqual([59, 411]);
     for (const [q, total] of [

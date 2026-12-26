@@ -28,6 +28,7 @@ import {
   type StrategyAdapterLoader,
 } from './strategyAdapterRegistry';
 import { StrategyDraftContext } from './strategyDraftContext';
+import { useLazyCivFormations } from './useLazyCivFormations';
 import type {
   StrategyLoadFailureBanner,
   StrategyLoadStatus,
@@ -206,11 +207,15 @@ export default function StrategyPage({
   const model = modelState.key === modelKey ? modelState.model : syncHit ?? null;
   const modelError = modelState.key === modelKey && modelState.error && !model;
   const modelStatus: StrategyLoadStatus = modelError ? 'error' : model ? 'ready' : 'loading';
-  const busyMessage = !model && !modelError ? `正在读取竞技场 ${activeSize} 数据…` : null;
+  const mapShortTitle = mapContent.title.replace(/战略$/u, '');
+  const busyMessage = !model && !modelError ? `正在读取${mapShortTitle} ${activeSize} 数据…` : null;
 
   const needsRelic = adapter ? adapter.requiresRelicData : activeTopic === 'relics';
   const relicLoad = useRelicIncomeData(needsRelic);
   const relicStatus: StrategyLoadStatus = relicLoad.error ? 'error' : relicLoad.loading ? 'loading' : relicLoad.data ? 'ready' : 'idle';
+
+  const needsFormations = aKey === 'arena:relics' || aKey === 'arabia:hill-control' || aKey === 'black-forest:chokepoint' || aKey === 'black-forest:tree-cut';
+  const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
 
   const deps: StrategyTopicDataDeps | null = useMemo(() => {
     if (!core || !trees) return null;
@@ -242,11 +247,12 @@ export default function StrategyPage({
   const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
     const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
     if (ageInvalid && !list.some((f) => f.param === 'age')) {
+      const ageLabel = (a: StrategyAge) => (a === 1 ? '黑暗时代' : a === 2 ? '封建时代' : a === 3 ? '城堡时代' : '帝王时代');
       list.push({
         param: 'age',
         fieldId: 'strategy-age',
         label: '时代',
-        reason: `当前专题仅支持${supportedAges.map((a) => (a === 3 ? '城堡时代' : a === 4 ? '帝王时代' : `时代 ${a}`)).join('、')}。`,
+        reason: `当前专题仅支持${supportedAges.map(ageLabel).join('、')}。`,
       });
     }
     if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
@@ -297,8 +303,9 @@ export default function StrategyPage({
     setManualCopyState(null);
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
-    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, defaultAge, {}, 'push');
-  }, [activeMap, saveCurrentTopicExtra, commitUrl, defaultAge]);
+    const targetDefaultAge = getTopicContent(reg.mapId, reg.defaultTopic)?.defaultAge ?? 3;
+    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, targetDefaultAge, {}, 'push');
+  }, [activeMap, saveCurrentTopicExtra, commitUrl]);
 
   const handleSelectTopic = useCallback((nextTopic: StrategyTopicSlug) => {
     if (nextTopic === activeTopic) return;
@@ -426,9 +433,9 @@ export default function StrategyPage({
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
-    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared, formationRoutes: formationsLoad.routes });
     return adapter.compute(parsed.state, shared, deps);
-  }, [adapter, parsed, deps, core, trees, shared]);
+  }, [adapter, parsed, deps, core, trees, shared, formationsLoad.routes]);
 
   // P1-2 fail-closed：非法条件时停用出站链接与分享复制
   const renderModel: StrategyTopicRenderModel = useMemo(() => {
@@ -455,7 +462,7 @@ export default function StrategyPage({
     : modelError
       ? {
           scope: 'model',
-          message: '竞技场的地图数据加载失败。已保留当前条件，请重试。',
+          message: `${mapShortTitle}的地图数据加载失败。已保留当前条件，请重试。`,
           onRetry: () => setModelRetrySeq((n) => n + 1),
           onResetDefault: handleResetTopic,
         }
@@ -465,7 +472,13 @@ export default function StrategyPage({
             message: '圣物数据加载失败。请重试。',
             onRetry: relicLoad.retry,
           }
-        : null;
+        : needsFormations && formationsLoad.status === 'error'
+          ? {
+              scope: 'model',
+              message: '阵容路线加载失败，链接已降级为文明与时代入口。可重试加载具体路线。',
+              onRetry: formationsLoad.retry,
+            }
+          : null;
 
   const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
 

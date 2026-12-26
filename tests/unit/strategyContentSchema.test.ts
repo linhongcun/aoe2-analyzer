@@ -14,6 +14,11 @@ import rawEffects from '../../data/game/effects.json';
 import rawRelicIncome from '../../data/game/relic_income.json';
 import rawMapCatalog from '../../data/game/mapCatalog.json';
 import rawMapModels from '../../data/game/mapModels.json';
+import { getDefaultMatchSizeForMap } from '../../src/domain/mapMatchSizeSpecs';
+import { STRATEGY_MAP_REGISTRY } from '../../src/domain/strategyRoute';
+import { civs } from '../../src/data';
+import { ECO } from '../../src/data/eco';
+import { resolveCivElevationModifiers } from '../../src/domain/datEffects';
 
 function walkStaticClosure(roots: readonly string[]): Set<string> {
   const seen = new Set<string>();
@@ -146,5 +151,63 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     // Verify no #/relic-income links in strategy source
     const deepLinksSrc = readFileSync('src/domain/strategyDeepLinks.ts', 'utf8');
     expect(deepLinksSrc).not.toContain('/relic-income');
+    expect(deepLinksSrc).not.toContain("from './civFormations'");
+    expect(deepLinksSrc).not.toContain("from './formationBatchRoute'");
+    expect(deepLinksSrc).toContain("from './formationRoute'");
+
+    // Phase 2 adapters & nomad dock must not pull buildSimPhysics or relicIncome
+    const nomadDockSrc = readFileSync('src/domain/strategyNomadDock.ts', 'utf8');
+    expect(nomadDockSrc).not.toMatch(/from\s+['"][^'"]*buildSimPhysics/u);
+    const phase2Closure = walkStaticClosure([
+      'src/features/strategy/adapters/arabiaHillAdapter.tsx',
+      'src/features/strategy/adapters/arabiaFeudalAdapter.tsx',
+      'src/features/strategy/adapters/blackForestChokeAdapter.tsx',
+      'src/features/strategy/adapters/blackForestTreeCutAdapter.tsx',
+      'src/features/strategy/adapters/nomadDockAdapter.tsx',
+      'src/features/strategy/adapters/nomadCloseNeighborAdapter.tsx',
+    ]);
+    for (const forbidden of [
+      'src/domain/relicIncome.ts',
+      'src/data/relicIncome.ts',
+      'src/data/mapModels.ts',
+      'data/game/mapModels.json',
+      'src/domain/buildSimPhysics.ts',
+      'src/domain/civFormations.ts',
+    ]) {
+      expect(phase2Closure.has(forbidden), `phase2 leaked ${forbidden}`).toBe(false);
+    }
+  });
+
+  it('keeps defaultSize aligned across map-strategies.json, STRATEGY_MAP_REGISTRY, and getDefaultMatchSizeForMap, and verifies hidden civ bonus ownership across 56 civs', () => {
+    expect(rawStrategies.maps.map((m) => m.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
+    for (const m of rawStrategies.maps) {
+      const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === m.mapId);
+      expect(reg, m.mapId).toBeDefined();
+      expect(m.defaultSize, m.mapId).toBe(reg!.defaultSize);
+      expect(m.defaultSize, m.mapId).toBe(getDefaultMatchSizeForMap(m.mapId));
+      expect(m.defaultTopic, m.mapId).toBe(reg!.defaultTopic);
+      expect(m.topics.map((t) => t.slug)).toEqual([...reg!.topics]);
+      for (const t of m.topics) {
+        for (const h of t.highlights) {
+          const ref = h.evidenceRef as { readonly techIds?: readonly number[]; readonly effectIds?: readonly number[] };
+          for (const tid of ref.techIds ?? []) expect([696, 926, 1475]).not.toContain(tid);
+          for (const eid of ref.effectIds ?? []) expect([696, 926, 1475]).not.toContain(eid);
+        }
+      }
+    }
+
+    // 56-civ hidden bonus attribution check (696 Tatars, 926 Georgians, 1475 Varangians)
+    expect(civs).toHaveLength(56);
+    const highDmgCivs = civs.filter((c) => resolveCivElevationModifiers(c.en, 4, []).highAttackBonus !== 0);
+    const lowDefCivs = civs.filter((c) => resolveCivElevationModifiers(c.en, 4, []).lowDefenseMod !== 0);
+    expect(highDmgCivs.map((c) => c.en)).toEqual(['Tatars']);
+    expect(lowDefCivs.map((c) => c.en)).toEqual(['Georgians']);
+    expect(resolveCivElevationModifiers('Tatars', 4, []).highAttackBonus).toBe(0.25);
+    expect(resolveCivElevationModifiers('Georgians', 4, []).lowDefenseMod).toBe(-0.15);
+
+    const varangianBonusCivs = civs.filter((c) => (ECO.civEco[c.en] ?? []).some((r) => r.tech === 1475));
+    expect(varangianBonusCivs.map((c) => c.en)).toEqual(['Varangians']);
+    const vRow = ECO.civEco.Varangians!.find((r) => r.tech === 1475)!;
+    expect(vRow.effects.find((e) => e.kind === 'res' && e.res === 298)?.v).toBe(10.01);
   });
 });

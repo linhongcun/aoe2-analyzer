@@ -474,6 +474,647 @@
           ]
         }
       ]
+    },
+    {
+      "mapId": "arabia",
+      "title": "阿拉伯战略",
+      "cardSummary": "算高低地控坡伤害与终局，或比封建快攻躲避与转矿代价。",
+      "defaultSize": "1v1",
+      "defaultTopic": "hill-control",
+      "topics": [
+        {
+          "slug": "hill-control",
+          "title": "高地控坡与洼地主金攻防",
+          "shortTitle": "高地控坡",
+          "searchTitle": "战略 · 阿拉伯半岛高地控坡",
+          "searchSub": "算高低地伤害、击杀次数与余血",
+          "defaultCiv": "Tatars",
+          "defaultOpp": "Georgians",
+          "supportedAges": [2, 3, 4],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "高地输出",
+              "subtitle": "居高伤害倍率与远程压制",
+              "representativeCivs": ["Tatars", "Britons"]
+            },
+            {
+              "key": "B",
+              "title": "主力远程",
+              "subtitle": "弩手准入与阵地控坡",
+              "representativeCivs": ["Ethiopians", "Vietnamese"]
+            },
+            {
+              "key": "C",
+              "title": "高地承伤",
+              "subtitle": "居高受低处伤害减免与耐久",
+              "representativeCivs": ["Georgians", "Teutons"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Tatars",
+              "column": "A",
+              "summary": "单位居高进攻低处目标时获得额外高地伤害加成，总输出高于通用倍率。",
+              "condition": "全时代对居高打低处生效，平地与仰攻无额外加成。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "鞑靼高地额外输出加成", "unitIds": [24], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Britons",
+              "column": "A",
+              "summary": "城堡与帝王时代步弓系射程提高，更易在高坡边缘先手输出。",
+              "condition": "城堡时代起对步弓手与弩手等自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "不列颠步弓系射程加成", "unitIds": [24], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mongols",
+              "column": "A",
+              "summary": "骑射手攻速更快，抢占高坡后机动拉扯与消耗效率突出。",
+              "condition": "城堡时代起对骑射手系自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "蒙古骑射手攻速加成", "unitIds": [24], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前默认对照弩手单挑，切换骑射手后才体现攻速差异。"
+            },
+            {
+              "civ": "Ethiopians",
+              "column": "B",
+              "summary": "步弓系攻击速度提升，同样居高时更容易抢先打出致命击杀。",
+              "condition": "封建时代起对弓箭手系自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "埃塞俄比亚步弓系攻速加成", "unitIds": [24], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Vietnamese",
+              "column": "B",
+              "summary": "靶场单位生命值提升，对射坡位交换时更耐消耗。",
+              "condition": "全时代对靶场训练单位自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "越南靶场单位生命加成", "unitIds": [24], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "B",
+              "summary": "步弓系造价随时代降低，更易维持多批次控坡兵力。",
+              "condition": "封建时代起对弓箭手系自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "玛雅步弓系造价折扣", "unitIds": [24], "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "单挑引擎仅比较同数量单位交换，造价折扣不改变余血。"
+            },
+            {
+              "civ": "Georgians",
+              "column": "C",
+              "summary": "单位居高受到低处攻击时承受更低伤害，不与己方居高输出重复叠加。",
+              "condition": "全时代仅在自身居高且遭低处攻击时生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "格鲁吉亚高地承伤减免", "unitIds": [24], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Teutons",
+              "column": "C",
+              "summary": "军营与马厩单位近战护甲提高，但无法抵消远程箭雨的高地倍率。",
+              "condition": "城堡时代起自动生效，仅影响近战护甲。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "条顿近战护甲加成", "unitIds": [38], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "弩手属远程穿刺伤害，条顿近甲不影响默认弩手对照。"
+            },
+            {
+              "civ": "Koreans",
+              "column": "C",
+              "summary": "步弓系与长矛系免费获得护甲或木费折扣，降低低坡换血压力。",
+              "condition": "全时代自动生效，木费折扣不影响单体面板。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "高丽弓手木费折扣", "unitIds": [24], "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "单挑对比固定无科技零造价差异，仅作控坡续航参考。"
+            }
+          ],
+          "boundaries": [
+            "单挑仿真固定无科技基础属性，仅计入文明自带高地与面板加成。",
+            "未计拉扯微操、阵型散开、援军抵达与高地坡度阴影视野差。",
+            "高地减伤仅在居高受低处攻击时生效，绝不在平地或仰攻重复叠加。"
+          ],
+          "methodologyNotes": [
+            "调用真实战斗引擎同步对比平地、己方居高与对手居高三组终局。",
+            "调用双方可攻击判定作为前置检查，避免将无法交火的单位误算为平局。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（阿拉伯）" },
+            { "tool": "duel", "label": "单位 PK（控坡对照）" },
+            { "tool": "formations", "label": "阵容推荐" }
+          ]
+        },
+        {
+          "slug": "feudal-pressure",
+          "title": "开放快攻与转矿代价",
+          "shortTitle": "快攻转金",
+          "searchTitle": "战略 · 阿拉伯半岛开放快攻转金",
+          "searchSub": "算行军用时、躲避与转矿代价",
+          "defaultCiv": "Franks",
+          "defaultOpp": "Britons",
+          "supportedAges": [2],
+          "defaultAge": 2,
+          "columns": [
+            {
+              "key": "A",
+              "title": "机动快攻",
+              "subtitle": "封建斥候骑兵与接敌速度",
+              "representativeCivs": ["Franks", "Magyars"]
+            },
+            {
+              "key": "B",
+              "title": "采金效率",
+              "subtitle": "守方停采躲避与转矿损失",
+              "representativeCivs": ["Turks", "Malians"]
+            },
+            {
+              "key": "C",
+              "title": "防骚扰应对",
+              "subtitle": "长矛兵准入与村民机动",
+              "representativeCivs": ["Berbers", "Byzantines"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Franks",
+              "column": "A",
+              "summary": "骑兵生命值高于通用斥候，封建期更耐箭塔与村民反击。",
+              "condition": "封建时代起对骑兵单位自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "法兰克骑兵生命加成", "unitIds": [448], "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前账本仅算行军用时与采金停工，不含交战承伤。"
+            },
+            {
+              "civ": "Magyars",
+              "column": "A",
+              "summary": "斥候骑兵系列造价更低，便于在开放地形高频轮转骚扰。",
+              "condition": "全时代对斥候骑兵系自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马扎尔斥候骑兵折扣", "unitIds": [448], "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "造价折扣未并入守方停采金损，仅作进攻节奏参考。"
+            },
+            {
+              "civ": "Turks",
+              "column": "B",
+              "summary": "采金速率高于通用标准，同样停采或转矿时长下少采黄金更多。",
+              "condition": "全时代对金矿采集自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "土耳其采金效率加成", "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "B",
+              "summary": "金矿采集科技免费生效，降低前期转矿后的补回成本。",
+              "condition": "封建时代起自动享受金矿升级。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里免费采金科技", "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前对照统一按零科技采金率核算，便于横向比基线。"
+            },
+            {
+              "civ": "Berbers",
+              "column": "C",
+              "summary": "村民移动速度更快，从主金转赴次金的路上停采时间显著缩短。",
+              "condition": "全时代对村民移速自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "柏柏尔村民移速加成", "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "C",
+              "summary": "长矛兵与散兵造价更低，便于在开放主金外低成本驻防。",
+              "condition": "全时代对反骑与反弓垃圾兵自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "拜占庭反骑兵种折扣", "unitIds": [93], "minAge": 2 },
+              "participates": "reference-only",
+              "uncalculatedReason": "驻防兵力造价不计入矿工停采账本。"
+            }
+          ],
+          "boundaries": [
+            "团战行军一律读取边家至直面敌方边家路线，内家支援路程需另行估算。",
+            "躲避与转矿为两种独立应对方案并列展示，严禁相加。",
+            "不含围墙耗时、战损、二次骚扰及村民回矿后的效率波动。"
+          ],
+          "methodologyNotes": [
+            "仅在父项已知且可通行伴随区间有效时计算行军与转矿秒数。",
+            "缺测主金至次金可通行距离时仅暂停转矿格，保留行军与躲避账。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（阿拉伯）" },
+            { "tool": "sandbox", "label": "沙盘推演" },
+            { "tool": "duel", "label": "单位 PK（快攻对照）" }
+          ]
+        }
+      ]
+    },
+    {
+      "mapId": "black-forest",
+      "title": "黑森林战略",
+      "cardSummary": "算窄口木石墙工期与展开面，或查薄林切林路线与升级费用。",
+      "defaultSize": "4v4",
+      "defaultTopic": "chokepoint",
+      "topics": [
+        {
+          "slug": "chokepoint",
+          "title": "窄口封墙与重装决战",
+          "shortTitle": "窄口封墙",
+          "searchTitle": "战略 · 黑森林窄口封墙决战",
+          "searchSub": "算木石墙工期与窄口展开面",
+          "defaultCiv": "Celts",
+          "defaultOpp": "Britons",
+          "supportedAges": [2, 3, 4],
+          "defaultAge": 4,
+          "columns": [
+            {
+              "key": "A",
+              "title": "封口墙体",
+              "subtitle": "石墙禁用例外与施工耗时",
+              "representativeCivs": ["Celts", "Goths"]
+            },
+            {
+              "key": "B",
+              "title": "范围攻城",
+              "subtitle": "重型投石车准入与溅射压制",
+              "representativeCivs": ["Koreans", "Slavs"]
+            },
+            {
+              "key": "C",
+              "title": "远程点杀",
+              "subtitle": "手推炮准入与反攻城能力",
+              "representativeCivs": ["Turks", "Bohemians"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Celts",
+              "column": "A",
+              "summary": "攻城武器开火更快且拥有重型投石车，窄口对轰火力领先。",
+              "condition": "城堡时代起对攻城单位生效，帝王可升重型投石车。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "凯尔特重型投石车", "unitIds": [588], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前账本仅算封口墙工期与理论展开面，不含对轰秒杀。"
+            },
+            {
+              "civ": "Goths",
+              "column": "A",
+              "summary": "无法建造石墙，封口只能选用木栅栏，严禁与石墙工期混淆。",
+              "condition": "全时代无石墙权限，库曼同样无法建造石墙。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "哥特禁用石墙限制", "buildingIds": [72], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Cumans",
+              "column": "A",
+              "summary": "无法建造石墙，但木栅栏生命值在早期仍具挡道作用。",
+              "condition": "全时代无石墙权限，需要改用木栅栏或建筑封口。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "库曼禁用石墙限制", "buildingIds": [72], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Koreans",
+              "column": "B",
+              "summary": "拥有重型火箭推车替代重型投石车路线，射程更远且适合守林道窄口。",
+              "condition": "帝王时代于攻城制造厂升级重型火箭推车。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "高丽重型火箭推车", "unitIds": [1907], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Slavs",
+              "column": "B",
+              "summary": "攻城武器造价降低，便于在窄口持续补出重型投石车。",
+              "condition": "全时代对攻城制造厂单位自动生效。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "斯拉夫重型投石车折扣", "unitIds": [588], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前页面不核算团战长期爆兵经济差。"
+            },
+            {
+              "civ": "Turks",
+              "column": "C",
+              "summary": "升级帝王即可直接训练手推炮，在窄口对射中抢占先机。",
+              "condition": "帝王时代化学免费解锁后可训练手推炮。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "土耳其手推炮", "unitIds": [36], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "C",
+              "summary": "城堡时代即可研究化学并拥有重型火炮体系，窄口破阵威慑力强。",
+              "condition": "帝王时代可训练手推炮与后续升级形态。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "波希米亚手推炮", "unitIds": [36], "minAge": 4 },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "单局主通道为一条不代表整图必封，仍需参考额外通道出现率。",
+            "施工耗时仅含村民到场后的敲墙时间，不含跑图、补墙与被骚扰停工。",
+            "单位对战窄口模式固定为窄口地形，与本页自选宽度独立。"
+          ],
+          "methodologyNotes": [
+            "窄口宽度区分样本默认值与用户自定义值，切档时自定义值保持不变。",
+            "黑森林单挑当前如为单局非排位探索视野，会自动提示小样本与限制。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（黑森林）" },
+            { "tool": "construction", "label": "多人施工" },
+            { "tool": "duel", "label": "混编对战（窄口）" }
+          ]
+        },
+        {
+          "slug": "tree-cut",
+          "title": "薄林切林路线与成本",
+          "shortTitle": "薄林切林",
+          "searchTitle": "战略 · 黑森林薄林切林",
+          "searchSub": "查切林路线、升级费用与折扣",
+          "defaultCiv": "Khmer",
+          "defaultOpp": "Celts",
+          "supportedAges": [3, 4],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "切林路线",
+              "subtitle": "城堡与帝王时代已核实单位",
+              "representativeCivs": ["Khmer", "Celts"]
+            },
+            {
+              "key": "B",
+              "title": "升级折扣",
+              "subtitle": "中型与重型投石车链条优惠",
+              "representativeCivs": ["Bulgarians", "Danes"]
+            },
+            {
+              "key": "C",
+              "title": "侧翼穿林",
+              "subtitle": "骑士准入与切口后偷袭配套",
+              "representativeCivs": ["Franks", "Chinese"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Khmer",
+              "column": "A",
+              "summary": "重弩战象在城堡时代即可切林，无需前置升级科技。",
+              "condition": "城堡时代于城堡直接训练，帝王可升级精锐形态。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "高棉重弩战象本体树木攻击", "unitIds": [1120, 1122], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Celts",
+              "column": "A",
+              "summary": "帝王时代可通过中型与重型投石车路线切开薄林。",
+              "condition": "帝王时代需完成前置升级后具备切树能力。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "凯尔特重型投石车切林", "unitIds": [550, 588], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bulgarians",
+              "column": "B",
+              "summary": "攻城制造厂升级科技食物费用减半，大幅压低切林研发投入。",
+              "condition": "帝王时代升级投石车链条时自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "保加利亚攻城升级折扣", "unitIds": [550, 588], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Danes",
+              "column": "B",
+              "summary": "按当前文明科技折扣结算切林研发黄金费用，降低转切门槛。",
+              "condition": "帝王时代升级重型投石车时自动结算。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "丹麦切林升级折扣", "unitIds": [550, 588], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Franks",
+              "column": "C",
+              "summary": "帝王时代可借投石车切林配合高血量骑兵突袭侧翼经济。",
+              "condition": "帝王时代解锁中型投石车与巨型投石机。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "法兰克帝王骑士与切林配套", "unitIds": [38, 550], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "当前页面仅计算切林升级与单台造价，不估算骑兵突袭战损。"
+            },
+            {
+              "civ": "Chinese",
+              "column": "C",
+              "summary": "拥有重型火箭推车切林路线，并享受文明科技费用折扣。",
+              "condition": "帝王时代于攻城制造厂升级重型火箭推车。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "中国重型火箭推车切林", "unitIds": [1907], "minAge": 4 },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "薄林切林深度样本仍属未知，绝不推测开路所需发数或秒数。",
+            "仅列出经结构化数据核实的切林单位与展开形态，不包含弹丸误归因。",
+            "升级总价按当前时代零已研发状态估算。"
+          ],
+          "methodologyNotes": [
+            "从核心单位表实时合并爆炸切树等级、本体树木攻击类与巨型投石机展开态。",
+            "单台造价与升级费用通过统一兵种成本引擎按文明实时结算。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（黑森林）" },
+            { "tool": "production", "label": "生产与费用" },
+            { "tool": "formations", "label": "阵容推荐" }
+          ]
+        }
+      ]
+    },
+    {
+      "mapId": "nomad",
+      "title": "游牧战略",
+      "cardSummary": "算抢海渔船省木回本，或比近邻落基、建塔拍堡与拆城时间。",
+      "defaultSize": "1v1",
+      "defaultTopic": "dock-boom",
+      "topics": [
+        {
+          "slug": "dock-boom",
+          "title": "抢海拍坞与渔业回本",
+          "shortTitle": "抢海渔业账",
+          "searchTitle": "战略 · 游牧抢海渔业账",
+          "searchSub": "算渔船产出与省木回本",
+          "defaultCiv": "Spanish",
+          "defaultOpp": "Italians",
+          "supportedAges": [1],
+          "defaultAge": 1,
+          "columns": [
+            {
+              "key": "A",
+              "title": "建造折扣",
+              "subtitle": "首座船坞与每艘渔船木费",
+              "representativeCivs": ["Malians", "Italians"]
+            },
+            {
+              "key": "B",
+              "title": "采鱼效率",
+              "subtitle": "深海鱼每分钟额外产出与副产",
+              "representativeCivs": ["Japanese", "Varangians"]
+            },
+            {
+              "key": "C",
+              "title": "控海过渡",
+              "subtitle": "封建爆破筏准入与制海权",
+              "representativeCivs": ["Vikings", "Dravidians"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Malians",
+              "column": "A",
+              "summary": "所有建筑木费降低，首座船坞投入明显低于通用标准。",
+              "condition": "黑暗时代起建造船坞自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里建筑木费折扣", "buildingIds": [45], "minAge": 1 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Italians",
+              "column": "A",
+              "summary": "渔船木费大幅低于通用标准，显著降低抢海起船启动木耗。",
+              "condition": "黑暗时代起训练渔船自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "意大利渔船木费折扣", "unitIds": [13], "minAge": 1 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Japanese",
+              "column": "B",
+              "summary": "渔船工作效率更高，同样水路距离下每分钟鱼食产出领先。",
+              "condition": "黑暗时代起对深海鱼与渔网生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "日本渔船效率加成", "unitIds": [13], "minAge": 1 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Varangians",
+              "column": "B",
+              "summary": "渔船采集食物时额外副产黄金，黄金收益单列而不混入省木回本。",
+              "condition": "黑暗时代起对渔船捕鱼食物生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "瓦兰吉捕鱼副产黄金", "unitIds": [13], "minAge": 1 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Vikings",
+              "column": "C",
+              "summary": "当前版本黑暗时代船坞与渔船无木费减免，仍按通用成本起步。",
+              "condition": "黑暗时代船坞与渔船均为标准木价。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "维京船坞与渔船标准木价", "buildingIds": [45], "unitIds": [13], "minAge": 1 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Dravidians",
+              "column": "C",
+              "summary": "渔船携带量提高，中远水路距离下的往返效率更稳健。",
+              "condition": "黑暗时代起对渔船携带上限生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "达罗毗荼渔船携带量加成", "unitIds": [13], "minAge": 1 },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "有效出生位分母严格取各比率样本总数，不按房间人数强行补齐。",
+            "前三近深海鱼中位数各自独立统计，并非同一路线的分位范围。",
+            "回本仅按通用农田省木折算，不含抢海交战损失与渔船被清风险。"
+          ],
+          "methodologyNotes": [
+            "分段线性累计每艘渔船自建坞完工后的出海船秒，零误差求解省木回本。",
+            "瓦兰吉副产黄金独立单列，绝不并入鱼食或混算木耗回本时间。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（游牧）" },
+            { "tool": "sandbox", "label": "沙盘推演" },
+            { "tool": "production", "label": "生产与费用" }
+          ]
+        },
+        {
+          "slug": "close-neighbor",
+          "title": "近邻贴脸与前置拍堡",
+          "shortTitle": "近邻拍堡",
+          "searchTitle": "战略 · 游牧近邻前置拍堡",
+          "searchSub": "算落基差、建塔拍堡与拆城时间",
+          "defaultCiv": "Spanish",
+          "defaultOpp": "Franks",
+          "supportedAges": [2, 3],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "建塔差异",
+              "subtitle": "瞭望箭塔与西西里城楼替代",
+              "representativeCivs": ["Spanish", "Sicilians"]
+            },
+            {
+              "key": "B",
+              "title": "首堡成本",
+              "subtitle": "施工耗时与石料费用对照",
+              "representativeCivs": ["Franks", "Sicilians"]
+            },
+            {
+              "key": "C",
+              "title": "拆城手段",
+              "subtitle": "攻城锤与装甲战象替代准入",
+              "representativeCivs": ["Bengalis", "Teutons"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Spanish",
+              "column": "A",
+              "summary": "村民建筑施工速度显著加快，贴脸抢建箭塔与首堡更具先手优势。",
+              "condition": "全时代对施工速率自动生效。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西班牙村民施工加速", "buildingIds": [79, 82], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "A",
+              "summary": "无瞭望箭塔权限，改以城楼替代防御，工期与造价必须单独核算。",
+              "condition": "封建时代起可建造城楼，绝不套用箭塔工期。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西西里城楼替代箭塔", "buildingIds": [1665], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Franks",
+              "column": "B",
+              "summary": "城堡石料成本低于通用标准，近邻抢矿后更容易先拍出首座城堡。",
+              "condition": "城堡时代起建造城堡自动享石料折扣。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "法兰克城堡石料折扣", "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "B",
+              "summary": "城堡施工速度大幅快于常规文明，近邻抢建先发优势明显。",
+              "condition": "城堡时代起建造城堡自动加速。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西西里城堡施工加速", "buildingIds": [82], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bengalis",
+              "column": "C",
+              "summary": "无常规攻城锤，城堡时代改用装甲战象执行破城示例。",
+              "condition": "城堡时代于攻城制造厂训练装甲战象。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "孟加拉装甲战象破城", "unitIds": [1744], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Teutons",
+              "column": "C",
+              "summary": "城堡时代可使用常规攻城锤敲击敌方城镇中心，驻军上限亦更突出。",
+              "condition": "城堡时代起可训练攻城锤。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "条顿攻城锤破城", "unitIds": [1258], "minAge": 3 },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "落城距分档仅按输入值判断贴脸区间，绝不据此推算跑图时间。",
+            "建塔与拍堡工期不含村民跑图、遇敌损失与石料采集排队。",
+            "拆城镇中心示例仅在城堡时代展示，且不计入塔或城堡火力。"
+          ],
+          "methodologyNotes": [
+            "落基秒数受当前规模实测极值窗口约束，切档保留用户自定义值。",
+            "西西里缺乏瞭望箭塔时明确标记不可建造并另列城楼实算。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（游牧）" },
+            { "tool": "construction", "label": "多人施工" },
+            { "tool": "siege", "label": "攻城拆建筑" },
+            { "tool": "duel", "label": "单位 PK（示例对照）" }
+          ]
+        }
+      ]
     }
   ]
 }
