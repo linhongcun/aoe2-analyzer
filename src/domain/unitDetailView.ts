@@ -12,6 +12,14 @@ const fmtSearch = (params: URLSearchParams) => {
 
 export const unitTypeLabel = (type: string | null | undefined): string | null => (type ? (TYPE_ZH[type] ?? null) : null);
 
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /** 外部/历史 `/unit/:id[/:civ[/:age[/:techs]]]?tab=sim` 原始分段无损重定向至 `/simulator?...`（issue 2619）。 */
 export function buildLegacyUnitSimRedirect(pathname: string, search: string): string | null {
   const params = paramsOf(search);
@@ -30,7 +38,7 @@ export function buildLegacyUnitSimRedirect(pathname: string, search: string): st
   const age = pathAge ?? (queryAge !== null && queryAge !== '' ? queryAge : null);
   if (age !== null) out.set('age', age);
   if (segs.length >= 5) {
-    out.set('techs', segs[4] ?? '');
+    out.set('techs', safeDecodeSegment(segs[4] ?? ''));
   } else if (params.has('techs')) {
     out.set('techs', params.get('techs') ?? '');
   } else {

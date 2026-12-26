@@ -9,11 +9,13 @@ import {
 } from '../../../domain/duelToSimulator';
 import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
+import { UnitIcon } from '../../../shared/ui/art';
 import '../duel-audit-links.css';
 
 export interface DuelAuditPickOption {
   readonly key: string;
   readonly label: string;
+  readonly qty?: number;
   readonly side: DuelAuditSideInput;
 }
 
@@ -68,13 +70,24 @@ export function DuelAuditHandoffGroup({ ctx, configSig = '', aOptions, bOptions,
     ? '体检 B 方所选（对 A 方所选）'
     : '体检 B 方科技（对 A 方）';
   const sideName = (s: DuelAuditSideInput) => `${civByEn(s.civ)?.zh ?? s.civ}${core.unitById[s.uid]?.zh ?? ''}`;
+  const renderOptionContent = (opt: DuelAuditPickOption, withCiv: boolean) => {
+    const unit = core.unitById[opt.side.uid];
+    const text = withCiv ? sideName(opt.side) : opt.label;
+    return (
+      <>
+        {unit && <UnitIcon u={unit} />}
+        <span>{text}</span>
+        {opt.qty !== undefined && <span className="num nw duel-audit-chip-qty">× {opt.qty}</span>}
+      </>
+    );
+  };
 
   return (
     <div className="duel-context-group duel-audit-handoff" data-t="duel-audit-handoff">
       <h4 className="duel-context-subhead">回查科技体检（0-HTK）</h4>
       {isMulti && (
         <div className="duel-audit-pickers" role="group" aria-label="选择要体检的兵种对位">
-          {aOptions.length > 1 && (
+          {aOptions.length > 1 ? (
             <div className="duel-audit-picker-row">
               <span className="duel-audit-picker-label">A 方兵种</span>
               <div className="duel-audit-chips">
@@ -87,13 +100,18 @@ export function DuelAuditHandoffGroup({ ctx, configSig = '', aOptions, bOptions,
                     data-t={`duel-audit-pick-a-${idx}`}
                     onClick={() => setAIdx(idx)}
                   >
-                    {opt.label}
+                    {renderOptionContent(opt, false)}
                   </button>
                 ))}
               </div>
             </div>
+          ) : (
+            <div className="duel-audit-picker-row" data-t="duel-audit-fixed-a">
+              <span className="duel-audit-picker-label">A 方（固定）</span>
+              <span className="duel-audit-fixed">{renderOptionContent(selA, true)}</span>
+            </div>
           )}
-          {bOptions.length > 1 && (
+          {bOptions.length > 1 ? (
             <div className="duel-audit-picker-row">
               <span className="duel-audit-picker-label">B 方兵种</span>
               <div className="duel-audit-chips">
@@ -106,10 +124,15 @@ export function DuelAuditHandoffGroup({ ctx, configSig = '', aOptions, bOptions,
                     data-t={`duel-audit-pick-b-${idx}`}
                     onClick={() => setBIdx(idx)}
                   >
-                    {opt.label}
+                    {renderOptionContent(opt, false)}
                   </button>
                 ))}
               </div>
+            </div>
+          ) : (
+            <div className="duel-audit-picker-row" data-t="duel-audit-fixed-b">
+              <span className="duel-audit-picker-label">B 方（固定）</span>
+              <span className="duel-audit-fixed">{renderOptionContent(selB, true)}</span>
             </div>
           )}
         </div>

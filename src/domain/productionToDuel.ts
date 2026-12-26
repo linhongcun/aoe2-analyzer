@@ -69,6 +69,7 @@ export interface ArmyCostLedgerEntryLike {
 }
 
 const ARMY_ACTIVE_STATUSES = new Set(['done', 'inferred-done', 'free', 'planned']);
+const ARMY_COST_BOUNDARY_NOTE = '一次性研究与升级费不折算为兵力。';
 
 export function classifyProductionDuelUnitExclusion(unit: Unit): string | null {
   if (isDuelExcludedUnit(unit.id)) return '为免费召唤单位，单位 PK 不支持';
@@ -89,6 +90,7 @@ function collectAndMergeRows(lines: readonly ProductionDuelLineInput[]): {
   const order: number[] = [];
   const skipped: ProductionDuelSkippedRow[] = [];
   const warnings: string[] = [];
+  const pendingNames: string[] = [];
   let pendingCount = 0;
 
   for (const line of lines) {
@@ -98,6 +100,7 @@ function collectAndMergeRows(lines: readonly ProductionDuelLineInput[]): {
     }
     if (line.status === 'pending' || line.status === 'badqty') {
       pendingCount += 1;
+      if (!pendingNames.includes(line.unit.zh)) pendingNames.push(line.unit.zh);
       continue;
     }
     if (line.status === 'unavail') {
@@ -112,6 +115,7 @@ function collectAndMergeRows(lines: readonly ProductionDuelLineInput[]): {
     const qty = line.deliveredQty ?? line.qtyValue ?? 0;
     if (!Number.isInteger(qty) || qty <= 0) {
       pendingCount += 1;
+      if (!pendingNames.includes(line.unit.zh)) pendingNames.push(line.unit.zh);
       continue;
     }
     const pairAdjusted = line.trainCount > 1 && line.qtyValue !== null && line.deliveredQty !== null && line.deliveredQty !== line.qtyValue;
@@ -136,7 +140,11 @@ function collectAndMergeRows(lines: readonly ProductionDuelLineInput[]): {
     warnings.push(`未带入：${skipped.map((s) => `${s.unitZh}（${s.reason}）`).join('、')}`);
   }
   if (pendingCount > 0) {
-    warnings.push(`有 ${pendingCount} 行待填写或数量无效，未计入本次阵容`);
+    warnings.push(
+      pendingNames.length > 0
+        ? `有 ${pendingCount} 行待填写或数量无效（${pendingNames.join('、')}），未计入本次阵容`
+        : `有 ${pendingCount} 行待填写或数量无效，未计入本次阵容`,
+    );
   }
   return { merged, skipped, warnings, pendingCount };
 }
@@ -189,15 +197,15 @@ export function buildTrainTotalDuelHandoff(input: {
   const { ctx, units, unitById, techById, civ, age, selectedTechIds, invalidTechIds = [], lines, dataVersion } = input;
   const { merged, skipped, warnings } = collectAndMergeRows(lines);
   if (!civByEn(civ) || age === null || age < 1 || age > 4) {
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: ['请先选择有效文明和时代。'], notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: ['请先选择有效文明和时代。'], notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
   if (merged.length === 0) {
     const reason = skipped.length > 0 ? '没有可参战的兵种，请调整阵容。' : '请先填入至少 1 行有效兵种与数量。';
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: [reason], notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: [reason], notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
   const { errors, totalQty, fastAnalyticHint } = validateLimits(merged);
   if (errors.length > 0) {
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty, techIds: [], warnings, errors, notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty, techIds: [], warnings, errors, notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
 
   const invalidSet = new Set(invalidTechIds);
@@ -259,15 +267,15 @@ export function buildArmyCostDuelHandoff(input: {
   const { ctx, unitById, techById, civ, age, lines, ledger, dataVersion } = input;
   const { merged, skipped, warnings } = collectAndMergeRows(lines);
   if (!civByEn(civ) || age === null || age < 1 || age > 4) {
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: ['请先选择有效文明和时代。'], notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: ['请先选择有效文明和时代。'], notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
   if (merged.length === 0) {
     const reason = skipped.length > 0 ? '没有可参战的兵种，请调整阵容。' : '请先填入至少 1 行有效兵种与数量。';
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: [reason], notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty: 0, techIds: [], warnings, errors: [reason], notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
   const { errors, totalQty, fastAnalyticHint } = validateLimits(merged);
   if (errors.length > 0) {
-    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty, techIds: [], warnings, errors, notes: [], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
+    return { enabled: false, href: null, ctaLabel: '调整参战阵容', rows: merged, totalQty, techIds: [], warnings, errors, notes: [ARMY_COST_BOUNDARY_NOTE], skipped, fastAnalyticHint: false, emptyTechState: 'none' };
   }
 
   const candidateMap = collectFieldMixedTechOptions({
@@ -322,7 +330,7 @@ export function buildArmyCostDuelHandoff(input: {
       warnings.push('当前未勾选战斗科技，将按无战斗科技带入。可在本页勾选强化或在 PK 中补齐。');
     }
   }
-  notes.push('一次性研究与升级费不折算为兵力。');
+  notes.push(ARMY_COST_BOUNDARY_NOTE);
   if (fastAnalyticHint) notes.push(`共 ${totalQty} 人，进入 PK 将自动使用快速解析计算。`);
 
   return {

@@ -124,6 +124,17 @@ test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pic
   await page.keyboard.press('End');
   await expect(page.locator('[data-t="simw-tab-audit"]')).toBeFocused();
   await expect(page).toHaveURL(/tab=audit/);
+
+  // 9. Switching opponent clears stale auditEntryNotice while switching tabs preserves it (issue 2619 P2-1)
+  await openRoute(page, '/duel?a=359.Britons.4.67-68-74-76-215&b=569.Lithuanians.4.f&m=n&na=10&nb=10&rb=2', '[data-t="duel-audit-a"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-t="duel-audit-a"]').click();
+  await expect(audit).toContainText('对手 2 件圣物未带入');
+  await page.locator('[data-t="simw-tab-stats"]').click();
+  await page.locator('[data-t="simw-tab-audit"]').click();
+  await expect(audit).toContainText('对手 2 件圣物未带入');
+  await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
+  await expect(page).toHaveURL(/opp=569\.Franks\.4\.f/);
+  await expect(audit).not.toContainText('对手 2 件圣物未带入');
 });
 
 test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp coexistence, 3 widths x 2 themes & axe', async ({ page }) => {

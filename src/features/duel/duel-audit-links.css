@@ -7,6 +7,7 @@
 #duel .duel-audit-chip {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-width: 44px;
   min-height: 44px;
   padding: 0 var(--space-3);
@@ -18,6 +19,17 @@
   font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
+}
+#duel .duel-audit-chip img,
+#duel .duel-audit-fixed img { width: 20px; height: 20px; object-fit: contain; flex: 0 0 auto; }
+#duel .duel-audit-chip-qty { opacity: 0.9; font-size: var(--fs-xs); }
+#duel .duel-audit-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 #duel .duel-audit-chip.is-selected {
   background: var(--color-selected);

@@ -23,22 +23,18 @@ import {
   decideUnitCoreModeSelect,
   isBareFirstPickEligible,
   isPendingFirstPickValid,
+  matchesExplicitEmpty,
+  reconcilePendingCustomEmpty,
   splitTechsForTargetAge,
   type CivSwitchNotice,
+  type ExplicitEmptyCustomEntry,
+  type PendingCustomEmptyEntry,
   type PendingFirstPick,
 } from './unitCoreRoute';
 
 const EMPTY_TECHS: Tech[] = [];
 const EMPTY_TECH_MAP: Record<number, Tech> = {};
 const EMPTY_IDS: readonly number[] = [];
-
-interface ExplicitEmptyCustomEntry {
-  readonly unitId: number;
-  readonly civ: string;
-  readonly age: number;
-  readonly pathname: string;
-  readonly search: string;
-}
 
 const MAX_EXPLICIT_EMPTY_ENTRIES = 32;
 const EXPLICIT_EMPTY_CUSTOM_BY_LOC = new Map<string, ExplicitEmptyCustomEntry>();
@@ -58,20 +54,6 @@ function clearExplicitEmptyForUnit(unitId: number, locKey?: string): void {
   for (const [k, v] of EXPLICIT_EMPTY_CUSTOM_BY_LOC.entries()) {
     if (v.unitId === unitId) EXPLICIT_EMPTY_CUSTOM_BY_LOC.delete(k);
   }
-}
-
-function matchesExplicitEmpty(
-  entry: ExplicitEmptyCustomEntry | null | undefined,
-  current: ExplicitEmptyCustomEntry,
-): boolean {
-  return Boolean(
-    entry &&
-    entry.unitId === current.unitId &&
-    entry.civ === current.civ &&
-    entry.age === current.age &&
-    entry.pathname === current.pathname &&
-    entry.search === current.search,
-  );
 }
 
 export interface UseUnitCoreStateInput {
@@ -136,6 +118,7 @@ export interface UnitCoreStateResult {
   readonly tryHandleFirstCivPick: (nextCiv: string) => boolean;
   readonly disarmFirstPick: () => void;
   readonly clearLocalStatus: () => void;
+  readonly clearExplicitEmpty: () => void;
 }
 
 const FALLBACK_ROUTE: ResolvedUnitCoreRoute = {
@@ -177,7 +160,7 @@ export function useUnitCoreState({
   const [localStatus, setLocalStatus] = useState<{ unitId: number; civ: string; text: string } | null>(null);
   const [visit, setVisit] = useState<{ unitId: number; disarmed: boolean; pending: PendingFirstPick | null } | null>(null);
   const [emptyCustomRev, setEmptyCustomRev] = useState(0);
-  const [pendingCustomEmpty, setPendingCustomEmpty] = useState<ExplicitEmptyCustomEntry | null>(null);
+  const [pendingCustomEmpty, setPendingCustomEmpty] = useState<PendingCustomEmptyEntry | null>(null);
   const committedPendingRef = useRef<string | null>(null);
 
   const unitId = u?.id ?? -1;
@@ -301,22 +284,39 @@ export function useUnitCoreState({
   const activeAge = invalidCombatProjection ? natAge : routeState.activeAge;
   const activeSelIds = invalidCombatProjection ? EMPTY_IDS : routeState.activeSelIds;
 
+  const currentEmptyCandidate: ExplicitEmptyCustomEntry | null =
+    effectiveCiv && effectiveMode === 'civ-bonus' && activeSelIds.length === 0
+      ? { unitId, civ: effectiveCiv, age: activeAge, pathname, search }
+      : null;
+
+  // issue 2619：待绑定自选空集仅跟随本次切换落地并绑定单个 locKey；切文明或离开后立即失效
+  const emptyRec = reconcilePendingCustomEmpty(pendingCustomEmpty, currentEmptyCandidate, { pathname, search, locKey });
+  if (emptyRec.action !== 'none') setPendingCustomEmpty(emptyRec.next);
+  const activePendingEmpty =
+    emptyRec.action !== 'clear' &&
+    emptyRec.next &&
+    currentEmptyCandidate &&
+    matchesExplicitEmpty(emptyRec.next, currentEmptyCandidate)
+      ? emptyRec.next
+      : null;
+
   useEffect(() => {
-    if (!pendingCustomEmpty || !effectiveCiv) return;
-    if (matchesExplicitEmpty(pendingCustomEmpty, { unitId, civ: effectiveCiv, age: activeAge, pathname, search })) {
-      saveExplicitEmptyEntry(locKey, pendingCustomEmpty);
-    }
-  }, [pendingCustomEmpty, locKey, unitId, effectiveCiv, activeAge, pathname, search]);
+    if (!activePendingEmpty || activePendingEmpty.boundLocKey !== locKey) return;
+    saveExplicitEmptyEntry(locKey, {
+      unitId: activePendingEmpty.unitId,
+      civ: activePendingEmpty.civ,
+      age: activePendingEmpty.age,
+      pathname: activePendingEmpty.pathname,
+      search: activePendingEmpty.search,
+    });
+  }, [activePendingEmpty, locKey]);
 
   const isExplicitEmptyCustom = useMemo(() => {
     void emptyCustomRev;
     if (!effectiveCiv || effectiveMode !== 'civ-bonus' || activeSelIds.length !== 0) return false;
     const current: ExplicitEmptyCustomEntry = { unitId, civ: effectiveCiv, age: activeAge, pathname, search };
-    return (
-      matchesExplicitEmpty(EXPLICIT_EMPTY_CUSTOM_BY_LOC.get(locKey), current) ||
-      matchesExplicitEmpty(pendingCustomEmpty, current)
-    );
-  }, [emptyCustomRev, pendingCustomEmpty, effectiveCiv, effectiveMode, activeSelIds.length, unitId, activeAge, pathname, search, locKey]);
+    return matchesExplicitEmpty(EXPLICIT_EMPTY_CUSTOM_BY_LOC.get(locKey), current) || Boolean(activePendingEmpty);
+  }, [emptyCustomRev, activePendingEmpty, effectiveCiv, effectiveMode, activeSelIds.length, unitId, activeAge, pathname, search, locKey]);
 
   const previewReady = Boolean(u && owner && effectiveCiv && simCtx) && treesReady && !cannotTrain && !invalidCombatProjection;
   const preview = useMemo<UnitCorePreviewResult | null>(() => {
@@ -491,7 +491,17 @@ export function useUnitCoreState({
     if (!outcome) return;
     if (outcome.sortedNext.length === 0) {
       const target = buildCoreSyncTarget({ pathname, search }, u.id, effectiveCiv, outcome.nextAge, []);
-      setPendingCustomEmpty({ unitId: u.id, civ: effectiveCiv, age: outcome.nextAge, pathname: target.pathname, search: target.search });
+      setPendingCustomEmpty({
+        unitId: u.id,
+        civ: effectiveCiv,
+        age: outcome.nextAge,
+        pathname: target.pathname,
+        search: target.search,
+        boundLocKey: null,
+        originPathname: pathname,
+        originSearch: search,
+        originLocKey: locKey,
+      });
       setEmptyCustomRev((n) => n + 1);
     } else {
       clearExplicitEmpty();
@@ -562,5 +572,6 @@ export function useUnitCoreState({
     tryHandleFirstCivPick,
     disarmFirstPick,
     clearLocalStatus,
+    clearExplicitEmpty,
   };
 }

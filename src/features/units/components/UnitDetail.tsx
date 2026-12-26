@@ -212,6 +212,7 @@ export default function UnitDetail() {
     if (coreState.tryHandleFirstCivPick(en)) return;
     coreState.disarmFirstPick();
     const next = buildCivSwitchTarget(loc, simCtx, u, owner, en, core.techById, coreState.effectiveMode);
+    coreState.clearExplicitEmpty();
     coreState.clearLocalStatus();
     setCivSwitchNotice(next.notice);
     nav({ pathname: next.pathname, search: next.search }, { replace: true, state: loc.state });

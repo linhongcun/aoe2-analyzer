@@ -81,6 +81,14 @@ function stripFocusAudit(rawState: unknown): SimLocState | null {
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
+function stripAuditTransientState(rawState: unknown): SimLocState | null {
+  if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) return null;
+  const rest: SimLocState = { ...(rawState as SimLocState) };
+  delete rest.focusAudit;
+  delete rest.auditEntryNotice;
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
 const pendingUrlNotices = new Map<string, string>();
 function safeLocalStorage(): StorageLike | null {
   try { return typeof window !== 'undefined' ? window.localStorage : null; } catch { return null; }
@@ -350,7 +358,9 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     if (state.mode !== 'ready') return;
     const nextSearch = encodeReadyStateQuery(state, oppParam, 'audit');
     markAuditHandled();
-    if (nextSearch !== location.search) navigate({ pathname: '/simulator', search: nextSearch }, { replace: true, state: stripFocusAudit(location.state) });
+    if (nextSearch !== location.search) {
+      navigate({ pathname: '/simulator', search: nextSearch }, { replace: true, state: stripAuditTransientState(location.state) });
+    }
   };
   const handleClearOpp = () => {
     if (state.mode !== 'ready') return;

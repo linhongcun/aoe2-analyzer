@@ -21,6 +21,61 @@ export interface CivSwitchNotice {
   readonly text: string;
 }
 
+export interface ExplicitEmptyCustomEntry {
+  readonly unitId: number;
+  readonly civ: string;
+  readonly age: number;
+  readonly pathname: string;
+  readonly search: string;
+}
+
+export interface PendingCustomEmptyEntry extends ExplicitEmptyCustomEntry {
+  readonly boundLocKey: string | null;
+  readonly originPathname: string;
+  readonly originSearch: string;
+  readonly originLocKey: string;
+}
+
+export function matchesExplicitEmpty(
+  entry: ExplicitEmptyCustomEntry | null | undefined,
+  current: ExplicitEmptyCustomEntry,
+): boolean {
+  return Boolean(
+    entry &&
+    entry.unitId === current.unitId &&
+    entry.civ === current.civ &&
+    entry.age === current.age &&
+    entry.pathname === current.pathname &&
+    entry.search === current.search,
+  );
+}
+
+/** 协调待绑定自选空集：仅跟随本次切换落地并绑定单个 locKey，切文明或离开后立即失效（issue 2619）。 */
+export function reconcilePendingCustomEmpty(
+  pending: PendingCustomEmptyEntry | null,
+  currentCandidate: ExplicitEmptyCustomEntry | null,
+  loc: { pathname: string; search: string; locKey: string },
+): { action: 'none' | 'bind' | 'clear'; next: PendingCustomEmptyEntry | null } {
+  if (!pending) return { action: 'none', next: null };
+  if (currentCandidate && matchesExplicitEmpty(pending, currentCandidate)) {
+    if (pending.boundLocKey === null) {
+      return { action: 'bind', next: { ...pending, boundLocKey: loc.locKey } };
+    }
+    return pending.boundLocKey === loc.locKey
+      ? { action: 'none', next: pending }
+      : { action: 'clear', next: null };
+  }
+  if (
+    pending.boundLocKey !== null ||
+    loc.pathname !== pending.originPathname ||
+    loc.search !== pending.originSearch ||
+    loc.locKey !== pending.originLocKey
+  ) {
+    return { action: 'clear', next: null };
+  }
+  return { action: 'none', next: pending };
+}
+
 export interface FirstPickEligibilityInput {
   readonly hasUnit: boolean;
   readonly hasPeerTable: boolean;

@@ -324,8 +324,34 @@ test('responsive themes, axe cleanliness and downstream tool handoff stay intact
   await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.&m=1/);
   await expect(page.locator('[data-t="unit-aside-sim"]')).toHaveAttribute('href', /techs=(?:&|$)/);
   await expect(page.locator('[data-t="unit-core-reset"]')).toBeEnabled();
+  // Same-history return keeps explicit empty custom techs
+  await page.locator('[data-t="unit-aside-sim"]').click();
+  await expect(page).toHaveURL(/#\/simulator\?u=569&civ=Franks&age=4&techs=$/);
+  await page.goBack();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.&m=1/);
+  // Reset restores .f
   await page.locator('[data-t="unit-core-reset"]').click();
   await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.f&m=1/);
+  // Civ roundtrip Franks -> Huns -> Franks after unchecking last tech must NOT revive stale empty custom (issue 2619 R1 P1)
+  await openRoute(page, '/unit/569/Franks/4/67', '[data-core-tech="67"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-core-tech="67"]').click();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.&m=1/);
+  await pickCiv(page, '#unitciv', 'Huns');
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Huns\.4\.f&m=1/);
+  await pickCiv(page, '#unitciv', 'Franks');
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.f&m=1/);
+  // Explicit civ-bonus click after unchecking also restores .f
+  await page.locator('[data-core-tech="67"]').click();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.67&m=1/);
+  await page.locator('[data-core-tech="67"]').click();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.&m=1/);
+  await modeBtn(page, '文明加成').click();
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /a=569\.Franks\.4\.f&m=1/);
+
+  // Legacy %2C encoded tech segment redirects cleanly without unknown-tech error (issue 2619 P2-2)
+  await openRoute(page, '/unit/569/Franks/4/67%2C68?tab=sim', '#simwork .simtab', { viewport: { width: 1280, height: 900 } });
+  await expect(page).toHaveURL(/#\/simulator\?u=569&civ=Franks&age=4&techs=67,68$/);
+  await expect(page.locator('#simwork')).not.toContainText('未知科技');
 
   await openRoute(page, '/simulator', '#simwork .simtab', { viewport: { width: 1280, height: 900 } });
   await expect(page).toHaveURL(/#\/simulator$/);

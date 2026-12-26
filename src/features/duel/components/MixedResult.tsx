@@ -162,15 +162,15 @@ function MixedResultContent({
   const aAuditOptions = useMemo<DuelAuditPickOption[]>(() => {
     const wholeSideTechIds = input.a.techs.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
     return a.rows.flatMap((row, i) =>
-      row.resolved ? [{ key: `a-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
+      row.resolved ? [{ key: `a-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, qty: a.army?.[i]?.count, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
     );
-  }, [a.rows, input.a.techs]);
+  }, [a.rows, a.army, input.a.techs]);
   const bAuditOptions = useMemo<DuelAuditPickOption[]>(() => {
     const wholeSideTechIds = input.b.techs.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0);
     return b.rows.flatMap((row, i) =>
-      row.resolved ? [{ key: `b-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
+      row.resolved ? [{ key: `b-${i}-${row.resolved.u.id}`, label: row.resolved.u.zh, qty: b.army?.[i]?.count, side: { uid: row.resolved.u.id, civ: row.resolved.civ, age: row.resolved.age, techIds: wholeSideTechIds, relics: row.resolved.relics } }] : [],
     );
-  }, [b.rows, input.b.techs]);
+  }, [b.rows, b.army, input.b.techs]);
   const hasModeledSplash = mixedDuelHasModeledSplash(a, b);
   const hasConfiguredBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
   const buildingTag = sim ? formatShareBuildingTag(sim.summary.a, sim.summary.b) : hasConfiguredBuildings ? '含阵地' : undefined;

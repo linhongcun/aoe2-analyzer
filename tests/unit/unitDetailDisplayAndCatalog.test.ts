@@ -88,6 +88,8 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
     expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/bad,999999,67', '?tab=sim&relics=2')).toBe(
       '/simulator?u=569&civ=Franks&age=4&techs=bad,999999,67&relics=2',
     );
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67%2C68', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67,68');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67%ZZ,68', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67%25ZZ,68');
     expect(buildLegacyUnitSimRedirect('/unit/569/Aztecs', '?civ=Franks&tab=sim')).toBe('/simulator?u=569&civ=Aztecs&techs=');
     expect(buildLegacyUnitSimRedirect('/unit/1740', '?tab=sim')).toBe('/simulator?u=1740&techs=');
     expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67/team1', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67');

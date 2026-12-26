@@ -144,5 +144,35 @@ describe('productionToDuel 纯域映射、双用途科技与零 sim2d/armyResear
     // 所选战斗科技均不适用 → filtered-empty
     const frMismatch = runArmy('Franks', [569], ['t:199'], []);
     expect([frMismatch.techIds, frMismatch.emptyTechState]).toEqual([[], 'filtered-empty']);
+
+    // 空数量行点名具体兵种；禁用条（201 / 仅僧侣）均包含研究与升级费边界说明（issue 2619 P2-4）
+    const hPending = buildTrainTotalDuelHandoff({
+      ctx, units: CORE.units, unitById: CORE.unitById, techById: CORE.techById,
+      civ: 'Franks', age: 4, selectedTechIds: [],
+      lines: [
+        { unit: CORE.unitById[569]!, status: 'ok', qtyValue: 13, deliveredQty: 13, trainCount: 1 },
+        { unit: CORE.unitById[359]!, status: 'pending', qtyValue: null, deliveredQty: null, trainCount: 1 },
+      ],
+      dataVersion: DATA_VER,
+    });
+    expect(hPending.warnings.some((w) => w.includes('长戟兵'))).toBe(true);
+
+    const hOver201 = buildArmyCostDuelHandoff({
+      ctx, unitById: CORE.unitById, techById: CORE.techById,
+      civ: 'Franks', age: 4,
+      lines: [{ unit: CORE.unitById[569]!, status: 'ok', qtyValue: 201, deliveredQty: 201, trainCount: 1 }],
+      ledger: [], dataVersion: DATA_VER,
+    });
+    expect(hOver201.enabled).toBe(false);
+    expect(hOver201.notes).toContain('一次性研究与升级费不折算为兵力。');
+
+    const hMonkOnly = buildArmyCostDuelHandoff({
+      ctx, unitById: CORE.unitById, techById: CORE.techById,
+      civ: 'Franks', age: 4,
+      lines: [{ unit: CORE.unitById[125]!, status: 'ok', qtyValue: 5, deliveredQty: 5, trainCount: 1 }],
+      ledger: [], dataVersion: DATA_VER,
+    });
+    expect(hMonkOnly.enabled).toBe(false);
+    expect(hMonkOnly.notes).toContain('一次性研究与升级费不折算为兵力。');
   });
 });
