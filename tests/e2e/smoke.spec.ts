@@ -411,10 +411,7 @@ test('unit duel: mobile layout stacks sides', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/duel');
   await page.locator('#duel-compare-edit-a').click(); await page.locator('#duel-compare-edit-b').click();
-  const a = await page.locator('#duel-a').boundingBox(),
-    b = await page.locator('#duel-b').boundingBox();
-  expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
-  expect(a!.width).toBeLessThanOrEqual(390);
+  await expect.poll(async () => page.evaluate(() => { const ar = document.querySelector('#duel-a')!.getBoundingClientRect(), br = document.querySelector('#duel-b')!.getBoundingClientRect(); return ar.width <= 390 && br.y > ar.y + ar.height - 1; })).toBe(true);
 });
 
 test('civ bonus rows open evidence dialog and link to bonus detail', async ({ page }) => {

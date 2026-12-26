@@ -57,10 +57,28 @@ test('AC2: 4 断点折展联动/独立切换、强制展开禁收起与 390/360 
     await expect(page.locator('#duel-form-b')).toBeHidden();
   }
 
-  // 不可用单位强制展开且禁收起
+  // 不可用单位强制展开且联动双侧均禁收起、aria-describedby 均存在目标
   await openRoute(page, '/duel?a=569.Aztecs.4.f&b=359.Japanese.4.f&m=1', '#duel-compare-edit-a', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#duel-compare-edit-a')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('#duel-compare-edit-b')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('#duel-form-a')).toBeVisible();
+  for (const id of ['duel-compare-edit-a', 'duel-compare-edit-b']) {
+    const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
+    expect(descId, id).toBeTruthy();
+    await expect(page.locator(`#${descId}`)).toBeVisible();
+  }
+
+  // P2-2: 清空 N vs M 数量与等资源预算错误卡含字段回焦按钮
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10', '#duel-na', { viewport: { width: 1280, height: 900 } });
+  await page.locator('#duel-na').fill('');
+  await expect(page.locator('[data-t="duel-fix-na"]')).toBeVisible();
+  await page.locator('[data-t="duel-fix-na"]').click();
+  await expect(page.locator('#duel-na')).toBeFocused();
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=r&bud=3000', '#duel-bud', { viewport: { width: 1280, height: 900 } });
+  await page.locator('#duel-bud').fill('');
+  await expect(page.locator('[data-t="duel-fix-bud"]')).toBeVisible();
+  await page.locator('[data-t="duel-fix-bud"]').click();
+  await expect(page.locator('#duel-bud')).toBeFocused();
 
   // 390 & 360 长名无省略无横溢
   for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }]) {
@@ -70,7 +88,7 @@ test('AC2: 4 断点折展联动/独立切换、强制展开禁收起与 390/360 
   }
 });
 
-test('AC3: 风险锚标直达唯一机制区、零机制 0 渲染与雷达后置', async ({ page }) => {
+test('AC3: 风险锚标直达唯一机制区、快速解析透传、零机制 0 渲染与雷达后置', async ({ page }) => {
   // 零风险零机制场景：0 渲染
   await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', '[data-t="battle-replay"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('[data-t="duel-risk-anchor"]')).toHaveCount(0);
@@ -98,28 +116,83 @@ test('AC3: 风险锚标直达唯一机制区、零机制 0 渲染与雷达后置
   expect(orderOk).toBe(true);
   await openDetails(page, '[data-t="duel-ledger-disclosure"]');
   await expect(page.locator('[data-t="duel-ledger-table"]')).toBeVisible();
+  const unitWrappedOk = await page.evaluate(() => {
+    const spans = [...document.querySelectorAll<HTMLElement>('[data-t="duel-ledger-table"] .num.nw')].filter((el) => /点$/.test(el.textContent ?? ''));
+    return spans.length > 0 && spans.every((el) => getComputedStyle(el).whiteSpace === 'nowrap');
+  });
+  expect(unitWrappedOk).toBe(true);
   await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="duel-mech-rules"]')).toContainText('无视护甲');
   await expect(page.locator('#duel')).not.toContainText('结果对应当前配置。');
+
+  // P2-3: 390 宽风险锚标热区 >= 44px
+  await page.setViewportSize({ width: 390, height: 844 });
+  const anchorBox = await page.locator('[data-t="duel-risk-anchor"]').boundingBox();
+  expect(anchorBox!.height).toBeGreaterThanOrEqual(44);
+
+  // P1-4: 快速解析回落透传风险锚标（光环/回血与未建模溅射）；无风险回落保持 0 渲染
+  for (const url of [
+    '/duel?m=n&a=1805.Georgians.4.f&b=569.Franks.4.f&na=121&nb=10',
+    '/duel?m=n&a=422.Franks.4.f&b=569.Franks.4.f&na=121&nb=10',
+  ]) {
+    await openRoute(page, url, '[data-t="duel-risk-anchor"]', { viewport: { width: 1280, height: 900 } });
+    await page.locator('[data-t="duel-risk-anchor"]').click();
+    await expect(page.locator('#duel-mech-box-title')).toBeFocused();
+  }
+  await openRoute(page, '/duel?m=n&a=569.Franks.4.f&b=359.Japanese.4.f&na=121&nb=10', '[data-t="duel-outcome-head"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="duel-risk-anchor"]')).toHaveCount(0);
 });
 
-test('AC4 & AC5: 混编预设同源计数、失效纠错、改配置重算与 4 模式无蔷琵残留（4 详情保留）', async ({ page }) => {
+test('AC4 & AC5: 混编预设自动收起与展开重算滚动、失效纠错、无误接 B 按钮与 4 模式无蔷琵残留', async ({ page }) => {
+  test.setTimeout(60_000);
+  // P1-1: 双开状态下直接载入「流血与反伤」预设 -> 自动收起且胜负头落入首屏
   await openRoute(page, '/duel?m=mix', '[data-t="mix-presets-toggle"]', { viewport: { width: 1280, height: 900 } });
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('[data-t="mix-presets-toggle"]').click();
   await page.locator('[data-t="mix-preset-load-bleed-reflect"]').click();
   await expect(page.locator('[data-t="battle-replay"]')).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('已选 8 项');
-  await ensureDuelSideExpanded(page, 'a', 'mix');
-  await expect(page.locator('[data-t="mix-a-tech-count"]')).toHaveText('已选 8 项：数值 7 · 机制 1');
-
-  // 改数量 -> 立刻作废旧结果并显示重算条 -> 折起仍可见 -> 重算后自动收起
-  await page.locator('#mix-a-qty-0').fill('29');
-  await expect(page.getByTestId('mixed-result')).toHaveCount(0);
-  await page.locator('#mix-compare-edit-a').click();
-  await expect(page.locator('.mix-calculate.is-stale')).toContainText('配置已变更，原战果已失效。');
-  await page.getByRole('button', { name: '重新计算并查看结果', exact: true }).click();
-  await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#mix-compare-edit-a')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#mix-compare-edit-b')).toHaveAttribute('aria-expanded', 'false');
+  const presetHead = await page.locator('[data-t="duel-outcome-head"]').boundingBox();
+  expect(presetHead!.y).toBeGreaterThanOrEqual(0);
+  expect(presetHead!.y).toBeLessThan(700);
+  await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('已选 8 项');
+
+  // P1-1: 1280 & 390 保持编辑展开直接改数量并点主重算钮 -> 先收起再滚动且胜负头落在视口顶部
+  for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(vp);
+    await ensureDuelSideExpanded(page, 'a', 'mix');
+    await page.locator('#mix-a-qty-0').fill(vp.width === 1280 ? '29' : '28');
+    await expect(page.getByTestId('mixed-result')).toHaveCount(0);
+    await expect(page.locator('.mix-calculate.is-stale')).toContainText('配置已变更，原战果已失效。');
+    await expect(page.locator('[data-t="mix-a-tech-count"]')).toHaveText('已选 8 项：数值 7 · 机制 1');
+    await page.locator('.mix-calculate button.pri').click();
+    await expect(page.getByTestId('mixed-result')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#mix-compare-edit-a')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#mix-result-title')).toBeFocused();
+    await expect.poll(async () => page.evaluate(() => {
+      const top = document.querySelector('[data-t="duel-outcome-head"]')!.getBoundingClientRect().top;
+      return top >= 0 && top <= 240;
+    }), { message: `recompute headTop@${vp.width}` }).toBe(true);
+    await page.waitForTimeout(300);
+    const settled = await page.evaluate(() => document.querySelector('[data-t="duel-outcome-head"]')!.getBoundingClientRect().top);
+    expect(settled, `recompute settled headTop@${vp.width}`).toBeGreaterThanOrEqual(0);
+    expect(settled, `recompute settled headTop@${vp.width}`).toBeLessThanOrEqual(240);
+  }
+
+  // P1-5 & P2-1: 缺 B 时无误接双侧弹窗的「选推荐对手」按钮，联动双侧锁定且 aria-describedby 目标均存在
+  const pendingBUrl = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Japanese', age: '4', techs: [], rows: [] },
+  ).replace(/&mb=[^&]*/, '');
+  await openRoute(page, pendingBUrl, '[data-testid="mix-compare-pending-b"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-testid="mix-compare-pick-b"]')).toHaveCount(0);
+  for (const id of ['mix-compare-edit-a', 'mix-compare-edit-b']) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-disabled', 'true');
+    const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
+    expect(descId, id).toBeTruthy();
+    await expect(page.locator(`#${descId}`)).toBeVisible();
+  }
 
   // 失效 7 项科技：两处读数一致且自动展开
   const invalidUrl = buildMixedDuelHash(
@@ -144,5 +217,36 @@ test('AC4 & AC5: 混编预设同源计数、失效纠错、改配置重算与 4 
   for (const id of [2550, 2588, 2552, 2554]) {
     await openRoute(page, `/unit/${id}`, '#unit', { viewport: { width: 1280, height: 900 } });
     await expect(page.locator('#unit')).toContainText('蔷琵线参考对照');
+  }
+});
+
+test('P1-3: 721–780px 浮条完整避让返回配置热区并真实命中回焦', async ({ page }) => {
+  await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', '[data-t="duel-back-config"]', { viewport: { width: 721, height: 844 } });
+  const hit1v1 = await page.evaluate(() => {
+    const btn = document.querySelector<HTMLElement>('[data-t="duel-back-config"]')!;
+    const r = btn.getBoundingClientRect();
+    const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return topEl ? btn.contains(topEl) : false;
+  });
+  expect(hit1v1, '721px 1v1 back-config hit').toBe(true);
+  await page.locator('[data-t="duel-back-config"]').click();
+  await expect(page.locator('#duel-a-unit')).toBeFocused();
+
+  const mixUrl = buildMixedDuelHash(
+    { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }] },
+    { civ: 'Japanese', age: '4', techs: ['602', '215', '67', '74', '68', '76', '75', '77'], rows: [{ uid: '359', qty: '10' }] },
+  );
+  for (const [w, sy] of [[721, 230], [780, 178]] as const) {
+    await page.goto('about:blank');
+    await openRoute(page, mixUrl, '[data-t="duel-back-config"]', { viewport: { width: w, height: 844 } });
+    await page.evaluate((y) => window.scrollTo(0, y), sy);
+    await expect.poll(async () => page.evaluate(() => {
+      const btn = document.querySelector<HTMLElement>('[data-t="duel-back-config"]')!;
+      const r = btn.getBoundingClientRect();
+      const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return topEl ? btn.contains(topEl) : false;
+    }), { message: `${w}px mix back-config hit at scrollY=${sy}` }).toBe(true);
+    await page.locator('[data-t="duel-back-config"]').click();
+    await expect(page.locator('#mix-a-civ')).toBeFocused();
   }
 });

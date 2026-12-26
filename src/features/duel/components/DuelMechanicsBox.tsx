@@ -10,7 +10,10 @@ import { formatHp } from '../../../domain/hpFormat';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import { NumWrappedText } from '../../../shared/ui/widgets';
+import { SplitNumText } from '../../../shared/ui/widgets';
+
+const DUEL_MECH_NUM_RE = /((?:[#+＋−-]\s*|×\s*)?\d+(?:\.\d+)?(?:\s*\/\s*(?:[#+＋−-]\s*|×\s*)?\d+(?:\.\d+)?|\s*[–—]\s*(?:[#+＋−-]\s*|×\s*)?\d+(?:\.\d+)?|-(?=\d)(?:[#+＋−-]\s*|×\s*)?\d+(?:\.\d+)?)*(?:\s*(?:%|点|秒|分钟|发|次|处|人|层|项|格|攻|甲|木|食|金|倍|HP\/min\b|DPS\b|HP\b))?)/g;
+const DuelNumText = ({ text }: { readonly text: string }) => <SplitNumText text={text} pattern={DUEL_MECH_NUM_RE} />;
 import { buildDuelMechLedgerModel, type LedgerGarrisonEntry } from '../logic/duelMechLedgerView';
 import { resolveDuelRiskAnchorLabel } from '../logic/duelPanelState';
 import type { FriendlyFireResultView } from '../logic/friendlyFireView';
@@ -185,7 +188,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
                           data-state={chip.active ? 'active' : 'inactive'}
                         >
                           <Icon name={chip.active ? 'check' : 'ban'} className="ic" />
-                          <span><NumWrappedText text={chip.label} /></span>
+                          <span><DuelNumText text={chip.label} /></span>
                         </span>
                       ))}
                     </div>
@@ -207,22 +210,22 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
                     <span className={`duel-ledger-side-tag is-${s.side}`}>{s.side.toUpperCase()}</span>
                     <div className="duel-ledger-chip-list">
                       <span className="duel-ledger-chip is-warn" data-t={`duel-ff-dmg-${s.side}`}>
-                        友伤 {formatHp(s.totalDamage)} 点
+                        友伤 <span className="num nw">{formatHp(s.totalDamage)} 点</span>
                       </span>
                       {s.totalKills > 0 && (
                         <span className="duel-ledger-chip is-warn" data-t={`duel-ff-kills-${s.side}`}>
-                          误杀 {s.totalKills} 人
+                          误杀 <span className="num nw">{s.totalKills} 人</span>
                         </span>
                       )}
                       {s.civReduced && (
                         <span className="duel-ledger-chip is-good" data-t={`duel-ff-jurchen-${s.side}`}>
-                          女真减免 -50%
+                          女真减免 <span className="num nw">-50%</span>
                         </span>
                       )}
                       {s.sources.map((src) => (
                         <span key={`${s.side}-${src.rowIndex}`} className="duel-ledger-chip is-neutral" data-t={`duel-ff-src-${s.side}-${src.rowIndex}`}>
                           <UnitIcon u={src.unit} />
-                          <span>{src.label}：{formatHp(src.damage)} 点</span>
+                          <span>{src.label}：<span className="num nw">{formatHp(src.damage)} 点</span></span>
                         </span>
                       ))}
                     </div>
@@ -266,11 +269,11 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
                           </span>
                           <span className="duel-ledger-row-note">{row.rowNote}</span>
                           {row.detail && (
-                            <p className="duel-ledger-detail"><NumWrappedText text={row.detail} /></p>
+                            <p className="duel-ledger-detail"><DuelNumText text={row.detail} /></p>
                           )}
                         </td>
                         <td data-label="实算贡献" className="is-num">
-                          <NumWrappedText text={row.contribution} />
+                          <DuelNumText text={row.contribution} />
                         </td>
                         <td data-label="状态">
                           <span
@@ -290,7 +293,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
           {ledger.heroNotices.map((notice) => (
             <p key={notice.key} className="duel-ledger-hero-note" data-t="pk-hero-limit-note">
               <Icon name="info" className="ic" />
-              <span><NumWrappedText text={notice.text} /></span>
+              <span><DuelNumText text={notice.text} /></span>
             </p>
           ))}
         </div>

@@ -29,7 +29,7 @@
   }
 }
 @media (min-width: 721px) and (max-width: 780px) {
-  #duel .duel-sticky { right: 88px; }
+  #duel .duel-sticky { right: 188px; }
 }
 @media (max-width: 720px) {
   #duel .duel-sticky { padding-block: var(--space-1); }

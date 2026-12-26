@@ -141,7 +141,6 @@ export function MixedDuelSummaryCard({
   controlsIds,
   onToggle,
   techCountView,
-  onOpenSteadyModal,
 }: {
   side: 'a' | 'b';
   input: MixedSideInput;
@@ -149,7 +148,6 @@ export function MixedDuelSummaryCard({
   investment: MixedInvestment;
   pending?: boolean;
   techCountView?: MixedSideTechCountView | null;
-  onOpenSteadyModal?: () => void;
 } & CompareToggleProps) {
   const civ = civByEn(input.civ);
   const firstRow = view.rows[0];
@@ -242,13 +240,7 @@ export function MixedDuelSummaryCard({
       </div>
       {pending ? (
         <div className="duel-compare-pending" data-testid={`mix-compare-pending-${side}`}>
-          <p>请先配置 B 方；配置完成后可核对双方投入</p>
-          {onOpenSteadyModal && (
-            <button type="button" className="mix-pending-pick-btn" data-testid={`mix-compare-pick-${side}`} onClick={onOpenSteadyModal}>
-              <Icon name="scale" className="ic" />
-              <span>选推荐对手</span>
-            </button>
-          )}
+          <p id={reasonId}>请先配置 B 方；配置完成后可核对双方投入</p>
         </div>
       ) : (
         <>

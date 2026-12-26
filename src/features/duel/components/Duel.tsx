@@ -337,6 +337,9 @@ function DuelCalculator({
   const forcedB = Boolean(B && isUnavail(B));
   const panelState = useDuelPanelState({ a: forcedA, b: forcedB });
   const anyPanelOpen = panelState.open.a || panelState.open.b;
+  const lockA = forcedA || (panelState.linked && forcedB), lockB = forcedB || (panelState.linked && forcedA);
+  const reasonA = forcedA ? '当前文明无法训练该单位，暂不可收起' : lockA ? 'B 方待修正，联动展开中暂不可收起' : undefined;
+  const reasonB = forcedB ? '当前文明无法训练该单位，暂不可收起' : lockB ? 'A 方待修正，联动展开中暂不可收起' : undefined;
   const controlsIds = (k: 'a' | 'b') => (panelState.linked ? 'duel-form-a duel-form-b' : `duel-form-${k}`);
 
   if (!core || !ctx || !A || !B) {
@@ -535,7 +538,7 @@ function DuelCalculator({
             <SingleDuelSummaryCard
               k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null}
               mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils}
-              open={panelState.open.a} forcedOpen={forcedA} controlsIds={controlsIds('a')}
+              open={panelState.open.a} forcedOpen={lockA} forcedReason={reasonA} controlsIds={controlsIds('a')}
               onToggle={() => panelState.toggle('a', 'duel-a-unit', 'duel-compare-edit-a')}
             />
             <SwapSidesButton
@@ -549,7 +552,7 @@ function DuelCalculator({
             <SingleDuelSummaryCard
               k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null}
               mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils}
-              open={panelState.open.b} forcedOpen={forcedB} controlsIds={controlsIds('b')}
+              open={panelState.open.b} forcedOpen={lockB} forcedReason={reasonB} controlsIds={controlsIds('b')}
               onToggle={() => panelState.toggle('b', 'duel-b-unit', 'duel-compare-edit-b')}
             />
             <div id="duel-form-a" className={`duel-form-slot duel-form-a${panelState.open.a && !panelState.open.b ? ' is-solo-open' : ''}`} hidden={!panelState.open.a}>{renderSide('a')}</div>

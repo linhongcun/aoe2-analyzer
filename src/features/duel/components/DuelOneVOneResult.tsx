@@ -205,7 +205,7 @@ export function OneVOne({
           }
         />
       ) : (
-        <OneFallbackOutcomeHeader r={r!} A={A} B={B} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} />
+        <OneFallbackOutcomeHeader r={r!} A={A} B={B} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox} />
       )}
       <DuelReplaySlot
         outcome={outcome} unitById={unitById} envView={envView} showPendingOverlay={showPendingOverlay}

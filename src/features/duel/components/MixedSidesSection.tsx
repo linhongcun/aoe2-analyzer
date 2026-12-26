@@ -17,12 +17,12 @@ export interface MixedSidesSectionProps {
   readonly techCounts?: { a: MixedSideTechCountView; b: MixedSideTechCountView } | null;
   readonly bPending: boolean;
   readonly open: { a: boolean; b: boolean };
+  readonly linked: boolean;
   readonly forcedA: boolean;
   readonly forcedB: boolean;
   readonly controlsIds: (side: 'a' | 'b') => string;
   readonly onToggle: (side: 'a' | 'b', openFocusId: string, closeFocusId: string) => void;
   readonly onSwap: () => void;
-  readonly onOpenSteadyModal: () => void;
   readonly showSubmitBar: boolean;
   readonly canCompute: boolean;
   readonly legacy: boolean;
@@ -39,6 +39,20 @@ export interface MixedSidesSectionProps {
 }
 
 export function MixedSidesSection(p: MixedSidesSectionProps) {
+  const lockA = p.forcedA || (p.linked && p.forcedB);
+  const lockB = p.forcedB || (p.linked && p.forcedA);
+  const reasonA = p.forcedA
+    ? 'A 方存在待修正项，暂不可收起'
+    : lockA
+      ? (p.bPending ? '请先配置 B 方，联动展开中暂不可收起' : 'B 方存在待修正项，联动展开中暂不可收起')
+      : undefined;
+  const reasonB = p.bPending
+    ? '请先配置 B 方对手'
+    : p.forcedB
+      ? 'B 方存在待修正项，暂不可收起'
+      : lockB
+        ? 'A 方存在待修正项，联动展开中暂不可收起'
+        : undefined;
   return (
     <fieldset disabled={p.disabled} className="mix-editor-fieldset">
       <legend className="sr-only">双方混编配置</legend>
@@ -46,7 +60,7 @@ export function MixedSidesSection(p: MixedSidesSectionProps) {
         {p.investments && (
           <MixedDuelSummaryCard
             side="a" input={p.input.a} view={p.viewA} investment={p.investments.a} techCountView={p.techCounts?.a}
-            open={p.open.a} forcedOpen={p.forcedA} forcedReason={p.forcedA ? 'A 方存在待修正项，暂不可收起' : undefined}
+            open={p.open.a} forcedOpen={lockA} forcedReason={reasonA}
             controlsIds={p.controlsIds('a')}
             onToggle={() => p.onToggle('a', !p.input.a.rows.length ? 'mix-a-civ' : 'mix-a-unit-0', 'mix-compare-edit-a')}
           />
@@ -55,10 +69,9 @@ export function MixedSidesSection(p: MixedSidesSectionProps) {
         {p.investments && (
           <MixedDuelSummaryCard
             side="b" input={p.input.b} view={p.viewB} investment={p.investments.b} pending={p.bPending} techCountView={p.techCounts?.b}
-            open={p.open.b} forcedOpen={p.forcedB} forcedReason={p.bPending ? '请先配置 B 方对手' : p.forcedB ? 'B 方存在待修正项，暂不可收起' : undefined}
+            open={p.open.b} forcedOpen={lockB} forcedReason={reasonB}
             controlsIds={p.controlsIds('b')}
             onToggle={() => p.onToggle('b', p.bPending || !p.input.b.rows.length ? 'mix-b-civ' : 'mix-b-unit-0', 'mix-compare-edit-b')}
-            onOpenSteadyModal={p.onOpenSteadyModal}
           />
         )}
         {p.showSubmitBar && (

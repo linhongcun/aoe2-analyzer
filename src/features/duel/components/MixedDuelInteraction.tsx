@@ -127,7 +127,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   const anyTechInvalid = Boolean(techCounts?.a.hasInvalid || techCounts?.b.hasInvalid);
   const controlsIds = (side: 'a' | 'b') => (panelState.linked ? 'mix-form-a mix-form-b' : `mix-form-${side}`);
   const clearSteadyOrigin = () => { allowedSteadyRawRef.current = null; setSteadyOrigin(null); };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (hasVisibleResult && pendingCollapseRef.current === raw) {
       pendingCollapseRef.current = null;
       panelState.collapseAll();
@@ -212,8 +212,11 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     setPresetError(null);
     setPresetsOpen(false);
     setUndoSnapshot(snap);
+    const nextParams = encodeMixedDuel(built.input);
+    pendingCollapseRef.current = nextParams.toString();
+    panelState.collapseAll();
     setPresetFocusSignal((s) => ({ kind: 'receipt', nonce: (s?.nonce ?? 0) + 1 }));
-    commitInstantParams(encodeMixedDuel(built.input));
+    commitInstantParams(nextParams);
   };
   const handleUndoPreset = () => {
     if (!undoSnapshot) return;
@@ -298,6 +301,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const compute = (scrollToResult = false) => {
     if (!canCompute) return;
+    panelState.collapseAll();
     pendingCollapseRef.current = raw;
     setHasRun(true);
     setAutoEligible(false);
@@ -505,14 +509,13 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         <MixedSidesSection
           disabled={!ready || !!protocolErrors.length} input={input} viewA={view.a} viewB={view.b}
           investments={investments} techCounts={techCounts} bPending={bPending} open={panelState.open}
-          forcedA={forcedA} forcedB={forcedB} controlsIds={controlsIds} onToggle={panelState.toggle}
+          linked={panelState.linked} forcedA={forcedA} forcedB={forcedB} controlsIds={controlsIds} onToggle={panelState.toggle}
           onSwap={() => {
             if (bPending) return;
             clearSteadyOrigin(); swapDuelGroupMemory(modeMemory); swapMixedQtyMemory(modeMemory);
             setTechObjectHints((current) => ({ a: current.b, b: current.a }));
             update(swapMixedDuelInput(input), { preserveSeed: true });
           }}
-          onOpenSteadyModal={() => { setPresetsOpen(false); setSteadyModalOpen(true); }}
           showSubmitBar={stale || bPending || !canCompute || anyPanelOpen || !hasVisibleResult}
           canCompute={canCompute} legacy={legacy} running={shouldRun && !matchedBundle} stale={stale}
           hasVisibleResult={hasVisibleResult} hasTechInvalid={anyTechInvalid} shareFallback={shareFallback}

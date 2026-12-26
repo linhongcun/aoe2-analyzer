@@ -87,13 +87,24 @@ export function DuelFieldErrors({ errors }: { errors: readonly DuelNumericError[
 }
 
 export function DuelInputInvalidCard({ errors }: { errors: readonly DuelNumericError[] }) {
+  const focusInput = (inputId: string) => {
+    const el = document.getElementById(inputId);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: 'auto' });
+    el.focus({ preventScroll: true });
+  };
   return (
     <section id="duel-input-invalid" className="posbox duel-input-invalid" data-t="duel-input-invalid" role="alert" aria-labelledby="duel-input-invalid-title">
       <h2 id="duel-input-invalid-title" className="duel-input-invalid-title"><Icon name="triangle-alert" className="ic" /><span>输入有误，暂不计算</span></h2>
       <p className="duel-input-invalid-desc">请修正以下参数后再查看对战结果：</p>
       <ul className="duel-input-invalid-list">
         {errors.map((err) => (
-          <li key={err.key}>{err.errorPrefix}<span className="num nw">{err.rangeText}</span> 的整数。</li>
+          <li key={err.key} className="duel-input-invalid-item">
+            <span>{err.errorPrefix}<span className="num nw">{err.rangeText}</span> 的整数。</span>
+            <button type="button" className="duel-input-invalid-focus" data-t={`duel-fix-${err.key}`} onClick={() => focusInput(err.inputId)}>
+              定位{err.paramLabel}
+            </button>
+          </li>
         ))}
       </ul>
     </section>
