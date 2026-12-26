@@ -6,6 +6,7 @@ import { DAT, extractRegenPerMinEffects, type DatEco } from '../../../domain/dat
 import { fighterFrom } from '../../../domain/duel';
 import { selectTrainingIds } from '../../../domain/duelTrainingCost';
 import { resolveDamageReflectionRatio, resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
+import { isOrganGunScatter } from '../../../domain/duelUnmodeledMeta';
 import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, SCRIPTED_UNMODELED_DATA, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
 import {
   SIM2D_SPECIAL_MECH_ORDER,
@@ -54,12 +55,6 @@ function extraProjFromEcoA107(eco: readonly DatEco[] | undefined, unitId: number
     else if (item.op === 'set' && item.v > 1) delta = Math.max(delta, item.v - 1);
   }
   return Math.max(0, Math.round(delta));
-}
-
-function isOrganGunScatter(u: Unit): boolean {
-  return (
-    (u.totalProjectiles ?? 0) > 1 && !u.hasSecondaryProjectile && u.blast === 0 && !u.projectilePassThrough && u.acc === 0 && (u.accuracyDispersion ?? 0) > 0
-  );
 }
 
 function deriveChargeConfig(u: Unit, selectedTechs: readonly Tech[]): Sim2dRowChargeConfig | undefined {
@@ -286,7 +281,7 @@ function deriveRowSpecial(
     mechIds.push('hussite-cover');
   }
 
-  // ⑥ 独立副弹丸与风琴炮散射
+  // ⑥ 独立副弹丸与风琴炮散射（含 issue 2628 高棉 623 穿透副弹、1120/1122 化学 +1、蜀 1069 弓手独立精度）
   if (u.secondaryProjectile) {
     let extraProj = 0;
     for (const bonus of activeBonuses) extraProj += extraProjFromEcoA107(bonus.eco, u.id);
@@ -295,11 +290,17 @@ function deriveRowSpecial(
     if (count > 0) {
       const attacks: Record<string, number> = {};
       for (const [clsName, amt] of u.secondaryProjectile.atks) attacks[clsName] = amt;
+      if ((u.id === 1120 || u.id === 1122) && selectedTechs.some((t) => t.id === 47)) {
+        attacks['穿刺'] = (attacks['穿刺'] ?? 0) + 1;
+      }
       secondaryProjectile = {
         mode: 'secondary-entity',
         count,
         speed: u.secondaryProjectile.speed,
         attacks,
+        ...(u.secondaryProjectile.passThrough ? { passThrough: true, passThroughRatio: 0.5 } : {}),
+        ...(u.secondaryProjectile.acc !== undefined ? { accuracy: u.secondaryProjectile.acc / 100 } : {}),
+        ...(u.secondaryProjectile.disp !== undefined ? { dispersion: u.secondaryProjectile.disp } : {}),
       };
       mechIds.push('secondary-projectile');
     }
@@ -314,6 +315,13 @@ function deriveRowSpecial(
       mechIds.push('secondary-projectile');
     }
   }
+
+  // ⑥B issue 2628：古拉姆 / 精锐（bal === 130）前向窄廊直线穿透
+  const meleePassThrough =
+    u.rng <= 1 && u.blast > 0 && u.blastAttackLevel === 130 && (u.blastDamage ?? 0) > 0
+      ? { length: u.blast, ratio: u.blastDamage!, halfWidth: 0.25 }
+      : undefined;
+  if (meleePassThrough) mechIds.push('melee-pass-through');
 
   // ⑦A 施里瓦姆沙充能躲箭盾（chargeType === 4）
   if (u.chargeType === 4 && (u.maxCharge ?? 0) > 0 && (u.rechargeRate ?? 0) > 0) {
@@ -365,6 +373,7 @@ function deriveRowSpecial(
       ...(statusAndCharge.deathHeal ? { deathHeal: statusAndCharge.deathHeal } : {}),
       ...(statusAndCharge.rangedCharge ? { rangedCharge: statusAndCharge.rangedCharge } : {}),
       ...(statusAndCharge.projectileGuidance ? { projectileGuidance: statusAndCharge.projectileGuidance } : {}),
+      ...(meleePassThrough ? { meleePassThrough } : {}),
     },
     mechIds,
   };
@@ -373,6 +382,8 @@ function deriveRowSpecial(
 export interface Sim2dSpecialRowSource {
   readonly resolved: Resolved;
   readonly count: number;
+  /** issue 2628：冲车行驻军（已解析乘员 Resolved 与每车人数）；弹出后完整继承 21 项特色机制。 */
+  readonly ramGarrison?: { readonly resolved: Resolved; readonly countPerRam: number };
 }
 
 export interface Sim2dSpecialBuildingSlotContext {
@@ -469,7 +480,22 @@ export function buildSim2dSpecialBundle(
       const allies = ownUnits.filter((u) => u.id !== item.resolved.u.id);
       const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits, hussiteEligible);
       for (const id of mechIds) activeSet.add(id);
-      return special ? { ...base, special } : base;
+      let ramGarrison: Sim2dRowInput['ramGarrison'];
+      if (item.ramGarrison && item.ramGarrison.countPerRam > 0 && item.ramGarrison.resolved.u.datClass !== undefined) {
+        const rgBase = buildSim2dRowInput(item.ramGarrison.resolved, item.count * item.ramGarrison.countPerRam);
+        const rgAllies = ownUnits.filter((u) => u.id !== item.ramGarrison!.resolved.u.id);
+        const rgSpec = deriveRowSpecial(ctx, item.ramGarrison.resolved, rgAllies, oppUnits, hussiteEligible);
+        for (const id of rgSpec.mechIds) activeSet.add(id);
+        ramGarrison = {
+          uid: item.ramGarrison.resolved.u.id,
+          countPerRam: item.ramGarrison.countPerRam,
+          fighter: rgBase.fighter,
+          ...(rgBase.pic !== undefined ? { pic: rgBase.pic } : {}),
+          datClass: item.ramGarrison.resolved.u.datClass,
+          ...(rgSpec.special ? { special: rgSpec.special } : {}),
+        };
+      }
+      return { ...base, ...(special ? { special } : {}), ...(ramGarrison ? { ramGarrison } : {}) };
     });
 
   const buildSideBuildings = (

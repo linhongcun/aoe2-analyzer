@@ -4,6 +4,8 @@
 import type { Cost } from '../types';
 import { costSum } from './formation';
 import type { BuildingRuntimeState } from './buildingCombat';
+import { snapshotCombatBreakdown } from './combatMeleeBlast';
+import { collectRamGarrisonSummaries } from './ramGarrisonRuntime';
 import type { KiteSideState } from './steering';
 import { buildSideSummary, type RowCombatStats } from './summary';
 import type {
@@ -52,7 +54,8 @@ export function buildSideSummaryWithBuildings(
 ): Sim2dSideSummary {
   const base = buildSideSummary(side, rowsInput, units, rowStats, kite);
   const slots: readonly Sim2dBuildingSlotInput[] = side === 'a' ? buildingState.slotsA : buildingState.slotsB;
-  if (!slots.length) return base;
+  const hasRamGar = side === 'a' ? buildingState.hasRamGarrisonA : buildingState.hasRamGarrisonB;
+  if (!slots.length && !hasRamGar) return base;
 
   const bStats = side === 'a' ? buildingState.buildingStatsA : buildingState.buildingStatsB;
   const gStats = side === 'a' ? buildingState.garrisonStatsA : buildingState.garrisonStatsB;
@@ -182,6 +185,9 @@ export function buildSideSummaryWithBuildings(
       const gMountedLostCost = makeCost(g.fighter.cost, gMountedLostCount);
 
       garrison.push({
+        sourceType: 'building',
+        garrisonGroupIndex: flatIdx,
+        unitMaxHp: g.fighter.hp,
         buildingIndex: bIdx,
         bid: slot.bid,
         uid: g.uid,
@@ -201,6 +207,7 @@ export function buildSideSummaryWithBuildings(
         shotsFired: gs.shotsFired,
         shotsHit: gs.shotsHit,
         strayHits: gs.strayHits,
+        combatBreakdown: snapshotCombatBreakdown(gs.combatBreakdown),
         ...(gHasDismount ? { hasDismount: true, dismountedAlive: gDisAlive, dismountedTotal: gDisTotal } : {}),
       });
 
@@ -221,6 +228,27 @@ export function buildSideSummaryWithBuildings(
     }
   }
 
+  if (hasRamGar) {
+    const ramTotals = collectRamGarrisonSummaries(
+      side, units, buildingState, garAliveCount, garAliveHp, garAliveMaxHp, garDismountedAlive, garDismountedTotal,
+    );
+    garrison.push(...ramTotals.garrison);
+    if (ramTotals.hasDismount) garHasDismountAny = true;
+    garDisAliveTotal += ramTotals.dismountedAlive;
+    garDisTotalSum += ramTotals.dismountedTotal;
+    garInitTotal += ramTotals.initial;
+    garAliveTotal += ramTotals.alive;
+    garLostTotal += ramTotals.lost;
+    garHpTotal += ramTotals.hp;
+    garMaxHpTotal += ramTotals.maxHpTotal;
+    garAliveMaxHpTotal += ramTotals.aliveMaxHpTotal;
+    garDmgTotal += ramTotals.damageDealt;
+    garFfDmgTotal += ramTotals.friendlyFireDamage;
+    garFfKillsTotal += ramTotals.friendlyFireKills;
+    addCostBreakdown(garLostCostAcc, ramTotals.lostCost);
+    addCostBreakdown(garMountedLostCostAcc, ramTotals.mountedLostCost);
+  }
+
   const totalLostCost = { ...base.total.lostCost };
   addCostBreakdown(totalLostCost, bldLostCostAcc);
   addCostBreakdown(totalLostCost, garLostCostAcc);
@@ -231,8 +259,8 @@ export function buildSideSummaryWithBuildings(
 
   return {
     rows: base.rows,
-    buildings,
-    garrison,
+    ...(slots.length > 0 ? { buildings } : {}),
+    ...(garrison.length > 0 ? { garrison } : {}),
     total: {
       initial: base.total.initial + slots.length + garInitTotal,
       spawned: base.total.spawned + garDisTotalSum,
@@ -271,7 +299,7 @@ function sumGarrisonLostTotal(side: Sim2dSideSummary): number {
 }
 
 export function augmentBatchSampleWithBuildings(sample: Sim2dBatchSample, s: Sim2dSummary): Sim2dBatchSample {
-  if (s.a.buildings === undefined && s.b.buildings === undefined) return sample;
+  if (s.a.buildings === undefined && s.b.buildings === undefined && s.a.garrison === undefined && s.b.garrison === undefined) return sample;
   return {
     ...sample,
     aBuildingsAlive: sumBuildingsAlive(s.a),
@@ -286,7 +314,7 @@ export function augmentBatchSampleWithBuildings(sample: Sim2dBatchSample, s: Sim
 }
 
 export function augmentBatchSummaryWithBuildings(summary: Sim2dBatchSummary, samples: readonly Sim2dBatchSample[]): Sim2dBatchSummary {
-  if (!samples.length || samples[0]!.aBuildingsAlive === undefined) return summary;
+  if (!samples.length || (samples[0]!.aBuildingsAlive === undefined && samples[0]!.aGarrisonAlive === undefined)) return summary;
   const runs = samples.length;
   let aBldAlive = 0;
   let bBldAlive = 0;

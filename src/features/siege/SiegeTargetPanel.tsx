@@ -148,12 +148,12 @@ export function SiegeTargetPanel({
 
       {showGarrisonNote && (
         <div className="siege-garrison" key={selectedBuilding.id} data-testid="siege-garrison-note">
-          <p className="siege-garrison-lead"><Icon name="info" /><span>拆除用时按未驻军计算。</span></p>
+          <p className="siege-garrison-lead"><Icon name="info" /><span>守方建筑按未驻军计算。</span></p>
           <details className="siege-garrison-why" data-testid="siege-garrison-why">
-            <summary className="siege-garrison-summary"><span>为什么未计驻军</span><Icon name="chevron-down" className="ic siege-garrison-chevron" /></summary>
+            <summary className="siege-garrison-summary"><span>为什么未计守方驻军</span><Icon name="chevron-down" className="ic siege-garrison-chevron" /></summary>
             <div className="siege-garrison-body">
-              <p>这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计驻军。</p>
-              <p>不模拟驻军额外火力、守方反击、攻方减员或村民出城维修。分享链接不含驻军信息。</p>
+              <p>这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计守方驻军。</p>
+              <p>不模拟守方驻军额外火力、反击、攻方减员或村民出城维修。分享链接保留攻方驻兵人数，不含守方驻军。</p>
             </div>
           </details>
         </div>

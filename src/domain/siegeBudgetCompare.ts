@@ -4,7 +4,7 @@ import { civStatus } from './civStatus';
 import { DAT, toEffects } from './datEffects';
 import { civZhOf, RESOURCE_KEYS, round2 } from './shared/formatNumbers';
 import {
-  calculateSiege, SIEGE_IRRELEVANT_ATTACK_CLASSES, SIEGE_MANGONEL_IDS,
+  calculateSiege, isSiegeSpeedOnlyTech, SIEGE_IRRELEVANT_ATTACK_CLASSES, SIEGE_MANGONEL_IDS,
   SIEGE_MANGONEL_REASON, SIEGE_MAX_COUNT, siegeAttackerTechs, siegeUnitCounter, type SiegeTargetAge,
 } from './siege';
 import {
@@ -99,7 +99,8 @@ function buildCandidateGroups(
         }
         continue;
       }
-      const techObjs = techPreset === 'full' ? siegeAttackerTechs(u, civEn, techCtx, attackerAge) : [];
+      // issue 2628：空车预算榜排除纯移速科技（如蒙古操练 T6），避免无拆建收益的移速科技拆行并虚增造价。
+      const techObjs = techPreset === 'full' ? siegeAttackerTechs(u, civEn, techCtx, attackerAge).filter((t) => !isSiegeSpeedOnlyTech(u, t, civEn, attackerAge)) : [];
       const techIds = techObjs.map((t) => t.id).sort((x, y) => x - y);
       const effectiveCost = unitCost(u, civEn, attackerAge, techObjs).cost;
       const costTuple = canonicalCostTuple(effectiveCost);

@@ -25,7 +25,8 @@ export type Sim2dSpecialMechId =
   | 'low-hp-transform'
   | 'death-heal'
   | 'ranged-charge'
-  | 'projectile-guidance';
+  | 'projectile-guidance'
+  | 'melee-pass-through';
 
 export const SIM2D_SPECIAL_MECH_ORDER: readonly Sim2dSpecialMechId[] = [
   'unit-aura',
@@ -48,6 +49,7 @@ export const SIM2D_SPECIAL_MECH_ORDER: readonly Sim2dSpecialMechId[] = [
   'kill-scaling',
   'dismount',
   'projectile-guidance',
+  'melee-pass-through',
 ] as const;
 
 export type Sim2dUnitAuraKind = 'centurion' | 'elite-centurion' | 'caocao' | 'liubei' | 'sunjian';
@@ -129,6 +131,16 @@ export interface Sim2dRowSecondaryProjConfig {
   readonly speed?: number;
   readonly attacks?: Readonly<Record<string, number>>;
   readonly dispersion?: number;
+  /** issue 2628：副弹直线穿透（如高棉双箭弩 623）与独立命中率（如蜀弩箭匣 1069 副弹 1930 的 0.33） */
+  readonly passThrough?: boolean;
+  readonly passThroughRatio?: number;
+  readonly accuracy?: number;
+}
+
+export interface Sim2dRowMeleePassThroughConfig {
+  readonly length: number;
+  readonly ratio: number;
+  readonly halfWidth: number;
 }
 
 export interface Sim2dRowDodgeShieldConfig {
@@ -233,11 +245,16 @@ export interface Sim2dRowSpecialConfig {
   readonly deathHeal?: Sim2dRowDeathHealConfig;
   readonly rangedCharge?: Sim2dRowRangedChargeConfig;
   readonly projectileGuidance?: Sim2dRowProjectileGuidanceConfig;
+  readonly meleePassThrough?: Sim2dRowMeleePassThroughConfig;
 }
 
 export interface Sim2dRowSpecialTelemetry {
   chargeHits: number;
   chargeBonusDamage: number;
+  chargeBlastHits: number;
+  chargeBlastDamage: number;
+  meleePassThroughHits: number;
+  meleePassThroughDamage: number;
   dismountCount: number;
   dismountDamage: number;
   regenHealed: number;
@@ -245,8 +262,11 @@ export interface Sim2dRowSpecialTelemetry {
   maxArmorStrippedReceived: number;
   maxKillStacks: number;
   totalKillStacksGained: number;
+  secondaryFired: number;
   secondaryHits: number;
   secondaryDamage: number;
+  secondaryPassThroughHits: number;
+  secondaryPassThroughDamage: number;
   shieldBlocks: number;
   shieldBlockedDamage: number;
   hussiteMitigated: number;
@@ -287,6 +307,10 @@ export interface Sim2dRowSpecialTelemetry {
 export interface Sim2dSideSpecialTelemetry {
   chargeHits: number;
   chargeBonusDamage: number;
+  chargeBlastHits: number;
+  chargeBlastDamage: number;
+  meleePassThroughHits: number;
+  meleePassThroughDamage: number;
   dismountCount: number;
   dismountDamage: number;
   regenHealed: number;
@@ -294,8 +318,11 @@ export interface Sim2dSideSpecialTelemetry {
   maxArmorStrippedReceived: number;
   maxKillStacks: number;
   totalKillStacksGained: number;
+  secondaryFired: number;
   secondaryHits: number;
   secondaryDamage: number;
+  secondaryPassThroughHits: number;
+  secondaryPassThroughDamage: number;
   shieldBlocks: number;
   shieldBlockedDamage: number;
   hussiteMitigated: number;

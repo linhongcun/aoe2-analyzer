@@ -41,7 +41,6 @@ type TrampleGateUnit = Pick<Unit, 'cls' | 'rng' | 'atks' | 'rof' | 'blastAttackL
 type TrampleResolveUnit = TrampleGateUnit & Pick<Unit, 'id' | 'blast' | 'blastDamage' | 'totalProjectiles' | 'hasSecondaryProjectile' | 'formOrigin'>;
 
 const passesStaticMeleeTrampleGate = (unit: TrampleGateUnit, effectiveRof: number): boolean =>
-  !unit.cls.includes(20) &&
   unit.rng <= 1 &&
   unitHasNormalAttack(unit) &&
   Number.isFinite(effectiveRof) &&

@@ -228,3 +228,12 @@
 @media (max-width: 680px) { .siege-field-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .siege-hero-num { font-size: 38px; } }
 @media (max-width: 389px) { .siege-chips { flex-basis: 100%; } }
+.siege-march-bar { margin: var(--space-2) 0 var(--space-3); padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.siege-march-line { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--color-text); }
+.siege-march-line .ic { width: 15px; height: 15px; flex: 0 0 auto; color: var(--color-text-2); }
+.siege-march-sub { margin: 2px 0 0; }
+.siege-ram-gar-meta { margin-top: 4px; }
+.siege-ram-ele-note { margin-top: 4px; }
+.siege-tech-tag-speed { background: var(--color-accent-soft); color: var(--color-accent); }
+.siege-duel-gar-note { margin: 6px 0 0; }
+.sbg-gar-note { margin: 4px 0 0; color: var(--color-warn); }

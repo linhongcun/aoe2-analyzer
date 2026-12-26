@@ -1,5 +1,6 @@
 /** issue 2613：攻城拆建筑 URL 严格解析状态机、规范化、编解码与地址同步判定（无 core.ts 静态边）。 */
 import { DAT } from './datEffects';
+import { isRamUnitId, RAM_GARRISON_CAPACITY } from './ramGarrison';
 import { minSiegeAttackerAge } from './siegeCatalog';
 import { buildTechById, firstEffectiveSiegeTechAge, normalizeSiegeTechs, siegeArmorTechs, siegeAttackerTechs } from './siegeTechs';
 import {
@@ -20,6 +21,7 @@ import {
   type SiegeCatalog,
   type SiegeConfig,
   type SiegeDecodeWithTrim,
+  type SiegeGarIssue,
   type SiegeTargetAge,
   type SiegeUnitParamIssue,
 } from './siegeTypes';
@@ -37,6 +39,10 @@ interface RawSiegeInputs {
   bage: number | null;
   aage: number | null;
   budget: number | null;
+  gar?: number;
+  garIssue?: SiegeGarIssue;
+  garAdjustedFrom?: number;
+  garClearedUnitZh?: string;
 }
 
 function normalizeSiegeInputs(raw: RawSiegeInputs, catalog: SiegeCatalog, options: { explicitAage: boolean }): SiegeDecodeWithTrim {
@@ -93,13 +99,20 @@ function normalizeSiegeInputs(raw: RawSiegeInputs, catalog: SiegeCatalog, option
   const trimmedArmor = [...new Set(raw.rawArmor.filter((id) => !keptArmor.has(id)))].sort((a, b) => a - b);
 
   const resolvedN = Number.isInteger(raw.n) && raw.n > 0 ? Math.min(SIEGE_MAX_COUNT, raw.n) : SIEGE_DEFAULT_N;
+  const resolvedGar =
+    isRamUnitId(resolvedUnitId) && typeof raw.gar === 'number' && Number.isInteger(raw.gar)
+      ? Math.max(0, Math.min(RAM_GARRISON_CAPACITY, raw.gar))
+      : 0;
   return {
-    config: { unit: resolvedUnitId, n: resolvedN, bldg: target.id, civ, dciv, armor, techs, aage, bage, budget },
+    config: { unit: resolvedUnitId, n: resolvedN, bldg: target.id, civ, dciv, armor, techs, aage, bage, budget, gar: resolvedGar },
     trimmedTechs,
     trimmedArmor,
     unitIssue: raw.unitIssue,
     aageAdjusted,
     invalidCountRaw: raw.invalidCountRaw,
+    garIssue: raw.garIssue ?? 'omitted',
+    ...(raw.garAdjustedFrom !== undefined ? { garAdjustedFrom: raw.garAdjustedFrom } : {}),
+    ...(raw.garClearedUnitZh ? { garClearedUnitZh: raw.garClearedUnitZh } : {}),
   };
 }
 
@@ -120,6 +133,8 @@ export function normalizeSiegeConfig(config: SiegeConfig, catalog: SiegeCatalog)
       bage: config.bage,
       aage: config.aage ?? null,
       budget: config.budget ?? SIEGE_DEFAULT_BUDGET,
+      gar: isRamUnitId(exists ? config.unit : SIEGE_DEFAULT_UNIT_ID) && Number.isInteger(config.gar) ? Math.max(0, Math.min(RAM_GARRISON_CAPACITY, config.gar!)) : 0,
+      garIssue: 'ok',
     },
     catalog,
     { explicitAage: config.aage !== undefined },
@@ -161,6 +176,51 @@ export function decodeSiegeWithTrim(search: string, catalog: SiegeCatalog): Sieg
 
   const bageRaw = params.get('bage') ?? '';
   const aageRaw = params.get('aage') ?? '';
+  const rawGarAll = params.getAll('gar');
+  let gar = 0;
+  let garIssue: SiegeGarIssue = 'omitted';
+  let garAdjustedFrom: number | undefined;
+  let garClearedUnitZh: string | undefined;
+  if (rawGarAll.length > 0) {
+    if (unitIssue === 'invalid-format' || unitIssue === 'unknown-id') {
+      // 坏单位回退时绝不把原驻兵移植到默认单位
+      gar = 0;
+      garIssue = 'omitted';
+    } else if (!isRamUnitId(unit)) {
+      gar = 0;
+      const nonRamUnit = catalog.units.find((u) => u.id === unit);
+      if (nonRamUnit) {
+        garIssue = 'non-ram';
+        garClearedUnitZh = nonRamUnit.zh;
+      }
+    } else if (rawGarAll.length > 1) {
+      gar = 0;
+      garIssue = 'invalid';
+    } else {
+      const rawGar = rawGarAll[0] ?? '';
+      if (/^-?\d+$/.test(rawGar)) {
+        const parsedGar = Number(rawGar);
+        if (!Number.isSafeInteger(parsedGar)) {
+          gar = 0;
+          garIssue = 'invalid';
+        } else if (parsedGar < 0) {
+          gar = 0;
+          garIssue = 'clamped';
+          garAdjustedFrom = parsedGar;
+        } else if (parsedGar > RAM_GARRISON_CAPACITY) {
+          gar = RAM_GARRISON_CAPACITY;
+          garIssue = 'clamped';
+          garAdjustedFrom = parsedGar;
+        } else {
+          gar = parsedGar;
+          garIssue = 'ok';
+        }
+      } else {
+        gar = 0;
+        garIssue = 'invalid';
+      }
+    }
+  }
   return normalizeSiegeInputs(
     {
       unit,
@@ -175,6 +235,10 @@ export function decodeSiegeWithTrim(search: string, catalog: SiegeCatalog): Sieg
       bage: /^[1-4]$/.test(bageRaw) ? Number(bageRaw) : null,
       aage: /^[1-4]$/.test(aageRaw) ? Number(aageRaw) : null,
       budget: parseSiegeBudgetInput(params.get('budget') ?? ''),
+      gar,
+      garIssue,
+      garAdjustedFrom,
+      garClearedUnitZh,
     },
     catalog,
     { explicitAage: params.has('aage') },
@@ -198,6 +262,9 @@ export function encodeSiege(config: SiegeConfig, defaultBage?: SiegeTargetAge, d
   const baseBage = defaultBage ?? SIEGE_UNIT_DEFAULT_AGE[config.unit];
   if (baseBage === undefined || config.bage !== baseBage) params.set('bage', String(config.bage));
   if (config.budget !== undefined && config.budget !== SIEGE_DEFAULT_BUDGET) params.set('budget', String(config.budget));
+  if (isRamUnitId(config.unit) && Number.isInteger(config.gar) && config.gar! >= 1 && config.gar! <= RAM_GARRISON_CAPACITY) {
+    params.set('gar', String(config.gar));
+  }
   return params.toString();
 }
 

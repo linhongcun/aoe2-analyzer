@@ -43,7 +43,7 @@ export function getSim2dFrameLossBreakdown(vm: Sim2dReplayViewModel, frameIndex:
     }
     const gKey =
       unit.entityKind === 'garrison'
-        ? `g:${unit.sourceGarrisonGroupIndex ?? `${unit.sourceBuildingIndex ?? -1}:${unit.uid}`}`
+        ? `g:${unit.sourceGarrisonType ?? 'building'}:${unit.sourceGarrisonGroupIndex ?? `${unit.sourceBuildingIndex ?? -1}:${unit.uid}`}`
         : `f:${unit.rowIndex}`;
     let grp = dismountGroups.get(gKey);
     if (!grp) {

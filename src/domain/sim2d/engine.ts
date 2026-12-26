@@ -19,12 +19,13 @@ import { checkSim2dEligibility, effectiveCollisionRadius } from './eligibility';
 import { buildFormations, createRuntimeUnit, toUnitMeta } from './formation';
 import { Sim2dOpeningTracker } from './openingTracker';
 import { hasTailRelevantProjectile, projectileBaseDamage, runPhase3Projectiles } from './projectiles';
+import { handleRamDestroyed } from './ramGarrisonRuntime';
 import { Sim2dRecorder } from './recorder';
 import { batchRunSeed, normalizeSeed } from './rng';
 import { SpatialGrid } from './spatialGrid';
 import { resolveSpecialMechHooks } from './specialMechs';
 import { createSteeringScratch, runPhase1Steering, runPhase5MoveAndSeparate, type KiteSideState } from './steering';
-import { aggregateBatchSamples, buildSideSummary, sampleFromSummary, type RowCombatStats } from './summary';
+import { aggregateBatchSamples, buildSideSummary, createEmptyRowCombatStats, sampleFromSummary, type RowCombatStats } from './summary';
 import {
   SIM2D_DEFAULT_BATCH_RUNS,
   SIM2D_ENGINE_VERSION,
@@ -93,7 +94,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     { formationA: sideForms.a, formationB: sideForms.b, terrain: terrainMode },
     input.buildings,
   );
-  const buildingState = createBuildingRuntimeState(input.buildings);
+  const buildingState = createBuildingRuntimeState(input.buildings, input.a, input.b);
   const unitsA: Sim2dRuntimeUnit[] = [];
   const unitsB: Sim2dRuntimeUnit[] = [];
   let maxCombatR = 0.25;
@@ -106,9 +107,8 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     if (u.outlineRadius > maxOutlineR) maxOutlineR = u.outlineRadius;
   }
 
-  const zeroRowStats = (): RowCombatStats => ({ damageDealt: 0, friendlyFireDamage: 0, friendlyFireKills: 0, shotsFired: 0, shotsHit: 0, strayHits: 0 });
-  const statsA: RowCombatStats[] = input.a.map(zeroRowStats);
-  const statsB: RowCombatStats[] = input.b.map(zeroRowStats);
+  const statsA: RowCombatStats[] = input.a.map(createEmptyRowCombatStats);
+  const statsB: RowCombatStats[] = input.b.map(createEmptyRowCombatStats);
   const kiteA: KiteSideState = { enabled: Boolean(opts?.kite?.a), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
   const kiteB: KiteSideState = { enabled: Boolean(opts?.kite?.b), triggered: false, retreated: 0, capHit: false, capHitAt: null, activeRetreatThisTick: false };
 
@@ -147,14 +147,9 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       const sideRows = req.side === 'a' ? input.a : input.b;
       if (isGarrisonSpawn) {
         if (req.rowIndex !== -1) return null;
-        const sideSlots = req.side === 'a' ? buildingState.slotsA : buildingState.slotsB;
-        const gOffsets = req.side === 'a' ? buildingState.garrisonGroupOffsetA : buildingState.garrisonGroupOffsetB;
-        const bIdx = req.buildingIndex;
         const gIdx = req.garrisonGroupIndex;
-        if (bIdx === undefined || gIdx === undefined || bIdx < 0 || bIdx >= sideSlots.length) return null;
-        const gStart = gOffsets[bIdx] ?? 0;
-        const gEnd = gStart + (sideSlots[bIdx]!.garrison?.length ?? 0);
-        if (gIdx < gStart || gIdx >= gEnd) return null;
+        const gStatsLen = req.side === 'a' ? buildingState.garrisonStatsA.length : buildingState.garrisonStatsB.length;
+        if (gIdx === undefined || gIdx < 0 || gIdx >= gStatsLen) return null;
       } else if (req.rowIndex < 0 || req.rowIndex >= sideRows.length) {
         return null;
       }
@@ -201,7 +196,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
       const dy = req.targetY - sy;
       const flightDist = Math.max(1e-6, Math.hypot(dx, dy));
       const rs = entityStatsOf(combatCtx, attacker.id, attacker.side, attacker.rowIndex);
-      if (rs) rs.shotsFired++;
+      if (rs) {
+        rs.shotsFired++;
+        if ((req.isSecondary ?? true) && !req.rangedChargeRole) rs.combatBreakdown.secondaryFired += 1;
+      }
       projectiles.push({
         id: projIdSeq++,
         attackerId: attacker.id,
@@ -302,6 +300,11 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     onRowDepleted: (side, rowIndex, uid) => recorder.recordEvent({ kind: 'row_depleted', t: time, side, rowIndex, uid }),
     onBuildingCollapse: (victim) =>
       handleBuildingCollapse({
+        ctx: combatCtx, victim, battleSeed: seed, chokeHalfWidth, unitsA, unitsB, metas,
+        onRadiusExpand: (cR, oR) => { if (cR > maxCombatR) maxCombatR = cR; if (oR > maxOutlineR) maxOutlineR = oR; },
+      }),
+    onRamDestroyed: (victim) =>
+      handleRamDestroyed({
         ctx: combatCtx, victim, battleSeed: seed, chokeHalfWidth, unitsA, unitsB, metas,
         onRadiusExpand: (cR, oR) => { if (cR > maxCombatR) maxCombatR = cR; if (oR > maxOutlineR) maxOutlineR = oR; },
       }),
@@ -487,10 +490,10 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     status,
     winner,
     duration: time,
-    a: buildingState.hasBuildingsA
+    a: buildingState.hasBuildingsA || buildingState.hasRamGarrisonA
       ? buildSideSummaryWithBuildings('a', input.a, units, statsA, kiteA, buildingState)
       : buildSideSummary('a', input.a, units, statsA, kiteA),
-    b: buildingState.hasBuildingsB
+    b: buildingState.hasBuildingsB || buildingState.hasRamGarrisonB
       ? buildSideSummaryWithBuildings('b', input.b, units, statsB, kiteB, buildingState)
       : buildSideSummary('b', input.b, units, statsB, kiteB),
     keyTimes: openingResult.keyTimes,

@@ -36,6 +36,7 @@ export function commitPendingReflections(params: {
     const rs = rowStatsOf(source.id, source.side, source.rowIndex);
     if (rs && target.side !== source.side) {
       rs.damageDealt += appliedRef;
+      rs.combatBreakdown.otherEnemyDamage += appliedRef;
     }
     r.onApplied?.(appliedRef);
     const dx = target.x - source.x;

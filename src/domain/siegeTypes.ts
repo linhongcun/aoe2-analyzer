@@ -1,6 +1,7 @@
 /** issue 308 / 1469 / 1629 / 1873 / 2613：攻城拆建筑常量、解析器与类型契约（零循环依赖、无 core.ts 静态边）。 */
 import { MOUNTED_REDUCTION_CLASS } from './affects';
 import type { DamageRow } from './damageCore';
+import type { RamGarrisonEffect } from './ramGarrison';
 import type { Building, Tech, Trees, Unit } from './types';
 
 export interface SiegeBdrBreakdown {
@@ -121,13 +122,18 @@ export interface SiegeConfig {
   dciv?: string;
   /** 同预算横向对照预算（缺省 1600） */
   budget?: number;
+  /** issue 2628：每台冲车驻扎步兵数（0–6，仅 1258/422/548 有效；0 与非冲车严格省略）。 */
+  gar?: number;
 }
+
+export type SiegeGarIssue = 'ok' | 'omitted' | 'clamped' | 'invalid' | 'non-ram';
 
 /** 解码与规范化后的完整配置（页面内部零 undefined 判断）。 */
 export interface DecodedSiegeConfig extends SiegeConfig {
   aage: SiegeTargetAge;
   dciv: string;
   budget: number;
+  gar: number;
 }
 
 export interface SiegeDecodeWithTrim {
@@ -138,6 +144,10 @@ export interface SiegeDecodeWithTrim {
   aageAdjusted: SiegeAgeAdjustment | null;
   /** 显式传入但未通过严格正整数 1..40 校验（严禁先 trim）的原始 n 串；合法或省略时为 null。 */
   invalidCountRaw: string | null;
+  /** issue 2628：URL gar 参数恢复状态（供页面汇总一次 role="status" 播报）。 */
+  garIssue: SiegeGarIssue;
+  garAdjustedFrom?: number;
+  garClearedUnitZh?: string;
 }
 
 export interface SiegeDefenderTech {
@@ -187,6 +197,7 @@ export type SiegeResult =
       targetHp: number;
       bdr?: SiegeBdrBreakdown;
       regen?: SiegeRegenInfo;
+      ramGarrison?: RamGarrisonEffect;
     } & SiegeDamageMeta)
   | {
       verified: false;

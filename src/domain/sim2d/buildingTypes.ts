@@ -5,7 +5,7 @@
 import type { Building, Unit } from '../types';
 import type { Fighter } from '../duelFighter';
 import type { Sim2dRowOnHitDotConfig, Sim2dRowSpecialConfig } from './specialTypes';
-import type { Sim2dCostBreakdown, Sim2dProjectileKindCode } from './types';
+import type { Sim2dCostBreakdown, Sim2dCombatBreakdown, Sim2dGarrisonSourceType, Sim2dProjectileKindCode } from './types';
 
 export const SIM2D_MAX_BUILDINGS_PER_SIDE = 3;
 export const SIM2D_DEFENSE_BUILDING_IDS = [79, 234, 235, 82, 109, 236, 1665, 1251, 1806] as const;
@@ -96,8 +96,14 @@ export interface Sim2dBuildingSummary {
 }
 
 export interface Sim2dGarrisonSummary {
+  readonly sourceType: Sim2dGarrisonSourceType;
+  readonly garrisonGroupIndex: number;
+  readonly unitMaxHp: number;
   readonly buildingIndex: number;
   readonly bid: number;
+  readonly sourceRowIndex?: number;
+  readonly sourceRamUid?: number;
+  readonly countPerRam?: number;
   readonly uid: number;
   readonly name: string;
   readonly initial: number;
@@ -115,6 +121,7 @@ export interface Sim2dGarrisonSummary {
   readonly shotsFired: number;
   readonly shotsHit: number;
   readonly strayHits: number;
+  readonly combatBreakdown?: Sim2dCombatBreakdown;
   /** issue 2580：仅在该驻军组含下马机制或实际产生下马派生物时写入 */
   readonly hasDismount?: boolean;
   readonly dismountedAlive?: number;

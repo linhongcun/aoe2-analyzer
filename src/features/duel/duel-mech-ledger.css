@@ -404,3 +404,36 @@
     font-weight: 400;
   }
 }
+
+/* issue 2628：单兵模式冲车引导与 Worker 降级驻军披露（严格 #duel 作用域）。 */
+#duel .duel-mech-ram-fallback {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  font-weight: 600;
+}
+#duel .duel-mech-ram-guide {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+#duel .duel-mech-ram-guide-text { margin: 0; font-size: var(--fs-sm); color: var(--color-text-2); }
+#duel .duel-mech-ram-guide-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#duel .duel-mech-ram-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-md);
+  color: var(--color-accent);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+#duel .duel-mech-ram-guide-btn:hover { background: var(--color-accent-soft); }

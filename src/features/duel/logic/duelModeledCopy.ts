@@ -29,6 +29,7 @@ export function modeledBasePillLabel(m: UnmodeledMechanism, unit: Unit): string 
   if (id === 'armor-strip') return '撕裂护甲';
   if (id === 'kill-scaling') return unit.id === 1949 || unit.id === 1951 ? '击杀属性成长' : '击杀攻击成长';
   if (id === 'secondary-projectile') return `独立副弹丸${suffix}`;
+  if (id === 'melee-pass-through') return '直线穿透';
   if (id === 'dodge-shield') return '充能躲箭盾';
   if (id === 'hussite-cover') return '后排远程减伤 50%';
   return statusChargeBasePillLabel(m) ?? m.pill;
@@ -132,6 +133,11 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
     return `满盾 ${fmtInt(unit.maxCharge ?? 0)} 层直接吸收远程弹道并按 ${fmtSec(dur)} 秒回充；本场累计拦截 ${fmtInt(tel?.shieldBlocks ?? 0)} 支远程弹道（吸收约 ${blockedDmg} 点伤害）。`;
   }
   if (id === 'hussite-cover') return `敌方远程弹道穿过战车几何投影时，为身后友军减免 50% 伤害；本场累计为后排减免 ${fmtInt(tel?.hussiteMitigated ?? 0)} 点远程伤害。`;
+  if (id === 'melee-pass-through') {
+    const hits = Math.max(0, Math.round(tel?.meleePassThroughHits ?? 0));
+    const dmg = Math.round((tel?.meleePassThroughDamage ?? 0) * 10) / 10;
+    return `从主目标向前穿透 1.0 格，按各目标独立计甲后的 50% 结算，至少 1 点。通道半宽按 0.25 格加目标碰撞半径估算，尚未经游戏实测。只计主目标后方，不伤友军；本行额外命中 ${hits} 次 · ${dmg} 点。`;
+  }
   return m.detail;
 }
 
@@ -143,7 +149,8 @@ function existingMechanismActive(m: UnmodeledMechanism, tel?: ModeledTelemetrySo
   if (id === 'regen') return tel.regenHealed > 1e-6;
   if (id === 'armor-strip') return Math.round(tel.maxArmorStrippedBySelf) > 0;
   if (id === 'kill-scaling') return Math.round(tel.totalKillStacksGained) > 0 || Math.round(tel.maxKillStacks) > 0;
-  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0;
+  if (id === 'secondary-projectile') return Math.round(tel.secondaryHits) > 0 || Math.round(tel.secondaryPassThroughHits) > 0 || Math.round(tel.secondaryFired) > 0;
+  if (id === 'melee-pass-through') return Math.round(tel.meleePassThroughHits) > 0;
   if (id === 'dodge-shield') return Math.round(tel.shieldBlocks) > 0;
   if (id === 'hussite-cover') return tel.hussiteMitigated > 1e-6;
   return false;

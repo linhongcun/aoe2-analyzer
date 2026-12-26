@@ -26,7 +26,8 @@ export interface MixedBuildingInput {
   garrison?: MixedBuildingGarrisonInput[];
 }
 
-export interface MixedRowInput { uid: string; qty: string; }
+export interface MixedRamGarrisonInput { uid: string; qty: string; }
+export interface MixedRowInput { uid: string; qty: string; garrison?: MixedRamGarrisonInput; }
 export interface MixedSideInput {
   civ: string;
   age: string;
@@ -190,8 +191,14 @@ export function decodeMixedDuel(params: URLSearchParams): MixedDuelDecodeResult 
     if (!Array.isArray(obj.rows)) fail('单位行须为列表');
     const rows = (Array.isArray(obj.rows) ? obj.rows : []).map((row, i) => {
       if (!isPlainRecord(row)) { fail(`第 ${i + 1} 行格式无效`); return { uid: '', qty: '' }; }
-      if (Object.keys(row).some((k) => !['uid', 'qty'].includes(k)) || typeof row.uid !== 'string' || typeof row.qty !== 'string') fail(`第 ${i + 1} 行字段格式无效`);
-      return { uid: scalar(row.uid), qty: scalar(row.qty) };
+      if (Object.keys(row).some((k) => k !== 'uid' && k !== 'qty' && k !== 'garrison') || typeof row.uid !== 'string' || typeof row.qty !== 'string') fail(`第 ${i + 1} 行字段格式无效`);
+      let garrison: MixedRamGarrisonInput | undefined;
+      if ('garrison' in row) {
+        const g = row.garrison;
+        if (!isPlainRecord(g) || Object.keys(g).some((k) => k !== 'uid' && k !== 'qty') || typeof g.uid !== 'string' || typeof g.qty !== 'string') fail(`第 ${i + 1} 行驻军格式无效`);
+        else garrison = { uid: g.uid, qty: g.qty };
+      }
+      return { uid: scalar(row.uid), qty: scalar(row.qty), ...(garrison ? { garrison } : {}) };
     });
     const parsedBuildings = 'buildings' in obj ? parseRawBuildings(obj.buildings).buildings : [];
     return {
@@ -296,8 +303,9 @@ const serializeMixedBuildings = (buildings?: readonly MixedBuildingInput[]): Mix
 
 const serializeMixedSide = (side: MixedSideInput): MixedSideInput => {
   const buildings = serializeMixedBuildings(side.buildings);
+  const rows = side.rows.map((r) => (r.garrison ? { uid: r.uid, qty: r.qty, garrison: { uid: r.garrison.uid, qty: r.garrison.qty } } : { uid: r.uid, qty: r.qty }));
   return {
-    civ: side.civ, age: side.age, techs: side.techs, rows: side.rows,
+    civ: side.civ, age: side.age, techs: side.techs, rows,
     ...(buildings ? { buildings } : {}),
     ...(side.kite === true ? { kite: true } : {}),
     ...(typeof side.relics === 'string' && /^[1-4]$/.test(side.relics) ? { relics: side.relics } : {}),

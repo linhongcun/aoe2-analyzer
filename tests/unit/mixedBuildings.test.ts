@@ -249,6 +249,7 @@ describe('issue 2075: 9 defense buildings, 3-source techs, garrison candidates &
       fieldTotal: 15,
       buildingCount: 2,
       combatGarrisonCount: 10,
+      ramGarrisonTotal: 0,
       relicCount: 4,
       entityTotal: 27,
     });

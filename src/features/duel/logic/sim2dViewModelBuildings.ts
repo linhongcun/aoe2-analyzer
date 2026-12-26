@@ -81,7 +81,7 @@ interface GarGroupFrameState {
 }
 
 const garrisonGroupKey = (u: Sim2dReplay['units'][number]): string =>
-  `${u.side}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
+  `${u.side}:${u.sourceGarrisonType ?? 'building'}:${u.sourceGarrisonGroupIndex ?? `${u.sourceBuildingIndex ?? -1}:${u.uid}`}`;
 
 const addDeadCost = (acc: Sim2dSideBuildingFrameDelta, cost: Sim2dReplay['units'][number]['cost'], costTotal: number) => {
   const w = weightedCost(cost);
@@ -173,6 +173,25 @@ export function extractBuildingFrameDeltas(
     }
   }
 
+  // issue 2628：无建筑冲车驻军按每帧存活车数 × 每车人数计算庇护人数与血量
+  const totalRows = replay.aRowCount + replay.bRowCount;
+  const rowBase = frameIndex * totalRows;
+  for (const side of ['a', 'b'] as const) {
+    const sideOffset = side === 'a' ? 0 : replay.aRowCount;
+    const acc = out[side];
+    for (const g of summary[side].garrison ?? []) {
+      if (g.sourceType !== 'ram' || g.sourceRowIndex === undefined || g.countPerRam === undefined) continue;
+      const aliveRams = replay.rowAlive[rowBase + sideOffset + g.sourceRowIndex] ?? 0;
+      if (aliveRams <= 0) continue;
+      const ramSheltered = aliveRams * g.countPerRam;
+      const ramShelteredHp = ramSheltered * g.unitMaxHp;
+      acc.garrisonSheltered += ramSheltered;
+      acc.alive += ramSheltered;
+      acc.hp += ramShelteredHp;
+      acc.aliveMaxHp += ramShelteredHp;
+    }
+  }
+
   // issue 2580：驻军下马存活时不提前扣费，仅计入失马参照成本
   for (const side of ['a', 'b'] as const) {
     const acc = out[side];
@@ -190,7 +209,13 @@ export function extractBuildingFrameDeltas(
   if (frameIndex === lastFrame) {
     for (const side of ['a', 'b'] as const) {
       const gList = summary[side].garrison;
-      if (gList?.length) out[side].hp += gList.reduce((s, g) => s + (g.ejected > 0 ? g.hp : 0), 0) - ejectedHpBySide[side];
+      if (gList?.length) {
+        const expectedEjectedHp = gList.reduce(
+          (s, g) => s + (g.ejected > 0 ? Math.max(0, g.hp - g.shelteredAlive * g.unitMaxHp) : 0),
+          0,
+        );
+        out[side].hp += expectedEjectedHp - ejectedHpBySide[side];
+      }
     }
   }
   out.a.buildings.sort((x, y) => x.buildingIndex - y.buildingIndex);

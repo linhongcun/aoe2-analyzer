@@ -200,7 +200,7 @@ def sec_proj_stats_sig(u, units_list):
     if p1 >= len(units_list) or units_list[p1] is None: return ('missing', p1)
     pu = units_list[p1]
     pt = pu.type_50
-    return (pu.speed, tuple((a.class_, a.amount) for a in pt.attacks) if pt else (), pt.blast_width if pt else 0, pu.projectile.hit_mode if pu.projectile else 0)
+    return (pu.speed, tuple((a.class_, a.amount) for a in pt.attacks) if pt else (), pt.blast_width if pt else 0, pu.projectile.hit_mode if pu.projectile else 0, pu.projectile.vanish_mode if pu.projectile else 0, pt.accuracy_percent if pt else 100, pt.accuracy_dispersion if pt else 0)
 def unit_class_sig(u):
     if u is None: return None
     return u.class_

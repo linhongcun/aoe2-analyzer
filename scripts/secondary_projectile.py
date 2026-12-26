@@ -54,8 +54,24 @@ def derive_secondary_projectile(uid, source_unit, dat_units, dat_effects, extra_
     hm = proj['ProjectileHitMode']
     if isinstance(hm, bool) or not isinstance(hm, int):
         raise ValueError(f'Invalid ProjectileHitMode for secondary projectile {p1}: {hm!r}')
-    if bw > 0 or hm != 0:
+    vm = proj['ProjectileVanishMode']
+    if isinstance(vm, bool) or not isinstance(vm, int):
+        raise ValueError(f'Invalid ProjectileVanishMode for secondary projectile {p1}: {vm!r}')
+    if hm == 1 and vm not in (0, 1):
+        raise ValueError(f'Unsupported ProjectileVanishMode {vm!r} for hit_mode=1 secondary projectile {p1}')
+    if bw > 0 or hm not in (0, 1):
         return None
+    pass_through = (hm == 1 and vm == 1)
+
+    disp = proj.get('AccuracyDispersion', 0)
+    if isinstance(disp, bool) or not isinstance(disp, (int, float)) or not math.isfinite(disp) or disp < 0:
+        raise ValueError(f'Invalid AccuracyDispersion for secondary projectile {p1}: {disp!r}')
+    acc_meta = {}
+    if disp > 0:
+        acc = proj['Accuracy']
+        if isinstance(acc, bool) or not isinstance(acc, int) or acc < 0 or acc > 100:
+            raise ValueError(f'Invalid Accuracy for secondary projectile {p1}: {acc!r}')
+        acc_meta = {'acc': acc, 'disp': _norm_float(disp)}
 
     spd = proj['Speed']
     if isinstance(spd, bool) or not isinstance(spd, (int, float)) or not math.isfinite(spd) or spd <= 0:
@@ -111,7 +127,12 @@ def derive_secondary_projectile(uid, source_unit, dat_units, dat_effects, extra_
                 else:
                     atks_by_cls[cls_id] = delta
 
-    return {
+    out = {
         'speed': norm_spd,
         'atks': [[ATTACK_CLASS_NAMES[cid], atks_by_cls[cid]] for cid in atks_order],
     }
+    if pass_through:
+        out['passThrough'] = True
+    if acc_meta:
+        out.update(acc_meta)
+    return out

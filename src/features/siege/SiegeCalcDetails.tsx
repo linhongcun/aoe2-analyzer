@@ -103,6 +103,7 @@ export function SiegeCalcDetails({
   realText,
   showGarrisonNote,
   boundaryNotes,
+  hasSpeedTechNote = false,
   extraHowNotes,
 }: {
   result: Extract<SiegeResult, { verified: true }>;
@@ -111,8 +112,10 @@ export function SiegeCalcDetails({
   realText: string;
   showGarrisonNote: boolean;
   boundaryNotes: readonly string[];
+  hasSpeedTechNote?: boolean;
   extraHowNotes?: ReactNode;
 }) {
+  const rg = result.ramGarrison;
   const volleyDamage = result.damage * count;
   const hasFractionalDamage = !Number.isInteger(result.damage) || !Number.isInteger(volleyDamage);
   const netPerVolley = result.regen ? volleyDamage - result.regen.regenPerInterval : null;
@@ -126,6 +129,17 @@ export function SiegeCalcDetails({
         <Icon name="chevron-down" className="ic siege-calc-chevron" />
       </summary>
       <div className="siege-calc-body ds-text2-sm">
+        {rg && rg.infantryCount > 0 && (
+          <div className="siege-calc-layer" data-testid="siege-ram-gar-calc">
+            <p>
+              驻步兵加成（所有建筑）<span aria-hidden="true">　</span>
+              <span className="num nw">+10 × {rg.infantryCount} = +{rg.buildingAttackBonus}</span>
+            </p>
+            <p>
+              <span className="num nw">{formatSiegeExact(rg.baseAllBuildingAttack)} + {rg.buildingAttackBonus} = {formatSiegeExact(rg.effectiveAllBuildingAttack)}</span>，驻兵加成不受攻击科技放大。
+            </p>
+          </div>
+        )}
         <SiegeDamageBreakdownLayer
           damageBreakdown={result.damageBreakdown}
           minimumDamageFloor={result.minimumDamageFloor}
@@ -170,6 +184,22 @@ export function SiegeCalcDetails({
             )}
           </p>
           {result.bdr && <SiegeBdrCallout bdr={result.bdr} />}
+          {result.bdr && rg && rg.infantryCount > 0 && (
+            <p className="siege-note" data-testid="siege-bdr-ram-note">波斯堡垒对驻兵增加的建筑伤害也按额外伤害减免，尚未经游戏实测。</p>
+          )}
+          {rg && (
+            <div className="siege-calc-layer" data-testid="siege-march-calc">
+              <h3 className="siege-calc-subhead">接敌前行军参考</h3>
+              <p>
+                移速 = <span className="num nw">{rg.baseSpeed.toFixed(2)} + 0.05 × {rg.infantryCount} = {rg.effectiveSpeed.toFixed(2)} 格/秒</span>；
+                <span className="num nw">10 格</span>参考用时约 <span className="num nw">{rg.march10TilesSeconds.toFixed(1)} 秒</span>。
+              </p>
+              {hasSpeedTechNote && rg.infantryCount > 0 && (
+                <p className="siege-note" data-testid="siege-speed-theory-note">蒙古操练或蜀的移速加成先乘，驻步兵加速后加。叠加顺序为理论估算。</p>
+              )}
+              <p className="siege-note">不含步兵训练费、车毁后弹出、守方驻军、还击或维修。</p>
+            </div>
+          )}
           {result.regen && <SiegeRegenCallout regen={result.regen} showWithoutRegen={result.hits > 1} />}
           {boundaryNotes.map((note) => (
             <p key={note} className="siege-boundary-note" data-testid="siege-boundary-note">{note}</p>

@@ -289,7 +289,8 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
           obsAtk.add(t.id);
           expect(Boolean(tree['t' + t.id])).toBe(true);
           const dat = DAT.techs[t.en];
-          expect(Boolean(dat?.rules.some((r) => !r.b && r.t.includes(uid) && r.fx.some((f) => atkStats.has(f.s))) || dat?.eco.some((e) => isUnitCostAttribute(e.a) && e.t?.includes(uid)))).toBe(true);
+          const allowedStats = uid === 1258 || uid === 422 || uid === 548 ? new Set([...atkStats, 'spd']) : atkStats;
+          expect(Boolean(dat?.rules.some((r) => !r.b && r.t.includes(uid) && r.fx.some((f) => allowedStats.has(f.s))) || dat?.eco.some((e) => isUnitCostAttribute(e.a) && e.t?.includes(uid)))).toBe(true);
         }
       }
       for (const b of CORE.buildings) {
@@ -298,7 +299,7 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
         if (b.id === 117) expect(arm.some((t) => t.id === 379)).toBe(false);
       }
     }
-    expect([...obsAtk].sort((a, b) => a - b)).toEqual([47, 59, 67, 68, 75, 377, 454, 833, 835, 1483]);
+    expect([...obsAtk].sort((a, b) => a - b)).toEqual([6, 47, 59, 67, 68, 75, 377, 454, 833, 835, 1483]);
     expect([...obsArm].sort((a, b) => a - b)).toEqual([7, 50, 51, 379, 462, 996]);
 
     // Prerequisite toggle chain & aage/bage decoupling

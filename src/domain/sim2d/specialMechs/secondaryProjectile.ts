@@ -1,9 +1,9 @@
 /**
- * issue 2017：机制 ⑥ 独立副弹丸与散射（诸葛弩/钦察/胡斯派战车/楼船/玛雅胡尔切/亚美尼亚箭船 + 风琴炮 2D 全伤散射）。
+ * issue 2017 / issue 2628：机制 ⑥ 独立副弹丸与散射（诸葛弩/钦察/胡斯派战车/楼船/玛雅胡尔切/亚美尼亚箭船 + 高棉双箭弩穿透 + 蜀弩箭匣独立精度 + 风琴炮 2D 全伤散射）。
  * 全部随机抽样仅消费发射者独立 rngState 且对 X 偏移乘 sideSign，保证确定性与 A/B 严格镜像对称。
  */
 import { nextRand } from '../rng';
-import { SIM2D_PROJ_KIND, type Sim2dHook, type Sim2dInput, type Sim2dSpecialTelemetry } from '../types';
+import { SIM2D_PHYSICS, SIM2D_PROJ_KIND, type Sim2dHook, type Sim2dInput, type Sim2dSpecialTelemetry } from '../types';
 import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 export function createSecondaryProjectileHook(
@@ -49,13 +49,20 @@ export function createSecondaryProjectileHook(
         return;
       }
 
-      // 独立副弹丸实体模式（7 固有 + 玛雅 485 + 亚美尼亚箭船系）
+      // 独立副弹丸实体模式（7 固有 + 玛雅 485 + 亚美尼亚箭船系 + 高棉 623 + 蜀弓手 1069）
       const speed = cfg.speed ?? attacker.projectileSpeed;
+      const isPassThrough = cfg.passThrough === true;
+      const hasCustomAcc = cfg.accuracy !== undefined;
+      const effAcc = hasCustomAcc ? cfg.accuracy! : attacker.fighter.acc;
+      const effDisp = cfg.dispersion ?? attacker.accuracyDispersion;
+      const aRow = attacker.rowIndex >= 0 ? telemetry[attacker.side].rows[attacker.rowIndex] : undefined;
+
       for (let k = 1; k <= cfg.count; k++) {
         const [s0, roll] = nextRand(attacker.rngState);
         attacker.rngState = s0;
-        if (attacker.fighter.accuracyMode !== 'assume-hit' && attacker.fighter.acc < 1) ctx.recordStochasticRoll?.();
-        const isAccurate = attacker.fighter.accuracyMode === 'assume-hit' || roll < attacker.fighter.acc;
+        const assumeHit = !hasCustomAcc && attacker.fighter.accuracyMode === 'assume-hit';
+        if (!assumeHit && effAcc < 1) ctx.recordStochasticRoll?.();
+        const isAccurate = assumeHit || roll < effAcc;
         let targetX = baseX;
         let targetY = baseY;
         if (!isAccurate) {
@@ -64,22 +71,31 @@ export function createSecondaryProjectileHook(
           attacker.rngState = s2;
           const minRDisp = (primaryTarget?.outlineRadius ?? 0) + 0.35;
           const rDisp =
-            attacker.accuracyDispersion > 0
-              ? Math.max(minRDisp, attacker.accuracyDispersion * distAim * 0.5)
+            effDisp > 0
+              ? Math.max(minRDisp, effDisp * distAim * 0.5)
               : Math.max(minRDisp, (0.45 * distAim) / Math.max(1, attacker.fighter.rng));
           const r = rDisp * Math.sqrt(u1);
           const theta = u2 * Math.PI * 2;
           targetX = baseX + r * Math.cos(theta) * attacker.sideSign;
           targetY = baseY + r * Math.sin(theta);
         }
+        const sx = attacker.x - primary.dirX * 0.18 * k;
+        const sy = attacker.y - primary.dirY * 0.18 * k;
+        const flightDist = Math.max(1e-6, Math.hypot(targetX - sx, targetY - sy));
+        const maxTravelDist = isPassThrough
+          ? Math.min(attacker.fighter.rng + SIM2D_PHYSICS.PASS_THROUGH_EXTRA_DIST, flightDist + SIM2D_PHYSICS.PASS_THROUGH_EXTRA_DIST)
+          : flightDist;
+        telemetry[attacker.side].secondaryFired += 1;
+        if (aRow) aRow.secondaryFired += 1;
         ctx.spawnProjectile({
           attackerId: attacker.id,
-          startX: attacker.x - primary.dirX * 0.18 * k,
-          startY: attacker.y - primary.dirY * 0.18 * k,
+          startX: sx,
+          startY: sy,
           targetX,
           targetY,
           primaryTargetId: primary.primaryTargetId,
           speed,
+          ...(isPassThrough ? { tier: 'pass-through' as const, passThroughRatioOverride: cfg.passThroughRatio ?? 0.5, maxTravelDist } : {}),
           ...(cfg.attacks ? { attackOverride: cfg.attacks } : {}),
           fullStrayDamage: false,
           isAccurate,
@@ -90,12 +106,21 @@ export function createSecondaryProjectileHook(
     },
     onHit(_ctx, attacker, target, hit) {
       if (hit.isSecondary && !hit.rangedChargeRole && Boolean(unitSpecialConfig(lookup, attacker)?.secondaryProjectile)) {
-        telemetry[attacker.side].secondaryHits += 1;
         const aRow = attacker.rowIndex >= 0 ? telemetry[attacker.side].rows[attacker.rowIndex] : undefined;
-        if (aRow) aRow.secondaryHits += 1;
-        if (target.side !== attacker.side) {
-          telemetry[attacker.side].secondaryDamage += hit.appliedDamage;
-          if (aRow) aRow.secondaryDamage += hit.appliedDamage;
+        if (hit.isPassThrough) {
+          telemetry[attacker.side].secondaryPassThroughHits += 1;
+          if (aRow) aRow.secondaryPassThroughHits += 1;
+          if (target.side !== attacker.side) {
+            telemetry[attacker.side].secondaryPassThroughDamage += hit.appliedDamage;
+            if (aRow) aRow.secondaryPassThroughDamage += hit.appliedDamage;
+          }
+        } else {
+          telemetry[attacker.side].secondaryHits += 1;
+          if (aRow) aRow.secondaryHits += 1;
+          if (target.side !== attacker.side) {
+            telemetry[attacker.side].secondaryDamage += hit.appliedDamage;
+            if (aRow) aRow.secondaryDamage += hit.appliedDamage;
+          }
         }
       }
     },

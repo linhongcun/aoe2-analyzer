@@ -103,16 +103,17 @@ export function SiegeBudgetCompare({
     [isBudgetInvalid, targetBuilding, config.dciv, config.bage, config.armor, config.budget, eraView, techPreset, effectiveOnlyCiv, config.civ, castleFreeOnly, catalog],
   );
 
-  // 主数量非法时必须清除所有旧当前高亮、旧附显与相对差，仅保留独立可浏览榜单。
+  // 主数量非法或主配置载兵时清除当前高亮与相对差，榜内冲车始终按空车基准对照。
   const isRowActive = (row: SiegeBudgetRowBase) =>
     !isCountInvalid &&
+    config.gar === 0 &&
     config.unit === row.unitId &&
     config.n === row.count &&
     config.aage === row.attackerAge &&
     config.civ === row.repCiv &&
     sameIds(config.techs, row.techIds);
 
-  const effectiveRefSeconds = isCountInvalid ? null : mainGameSeconds;
+  const effectiveRefSeconds = isCountInvalid || config.gar > 0 ? null : mainGameSeconds;
   const maxSeconds = useMemo(
     () => (compare?.status === 'ok' ? compare.breakable.reduce((m, row) => (row.gameSeconds > m ? row.gameSeconds : m), 0) : 0),
     [compare],
@@ -166,6 +167,9 @@ export function SiegeBudgetCompare({
         <div className="sbg-head-copy">
           <h2 id="sbg-title">同预算换攻方</h2>
           <p className="siege-note sbg-desc">复用当前守方全套条件；载入一行会整组更换单位、数量、代表文明、攻方时代和科技，不把差额单归给数量。</p>
+          {config.gar > 0 && (
+            <p className="siege-note sbg-gar-note" data-testid="sbg-gar-note">榜内冲车均按空车计算，预算不含步兵训练费。载入方案将清空驻兵。</p>
+          )}
         </div>
         <div className="sbg-target-pill ds-subcard ds-inline-sm" data-testid="sbg-target-pill">
           <Icon name="shield" />

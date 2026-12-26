@@ -347,13 +347,22 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       expect.arrayContaining(['secondary-projectile', 'hussite-cover']),
     );
 
-    // 3. 范围外机制严禁被误移（532+909 虹吸管、1907 火箭推车、1252 单形态下马步兵、1069 连弩齐射、火焰弓固有溅射、海战龟船/楼船/燃烧弹/赤壁战术、约姆斯维京对船）
+    // 3. 范围外机制严禁被误移（532+909 虹吸管、1904/1907 火箭推车、1252 单形态下马步兵、1962/1980 战车+1069、1911 掷弹兵、火焰弓固有溅射、海战龟船/楼船/燃烧弹/赤壁战术、约姆斯维京对船）
+    // issue 2628：4+1069 蜀弓手系已迁入 2D secondary-projectile 分流
+    const shuArcher1069 = runPart([{ side: 'a', badge: 'A', unit: byId[4]!, civ: 'Shu', age: 4, selectedTechs: [techById[1069]!] }], 'sim2d');
+    expect(shuArcher1069.modeled.flatMap((e) => e.mechanisms).some((m) => m.kind === 'multi-projectile' && m.techId === 1069 && m.sim2dMechId === 'secondary-projectile')).toBe(true);
     const dismounted1252 = projectSubformUnit(byId[1225]!, byId[1225]!.form!);
+    const barrage1980 = projectSubformUnit(byId[1962]!, byId[1962]!.form!);
     const outOfScope: [Unit, string, number[], string][] = [
       [byId[532]!, 'Byzantines', [909], 'charge'],
+      [byId[1904]!, 'Chinese', [], 'multi-projectile'],
       [byId[1907]!, 'Koreans', [], 'multi-projectile'],
       [dismounted1252, 'Bulgarians', [], 'dismount'],
-      [byId[4]!, 'Shu', [1069], 'multi-projectile'],
+      [byId[1962]!, 'Shu', [], 'multi-projectile'],
+      [byId[1962]!, 'Shu', [1069], 'multi-projectile'],
+      [barrage1980, 'Shu', [], 'multi-projectile'],
+      [barrage1980, 'Shu', [1069], 'multi-projectile'],
+      [byId[1911]!, 'Jurchens', [], 'splash'],
       [byId[1970]!, 'Wu', [], 'splash'],
       [byId[831]!, 'Koreans', [], 'charge'],
       [byId[1948]!, 'Chinese', [], 'charge'],

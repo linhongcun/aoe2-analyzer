@@ -10,6 +10,7 @@ import type {
   Sim2dEffectKindCode,
   Sim2dEntityKind,
   Sim2dEvent,
+  Sim2dGarrisonSourceType,
   Sim2dInput,
   Sim2dOutcome,
   Sim2dProjectileKindCode,
@@ -99,6 +100,9 @@ export interface Sim2dRuntimeUnit {
   readonly entityKind: Sim2dEntityKind;
   readonly buildingIndex?: number;
   readonly garrisonGroupIndex?: number;
+  readonly sourceGarrisonType?: Sim2dGarrisonSourceType;
+  readonly sourceRowIndex?: number;
+  readonly sourceCarrierUnitId?: number;
   readonly canFire?: boolean;
   readonly chokepointDeferred?: boolean;
   readonly isDynamicSpawn: boolean;
@@ -176,6 +180,9 @@ export interface Sim2dDynamicSpawnRequest {
   readonly entityKind?: Sim2dEntityKind;
   readonly buildingIndex?: number;
   readonly garrisonGroupIndex?: number;
+  readonly sourceGarrisonType?: Sim2dGarrisonSourceType;
+  readonly sourceRowIndex?: number;
+  readonly sourceCarrierUnitId?: number;
   readonly uid: number;
   readonly fighter: Fighter;
   readonly x: number;

@@ -29,7 +29,7 @@ import { reconcileDuelModeMemory, type DuelModeMemory } from '../logic/duelModeM
 import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeSim2dMixed } from '../logic/duelSummary';
 import { mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { buildMixedFallbackOutcome, buildMixedSimSetup, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
-import { resolveMixedSide } from '../logic/mixedDuel';
+import { resolveMixedSide, type MixedSideView } from '../logic/mixedDuel';
 import { aggregateMixedTechFieldErrors, analyzeMixedTechIssues } from '../logic/mixedInvalidTechs';
 import { buildMixedSideTechCountView } from '../logic/mixedTechCounts';
 import type { MixedPresetUndoSnapshot } from '../logic/mixedPresets';
@@ -115,14 +115,25 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     a: buildMixedSideTechCountView({ core, input: input.a, sideView: rawView.a, techAnalysis: techAnalysis?.a }),
     b: buildMixedSideTechCountView({ core, input: input.b, sideView: rawView.b, techAnalysis: techAnalysis?.b }),
   } : null), [core, rawView, input, techAnalysis]);
-  const view = useMemo(() => (!rawView || !techAnalysis ? rawView : {
-    ...rawView,
-    a: rawView.a ? { ...rawView.a, errors: aggregateMixedTechFieldErrors('a', rawView.a.errors, techAnalysis.a) } : rawView.a,
-    b: rawView.b ? { ...rawView.b, errors: aggregateMixedTechFieldErrors('b', rawView.b.errors, techAnalysis.b) } : rawView.b,
-  }), [rawView, techAnalysis]);
+  const view = useMemo(() => {
+    if (!rawView || !techAnalysis) return rawView;
+    const anyRamGar = input.a.rows.some((r) => Boolean(r.garrison)) || input.b.rows.some((r) => Boolean(r.garrison));
+    const capErr = (side: 'a' | 'b', sv: MixedSideView | null) => {
+      const total = sv?.entityCounts?.entityTotal ?? 0;
+      return anyRamGar && total > SIM2D_MAX_PER_SIDE
+        ? [{ field: `mix-${side}-rows`, message: `${side.toUpperCase()} 方共 ${total} 个实体，超出上限 ${total - SIM2D_MAX_PER_SIDE} 个。请减少冲车或乘员。` }]
+        : [];
+    };
+    return {
+      ...rawView,
+      a: rawView.a ? { ...rawView.a, errors: [...aggregateMixedTechFieldErrors('a', rawView.a.errors, techAnalysis.a), ...capErr('a', rawView.a)] } : rawView.a,
+      b: rawView.b ? { ...rawView.b, errors: [...aggregateMixedTechFieldErrors('b', rawView.b.errors, techAnalysis.b), ...capErr('b', rawView.b)] } : rawView.b,
+    };
+  }, [rawView, techAnalysis, input]);
   const fields = [...(view?.a?.errors ?? []), ...(bPending ? [] : (view?.b?.errors ?? []))];
+  const hasRamGarBlockingError = fields.some((e) => e.field.includes('-gar-') || (e.field.endsWith('-rows') && e.message.includes('超出上限')));
   const ready = !!core && !!ctx && !loadError && !pureEntry;
-  const canCompute = ready && !bPending && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !!view?.a?.army && !!view.b?.army;
+  const canCompute = ready && !bPending && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !hasRamGarBlockingError && !!view?.a?.army && !!view.b?.army;
   const mixedHasModeledSplash = Boolean(view?.a && view.b && mixedDuelHasModeledSplash(view.a, view.b));
   const effectiveFf = mixedHasModeledSplash ? input.friendlyFire !== false : true;
   const envView = useMemo(() => buildMixedBattleEnvView(input, view), [input, view]);
