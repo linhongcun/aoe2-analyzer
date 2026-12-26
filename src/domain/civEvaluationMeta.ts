@@ -1,6 +1,6 @@
 /**
  * Lightweight zero-JSON evaluation copy & label helpers shared between
- * offline evaluation engines (civEvaluation.ts / civEvaluationNaval.ts) and the #/compare UI.
+ * offline evaluation engines (civEvaluation.ts / civEvaluationNaval.ts) and the #/dashboards/civ-model UI.
  */
 import { DEFAULT_LAND_SLICE, type CivEvalSlice, type CivEvaluationRubric, type EvalAge, type EvalTheater, type GoldState } from './civEvaluationTypes';
 import { MINUS } from './shared/formatNumbers';

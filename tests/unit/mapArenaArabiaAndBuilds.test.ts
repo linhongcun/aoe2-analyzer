@@ -12,16 +12,10 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/m
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { extractMapGoldRelocateDistances, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
 import { decodeConstruction } from '../../src/domain/construction';
-import {
-  calculateBreachLedger,
-  calculateForwardDropLedger,
-  calculateRelicControlLedger,
-  calculateTravelTime,
-  createMapAnalysisContext,
-  evaluateBreachOptions,
-  evaluateRangeCoverage,
-  type MapAnalysisContext,
-} from '../../src/domain/mapAnalysis';
+import { calculateBreachLedger, evaluateBreachOptions, evaluateRangeCoverage } from '../../src/domain/mapAnalysisCombat';
+import { calculateForwardDropLedger, calculateRelicControlLedger } from '../../src/domain/mapAnalysisEco';
+import { calculateTravelTime, createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
+import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { decodeSiege, encodeSiege } from '../../src/domain/siege';
 import { buildMapArenaTacticsModel } from '../../src/domain/mapArenaTactics';
 import { resolveLivestockUnitFood } from '../../src/domain/mapHerdPresets';

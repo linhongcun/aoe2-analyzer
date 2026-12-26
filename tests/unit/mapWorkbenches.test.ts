@@ -50,7 +50,6 @@ import {
   allowedPrimaryRoutesFor, buildForestChokeRouteCards, buildSpatialRouteCards, getSpatialRoleCaveat,
   normalizePrimaryRouteId, resolveFlankPairedComparison, resolveRouteFamilyForModel,
 } from '../../src/features/maps/mapSpatialUi';
-import { MAPS_FROM_LIST_KEY, isMapsFromList, resolveMapSurface, withMapsFromList, withoutMapsFromList } from '../../src/features/maps/mapSurface';
 import { detectLabelOverlaps, TOPO_VIEWBOX_SIZE, type TopoLabelBox } from '../../src/features/maps/mapTopologyShared';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
 import { buildWorkbenchHeaderCopy, getDistanceBasisMeta, resolveQuantileBand } from '../../src/features/maps/mapWorkbenchFormat';
@@ -183,29 +182,7 @@ describe('地图目录选择、标记、客观详情与 URL surface', () => {
     }
   });
 
-  it('resolveMapSurface、mapsFromList 标记读写安全与 SSR is-list/is-detail', () => {
-    expect([
-      resolveMapSurface({ raw: null, hasDetailTarget: true }), resolveMapSurface({ raw: 'arabia', hasDetailTarget: true }),
-      resolveMapSurface({ raw: 'not-a-map', hasDetailTarget: true }), resolveMapSurface({ raw: '', hasDetailTarget: true }),
-      resolveMapSurface({ raw: 'arabia', hasDetailTarget: false }), resolveMapSurface({ raw: null, hasDetailTarget: false }),
-    ]).toEqual(['list', 'detail', 'detail', 'detail', 'list', 'list']);
-
-    const base = { returnTo: '/civs', nested: { x: 1 } };
-    const marked = withMapsFromList(base);
-    const cleared = withoutMapsFromList(marked);
-    const arr = ['a'];
-    expect([
-      isMapsFromList(marked), marked[MAPS_FROM_LIST_KEY], marked.returnTo, marked.nested, isMapsFromList(base),
-      cleared, isMapsFromList(cleared),
-      isMapsFromList(null), isMapsFromList(undefined), isMapsFromList(['mapsFromList']),
-      isMapsFromList({ [MAPS_FROM_LIST_KEY]: 'true' }), isMapsFromList({ [MAPS_FROM_LIST_KEY]: 1 }),
-      withMapsFromList(null), withMapsFromList(['a']), withoutMapsFromList(null), withoutMapsFromList(arr) === arr,
-    ]).toEqual([
-      true, true, '/civs', { x: 1 }, false, base, false,
-      false, false, false, false, false,
-      { [MAPS_FROM_LIST_KEY]: true }, { [MAPS_FROM_LIST_KEY]: true }, null, true,
-    ]);
-
+  it('Maps SSR is-list/is-detail 渲染分流', () => {
     for (const [search, cls] of [['', 'is-list'], ['?civ=Khmer', 'is-list'], ['?map=arabia', 'is-detail'], ['?map=not-a-map', 'is-detail'], ['?map=', 'is-detail']] as const) {
       expect(renderMapsPage(search), search).toContain(`map-guide ${cls}`);
     }

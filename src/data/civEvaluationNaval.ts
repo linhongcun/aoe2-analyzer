@@ -1,6 +1,6 @@
 /**
  * Issue 1565: On-demand per-age lazy loader for all 3 independent naval evaluation slices.
- * Dynamically imported by useNavalEvaluation.ts so default land #/compare bundles 0 bytes of naval JSON URLs.
+ * Dynamically imported by useNavalEvaluation.ts so default land #/dashboards/civ-model bundles 0 bytes of naval JSON URLs.
  */
 import navalA2Url from '../../data/game/civ_evaluation_naval_a2.json?url';
 import navalA3Url from '../../data/game/civ_evaluation_naval_a3.json?url';

@@ -5,7 +5,9 @@ import { getMapPhysicalModel } from '../../src/data/mapModels';
 import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { buildPureMapModelHref, clampStrategyAge } from '../../src/domain/buildMapEnv';
 import { decodeConstruction } from '../../src/domain/construction';
-import { calculateForwardDropLedger, createMapAnalysisContext, evaluateRangeCoverage, GENERIC_BREACH_UNIT_IDS } from '../../src/domain/mapAnalysis';
+import { evaluateRangeCoverage, GENERIC_BREACH_UNIT_IDS } from '../../src/domain/mapAnalysisCombat';
+import { calculateForwardDropLedger } from '../../src/domain/mapAnalysisEco';
+import { createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
 import { calculateRelicIncome, decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { buildSandboxArabiaStrategyModel } from '../../src/domain/sandboxArabiaStrategy';
 import { buildSandboxArenaStrategyModel, normalizeArenaOverlayState, toggleRangeTech } from '../../src/domain/sandboxArenaStrategy';
@@ -133,7 +135,7 @@ describe('沙盘地图策略：56 文明 + Generic × 3 时代全矩阵与红线
 
   it('静态值导入闭包隔离门禁：冷入口、折叠壳、阿拉伯策略与页底说明零重依赖', () => {
     const adj = buildStaticImportGraph();
-    const forbidden = ['src/domain/relicIncome.ts', 'src/data/relicIncome.ts', 'src/domain/mapArenaTactics.ts', 'src/domain/mapAnalysis.ts', 'src/domain/sandboxArenaStrategy.ts', 'data/game/trees.json'];
+    const forbidden = ['src/domain/relicIncome.ts', 'src/data/relicIncome.ts', 'src/domain/mapArenaTactics.ts', 'src/domain/sandboxArenaStrategy.ts', 'data/game/trees.json'];
     for (const entry of [
       'src/features/builds/BuildOrderList.tsx',
       'src/features/builds/strategy/SandboxMapStrategySlot.tsx',

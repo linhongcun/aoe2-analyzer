@@ -1,7 +1,7 @@
 /**
  * Issue 1565: Lightweight dynamic lazy-loading Hook for independent naval evaluation slices.
  * Zero static imports of civEvaluationNaval.ts (or civ-evaluation-naval.mjs), preserving 0-byte
- * cold-load impact on default land #/compare.
+ * cold-load impact on default land #/dashboards/civ-model.
  * Enforces all 3 naval concurrency protections:
  * 1) activeSlot = enabled ? key : null synchronously resets stale error on same-age fail->land->naval;
  * 2) WeakMap caches resolved module references only (never caches rejected chunk Promises), enabling

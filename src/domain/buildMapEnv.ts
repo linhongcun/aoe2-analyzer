@@ -1,6 +1,6 @@
 /**
  * 1v1 地图环境解析、分资源站距映射、水体依赖数据规则与展示文案（issue 1868）。
- * 纯领域模块：100% CORE-free，供 #/builds 冷加载入口、自定义规划校验与时间线共享。
+ * 纯领域模块：100% CORE-free，供 #/sandbox 冷加载入口、自定义规划校验与时间线共享。
  */
 import { MAP_CATALOG } from '../data/mapCatalog';
 import { getIndexedMapAvailableSizes, getMapModelIndex, MODELED_BUILD_MAP_IDS } from '../data/mapModelsIndex';
