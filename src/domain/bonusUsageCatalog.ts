@@ -10,7 +10,7 @@ export const EXTRA_TOOL_ZH = {
   production: '持续生产',
   supply: '持续生产供给',
   garrison: '建筑驻军火力',
-  garrisonHeal: '驻军回血',
+  garrisonHeal: '建筑驻军回血',
   buildingCost: '建筑折后造价',
   ecoPayoff: '经济科技收益',
   market: '市场买卖',
@@ -142,7 +142,7 @@ function defaultHref(tool: CatalogTool, civ: string): string | undefined {
     case 'earlyAge':
       return `/production?civ=${enc}`;
     case 'garrisonHeal':
-      return '/garrison-healing';
+      return `/building/82?tab=garrison&gmode=heal&civ=${enc}&age=3`;
     case 'ecoPayoff':
       return `/eco-payoff?civ=${enc}`;
     case 'market':

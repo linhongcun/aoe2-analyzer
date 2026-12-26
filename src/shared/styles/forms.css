@@ -5,11 +5,10 @@
 
 /* —— 1a. 常规可编辑控件（原生 select、文本/数字 input、弹层选择器触发器） —— */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -67,11 +66,10 @@
 
 /* 触发器内部主值统一为 13px；次行来源信息保留既有 12px。 */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -98,11 +96,10 @@
 
 /* 占位文字统一令牌。 */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -117,11 +114,10 @@
 
 /* —— 2. 悬停、按下、展开（仅有效且可编辑态切换青色边框） —— */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -156,11 +152,10 @@
 
 /* —— 3. 报错/无效态（优先级高于 hover / active / expanded） —— */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -205,11 +200,10 @@
 
 /* 无效态触发器内部文字保持正文对比度。 */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -222,11 +216,10 @@
 
 /* —— 4. 禁用/只读态（最高优先级，覆盖 :disabled、fieldset:disabled、[aria-disabled='true'] 与 [readonly]） —— */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -269,11 +262,10 @@
 
 /* 禁用态内部子节点继承 muted 灰，禁止固有字色盖过禁用态。 */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -292,11 +284,10 @@
 
 /* 只读分享链接回退框保持等宽字体以便聚焦/全选/复制。 */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,
@@ -310,11 +301,10 @@
 
 /* —— 5. 键盘焦点外环（独立叠加，不改写无效红边或引发位移） —— */
 :is(
-  .healing-page,
   .siege-page,
   .eco-payoff,
   .construction-page,
-  .relic-income,
+  .building-healing-wrap,
   .market-page,
   .production-page,
   .train-total-page,

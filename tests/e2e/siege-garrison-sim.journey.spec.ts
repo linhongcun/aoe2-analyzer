@@ -23,20 +23,28 @@ import { expectCompoundShellStates, expectEditableFormFields, expectInvalidField
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-const healHash = (patch: Record<string, string> = {}) =>
-  '/garrison-healing?' +
-  new URLSearchParams({
-    hv: '1',
-    b: '109',
-    civ: 'Britons',
-    age: '3',
-    u: '83',
-    entry: 'enter',
-    techs: '',
-    current: '10',
-    target: '25',
-    ...patch,
-  }).toString();
+const healHash = (patch: Record<string, string> = {}) => {
+  const b = patch.b ?? '109';
+  const techs = patch.htechs ?? patch.techs ?? '';
+  const { b: _b, techs: _t, ...rest } = patch;
+  void _b; void _t;
+  return (
+    `/building/${b}?` +
+    new URLSearchParams({
+      tab: 'garrison',
+      gmode: 'heal',
+      hv: '1',
+      civ: 'Britons',
+      age: '3',
+      u: '83',
+      entry: 'enter',
+      htechs: techs,
+      current: '10',
+      target: '25',
+      ...rest,
+    }).toString()
+  );
+};
 
 async function pickSimUnit(page: Page, query: string, unitId: number) {
   await page.locator('#simunit').click();
@@ -84,8 +92,8 @@ test('/siege: Ram/Castle baseline, age separation, Houfnice/Citadels, Stone Wall
   await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'siege axe' });
 });
 
-test('/garrison-healing: Herbal Medicine 6x, Teutons/Turks rules, draft isolation & Flemish Militia', async ({ page }) => {
-  await openRoute(page, '/garrison-healing', '[data-testid="healing-result"]', { viewport: { width: 1280, height: 900 } });
+test('BuildingDetail healing: Herbal Medicine 6x, Teutons/Turks rules, complete & Flemish Militia', async ({ page }) => {
+  await openRoute(page, '/building/109?tab=garrison&gmode=heal&civ=Britons&age=3', '[data-testid="healing-result"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('healing-seconds')).toHaveText('150 游戏秒');
 
   await openRoute(page, healHash(), '[data-testid="healing-before"]');
@@ -108,9 +116,9 @@ test('/garrison-healing: Herbal Medicine 6x, Teutons/Turks rules, draft isolatio
 
   for (const width of [360, 390, 1280] as const) {
     await page.setViewportSize({ width, height: 900 });
-    await expectNoHorizontalOverflow(page, `garrison-healing@${width}`);
+    await expectNoHorizontalOverflow(page, `building-healing@${width}`);
   }
-  await expectAxeClean(page, { include: 'main .pane', tags: AXE_TAGS, label: 'garrison-healing axe' });
+  await expectAxeClean(page, { include: '#building-garrison', tags: AXE_TAGS, label: 'building-healing axe' });
 });
 
 test('/simulator: tech toggle, share roundtrip, unit/civ pruning, Konnik form, error recovery & Ballistics scope', async ({
@@ -393,12 +401,11 @@ test('checkbox contrast, shapes, disabled feedback & anti-misclick separation ac
     expect(mktDis.borderStyle).toBe('dashed');
     expect(mktDis.cursor).toBe('not-allowed');
 
-    // A2: Relic Grand Trunk Road
-    await openRoute(page, '/relic-income?v=1&civ=Hindustanis&count=1&minutes=10&target=0&gtr=0&atheism=none', '#relic-grand-trunk-road', { viewport: { width: 1280, height: 900 }, theme });
-    const rel = await measureControlBorder(page, '#relic-grand-trunk-road', '::before');
-    expect(rel.ratioOuter, `relic ${theme} outer`).toBeGreaterThanOrEqual(3);
-    expect(rel.borderRadius).toBe('4px');
-    expect(rel.opacity).toBe('1');
+    // A2: Production Grand Trunk Road checkbox (migrated from retired /relic-income, issue 2626)
+    await openRoute(page, '/production?civ=Hindustanis&age=3&sup=1&relics=2&techs=506&gtr=1&rows=329%3A101%3A1', 'label:has-text("大干道") input[type="checkbox"]', { viewport: { width: 1280, height: 900 }, theme });
+    const gtrInput = page.locator('label:has-text("大干道") input[type="checkbox"]').first();
+    await expect(gtrInput).toBeVisible();
+    await expect(gtrInput).toBeChecked();
 
     // A3: Standalone simulator check box + 8px/24px gap
     await openRoute(page, '/simulator', '#simwork .simw-check-box', { viewport: { width: 1280, height: 900 }, theme });
@@ -492,15 +499,20 @@ test('checkbox contrast, shapes, disabled feedback & anti-misclick separation ac
   await row.locator('.sim-embed-link').click();
   await expect(page).toHaveURL(/#\/tech\//);
 
-  // Market functional regression: Britons 30%->15%, gap 121->47 gold, B unaffected
+  // Market functional regression (issue 2626): default A=30% (gap 121) vs B=15% (gap 47); toggling A guilds merges & reverts
   await openRoute(page, '/market', '#market-guilds-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await expect(page.getByTestId('market-summary-0')).toContainText('有效费率 30%');
-  await expect(page.locator('.market-compare')).toContainText('121');
+  await expect(page.getByTestId('market-summary-1')).toContainText('有效费率 15%');
+  await expect(page.locator('.market-next-compare')).toContainText('121');
+  await expect(page.locator('.market-next-compare')).toContainText('47');
   await page.locator('#market-guilds-a').focus();
   await page.keyboard.press('Space');
   await expect(page.getByTestId('market-summary-0')).toContainText('有效费率 15%');
+  await expect(page.locator('.market-summary.is-merged')).toHaveCount(1);
   await expect(page.locator('.market-next-compare')).toContainText('47');
-  await expect(page.locator('.market-next-compare')).toContainText('121');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.market-summary')).toHaveCount(2);
+  await expect(page.getByTestId('market-summary-0')).toContainText('有效费率 30%');
 });
 
 test('/siege dark theme AgePicker pills add text-2 border on budget subcard', async ({ page }) => {
@@ -536,16 +548,11 @@ test('all five StatIcon consumers, Jurchens Castle real regen & OrderedCost inli
   await assertAllStatIconConsumersAndCostBaseline(page);
 });
 
-test('tool form surfaces, step badges & healing 26->25 conditional alert across themes', async ({ page }) => {
-  const franksLink = '/garrison-healing?hv=1&b=82&civ=Franks&age=3&u=83&entry=enter&techs=&current=10&target=25';
+test('tool form surfaces & building healing 26->25 conditional alert across themes', async ({ page }) => {
+  const franksLink = '/building/82?tab=garrison&gmode=heal&hv=1&civ=Franks&age=3&u=83&entry=enter&htechs=&current=10&target=25';
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 390, 360] as const) {
       await openRoute(page, franksLink, '#healing-result-title', { viewport: { width, height: 844 }, theme });
-      if (width < 1024) {
-        const toggle = page.getByTestId('healing-conditions-toggle');
-        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-      }
-      await expectStepBadges(page, ['1', '2', '3'], `healing@${width}-${theme}`);
       await expectEditableFormFields(page, '.healing-fields :is(select, input:not([type="checkbox"]), .cp-trigger)', `healing@${width}-${theme}`);
       await expect(page.locator('#healing-current-hp')).toHaveValue('10');
       await expect(page.locator('#healing-target-hp')).toHaveValue('25');
@@ -574,10 +581,6 @@ test('tool form surfaces, step badges & healing 26->25 conditional alert across 
   await expectStepBadges(page, ['1', '2'], 'simulator steps');
   await expectEditableFormFields(page, '#simwork .simw-config .cp-trigger', 'simulator triggers');
 
-  await openRoute(page, '/relic-income', '#relic-civ', { viewport: { width: 1280, height: 900 }, theme: 'light' });
-  await expectStepBadges(page, ['1', '2', '3'], 'relic steps');
-  await expectEditableFormFields(page, '.relic-settings :is(#relic-civ, #relic-count, #relic-minutes, #relic-target, #relic-atheism)', 'relic fields');
-  expect(await page.locator('#relic-atheism').evaluate((el) => getComputedStyle(el).paddingRight)).toBe('36px');
   await openRoute(page, '/duel', '#duel-compare-edit-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
   await page.locator('#duel-compare-edit-a').click();
   expect(await page.locator('#duel .duel-pickers .cp-trigger').evaluateAll((els) => els.slice(0, 4).map((el) => getComputedStyle(el).fontSize))).toEqual(['15px', '15px', '15px', '15px']);

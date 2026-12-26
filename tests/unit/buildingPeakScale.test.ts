@@ -118,7 +118,7 @@ describe('建筑详情七轴文明峰值引擎全量守恒与标杆', () => {
     expect(plan(199, 'Britons', 2)).toMatchObject({ status: 'unsupported-building' });
     expect(buildBuildingCivRankBase(CORE_CATALOG, getB(49), 2).entries.map((e) => e.row.civ)).toEqual(['Cumans']);
     expect(resolveBuildingHealingHandoff('?from=building&b=101&civ=Franks', CORE_CATALOG)).toMatchObject({ kind: 'resolved', config: { age: 3, unitId: 38, targetHp: '120' } });
-    expect(healingLink(CORE_CATALOG, { buildingId: 101, civ: 'Franks', age: 2 })).toBe('/garrison-healing?hv=1&b=101&civ=Franks&age=2&u=448&entry=created&techs=&current=1&target=54');
+    expect(healingLink(CORE_CATALOG, { buildingId: 101, civ: 'Franks', age: 2 })).toBe('/building/101?tab=garrison&gmode=heal&hv=1&civ=Franks&age=2&u=448&entry=created&htechs=&current=1&target=54');
   });
 
   it('炮塔 236 解锁闭包、合成视野缺项/超界/-0、静态依赖隔离与 SSR #pop 锚点', () => {

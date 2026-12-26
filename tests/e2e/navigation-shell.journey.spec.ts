@@ -252,7 +252,7 @@ test('desktop dual-dropdown navigation covers all home modules with full keyboar
   await page.keyboard.press('Enter');
   await expect(toolsPanel).toBeVisible();
   await expect(toolsPanel.locator('.tools-group-name')).toHaveText(['战斗模拟', '经济与建造', '数据看板']);
-  await expect(toolsPanel.getByRole('link')).toHaveCount(17);
+  await expect(toolsPanel.getByRole('link')).toHaveCount(15);
 
   // Union of topbar nav links covers every active home route
   const homeHrefs = await home

@@ -44,7 +44,7 @@ import './building-detail.css';
 import './building-peak-portrait.css';
 
 const BuildingSimulator = lazy(() => import('./BuildingSimulator'));
-const GarrisonPreview = lazy(() => import('./GeneralGarrisonPreview'));
+const BuildingGarrisonWorkspace = lazy(() => import('./BuildingGarrisonWorkspace'));
 
 export default function BuildingDetail() {
   const { id = '' } = useParams();
@@ -164,7 +164,7 @@ export default function BuildingDetail() {
   ) : (
     '可在模拟面板中选择文明。'
   );
-  const workspaceGarrisonNote = host ? (civ ? (surface === 'garrison' ? '正在预览驻军配置。' : '也可单独配置驻军预览。') : `预览驻军需先在上方选择能建${b.zh}的文明。`) : null;
+  const workspaceGarrisonNote = host ? (surface === 'garrison' ? '正在配置驻军火力与单目标回血。' : '也可查看驻军火力与单目标回血。') : null;
   const activeModalCell =
     ctrl.holdersModal && ctrl.holdersModal.buildingId === b.id
       ? (portrait.cells.find((c) => c.key === ctrl.holdersModal!.axis && c.canOpenHolders) ?? null)
@@ -311,7 +311,9 @@ export default function BuildingDetail() {
             )}
             {surface === 'garrison' && (
               <div className="bd-workspace ds-surface" id="building-garrison" role="region" aria-label="驻军预览" tabIndex={-1}>
-                {civ ? <Suspense fallback={<Loading />}><GarrisonPreview b={b} /></Suspense> : <p data-t="garrison-needs-civ">请先选择拥有这座建筑的文明，再配置驻军预览。</p>}
+                <Suspense fallback={<Loading />}>
+                  <BuildingGarrisonWorkspace b={b} civ={civ} unavailableCivZh={unavailableCiv?.zh ?? null} />
+                </Suspense>
               </div>
             )}
             {surface === 'overview' && (

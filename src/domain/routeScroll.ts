@@ -96,6 +96,8 @@ const REDIRECT_EXACT_PATHS = new Set([
   '/dlc',
   '/builds',
   '/list',
+  '/relic-income',
+  '/garrison-healing',
   '/garrison',
   '/garrison-general',
   '/dashboard',
@@ -118,9 +120,7 @@ const TOOL_PATHS: Readonly<Record<string, string>> = {
   '/duel': 'tool:duel',
   '/siege': 'tool:siege',
   '/production': 'tool:production',
-  '/relic-income': 'tool:relic-income',
   '/construction': 'tool:construction',
-  '/garrison-healing': 'tool:garrison-healing',
   '/eco-payoff': 'tool:eco-payoff',
   '/market': 'tool:market',
 };
@@ -152,8 +152,9 @@ function searchParamsOf(search: string): URLSearchParams {
 /** 计算路由的逻辑视图身份，区分跨页跳转与同页参数更新。 */
 export function routePageIdentity(pathname: string, search = ''): RoutePageIdentity {
   const norm = normalizePathname(pathname);
-  if (REDIRECT_EXACT_PATHS.has(norm) || /^\/tree\/[^/]+$/u.test(norm)) {
-    return { pageKey: `redirect:${norm}`, isRedirect: true };
+  const lowerNorm = norm.toLowerCase();
+  if (REDIRECT_EXACT_PATHS.has(lowerNorm) || /^\/tree\/[^/]+$/u.test(norm)) {
+    return { pageKey: `redirect:${lowerNorm}`, isRedirect: true };
   }
   if (norm === '/') return { pageKey: 'home', isRedirect: false };
   if (norm === '/about-data') return { pageKey: 'about-data', isRedirect: false };

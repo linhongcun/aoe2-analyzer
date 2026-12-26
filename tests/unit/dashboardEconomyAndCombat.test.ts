@@ -26,10 +26,10 @@ import { computeFoodFreeUnits, computeGoldFreeConversions, computeUnitCostDiscou
 import { damageByClass, oneWay } from '../../src/domain/duel';
 import { parseSide } from '../../src/domain/duelState';
 import { calculateEcoPayoff, decodeEcoPayoff, PAYOFF_TARGETS } from '../../src/domain/ecoPayoff';
-import { calculateProduction, decodeProduction } from '../../src/domain/production';
+import { calculateProduction, decodeProduction, decodeProductionWithDiagnostics } from '../../src/domain/production';
 import { normalizeProductionSupplyForContext } from '../../src/domain/productionSupplyCodec';
 import { fmtClock } from '../../src/domain/realCost';
-import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { makeSimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import {
@@ -150,7 +150,24 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect([rel.rows.length, rel.baselineCount]).toEqual([56, 54]);
     expect(rel.rows.find((r) => r.civ === 'Aztecs')?.goldPerMinute).toBeCloseTo(79.8, 4);
     expect(rel.lithuanianTiers.map((r) => r.goldPerMinute)).toEqual([30, 60, 90, 120]);
-    expect(decodeRelicIncome(rel.rows[0]!.href.split('?')[1]!).errors).toEqual([]);
+    const exampleHrefs = [
+      rel.rows.find((r) => r.civ === 'Aztecs')!.href,
+      rel.rows.find((r) => r.civ === 'Burgundians')!.href,
+      rel.hindustanisGtrHref,
+      ...rel.lithuanianTiers.map((t) => t.href),
+    ];
+    for (const href of exampleHrefs) {
+      expect(href.startsWith('/production?'), href).toBe(true);
+      const dec = decodeProductionWithDiagnostics(href.slice(href.indexOf('?')));
+      expect(dec.errors, href).toEqual([]);
+      expect(dec.rawInvalid, href).toEqual({});
+      const norm = normalizeProductionSupplyForContext(ctx, dec.config);
+      const res = calculateProduction(ctx, norm.config, { relicData });
+      expect(res.errors, href).toEqual([]);
+      expect(res.lines.length, href).toBe(1);
+    }
+    expect(rel.hindustanisGtrHref).toContain('techs=506');
+    expect(rel.hindustanisGtrHref).toContain('gtr=1');
   }, 30000);
 
   it('computes passive gold ranking, 3-relic production map, 200-pop gather efficiency & hybrid food (#1872)', () => {

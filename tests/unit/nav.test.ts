@@ -33,7 +33,7 @@ const visibleWiki = WIKI.filter((s) => !s.hideNav);
 const home = () => renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(Home)));
 
 describe('导航与首页入口 (issue 2643)', () => {
-  it('顶栏单源派生：百科 6 项 + 直达 4 项 + 工具 17 项零重零漏', () => {
+  it('顶栏单源派生：百科 6 项 + 直达 4 项 + 工具 15 项零重零漏', () => {
     expect(WIKI_MENU_SECTIONS.map((s) => s.key)).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
     expect(TOPBAR_DIRECT_SECTIONS.map((s) => s.key)).toEqual(['sandbox', 'duel', 'formations', 'strategy']);
     expect(TOPBAR_TOOLS_EXCLUDED_KEYS.size).toBe(10);
@@ -47,9 +47,9 @@ describe('导航与首页入口 (issue 2643)', () => {
 
     const menuHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/' }, createElement(ToolsMenu, { path: '/' })));
     const active = ALL.filter((s) => s.status !== 'planned');
-    expect(active).toHaveLength(27);
+    expect(active).toHaveLength(25);
     const desktopToolItems = active.filter((s) => !TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key));
-    expect(desktopToolItems).toHaveLength(17);
+    expect(desktopToolItems).toHaveLength(15);
     for (const s of active) {
       if (TOPBAR_TOOLS_EXCLUDED_KEYS.has(s.key)) {
         expect(menuHtml, `${s.key} 不应在桌面工具菜单重复`).not.toContain(`href="${s.path}"`);
@@ -77,8 +77,8 @@ describe('导航与首页入口 (issue 2643)', () => {
     for (const groups of [HOME_GROUPS, TOOL_GROUPS]) {
       expect(groups.map((group) => group.title)).toEqual(['战斗模拟', '经济与建造', '数据看板', '资料百科']);
       expect(groups.map((group) => group.sections.map((section) => section.key))).toEqual([
-        ['duel', 'formations', 'strategy', 'simulator', 'siege', 'garrison-healing'],
-        ['sandbox', 'production', 'eco-payoff', 'construction', 'relic-income', 'market'],
+        ['duel', 'formations', 'strategy', 'simulator', 'siege'],
+        ['sandbox', 'production', 'eco-payoff', 'construction', 'market'],
         [
           'dash-ceilings', 'dash-early-unlocks', 'dash-team-bonuses', 'dash-breakpoints', 'dash-mechanisms',
           'dash-gathering', 'dash-gold-and-cost', 'dash-eco-benchmarks', 'dash-civ-model',
@@ -101,7 +101,7 @@ describe('导航与首页入口 (issue 2643)', () => {
     const economy = HOME_GROUPS.find((g) => g.key === 'economy')!;
     expect(splitGroupSubgroups(economy, economy.sections)?.map((sg) => [sg.key, sg.sections.map((s) => s.key)])).toEqual([
       ['capacity', ['sandbox', 'production', 'eco-payoff']],
-      ['build-gold', ['construction', 'relic-income', 'market']],
+      ['build-gold', ['construction', 'market']],
     ]);
     expect(splitGroupSubgroups(HOME_GROUPS[0]!, HOME_GROUPS[0]!.sections)).toBeNull();
   });
@@ -114,7 +114,7 @@ describe('导航与首页入口 (issue 2643)', () => {
     }
   });
 
-  it('移动抽屉百科 6 项 + 常用工具 6 项 + 更多工具 3 组 15 项（3/3/9）零重零漏', () => {
+  it('移动抽屉百科 6 项 + 常用工具 6 项 + 更多工具 3 组 13 项（2/2/9）零重零漏', () => {
     expect(DRAWER_QUICK_SECTIONS.map((s) => s.key)).toEqual(['sandbox', 'duel', 'formations', 'production', 'strategy', 'eco-payoff']);
     expect([...WIKI_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses']);
     expect([...PRIMARY_NAV_KEYS]).toEqual(['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses', 'sandbox', 'duel', 'formations', 'strategy']);
@@ -122,7 +122,7 @@ describe('导航与首页入口 (issue 2643)', () => {
     expect(QUICK_TOOL_SECTIONS.map((s) => s.key)).toEqual(QUICK_TOOL_KEYS);
 
     const remaining = ALL.filter((s) => s.status !== 'planned' && !WIKI_MENU_KEYS.has(s.key) && !DRAWER_QUICK_KEY_SET.has(s.key));
-    expect(remaining).toHaveLength(15);
+    expect(remaining).toHaveLength(13);
 
     const renderDrawer = (path: string) =>
       renderToStaticMarkup(createElement(StaticRouter, { location: path }, createElement(ToolsMenu, { path, drawerOpen: true })));

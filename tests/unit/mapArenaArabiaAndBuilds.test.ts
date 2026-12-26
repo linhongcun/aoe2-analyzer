@@ -26,7 +26,7 @@ import {
   resolveNaturalFoodUnitAmount,
   summarizeZoneResources,
 } from '../../src/domain/mapModel';
-import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { decodeSiegeWithTrim } from '../../src/domain/siege';
 import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
@@ -218,9 +218,10 @@ describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', 
         if (tactics.castleDrop.constructionLink) {
           expect(decodeConstruction('?' + tactics.castleDrop.constructionLink.split('?')[1]!).errors, `${c.en}/a${age}`).toEqual([]);
         }
-        if (tactics.relicControl.relicToolLink) {
-          expect(decodeRelicIncome('?' + tactics.relicControl.relicToolLink.split('?')[1]!).errors, `${c.en}/a${age}`).toEqual([]);
+        if (c.en === 'Hindustanis') {
+          expect(tactics.relicControl.civNotes.some((n) => n.includes('城堡时代') && n.includes('大干道'))).toBe(true);
         }
+        expect(tactics.relicControl.boundaries.join('')).not.toContain('7 键协议');
         for (const opt of tactics.wallBreach.verifiedRows) {
           if (opt.wallSiegeLink) {
             const dec = decodeSiegeWithTrim('?' + opt.wallSiegeLink.split('?')[1]!, siegeCat);

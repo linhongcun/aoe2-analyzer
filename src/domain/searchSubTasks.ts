@@ -32,17 +32,9 @@ export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Obj
   production: {
     sub: '查看生产供给、训练费用和跨文明训练对照。',
   },
-  'relic-income': {
-    sub: '固定收入：按已生效圣物数与时长，分开估算金币和食物',
-    aliases: ['圣物收入', '遗物收益', 'relic income'],
-  },
   construction: {
     sub: '比较施工人数、完工时间、村民工时与停采估算',
     aliases: ['建造', '拍城堡', '建造时间', '施工时间', '盖建筑', 'construction'],
-  },
-  'garrison-healing': {
-    sub: '核对治疗资格、草药效果与单目标理论恢复时间',
-    aliases: ['回血', '治疗', '草药', '驻扎回血', '驻军治疗', 'garrison healing'],
   },
   'eco-payoff': {
     sub: '按人数与距离比较营地、推车、农田和文明独特科技的收益',
@@ -78,7 +70,7 @@ export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Obj
   },
   'dash-gold-and-cost': {
     sub: '条件实算 · 造价、圣物与商路',
-    aliases: ['非金矿产金与圣物杠杆', '圣物收益', '非金矿产金', '圣物杠杆', '被动产金', '三圣物', '团战商路'],
+    aliases: ['非金矿产金与圣物杠杆', '圣物收益', '圣物收入', '遗物收益', 'relic income', '非金矿产金', '圣物杠杆', '被动产金', '三圣物', '团战商路'],
   },
   'dash-eco-benchmarks': {
     sub: '条件实算 · 回本、爆兵与建城',
@@ -278,7 +270,6 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     aliases: ['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙攻防'],
     badge: '战略',
   },
-
   // ── 战略模块二期三图 6 专题直达（issue 2645） ──
   {
     kind: 'page',
@@ -351,5 +342,17 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     sub: '算落基差、建塔拍堡与拆城时间',
     aliases: ['贴脸', '近邻拍堡', '贴脸近邻', '游牧拍堡'],
     badge: '战略',
+  },
+  {
+    kind: 'page',
+    id: 'building-garrison-healing',
+    zh: '驻军回血（建筑详情）',
+    en: '',
+    py: 'zhujunhuixuejianzhuxiangqing',
+    pyi: 'zjhxjzxq',
+    href: '/building/82?tab=garrison&gmode=heal&civ=Britons&age=3',
+    sub: '城堡 · 测算单个单位的恢复时间与草药效果。',
+    aliases: ['驻军回血', '回血', '治疗', '草药', '驻扎回血', '驻军治疗', 'garrison healing'],
+    badge: '子任务',
   },
 ]);

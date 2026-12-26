@@ -65,12 +65,12 @@ describe('CalculatorPageShell 与 focusCalculatorControl', () => {
     expect(tree.root.findByProps({ 'data-testid': 'compact-3-slot' })).toBeTruthy();
     expect(tree.root.findAllByProps({ 'data-testid': 'ignored-form' })).toHaveLength(0);
 
-    act(() => tree.update(createElement(MemoryRouter, { initialEntries: ['/relic-income'] }, createElement(CalculatorPageShell, {
-      className: 'relic-income', pageTestId: 'relic-income-page', header: { title: '圣物收益' },
-      bodyOverride: createElement('section', { 'data-testid': 'relic-locked-body' }, '链接损坏'),
+    act(() => tree.update(createElement(MemoryRouter, { initialEntries: ['/market'] }, createElement(CalculatorPageShell, {
+      className: 'market-page', pageTestId: 'market-page', header: { title: '市场买卖' },
+      bodyOverride: createElement('section', { 'data-testid': 'market-locked-body' }, '链接损坏'),
       form: createElement('div', { 'data-testid': 'skipped-form' }),
     }))));
-    expect(tree.root.findByProps({ 'data-testid': 'relic-locked-body' })).toBeTruthy();
+    expect(tree.root.findByProps({ 'data-testid': 'market-locked-body' })).toBeTruthy();
     expect(tree.root.findAllByProps({ className: 'tool-grid' })).toHaveLength(0);
   });
 

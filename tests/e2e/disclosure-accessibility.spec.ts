@@ -137,10 +137,9 @@ test('工具页脚 5 处、默认展开 2 处与三目录速览：双主题与 1
     setup?: () => Promise<void>;
   }[] = [
     { path: '/siege', ready: '[data-testid="siege-page"]', selector: 'details.siege-model-details', initialOpen: false, textCheck: /村民维修/, isToolFooter: true },
-    { path: '/garrison-healing', ready: '[data-testid="garrison-healing-page"]', selector: 'details.healing-model-details', initialOpen: false, textCheck: /僧侣主动治疗/, isToolFooter: true },
+    { path: '/building/82?tab=garrison&gmode=heal&civ=Britons&age=3', ready: '[data-testid="building-healing-panel"]', selector: 'details.healing-calc-details', initialOpen: false, textCheck: /静态治疗/ },
     { path: '/production', ready: '[data-testid="production-page"]', selector: 'details.production-methodology', initialOpen: false, textCheck: /农田补种/, isToolFooter: true },
     { path: '/market', ready: '.market-page', selector: 'details.market-method', initialOpen: false, textCheck: /四舍五入/, isToolFooter: true },
-    { path: '/relic-income', ready: '[data-testid="relic-income-page"] .tool-foot', selector: '.tool-foot-notes > details.ds-disclosure', initialOpen: false, textCheck: /修道院工作速度/, isToolFooter: true },
     { path: '/production', ready: '[data-testid="production-page"]', setup: enableSupplyLedger, selector: 'details.supply-ledger-details', initialOpen: true, textCheck: /供给总人口/ },
     { path: '/building/82', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /外部参考/ },
     { path: '/building/109', ready: '#building h1', selector: 'details.bd-repair-source-details', initialOpen: false, textCheck: /团队加成/ },
@@ -202,9 +201,8 @@ test('工具页脚 5 处、默认展开 2 处与三目录速览：双主题与 1
 
 test('工具页脚折叠开合保留当前输入与计算结果', async ({ page, openHash }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await openHash('/relic-income', { ready: '[data-testid="relic-income-page"] .tool-foot', waitFonts: true });
-  await page.locator('#relic-count').fill('5');
-  const rateBefore = await page.getByTestId('relic-rate-Gold').textContent();
+  await openHash('/market', { ready: '.market-page .tool-foot', waitFonts: true });
+  const rateBefore = await page.getByTestId('market-gold-balance-0').textContent();
   const urlBefore = page.url();
   const details = page.locator('.tool-foot-notes > details.ds-disclosure').first();
   const summary = details.locator('> summary');
@@ -215,8 +213,7 @@ test('工具页脚折叠开合保留当前输入与计算结果', async ({ page,
   await page.mouse.click(sb.x + sb.width / 2, sb.y + sb.height / 2);
   await expect(details).not.toHaveAttribute('open');
   expect(page.url()).toBe(urlBefore);
-  await expect(page.locator('#relic-count')).toHaveValue('5');
-  expect(await page.getByTestId('relic-rate-Gold').textContent()).toBe(rateBefore);
+  expect(await page.getByTestId('market-gold-balance-0').textContent()).toBe(rateBefore);
 });
 
 test('三目录速览（单位 / 建筑 / 科技）可用文明折叠计数同行不折行且可就地展开', async ({ page, openHash }) => {

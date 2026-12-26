@@ -1,6 +1,6 @@
-/** 驻军回血页面的时长格式化（含极小正时长下限）、相对差、来源提示、状态文案与分享分治纯函数。 */
-import type { GarrisonEntry } from '../../domain/garrisonGeneral';
-import type { HealingComparison, HealingConfig, HealingResult, HealingStatus } from '../../domain/garrisonHealing';
+/** 驻军回血页面的时长格式化（含极小正时长下限）、相对差、来源提示、状态文案与分享分治纯函数（issue 2626）。 */
+import type { GarrisonEntry } from '../../../domain/garrisonGeneral';
+import type { HealingComparison, HealingConfig, HealingResult, HealingStatus } from '../../../domain/garrisonHealing';
 
 export function formatHealingNumber(value: number, maxFractionDigits = 2): string {
   return value.toLocaleString('zh-CN', { maximumFractionDigits: maxFractionDigits });
@@ -86,9 +86,9 @@ export function healingSharePolicy(input: {
 export function healingPausedHeadline(status: HealingStatus, entry: GarrisonEntry, hasCandidates: boolean): string {
   if (!hasCandidates) return '当前建筑没有可用驻留单位，请更换建筑。';
   if (status === 'zero-rate') return '能留驻，但建筑治疗速率为零。';
-  if (status === 'unverified') return '治疗资格待核实，暂不估算用时。';
+  if (status === 'unverified') return '资格待核实，已暂停估算。';
   if (status === 'ineligible') {
-    return entry === 'deposit' ? '圣物可存放，但没有治疗资格。' : '当前驻留方式不适用，已暂停计算。';
+    return entry === 'deposit' ? '圣物只能存放，没有生命值，无法测算回血。' : '当前驻留方式不适用，已暂停计算。';
   }
   return '主结果与草药对照已暂停。';
 }

@@ -38,7 +38,7 @@ export const USAGE_TOOL_ZH: Record<UsageTool, string> = {
   cost: '训练费用',
   armyCost: PRODUCTION_MODE_LABELS.army,
   construction: '多人施工',
-  relic: '圣物收益',
+  relic: '持续生产与数据看板',
   repair: '修理',
   ...EXTRA_TOOL_ZH,
 };
@@ -177,7 +177,7 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
     });
   }
   if ((eco.civEco[b.civ] ?? []).some((r) => r.source === 'team' && r.effects.some((e) => e.res === 191 || e.res === 225)))
-    out.push({ tool: 'relic', name: USAGE_TOOL_ZH.relic, on: true, note: '已计入：本方选用该文明时自动生效', href: '/relic-income' });
+    out.push({ tool: 'relic', name: USAGE_TOOL_ZH.relic, on: true, note: '已计入：本方选用该文明时自动生效', href: '/dashboards/gold-and-cost' });
   if (/repair/i.test(b.en)) out.push(mkRepairOff());
   return out;
 }

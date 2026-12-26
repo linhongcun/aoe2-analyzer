@@ -145,6 +145,7 @@ export const BOARD_META: Readonly<Record<DashboardSlug, DashboardBoardMeta>> = O
     relatedLinks: [
       { to: '/dashboards/team-bonuses', label: '团队加成：全 56 国团队加成与商路标签' },
       { to: '/dashboards/eco-benchmarks', label: '回本与爆兵：科技回本与双建筑爆兵' },
+      { to: '/strategy?map=arena&topic=relics', label: '战略 · 竞技场墙外圣物争夺：算双方净金差与抢点回本', spanFull: true },
     ],
   },
   'eco-benchmarks': {

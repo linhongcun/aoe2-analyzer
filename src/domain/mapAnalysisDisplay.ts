@@ -1,8 +1,7 @@
 /** 地图物理分析纯领域展示筛选与三工具安全深链编码（零 React / features 依赖）。 */
 import { civByEn, type Core } from '../data';
 import { encodeConstruction } from './construction';
-import type { BreachLedgerResult, ForwardDropLedgerResult, RelicControlLedgerResult } from './mapAnalysisTypes';
-import { encodeRelicIncome } from './relicIncome';
+import type { BreachLedgerResult, ForwardDropLedgerResult } from './mapAnalysisTypes';
 import { encodeSiege } from './siege';
 
 export { dedupeDefenderCaveats, type DedupedDefenderCaveat } from './mapDefenderCaveats';
@@ -15,9 +14,6 @@ export const buildSafeConstructionLink = (r: ForwardDropLedgerResult): string | 
 
 export const buildSafeSiegeLink = (row: BreachLedgerResult | null): string | null =>
   row?.siegeToolSupported && row.siegeConfig ? `/siege?${encodeSiege(row.siegeConfig)}` : null;
-
-export const buildSafeRelicLink = (r: RelicControlLedgerResult | null): string | null =>
-  r && r.status !== 'invalid' && r.relicIncomeConfig && civByEn(r.relicIncomeConfig.civ) ? `/relic-income?${encodeRelicIncome(r.relicIncomeConfig)}` : null;
 
 const RAM_LINE = [548, 422, 1258] as const;
 const ELEPHANT_LINE = [1746, 1744] as const;

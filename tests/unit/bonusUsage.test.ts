@@ -335,7 +335,7 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       expect(withoutTeam('Portuguese', () => simulateBuild(bo, 'Portuguese', E, ups)), bo.id).toEqual(simulateBuild(bo, 'Portuguese', E, ups));
     }
     for (const id of ['Aztecs-team', 'Burgundians-team']) {
-      const relic = bonusUsage(byId(id)).find((l) => /圣物/.test(l.name))!;
+      const relic = bonusUsage(byId(id)).find((l) => l.tool === 'relic')!;
       expect([relic.on, relicChanged(id.split('-')[0]!)]).toEqual([true, true]);
     }
     const cnBefore = formationsOut('Chinese');
@@ -500,7 +500,8 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     }
     expect(BONUS_SIM_SLICE).toEqual(evalBonusSimSlice());
     expect([...CIV_MECHANISM_KEYS]).toEqual(Object.keys(CIV_MECHANISMS));
-    expect(bonusUsage(byId('Aztecs-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/relic-income')).toBe(true);
-    expect(bonusUsage(byId('Burgundians-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/relic-income')).toBe(true);
+    expect(bonusUsage(byId('Aztecs-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/dashboards/gold-and-cost')).toBe(true);
+    expect(bonusUsage(byId('Burgundians-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/dashboards/gold-and-cost')).toBe(true);
+    expect(bonusUsage(byId('Teutons-4')).some((l) => l.tool === 'garrisonHeal' && l.on === true && l.href === '/building/82?tab=garrison&gmode=heal&civ=Teutons&age=3')).toBe(true);
   });
 });

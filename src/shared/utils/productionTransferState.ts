@@ -105,6 +105,9 @@ export function readProductionTransfer(state: unknown): ProductionTransferNotice
     typeof value.targetCount === 'number'
   )
     return { source: 'army-cost', civ: value.civ, age: value.age, rowCount: value.rowCount, doneCount: value.doneCount, targetCount: value.targetCount };
+  if (value.source === 'relic-redirect' && typeof value.message === 'string') {
+    return { source: 'relic-redirect', message: value.message };
+  }
   return null;
 }
 

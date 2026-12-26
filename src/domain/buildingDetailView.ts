@@ -90,9 +90,9 @@ export function buildingIdentityMark(id: number): '独特建筑' | '区域建筑
 export const buildingConstructionEntry = (buildingId: number, age: number, civ: string | null): string | null =>
   civ ? '/construction?' + encodeConstruction({ ...DEFAULT_CONSTRUCTION, buildingId, civ, age, techs: [] }) : null;
 
-/** 已选文明且建筑具备正驻军治疗速率时，给出直达驻军回血的交接入口。 */
+/** 已选文明且建筑具备正驻军治疗速率时，给出直达建筑详情驻军回血视角的入口（issue 2626）。 */
 export const buildingHealingEntry = (buildingId: number, civ: string | null): string | null =>
-  civ && hasGarrisonHealing(buildingId) ? `/garrison-healing?${new URLSearchParams({ from: 'building', b: String(buildingId), civ })}` : null;
+  civ && hasGarrisonHealing(buildingId) ? `/building/${buildingId}?tab=garrison&gmode=heal&civ=${encodeURIComponent(civ)}` : null;
 
 /** 先合并同名单里的精锐，再按英文名去掉重复。 */
 export const productionEntries = (list: readonly Unit[], families: Families): FamilyEntry[] => uniqueBy(collapse(list, families), (row) => row.u.en);

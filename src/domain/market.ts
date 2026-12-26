@@ -78,7 +78,9 @@ export const defaultMarketPlan = (): MarketPlan => ({
     { resource: 'Food', direction: 'buy', lots: '1' },
   ],
 });
-export const defaultMarketConfig = (): MarketConfig => ({ plans: [defaultMarketPlan(), defaultMarketPlan()] });
+export const defaultMarketConfig = (): MarketConfig => ({
+  plans: [defaultMarketPlan(), { ...defaultMarketPlan(), guilds: true }],
+});
 export const marketHasGuilds = (civ: string) => (MARKET_DATA.guilds.civs as string[]).includes(civ);
 
 export function marketFee(plan: Pick<MarketPlan, 'civ' | 'guilds' | 'unique'>): number {

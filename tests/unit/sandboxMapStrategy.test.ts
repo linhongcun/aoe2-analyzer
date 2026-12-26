@@ -8,7 +8,7 @@ import { decodeConstruction } from '../../src/domain/construction';
 import { evaluateRangeCoverage, GENERIC_BREACH_UNIT_IDS } from '../../src/domain/mapAnalysisCombat';
 import { calculateForwardDropLedger } from '../../src/domain/mapAnalysisEco';
 import { createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
-import { calculateRelicIncome, decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { calculateRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { buildSandboxArabiaStrategyModel } from '../../src/domain/sandboxArabiaStrategy';
 import { buildSandboxArenaStrategyModel, normalizeArenaOverlayState, toggleRangeTech } from '../../src/domain/sandboxArenaStrategy';
 import { ARENA_ENEMY_BERRIES_TO_WALL_UNKNOWN } from '../../src/domain/sandboxArenaStrategyTypes';
@@ -57,12 +57,8 @@ describe('沙盘地图策略：56 文明 + Generic × 3 时代全矩阵与红线
         if (age === 2) expect([model.towerDrop.forwardTower.status, model.towerDrop.buildingId]).toEqual(['ok', civ === 'Sicilians' ? 1665 : 79]);
 
         if (isGeneric) {
-          expect(model.tactics.relicControl.relicToolLink).toBeNull();
           expect(model.tactics.relicControl.relicControl?.income.resources.Gold.perMinute).toBeCloseTo(90, 2);
           expect(model.tactics.relicControl.stoneWallEnclosure).toMatchObject({ allowed: true, totalStone: 20, singleVilBuildSec: 40 });
-        } else {
-          const rLink = model.tactics.relicControl.relicToolLink!;
-          expect(!rLink.includes('map=') && decodeRelicIncome('?' + rLink.split('?')[1]!).errors.length === 0).toBe(true);
         }
 
         for (const row of model.tactics.wallBreach.verifiedRows) {

@@ -174,6 +174,7 @@ export function DashboardBoardShell({
   const returnNotice = useDashboardReturnRestore(slug);
 
   const locState = typeof location.state === 'object' && location.state !== null ? (location.state as Record<string, unknown>) : null;
+  const migrationNotice = typeof locState?.dashboardMigrationNotice === 'string' && locState.dashboardMigrationNotice.trim() ? locState.dashboardMigrationNotice : null;
   const invalidEvent = resolved.invalidNotice || locState?.dashboardInvalidNotice === true;
   const rawInvalidKeys = resolved.invalidKeys ?? (Array.isArray(locState?.dashboardInvalidKeys) ? (locState.dashboardInvalidKeys as string[]) : []);
   const econPhysOnlyInvalid =
@@ -182,7 +183,7 @@ export function DashboardBoardShell({
     rawInvalidKeys.length > 0 &&
     rawInvalidKeys.every((k) => k === 'farms' || k === 'hc');
   const [dismissedId, setDismissedId] = useState<string | null>(null);
-  const showInvalidNotice = invalidEvent && !dismissedNoticeEntries.has(currentEntryId) && dismissedId !== currentEntryId;
+  const showInvalidNotice = (Boolean(migrationNotice) || invalidEvent) && !dismissedNoticeEntries.has(currentEntryId) && dismissedId !== currentEntryId;
 
   const titleRef = useRef<HTMLHeadingElement | null>(null);
   const manualLinkRef = useRef<HTMLTextAreaElement | null>(null);
@@ -352,12 +353,14 @@ export function DashboardBoardShell({
       </details>
 
       {showInvalidNotice && (
-        <div className="dash-fallback-banner" role="status" aria-live="polite">
+        <div className="dash-fallback-banner" role="status" aria-live="polite" data-testid={migrationNotice ? 'dashboard-migration-banner' : undefined}>
           <Icon name="info" />
           <p>
-            {econPhysOnlyInvalid
-              ? '链接中的农田规模或手推车条件无效，已恢复该项默认值。'
-              : `链接里有无效或冲突的条件，已忽略。当前查看「${board.shortLabel}」。`}
+            {migrationNotice ?? (
+              econPhysOnlyInvalid
+                ? '链接中的农田规模或手推车条件无效，已恢复该项默认值。'
+                : `链接里有无效或冲突的条件，已忽略。当前查看「${board.shortLabel}」。`
+            )}
           </p>
           <button type="button" aria-label="关闭提示" onClick={dismissNotice}>
             <Icon name="x" />

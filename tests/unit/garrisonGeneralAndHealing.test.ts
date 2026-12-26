@@ -227,7 +227,7 @@ describe('驻军治疗：速率、草药、交接、字段报错、波希米亚 
     // 波希米亚榴弹炮 1709 需化学 47 且仅帝王
     const h1709 = { buildingId: 49, civ: 'Bohemians', age: 4, unitId: 1709, entry: 'created' as const, currentHp: '10', targetHp: '90' };
     expect([hCalc({ ...h1709, techs: [] }).status, hCalc({ ...h1709, techs: [47] }).status, hCalc({ ...h1709, age: 3, techs: [47] }).status]).toEqual(['ineligible', 'zero-rate', 'ineligible']);
-    expect([healingLink(ctx, { ...h1709, techs: [] }), healingLink(ctx, { ...h1709, techs: [47] })?.includes('techs=47')]).toEqual([null, true]);
+    expect([healingLink(ctx, { ...h1709, techs: [] }), healingLink(ctx, { ...h1709, techs: [47] })?.includes('htechs=47')]).toEqual([null, true]);
 
     // 5 国自动加成 freeHealingTechs 零泄露
     let leakChecked = 0;
@@ -244,5 +244,58 @@ describe('驻军治疗：速率、草药、交接、字段报错、波希米亚 
       }
     }
     expect(leakChecked).toBe(1407);
+  });
+
+  it('旧驻军回血重定向契约：显式 hv=1 门控、非法 deposit 拒收、合法圣物与 7 座零速率短链保留（issue 2626）', async () => {
+    const { GARRISON_HEALING_FALLBACK_PATH, GARRISON_REDIRECT_BARE_NOTICE, GARRISON_REDIRECT_INVALID_NOTICE, resolveLegacyGarrisonHealingRedirect } = await import('../../src/domain/garrisonHealingRedirect');
+    const { isHealingCandidateEntryLegal, readBuildingHealingParams } = await import('../../src/domain/garrisonHealing');
+
+    expect(resolveLegacyGarrisonHealingRedirect('', ctx)).toEqual({
+      kind: 'bare',
+      to: GARRISON_HEALING_FALLBACK_PATH,
+      notice: GARRISON_REDIRECT_BARE_NOTICE,
+    });
+    expect(resolveLegacyGarrisonHealingRedirect('?&&', ctx)).toEqual({
+      kind: 'invalid',
+      to: GARRISON_HEALING_FALLBACK_PATH,
+      notice: GARRISON_REDIRECT_INVALID_NOTICE,
+    });
+
+    // 合法完整书签：techs -> htechs 精确映射（城堡 + 草药 441 + 10→25 HP = 12.5 游戏秒）
+    const okBookmark = resolveLegacyGarrisonHealingRedirect(
+      '?hv=1&b=82&civ=Britons&age=3&u=83&entry=enter&techs=441&current=10&target=25',
+      ctx,
+    );
+    expect(okBookmark.kind).toBe('bookmark');
+    expect(okBookmark.to).toBe('/building/82?tab=garrison&gmode=heal&hv=1&civ=Britons&age=3&u=83&entry=enter&htechs=441&current=10&target=25');
+    expect(hCalc({ buildingId: 82, civ: 'Britons', age: 3, unitId: 83, entry: 'enter', techs: [441], currentHp: '10', targetHp: '25' }).seconds).toBeCloseTo(12.5, 4);
+
+    // 非法 deposit 组合全部拒收（重定向落 109，建筑详情端解码同样报错）
+    for (const [bid, uid] of [[82, 83], [82, 99999], [104, 125]] as const) {
+      const badQ = `?hv=1&b=${bid}&civ=Britons&age=3&u=${uid}&entry=deposit&techs=&current=10&target=25`;
+      expect(resolveLegacyGarrisonHealingRedirect(badQ, ctx).kind, `${bid}:${uid}`).toBe('invalid');
+      const bp = new URLSearchParams({ hv: '1', civ: 'Britons', age: '3', u: String(uid), entry: 'deposit', htechs: '', current: '10', target: '25' });
+      expect(readBuildingHealingParams(bp, bid, ctx).errors.length, `bd:${bid}:${uid}`).toBeGreaterThan(0);
+    }
+
+    // 合法圣物 285 deposit 保留，且不产生治疗时间
+    const relicQ = '?hv=1&b=104&civ=Britons&age=3&u=285&entry=deposit&techs=&current=1&target=1';
+    expect(resolveLegacyGarrisonHealingRedirect(relicQ, ctx).kind).toBe('bookmark');
+    expect(isHealingCandidateEntryLegal(ctx, hCfg({ buildingId: 104, unitId: 285, entry: 'deposit', currentHp: '1', targetHp: '1' }))).toBe(true);
+
+    // 7 座零速率宿主合法三键短链全部保留（不加候选或正速率门槛）
+    for (const [bid, civ] of [[45, 'Britons'], [49, 'Britons'], [68, 'Britons'], [70, 'Britons'], [84, 'Britons'], [1189, 'Malay'], [2556, 'Incas']] as const) {
+      const r = resolveLegacyGarrisonHealingRedirect(`?from=building&b=${bid}&civ=${civ}`, ctx);
+      expect(r.kind, `zero-handoff:${bid}`).toBe('handoff');
+      expect(r.to, `zero-handoff:${bid}`).toBe(`/building/${bid}?tab=garrison&gmode=heal&civ=${civ}`);
+    }
+    // 非法短链或非宿主拒收
+    expect(resolveLegacyGarrisonHealingRedirect('?from=building&b=99999&civ=Britons', ctx).kind).toBe('invalid');
+    // 建筑详情端忽略共享 techs / gtechs / profile 键，仅隔离校验 htechs
+    const mixed = new URLSearchParams({
+      tab: 'garrison', gmode: 'heal', techs: '194', gtechs: '47', profile: 'full',
+      hv: '1', civ: 'Britons', age: '3', u: '83', entry: 'enter', htechs: '441', current: '10', target: '25',
+    });
+    expect(readBuildingHealingParams(mixed, 82, ctx)).toMatchObject({ errors: [], config: { buildingId: 82, age: 3, techs: [441] } });
   });
 });

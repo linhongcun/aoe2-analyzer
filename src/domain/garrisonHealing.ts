@@ -318,6 +318,91 @@ export function readHealingConfig(params: URLSearchParams, ctx: HealingContext, 
   return { config, errors: [...new Set(errors)] };
 }
 
+/** 核对单位是否允许按指定驻留方式进入该建筑（避免旧解码器放行非法 deposit）。 */
+export function isHealingCandidateEntryLegal(ctx: HealingContext, c: HealingConfig): boolean {
+  const candidate = getHealingCandidates(ctx, c).find((u) => u.id === c.unitId);
+  if (!candidate) return false;
+  return c.entry === 'enter' ? candidate.canEnter : c.entry === 'created' ? candidate.canCreate : candidate.canDeposit;
+}
+
+const BUILDING_HEALING_KEYS = ['hv', 'civ', 'age', 'u', 'entry', 'htechs', 'current', 'target'] as const;
+const BUILDING_HEALING_IGNORED_KEYS = new Set(['tab', 'gmode', 'techs', 'cmp', 'profile', 'gv', 'gtechs', 'army', 'garrison']);
+
+/** 建筑详情内解析显式 hv=1 回血书签：忽略共享/火力/模拟键，使用独立 htechs 并校验驻留资格。 */
+export function readBuildingHealingParams(
+  params: URLSearchParams,
+  buildingId: number,
+  ctx: HealingContext,
+  rawQuery = params.toString(),
+): { config: HealingConfig; errors: string[] } {
+  const filtered = new URLSearchParams();
+  for (const [k, v] of params) {
+    if (!BUILDING_HEALING_IGNORED_KEYS.has(k)) filtered.append(k, v);
+  }
+  const config: HealingConfig = { ...DEFAULT_HEALING_CONFIG, buildingId, techs: [] };
+  const errors: string[] = [];
+  if (!filtered.toString()) return { config, errors };
+  try {
+    if (/%(?![\da-f]{2})/i.test(rawQuery)) throw new URIError('Malformed escape');
+    decodeURIComponent(rawQuery.replace(/\+/g, ' '));
+  } catch {
+    errors.push('恢复方案包含损坏的转义或 UTF-8，请重置。');
+  }
+  for (const [key, value] of filtered) if (key.includes('\uFFFD') || value.includes('\uFFFD')) errors.push('恢复方案包含损坏的 UTF-8，请重置。');
+  if (filtered.toString().length > 4096) errors.push('恢复方案过长，请重置。');
+  for (const key of filtered.keys()) if (!(BUILDING_HEALING_KEYS as readonly string[]).includes(key)) errors.push(`未知参数 ${key}，请重置方案。`);
+  for (const key of BUILDING_HEALING_KEYS) {
+    if (filtered.getAll(key).length > 1) errors.push(`${key} 参数重复，请重置方案。`);
+    if (!filtered.has(key)) errors.push(`${key} 参数缺失，请重置方案。`);
+  }
+  if (filtered.get('hv') !== '1') errors.push('恢复方案版本无效。');
+  const integer = (key: string, fallback: number) => {
+    const value = filtered.get(key) ?? '';
+    if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+      errors.push(`${key} 参数无效。`);
+      return fallback;
+    }
+    return Number(value);
+  };
+  config.unitId = integer('u', config.unitId);
+  config.age = integer('age', config.age);
+  config.civ = filtered.get('civ') ?? config.civ;
+  const entry = filtered.get('entry');
+  if (entry !== 'enter' && entry !== 'created' && entry !== 'deposit') errors.push('驻留方式参数无效。');
+  else config.entry = entry;
+  config.currentHp = filtered.get('current') ?? '';
+  config.targetHp = filtered.get('target') ?? '';
+  const tokens = filtered.get('htechs') ?? '';
+  if (tokens !== '')
+    for (const token of tokens.split(',')) {
+      const id = Number(token);
+      if (!/^[1-9]\d*$/.test(token) || !Number.isSafeInteger(id) || config.techs.includes(id)) errors.push('科技参数无效或重复。');
+      else config.techs.push(id);
+    }
+  if (!errors.length) {
+    const result = calculateGarrisonHealing(ctx, config);
+    errors.push(...result.errors);
+    if (!isHealingCandidateEntryLegal(ctx, config)) errors.push('该单位不能以所选方式驻留；生产后留驻不允许外部单位重新进入。');
+    else if (result.status === 'ineligible' && config.entry !== 'deposit') errors.push(result.reason);
+  }
+  return { config, errors: [...new Set(errors)] };
+}
+
+export function writeBuildingHealingParams(c: HealingConfig): URLSearchParams {
+  return new URLSearchParams({
+    tab: 'garrison',
+    gmode: 'heal',
+    hv: '1',
+    civ: c.civ,
+    age: String(c.age),
+    u: String(c.unitId),
+    entry: c.entry,
+    htechs: unique(c.techs).join(','),
+    current: c.currentHp,
+    target: c.targetHp,
+  });
+}
+
 export function writeHealingConfig(c: HealingConfig): URLSearchParams {
   return new URLSearchParams({
     hv: '1',
@@ -367,7 +452,7 @@ export function healingLink(
   c.targetHp = String(maxHealingHp(ctx, c) ?? GARRISON_HEALING_DATA.units[c.unitId]?.hp ?? 1);
   const result = calculateGarrisonHealing(ctx, c);
   if (result.errors.length || (result.status === 'ineligible' && c.entry !== 'deposit')) return null;
-  return '/garrison-healing?' + writeHealingConfig(c).toString();
+  return `/building/${c.buildingId}?${writeBuildingHealingParams(c).toString()}`;
 }
 
 type BuildingHealingHandoff = { kind: 'none' } | { kind: 'resolved'; config: HealingConfig; canonicalParams: URLSearchParams };
@@ -403,7 +488,7 @@ export function resolveBuildingHealingHandoff(rawQuery: string, ctx: HealingCont
   if (!href) return { kind: 'none' };
   const canonicalQuery = href.slice(href.indexOf('?') + 1);
   const canonicalParams = new URLSearchParams(canonicalQuery);
-  const parsed = readHealingConfig(canonicalParams, ctx, canonicalQuery);
+  const parsed = readBuildingHealingParams(canonicalParams, buildingId, ctx, canonicalQuery);
   if (parsed.errors.length > 0) return { kind: 'none' };
   return { kind: 'resolved', config: parsed.config, canonicalParams };
 }

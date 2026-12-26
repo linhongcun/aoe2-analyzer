@@ -187,7 +187,19 @@ export function useBuildingDetailController(input: {
     lastCivPickRef.current = en || null;
     if (!en) {
       pendingFullOnCivRef.current = false;
-      go({ ...buildBuildingConditionPatch({ civ: null }), gv: null, gtechs: null, army: null, garrison: null });
+      go({
+        ...buildBuildingConditionPatch({ civ: null }),
+        gv: null,
+        gtechs: null,
+        army: null,
+        garrison: null,
+        hv: null,
+        u: null,
+        entry: null,
+        htechs: null,
+        current: null,
+        target: null,
+      });
       setLiveStatus('已恢复基础属性。');
       return;
     }

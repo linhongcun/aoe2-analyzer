@@ -26,7 +26,8 @@ export type ProductionTransferNotice =
       restoredLines?: ProductionRestoredLine[]; pendingLines?: ProductionPendingLine[]; walk?: number; farm?: number;
     }
   | { source: 'train-compare'; unitName: string; n: number; civNames: string[] }
-  | { source: 'army-cost'; civ: string; age: number; rowCount: number; doneCount: number; targetCount: number };
+  | { source: 'army-cost'; civ: string; age: number; rowCount: number; doneCount: number; targetCount: number }
+  | { source: 'relic-redirect'; message: string };
 export interface ProductionTransfer<T> { config: T; notice: ProductionTransferNotice | null; }
 
 const shell = (civ: string, age: number, techs: number[] = []): ProductionConfig => ({ ...DEFAULT_PRODUCTION, civ, age, techs, rows: [] });

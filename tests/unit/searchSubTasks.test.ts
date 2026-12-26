@@ -11,8 +11,8 @@ import { buildFullSearchIndex } from './searchTestIndex';
 const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
-  it('registers all 21 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(21);
+  it('registers all 22 direct entries with zero heavy runtime imports and clean badges', () => {
+    expect(SEARCH_SUB_TASKS).toHaveLength(22);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
@@ -27,6 +27,11 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     expect(byId.get('strategy-black-forest-tree-cut')?.href).toBe('/strategy?map=black-forest&topic=tree-cut');
     expect(byId.get('strategy-nomad-dock-boom')?.href).toBe('/strategy?map=nomad&topic=dock-boom');
     expect(byId.get('strategy-nomad-close-neighbor')?.href).toBe('/strategy?map=nomad&topic=close-neighbor');
+    expect(byId.get('building-garrison-healing')).toMatchObject({
+      zh: '驻军回血（建筑详情）',
+      href: '/building/82?tab=garrison&gmode=heal&civ=Britons&age=3',
+      badge: '子任务',
+    });
     expect(PAGE_SEARCH_EXTRAS.strategy?.aliases).toContain('战略');
     expect(byId.get('about-data')).toMatchObject({ zh: '关于数据', href: '/about-data', badge: '资料' });
     expect(byId.get('production-army-supply')).toMatchObject({ zh: '阵容补给', href: '/production?mode=army-supply', badge: '子模式' });
@@ -51,11 +56,17 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
 
     const mech = fullIndex.find((it) => it.id === 'dash-mechanisms')!;
     const gold = fullIndex.find((it) => it.id === 'dash-gold-and-cost')!;
-    const relicTool = fullIndex.find((it) => it.id === 'relic-income')!;
+    expect(fullIndex.find((it) => it.id === 'relic-income')).toBeUndefined();
+    expect(fullIndex.find((it) => it.id === 'garrison-healing')).toBeUndefined();
     expect(score(mech, '高倍克制与负护甲')).toBe(TIER.alias);
     expect(score(gold, '非金矿产金与圣物杠杆')).toBe(TIER.alias);
     expect(score(gold, '圣物收益')).toBe(TIER.alias);
-    expect(score(relicTool, '圣物收益')).toBe(TIER.exact);
+    expect(score(gold, '圣物收入')).toBe(TIER.alias);
+    expect(search(fullIndex, '圣物收益')[0]?.href).toBe('/dashboards/gold-and-cost');
+    expect(search(fullIndex, '圣物收入')[0]?.href).toBe('/dashboards/gold-and-cost');
+    expect(search(fullIndex, '驻军回血')[0]?.href).toBe('/building/82?tab=garrison&gmode=heal&civ=Britons&age=3');
+    const herbal = search(fullIndex, '草药');
+    expect(herbal.some((it) => it.id === 'building-garrison-healing')).toBe(true);
   });
 
   it('routes atomic dashboard queries cleanly and deduplicates anchored parent before slicing', () => {

@@ -74,7 +74,7 @@ export function CasterTasks({ unit }: { unit: Unit }) {
         口径边界：不能把{unit.zh}的目录射程（<span className="num nw">{reading(unit.rng)}</span>）当作主动治疗距离，也不能把动作{' '}
         <span className="num nw">105</span> 的原始值 <span className="num nw">{reading(heal?.value1)}</span> 直接写成
         {Number.isFinite(heal?.value1) ? <span className="num nw">{heal?.value1} HP/秒</span> : '主动治疗速率'}，更不用建筑
-        <Link to="/garrison-healing">驻军回血</Link>估算主动治疗时间。
+        <Link to="/building/104?tab=garrison&gmode=heal">建筑驻军回血</Link>估算主动治疗时间。
       </p>
     </section>
   );

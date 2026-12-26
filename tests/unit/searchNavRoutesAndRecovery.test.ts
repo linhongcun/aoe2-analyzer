@@ -76,6 +76,9 @@ describe('Search scoring, pinyin, aliases & route registry / retirement', () => 
     for (const key of ['events', 'players', 'player-detail']) expect(PAGES.find((p) => p.key === key), key).toBeUndefined();
     expect([...LAZY_COMPONENTS]).not.toContain('Events');
     expect([...LAZY_COMPONENTS]).not.toContain('TeamBonuses');
+    expect([...LAZY_COMPONENTS]).not.toContain('RelicIncome');
+    expect([...LAZY_COMPONENTS]).not.toContain('GarrisonHealing');
+    expect([...LAZY_COMPONENTS]).toContain('LegacyToolRedirect');
     expect([LAZY_COMPONENTS.length > 5, SECTION_GROUPS.length > 0, ALL.length > 0, HOME_GROUPS.length > 0, hasEntryPlacement(PAGES[0]!), navPlacement('/civs') !== null]).toEqual([
       true, true, true, true, true, true,
     ]);

@@ -29,17 +29,17 @@ export const SECTION_GROUPS = [
   {
     key: 'combat',
     title: '战斗模拟',
-    desc: '单位对战、阵容推荐、满科属性、拆建筑与驻军回血。',
-    order: ['duel', 'formations', 'strategy', 'simulator', 'siege', 'garrison-healing'],
+    desc: '单位对战、阵容推荐、战略、满科属性与拆建筑。',
+    order: ['duel', 'formations', 'strategy', 'simulator', 'siege'],
   },
   {
     key: 'economy',
     title: '经济与建造',
-    desc: '沙盘推演、产能配比、科技回本、施工、圣物与市场。',
-    order: ['sandbox', 'production', 'eco-payoff', 'construction', 'relic-income', 'market'],
+    desc: '沙盘推演、产能配比、科技回本、施工与市场。',
+    order: ['sandbox', 'production', 'eco-payoff', 'construction', 'market'],
     subgroups: [
       { key: 'capacity', title: '沙盘与产能', keys: ['sandbox', 'production', 'eco-payoff'] },
-      { key: 'build-gold', title: '建造与金流', keys: ['construction', 'relic-income', 'market'] },
+      { key: 'build-gold', title: '建造与金流', keys: ['construction', 'market'] },
     ] as readonly SectionSubgroupDef[],
   },
   {
@@ -64,7 +64,7 @@ export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production',
 export const LAZY_COMPONENTS = [
   'CivList', 'CivDetail', 'BonusDetail', 'BonusList', 'UnitList', 'UnitDetail', 'TechList', 'TechDetail',
   'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
-  'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations', 'Strategy',
+  'Market', 'Construction', 'LegacyToolRedirect', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations', 'Strategy',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
 export type ComponentId = 'Home' | LazyComponentId;
@@ -266,22 +266,10 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     metaTitle: '生产与费用', metaDescription: '按文明与时代计算持续生产、训练总价、跨文明训练对照，以及多兵种新增训练与研究费用。',
   },
   {
-    key: 'relic-income', path: '/relic-income', kind: 'page', lane: 'secondary', group: 'economy',
-    label: '圣物收益', en: 'Relic Income', icon: 'sparkles',
-    desc: '', match: /^\/relic-income$/, component: 'RelicIncome',
-    metaTitle: '圣物收益', metaDescription: '按 1v1 已生效圣物数量和固定期间，分别核对黄金、食物速率与本方加成来源。',
-  },
-  {
     key: 'construction', path: '/construction', kind: 'page', lane: 'secondary', group: 'economy',
     label: '多人施工', en: 'Construction', icon: 'castle',
     desc: '', match: /^\/construction$/, component: 'Construction',
     metaTitle: '多人施工', metaDescription: '比较建筑施工人数、理论完工时间、村民工时和显式采集条件下的停采估算。',
-  },
-  {
-    key: 'garrison-healing', path: '/garrison-healing', kind: 'page', lane: 'secondary', group: 'combat',
-    label: '驻军回血', en: 'Garrison Healing', icon: 'heart-pulse',
-    desc: '', match: /^\/garrison-healing$/, component: 'GarrisonHealing',
-    metaTitle: '驻军回血', metaDescription: '核对驻留与治疗资格，按草药和单位生命科技估算单目标理论恢复时间。',
   },
   {
     key: 'eco-payoff', path: '/eco-payoff', kind: 'page', lane: 'secondary', group: 'economy',
@@ -312,8 +300,22 @@ const REDIRECT_TUPLES: readonly RedirectTuple[] = [
   ['dlc', '/dlc', '/civs', '已下线'],
   ['builds-redirect', '/builds', '/sandbox', '旧路径转向', true],
   ['list-redirect', '/list', '/civs', '旧路径转向'],
-  ['garrison-redirect', '/garrison', '/garrison-healing', '旧路径转向'],
-  ['garrison-general-redirect', '/garrison-general', '/garrison-healing', '旧路径转向'],
+];
+
+const legacyToolRedirect = (key: string, path: string): PageDef => ({
+  key,
+  path,
+  kind: 'redirect',
+  component: 'LegacyToolRedirect',
+  entry: 'none',
+  entryReason: '旧路径转向',
+});
+
+const LEGACY_TOOL_REDIRECTS: readonly PageDef[] = [
+  legacyToolRedirect('relic-income-redirect', '/relic-income'),
+  legacyToolRedirect('garrison-healing-redirect', '/garrison-healing'),
+  legacyToolRedirect('garrison-redirect', '/garrison'),
+  legacyToolRedirect('garrison-general-redirect', '/garrison-general'),
 ];
 
 const DASH_REDIRECTS: readonly PageDef[] = [
@@ -332,7 +334,7 @@ const DETAIL_PAGES: readonly PageDef[] = [
   detail('building-detail', '/building/:id', 'BuildingDetail', '详情页入口在列表'),
 ];
 
-export const PAGES: readonly PageDef[] = [...ACTIVE_PAGES, ...DASH_REDIRECTS, ...REDIRECT_TUPLES.map(redirect), ...DETAIL_PAGES];
+export const PAGES: readonly PageDef[] = [...ACTIVE_PAGES, ...DASH_REDIRECTS, ...LEGACY_TOOL_REDIRECTS, ...REDIRECT_TUPLES.map(redirect), ...DETAIL_PAGES];
 
 /** 有首页或导航位置，或显式 entry: 'none' 并写了原因。允许清单里的已知缺口另计。 */
 export function hasEntryPlacement(page: PageDef): boolean {

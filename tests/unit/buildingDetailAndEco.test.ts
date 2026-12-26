@@ -117,7 +117,7 @@ describe('建筑详情视图、目录筛选、治疗资格与基础护甲表', (
     }
     expect([pairs, noElite.length, noElite.filter((h) => h.b === 87).map((h) => h.civ), noElite.filter((h) => h.b === 101).map((h) => h.civ)]).toEqual([1477, 17, ['Turks'], ['Dravidians']]);
     expect([eligible.sort((a, b) => a - b), zeroRate.sort((a, b) => a - b)]).toEqual([[12, 79, 82, 87, 101, 104, 109, 234, 235, 236, 1251, 1665, 1806], [45, 49, 68, 70, 84, 1189, 2556]]);
-    expect([buildingHealingEntry(82, null), buildingHealingEntry(84, 'Britons'), buildingHealingEntry(82, 'Britons')]).toEqual([null, null, '/garrison-healing?from=building&b=82&civ=Britons']);
+    expect([buildingHealingEntry(82, null), buildingHealingEntry(84, 'Britons'), buildingHealingEntry(82, 'Britons')]).toEqual([null, null, '/building/82?tab=garrison&gmode=heal&civ=Britons']);
     expect(CORE.buildingById[70]!.pop).toBe(5);
     expect(CORE.buildingById[82]!.pop).toBe(20);
 

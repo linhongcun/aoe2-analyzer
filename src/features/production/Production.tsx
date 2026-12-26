@@ -414,7 +414,6 @@ function ProductionBody({
         ]
       : []),
     { to: '/market', label: '市场买卖预算', suffix: '（默认条件）' },
-    { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
   ];
   const handleReturnEdit = () => stepHistory.focusReturnEdit(fieldErrorTargets);
   const applyTechs = (techs: number[], stripSupply = false) =>

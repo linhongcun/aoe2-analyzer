@@ -86,7 +86,7 @@ test.describe('数据来源完整 SHA256 与防泄漏校验', () => {
     });
   }
 
-  test('#/market 展开来源后跳「关于数据」可见完整哈希；#/relic-income 正文零哈希泄漏且跳转正常', async ({ page }) => {
+  test('#/market 展开来源后跳「关于数据」可见完整哈希；#/dashboards/gold-and-cost 正文零哈希泄漏且全站关于数据入口正常', async ({ page }) => {
     await page.goto('./#/market');
     await page.locator('main summary', { hasText: '计算规则与数据来源' }).click();
     await page.locator('main a', { hasText: '关于数据' }).first().click();
@@ -94,16 +94,15 @@ test.describe('数据来源完整 SHA256 与防泄漏校验', () => {
     await expect(page.locator('main table.stat')).toBeVisible();
     expect(await page.locator('main').innerText()).toContain(MARKET);
 
-    await page.goto('./#/relic-income');
+    await page.goto('./#/dashboards/gold-and-cost');
     await expect(page.locator('main h1').first()).toBeVisible();
     await openAllDetails(page);
     const text = (await page.locator('main').textContent()) ?? '';
     expect(text).not.toContain(RELIC);
     expect(text).not.toMatch(/SHA-?256/i);
     expect(hashesIn(text)).toEqual([]);
-    const sentence = page.locator('main p', { hasText: '数据所用游戏 .dat 的固定版本与校验信息见' });
-    await expect(sentence).toHaveCount(1);
-    await sentence.locator('a', { hasText: '关于数据' }).click();
+    const aboutLink = page.locator('a[href="#/about-data"]').locator('visible=true').first();
+    await aboutLink.click();
     await expect(page).toHaveURL(/#\/about-data$/);
     await expect(page.locator('main table.stat')).toBeVisible();
   });
@@ -200,12 +199,12 @@ test.describe('全站静态页表格样式基准与正文零哈希泄漏巡检',
           );
           diffs.push(...failures.tableDiffs);
           badHashes.push(...failures.badHashes);
-          if (families.includes('hash') && (route === '/relic-income' || route === '/market')) seen.push(route);
+          if (families.includes('hash') && (route === '/dashboards/gold-and-cost' || route === '/market')) seen.push(route);
         }
       }
       expect.soft(visited, '防空转：本组每条静态路由都实际冷启动读取').toEqual(mine);
       if (families.includes('hash')) {
-        expect.soft(seen.sort(), '防空转：本组应读到的市场 / 文物收入页都读到了').toEqual(mine.filter((r) => r === '/relic-income' || r === '/market').sort());
+        expect.soft(seen.sort(), '防空转：本组应读到的市场 / 造价与金流看板页都读到了').toEqual(mine.filter((r) => r === '/dashboards/gold-and-cost' || r === '/market').sort());
         expect.soft(badHashes, '正文（含折叠内容）没有 64 位十六进制或已知 sha256 片段').toEqual([]);
       }
       expect.soft(diffs, '其他页面表格的计算样式与基准一致').toEqual([]);
