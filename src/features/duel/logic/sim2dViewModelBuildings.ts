@@ -43,6 +43,8 @@ export interface Sim2dSideBuildingFrameDelta {
   buildingsInitial: number;
   garrisonInitial: number;
   garrisonSheltered: number;
+  garrisonRamSheltered: number;
+  garrisonBuildingSheltered: number;
   garrisonEjected: number;
   garrisonEjectedAlive: number;
   buildings: Sim2dBuildingFrameMetric[];
@@ -70,7 +72,7 @@ const emptySideDelta = (summary: Sim2dSummary, side: Sim2dSide): Sim2dSideBuildi
   dismountedAlive: 0, dismountedTotal: 0,
   engaged: 0, moving: 0, buildingsAlive: 0, buildingsInitial: summary[side].buildings?.length ?? 0,
   garrisonInitial: (summary[side].garrison ?? []).reduce((s, g) => s + g.initial, 0),
-  garrisonSheltered: 0, garrisonEjected: 0, garrisonEjectedAlive: 0, buildings: [],
+  garrisonSheltered: 0, garrisonRamSheltered: 0, garrisonBuildingSheltered: 0, garrisonEjected: 0, garrisonEjectedAlive: 0, buildings: [],
 });
 
 interface GarGroupFrameState {
@@ -128,6 +130,7 @@ export function extractBuildingFrameDeltas(
       if (isAlive) {
         acc.buildingsAlive += 1;
         acc.garrisonSheltered += sheltered;
+        acc.garrisonBuildingSheltered += sheltered;
         acc.alive += 1 + sheltered;
         acc.hp += bHp + shelteredMaxHp;
         acc.aliveMaxHp += u.maxHp + shelteredMaxHp;
@@ -186,6 +189,7 @@ export function extractBuildingFrameDeltas(
       const ramSheltered = aliveRams * g.countPerRam;
       const ramShelteredHp = ramSheltered * g.unitMaxHp;
       acc.garrisonSheltered += ramSheltered;
+      acc.garrisonRamSheltered += ramSheltered;
       acc.alive += ramSheltered;
       acc.hp += ramShelteredHp;
       acc.aliveMaxHp += ramShelteredHp;

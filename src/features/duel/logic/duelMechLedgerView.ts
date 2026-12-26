@@ -19,7 +19,7 @@ import type {
   Sim2dSummary,
 } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
-import { buildCombatBreakdownAndRamRows } from './duelMechLedgerRam';
+import { buildCombatBreakdownAndRamRows, isCoveredByCombatBreakdown } from './duelMechLedgerRam';
 import { buildModeledMechanismView, collectUniqueHeroLimitNotices, modeledBasePillLabel, type UniqueHeroLimitNotice } from './duelModeledCopy';
 import type { DuelEngineKind } from './sim2dAdapter';
 
@@ -465,6 +465,9 @@ export function buildDuelMechLedgerModel(params: {
     for (let i = 0; i < item.mechanisms.length; i++) {
       const m = item.mechanisms[i]!;
       if (m.sim2dMechId) fieldMechsBySide[item.side].add(m.sim2dMechId);
+      if (!isFallback && rowTel && isCoveredByCombatBreakdown(item.unit.id, m.sim2dMechId, rowSummary?.combatBreakdown)) {
+        continue;
+      }
       const baseLabel = modeledBasePillLabel(m, item.unit);
       if (isFallback) {
         hasAnyInactive = true;
@@ -541,7 +544,7 @@ export function buildDuelMechLedgerModel(params: {
 
   // 非野战侧级驻军明细行、承受撕裂护甲行 & 38 项累计类非野战正差额行（缺行严格阻断）
   if (!isFallback) {
-    const bdRes = buildCombatBreakdownAndRamRows({ simSummary, entries });
+    const bdRes = buildCombatBreakdownAndRamRows({ simSummary, specialTelemetry, entries });
     tableRows.push(...bdRes.rows);
     chipsA.push(...bdRes.chipsA);
     chipsB.push(...bdRes.chipsB);

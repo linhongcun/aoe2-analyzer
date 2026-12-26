@@ -52,21 +52,25 @@ export function SwapSidesButton({ variant, id, disabled = false, onClick }: { va
 }
 
 export function NumericStepper({
-  wrapClass, btnClass, inputId, inputClass, value, min, max, decLabel, incLabel, inputAriaLabel, invalid, describedBy, onChange,
+  wrapClass, btnClass, inputId, inputClass, value, min, max, decLabel, incLabel, inputAriaLabel, invalid, disabled, describedBy, onChange,
 }: {
   wrapClass: string; btnClass?: string; inputId: string; inputClass: string; value: string; min: number; max: number;
-  decLabel: string; incLabel: string; inputAriaLabel?: string; invalid?: boolean; describedBy?: string; onChange: (next: string) => void;
+  decLabel: string; incLabel: string; inputAriaLabel?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (next: string) => void;
 }) {
-  const step = (delta: -1 | 1) => onChange(String(Math.min(max, Math.max(min, (/^-?\d+$/.test(value) ? Number(value) : min) + delta))));
+  const step = (delta: -1 | 1) => {
+    if (disabled) return;
+    onChange(String(Math.min(max, Math.max(min, (/^-?\d+$/.test(value) ? Number(value) : min) + delta))));
+  };
   return (
     <span className={wrapClass}>
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} onClick={() => step(-1)}>−</button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} disabled={disabled} onClick={() => step(-1)}>−</button>
       <input
         id={inputId} type="text" inputMode="numeric" autoComplete="off" className={inputClass} value={value}
+        disabled={disabled} readOnly={disabled}
         aria-label={inputAriaLabel} aria-invalid={invalid ? 'true' : undefined} aria-describedby={describedBy}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => { if (!disabled) onChange(e.target.value); }}
       />
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} onClick={() => step(1)}>+</button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} disabled={disabled} onClick={() => step(1)}>+</button>
     </span>
   );
 }

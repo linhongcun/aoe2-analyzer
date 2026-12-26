@@ -259,8 +259,7 @@ export function buildSideSummaryWithBuildings(
 
   return {
     rows: base.rows,
-    ...(slots.length > 0 ? { buildings } : {}),
-    ...(garrison.length > 0 ? { garrison } : {}),
+    ...(slots.length > 0 ? { buildings, garrison } : garrison.length > 0 ? { garrison } : {}),
     total: {
       initial: base.total.initial + slots.length + garInitTotal,
       spawned: base.total.spawned + garDisTotalSum,

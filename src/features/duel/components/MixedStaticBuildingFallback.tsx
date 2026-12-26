@@ -98,8 +98,9 @@ export function MixedStaticBuildingFallback(
     readonly onShare: () => void;
   },
 ) {
-  const { outcome, a, b, resultElRef, headingRef, onRetrySim2d, onEdit, onShare } = props;
+  const { outcome, input, a, b, resultElRef, headingRef, onRetrySim2d, onEdit, onShare } = props;
   const fb = outcome.fallbackNotice;
+  const hasRamGarrison = input.a.rows.some((r) => Boolean(r.garrison)) || input.b.rows.some((r) => Boolean(r.garrison));
   const isUnreachable = fb?.reason === 'zero-speed-unreachable';
   const isWorkerError = fb?.kind === 'worker-error';
   const overSide = fb?.side ?? (fb && fb.na > fb.limit ? 'a' : fb && fb.nb > fb.limit ? 'b' : undefined);
@@ -130,6 +131,7 @@ export function MixedStaticBuildingFallback(
         <p>{detail}</p>
         {isOverCap && overSide && fb && <p className="note">请将 {overSide.toUpperCase()} 方实体总数调至 <span className="num nw">{fb.limit}</span> 以内后重新计算。</p>}
         {isWorkerError && <p className="note">{isTimeout ? '后台 2D 推演超过保护时限，本次未生成可用结果。' : '后台 2D 推演异常中断，本次未生成可用结果。'}</p>}
+        {isWorkerError && hasRamGarrison && <p className="note" data-t="mix-fallback-ram-gar-note">冲车驻军未纳入计算：车内庇护、步兵移速与拆建筑增伤、车毁满血弹出均未计算。</p>}
       </div>
       <section className="duel-result-context" aria-label="本局条件与分享">
         <h3 className="duel-context-title">本局条件与分享</h3>

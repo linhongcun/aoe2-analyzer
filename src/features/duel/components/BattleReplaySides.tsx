@@ -66,9 +66,24 @@ export function BattleReplaySides({
                 {(data.buildingsInitial ?? 0) > 0 && <dd className="br-live-sub num nw" data-t={`replay-live-bldg-${key}`}>建筑 {data.buildingsAlive ?? 0}/{data.buildingsInitial}</dd>}
                 {(data.garrisonInitial ?? 0) > 0 && (
                   <dd className="br-live-sub num nw" data-t={`replay-live-gar-${key}`}>
-                    {(data.garrisonSheltered ?? 0) > 0 && (data.garrisonEjected ?? 0) > 0
-                      ? `塔内 ${data.garrisonSheltered} · 弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}`
-                      : (data.garrisonEjected ?? 0) > 0 ? `弹出 ${data.garrisonEjectedAlive ?? 0}/${data.garrisonEjected}` : `塔内 ${data.garrisonSheltered ?? 0}/${data.garrisonInitial}`}
+                    {(() => {
+                      const ramS = data.garrisonRamSheltered ?? 0;
+                      const bldS = data.garrisonBuildingSheltered ?? 0;
+                      const totalS = data.garrisonSheltered ?? 0;
+                      const ej = data.garrisonEjected ?? 0;
+                      const ejAlive = data.garrisonEjectedAlive ?? 0;
+                      const init = data.garrisonInitial ?? 0;
+                      const shelterText =
+                        ramS > 0 && bldS > 0
+                          ? `车内 ${ramS} · 塔内 ${bldS}`
+                          : ramS > 0
+                            ? `车内 ${ramS}`
+                            : `塔内 ${bldS || totalS}`;
+                      if (totalS > 0 && ej > 0) return `${shelterText} · 弹出 ${ejAlive}/${ej}`;
+                      if (ej > 0) return `弹出 ${ejAlive}/${ej}`;
+                      const onlyRam = ramS > 0 && bldS === 0;
+                      return ramS > 0 && bldS > 0 ? shelterText : `${onlyRam ? '车内' : '塔内'} ${totalS}/${init}`;
+                    })()}
                   </dd>
                 )}
                 {hasDis && <dd className="br-live-sub is-good num nw" data-t={`replay-live-dismount-${key}`}>{liveDisLabel}</dd>}

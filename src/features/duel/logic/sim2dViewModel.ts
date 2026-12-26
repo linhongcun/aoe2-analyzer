@@ -130,6 +130,8 @@ export interface Sim2dSideFrameMetrics {
   readonly buildingsInitial?: number;
   readonly garrisonInitial?: number;
   readonly garrisonSheltered?: number;
+  readonly garrisonRamSheltered?: number;
+  readonly garrisonBuildingSheltered?: number;
   readonly garrisonEjected?: number;
   readonly garrisonEjectedAlive?: number;
   readonly rows: readonly {
@@ -469,6 +471,8 @@ export function getSim2dFrameMetrics(vm: Sim2dReplayViewModel, frameIndex: numbe
             buildingsInitial: bd.buildingsInitial,
             garrisonInitial: bd.garrisonInitial,
             garrisonSheltered: bd.garrisonSheltered,
+            garrisonRamSheltered: bd.garrisonRamSheltered,
+            garrisonBuildingSheltered: bd.garrisonBuildingSheltered,
             garrisonEjected: bd.garrisonEjected,
             garrisonEjectedAlive: bd.garrisonEjectedAlive,
           }

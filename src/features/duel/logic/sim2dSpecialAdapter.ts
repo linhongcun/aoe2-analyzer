@@ -57,6 +57,21 @@ function extraProjFromEcoA107(eco: readonly DatEco[] | undefined, unitId: number
   return Math.max(0, Math.round(delta));
 }
 
+/** 实算副弹丸每轮额外枚数（单一真源，供 sim2d 配置与 L1 账本文案共用）。 */
+export function computeSecondaryProjectileExtraCount(
+  civ: string,
+  age: number,
+  unit: Unit,
+  selectedTechs: readonly Tech[],
+): number {
+  const selectedEn = new Set(selectedTechs.map((t) => t.en));
+  const activeBonuses = activeCivBonusEntries(civ, age, selectedEn);
+  let extraProj = 0;
+  for (const bonus of activeBonuses) extraProj += extraProjFromEcoA107(bonus.eco, unit.id);
+  for (const tech of selectedTechs) extraProj += extraProjFromEcoA107(DAT.techs[tech.en]?.eco, unit.id);
+  return Math.max(0, (unit.totalProjectiles ?? 1) - 1) + extraProj;
+}
+
 function deriveChargeConfig(u: Unit, selectedTechs: readonly Tech[]): Sim2dRowChargeConfig | undefined {
   const ct = u.chargeType ?? 0;
   if ((ct === 1 || ct === 3) && u.chargeEvent === 1 && (u.maxCharge ?? 0) > 0 && (u.rechargeRate ?? 0) > 0) {
@@ -283,10 +298,7 @@ function deriveRowSpecial(
 
   // ⑥ 独立副弹丸与风琴炮散射（含 issue 2628 高棉 623 穿透副弹、1120/1122 化学 +1、蜀 1069 弓手独立精度）
   if (u.secondaryProjectile) {
-    let extraProj = 0;
-    for (const bonus of activeBonuses) extraProj += extraProjFromEcoA107(bonus.eco, u.id);
-    for (const tech of selectedTechs) extraProj += extraProjFromEcoA107(DAT.techs[tech.en]?.eco, u.id);
-    const count = Math.max(0, (u.totalProjectiles ?? 1) - 1) + extraProj;
+    const count = computeSecondaryProjectileExtraCount(resolved.civ, resolved.age, u, selectedTechs);
     if (count > 0) {
       const attacks: Record<string, number> = {};
       for (const [clsName, amt] of u.secondaryProjectile.atks) attacks[clsName] = amt;

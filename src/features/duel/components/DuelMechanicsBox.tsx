@@ -43,6 +43,7 @@ export interface DuelMechanicsBoxProps {
   readonly onRestoreFriendlyFire?: () => void;
   readonly staticNotes?: ReactNode;
   readonly hasStaticNotes?: boolean;
+  readonly onSwitchToMix?: () => void;
 }
 
 export function jumpToDuelMechBox(): void {
@@ -85,7 +86,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
     entries, garrisonEntries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs,
     specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason, hasRamGarrison = false,
     friendlyFireOnAllies = true, hasModeledSplash = false, friendlyFireResult, onRestoreFriendlyFire,
-    staticNotes, hasStaticNotes = false,
+    staticNotes, hasStaticNotes = false, onSwitchToMix,
   } = props;
   const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -327,7 +328,11 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
         <div className="duel-mech-ram-guide" data-t="duel-ram-guide">
           <p className="duel-mech-ram-guide-text">当前按空车计算。要让步兵进车，请切换到混编。</p>
           <div className="duel-mech-ram-guide-links">
-            <Link className="duel-mech-ram-guide-btn" to="/duel?m=mix">切换到混编</Link>
+            {onSwitchToMix ? (
+              <button type="button" className="duel-mech-ram-guide-btn" onClick={onSwitchToMix}>切换到混编</button>
+            ) : (
+              <Link className="duel-mech-ram-guide-btn" to="/duel?m=mix">切换到混编</Link>
+            )}
             <Link className="duel-mech-ram-guide-btn" to={`/siege?unit=${ramEntry.unit.id}`}>试算拆建筑</Link>
           </div>
         </div>

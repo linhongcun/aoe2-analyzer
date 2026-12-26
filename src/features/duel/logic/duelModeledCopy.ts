@@ -3,6 +3,7 @@ import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from 
 import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { buildStatusChargeMechanismView, statusChargeBasePillLabel } from './duelModeledStatusCopy';
+import { computeSecondaryProjectileExtraCount } from './sim2dSpecialAdapter';
 
 export type ModeledTelemetrySource = Sim2dRowSpecialTelemetry | Sim2dSideSpecialTelemetry;
 export interface ModeledMechanismView { readonly mech: UnmodeledMechanism; readonly baseLabel: string; readonly pillLabel: string; readonly active: boolean; readonly detail: string }
@@ -101,7 +102,7 @@ function buildUnitAuraView(item: DuelUnmodeledEntry, m: UnmodeledMechanism, base
   return { mech: m, baseLabel, pillLabel, active, detail };
 }
 
-function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: ModeledTelemetrySource): string {
+function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMechanism, unit: Unit, allEntries: readonly DuelUnmodeledInput[], tel?: ModeledTelemetrySource): string {
   const id = m.sim2dMechId;
   if (id === 'charge-attack') {
     const isCom = m.techId === 884;
@@ -120,7 +121,11 @@ function buildExistingMechanismDetail(m: UnmodeledMechanism, unit: Unit, tel?: M
       : `每击杀 1 名敌方军事单位 +1 攻击（上限 +4）；本场单兵最高叠至 +${peak} 攻击。`;
   }
   if (id === 'secondary-projectile') {
-    const extra = Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
+    const matched = allEntries.find((e) => e.side === item.side && e.unit.id === unit.id && (item.rowIndex === undefined || e.rowIndex === item.rowIndex));
+    const computedExtra = unit.secondaryProjectile
+      ? computeSecondaryProjectileExtraCount(item.civ, matched?.age ?? 4, unit, matched?.selectedTechs ?? [])
+      : Math.max(0, (unit.totalProjectiles ?? 1) - 1);
+    const extra = computedExtra > 0 ? computedExtra : Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
     const hits = fmtInt(tel?.secondaryHits ?? 0);
     const dmg = fmtInt(tel?.secondaryDamage ?? 0);
     return unit.id === 1001 || unit.id === 1003
@@ -186,7 +191,7 @@ export function buildModeledMechanismView(
   const statusView = buildStatusChargeMechanismView({ item, m, baseLabel, allEntries, tel, simSummary: opts?.simSummary, group: opts?.group, mixed: opts?.mixed });
   if (statusView) return statusView;
   const active = existingMechanismActive(m, tel);
-  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(m, item.unit, tel) };
+  return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail: buildExistingMechanismDetail(item, m, item.unit, allEntries, tel) };
 }
 
 export function collectUniqueHeroLimitNotices(entries: readonly DuelUnmodeledInput[]): UniqueHeroLimitNotice[] {

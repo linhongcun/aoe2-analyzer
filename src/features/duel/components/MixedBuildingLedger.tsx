@@ -165,7 +165,13 @@ export function MixedBuildingLedger({
 
         {hasGarrisonSection && (
           <tbody>
-            <tr className="mix-group-row"><th colSpan={6} scope="colgroup">驻军部队（未塌塔内完好 · 爆塔满血弹出接战）</th></tr>
+            <tr className="mix-group-row">
+              <th colSpan={6} scope="colgroup">
+                {sideGarrison.some((g) => g.sourceType === 'ram')
+                  ? '驻军部队（未毁完好庇护 · 损毁满血弹出接战）'
+                  : '驻军部队（未塌塔内完好 · 爆塔满血弹出接战）'}
+              </th>
+            </tr>
             {buildingsExcludedByFallback ? (
               excludedGarrisonRows.map((eg) => (
                 <tr key={eg.key}>
@@ -175,13 +181,17 @@ export function MixedBuildingLedger({
               ))
             ) : (
               <>
-                {sideGarrison.map((g, gi) => (
-                  <tr key={`gar-${g.buildingIndex}-${g.uid}-${gi}`}>
+                {sideGarrison.map((g, gi) => {
+                  const isRam = g.sourceType === 'ram';
+                  const tagText = g.ejected > 0 ? (isRam ? '爆车弹出接战' : '爆塔弹出接战') : isRam ? '车内完好' : '塔内完好';
+                  const shelterLabel = isRam ? '车内' : '塔内';
+                  return (
+                  <tr key={`gar-${g.sourceType ?? 'building'}-${g.buildingIndex}-${g.uid}-${gi}`}>
                     <th scope="row">
                       <span className="mix-result-unit">
                         <span>
                           {g.name}
-                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>{g.ejected > 0 ? '爆塔弹出接战' : '塔内完好'}</span>
+                          <span className={`mix-ledger-tag nw${g.ejected > 0 ? ' is-warn' : ' is-good'}`}>{tagText}</span>
                           {g.ejected > 0 && <span className="mix-ledger-sub">弹出后输出 <span className="num nw">{formatHp(g.damageDealt)}</span></span>}
                         </span>
                       </span>
@@ -189,12 +199,13 @@ export function MixedBuildingLedger({
                     <LedgerCells
                       init={g.initial}
                       lost={<span className="num nw">{g.lost}</span>}
-                      alive={<><span className="num nw">{g.alive}</span>{g.shelteredAlive > 0 && <> <span className="mix-cell-sub is-good num nw">塔内 {g.shelteredAlive}</span></>}</>}
+                      alive={<><span className="num nw">{g.alive}</span>{g.shelteredAlive > 0 && <> <span className="mix-cell-sub is-good num nw">{shelterLabel} {g.shelteredAlive}</span></>}</>}
                       hp={formatHp(g.hp)}
                       cost={fmtCostCompact(g.lostCost)}
                     />
                   </tr>
-                ))}
+                  );
+                })}
                 {relicTotal > 0 && (
                   <tr key="gar-relic">
                     <th scope="row"><span className="mix-result-unit"><Icon name="church" className="ic" /><span>圣物<span className="mix-ledger-tag nw">圣物 · 不弹出</span></span></span></th>

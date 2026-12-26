@@ -17,6 +17,7 @@ import type { MixedRamGarrisonInput, MixedSideInput } from '../../../domain/mixe
 import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
+import { projectSubformUnit, resolveUnitOrForm } from '../../../domain/unitForm';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import { NumericStepper } from './DuelSharedParts';
 
@@ -65,13 +66,29 @@ export function MixedRamGarrisonControl({
   if (!isRam && !garrison) return null;
 
   const civValid = Boolean(civByEn(input.civ) && ctx?.trees.t[input.civ]);
-  const eligibleUnits = units.filter(({ u }) => {
-    if (isDuelExcludedUnit(u.id) || !canGarrisonInRam(u)) return false;
+  const isAvail = (ownerId: number, ownerCivs: readonly string[]) => {
     if (!civValid || !ctx) return true;
-    return u.civs.includes(input.civ) && unitAvailable({ core, trees: ctx.trees }, input.civ, u.id, age);
-  });
+    return ownerCivs.includes(input.civ) && unitAvailable({ core, trees: ctx.trees }, input.civ, ownerId, age);
+  };
+  const eligibleUnits: { u: Unit }[] = [];
+  const seenIds = new Set<number>();
+  for (const { u } of units) {
+    if (!isDuelExcludedUnit(u.id) && isAvail(u.id, u.civs)) {
+      if (canGarrisonInRam(u) && !seenIds.has(u.id)) {
+        seenIds.add(u.id);
+        eligibleUnits.push({ u });
+      }
+      if (u.form && !seenIds.has(u.form.id)) {
+        const sub = projectSubformUnit(u, u.form);
+        if (canGarrisonInRam(sub) && !isDuelExcludedUnit(sub.id)) {
+          seenIds.add(sub.id);
+          eligibleUnits.push({ u: sub });
+        }
+      }
+    }
+  }
 
-  const occUnit = garrison && /^[1-9]\d*$/.test(garrison.uid) ? core.unitById[Number(garrison.uid)] : undefined;
+  const occUnit = garrison && /^[1-9]\d*$/.test(garrison.uid) ? resolveUnitOrForm(core.units, core.unitById, Number(garrison.uid))?.unit : undefined;
   const occGroup = occUnit ? classifyRamOccupant(occUnit) : null;
   const boosts = Boolean(occUnit && doesRamOccupantBoost(occUnit));
   const ramQty = /^[1-9]\d*$/.test(ramQtyRaw) ? Number(ramQtyRaw) : 0;
@@ -116,6 +133,7 @@ export function MixedRamGarrisonControl({
             incLabel={`增加${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台人数`}
             inputAriaLabel={`${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台冲车人数`}
             invalid={hasError}
+            disabled={!garrison}
             describedBy={hasError ? `${prefix}-gar-err-${rowIndex}` : `${prefix}-gar-note-${rowIndex}`}
             onChange={(qty) => {
               if (garrison) onChangeGarrison({ uid: garrison.uid, qty });
