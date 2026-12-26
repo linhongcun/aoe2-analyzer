@@ -5,20 +5,24 @@ import { ageAutoGenericFx } from '../../domain/genericEffects';
 import { prereqChain } from '../../domain/prereq';
 import {
   calculateSiege,
-  defaultSiegeAttackerAge,
+  classifySiegeUnit,
   defaultSiegeTargetAge,
   isSiegeCostOnlyTech,
+  minSiegeAttackerAge,
   parseSiegeBudgetInput,
+  parseSiegeCountInput,
   SIEGE_AGE_LABELS,
   SIEGE_DEFAULT_BUILDING_ID,
   SIEGE_MANGONEL_IDS,
-  SIEGE_MAX_COUNT,
   SIEGE_TARGET_AGES,
   type DecodedSiegeConfig,
+  type SiegeAgeAdjustment,
   type SiegeCatalog,
   type SiegeDefenderTech,
   type SiegeResult,
   type SiegeTargetAge,
+  type SiegeUnitCounter,
+  type SiegeUnitParamIssue,
 } from '../../domain/siege';
 import { applyEffects } from '../../domain/simulator';
 import type { Building, Cost, Tech, Unit } from '../../domain/types';
@@ -26,7 +30,8 @@ import type { Building, Cost, Tech, Unit } from '../../domain/types';
 // 用 codePoint 构造右箭头分隔符，规避 ESLint iconRestrictions 对字面量箭头字符的拦截。
 const CHAIN_SEP = ` ${String.fromCodePoint(0x2192)} `;
 
-export const formatSiegeSeconds = (n: number) => String(Number(n.toFixed(2)));
+/** 稳定消除 IEEE-754 负半值尾差（如西班牙手推炮 6.5/rofx 的 5.5249999999999995）；求解阶段不截精度。 */
+export const formatSiegeSeconds = (n: number) => (n === 0 ? '0' : String(Number((n + 1e-12).toFixed(2))));
 // 现实秒按稿保留 1 位小数（75 -> 44.1）。
 export const formatSiegeRealSeconds = (n: number) => n.toFixed(1);
 export const formatSiegeDamage = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
@@ -91,15 +96,14 @@ export interface SiegeIncomingSource {
 }
 
 /** 在规范化前按原始查询参数生成来源提示，不从最终链接反猜来源。 */
-export function describeSiegeIncomingSource(rawSearch: string, config: DecodedSiegeConfig, counter: '头' | '台'): SiegeIncomingSource {
+export function describeSiegeIncomingSource(rawSearch: string, config: DecodedSiegeConfig, counter: SiegeUnitCounter): SiegeIncomingSource {
   const trimmed = rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch;
   if (!trimmed) return { text: '默认条件 · 双方均未选科技', adjusted: false };
   const params = new URLSearchParams(trimmed);
   const adjustments: string[] = [];
   if (params.has('n')) {
-    const nRaw = (params.get('n') ?? '').trim();
-    const nValid = /^\d+$/.test(nRaw) && Number(nRaw) >= 1 && Number(nRaw) <= SIEGE_MAX_COUNT;
-    if (!nValid) adjustments.push(`数量采用 ${config.n} ${counter}`);
+    const nRaw = params.get('n') ?? '';
+    if (parseSiegeCountInput(nRaw) === null) adjustments.push(`数量采用 ${config.n} ${counter}`);
   }
   if (params.has('budget')) {
     const bRaw = params.get('budget') ?? '';
@@ -118,6 +122,21 @@ export function describeSiegeIncomingSource(rawSearch: string, config: DecodedSi
   const labels = SIEGE_PARAM_LABELS.filter(([key]) => params.has(key) && (params.get(key) ?? '') !== '').map(([, label]) => label);
   if (labels.length === 0) return { text: '默认条件 · 双方均未选科技', adjusted: false };
   return { text: `链接带入${labels.join('、')}，其余按默认或推定值`, adjusted: false };
+}
+
+/** 构造 URL 单位重置或攻方时代夹紧的礼貌状态提示文案（不抢焦点）。 */
+export function siegeUrlNoticeLines(
+  unit: Unit,
+  unitIssue: SiegeUnitParamIssue,
+  aageAdjusted: SiegeAgeAdjustment | null,
+): string[] {
+  const lines: string[] = [];
+  if (unitIssue === 'invalid-format') lines.push('链接中的单位编号格式有误，已重置为攻城锤。');
+  else if (unitIssue === 'unknown-id') lines.push('链接中的单位不存在，已重置为攻城锤。');
+  if (aageAdjusted) {
+    lines.push(`${unit.zh}最早在${SIEGE_AGE_LABELS[aageAdjusted.to]}时代解锁，攻方已从${SIEGE_AGE_LABELS[aageAdjusted.from]}调整到${SIEGE_AGE_LABELS[aageAdjusted.to]}时代。`);
+  }
+  return lines;
 }
 
 export interface SiegeSharePolicy {
@@ -192,8 +211,9 @@ export interface SiegeConditionSummary {
 
 /** 攻方文明下拉框下方口径说明。 */
 export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech[], selectedTechs: readonly number[]): string {
-  if (SIEGE_MANGONEL_IDS.includes(u.id)) {
-    return civ ? '投石车系主弹与副弹结算尚未对齐，文明加成暂不参与计算。' : '未选文明：投石车系主弹与副弹结算尚未对齐，暂不参与计算。';
+  const cls = classifySiegeUnit(u);
+  if (!cls.calculable) {
+    return civ ? `${cls.heading ?? '当前单位暂不支持测算'}，文明加成暂不参与计算。` : '未选文明：当前单位暂不支持拆除测算。';
   }
   if (u.id === 1942) {
     if (!civ) return '不计文明加成；未勾选科技时使用目录基础值。';
@@ -203,27 +223,28 @@ export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech
   }
   if (!civ) {
     return selectedTechs.length > 0
-      ? '未选文明：不计入文明被动加成与独特科技；已计入下方勾选的通用攻方科技。'
-      : '未选文明：不计入文明被动加成与独特科技；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。';
+      ? '未选文明：不计入文明被动加成与本方团队加成；已计入下方勾选的通用攻方科技。'
+      : '未选文明：不计入文明被动加成与本方团队加成；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。';
   }
   if (!u.civs.includes(civ)) return '所选文明无法训练当前单位，暂不计算。';
   if (u.id === 1709 && civ === 'Bohemians') {
-    return '榴弹炮为波希米亚独有帝王升级；已按固定 .dat 完整护甲类别与攻城技师审计核算。';
+    return '榴弹炮为波希米亚独有帝王升级；已按完整护甲类与本方 1v1 口径计算。';
   }
   return availableTechs.length > 0
-    ? '文明被动加成按所选攻方时代计入；攻方科技按下方开关计入，团队加成与未编码机制未计入。'
-    : '文明被动加成按所选攻方时代计入；团队加成与未编码机制未计入。';
+    ? '按 1v1 计入文明被动加成、本方常驻团队加成与下方所选攻方科技，不含盟友加成。'
+    : '按 1v1 计入文明被动加成与本方常驻团队加成，不含盟友加成。';
 }
 
-/** 攻方时代说明文案。 */
-export function siegeAttackerAgeNote(u: Unit, attackerAge: SiegeTargetAge): string {
-  if (defaultSiegeAttackerAge(u) >= 4) {
+/** 攻方时代说明文案（动态反映 minSiegeAttackerAge 与当前选定时代）。 */
+export function siegeAttackerAgeNote(u: Unit, attackerAge: SiegeTargetAge, civ = ''): string {
+  const minAge = minSiegeAttackerAge(u, civ);
+  if (minAge >= 4) {
     return '该单位仅在帝王时代解锁，攻方时代固定为帝王。';
   }
-  if (attackerAge >= 4) {
-    return '已切至攻方帝王时代（保留未升级兵形），同步计入帝王文明被动与可用帝王攻方科技。';
+  if (attackerAge > minAge) {
+    return `当前按攻方${SIEGE_AGE_LABELS[attackerAge]}时代计算（保留未升级兵形），同步计入该时代文明被动与可用攻方科技。`;
   }
-  return '当前按城堡攻方计算；切至帝王可模拟「帝王保留未升级兵形」并启用帝王攻方科技与帝王文明被动。';
+  return `当前按攻方${SIEGE_AGE_LABELS[attackerAge]}时代计算；切换更高时代可模拟保留未升级兵形并启用对应攻方科技。`;
 }
 
 /** 守方文明下拉框下方说明文案。 */
@@ -237,8 +258,9 @@ export function siegeDefenderCivNote(b: Building, dciv: string): string {
 /** 无适用攻方科技时的空态说明。 */
 export function siegeTechsEmptyNote(u: Unit, civ: string): string {
   if (SIEGE_MANGONEL_IDS.includes(u.id)) return '投石车系暂不提供攻方科技开关。';
+  if (!classifySiegeUnit(u).calculable) return '当前单位暂不支持攻方科技开关。';
   if (civ && !u.civs.includes(civ)) return '所选文明无法训练当前单位，未提供攻方科技选项。';
-  return '当前文明对该单位没有已编码的攻方攻城科技。';
+  return '当前时代没有适用的攻方科技。';
 }
 
 /** 无适用守方防御科技时的空态说明（显式隔离石墙 117 与城堡科技围墙 379）。 */
@@ -267,8 +289,8 @@ export function siegeShowsGarrisonNote(b: Pick<Building, 'gar' | 'atk' | 'rng' |
 }
 
 /** 纯造价攻方科技的条件提示（如瞿折罗刹帝利）。 */
-export function siegeCostTechNote(u: Unit, availableTechs: readonly Tech[]): string | null {
-  const costOnly = availableTechs.filter((t) => isSiegeCostOnlyTech(u, t));
+export function siegeCostTechNote(u: Unit, availableTechs: readonly Tech[], civ = '', attackerAge?: SiegeTargetAge): string | null {
+  const costOnly = availableTechs.filter((t) => isSiegeCostOnlyTech(u, t, civ, attackerAge));
   if (!costOnly.length) return null;
   return `${costOnly.map((t) => t.zh).join('、')}仅降低单兵训练价与提升同预算可造数，不改变单发伤害。`;
 }
@@ -376,11 +398,11 @@ export function siegeConditionSummary(
   selectedArmor: readonly number[],
   techById: Record<number, Tech>,
   targetAge: SiegeTargetAge = defaultSiegeTargetAge(u),
-  attackerAge: SiegeTargetAge = defaultSiegeAttackerAge(u),
+  attackerAge: SiegeTargetAge = minSiegeAttackerAge(u, civ),
   defenderCiv = '',
 ): SiegeConditionSummary {
   const civZh = civ ? (civByEn(civ)?.zh ?? civ) : '不限文明';
-  const attackerAgeCustom = attackerAge > defaultSiegeAttackerAge(u);
+  const attackerAgeCustom = attackerAge > minSiegeAttackerAge(u, civ);
   const civText = attackerAgeCustom ? `攻方：${civZh} · ${SIEGE_AGE_LABELS[attackerAge]}（城堡兵形）` : `攻方：${civZh}`;
   const selectedSet = new Set(selectedTechs);
   const selectedNames = availableTechs.filter((t) => selectedSet.has(t.id)).map((t) => t.zh);

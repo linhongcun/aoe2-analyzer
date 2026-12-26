@@ -1,17 +1,76 @@
-/** issue 214：固定人口的单项经济科技收益；游戏数值只从固定导出读取。 */
+/** issue 214 / issue 2614：固定人口的单项经济科技收益；游戏数值只从固定导出读取。 */
 import { ECO as eco } from '../data/eco';
 import { civByEn } from '../data';
+import { isCivTechEnabled, litTreeIds, treeNodeEarliestAge } from './availabilityAge';
 import { DAT } from './datEffects';
-import { freeProductionTechs, productionTechAge, type ProductionContext } from './production';
-import { isCivTechEnabled, litTreeIds } from './availabilityAge';
+import {
+  evaluatePayoffPrecision,
+  FARM_PAYOFF_TARGET_SET,
+  isEcoPayoffGatherWarningRelevant,
+  WHEEL_PAYOFF_TARGET_SET,
+  type PayoffBlockingReason,
+  type PayoffOmission,
+  type PayoffPrecision,
+} from './ecoPayoffPrecision';
+import {
+  buildFarmReseed,
+  buildTcOccupancy,
+  payoffTcWorkRate,
+  type PayoffFarmReseed,
+  type PayoffTcOccupancy,
+} from './ecoPayoffSpecial';
+import { evaluateFarmFoodForKnown } from './foodAmountFacts';
+import { TC_BY_AGE } from './gameIds';
 import { formatMarketPercent, TRADE_FEE_RES } from './marketFeeFacts';
+import type { ProductionContext } from './production';
+import { RES_ZH } from './ratings';
 import { gatherModel, gatherUnsupportedSources, hasGatherAttrEffect, type GatherRes } from './realCost';
 import { civStatus } from './simulator';
 import type { Cost, Tech } from './types';
 
-export const PAYOFF_TARGETS = [202, 203, 221, 55, 182, 278, 279] as const;
-export const PAYOFF_BASELINE = [...PAYOFF_TARGETS, 213, 249];
-export const PAYOFF_RESOURCES: GatherRes[] = ['Food', 'Wood', 'Gold', 'Stone'];
+import {
+  DEFAULT_FARM_TILES,
+  DEFAULT_PAYOFF,
+  decodeEcoPayoff,
+  encodeEcoPayoff,
+  PAYOFF_RESOURCES,
+  type EcoPayoffConfig,
+} from './ecoPayoffCodec';
+export {
+  DEFAULT_FARM_TILES,
+  DEFAULT_PAYOFF,
+  decodeEcoPayoff,
+  encodeEcoPayoff,
+  PAYOFF_RESOURCES,
+  type EcoPayoffConfig,
+};
+export {
+  isEcoPayoffGatherWarningRelevant,
+  type PayoffBlockingReason,
+  type PayoffImpactDirection,
+  type PayoffOmission,
+  type PayoffPrecision,
+} from './ecoPayoffPrecision';
+export type { PayoffFarmReseed, PayoffTcOccupancy } from './ecoPayoffSpecial';
+
+export const PAYOFF_CAMP_TARGETS = [202, 203, 221, 55, 182, 278, 279] as const;
+export const PAYOFF_WHEEL_TARGETS = [213, 249] as const;
+export const PAYOFF_FARM_TARGETS = [14, 13, 12] as const;
+export const PAYOFF_TARGETS = [
+  ...PAYOFF_CAMP_TARGETS,
+  ...PAYOFF_WHEEL_TARGETS,
+  ...PAYOFF_FARM_TARGETS,
+] as const;
+export const PAYOFF_BASELINE = [...PAYOFF_TARGETS] as const;
+
+export const PAYOFF_TARGET_GROUPS = [
+  { key: 'camp', label: '营地采集', ids: PAYOFF_CAMP_TARGETS },
+  { key: 'wheel', label: '城镇中心推车', ids: PAYOFF_WHEEL_TARGETS },
+  { key: 'farm', label: '磨坊农田', ids: PAYOFF_FARM_TARGETS },
+] as const;
+
+export type PayoffTargetCategory = 'camp' | 'wheel' | 'farm' | 'civ';
+
 const TASK = { Food: 'farm', Wood: 'wood', Gold: 'gold', Stone: 'stone' } as const;
 const RELIC_GOLD_RES = 191;
 const TRADE_UNIT_TARGETS = new Set(['unit:17', 'unit:128']);
@@ -21,62 +80,9 @@ const GATHER_TASK_SCOPE_ZH: Record<string, string> = {
   'task:gold': '纯采金',
   'task:stone': '纯采石',
 };
-export interface EcoPayoffConfig {
-  civ: string;
-  age: number;
-  target: number;
-  known: number[];
-  workers: Record<GatherRes, string>;
-  distance: string;
-  minutes: string;
-  /** 可选农田单程步距（格）；缺省或非有限/非正数按 0（紧邻磨坊）处理，保持现网页面文案与 URL 协议不变。 */
-  farmTiles?: number;
-}
-export const DEFAULT_PAYOFF: EcoPayoffConfig = {
-  civ: 'Franks',
-  age: 2,
-  target: 202,
-  known: [],
-  workers: { Food: '0', Wood: '10', Gold: '0', Stone: '0' },
-  distance: '3',
-  minutes: '10',
-};
+
 const op = (n: number, kind: string | undefined, v: number) => (kind === 'set' ? v : kind === 'mul' ? n * v : n + v);
 const unique = (x: string[]) => [...new Set(x)];
-
-const NON_BLOCKING_GATHER_KEYS: ReadonlySet<string> = new Set(['res:69', 'res:267']);
-const RESOURCE_BOUND_GATHER_KEYS: ReadonlyMap<string, GatherRes> = new Map([
-  ['civ:pasture', 'Food'],
-  ['task:farm:workRate', 'Food'],
-  ['res:237', 'Food'],
-  ['res:238', 'Food'],
-  ['res:239', 'Food'],
-  ['res:299', 'Food'],
-  ['task:wood:workRate', 'Wood'],
-  ['res:502', 'Wood'],
-  ['task:gold:workRate', 'Gold'],
-  ['res:276', 'Gold'],
-  ['task:stone:workRate', 'Stone'],
-  ['res:241', 'Stone'],
-]);
-const CARRY_OR_SPEED_GATHER_KEYS: ReadonlySet<string> = new Set(['class:4:carry', 'class:4:speed']);
-const WOOD_PAYOFF_TARGETS: ReadonlySet<number> = new Set([202, 203, 221]);
-
-/** issue 2583：按参与计算的资源集合与农田步距过滤未建模采集告警；未知键一律 fail-closed 拦截。 */
-export function isEcoPayoffGatherWarningRelevant(key: string, activeResources: ReadonlySet<GatherRes>, farmTiles: number): boolean {
-  if (NON_BLOCKING_GATHER_KEYS.has(key)) return false;
-  const bound = RESOURCE_BOUND_GATHER_KEYS.get(key);
-  if (bound !== undefined) return activeResources.has(bound);
-  if (CARRY_OR_SPEED_GATHER_KEYS.has(key)) {
-    return (
-      activeResources.has('Wood') ||
-      activeResources.has('Gold') ||
-      activeResources.has('Stone') ||
-      (farmTiles > 0 && activeResources.has('Food'))
-    );
-  }
-  return true;
-}
 
 type CivEcoTechRecord = NonNullable<typeof eco.civEcoTechs>[string];
 
@@ -98,11 +104,19 @@ export function isPayoffCivTechId(id: number): boolean {
   return Boolean(eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(id)) && isPayoffCivEcoRecord(eco.civEcoTechs[String(id)]));
 }
 
-function isPayoffTargetId(id: number): boolean {
-  return PAYOFF_TARGETS.some((tid) => tid === id) || isPayoffCivTechId(id);
+export function payoffTargetCategory(id: number): PayoffTargetCategory | null {
+  if (WHEEL_PAYOFF_TARGET_SET.has(id)) return 'wheel';
+  if (FARM_PAYOFF_TARGET_SET.has(id)) return 'farm';
+  if (PAYOFF_CAMP_TARGETS.some((tid) => tid === id)) return 'camp';
+  if (isPayoffCivTechId(id)) return 'civ';
+  return null;
 }
 
-/** 当前文明与时代可用的文明采集独特科技（经 eco.civEcoTechs、目录、科技树与时代四重门控）。 */
+function isPayoffTargetId(id: number): boolean {
+  return payoffTargetCategory(id) !== null;
+}
+
+/** 当前文明与时代可用的文明采集独特科技（以固定科技树最早时代为准）。 */
 export function payoffCivTargets(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Tech[] {
   const st = civStatus(ctx.trees, config.civ);
   return payoffCivTechEntries()
@@ -110,7 +124,10 @@ export function payoffCivTargets(ctx: ProductionContext, config: Pick<EcoPayoffC
     .map((entry) => ctx.core.techById[entry.id])
     .filter(
       (t): t is Tech =>
-        !!t && isCivTechEnabled(t, config.civ, st) && productionTechAge(t, config.civ) <= config.age && (eco.civEcoTechs?.[t.id]?.age ?? t.age) <= config.age,
+        !!t &&
+        isCivTechEnabled(t, config.civ, st) &&
+        treeNodeEarliestAge(ctx.trees, config.civ, 't', t.id) <= config.age &&
+        (eco.civEcoTechs?.[t.id]?.age ?? t.age) <= config.age,
     );
 }
 
@@ -179,17 +196,37 @@ function civEcoExtraNotes(techId: number): string[] {
   return [`${gapBeforeZh(joinZhList(parts))}属于未计入本次${scopeLabel}劳动量回本的额外收益。`];
 }
 
-/** 通用基准三组固定在前，适用的文明采集独特科技追加于末尾，切换文明/时代不引起通用分组跳动。 */
+/** 通用基准 12 项固定在前（使用 treeNodeEarliestAge 门控），适用的文明独特科技追加于末尾。 */
 export function payoffAvailable(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Tech[] {
   const st = civStatus(ctx.trees, config.civ);
-  const generic = ctx.core.techs.filter(
-    (t) => PAYOFF_BASELINE.includes(t.id) && isCivTechEnabled(t, config.civ, st) && productionTechAge(t, config.civ) <= config.age,
+  const generic = PAYOFF_BASELINE.map((id) => ctx.core.techById[id]).filter(
+    (t): t is Tech => !!t && isCivTechEnabled(t, config.civ, st) && treeNodeEarliestAge(ctx.trees, config.civ, 't', t.id) <= config.age,
   );
-  const civTechs = payoffCivTargets(ctx, config).filter((t) => !PAYOFF_BASELINE.includes(t.id));
+  const civTechs = payoffCivTargets(ctx, config).filter((t) => !PAYOFF_BASELINE.some((id) => id === t.id));
   return [...generic, ...civTechs];
 }
 
-/** 非零倍率读取 eco（其科研 op 已修正），零值由 effects 保留的明确 set0 补齐。 */
+/** issue 2614：收益页专用免费科技判定（覆盖法兰克 14/13/12、维京 213/249、缅甸伐木、波希米亚采矿）。 */
+export function freePayoffTechs(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Set<number> {
+  const entries = (DAT.civs[config.civ]?.bonus ?? []).filter((r) => r.age <= config.age);
+  const zeroes = entries.flatMap((r) => r.eco).filter((e) => e.tid !== undefined && e.op === 'set' && e.v === 0);
+  const resName: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
+  return new Set(
+    payoffAvailable(ctx, config)
+      .filter((t) => {
+        const zeros = zeroes.filter((e) => e.tid === t.id);
+        return (
+          zeros.some((e) => e.what === '研究时间') &&
+          Object.entries(t.cost)
+            .filter(([, v]) => v > 0)
+            .every(([r]) => zeros.some((e) => e.what === resName[r]))
+        );
+      })
+      .map((t) => t.id),
+  );
+}
+
+/** 非零倍率读取 eco（其科研 op 已修正），零值由 effects 保留的明确 set0 补齐；TC 科技纳入波斯 workRate。 */
 export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: Tech) {
   const base = eco.techs[t.id] ?? eco.civEcoTechs?.[t.id];
   const cost: Cost = { ...(base?.cost ?? t.cost) };
@@ -238,6 +275,11 @@ export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: 
       }
       notes.push(e.kind === 'techTime' ? '本文明的目标科技研究时间修正' : '本文明的目标科技资源费用修正');
     }
+  const tcWorkRate = t.b === TC_BY_AGE[0] ? payoffTcWorkRate(config.civ, config.age) : 1;
+  if (tcWorkRate !== 1) {
+    time /= tcWorkRate;
+    notes.push('当前时代的城镇中心工作效率');
+  }
   const resourceName: Record<string, GatherRes> = { 食物: 'Food', 木材: 'Wood', 黄金: 'Gold', 石料: 'Stone' };
   for (const row of DAT.civs[config.civ]?.bonus ?? []) {
     if (row.age > config.age) continue;
@@ -248,12 +290,11 @@ export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: 
         notes.push(e.what === '研究时间' ? '文明免研究时间' : `文明免${e.what ?? '科研费用'}`);
       }
   }
-  // 与既有 buildSim 的科研费用口径一致；不复用单位价格的半资源取整。
   PAYOFF_RESOURCES.forEach((r) => {
     if (cost[r] !== undefined) cost[r] = Math.max(0, Math.round(cost[r]!));
   });
   if (!Number.isFinite(time) || time < 0 || PAYOFF_RESOURCES.some((r) => !Number.isFinite(cost[r] ?? 0))) warnings.push('费用或研究时间不是有效数值。');
-  return { cost, time, notes: unique(notes), warnings: unique(warnings) };
+  return { cost, time, tcWorkRate, notes: unique(notes), warnings: unique(warnings) };
 }
 
 export interface PayoffResource {
@@ -266,11 +307,18 @@ export interface PayoffResource {
   gainPerMinute: number;
   gain: number;
   cost: number;
+  /** false 表示该资源的采集模型在当前阻断条件下不可靠，界面不得输出其分项数值。 */
+  reliable: boolean;
 }
+
 export interface EcoPayoffResult {
   state: 'ready' | 'already' | 'free' | 'invalid';
+  targetCategory: PayoffTargetCategory | null;
+  precision: PayoffPrecision;
   errors: string[];
   warnings: string[];
+  omissions: PayoffOmission[];
+  blockingReasons: PayoffBlockingReason[];
   extraNotes: string[];
   target: Tech | null;
   resources: PayoffResource[];
@@ -284,18 +332,33 @@ export interface EcoPayoffResult {
   balance: number | null;
   windowLabourGain: number;
   complete: boolean;
+  tcOccupancy: PayoffTcOccupancy | null;
+  farmReseed: PayoffFarmReseed | null;
 }
+
+function collectMissingPrereqIds(ctx: ProductionContext, id: number, known: ReadonlySet<number>): number[] {
+  const missing: number[] = [];
+  const seen = new Set<number>([id]);
+  let cur = ctx.core.techById[id]?.pre ?? null;
+  while (cur != null && !seen.has(cur)) {
+    seen.add(cur);
+    if (!known.has(cur)) missing.unshift(cur);
+    cur = ctx.core.techById[cur]?.pre ?? null;
+  }
+  return missing;
+}
+
 export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConfig): EcoPayoffResult {
-  const errors: string[] = [],
-    warnings: string[] = [];
+  const errors: string[] = [];
   const target = ctx.core.techById[config.target] ?? null;
-  const available = payoffAvailable(ctx, config),
-    allowed = new Set(available.map((t) => t.id));
-  const free = new Set([...freeProductionTechs(ctx, config)].filter((id) => allowed.has(id)));
+  const targetCategory = payoffTargetCategory(config.target);
+  const available = payoffAvailable(ctx, config);
+  const allowed = new Set(available.map((t) => t.id));
+  const free = freePayoffTechs(ctx, config);
   const known = new Set([...config.known, ...free]);
   if (civByEn(config.civ) === undefined) errors.push('文明不存在，请重新选择。');
   if (![1, 2, 3, 4].includes(config.age)) errors.push('时代无效。');
-  if (!isPayoffTargetId(config.target) || !target) errors.push('请选择支持的伐木、采金、采石或适用文明采集科技作为目标。');
+  if (!isPayoffTargetId(config.target) || !target) errors.push('请选择支持的经济科技作为目标。');
   else if (!allowed.has(config.target)) errors.push(`${target.zh}在当前文明或时代不可用。`);
   for (const id of config.known) {
     if (allowed.has(id)) continue;
@@ -303,22 +366,33 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
     errors.push(knownTech ? `已有科技「${knownTech.zh}」在当前文明或时代不可用。` : `已有科技 ID ${id} 在当前文明或时代不可用。`);
   }
   const checkPre = (id: number, label: string) => {
-    const pre = ctx.core.techById[id]?.pre;
-    if (pre && !known.has(pre)) errors.push(`${label}缺少前置：${ctx.core.techById[pre]?.zh ?? pre}。请在已有科技中明确勾选。`);
+    const missing = collectMissingPrereqIds(ctx, id, known);
+    if (missing.length) {
+      errors.push(`${label}缺少前置：${missing.map((m) => ctx.core.techById[m]?.zh ?? String(m)).join('、')}。请在已有科技中明确勾选。`);
+    }
   };
   for (const id of known) if (allowed.has(id)) checkPre(id, `已有${ctx.core.techById[id]?.zh ?? '科技'}`);
   if (target && !known.has(target.id)) checkPre(target.id, target.zh);
-  for (const r of PAYOFF_RESOURCES)
-    if (!/^\d+$/.test(config.workers[r]) || +config.workers[r] > 200)
-      errors.push(`${r === 'Food' ? '食物' : r === 'Wood' ? '木材' : r === 'Gold' ? '黄金' : '石料'}村民数须为 0–200 的整数。`);
+  for (const r of PAYOFF_RESOURCES) {
+    if (!/^\d+$/.test(config.workers[r]) || +config.workers[r] > 200) {
+      errors.push(`${RES_ZH[r]}村民数须为 0–200 的整数。`);
+    }
+  }
   const distance = Number(config.distance),
     minutes = Number(config.minutes);
-  if (!config.distance.trim() || !Number.isFinite(distance) || distance < 0 || distance > 10) errors.push('单程距离须为 0–10 格。');
+  if (!config.distance.trim() || !Number.isFinite(distance) || distance < 0 || distance > 10) errors.push('木金石单程距离须为 0–10 格。');
+  if (typeof config.farmTiles !== 'number' || !Number.isFinite(config.farmTiles) || config.farmTiles < 0 || config.farmTiles > 10) {
+    errors.push('农田单程距离须为 0–10 格。');
+  }
   if (!config.minutes.trim() || !Number.isFinite(minutes) || minutes <= 0 || minutes > 120) errors.push('观察时长须大于 0 且不超过 120 分钟。');
-  const result: EcoPayoffResult = {
+  const emptyResult: EcoPayoffResult = {
     state: 'invalid',
+    targetCategory,
+    precision: 'complete',
     errors: unique(errors),
-    warnings,
+    warnings: [],
+    omissions: [],
+    blockingReasons: [],
     extraNotes: [],
     target,
     resources: [],
@@ -332,43 +406,72 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
     balance: null,
     windowLabourGain: 0,
     complete: false,
+    tcOccupancy: null,
+    farmReseed: null,
   };
-  if (errors.length || !target) return result;
+  if (errors.length || !target || !targetCategory) return emptyResult;
+
   const isKnown = known.has(target.id);
+  const isFree = free.has(target.id);
+  const state: EcoPayoffResult['state'] = isFree ? 'free' : isKnown ? 'already' : 'ready';
   const afterKnown = new Set([...known, target.id]);
   const availableTechIds = litTreeIds(ctx.trees, config.civ, 't');
-  const farmTiles = typeof config.farmTiles === 'number' && Number.isFinite(config.farmTiles) && config.farmTiles > 0 ? config.farmTiles : 0;
-  // Issue 1477：仅收益页显式开启文明采集独科，不改动 gatherModel() 默认口径（false）。
+  const farmTiles = config.farmTiles;
   const before = gatherModel(config.age, config.civ, { techIds: known, availableTechIds, walkTiles: distance, farmTiles, includeCivEcoTechs: true });
   const after = gatherModel(config.age, config.civ, { techIds: afterKnown, availableTechIds, walkTiles: distance, farmTiles, includeCivEcoTechs: true });
   const research = payoffResearch(config, target);
   const time = isKnown ? 0 : research.time;
   const cost = isKnown ? {} : research.cost;
+  const isZeroResearch = time === 0 && PAYOFF_RESOURCES.every((r) => (cost[r] ?? 0) === 0);
+
+  const workerCounts: Record<GatherRes, number> = {
+    Food: +config.workers.Food,
+    Wood: +config.workers.Wood,
+    Gold: +config.workers.Gold,
+    Stone: +config.workers.Stone,
+  };
   const activeResources = new Set<GatherRes>();
   for (const r of PAYOFF_RESOURCES) {
-    if (+config.workers[r] > 0 || (cost[r] ?? 0) > 0) activeResources.add(r);
+    if (workerCounts[r] > 0 || (cost[r] ?? 0) > 0) activeResources.add(r);
   }
+  if (targetCategory === 'farm' && workerCounts.Food > 0) activeResources.add('Wood');
+
   const gatherSources = [
     ...gatherUnsupportedSources(config.age, config.civ, { techIds: known, availableTechIds }),
     ...gatherUnsupportedSources(config.age, config.civ, { techIds: afterKnown, availableTechIds }),
-  ];
-  warnings.push(
-    ...research.warnings,
-    ...gatherSources.filter((x) => isEcoPayoffGatherWarningRelevant(x.key, activeResources, farmTiles)).map((x) => `${x.label}：采集机制未完整计入。`),
-  );
-  const isZeroResearch = time === 0 && PAYOFF_RESOURCES.every((r) => (cost[r] ?? 0) === 0);
-  if (config.civ === 'Muisca' && activeResources.has('Gold')) warnings.push('穆伊斯卡自身团队天然黄金机制尚未完整核实。');
-  if (!isKnown && !free.has(target.id) && !isZeroResearch) {
-    if (config.civ === 'Wei') warnings.push('魏研究经济科技赠送村民未计入；本模型固定村民人数。');
-    if (config.civ === 'Spanish') warnings.push('西班牙研究科技获得黄金的奖励未计入。');
-  }
-  if (config.civ === 'Vietnamese' && config.age === 4 && (activeResources.has('Wood') || WOOD_PAYOFF_TARGETS.has(target.id))) {
-    warnings.push('越南纸币及其与伐木科技的额外产金联动未计入。');
-  }
-  const resources = PAYOFF_RESOURCES.map((key) => {
+  ].filter((x) => isEcoPayoffGatherWarningRelevant(x.key, activeResources, farmTiles));
+
+  const beforeFarmFood = targetCategory === 'farm' ? evaluateFarmFoodForKnown(ctx, config.civ, known) : null;
+  const afterFarmFood = targetCategory === 'farm' ? evaluateFarmFoodForKnown(ctx, config.civ, afterKnown) : null;
+  const farmFoodStatus =
+    targetCategory === 'farm' ? (beforeFarmFood?.status === 'known' && afterFarmFood?.status === 'known' ? 'known' : 'pending') : null;
+
+  const precisionEval =
+    state === 'ready'
+      ? evaluatePayoffPrecision({
+          civ: config.civ,
+          age: config.age,
+          targetId: target.id,
+          targetCategory,
+          isKnown,
+          isFree,
+          isZeroResearch,
+          cost,
+          workers: workerCounts,
+          activeResources,
+          farmTiles,
+          beforeFarmRate: before.rate.farm,
+          relevantGatherSources: gatherSources,
+          researchWarnings: research.warnings,
+          farmFoodStatus,
+        })
+      : { precision: 'complete' as PayoffPrecision, omissions: [], blockingReasons: [], unreliableResources: new Set<GatherRes>(), warnings: [] };
+
+  const effectiveWindowSec = Math.max(0, minutes * 60 - time);
+  const resources: PayoffResource[] = PAYOFF_RESOURCES.map((key) => {
     const beforeRate = before.rate[TASK[key]],
       afterRate = after.rate[TASK[key]],
-      workers = +config.workers[key];
+      workers = workerCounts[key];
     const delta = workers * (afterRate - beforeRate);
     return {
       key,
@@ -378,20 +481,62 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
       beforeIncome: workers * beforeRate * 60,
       afterIncome: workers * afterRate * 60,
       gainPerMinute: delta * 60,
-      gain: delta * Math.max(0, minutes * 60 - time),
+      gain: delta * effectiveWindowSec,
       cost: cost[key] ?? 0,
+      reliable: !precisionEval.unreliableResources.has(key),
     };
   });
+
   const investment = resources.reduce((n, r) => n + r.cost / r.beforeRate, 0);
-  const labourGainPerSecond = resources.reduce((n, r) => n + r.gainPerMinute / 60 / r.beforeRate, 0);
-  const complete = warnings.length === 0;
-  const balance = !isKnown && complete && labourGainPerSecond > 0 ? time + investment / labourGainPerSecond : null;
-  const state = free.has(target.id) ? 'free' : isKnown ? 'already' : 'ready';
+  const blocked = precisionEval.precision === 'blocked';
+  const farmReseed =
+    state === 'ready' &&
+    targetCategory === 'farm' &&
+    !blocked &&
+    beforeFarmFood?.value != null &&
+    afterFarmFood?.value != null
+      ? buildFarmReseed({
+          core: ctx.core,
+          civ: config.civ,
+          age: config.age,
+          beforeFoodAmount: beforeFarmFood.value,
+          afterFoodAmount: afterFarmFood.value,
+          foodWorkers: workerCounts.Food,
+          beforeFarmRate: before.rate.farm,
+          afterFarmRate: after.rate.farm,
+          beforeWoodRate: before.rate.wood,
+          effectiveWindowSec,
+        })
+      : null;
+
+  const baseLabourGainPerSec = resources.reduce((n, r) => n + r.gainPerMinute / 60 / r.beforeRate, 0);
+  const labourGainPerSecond = farmReseed ? farmReseed.immediateLabourGainPerSec + farmReseed.reseedLabourGainPerSec : baseLabourGainPerSec;
+  const windowLabourGain = farmReseed ? labourGainPerSecond * effectiveWindowSec : resources.reduce((n, r) => n + r.gain / r.beforeRate, 0);
+  const balance = state === 'ready' && !blocked && labourGainPerSecond > 0 ? time + investment / labourGainPerSecond : null;
+
+  const tcOccupancy =
+    state === 'ready' && targetCategory === 'wheel'
+      ? buildTcOccupancy({
+          core: ctx.core,
+          civ: config.civ,
+          age: config.age,
+          researchSeconds: time,
+          tcWorkRate: research.tcWorkRate,
+          farmTiles,
+          foodWorkers: workerCounts.Food,
+          labourGainPerSecond,
+          blocked,
+        })
+      : null;
+
   return {
-    ...result,
+    ...emptyResult,
     state,
+    precision: precisionEval.precision,
     errors: [],
-    warnings: unique(warnings),
+    warnings: precisionEval.warnings,
+    omissions: precisionEval.omissions,
+    blockingReasons: precisionEval.blockingReasons,
     extraNotes: state === 'ready' ? civEcoExtraNotes(target.id) : [],
     resources,
     time,
@@ -400,44 +545,9 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
     investment,
     labourGainPerSecond,
     balance,
-    windowLabourGain: resources.reduce((n, r) => n + r.gain / r.beforeRate, 0),
-    complete,
+    windowLabourGain,
+    complete: precisionEval.precision === 'complete',
+    tcOccupancy,
+    farmReseed,
   };
-}
-
-export function encodeEcoPayoff(c: EcoPayoffConfig): string {
-  return new URLSearchParams({
-    civ: c.civ,
-    age: String(c.age),
-    target: String(c.target),
-    known: [...new Set(c.known)].sort((a, b) => a - b).join(','),
-    distance: c.distance,
-    minutes: c.minutes,
-    food: c.workers.Food,
-    wood: c.workers.Wood,
-    gold: c.workers.Gold,
-    stone: c.workers.Stone,
-  }).toString();
-}
-export function decodeEcoPayoff(search: string): { config: EcoPayoffConfig; errors: string[] } {
-  const p = new URLSearchParams(search),
-    errors: string[] = [];
-  const config = { ...DEFAULT_PAYOFF, known: [] as number[], workers: { ...DEFAULT_PAYOFF.workers } };
-  for (const key of ['civ', 'age', 'target', 'known', 'distance', 'minutes', 'food', 'wood', 'gold', 'stone'])
-    if (p.getAll(key).length > 1) errors.push(`链接参数 ${key} 重复，请重置后重新配置。`);
-  if (p.has('civ')) config.civ = p.get('civ')!;
-  for (const key of ['age', 'target'] as const)
-    if (p.has(key)) {
-      const raw = p.get(key)!;
-      if (/^\d+$/.test(raw) && Number.isSafeInteger(+raw)) config[key] = +raw;
-      else errors.push(`链接参数 ${key} 不是有效整数。`);
-    }
-  if (p.has('known')) {
-    const raw = p.get('known')!;
-    if (raw && !/^\d+(,\d+)*$/.test(raw)) errors.push('已有科技链接格式无效。');
-    else config.known = raw ? [...new Set(raw.split(',').map(Number))] : [];
-  }
-  for (const key of ['distance', 'minutes'] as const) if (p.has(key)) config[key] = p.get(key)!;
-  for (const key of PAYOFF_RESOURCES) if (p.has(key.toLowerCase())) config.workers[key] = p.get(key.toLowerCase())!;
-  return { config, errors };
 }

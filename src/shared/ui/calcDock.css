@@ -7,6 +7,15 @@
   min-width: 0;
   max-width: 100%;
 }
+.calc-dock-summary {
+  display: none;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
 .calc-dock-note {
   margin: 0;
   color: var(--color-text-2);
@@ -71,6 +80,11 @@
     border-top: 1px solid var(--color-border);
     background: var(--color-surface);
     box-shadow: var(--shadow-2);
+  }
+  .calc-dock-summary {
+    display: block;
+    order: -2;
+    flex: 1 0 100%;
   }
   .calc-dock-actions { display: flex; flex-wrap: wrap; }
   .calc-dock .btn, .calc-dock .calc-dock-jump {

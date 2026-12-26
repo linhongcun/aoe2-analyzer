@@ -1,5 +1,5 @@
 /** 攻城拆建筑「同组合换建筑」对照区（固定 5 目标、逐行重验防御科技、移除预告、相对用时差与归一化短条）。 */
-import { calculateSiege, siegeArmorTechs, SIEGE_COMPARE_IDS, type DecodedSiegeConfig, type SiegeTechContext } from '../../domain/siege';
+import { calculateSiege, siegeArmorTechs, SIEGE_COMPARE_IDS, type DecodedSiegeConfig, type SiegeTechContext, type SiegeUnitCounter } from '../../domain/siege';
 import type { Building, Tech, Unit } from '../../domain/types';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { formatSiegeRealSeconds, formatSiegeSeconds, siegeBarPercent, siegeTimeDelta } from './siegeDisplay';
@@ -8,7 +8,7 @@ const buildingIcon = (id: number): IconName => (id === 82 ? 'castle' : id === 79
 
 interface SiegeCompareTableProps {
   unit: Unit;
-  counter: '头' | '台';
+  counter: SiegeUnitCounter;
   config: DecodedSiegeConfig;
   buildingById: Record<number, Building>;
   techById: Record<number, Tech>;

@@ -1,5 +1,5 @@
 /** 同预算拆建筑横向对照的纯类型与视图常量（无运行时外部依赖）。 */
-import type { SiegeBdrBreakdown, SiegeRegenInfo, SiegeTargetAge, SiegeUnbreakableInfo } from './siege';
+import type { SiegeBdrBreakdown, SiegeRegenInfo, SiegeTargetAge, SiegeUnbreakableInfo, SiegeUnitCounter } from './siege';
 import type { Building, Cost, Tech, Trees, Unit } from './types';
 
 export type SiegeBudgetEraView = 'imperial' | 'castle';
@@ -21,7 +21,7 @@ export interface SiegeBudgetCompareInput {
 }
 
 export interface SiegeBudgetRowBase {
-  readonly key: string; readonly unitId: number; readonly unitZh: string; readonly counter: '头' | '台';
+  readonly key: string; readonly unitId: number; readonly unitZh: string; readonly counter: SiegeUnitCounter;
   readonly attackerAge: SiegeTargetAge; readonly repCiv: string; readonly civs: readonly string[];
   readonly isGenericGroup: boolean; readonly schemeLabel: string; readonly techIds: readonly number[];
   readonly techNames: readonly string[]; readonly unitCost: Cost; readonly unitTotal: number;

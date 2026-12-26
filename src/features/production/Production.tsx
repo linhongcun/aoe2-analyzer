@@ -19,7 +19,7 @@ import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
 import { ToolPageHeader, type ToolRelatedLayout, type ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
-import { hashShareUrl, ManualShareLink, ToolGrid } from '../../shared/ui/ToolShell';
+import { hashShareUrl, ManualShareLink, renderNumText, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
@@ -301,17 +301,24 @@ function ProductionBody({
     ctx, config, locationSearch: location.search, gtrSyncedOnly, droppedRowCount, encodeSearch: encodeRepairSearch, stepHistory, update, applyUpdate,
   });
 
-  const ecoHandoff = civAgeRelatedItems('/eco-payoff', '经济科技收益', config.civ, config.age, errors.length === 0);
+  const ecoHandoff = civAgeRelatedItems('/eco-payoff', '经济科技收益', config.civ, config.age, errors.length === 0, {
+    walk: config.walk,
+    farm: config.farm,
+  });
   const ecoHandoffLink = ecoHandoff[0];
   const ecoHandoffNote = ecoHandoff[1];
-  const hasEcoHandoff = Boolean(ecoHandoffLink?.to && ecoHandoffNote);
+  const isFallbackEcoHandoff = ecoHandoffLink?.fallback === true;
+  const hasEcoHandoff = Boolean(ecoHandoffLink?.to && ecoHandoffNote && !isFallbackEcoHandoff);
   const relatedLayout: ToolRelatedLayout = hasEcoHandoff ? 'default' : 'compact-3';
   const related: ToolRelatedLink[] = [
     ...(ecoHandoffLink?.to
       ? [
-          hasEcoHandoff
-            ? { to: ecoHandoffLink.to, label: '经济科技收益', note: ecoHandoffNote!.label }
-            : { to: ecoHandoffLink.to, label: '经济科技收益', suffix: '（默认条件）' },
+          {
+            to: ecoHandoffLink.to,
+            label: '经济科技收益',
+            ...(isFallbackEcoHandoff ? { suffix: '（默认条件）' } : {}),
+            ...(ecoHandoffNote ? { note: renderNumText(ecoHandoffNote.label) } : {}),
+          },
         ]
       : []),
     { to: '/market', label: '市场买卖预算', suffix: '（默认条件）' },

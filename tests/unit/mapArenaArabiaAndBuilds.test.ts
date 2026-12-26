@@ -13,6 +13,7 @@ import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { extractMapGoldRelocateDistances, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
 import { decodeConstruction } from '../../src/domain/construction';
 import {
+  calculateBreachLedger,
   calculateForwardDropLedger,
   calculateRelicControlLedger,
   calculateTravelTime,
@@ -21,6 +22,7 @@ import {
   evaluateRangeCoverage,
   type MapAnalysisContext,
 } from '../../src/domain/mapAnalysis';
+import { decodeSiege, encodeSiege } from '../../src/domain/siege';
 import { buildMapArenaTacticsModel } from '../../src/domain/mapArenaTactics';
 import { resolveLivestockUnitFood } from '../../src/domain/mapHerdPresets';
 import {
@@ -278,5 +280,70 @@ describe('Arabia 1v1–4v4 open map physical model, relocation distances & open 
       expect(detectLabelOverlaps(computeOpenTopologyLayout({ model: arabia, seed }).labelBoxes)).toEqual([]);
     }
     expect(computeOpenTopologyLayout({ model: arabia, seed: 'typical' }).labelBoxes.some((b) => b.text.includes('己侧标准：1 TC · 3 农 · 1 斥候'))).toBe(true);
+  });
+
+  it('propagates attackerAge in breach ledger and keeps non-calculable units unsupported (issue 2613)', () => {
+    const arena = getMapPhysicalModel('arena', '1v1')!;
+    const travelDistance = arena.distances.forwardWorkshopToEnemyWallTiles;
+    const siegeCat = { units: core.units, buildings: core.buildings, techs: core.techs, trees };
+    const burg = calculateBreachLedger(ctx, {
+      unitId: 1699,
+      attackerCiv: 'Burgundians',
+      attackerAge: 4,
+      defenderCiv: '',
+      defenderAge: 3,
+      targetBuildingId: 117,
+      count: 1,
+      travelDistance,
+    });
+    expect(burg.breachStatus).toBe('supported');
+    expect(burg.siegeConfig?.aage).toBe(4);
+    expect(burg.siegeResult?.verified && [burg.siegeResult.damage, burg.siegeResult.hits, burg.siegeResult.gameSeconds]).toEqual([3, 600, 1198]);
+    expect(decodeSiege('?' + encodeSiege(burg.siegeConfig!), siegeCat).aage).toBe(4);
+
+    const inca3 = calculateBreachLedger(ctx, {
+      unitId: 83,
+      attackerCiv: 'Incas',
+      attackerAge: 3,
+      attackerTechIds: [67],
+      defenderCiv: '',
+      defenderAge: 2,
+      targetBuildingId: 72,
+      count: 1,
+      travelDistance,
+    });
+    expect(inca3.breachStatus).toBe('supported');
+    expect(inca3.appliedSiegeTechIds).toEqual([67]);
+    expect(inca3.siegeResult?.verified && [inca3.siegeResult.damage, inca3.siegeResult.hits, inca3.siegeResult.gameSeconds]).toEqual([5, 50, 98]);
+    expect(decodeSiege('?' + encodeSiege(inca3.siegeConfig!), siegeCat)).toMatchObject({ aage: 3, techs: [67] });
+
+    const inca2 = calculateBreachLedger(ctx, {
+      unitId: 83,
+      attackerCiv: 'Incas',
+      attackerAge: 2,
+      attackerTechIds: [67],
+      defenderCiv: '',
+      defenderAge: 2,
+      targetBuildingId: 72,
+      count: 1,
+      travelDistance,
+    });
+    expect(inca2.breachStatus).toBe('supported');
+    expect(inca2.appliedSiegeTechIds).toEqual([]);
+    expect(inca2.siegeResult?.verified && [inca2.siegeResult.damage, inca2.siegeResult.hits, inca2.siegeResult.gameSeconds]).toEqual([4, 63, 124]);
+
+    for (const unsupportedId of [440, 1904, 1907]) {
+      const res = calculateBreachLedger(ctx, {
+        unitId: unsupportedId,
+        attackerCiv: 'Turks',
+        attackerAge: 4,
+        defenderCiv: '',
+        defenderAge: 4,
+        targetBuildingId: 117,
+        count: 1,
+        travelDistance,
+      });
+      if (res.breachStatus !== 'unavailable') expect(res.breachStatus).toBe('unsupported');
+    }
   });
 });
