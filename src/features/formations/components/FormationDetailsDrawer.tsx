@@ -8,7 +8,7 @@ import type { BatchFormationActionsDescription } from '../logic/formationActions
 import { renderProtectedCopy } from '../logic/formationCopyText';
 import { fmtInt, fmtPopMilli, fmtPopValue, fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
-import { consumeSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
+import { consumeSteadyDetailsTrigger, focusElementSafely, rememberSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
 import type { RememberEntityFn } from './FormationLineupCard';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
@@ -126,6 +126,7 @@ export function FormationDetailsDrawer({
   const breakdownRows = mainResultUsable ? (evaluation.rows ?? []) : [];
   const techTreeHref = `/civ/${encodeURIComponent(civ)}#techtree`;
   const steadyDetail = mainResultUsable && evaluation.age === 4 && batch.production.steady?.ok && batch.production.steady.status === 'ok' ? batch.production.steady : null;
+  const isPastureReseed = Boolean(steadyDetail?.farmReseed.kind === 'ok' && steadyDetail.farmReseed.isPasture);
   const steadyArmyBudgetMilli = steadyDetail ? steadyDetail.heroPopMilli + steadyDetail.remainingPopMilli : 0;
   const resLabels = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
   const breakdownTitle = evaluation.age === 4
@@ -149,12 +150,13 @@ export function FormationDetailsDrawer({
   return (
     <>
       <div className="fm-card-footer ds-row-wrap-between" data-testid="fm-card-footer">
-        <button type="button" id={toggleId} className="fm-details-toggle" data-testid="fm-details-toggle" aria-expanded={detailsOpen} aria-controls={bodyId} onClick={() => {
+        <button type="button" id={toggleId} className="fm-details-toggle" data-testid="fm-details-toggle" aria-expanded={detailsOpen} aria-controls={bodyId} onClick={(e) => {
           if (detailsOpen) {
             onDetailsOpenChange(false);
-            const ret = consumeSteadyDetailsTrigger();
-            if (ret) requestAnimationFrame(() => ret.focus({ preventScroll: true }));
+            const ret = consumeSteadyDetailsTrigger(e.currentTarget);
+            if (ret) requestAnimationFrame(() => focusElementSafely(ret));
           } else {
+            rememberSteadyDetailsTrigger(e.currentTarget);
             onDetailsOpenChange(true);
           }
         }}>
@@ -211,7 +213,8 @@ export function FormationDetailsDrawer({
           if (e.key === 'Escape' && detailsOpen) {
             e.stopPropagation();
             onDetailsOpenChange(false);
-            requestAnimationFrame(() => consumeSteadyDetailsTrigger()?.focus({ preventScroll: true }));
+            const ret = consumeSteadyDetailsTrigger(document.getElementById(toggleId));
+            if (ret) requestAnimationFrame(() => focusElementSafely(ret));
           }
         }}
       >
@@ -226,9 +229,11 @@ export function FormationDetailsDrawer({
                   {steadyDetail.hasPausedRows ? '（不含暂停兵种）' : ''}
                   {steadyDetail.farmReseedClosed
                     ? steadyDetail.farmReseed.kind === 'ok'
-                      ? ` · 已计入农田补种闭环（含补种伐木工 ${fmtInt(steadyDetail.reseedVillagersApplied)} 名）`
+                      ? <> · 已计入{isPastureReseed ? '牧场' : '农田'}补种闭环（含补种伐木工 <span className="num nw">{fmtInt(steadyDetail.reseedVillagersApplied)} 名</span>）</>
                       : ' · 农田补种闭环已开启（补种为 0）'
-                    : ' · 不含农田补种'}
+                    : isPastureReseed
+                      ? ' · 不含牧场补种'
+                      : ' · 不含农田补种'}
                 </p>
               )}
               <div className="fm-breakdown-list ds-stack-sm">
@@ -283,7 +288,7 @@ export function FormationDetailsDrawer({
                               需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
                             </>
                           )}
-                          按 DE 188329 实数 <span className="num nw">{fmtInt(steadyDetail.farmReseed.farmWoodCost)} 木 / {fmtInt(steadyDetail.farmReseed.foodPerFarm)} 食</span>（畜牧季移 <span className="num nw">{fmtInt(steadyDetail.farmReseed.pastureAnimals ?? 9)} 只</span>）。
+                          按 <span className="num nw">DE 188329</span> 实数 <span className="num nw">{fmtInt(steadyDetail.farmReseed.farmWoodCost)} 木</span> / <span className="num nw">{fmtInt(steadyDetail.farmReseed.foodPerFarm)} 食</span>（畜牧季移 <span className="num nw">{fmtInt(steadyDetail.farmReseed.pastureAnimals ?? 9)} 只</span>）。
                           产食村民人数暂以农田速率代理，双牧民实收待实测。只计补种木耗，不含建造时间和住房。
                         </>
                       ) : steadyDetail.farmReseedClosed ? (

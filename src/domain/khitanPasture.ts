@@ -140,6 +140,12 @@ export function khitanSandboxSummaryNote(
   readonly title: string;
   readonly primary: string;
   readonly detail: string | null;
+  readonly detailMetrics: {
+    readonly ageLabel: string;
+    readonly woodCost: string;
+    readonly food: string;
+    readonly per100: string;
+  } | null;
   readonly proxy: string;
   readonly flatNote: string;
 } {
@@ -153,19 +159,32 @@ export function khitanSandboxSummaryNote(
       title: '契丹牧场',
       primary,
       detail: null,
+      detailMetrics: null,
       proxy: KHITAN_PASTURE_PROXY_NOTE,
       flatNote: `契丹牧场 · ${primary}${KHITAN_PASTURE_PROXY_NOTE}`,
     };
   }
+  if (!spec || food === null || per100 === null) {
+    const primary = '缺少有效牧场储量数据，暂未估算稳态补种木耗。';
+    return {
+      title: '契丹牧场',
+      primary,
+      detail: null,
+      detailMetrics: null,
+      proxy: KHITAN_PASTURE_PROXY_NOTE,
+      flatNote: `契丹牧场 · ${primary}${KHITAN_PASTURE_PROXY_NOTE}`,
+    };
+  }
+  const woodCost = fmtNum(spec.woodCost);
+  const foodStr = fmtNum(food);
+  const per100Str = per100.toFixed(2);
   const primary = '稳态补种木耗已按 DE 188329 牧场实数计入。';
-  const detail =
-    spec && food !== null && per100 !== null
-      ? `${ageLabel}时代按 ${fmtNum(spec.woodCost)} 木 / ${fmtNum(food)} 食，每 100 食需 ${per100.toFixed(2)} 木。`
-      : null;
+  const detail = `${ageLabel}时代按 ${woodCost} 木 / ${foodStr} 食，每 100 食需 ${per100Str} 木。`;
   return {
     title: '契丹牧场',
     primary,
     detail,
+    detailMetrics: { ageLabel, woodCost, food: foodStr, per100: per100Str },
     proxy: KHITAN_PASTURE_PROXY_NOTE,
     flatNote: `契丹牧场 · ${primary}${KHITAN_PASTURE_PROXY_NOTE}`,
   };

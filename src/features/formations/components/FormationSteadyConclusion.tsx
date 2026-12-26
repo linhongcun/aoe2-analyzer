@@ -39,6 +39,7 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, detai
   const bldgSummary = formatBuildingSummary(steady.rows);
   const duration = fmtDurationSec(steady.actualRebuildMinutes);
   const reseedNotice = steady.status === 'ok' ? formatSteadyReseedNotice(steady) : null;
+  const pastureReseed = steady.status === 'ok' && steady.farmReseed.kind === 'ok' && steady.farmReseed.isPasture ? steady.farmReseed : null;
   const isBlocked = steady.status === 'unreachable' || steady.status === 'insufficient-army';
   const popCap = Math.floor(steady.popCapMilli / 1000);
 
@@ -129,10 +130,30 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, detai
 
           {reseedNotice && (
             <div className="fm-sc-reseed" data-testid="fm-steady-reseed">
-              <p className="fm-sc-reseed-primary">{reseedNotice.primary}</p>
+              <p className="fm-sc-reseed-primary">
+                {pastureReseed ? (
+                  <>
+                    牧场补种 <span className="num nw">{pastureReseed.woodPerMin.toFixed(2)} 木/分</span> · <span className="num nw">{fmtInt(pastureReseed.farmWoodCost)} 木</span> / <span className="num nw">{fmtInt(pastureReseed.foodPerFarm)} 食</span>
+                  </>
+                ) : (
+                  reseedNotice.primary
+                )}
+              </p>
               {reseedNotice.detail && (
                 <p className="fm-sc-reseed-detail">
-                  {reseedNotice.detail}
+                  {pastureReseed ? (
+                    steady.farmReseedClosed ? (
+                      <>
+                        牧场补种 · 已计入总人数。直产 <span className="num nw">{fmtInt(steady.baseVillagers)} 名</span> + 补种 <span className="num nw">{fmtInt(steady.reseedVillagersApplied)} 名</span> = <span className="num nw">{fmtInt(steady.villagers)} 名</span>村民（畜牧季移 <span className="num nw">{fmtInt(pastureReseed.pastureAnimals ?? 9)} 只</span>）。产食村民人数暂以农田速率代理，双牧民实收待实测。
+                      </>
+                    ) : (
+                      <>
+                        牧场补种 · 另计。补种另需 <span className="num nw">{fmtInt(pastureReseed.villagers)} 名</span>伐木工，未计入总人数。产食村民人数暂以农田速率代理，双牧民实收待实测。
+                      </>
+                    )
+                  ) : (
+                    reseedNotice.detail
+                  )}
                   {steady.farmReseedClosed && steady.farmReseed.kind === 'ok' && onOpenSteadyDetails && (
                     <button
                       type="button"

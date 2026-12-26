@@ -303,8 +303,16 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             <div className="sbx-khitan-note-body">
               <strong>{khitanNote.title}</strong>
               <p>
-                {khitanNote.primary}
-                {khitanNote.detail ? <> {khitanNote.detail}</> : null}
+                {khitanNote.detailMetrics ? (
+                  <>
+                    稳态补种木耗已按 <span className="num nw">DE 188329</span> 牧场实数计入。{' '}
+                    {khitanNote.detailMetrics.ageLabel}时代按 <span className="num nw">{khitanNote.detailMetrics.woodCost} 木</span> /{' '}
+                    <span className="num nw">{khitanNote.detailMetrics.food} 食</span>，每 <span className="num nw">100 食</span>需{' '}
+                    <span className="num nw">{khitanNote.detailMetrics.per100} 木</span>。
+                  </>
+                ) : (
+                  khitanNote.primary
+                )}
               </p>
               <p className="sbx-khitan-note-proxy">{khitanNote.proxy}</p>
             </div>

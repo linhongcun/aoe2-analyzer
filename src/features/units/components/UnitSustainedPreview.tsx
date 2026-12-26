@@ -86,7 +86,7 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
         {preview.mode === 'civ' ? (
           <>
             <p className="usp-basis-line">
-              {preview.civZh} · {preview.ageLabel}时代
+              {preview.civZh} · {preview.ageLabel}
               {preview.unlockTechName ? ` · 含前置：${preview.unlockTechName}` : ''}
             </p>
             {preview.inheritedTechNames.length > 0 ? (
@@ -113,7 +113,7 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
           <>
             <p className="usp-basis-line">通用基准（未选文明 · 零手动升级）</p>
             <p className="usp-basis-line">
-              {preview.ageLabel}时代 · <span className="num nw">步距 3 格</span> / <span className="num nw">农田 1 格</span>，不含补种、建造与住房。
+              {preview.ageLabel} · <span className="num nw">步距 3 格</span> / <span className="num nw">农田 1 格</span>，不含补种、建造与住房。
             </p>
           </>
         )}

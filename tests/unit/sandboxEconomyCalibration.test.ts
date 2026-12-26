@@ -22,7 +22,7 @@ import {
 } from '../../src/domain/customBuildPlanner';
 import { filterSandboxProductionWarnings } from '../../src/domain/customBuildPlanner/sandboxProductionWarnings';
 import { calculateProduction } from '../../src/domain/production';
-import { khitanPastureWoodPer100Food } from '../../src/domain/khitanPasture';
+import { khitanPastureWoodPer100Food, khitanSandboxSummaryNote } from '../../src/domain/khitanPasture';
 import { evaluateFarmFood } from '../../src/domain/foodAmountFacts';
 import { runNomadFirstVillagerTrial } from '../../src/domain/nomadTrial';
 import { resolveOpeningState } from '../../src/domain/sandboxStartConfig';
@@ -490,6 +490,24 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       },
     } as unknown as EcoData;
     expect(computeSteadyState(ctx, castleGoal(true), badEco).farmReseedMaintenancePerMin.wood).toBe(0);
+
+    // 畸形牧场数据下沙盘摘要提示必须诚实标明未估算，不得声称已按 DE 188329 实数计入
+    const validNote = khitanSandboxSummaryNote(4, true, ECO);
+    expect(validNote.primary).toContain('已按 DE 188329 牧场实数计入');
+    expect(validNote.detailMetrics).toEqual({
+      ageLabel: '帝王',
+      woodCost: '110',
+      food: '1,035',
+      per100: '10.63',
+    });
+    for (const age of [3, 4] as const) {
+      const badNote = khitanSandboxSummaryNote(age, true, badEco);
+      expect(badNote.primary).not.toContain('已按 DE 188329 牧场实数计入');
+      expect(badNote.primary).toContain('缺少有效牧场储量数据');
+      expect(badNote.detail).toBeNull();
+      expect(badNote.detailMetrics).toBeNull();
+      expect(badNote.flatNote).not.toContain('已按 DE 188329 牧场实数计入');
+    }
 
     // 高棉 farm=1 告警过滤器与 calculateProduction 一致（零误报）
     const pCfg = { civ: 'Khmer', age: 4, techs: [], walk: 3, farm: 1, rows: [{ unit: 83, building: 109, count: '1' }] };
