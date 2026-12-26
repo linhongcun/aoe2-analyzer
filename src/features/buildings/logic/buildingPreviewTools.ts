@@ -201,7 +201,7 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
         supported: true,
         ready: true,
         summary: `驻军回血 · ${civZh} · ${AGE_ZH[resolved.config.age] ?? resolved.config.age}${targetUnit ? ` · ${targetUnit.zh}` : ''}`,
-        href: `/garrison-healing?${handoffQuery}`,
+        href: `/building/${b.id}?tab=garrison&gmode=heal&civ=${encodeURIComponent(effectiveCiv)}&age=${resolved.config.age}`,
         note: '',
       };
     } else {

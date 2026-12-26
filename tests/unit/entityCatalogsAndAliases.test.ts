@@ -136,7 +136,7 @@ describe('三类实体目录、预览工具资格、回程快照与结果计数'
     const stableEntry = allB.items.find((x) => x.b.id === 101)!;
     const stableFr = evaluateBuildingPreviewTools({ entry: stableEntry, core: CORE, trees, treesError: false, pickedCiv: 'Franks', pickedAge: '', tcChoice: null });
     expect([stableFr.productionRoster.title, stableFr.researchRoster.title, stableFr.construction.ready, stableFr.healing.href]).toEqual([
-      '生产 · 法兰克 5 / 全文明 18', '研究 · 法兰克 1 / 全文明 2', true, '/garrison-healing?from=building&b=101&civ=Franks',
+      '生产 · 法兰克 5 / 全文明 18', '研究 · 法兰克 1 / 全文明 2', true, '/building/101?tab=garrison&gmode=heal&civ=Franks&age=3',
     ]);
     expect(evaluateBuildingPreviewTools({ entry: allB.items.find((x) => x.b.id === 199)!, core: CORE, trees, treesError: false, pickedCiv: 'Franks', pickedAge: '', tcChoice: null }).construction).toMatchObject({
       isFishTrap: true, href: null,

@@ -24,6 +24,7 @@ import {
 } from '../../domain/siege';
 import type { SiegeBudgetBreakableRow, SiegeBudgetUnbreakableRow } from '../../domain/siegeBudgetCompare';
 import { buildSiegeDuelHref } from '../../domain/siegeDuelLink';
+import { hasGarrisonHealing } from '../../domain/garrisonHealingData';
 import type { Trees } from '../../domain/types';
 import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
@@ -567,7 +568,13 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
           links: [
             { to: `/unit/${u.id}`, label: `查看${u.zh}详情` },
             { to: `/building/${b.id}`, label: `查看${b.zh}详情` },
-            { to: '/garrison-healing', label: '驻军回血', suffix: '（默认条件）', spanFull: true },
+            {
+              to: hasGarrisonHealing(b.id)
+                ? `/building/${b.id}?tab=garrison&gmode=heal${config.dciv && b.civs.includes(config.dciv) ? `&civ=${encodeURIComponent(config.dciv)}` : ''}${config.bage ? `&age=${config.bage}` : ''}`
+                : '/building/82?tab=garrison&gmode=heal',
+              label: '建筑驻军回血',
+              spanFull: true,
+            },
           ],
         },
         notes: (

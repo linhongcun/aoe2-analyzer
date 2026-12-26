@@ -324,7 +324,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           layout: 'compact-3',
           links: [
             { to: '/market', label: '市场买卖预算', suffix: '（默认条件）' },
-            { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
+            { to: '/dashboards/gold-and-cost', label: '造价与金流', suffix: '（圣物与金源）' },
             ...(civName
               ? [{ to: `/civ/${config.civ}`, label: `${civName}详情` }]
               : [{ label: '当前文明无效，不能打开文明详情。', spanFull: true }]),

@@ -174,6 +174,8 @@ export function ProductionTransferBanner({ armySummary }: { armySummary?: string
               。
             </p>
           </>
+        ) : value.source === 'relic-redirect' ? (
+          <p>{value.message}</p>
         ) : (
           <ProductionModeTransferText value={value} />
         )}

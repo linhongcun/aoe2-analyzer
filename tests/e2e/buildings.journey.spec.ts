@@ -130,7 +130,7 @@ test('building detail overview, civ scope toggle, unique/Mule Cart & tool entrie
   await pickCiv(page, '#building-civ', 'Britons');
   await expect(prod).toHaveAttribute('data-scope', 'civ');
   await expect(prod).toContainText('长弓兵');
-  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', /^#\/garrison-healing\?hv=1&b=82&civ=Britons&age=3/);
+  await expect(page.getByTestId('building-healing-entry')).toHaveAttribute('href', /^#\/building\/82\?tab=garrison&gmode=heal&hv=1&civ=Britons&age=3/);
 
   // Unavailable civ notice on Krepost (1251) & Mule Cart (1808)
   await openRoute(page, '/building/1251?civ=Franks', '#building h1');

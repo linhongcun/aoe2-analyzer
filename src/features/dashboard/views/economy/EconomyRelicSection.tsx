@@ -71,7 +71,7 @@ export default function EconomyRelicSection({
     ? [
         ...(aztecs ? [{ key: 'Aztecs', to: aztecs.href, name: '阿兹特克', value: <><Num>{fmtCompact(aztecs.goldPerMinute)} 金/分</Num> · <Num>{fmtCompact(aztecs.goldTotal)} 金</Num></>, note: <>团队加成 <Num>+33%</Num></> }] : []),
         ...(burgundians ? [{ key: 'Burgundians', to: burgundians.href, name: '勃艮第', value: <><Num>{fmtCompact(burgundians.goldPerMinute)} 金/分</Num> + <Num>{fmtCompact(burgundians.foodPerMinute)} 食/分</Num></>, note: '同时产金和食物' }] : []),
-        { key: 'Hindustanis', to: relicResult.hindustanisGtrHref, name: '印度斯坦', value: <><Num>{fmtCompact(relicResult.hindustanisGtrGoldPerMinute)} 金/分</Num> · <Num>{fmtCompact(relicResult.hindustanisGtrGoldTotal)} 金</Num></>, note: '研发大干道后' },
+        { key: 'Hindustanis', to: relicResult.hindustanisGtrHref, name: '印度斯坦', value: <><Num>{fmtCompact(relicResult.hindustanisGtrGoldPerMinute)} 金/分</Num> · <Num>{fmtCompact(relicResult.hindustanisGtrGoldTotal)} 金</Num></>, note: '已研究大干道，计入圣物产金与村民采金。' },
       ]
     : [];
 
@@ -90,7 +90,7 @@ export default function EconomyRelicSection({
         <div className="econ-relic-grid ds-grid-2">
           <EconomyCard
             title={<>常规圣物与特殊文明（占 <Num>0 人口</Num>）</>}
-            note={<><Num>{relicResult.baselineCount} 个</Num>文明为 <Num>2 件</Num> · <Num>60 金/分</Num>、<Num>10 分钟 600 金</Num>常规基线。</>}
+            note={<><Num>{relicResult.baselineCount} 个</Num>文明为 <Num>2 件</Num> · <Num>60 金/分</Num>、<Num>10 分钟 600 金</Num>常规基线。去持续生产看村民抵扣（城堡时代示例产线）。</>}
           >
             <div className="econ-relic-rows ds-grid-sm">
               {specialRelicRows.map((r) => (
@@ -107,7 +107,7 @@ export default function EconomyRelicSection({
             {armenians?.warnings.length ? <p className="econ-inline-note ds-inset ds-text2-xs">{joinWarnings(armenians.warnings)}</p> : null}
           </EconomyCard>
 
-          <EconomyCard icon={<Icon name="church" />} title="立陶宛圣物加攻档位" note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。</>}>
+          <EconomyCard icon={<Icon name="church" />} title="立陶宛圣物加攻档位" note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。去持续生产看村民抵扣（城堡时代示例产线）。</>}>
             <div className="econ-lithuania-grid ds-grid-2-sm">
               {relicResult.lithuanianTiers.map((tier) => (
                 <Link key={tier.count} className="econ-lithuania-tier" to={tier.href}>

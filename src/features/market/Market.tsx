@@ -16,19 +16,17 @@ import { Icon } from '../../shared/ui/Icon';
 import { hashShareUrl, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { MarketComparison } from './MarketComparison';
+import { MarketCopyTools } from './MarketCopyTools';
 import { MarketEditor } from './MarketEditor';
 import { MarketPlanResult } from './MarketPlanResult';
 import {
   areMarketPlansEqual,
-  copyHint,
   createMarketUndoSnapshot,
-  feedbackCopy,
   isDefaultMarketConfig,
   marketFirstErrorId,
   marketUndoTransition,
   planKey,
   planLetter,
-  shouldShowMarketNextComparison,
   withinFocusViewport,
   type MarketUndoFeedback,
 } from './marketView';
@@ -83,87 +81,6 @@ function useStickyWhenFits<T extends HTMLElement>() {
   return [ref, fits] as const;
 }
 
-function MarketCopyTools({
-  active,
-  plans,
-  invalid,
-  feedback,
-  onOverwrite,
-  onUndo,
-  onDismiss,
-}: {
-  active: 0 | 1;
-  plans: MarketConfig['plans'];
-  invalid: readonly [boolean, boolean];
-  feedback: MarketUndoFeedback | null;
-  onOverwrite: (source: 0 | 1) => void;
-  onUndo: () => void;
-  onDismiss: () => void;
-}) {
-  const same = areMarketPlansEqual(plans[0], plans[1]);
-  const hint = copyHint(same, invalid);
-  const copy = feedback ? feedbackCopy(feedback, active) : null;
-  return (
-    <div className="market-copy-tools">
-      <div className={`market-copy-row${same ? ' is-same' : ''}`} role="group" aria-label="覆盖方案">
-        {([0, 1] as const).map((source) => {
-          const target = source === 0 ? 1 : 0;
-          const keep = active === source;
-          const noteId = `market-copy-${planKey(source)}-note`;
-          const describedBy =
-            [!same ? noteId : '', hint && (same || invalid[source]) ? 'market-copy-hint' : ''].filter(Boolean).join(' ') || undefined;
-          return (
-            <div className="market-copy-option" key={source}>
-              <button
-                type="button"
-                className={`btn market-copy-button ${keep ? 'is-keep' : 'is-replace'}`}
-                disabled={same || invalid[source]}
-                aria-describedby={describedBy}
-                onClick={() => onOverwrite(source)}
-              >
-                <Icon name={source === 0 ? 'arrow-right' : 'arrow-left'} />
-                <span>用 {planLetter(source)} 覆盖 {planLetter(target)}</span>
-              </button>
-              {!same && (
-                <span id={noteId} className={`market-copy-direction ${keep ? 'is-keep' : 'is-replace'}`}>
-                  {keep ? '保留当前案' : '替换当前案'}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {hint && (
-        <p id="market-copy-hint" className={`market-copy-hint ds-row${invalid[0] || invalid[1] ? ' is-error' : ''}`}>
-          <Icon name="info" />
-          <span>{hint}</span>
-        </p>
-      )}
-      <div id="market-feedback" className={`market-feedback${feedback ? ' is-visible' : ' is-empty'}`}>
-        <div id="market-feedback-text" className="market-feedback-text" role="status" aria-live="polite" aria-atomic="true" tabIndex={-1}>
-          {copy && (
-            <>
-              <strong>{copy.primary}</strong>
-              <span>{copy.secondary}</span>
-            </>
-          )}
-        </div>
-        {feedback?.status === 'action' && (
-          <div className="market-feedback-actions ds-row">
-            <button id="market-undo" type="button" className="market-undo-button" onClick={onUndo}>
-              <Icon name="rotate-ccw" />
-              {feedback.action.type === 'reset' ? '撤销重置' : '撤销覆盖'}
-            </button>
-            <button id="market-dismiss" type="button" className="market-dismiss-button" onClick={onDismiss}>
-              关闭
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 const marketSearch = (config: MarketConfig) => '?' + encodeMarket(config);
 
 export default function Market() {
@@ -200,8 +117,25 @@ export default function Market() {
     navigate({ pathname: '/market', search: marketSearch(next) }, { replace: true });
   };
   const updatePlan = (index: 0 | 1, next: MarketPlan) => {
-    setUndoFeedback((current) => marketUndoTransition(current, { type: 'edit' }));
-    write({ plans: config.plans.map((plan, i) => (i === index ? next : plan)) as MarketConfig['plans'] });
+    const nextConfig: MarketConfig = {
+      plans: config.plans.map((plan, i) => (i === index ? next : plan)) as MarketConfig['plans'],
+    };
+    const wasDifferent = !areMarketPlansEqual(config.plans[0], config.plans[1]);
+    const nowSameAndValid =
+      areMarketPlansEqual(nextConfig.plans[0], nextConfig.plans[1]) &&
+      !marketErrors(nextConfig.plans[0]).length &&
+      !marketErrors(nextConfig.plans[1]).length;
+    if (wasDifferent && nowSameAndValid) {
+      setUndoFeedback((current) =>
+        marketUndoTransition(current, {
+          type: 'snapshot',
+          snapshot: snapshotBefore({ type: 'merge-edit', edited: index }, nextConfig),
+        }),
+      );
+    } else {
+      setUndoFeedback((current) => marketUndoTransition(current, { type: 'edit' }));
+    }
+    write(nextConfig);
   };
   const activePlan = config.plans[active]!;
   const visibleUndoFeedback = undoFeedback?.expectedSearch === location.search && undoFeedback.startKey !== location.key ? undoFeedback : null;
@@ -295,10 +229,11 @@ export default function Market() {
     if (!locked && !config.plans.some((plan) => marketErrors(plan).length)) await copy(() => hashShareUrl('/market', encodeMarket(config), true));
   };
 
-  const showNextCompare = shouldShowMarketNextComparison(config.plans, results);
+  const jumpTargetId = results[active]!.errors.length > 0 ? `market-summary-${active}` : 'market-compare-title';
   const { needed: jumpNeeded, jump } = useResultJump(
-    showNextCompare ? 'market-compare-title' : `market-summary-${active}`,
-    showNextCompare ? '[data-market-critical="next-compare"]' : `[data-market-critical="${active}"]`,
+    jumpTargetId,
+    `[data-market-critical="${active}"]`,
+    { direction: narrow ? 'up' : 'down', editSelector: '.market-edit-panel' },
   );
   const invalidIndex = ([0, 1] as const).find((index) => results[index]!.errors.length > 0);
   const copyNote = status || (invalidIndex !== undefined ? `${planLetter(invalidIndex)} 案待修正，暂不能复制两份方案链接。` : '');
@@ -315,7 +250,7 @@ export default function Market() {
         dock: {
           note: copyNote,
           actions: [
-            ...(jumpNeeded && !locked ? [{ label: '看结果', icon: 'arrow-down' as const, primary: true, onClick: jump }] : []),
+            ...(jumpNeeded && !locked ? [{ label: '看结果', icon: (narrow ? 'arrow-up' : 'arrow-down') as 'arrow-up' | 'arrow-down', primary: true, onClick: jump }] : []),
             ...(locked
               ? []
               : [
@@ -411,7 +346,7 @@ export default function Market() {
           label: '相关工具',
           layout: 'compact-3',
           links: [
-            { to: '/relic-income', label: '圣物收益', suffix: '（默认条件）' },
+            { to: '/dashboards/gold-and-cost', label: '造价与金流', suffix: '（圣物与金源）' },
             { to: '/production', label: '持续生产', suffix: '（默认条件）' },
             { to: '/eco-payoff', label: '经济科技收益', suffix: '（默认条件）' },
           ],

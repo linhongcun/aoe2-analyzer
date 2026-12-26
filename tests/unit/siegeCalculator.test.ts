@@ -22,7 +22,7 @@ import {
   healingPausedHeadline,
   healingSharePolicy,
   healingTimeDelta,
-} from '../../src/features/garrisonHealing/healingDisplay';
+} from '../../src/features/buildings/logic/healingDisplay';
 import {
   describeSiegeIncomingSource,
   formatSiegeSeconds,
@@ -256,7 +256,7 @@ describe('攻城与驻军治疗展示规则与 38×56 驻军反击提示矩阵',
       healingPausedHeadline('ineligible', 'enter', false),
     ]).toEqual([
       '默认条件 · 只算 1 名村民', '带入建筑与文明，默认从 1 HP 恢复到上限', 'plan', 'disabled', 'conditions',
-      '圣物可存放，但没有治疗资格。', '当前建筑没有可用驻留单位，请更换建筑。',
+      '圣物只能存放，没有生命值，无法测算回血。', '当前建筑没有可用驻留单位，请更换建筑。',
     ]);
   });
 });

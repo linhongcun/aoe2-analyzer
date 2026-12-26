@@ -1,4 +1,4 @@
-/** 经济看板板块 C1/C3：固定双建筑产能标杆与 1v1 圣物收入。 */
+/** 经济看板板块 C1/C3：固定双建筑产能标杆与圣物杠杆（直达持续生产城堡时代示例产线，issue 2626）。 */
 import { civs } from '../data';
 import {
   collapseRankingForSummary,
@@ -8,7 +8,7 @@ import {
   type ProductionBenchmarkMeta,
 } from './dashboardEconomyTypes';
 import { calculateProduction, encodeProduction, productionBuildings, type ProductionConfig } from './production';
-import { calculateRelicIncome, encodeRelicIncome, type RelicIncomeConfig, type RelicIncomeData } from './relicIncome';
+import { calculateRelicIncome, type RelicIncomeConfig, type RelicIncomeData } from './relicIncome';
 import { rankCompetition, type RankedRow } from './shared/rankViewHelpers';
 
 export type { EconomyContext };
@@ -127,6 +127,20 @@ const relicCfg = (civ: string, count: string, grandTrunkRoad = false): RelicInco
   atheism: ECONOMY_RELIC_BASELINE.atheism,
 });
 
+const relicExampleHref = (civ: string, count: string, grandTrunkRoad = false): string => {
+  const params = new URLSearchParams({ civ, age: '3', sup: '1', relics: count });
+  if (civ === 'Hindustanis' && grandTrunkRoad) {
+    params.set('techs', '506');
+    params.set('gtr', '1');
+    params.set('rows', '329:101:1');
+  } else if (civ === 'Aztecs') {
+    params.set('rows', '753:12:1');
+  } else if (civ === 'Burgundians' || civ === 'Lithuanians') {
+    params.set('rows', '38:101:1');
+  }
+  return `/production?${params.toString()}`;
+};
+
 export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult {
   const rows: RelicLeverageRow[] = [];
   for (const civ of civs) {
@@ -145,7 +159,7 @@ export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult
       foodTotal: result.resources.Food.total ?? 0,
       gap: result.gap,
       warnings: result.warnings,
-      href: `/relic-income?${encodeRelicIncome(cfg)}`,
+      href: relicExampleHref(civ.en, ECONOMY_RELIC_BASELINE.count),
       kind,
     });
   }
@@ -161,7 +175,7 @@ export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult
             cap: r.lithuanian.cap,
             goldPerMinute: r.resources.Gold.perMinute ?? 0,
             goldTotal: r.resources.Gold.total ?? 0,
-            href: `/relic-income?${encodeRelicIncome(cfg)}`,
+            href: relicExampleHref('Lithuanians', count),
           },
         ]
       : [];
@@ -173,7 +187,7 @@ export function computeRelicLeverage(data: RelicIncomeData): RelicLeverageResult
     specialRows,
     baselineCount: rows.length - specialRows.length,
     lithuanianTiers,
-    hindustanisGtrHref: `/relic-income?${encodeRelicIncome(hinduCfg)}`,
+    hindustanisGtrHref: relicExampleHref('Hindustanis', ECONOMY_RELIC_BASELINE.count, true),
     hindustanisGtrGoldPerMinute: hinduResult.status === 'valid' ? (hinduResult.resources.Gold.perMinute ?? 0) : 0,
     hindustanisGtrGoldTotal: hinduResult.status === 'valid' ? (hinduResult.resources.Gold.total ?? 0) : 0,
   };

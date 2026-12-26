@@ -19,7 +19,6 @@ import {
 } from '../../../domain/garrisonGeneral';
 import { unitTierOf } from '../../../domain/family';
 import { FEMALE_VILLAGER_ID, VILLAGER_UNIT_ID } from '../../../domain/gameIds';
-import { healingLink } from '../../../domain/garrisonHealing';
 import { AGE_ZH } from '../../../domain/ratings';
 import { sharePageUrl } from '../../../domain/shareUrl';
 import type { Building } from '../../../domain/types';
@@ -39,13 +38,27 @@ const GarrisonNote = ({ text }: { text: string }) => (
   <>{text.split(/(\+?\d+(?:\.\d+)?(?:\s*支箭)?)/g).map((part, i) => (/^\+?\d/.test(part) ? <span className="garrison-number" key={i}>{part}</span> : part))}</>
 );
 
-export default function GeneralGarrisonPreview({ b }: { b: Building }) {
+export default function GeneralGarrisonPreview({
+  b,
+  onInspectUnitHealing,
+}: {
+  b: Building;
+  onInspectUnitHealing?: (unitId: number, entry: GarrisonEntry) => void;
+}) {
   const core = useCore(),
     trees = useTrees();
-  return !core || !trees ? <Loading /> : <ReadyGarrison key={b.id} b={b} ctx={{ core, trees }} />;
+  return !core || !trees ? <Loading /> : <ReadyGarrison key={b.id} b={b} ctx={{ core, trees }} onInspectUnitHealing={onInspectUnitHealing} />;
 }
 
-function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext }) {
+function ReadyGarrison({
+  b,
+  ctx,
+  onInspectUnitHealing,
+}: {
+  b: Building;
+  ctx: GeneralGarrisonContext;
+  onInspectUnitHealing?: (unitId: number, entry: GarrisonEntry) => void;
+}) {
   const [params, setParams] = useSearchParams();
   const [pruneNotice, setPruneNotice] = useState(false);
   const { config, errors: parseErrors } = readGeneralGarrison(params, b);
@@ -119,10 +132,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
   const firing = result.mode === 'arrows' || result.mode === 'cannon';
   const projectile = result.mode === 'cannon' ? '炮弹' : '箭矢';
   const shortProjectile = result.mode === 'cannon' ? '发' : '箭';
-  const singleOccupant = config.rows.length === 1 ? config.rows[0] : undefined;
-  const healingHref = !errors.length
-    ? healingLink(ctx, { buildingId: b.id, civ: config.civ, age: config.age, techs: config.techs, ...(singleOccupant ? { unitId: singleOccupant.unitId, entry: singleOccupant.entry } : {}) })
-    : null;
+  const relicProductionHref = `/production?civ=${encodeURIComponent(config.civ)}&age=${config.age}&sup=1&relics=2`;
   const unitRecOf = (id: number) => ctx.core.unitById[id] ?? (id === FEMALE_VILLAGER_ID ? ctx.core.unitById[VILLAGER_UNIT_ID] : undefined);
 
   return (
@@ -135,13 +145,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
         <button type="button" disabled={errors.length > 0} onClick={() => !errors.length && void copyLink(shareUrl)}>复制驻军方案</button>
       </div>
       {compatible.some((u) => u.canDeposit) && (
-        <p><Link className="community-tool-entry" to="/relic-income">按已生效数量预览圣物收益</Link></p>
-      )}
-      {healingHref && (
-        <>
-          <p><Link className="btn community-tool-entry" to={healingHref}>{singleOccupant ? '按此单位查看驻军回血' : '查看单目标回血，进入后选择对象'}</Link></p>
-          <p className="note">回血为独立的单目标预览，不迁移混合数量；可迁移的文明、时代、单位和相关科技会保留。</p>
-        </>
+        <p><Link className="community-tool-entry" to={relicProductionHref}>去持续生产看圣物抵扣</Link></p>
       )}
 
       <fieldset className="garrison-controls garrison-general-controls" aria-label="驻军配置" disabled={parseErrors.length > 0}>
@@ -239,6 +243,22 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
                 <input type="number" min="0" step="1" aria-label={singleVillager ? '驻军人数' : `驻军数量 ${i + 1}`} value={row.count} onChange={(e) => change({ count: e.target.value })} />
               </label>
               <button type="button" aria-label={`移除驻军单位 ${i + 1}`} onClick={() => update({ ...config, rows: config.rows.filter((_, n) => n !== i) })}>移除</button>
+              {onInspectUnitHealing && isRowCompatible && row.entry !== 'deposit' && (
+                <button
+                  type="button"
+                  className="garrison-row-heal-btn"
+                  data-testid={`garrison-inspect-heal-${i}`}
+                  onClick={() => onInspectUnitHealing(row.unitId, row.entry)}
+                >
+                  测此单位回血
+                </button>
+              )}
+              {row.entry === 'deposit' && (
+                <p className="note garrison-row-note">
+                  圣物只能存放，没有生命值，无法测算回血。
+                  <Link className="ulink" to={relicProductionHref}>去持续生产看圣物抵扣</Link>
+                </p>
+              )}
               {firing && contribution && <GarrisonContributionBar row={contribution} />}
               <p className="note garrison-row-note"><GarrisonNote text={`${known?.reason ?? ''} ${firing ? (contribution?.reason ?? '') : ''}`} /></p>
             </div>
@@ -365,7 +385,7 @@ function ReadyGarrison({ b, ctx }: { b: Building; ctx: GeneralGarrisonContext })
       <div className="garrison-notes ds-muted-sm">
         <h3>计算口径与限制</h3>
         <p>使用固定 DE {__DATA_SOURCES__.patch.build} 数据和公开驻军公式，尚未完成该版本客户端逐项对账。弹丸数为健康建筑有合法目标时的理论预览，不代表齐射伤害或胜负。</p>
-        <p>只显示当前文明、时代可用的普通单位及明确的特殊存放对象。生产后留驻不代表可以从外部重新进入；国王属于弑君模式。盟友、转换单位、战役英雄、治疗和经济收益不在此页模拟。</p>
+        <p>只显示当前文明、时代可用的普通单位及明确的特殊存放对象。生产后留驻不代表可以从外部重新进入；国王属于弑君模式。盟友、转换单位、战役英雄和经济收益不在此页模拟。</p>
         <p>多弹丸单位使用公开公式估算；蓄力额外弹丸按未蓄力状态处理。不能确认的贡献显示“待核实”，不会当作零。</p>
         <a href="https://ugc.aoe2.rocks/general/attributes/attributes/#130-garrison-firepower" target="_blank" rel="noreferrer">查看驻军火力属性说明</a>
       </div>

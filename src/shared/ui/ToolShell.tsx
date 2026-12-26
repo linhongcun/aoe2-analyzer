@@ -102,7 +102,7 @@ function measureSafeViewportBounds(): { top: number; bottom: number } {
 
 function scrollControlIntoSafeViewport(control: HTMLElement): void {
   const block =
-    control.closest<HTMLElement>('.relic-conflict, .relic-field, .calc-field, label') ?? control;
+    control.closest<HTMLElement>('.calc-field, label') ?? control;
   const { top, bottom } = measureSafeViewportBounds();
   const safeHeight = bottom - top;
   const blockRect = block.getBoundingClientRect();

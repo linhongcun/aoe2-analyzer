@@ -46,6 +46,7 @@ import {
   marketCompletionPreview,
   marketErrorTargetId,
   marketFailureView,
+  marketGuildsSavingSummary,
   marketProgressStatus,
   marketTotalOverflowIndex,
   marketUiError,
@@ -148,9 +149,19 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
       1, 'market-order-a-2-lots', '填 0–10 亿的整数。',
     ]);
 
+    const defCfg = defaultMarketConfig();
+    const resA = calculateMarket(defCfg.plans[0]);
+    const resB = calculateMarket(defCfg.plans[1]);
+    expect([defCfg.plans[0].guilds, defCfg.plans[1].guilds, resA.stock.Gold, resB.stock.Gold]).toEqual([false, true, 31, 88]);
+    expect(marketGuildsSavingSummary(defCfg.plans, [resA, resB])).toBe('方案 B 净省 57 金 · 同卖 200 石、买 100 食，不计研究开销。');
+    expect(isDefaultMarketConfig(defCfg)).toBe(true);
+    expect(isDefaultMarketConfig({ plans: [defCfg.plans[0], defCfg.plans[0]] })).toBe(false);
+    expect(isDefaultMarketConfig({ plans: [defCfg.plans[1], defCfg.plans[0]] })).toBe(false);
+    expect(marketGuildsSavingSummary([plan(), plan()], [calculateMarket(plan()), calculateMarket(plan())])).toBeNull();
+
     const base = plan({ stock: { Gold: '0077' }, base: { Food: '0115' } });
     const rearranged = JSON.parse('{"orders":[{"lots":"2","direction":"sell","resource":"Stone"},{"lots":"1","direction":"buy","resource":"Food"}],"base":{"Stone":"130","Wood":"100","Food":"0115"},"stock":{"Stone":"200","Gold":"0077","Wood":"0","Food":"0"},"unique":false,"guilds":false,"civ":"Britons"}') as MarketPlan;
-    expect([areMarketPlansEqual(base, rearranged), areMarketPlansEqual(base, plan({ stock: { Gold: '77' }, base: { Food: '0115' } })), isDefaultMarketConfig(defaultMarketConfig())]).toEqual([true, false, true]);
+    expect([areMarketPlansEqual(base, rearranged), areMarketPlansEqual(base, plan({ stock: { Gold: '77' }, base: { Food: '0115' } }))]).toEqual([true, false]);
 
     const cfg = defaultMarketConfig();
     const snap = createMarketUndoSnapshot({ action: { type: 'overwrite', source: 0, target: 1 }, config: cfg, active: 1, baseOpen: { 0: true, 1: false }, lastFields: { 0: 'a', 1: 'b' }, expectedSearch: '?v=1', startKey: 'k' });
@@ -159,6 +170,11 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
     const actState = marketUndoTransition(null, { type: 'snapshot', snapshot: snap });
     const restState = marketUndoTransition(actState, { type: 'undo', expectedSearch: '?v=1&r' });
     expect([actState?.status, restState?.status, marketUndoTransition(actState, { type: 'edit' }), marketUndoTransition(restState, { type: 'edit' })]).toEqual(['action', 'restored', null, null]);
+
+    const mergeSnap = createMarketUndoSnapshot({ action: { type: 'merge-edit', edited: 1 }, config: defaultMarketConfig(), active: 1, baseOpen: { 0: false, 1: false }, lastFields: { 0: 'a', 1: 'b' }, expectedSearch: '?v=1', startKey: 'm' });
+    const mergeAct = marketUndoTransition(null, { type: 'snapshot', snapshot: mergeSnap });
+    const mergeRest = marketUndoTransition(mergeAct, { type: 'undo', expectedSearch: '?v=1&m' });
+    expect([mergeAct?.status, mergeAct?.action.type, mergeRest?.status]).toEqual(['action', 'merge-edit', 'restored']);
 
     const canMerge = (a: MarketPlan, b: MarketPlan) => shouldMergeMarketComparison([a, b], [calculateMarket(a), calculateMarket(b)]);
     expect([canMerge(plan(), plan()), canMerge(plan({ civ: 'Saracens' }), plan({ civ: 'Saracens' })), canMerge(plan(), plan({ civ: 'Franks' })), canMerge(plan({ stock: { Gold: '' } }), plan())]).toEqual([
@@ -189,7 +205,7 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
         plan({ stock: { Gold: '120' } }),
         {
           state: 'shortfall', tone: 'warn', required: 152, available: 151, margin: -1, shortfall: 1, surplus: 0, checkResource: 'Gold',
-          conclusion: '还缺 1 金', support: '再买 100 食物 · 买价 152 金 · 现有 151 金',
+          conclusion: '再买 1 组还缺 1 金', support: '再买 100 食物 · 买价 152 金 · 现有 151 金',
         },
       ],
       [
@@ -213,7 +229,7 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
         plan({ stock: { Stone: '200' }, orders: [{ resource: 'Stone', direction: 'sell', lots: '2' }] }),
         {
           state: 'shortfall', tone: 'warn', required: 100, available: 0, margin: -100, shortfall: 100, surplus: 0, checkResource: 'Stone',
-          conclusion: '还缺 100 石料', support: '再卖 100 石料 · 可换 88 金 · 现有 0 石料',
+          conclusion: '再卖 1 组还缺 100 石料', support: '再卖 100 石料 · 可换 88 金 · 现有 0 石料',
         },
       ],
     ];

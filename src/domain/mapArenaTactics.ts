@@ -4,7 +4,7 @@ import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availab
 import type { EcoData } from './buildSim';
 import { simulateBuilding } from './buildingSim';
 import { calculateConstruction, idealConstructionSeconds } from './construction';
-import { buildSafeConstructionLink, buildSafeRelicLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
+import { buildSafeConstructionLink, buildSafeSiegeLink, dedupeDefenderCaveats, selectDisplayBreachRows } from './mapAnalysisDisplay';
 import { calculateForwardDropLedger } from './mapAnalysisEco';
 import type { RangeCoverageResult } from './mapAnalysisTypes';
 import type {
@@ -141,16 +141,16 @@ function buildRelicControlCard(input: MapArenaTacticsInput): ArenaRelicControlCa
     ...(input.civ === 'Aztecs' ? ['阿兹特克圣物产金 +33%（团队加成同口径），中场护送可由鹰勇士系承担。'] : []),
     ...(rc?.civHighlights.burmeseRelicsVisibleAtStart ? ['缅甸开局全图可见圣物位置，无需盲探中场，可提前规划斥候/轻骑与僧侣路线。'] : []),
     ...(rc?.civHighlights.armenianFreeRelicNote ? [rc.civHighlights.armenianFreeRelicNote] : []),
-    ...(input.civ === 'Hindustanis' ? ['印度斯坦帝王时代研究独特科技「大干道」可使圣物产金再 +10%（本卡默认未研究，可在圣物收益计算器开启核对）。'] : []),
+    ...(input.civ === 'Hindustanis' ? ['印度斯坦自城堡时代可研究大干道，圣物产金增加 10%。本卡按未研究计算。'] : []),
     ...(rc?.civHighlights.opponentHunsAtheismWarning ? [rc.civHighlights.opponentHunsAtheismWarning] : []),
   ];
   const rmsFile = input.model.rmsAnchor.scriptFile.split('/').pop() ?? 'Arena.rms';
   return {
     kind: 'relicControl', feudalMonkLocked: input.age < 3, escortNearest: input.relicEscortNearest, escortFarthest: input.relicEscortFarthest,
-    relicStatus: input.relicStatus, relicControl: rc, stoneWallEnclosure, lithuanianRule, civNotes, relicToolLink: buildSafeRelicLink(rc),
+    relicStatus: input.relicStatus, relicControl: rc, stoneWallEnclosure, lithuanianRule, civNotes,
     boundaries: [
       `${rmsFile} 全图生成 ${input.zoneSummary.center.relicCount} 件圣物（距出生点 ≥ ${input.zoneSummary.center.relicMinDistanceFromPlayerTiles} 格），并不保证全部落于几何正中；圣物仅在交存修道院后开始产金，未计对招、抢杀与敌方拆墙。`,
-      '圣物收益计算器链接按 7 键协议复算已存放收益（不含地图键）；护送行军、僧侣往返与 4 格石墙围圣物工时留在上方卡片核对。',
+      '仅计算已存放圣物的累计产出，不计护送与存放前的时间。',
     ],
   };
 }

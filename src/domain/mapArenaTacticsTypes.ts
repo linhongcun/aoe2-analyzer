@@ -41,7 +41,7 @@ export interface ArenaRelicControlCardModel {
   readonly escortFarthest: TravelTimeResult | null; readonly relicStatus: 'loading' | 'ready' | 'error';
   readonly relicControl: RelicControlLedgerResult | null; readonly stoneWallEnclosure: ArenaStoneWallEnclosure;
   readonly lithuanianRule: { readonly active: boolean; readonly maxAttackBonus: number; readonly applicableUnitIds: readonly number[] } | null;
-  readonly civNotes: readonly string[]; readonly relicToolLink: string | null; readonly boundaries: readonly string[];
+  readonly civNotes: readonly string[]; readonly boundaries: readonly string[];
 }
 export type BackForestCutTier = 'range_aoe' | 'castle_early_elephant' | 'point_fallback';
 export interface BackForestCutOption {

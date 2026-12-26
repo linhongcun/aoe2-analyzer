@@ -94,7 +94,6 @@ test('six tools share pill primary/secondary buttons across widths & themes whil
     ['/production', '[data-testid="production-total"]'],
     ['/construction', '#construction-result-title'],
     ['/eco-payoff', '[data-testid="eco-balance"]'],
-    ['/relic-income', '.relic-big'],
     ['/market', '.market-compare'],
     ['/simulator', '.simw-config'],
   ] as const;

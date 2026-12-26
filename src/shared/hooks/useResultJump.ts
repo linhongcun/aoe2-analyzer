@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export function useResultJump(targetId: string, criticalSelector: string) {
+export interface ResultJumpOptions {
+  readonly direction?: 'down' | 'up';
+  readonly editSelector?: string;
+}
+
+export function useResultJump(targetId: string, criticalSelector: string, options?: ResultJumpOptions) {
+  const direction = options?.direction ?? 'down';
+  const editSelector = options?.editSelector;
   const [needed, setNeeded] = useState(false);
 
   useEffect(() => {
@@ -21,6 +28,13 @@ export function useResultJump(targetId: string, criticalSelector: string) {
       const targetRect = target.getBoundingClientRect();
       const criticalRect = critical.getBoundingClientRect();
       const criticalVisible = criticalRect.top >= 0 && criticalRect.bottom <= visibleBottom;
+      if (direction === 'up') {
+        const editEl = editSelector ? document.querySelector<HTMLElement>(editSelector) : null;
+        const editRect = editEl?.getBoundingClientRect();
+        const editVisible = editRect ? editRect.top < visibleBottom && editRect.bottom > 0 : true;
+        setNeeded(targetRect.top <= -8 && editVisible && !criticalVisible);
+        return;
+      }
       const beforeOrAtTarget = targetRect.top > -8;
       setNeeded(beforeOrAtTarget && !criticalVisible);
     };
@@ -38,7 +52,7 @@ export function useResultJump(targetId: string, criticalSelector: string) {
       window.removeEventListener('resize', schedule);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [criticalSelector, targetId]);
+  }, [criticalSelector, direction, editSelector, targetId]);
 
   const jump = useCallback(() => {
     const target = document.getElementById(targetId);

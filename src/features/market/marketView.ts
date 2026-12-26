@@ -3,7 +3,7 @@ import {
   MARKET_LOT_LIMIT,
   MARKET_RESOURCES,
   STOCK_RESOURCES,
-  defaultMarketPlan,
+  defaultMarketConfig,
   marketHasGuilds,
   marketQuote,
   type MarketOrder,
@@ -34,8 +34,29 @@ export function areMarketPlansEqual(a: MarketPlan, b: MarketPlan): boolean {
 }
 
 export function isDefaultMarketConfig(config: MarketConfig): boolean {
-  const defaults = defaultMarketPlan();
-  return config.plans.every((plan) => areMarketPlansEqual(plan, defaults));
+  const defaults = defaultMarketConfig();
+  return areMarketPlansEqual(config.plans[0], defaults.plans[0]) && areMarketPlansEqual(config.plans[1], defaults.plans[1]);
+}
+
+function summarizeOrdersBrief(orders: readonly MarketOrder[]): string {
+  return orders
+    .map((o) => `${o.direction === 'buy' ? '买' : '卖'} ${marketNum(Number(o.lots) * MARKET_DATA.engine.lot)} ${(RES_ZH[o.resource] ?? o.resource).slice(0, 1)}`)
+    .join('、');
+}
+
+/** 仅当两案均有效且全部成交、除 guilds 外完全一致且余金有差时返回净省摘要（issue 2626）。 */
+export function marketGuildsSavingSummary(plans: readonly MarketPlan[], results: readonly MarketResult[]): string | null {
+  const [a, b] = plans;
+  const [ra, rb] = results;
+  if (!a || !b || !ra || !rb) return null;
+  if (ra.errors.length || rb.errors.length || ra.failure || rb.failure) return null;
+  if (a.guilds === b.guilds) return null;
+  if (!areMarketPlansEqual({ ...a, guilds: false }, { ...b, guilds: false })) return null;
+  const diff = rb.stock.Gold - ra.stock.Gold;
+  if (diff === 0) return null;
+  const winner = diff > 0 ? 'B' : 'A';
+  const orderText = a.orders.length > 0 ? `同${summarizeOrdersBrief(a.orders)}，` : '';
+  return `方案 ${winner} 净省 ${marketNum(Math.abs(diff))} 金 · ${orderText}不计研究开销。`;
 }
 
 export function shouldMergeMarketComparison(plans: readonly MarketPlan[], results: readonly MarketResult[]): boolean {
@@ -45,7 +66,10 @@ export function shouldMergeMarketComparison(plans: readonly MarketPlan[], result
   return areMarketPlansEqual(planA, planB) && resultA.errors.length === 0 && resultB.errors.length === 0;
 }
 
-export type MarketUndoAction = { type: 'overwrite'; source: 0 | 1; target: 0 | 1 } | { type: 'reset' };
+export type MarketUndoAction =
+  | { type: 'overwrite'; source: 0 | 1; target: 0 | 1 }
+  | { type: 'reset' }
+  | { type: 'merge-edit'; edited: 0 | 1 };
 
 export interface MarketUndoSnapshot {
   action: MarketUndoAction;
@@ -157,11 +181,19 @@ export function copyHint(same: boolean, invalid: readonly [boolean, boolean]): s
 export function feedbackCopy(feedback: MarketUndoFeedback, active: 0 | 1): { primary: string; secondary: string } {
   const editing = `正在编辑 ${planLetter(active)}。`;
   if (feedback.status === 'restored') {
-    const restored = feedback.action.type === 'reset' ? '已恢复重置前的两案。' : `已恢复方案 ${planLetter(feedback.action.target)}。`;
+    const restored =
+      feedback.action.type === 'reset'
+        ? '已恢复重置前的两案。'
+        : feedback.action.type === 'merge-edit'
+          ? `已撤回对方案 ${planLetter(feedback.action.edited)} 的修改。`
+          : `已恢复方案 ${planLetter(feedback.action.target)}。`;
     return { primary: restored, secondary: editing };
   }
   if (feedback.action.type === 'reset') {
     return { primary: '两案已恢复默认条件。', secondary: `${editing}修改后将无法撤销。` };
+  }
+  if (feedback.action.type === 'merge-edit') {
+    return { primary: '两案条件已相同，已合并为一份结果。', secondary: `${editing}修改后将无法撤销。` };
   }
   return {
     primary: `${planLetter(feedback.action.source)} 已保留，${planLetter(feedback.action.target)} 已被覆盖。`,
@@ -343,7 +375,7 @@ function marketCompletionCopy(
       ? [textPart(`${action} `), textPart('1 组', true), textPart(' · 刚好够')]
       : state === 'surplus'
         ? [textPart(`${action} `), textPart('1 组', true), textPart(' · 余 '), textPart(`${marketNum(difference)} ${balanceUnit}`, true)]
-        : [textPart('还缺 '), textPart(`${marketNum(difference)} ${balanceUnit}`, true)];
+        : [textPart(`再${direction === 'buy' ? '买' : '卖'} 1 组还缺 `), textPart(`${marketNum(difference)} ${balanceUnit}`, true)];
   const supportParts = [
     textPart(`${direction === 'buy' ? '再买' : '再卖'} `),
     textPart(`${marketNum(MARKET_DATA.engine.lot)} ${resourceName}`, true),

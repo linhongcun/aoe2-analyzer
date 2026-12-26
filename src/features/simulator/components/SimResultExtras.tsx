@@ -113,7 +113,7 @@ export function SimRelatedToolsCard({ civ, civZh, duelExport }: { civ: string; c
             testHook: 'simw-goto-formations',
           },
           { to: '/siege', label: '攻城拆建筑', suffix: '（默认条件）' },
-          { to: '/garrison-healing', label: '驻军回血', suffix: '（默认条件）' },
+          { to: `/building/82?tab=garrison&gmode=heal&civ=${encodeURIComponent(civ)}&age=3`, label: '建筑驻军回血' },
           { to: '/techs', label: '科技百科' },
           { to: '/units', label: '单位百科' },
         ],

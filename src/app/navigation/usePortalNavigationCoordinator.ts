@@ -54,7 +54,7 @@ function shouldTrackDetailToolLink(currentPath: string, rawHref: string): boolea
   const hashPart = rawHref.startsWith('#') ? rawHref.slice(1) : rawHref;
   const normalized = normalizeFullRoute(hashPart);
   const path = normalized.split(/[?#]/u)[0] ?? '';
-  if (path === '/siege' || path === '/garrison-healing') return true;
+  if (path === '/siege') return true;
   if (currentPath.startsWith('/unit/') && path.startsWith('/building/')) {
     const q = normalized.indexOf('?');
     const params = new URLSearchParams(q >= 0 ? normalized.slice(q + 1) : '');

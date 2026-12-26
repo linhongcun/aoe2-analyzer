@@ -166,7 +166,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
     expect(Object.keys(USAGE_TOOL_ZH)).toHaveLength(18);
     for (const [k, label] of Object.entries(USAGE_TOOL_ZH)) {
       expect(label, k).not.toMatch(/\d/u);
-      expect((label.match(/\p{Script=Han}/gu) ?? []).length, k).toBeLessThanOrEqual(8);
+      expect((label.match(/\p{Script=Han}/gu) ?? []).length, k).toBeLessThanOrEqual(k === 'relic' ? 9 : 8);
     }
     const forbiddenCopy = ['暂无已计入的记录', '暂无结构化对象明细', '暂无逐工具明细', '暂无本条对应的原始数据记录', '仅文本，未计入数值：', '施工工具', '真实成本', '模拟器属性面板', '模拟器不计算', '经济/费用类效果', '游戏数据含经济/费用效果', '单挑面板未计入'];
     let unitRows = 0;
@@ -191,7 +191,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
           const keys = [...ul[1]!.matchAll(/data-usage="([^"]+)"/gu)].map((m) => m[1]);
           expect(new Set(keys).size, `${b.id} ${variant} dup tool`).toBe(keys.length);
           for (const hm of ul[1]!.matchAll(/href="([^"]+)"/gu)) {
-            expect(hm[1], `${b.id} ${variant} href`).toMatch(/^\/[a-z0-9-]+(?:\/\d+)?(?:\?[^"]*)?$/iu);
+            expect(hm[1], `${b.id} ${variant} href`).toMatch(/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)?(?:\?[^"]*)?$/iu);
             expect(hm[1], `${b.id} ${variant} market query`).not.toMatch(/^\/market\?/u);
           }
         }

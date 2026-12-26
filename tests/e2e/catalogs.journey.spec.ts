@@ -350,7 +350,7 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     all.push(await measureOne(armyInput, { target: 'army-unit-picker', width: 1280, theme, state: 'focused-empty', surface: 'surface' }));
     await page.keyboard.press('Escape');
 
-    await openRoute(page, '/garrison-healing', '#healing-unit', { viewport: { width: 1280, height: 900 }, theme });
+    await openRoute(page, '/building/109?tab=garrison&gmode=heal&civ=Britons&age=3', '#healing-unit', { viewport: { width: 1280, height: 900 }, theme });
     all.push(
       await measureDialogInput(page, '#healing-unit', '.uop-panel input.cp-q', {
         target: 'unit-option-picker', width: 1280, theme, state: 'focused-empty', surface: 'control',

@@ -97,6 +97,28 @@ if (dashModelMeta) {
   writeFileSync(path.join(dir, 'index.html'), html);
   legacyCount += 1;
 }
+// issue 2626：保留旧圣物收益与驻军回血兼容页（HTTP 200、noindex、不入 sitemap.xml），完整保留 query 交给 LegacyToolRedirect。
+const legacyToolCompat = [
+  { legacyRel: 'relic-income/', canonicalRel: 'dashboards/gold-and-cost/', route: '/relic-income', metaKey: '/dashboards/gold-and-cost' },
+  { legacyRel: 'garrison-healing/', canonicalRel: 'building/109/', route: '/garrison-healing', metaKey: '/building/109' },
+  { legacyRel: 'garrison/', canonicalRel: 'building/109/', route: '/garrison-healing', metaKey: '/building/109' },
+  { legacyRel: 'garrison-general/', canonicalRel: 'building/109/', route: '/garrison-healing', metaKey: '/building/109' },
+];
+for (const entry of legacyToolCompat) {
+  const compatMeta = pages[entry.metaKey];
+  if (!compatMeta) continue;
+  const canonicalUrl = new URL(entry.canonicalRel, site).href;
+  const siteName = '帝国时代 II 分析器';
+  const title = compatMeta.title === siteName ? siteName : `${compatMeta.title} | ${siteName}`;
+  const image = new URL(`og/${imageKey(entry.metaKey, compatMeta)}.png`, site).href;
+  const boot = `(()=>{if(location.hash)return;history.replaceState(null,'',location.pathname+location.search+'#'+${JSON.stringify(entry.route)}+location.search);})();`;
+  const head = `<base href="../">\n<meta name="robots" content="noindex">\n<meta name="description" content="${escape(compatMeta.description)}">\n<link rel="canonical" href="${escape(canonicalUrl)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(compatMeta.description)}">\n<meta property="og:url" content="${escape(canonicalUrl)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
+  const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
+  const dir = path.join('dist', entry.legacyRel);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'index.html'), html);
+  legacyCount += 1;
+}
 writeFileSync(
   'dist/sitemap.xml',
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((url) => `<url><loc>${escape(url)}</loc></url>`).join('')}</urlset>\n`,

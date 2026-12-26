@@ -152,17 +152,13 @@ export function SandboxArenaRelicTab({
 
       {card.civNotes.length > 0 && <ul className="sbx-arena-note-list" data-testid="arena-relic-civ-notes">{card.civNotes.map((n) => <li key={n}>{n}</li>)}</ul>}
 
-      <div className="sbx-arena-action-bar">
-        {card.relicToolLink ? (
-          <Link className="sbx-ms-btn is-primary nw" to={card.relicToolLink} data-testid="arena-relic-tool-link">
-            <Icon name="church" /><span>在圣物收益计算器复算</span><Icon name="arrow-right" />
-          </Link>
-        ) : isGeneric ? (
+      {isGeneric && (
+        <div className="sbx-arena-action-bar">
           <p className="sbx-ms-banner is-info" data-testid="arena-relic-generic-hint">
-            <Icon name="info" /><span>当前为通用文明基线，圣物收益计算器限定 56 个具名文明；在顶部选择具体文明后可携参前往圣物收益计算器复算。</span>
+            <Icon name="info" /><span>当前为通用文明基线，不含单文明加成。</span>
           </p>
-        ) : null}
-      </div>
+        </div>
+      )}
 
       <ul className="sbx-arena-boundaries">{card.boundaries.map((b) => <li key={b}>{b}</li>)}</ul>
     </div>

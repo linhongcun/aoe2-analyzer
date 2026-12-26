@@ -25,7 +25,6 @@ import {
 } from '../../src/domain/mapAnalysisCombat';
 import {
   buildSafeConstructionLink,
-  buildSafeRelicLink,
   buildSafeSiegeLink,
   dedupeDefenderCaveats,
   selectDisplayBreachRows,
@@ -56,7 +55,7 @@ import {
   normalizeRoleForModel,
   resolveSpatialDistance,
 } from '../../src/domain/mapSpatial';
-import { decodeRelicIncome, validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
+import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { decodeSiegeWithTrim, SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
 import type { Trees } from '../../src/domain/types';
 
@@ -173,11 +172,6 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     const siegeDec = decodeSiegeWithTrim('?' + siegeLink!.split('?')[1]!, { units: core.units, buildings: core.buildings, techs: core.techs, trees });
     expect([siegeDec.trimmedTechs, siegeDec.trimmedArmor]).toEqual([[], []]);
     expect([buildSafeSiegeLink(unsupportedBreach.wall), buildSafeSiegeLink(null)]).toEqual([null, null]);
-
-    const relicLink = buildSafeRelicLink(relFr);
-    expect(relicLink?.startsWith('/relic-income?')).toBe(true);
-    expect(decodeRelicIncome('?' + relicLink!.split('?')[1]!).errors).toEqual([]);
-    expect([buildSafeRelicLink(invalidRelic), buildSafeRelicLink(null)]).toEqual([null, null]);
 
     expect(arena.mapId).toBe('arena');
   });

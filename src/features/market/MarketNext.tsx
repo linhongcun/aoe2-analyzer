@@ -1,3 +1,4 @@
+/** 追加下一组试算区（统一置于全部主卡之后，中性弱化层级，不含 data-market-critical，issue 2626）。 */
 import { Fragment } from 'react';
 import { Icon } from '../../shared/ui/Icon';
 import { planLetter, type MarketCompletionPreview, type MarketCompletionTextPart } from './marketView';
@@ -22,15 +23,13 @@ export function MarketNextPanel({
   preview,
   planIndex,
   editing = false,
-  critical,
 }: {
   preview: MarketCompletionPreview;
   planIndex?: number;
   editing?: boolean;
-  critical?: number;
 }) {
   return (
-    <div className={`market-next is-${preview.tone}`} data-market-critical={critical}>
+    <div className={`market-next is-${preview.tone}`}>
       {planIndex !== undefined && (
         <p className="market-next-plan">
           <strong>方案 {planLetter(planIndex)}</strong>
@@ -38,7 +37,7 @@ export function MarketNextPanel({
         </p>
       )}
       <p className="market-next-conclusion">
-        <Icon name={preview.tone === 'good' ? 'check' : 'triangle-alert'} className="ic market-next-icon" />
+        <Icon name={preview.tone === 'good' ? 'check' : 'info'} className="ic market-next-icon" />
         <strong>
           <CopyParts parts={preview.copy.conclusionParts} />
         </strong>
@@ -50,12 +49,24 @@ export function MarketNextPanel({
   );
 }
 
-export function MarketNextCompare({ entries }: { entries: readonly { index: number; preview: MarketCompletionPreview; editing: boolean }[] }) {
+export function MarketNextCompare({
+  entries,
+  heading,
+}: {
+  entries: readonly { index: number; preview: MarketCompletionPreview; editing: boolean }[];
+  heading: string;
+}) {
   return (
-    <div className="market-next-compare" data-market-critical="next-compare">
-      {entries.map(({ index, preview, editing }) => (
-        <MarketNextPanel preview={preview} planIndex={index} editing={editing} key={index} />
-      ))}
-    </div>
+    <section className="market-next-compare-wrap" aria-label={heading}>
+      <div className="market-next-head">
+        <h3>{heading}</h3>
+        <p>沿用各案最后一单的方向和资源，试算再做 1 组。不计入本单。</p>
+      </div>
+      <div className={`market-next-compare${entries.length === 1 ? ' is-single' : ''}`}>
+        {entries.map(({ index, preview, editing }) => (
+          <MarketNextPanel preview={preview} planIndex={entries.length > 1 ? index : undefined} editing={editing && entries.length > 1} key={index} />
+        ))}
+      </div>
+    </section>
   );
 }
