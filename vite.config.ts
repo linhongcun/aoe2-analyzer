@@ -329,7 +329,7 @@ function manualChunks(id: string): string | undefined {
   if (CATALOG_UI_KIT_FILES.has(rel)) return 'catalog-ui-kit';
   if (SHARED_UI_KIT_FILES.has(rel)) return 'shared-ui-kit';
   if (rel === 'src/domain/siege.ts' || rel === 'src/domain/siegeUrl.ts') return 'siege';
-  if (rel === 'src/domain/production.ts' || rel === 'src/domain/productionSupplyTypes.ts' || rel === 'src/domain/productionTechAge.ts' || rel === 'src/domain/unitTrainingSites.ts' || rel === 'src/domain/buildTimeFacts.ts' || rel === 'src/domain/foodAmountFacts.ts' || rel === 'src/domain/market.ts') return 'production-core';
+  if (rel === 'src/domain/productionCatalog.ts' || rel === 'src/domain/frontlineRoute.ts' || rel === 'src/domain/productionSupplyTypes.ts' || rel === 'src/domain/productionTechAge.ts' || rel === 'src/domain/unitTrainingSites.ts' || rel === 'src/domain/buildTimeFacts.ts' || rel === 'src/domain/foodAmountFacts.ts' || rel === 'src/domain/market.ts') return 'production-core';
   return undefined;
 }
 

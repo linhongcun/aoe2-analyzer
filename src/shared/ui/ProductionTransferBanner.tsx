@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn } from '../../data';
-import { DEFAULT_PRODUCTION_COUNT } from '../../domain/production';
+import { DEFAULT_PRODUCTION_COUNT } from '../../domain/productionCatalog';
 import type { ProductionTransferNotice } from '../../domain/productionTransfer';
 import { AGE_ZH } from '../../domain/ratings';
 import { readProductionTransfer, withoutProductionTransfer } from '../utils/productionTransferState';

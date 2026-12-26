@@ -17,6 +17,7 @@ import {
 import { RES_ZH } from '../../domain/ratings';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 import { GeorgianChurchAuraCard, GurjaraMillCard, WeiTuntianCard } from './ProductionCivSupplyExtraCards';
+import { SaxonsDropOffCard, type SaxonsDropOffDraftState } from './SaxonsDropOffCard';
 
 const formatCoef = (value: number) => String(Number(value.toFixed(3)));
 
@@ -30,6 +31,9 @@ export function ProductionCivSupplySection({
   netLedgerUnknown = false,
   mode,
   syncedTechs = new Set<number>(),
+  fromFormationOrigin = false,
+  sdropDraftState,
+  onSdropDraftStateChange,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -40,6 +44,9 @@ export function ProductionCivSupplySection({
   netLedgerUnknown?: boolean;
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
+  fromFormationOrigin?: boolean;
+  sdropDraftState?: SaxonsDropOffDraftState;
+  onSdropDraftStateChange?: (next: SaxonsDropOffDraftState) => void;
 }) {
   const cs = readCivSupplyData();
   if (!cs) return null;
@@ -57,6 +64,7 @@ export function ProductionCivSupplySection({
     if ('millSheep' in part) keys.push('msheep');
     if ('millCows' in part) keys.push('mcow');
     if ('tuntian' in part || 'tuntianSoldiers' in part) keys.push('tunt');
+    if ('saxonsDropOffRate' in part) keys.push('sdrop');
     onSupply(next, keys.length ? { kind: 'supply-keys', keys } : { kind: 'supply-keys', keys: ['sup'] });
   };
 
@@ -283,6 +291,22 @@ export function ProductionCivSupplySection({
           <p className="note">DE 188329 固定数据。牧工工作率不等于每秒实际入库量。</p>
         </div>
       </section>
+    );
+  }
+  if (config.civ === cs.saxonsDropOff.civ && mode === 'legacy') {
+    return (
+      <SaxonsDropOffCard
+        ctx={ctx}
+        config={config}
+        rawRate={supply.civSpecific?.saxonsDropOffRate ?? '0'}
+        invalid={Boolean(validation.fieldErrors.saxonsDropOffRate)}
+        errorText={validation.fieldErrors.saxonsDropOffRate}
+        ledger={ledger}
+        fromFormationOrigin={fromFormationOrigin}
+        draftState={sdropDraftState ?? { draft: null, error: null, pendingCommit: null }}
+        onDraftStateChange={onSdropDraftStateChange ?? (() => {})}
+        onPatchCiv={patchCiv}
+      />
     );
   }
   return null;

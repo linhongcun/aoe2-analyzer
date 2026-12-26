@@ -131,6 +131,8 @@ class EcoAndArmyBuildTests(unittest.TestCase):
             ],
         )
         self.assertEqual(cs['tuntian'], {'civ': 'Wei', 'tech': 1061, 'effectId': 1061, 'age': 3, 'researchBuilding': 82, 'res287': 3.0, 'effectFunction': 4, 'periodSeconds': 100})
+        self.assertEqual(cs['saxonsDropOff'], {'age': 1, 'buildTime': 35, 'buildings': [68, 562, 584], 'civ': 'Saxons', 'cost': {'Wood': 100}, 'effectId': 1465, 'grant': {'Food': 35, 'Stone': 10}, 'storageFlag': 8, 'tech': 1465})
+        self.assertEqual(cs['saxonsFootDiscount'], {'age': 1, 'builtEffectFunction': 38, 'builtTech': 1498, 'civ': 'Saxons', 'countBuildings': [82, 109, 71, 141, 142], 'counterRes': 275, 'destroyedEffectFunction': 39, 'destroyedTech': 1497, 'effectId': 1469, 'maxStacks': 4, 'stacking': 'linear', 'stepDiscount': 0.05, 'targetClasses': [6, 0, 44], 'tech': 1469})
 
         # 4) 篡改反例 fail-closed（大商站缺任务 / 错文明 / 养鱼场缺失 / 牧场畸形储量 / validate_civ_supply 拒收）
         for mut in (
@@ -157,6 +159,26 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         bad_cs_step['khitanPasture']['upgradeSteps'][0]['addFood'] = 116
         with self.assertRaises(ValueError):
             eco_build.validate_civ_supply(bad_cs_step)
+        # 5) 撒克逊 1469 (C=66 / 升级 2717 / 缺失 / 重复) 与 1465 (ResourceStorages flag!=8) fail-closed
+        def mut_1469_c(d):
+            for c in d['Effects'][d['Techs'][1469]['EffectID']]['EffectCommands']:
+                if c.get('Type') == 0 and c.get('A') == 82:
+                    c['C'] = 57
+        def mut_1469_missing(d):
+            e = d['Effects'][d['Techs'][1469]['EffectID']]
+            e['EffectCommands'] = [c for c in e['EffectCommands'] if not (c.get('Type') == 0 and c.get('A') == 109)]
+        def mut_1469_dup(d):
+            d['Effects'][d['Techs'][1469]['EffectID']]['EffectCommands'].append({'Type': 0, 'A': 82, 'B': -1, 'C': 66, 'D': 2716.0})
+        def mut_1469_upgrade(d):
+            e = d['Effects'][d['Techs'][1469]['EffectID']]
+            e['EffectCommands'] = [c for c in e['EffectCommands'] if not (c.get('Type') == 3 and c.get('A') == 890)]
+        def mut_1465_flag(d):
+            d['Civs'][1]['Units'][68]['ResourceStorages'] = [[4, 0.0, 4], [2, 0.0, 0], [0, 0.0, 8]]
+        for mut in (mut_1469_c, mut_1469_missing, mut_1469_dup, mut_1469_upgrade, mut_1465_flag):
+            m = copy.deepcopy(self.data)
+            mut(m)
+            with self.assertRaises(ValueError):
+                _export_eco(m)
         d934 = copy.deepcopy(self.data)
         d934['Techs'][934]['EffectID'] = -1
         with self.assertRaises(ValueError):

@@ -11,6 +11,10 @@ import {
 import { productionMode, PRODUCTION_MODE_LABELS, selectedProductionMode } from '../../domain/productionMode';
 import { stripProductionFmFromLegacySearch } from '../../domain/formationProductionOrigin';
 import { buildApplyBackfillHref, buildFormationBackfillReceipt, buildReturnOriginalHref, evaluateProductionBackfill } from '../../domain/formationProductionBackfill';
+import { evaluateFrontlineBuildings, quoteFrontlineSpend } from '../../domain/frontlineBuildings';
+import { clampSaxonControlled } from '../../domain/frontlineRoute';
+import { gatherModel } from '../../domain/realCost';
+import { ratePerMinute } from '../../domain/formatTime';
 import { validateProductionSupply } from '../../domain/productionSupply';
 import { encodeProductionPreservingUnfixed, normalizeProductionSupplyForContext, type ProductionEditAction, type SupplyParamKey } from '../../domain/productionSupplyCodec';
 import { DEFAULT_PRODUCTION_SUPPLY, type SupplyFieldErrors } from '../../domain/productionSupplyTypes';
@@ -18,10 +22,12 @@ import { useCoreTreesContext } from '../../shared/hooks/useCoreTreesContext';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
 import { CalcDock, type CalcDockAction } from '../../shared/ui/CalcDock';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
+import { SupplySaxonsControlled } from '../../shared/ui/supply';
 import { ToolPageHeader, type ToolRelatedLayout, type ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, ManualShareLink, renderNumText, ToolGrid } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { Loading } from '../../shared/ui/widgets';
+import { FrontlineBuildingsSection } from './FrontlineBuildingsSection';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
 import { ProductionOriginBanner } from './ProductionOriginBanner';
 import { useProductionFormationOrigin } from './useProductionFormationOrigin';
@@ -61,6 +67,7 @@ const SUPPLY_JUMP_LABELS: readonly [keyof SupplyFieldErrors, string, string][] =
   ['millSheep', 'production-supply-mill-sheep', '修正磨坊绵羊数量'],
   ['millCows', 'production-supply-mill-cows', '修正磨坊牛数量'],
   ['tuntianSoldiers', 'production-supply-tuntian-soldiers', '修正屯田陆军存量'],
+  ['saxonsDropOffRate', 'production-supply-sdrop', '修正资源点建成节奏'],
 ];
 
 export default function Production() {
@@ -114,8 +121,14 @@ function supplyDiffAction(prev: ProductionConfig['supply'], next: ProductionConf
   if (pa.millSheep !== na.millSheep) keys.add('msheep');
   if (pa.millCows !== na.millCows) keys.add('mcow');
   if (pa.tuntianSoldiers !== na.tuntianSoldiers || pa.tuntian !== na.tuntian) keys.add('tunt');
+  if (pa.saxonsDropOffRate !== na.saxonsDropOffRate) keys.add('sdrop');
   return keys.size ? { kind: 'supply-keys', keys: [...keys] } : null;
 }
+
+const sameFrontline = (a: ProductionConfig['frontline'], b: ProductionConfig['frontline']) => {
+  const aa = a ?? [], bb = b ?? [];
+  return aa.length === bb.length && aa.every((r, i) => r.buildingId === bb[i]?.buildingId && r.periodMin === bb[i]?.periodMin);
+};
 
 function inferProductionEditAction(prev: ProductionConfig, next: ProductionConfig, reset: boolean): ProductionEditAction {
   if (reset) return { kind: 'reset-all' };
@@ -123,6 +136,8 @@ function inferProductionEditAction(prev: ProductionConfig, next: ProductionConfi
   if (prev.age !== next.age) return { kind: 'age' };
   if (prev.walk !== next.walk) return { kind: 'walk' };
   if (prev.farm !== next.farm) return { kind: 'farm' };
+  if (clampSaxonControlled(prev.saxonTcCastles) !== clampSaxonControlled(next.saxonTcCastles)) return { kind: 'stc' };
+  if (!sameFrontline(prev.frontline, next.frontline) || Boolean(prev.frontlineDetinets) !== Boolean(next.frontlineDetinets)) return { kind: 'frontline' };
   if (!sameTechIds(prev.techs, next.techs)) return { kind: 'techs' };
   const supplyAction = supplyDiffAction(prev.supply, next.supply);
   if (supplyAction) return supplyAction;
@@ -137,11 +152,14 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
   const originState = useProductionFormationOrigin(context, location.search);
   const normalized = useMemo(() => normalizeProductionSupplyForContext(context, decodedRaw.config), [context, decodedRaw.config]);
   const decoded = useMemo(() => ({ ...decodedRaw, config: normalized.config }), [decodedRaw, normalized.config]);
-  const [observed, setObserved] = useState({ key: location.key, search: location.search });
+  const [observed, setObserved] = useState({ key: location.key, search: location.search, navSeq: 0 });
   const [rawCounts, setRawCounts] = useState<{ search: string; drafts: Record<number, string> }>({ search: location.search, drafts: {} });
+  let navResetToken = observed.navSeq;
   if (observed.key !== location.key || observed.search !== location.search) {
-    setObserved({ key: location.key, search: location.search });
-    if (navigationType !== 'REPLACE' || rawCounts.search !== location.search) setRawCounts({ search: location.search, drafts: {} });
+    const isExternal = navigationType !== 'REPLACE' || rawCounts.search !== location.search;
+    navResetToken = isExternal ? observed.navSeq + 1 : observed.navSeq;
+    setObserved({ key: location.key, search: location.search, navSeq: navResetToken });
+    if (isExternal) setRawCounts({ search: location.search, drafts: {} });
   }
   const activeDrafts = useMemo(
     () => (observed.key === location.key && rawCounts.search === location.search ? rawCounts.drafts : {}),
@@ -177,14 +195,14 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     <ProductionBody
       context={context} migration={migration} config={config} linkErrors={decoded.errors}
       supplyNotices={normalized.supplyNotices} update={update} shareStatus={share.status} manualLink={share.manualLink}
-      originState={originState} rawInvalid={decodedRaw.rawInvalid} carryRawFm={carryRawFm}
+      originState={originState} rawInvalid={decodedRaw.rawInvalid} carryRawFm={carryRawFm} navResetToken={navResetToken}
       share={() => share.copy(() => hashShareUrl('/production', encodeProduction(config)))}
     />
   );
 }
 
 function ProductionBody({
-  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink, originState, rawInvalid, carryRawFm,
+  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink, originState, rawInvalid, carryRawFm, navResetToken,
 }: {
   context: ProductionContext;
   migration?: ProductionDrafts['lastContextChange'];
@@ -198,21 +216,88 @@ function ProductionBody({
   originState: ReturnType<typeof useProductionFormationOrigin>;
   rawInvalid: Parameters<typeof encodeProductionPreservingUnfixed>[1];
   carryRawFm: string | null;
+  navResetToken: number;
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(config.supply?.enabled === true, location.search, navigationType);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
+  const rawSdropRate = config.supply?.civSpecific?.saxonsDropOffRate ?? '0';
+  const [sdropDraftState, setSdropDraftState] = useState<{ token: number; rawRate: string; draft: string | null; error: string | null; pendingCommit: string | null }>({
+    token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null,
+  });
+  if (sdropDraftState.token !== navResetToken || config.civ !== 'Saxons' || config.supply?.enabled !== true) {
+    if (sdropDraftState.draft !== null || sdropDraftState.error !== null || sdropDraftState.token !== navResetToken || sdropDraftState.rawRate !== rawSdropRate) {
+      setSdropDraftState({ token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null });
+    }
+  } else if (sdropDraftState.rawRate !== rawSdropRate) {
+    const isSelfCommit = sdropDraftState.pendingCommit !== null && sdropDraftState.pendingCommit === rawSdropRate;
+    setSdropDraftState(isSelfCommit
+      ? { ...sdropDraftState, rawRate: rawSdropRate, pendingCommit: null }
+      : { token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null });
+  }
+  const [flDraftState, setFlDraftState] = useState<{ token: number; errors: Record<number, string> }>({ token: navResetToken, errors: {} });
+  const handleSdropDraftStateChange = useCallback((next: { draft: string | null; error: string | null; pendingCommit: string | null }) => {
+    setSdropDraftState({ token: navResetToken, rawRate: rawSdropRate, ...next });
+  }, [navResetToken, rawSdropRate]);
+  const handleFlDraftErrors = useCallback((errs: Record<number, string>) => {
+    setFlDraftState((prev) => (prev.token === navResetToken && JSON.stringify(prev.errors) === JSON.stringify(errs) ? prev : { token: navResetToken, errors: errs }));
+  }, [navResetToken]);
+  const activeSdropDraftError = sdropDraftState.token === navResetToken && config.civ === 'Saxons' && config.supply?.enabled === true ? sdropDraftState.error : null;
+  const activeFlDraftErrors = useMemo(() => (flDraftState.token === navResetToken ? flDraftState.errors : {}), [flDraftState, navResetToken]);
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
   const relic = useRelicIncomeData(supplyExpanded || config.supply?.enabled === true);
-  const result = calculateProduction(ctx, config, { relicData: relic.data, relicLoadError: relic.error });
+  const frontlineQuote = useMemo(() => quoteFrontlineSpend(ctx, config), [ctx, config]);
+  const calcOptions = useMemo(
+    () => ({ relicData: relic.data, relicLoadError: relic.error, ...(frontlineQuote ? { frontline: frontlineQuote } : {}) }),
+    [frontlineQuote, relic.data, relic.error],
+  );
+  const result = calculateProduction(ctx, config, calcOptions);
+  const frontlineEval = useMemo(() => {
+    const gather = gatherModel(config.age, config.civ, { techIds: result.techs, walkTiles: config.walk, farmTiles: config.farm, includeCivEcoTechs: true });
+    const rates = {
+      Food: ratePerMinute(gather.rate.farm, 1),
+      Wood: ratePerMinute(gather.rate.wood, 1),
+      Gold: ratePerMinute(gather.rate.gold, 1),
+      Stone: ratePerMinute(gather.rate.stone, 1),
+    };
+    return evaluateFrontlineBuildings(ctx, config, rates);
+  }, [config, ctx, result.techs]);
+  const netFrontlineDelta = useMemo(() => {
+    if (!config.frontline?.length || result.errors.length > 0) return null;
+    const baseCfg: ProductionConfig = { ...config };
+    delete baseCfg.frontline;
+    delete baseCfg.frontlineDetinets;
+    const baseRes = calculateProduction(ctx, baseCfg, { relicData: relic.data, relicLoadError: relic.error });
+    if (baseRes.errors.length > 0) return null;
+    return result.total - baseRes.total;
+  }, [config, ctx, relic.data, relic.error, result.errors.length, result.total]);
+  const saxonFootNoHit = useMemo(() => {
+    if (config.civ !== 'Saxons' || !config.rows.length) return false;
+    return !result.lines.some((line) => line.applied.some((label) => label.includes('徒步士兵')));
+  }, [config.civ, config.rows.length, result.lines]);
+  const saxonGuideText = useMemo(() => {
+    if (config.civ !== 'Saxons' || clampSaxonControlled(config.saxonTcCastles) !== 0) return undefined;
+    const hasCastle = config.rows.some((r) => r.building === 82);
+    const hasTc = config.rows.some((r) => r.building === 109);
+    if (hasCastle) return '已有出兵城堡，当前仍按原价。可按实际控制数选档。';
+    if (hasTc) return '已有出兵城镇中心，当前仍按原价。可按实际控制数选档。';
+    return undefined;
+  }, [config.civ, config.rows, config.saxonTcCastles]);
   const supplyValidation = useMemo(
     () => (config.supply?.enabled ? validateProductionSupply(ctx, config, config.supply) : { errors: [], fieldErrors: {} }),
     [ctx, config],
   );
   const relicReadiness = relicSupplyReadiness(config.supply, relic, supplyValidation.errors.length === 0);
   const relicSurfaceState = relicSurfaceStateOf(relicReadiness);
-  const errors = useMemo(() => [...linkErrors, ...result.errors], [linkErrors, result.errors]);
+  const draftErrorList = useMemo(
+    () => [
+      ...Object.values(activeFlDraftErrors),
+      ...(activeSdropDraftError ? [activeSdropDraftError] : []),
+    ],
+    [activeFlDraftErrors, activeSdropDraftError],
+  );
+  const errors = useMemo(() => [...new Set([...linkErrors, ...result.errors, ...draftErrorList])], [draftErrorList, linkErrors, result.errors]);
 
   useEffect(() => { if (!linkErrors.length && !result.errors.length) saveProductionDraft(config); }, [config, linkErrors.length, result.errors.length]);
 
@@ -237,7 +322,7 @@ function ProductionBody({
     [ctx, config, units],
   );
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
-  const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid);
+  const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid) || draftErrorList.length > 0;
   const formationBackfill = useMemo(
     () => evaluateProductionBackfill({ ctx, originState, currentConfig: config, currentResult: result, linkErrors, hasInvalidDraft: hasInvalidProductionInput, carryExtendedSupply: true }),
     [ctx, originState, config, result, linkErrors, hasInvalidProductionInput],
@@ -282,10 +367,17 @@ function ProductionBody({
       if (s.buildingInvalid) list.push({ id: `production-building-${s.index}`, label: `修正需求 ${s.index + 1} 专用生产建筑` });
       if (s.countInvalid) list.push({ id: `production-count-${s.index}`, label: `修正需求 ${s.index + 1} 建筑数量` });
     }
-    for (const [key, id, label] of SUPPLY_JUMP_LABELS) if (supplyValidation.fieldErrors[key]) list.push({ id, label, inSupply: true });
+    for (const [key, id, label] of SUPPLY_JUMP_LABELS) {
+      if (supplyValidation.fieldErrors[key] || (key === 'saxonsDropOffRate' && activeSdropDraftError)) {
+        list.push({ id, label, inSupply: true });
+      }
+    }
+    for (const idxStr of Object.keys(activeFlDraftErrors)) {
+      list.push({ id: `frontline-period-${idxStr}`, label: `修正前线建筑 ${Number(idxStr) + 1} 周期` });
+    }
     if (invalidTechNames.length > 0) list.push({ id: 'production-techs-remove-invalid', label: '移除不可用科技' });
     return list;
-  }, [config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
+  }, [activeFlDraftErrors, activeSdropDraftError, config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
 
   const ledgerVisible = errors.length === 0 && !relicSurfaceState ? result.supply : undefined;
   const hasDemandErrors = result.errors.some((e) => !supplyValidation.errors.includes(e));
@@ -371,6 +463,7 @@ function ProductionBody({
         showDamagedRowActions={Boolean(rawInvalid.droppedRows?.length || rawInvalid.rowsOverflowRaw)}
         onDiscardDamagedRows={handleDiscardDamagedRows}
         onRestoreOriginRows={handleRestoreOriginRows}
+        suppressAlert={errors.length > 0}
       />
       {supplyNotices.length > 0 && !noticeCleared && (
         <SupplyUrlNotice
@@ -383,6 +476,21 @@ function ProductionBody({
         />
       )}
       <ProductionSettingsCard config={config} onContextChange={actions.normalizeContextUpdate} onDistanceChange={(part) => actions.applyGlobalUpdate({ ...config, ...part }, { editAction: part.walk !== undefined ? { kind: 'walk' } : { kind: 'farm' } })} />
+      {config.civ === 'Saxons' && (
+        <SupplySaxonsControlled
+          idPrefix="production"
+          value={clampSaxonControlled(config.saxonTcCastles)}
+          errorText={rawInvalid.stc !== undefined ? '已控数量请选择 0 至 4 座。' : undefined}
+          guideText={saxonGuideText}
+          noHitText={clampSaxonControlled(config.saxonTcCastles) > 0 && saxonFootNoHit ? '当前没有享受折扣的徒步士兵。' : undefined}
+          onChange={(nextStc) => {
+            const nextCfg: ProductionConfig = { ...config };
+            if (nextStc > 0) nextCfg.saxonTcCastles = nextStc;
+            else delete nextCfg.saxonTcCastles;
+            actions.applyGlobalUpdate(nextCfg, { editAction: { kind: 'stc' } });
+          }}
+        />
+      )}
       {actions.activeContextNotice && <p className="production-context-notice" role="status">{actions.activeContextNotice}</p>}
       <ToolGrid className="production-workspace-grid">
         <div className="production-conditions">
@@ -393,14 +501,49 @@ function ProductionBody({
             onCountStep={actions.handleCountStep} onCountInput={actions.handleCountInput} onCountCommit={stepHistory.commitManualCount}
             onControlFocus={(idx, control) => stepHistory.recordFocusTarget(idx, control)} onDelete={actions.handleDeleteRow}
           />
+          <FrontlineBuildingsSection
+            ctx={ctx}
+            config={config}
+            evaluation={frontlineEval}
+            rawInvalidFb={rawInvalid.fb}
+            rawInvalidFb455={rawInvalid.fb455}
+            rawInvalidPeriods={rawInvalid.fbPeriods}
+            navResetToken={navResetToken}
+            onDraftErrorsChange={handleFlDraftErrors}
+            onChange={(nextRows, nextDetinets) => {
+              const nextCfg: ProductionConfig = { ...config };
+              if (nextRows.length) nextCfg.frontline = nextRows;
+              else delete nextCfg.frontline;
+              if (nextDetinets) nextCfg.frontlineDetinets = true;
+              else delete nextCfg.frontlineDetinets;
+              actions.applyGlobalUpdate(nextCfg, { editAction: { kind: 'frontline' } });
+            }}
+          />
           <ProductionSupplyPanel
             ctx={ctx} config={config} ledger={ledgerVisible} relic={relic} expanded={supplyExpanded}
-            onExpandedChange={setSupplyExpanded} onSupply={actions.updateSupply} mode="legacy" relicRetryHandlers={relicRetryHandlers}
+            onExpandedChange={setSupplyExpanded}
+            onSupply={(next, action) => {
+              if (action?.kind === 'supply-reset-all' || next?.enabled !== true) {
+                setSdropDraftState({ token: navResetToken, rawRate: '0', draft: null, error: null, pendingCommit: null });
+              }
+              actions.updateSupply(next, action);
+            }}
+            mode="legacy" relicRetryHandlers={relicRetryHandlers}
             fromFormationOrigin={originState.kind === 'verified'}
+            extraHasError={Boolean(activeSdropDraftError)}
             extraSection={
               <ProductionCivSupplySection
                 ctx={ctx} config={config} selected={selected} ledger={ledgerVisible} netLedgerUnknown={Boolean(relicSurfaceState)}
-                onSupply={actions.updateSupply} onToggleCivTech={actions.toggleTechWithSupply} mode="legacy"
+                onSupply={(next, action) => {
+                  if (action?.kind === 'supply-reset-all' || next?.enabled !== true) {
+                    setSdropDraftState({ token: navResetToken, rawRate: '0', draft: null, error: null, pendingCommit: null });
+                  }
+                  actions.updateSupply(next, action);
+                }}
+                onToggleCivTech={actions.toggleTechWithSupply} mode="legacy"
+                fromFormationOrigin={originState.kind === 'verified'}
+                sdropDraftState={sdropDraftState}
+                onSdropDraftStateChange={handleSdropDraftStateChange}
               />
             }
           />
@@ -414,6 +557,7 @@ function ProductionBody({
         <ProductionSummaryPanel
           config={config} result={result} errors={errors} fieldErrorTargets={fieldErrorTargets} relic={relic}
           relicReadiness={relicReadiness} relicSurfaceState={relicSurfaceState} relicRetryHandlers={relicRetryHandlers}
+          frontlineEval={frontlineEval} netFrontlineDelta={netFrontlineDelta}
           stepDiff={stepHistory.stepDiff} stepAnnouncement={stepHistory.announcement} onUndoStep={stepHistory.undo}
           onJumpError={stepHistory.focusFieldTarget} onReturnEdit={handleReturnEdit} onClearInvalid={removeInvalidTechs}
           onResetSupply={() => actions.updateSupply({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true }, { kind: 'supply-reset-all' })}

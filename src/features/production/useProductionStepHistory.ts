@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { quoteFrontlineSpend } from '../../domain/frontlineBuildings';
 import { calculateProduction, encodeProduction, type ProductionConfig, type ProductionContext } from '../../domain/production';
 import type { ProductionEditAction } from '../../domain/productionSupplyCodec';
 import type { RelicIncomeData } from '../../domain/relicIncome';
@@ -112,7 +113,11 @@ export function useProductionStepHistory({
 
   const recordStepIfValid = useCallback((record: ProductionStepRecord, prevConfig: ProductionConfig, nextConfig: ProductionConfig) => {
     const { linkErrors: le, relicBlocked: rb, relicData: rd } = latestRef.current;
-    const valid = (c: ProductionConfig) => le.length === 0 && !rb && calculateProduction(ctx, c, { relicData: rd }).errors.length === 0;
+    const valid = (c: ProductionConfig) => {
+      if (le.length > 0 || rb) return false;
+      const fq = quoteFrontlineSpend(ctx, c);
+      return calculateProduction(ctx, c, { relicData: rd, ...(fq ? { frontline: fq } : {}) }).errors.length === 0;
+    };
     if (valid(prevConfig) && valid(nextConfig)) {
       setLastStep(record);
       const diff = computeProductionStepDiff(ctx, record, nextConfig, rd, rb);

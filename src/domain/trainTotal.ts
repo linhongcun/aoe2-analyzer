@@ -17,7 +17,8 @@ import {
   productionUnits,
   type ProductionConfig,
   type ProductionContext,
-} from './production';
+} from './productionCatalog';
+import { clampSaxonControlled } from './frontlineRoute';
 import { AGE_ZH, RES_ZH } from './ratings';
 import { makeSimContext } from './simulator';
 import { batchesForQty, deliveredQty, unitTrainCount } from './trainBatch';
@@ -42,6 +43,8 @@ export interface TrainTotalConfig {
   ageRaw: string | null;
   techs: number[];
   rows: TrainTotalRow[];
+  /** 撒克逊已控城镇中心与城堡数（0..4，缺省 0，issue 2636）。 */
+  saxonTcCastles?: number;
 }
 export interface TrainTotalLine {
   unit: Unit | null;
@@ -100,6 +103,8 @@ export function encodeTrainTotal(config: TrainTotalConfig): string {
   params.set('age', config.ageRaw != null ? config.ageRaw : String(config.age ?? TRAIN_TOTAL_DEFAULT_AGE));
   if (config.techs.length) params.set('techs', [...new Set(config.techs)].sort((a, b) => a - b).join(','));
   if (config.rows.length) params.set('units', config.rows.map((row) => `${row.unit}:${row.qty}`).join(','));
+  const stc = clampSaxonControlled(config.saxonTcCastles);
+  if (config.civ === 'Saxons' && stc > 0) params.set('stc', String(stc));
   return params.toString();
 }
 
@@ -197,7 +202,13 @@ function blocker(ctx: ProductionContext, config: TrainTotalConfig, unit: Unit) {
 
 function quoteRow(config: TrainTotalConfig, unit: Unit, inputs: UnitCostTech[], selected: TrainTotalTechChoice[]) {
   const tier = priceAge(unit.age, config.age);
-  const priced = unitCost({ id: unit.id, cost: unit.cost }, config.civ, tier, inputs);
+  const priced = unitCost(
+    { id: unit.id, cost: unit.cost, datClass: unit.datClass },
+    config.civ,
+    tier,
+    inputs,
+    { saxonsControlled: clampSaxonControlled(config.saxonTcCastles) },
+  );
   const notes: string[] = [];
   const name = civZh(config.civ);
   for (const line of priced.discount.applied) notes.push(`已计入：${name} ${line.text}`);

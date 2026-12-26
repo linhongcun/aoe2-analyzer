@@ -20,6 +20,11 @@ export function buildBatchTrainTotalAction(batch: FormationBatchEvaluation, stea
   if (rows.length === 0 || rows.length > FORMATION_PRODUCTION_ROW_LIMIT) return block(`训练总价最多支持 ${FORMATION_PRODUCTION_ROW_LIMIT} 行，请先缩减阵容行数。`);
   if (rows.some((r) => r.qty < 1 || r.qty > TRAIN_TOTAL_QTY_MAX)) return block(`每行人数须为 1–${TRAIN_TOTAL_QTY_MAX} 的整数。`);
 
-  const encoded = encodeTrainTotal({ civ: batch.civ, age: batch.age, ageRaw: null, techs: techIds, rows: rows.map((r) => ({ unit: r.unitId, qty: String(r.qty) })) });
+  const stc = batch.civ === 'Saxons' ? batch.saxonTcCastles : undefined;
+  const encoded = encodeTrainTotal({
+    civ: batch.civ, age: batch.age, ageRaw: null, techs: techIds,
+    rows: rows.map((r) => ({ unit: r.unitId, qty: String(r.qty) })),
+    ...(stc && stc > 0 ? { saxonTcCastles: stc } : {}),
+  });
   return { href: `/production?${encoded}`, techIds, rows, blockedReason: null, needsUnlock: false, isEstimate: false };
 }

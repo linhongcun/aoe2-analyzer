@@ -1600,11 +1600,75 @@
             "ageFood", "ageAnimals", "upgradeSteps", "herders", "upgradeTechs", "steadyRateClosed"
           ],
           "additionalProperties": false
+        },
+        "saxonsDropOff": {
+          "type": "object",
+          "properties": {
+            "age": {"const": 1},
+            "buildTime": {"const": 35},
+            "buildings": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {"type": "integer", "minimum": 1}
+            },
+            "civ": {"const": "Saxons"},
+            "cost": {"$ref": "common.defs.json#/$defs/cost"},
+            "effectId": {"const": 1465},
+            "grant": {
+              "type": "object",
+              "properties": {
+                "Food": {"const": 35},
+                "Stone": {"const": 10}
+              },
+              "required": ["Food", "Stone"],
+              "additionalProperties": false
+            },
+            "storageFlag": {"const": 8},
+            "tech": {"const": 1465}
+          },
+          "required": ["age", "buildTime", "buildings", "civ", "cost", "effectId", "grant", "storageFlag", "tech"],
+          "additionalProperties": false
+        },
+        "saxonsFootDiscount": {
+          "type": "object",
+          "properties": {
+            "age": {"const": 1},
+            "builtEffectFunction": {"const": 38},
+            "builtTech": {"const": 1498},
+            "civ": {"const": "Saxons"},
+            "countBuildings": {
+              "type": "array",
+              "minItems": 5,
+              "maxItems": 5,
+              "items": {"type": "integer", "minimum": 1}
+            },
+            "counterRes": {"const": 275},
+            "destroyedEffectFunction": {"const": 39},
+            "destroyedTech": {"const": 1497},
+            "effectId": {"const": 1469},
+            "maxStacks": {"const": 4},
+            "stacking": {"const": "linear"},
+            "stepDiscount": {"const": 0.05},
+            "targetClasses": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {"type": "integer", "minimum": 0}
+            },
+            "tech": {"const": 1469}
+          },
+          "required": [
+            "age", "builtEffectFunction", "builtTech", "civ", "countBuildings", "counterRes",
+            "destroyedEffectFunction", "destroyedTech", "effectId", "maxStacks", "stacking",
+            "stepDiscount", "targetClasses", "tech"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "feitoria", "vineyards", "paperMoney", "fortifiedChurch", "gurjaraMill", "tuntian",
-        "khitanPasture"
+        "khitanPasture", "saxonsDropOff", "saxonsFootDiscount"
       ],
       "additionalProperties": false
     },

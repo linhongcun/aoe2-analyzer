@@ -1,5 +1,5 @@
-import { type ChangeEvent } from 'react';
-import type { FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
+import { lazy, Suspense, type ChangeEvent } from 'react';
+import type { CivFormationRoute, FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
@@ -14,6 +14,11 @@ import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchCon
 import { FormationSteadyLadder } from './FormationSteadyLadder';
 import { FormationSteadySupplyPanel } from './FormationSteadySupplyPanel';
 
+// 按需拆分前线拍建筑卡片，避免 FormationsPage 静态图直达 unitCost/eco.ts（issue 2636）
+const FormationFrontlineCard = lazy(() =>
+  import('./FormationFrontlineCard').then((mod) => ({ default: mod.FormationFrontlineCard })),
+);
+
 const SPLIT_QUICK = [100, 120, 130] as const;
 const DISTANCES = [0, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 const RES_LABELS = { Food: '食', Wood: '木', Gold: '金', Stone: '石' } as const;
@@ -26,6 +31,7 @@ function currentStechIds(steady: FormationImperialSteadySuccess, values: Formati
 }
 
 export function FormationSteadyWorkspace({
+  route,
   batch,
   catalog,
   steadyQuery,
@@ -44,8 +50,10 @@ export function FormationSteadyWorkspace({
   hasBackfillRelicSource = false,
   detailsOpen = false,
   detailsBodyId,
+  frontlineBlocked = false,
   onToggleSupplyPanel,
   onSupplyDraftErrorChange,
+  onFrontlineErrorChange,
   onOpenSteadyDetails,
   onNavigateTool,
   onSwitchAlternative,
@@ -56,6 +64,7 @@ export function FormationSteadyWorkspace({
   onResetDefaultImperial,
   onDismissBackfillReceipt,
 }: {
+  readonly route: CivFormationRoute;
   readonly batch: FormationBatchProjection | null;
   readonly catalog: FormationCatalog;
   readonly steadyQuery: FormationSteadyQuery;
@@ -74,8 +83,10 @@ export function FormationSteadyWorkspace({
   readonly hasBackfillRelicSource?: boolean;
   readonly detailsOpen?: boolean;
   readonly detailsBodyId?: string;
+  readonly frontlineBlocked?: boolean;
   readonly onToggleSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onOpenSteadyDetails: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
@@ -311,6 +322,7 @@ export function FormationSteadyWorkspace({
         toolsDisabled={disabled}
         relic={relic}
         relicBlocked={false}
+        frontlineBlocked={frontlineBlocked}
         hasBackfillRelicSource={hasBackfillRelicSource}
         detailsOpen={detailsOpen}
         detailsBodyId={detailsBodyId}
@@ -320,6 +332,29 @@ export function FormationSteadyWorkspace({
         onOpenSteadyDetails={onOpenSteadyDetails}
         onNavigateTool={onNavigateTool}
       />
+
+      <Suspense fallback={null}>
+        <FormationFrontlineCard
+          civ={civ}
+          route={route}
+          catalog={catalog}
+          gatherRatesPerMin={{
+            Food: result.resources.find((r) => r.key === 'Food')?.income ?? 0,
+            Wood: result.resources.find((r) => r.key === 'Wood')?.income ?? 0,
+            Gold: result.resources.find((r) => r.key === 'Gold')?.income ?? 0,
+            Stone: result.resources.find((r) => r.key === 'Stone')?.income ?? 0,
+          }}
+          rows={values.frontline ?? []}
+          detinets={Boolean(values.frontlineDetinets)}
+          frontlineError={values.frontlineError}
+          rawInvalidPeriods={values.rawInvalidPeriods}
+          prodHref={batch?.production.href}
+          disabled={inputsDisabled}
+          onErrorChange={onFrontlineErrorChange}
+          onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}
+          onNavigateTool={onNavigateTool}
+        />
+      </Suspense>
 
       <div className="fm-steady-rows" data-testid="fm-steady-rows">
         {steady.rows.map((row, rowIndex) => {

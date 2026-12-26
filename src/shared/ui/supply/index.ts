@@ -10,3 +10,4 @@ export {
   SupplySimpleToggleControl,
   SupplyTuntianControl,
 } from './SupplyCivControls';
+export { SupplySaxonsControlled, type SupplySaxonsControlledProps } from './SupplySaxonsControlled';

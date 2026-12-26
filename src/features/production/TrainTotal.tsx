@@ -10,7 +10,9 @@ import { CalcDock } from '../../shared/ui/CalcDock';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { PairHintLine, PairOddBillingHint } from '../../shared/ui/PairTrainingHint';
+import { clampSaxonControlled } from '../../domain/frontlineRoute';
 import { ProductionTransferBanner } from '../../shared/ui/ProductionTransferBanner';
+import { SupplySaxonsControlled } from '../../shared/ui/supply';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { hashShareUrl, ToolFooter, ToolGrid } from '../../shared/ui/ToolShell';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
@@ -153,7 +155,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           <h2 id="train-total-settings-title">文明与时代</h2>
           <div className="train-total-field">
             <label htmlFor="train-total-civ">文明</label>
-            <CivPicker id="train-total-civ" label="训练总价文明" value={config.civ} emptyText={!civName ? `无效文明：${config.civ}` : undefined} invalid={!civName} onChange={(civ) => write({ ...config, civ })} />
+            <CivPicker id="train-total-civ" label="训练总价文明" value={config.civ} emptyText={!civName ? `无效文明：${config.civ}` : undefined} invalid={!civName} onChange={(civ) => write({ ...config, civ, ...(civ !== 'Saxons' ? { saxonTcCastles: undefined } : {}) })} />
           </div>
           <div className="train-total-field">
             <label htmlFor="train-total-age">时代</label>
@@ -176,6 +178,20 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           </div>
         )}
       </div>
+      {config.civ === 'Saxons' && (
+        <SupplySaxonsControlled
+          idPrefix="train-total"
+          value={clampSaxonControlled(config.saxonTcCastles)}
+          noHitText={
+            clampSaxonControlled(config.saxonTcCastles) > 0 &&
+            result.lines.some((l) => l.status === 'ok') &&
+            !result.lines.some((l) => l.notes.some((n) => n.includes('徒步士兵')))
+              ? '当前没有享受折扣的徒步士兵。'
+              : undefined
+          }
+          onChange={(nextStc) => write({ ...config, saxonTcCastles: nextStc > 0 ? nextStc : undefined })}
+        />
+      )}
       <ToolGrid className="train-total-workspace">
         <div className="train-total-conditions">
           <section className="train-total-rows" aria-labelledby="train-total-rows-title">

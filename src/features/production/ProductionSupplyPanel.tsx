@@ -34,6 +34,7 @@ export function ProductionSupplyPanel({
   extraSection,
   relicRetryHandlers,
   fromFormationOrigin = false,
+  extraHasError = false,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -47,14 +48,17 @@ export function ProductionSupplyPanel({
   extraSection?: ReactNode;
   relicRetryHandlers: RelicRetryHandlers;
   fromFormationOrigin?: boolean;
+  extraHasError?: boolean;
 }) {
   const supply = config.supply ?? { ...DEFAULT_PRODUCTION_SUPPLY };
   const enabled = supply.enabled === true;
   const validation = enabled ? validateProductionSupply(ctx, config, supply) : { errors: [], fieldErrors: {} };
-  const hasErrors = validation.errors.length > 0;
-  const readiness = relicSupplyReadiness(config.supply, relic, validation.errors.length === 0);
+  const hasErrors = validation.errors.length > 0 || extraHasError;
+  const readiness = relicSupplyReadiness(config.supply, relic, !hasErrors);
   const relicState = readiness.state;
-  const summary = supplyHeadBadge(config, supply, validation.fieldErrors, validation.errors.length, relicState === 'ready');
+  const summary = extraHasError && validation.errors.length === 0
+    ? '待修正节奏'
+    : supplyHeadBadge(config, supply, validation.fieldErrors, validation.errors.length, relicState === 'ready');
   return (
     <section className="production-supply-panel ds-surface" aria-labelledby="production-supply-title">
       <h2 id="production-supply-title" className="supply-accordion-heading">

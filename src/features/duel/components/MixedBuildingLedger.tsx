@@ -5,13 +5,12 @@ import { formatHp } from '../../../domain/hpFormat';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { Sim2dCostBreakdown, Sim2dReplay } from '../../../domain/sim2d/types';
 import type { Cost, Unit } from '../../../domain/types';
-import { UnitIcon } from '../../../shared/ui/art';
+import { BuildingThumb, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
 import { formatGameSeconds } from '../logic/duelTime';
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
 import type { MixedSideView } from '../logic/mixedDuel';
-import { BuildingThumb } from './BuildingOptionPicker';
 import type { ArmyTableData } from './MixedArmyResult';
 
 interface CostAcc { Food: number; Wood: number; Gold: number; Stone: number; total: number; }

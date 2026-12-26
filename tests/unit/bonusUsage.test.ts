@@ -136,12 +136,12 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
     }
   });
 
-  it('分类覆盖面、src=text 计数 19 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
+  it('分类覆盖面、src=text 计数 21 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
     expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 120, 29, 0]);
     const countedText = ECO.filter((b) => b.src === 'text' && bonusUsage(b).some((l) => l.on === true)).map((b) => b.id);
     expect(countedText).toEqual([
       'Armenians-1', 'Armenians-2', 'Bohemians-4', 'Britons-0', 'Burgundians-2', 'Celts-0', 'Cumans-3', 'Franks-0', 'Incas-0',
-      'Jurchens-2', 'Khitans-0', 'Khmer-0', 'Koreans-0', 'Koreans-3', 'Mongols-0', 'Persians-2', 'Portuguese-2', 'Spanish-4', 'Turks-0',
+      'Jurchens-2', 'Khitans-0', 'Khmer-0', 'Koreans-0', 'Koreans-3', 'Mongols-0', 'Persians-2', 'Portuguese-2', 'Saxons-0', 'Saxons-1', 'Spanish-4', 'Turks-0',
     ]);
     for (const id of ['Britons-0', 'Franks-0', 'Mongols-0', 'Incas-0']) {
       expect(BONUS_SIM_SLICE.simLines[id]?.on, `slice:${id}`).toBe(true);
@@ -450,6 +450,8 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       ['Franks-0', 'supply', true, false], ['Britons-0', 'supply', true, false], ['Mongols-0', 'supply', true, false],
       ['Bengalis-4', 'duel2d', true, false], ['Georgians-2', 'duel2d', true, false], ['Poles-1', 'duel2d', true, false], ['Wu-1', 'duel2d', true, false],
       ['Georgians-1', 'duel2d', true, false], ['Tatars-1', 'duel2d', true, false], ['Jurchens-4', 'duel2d', true, false], ['Spanish-4', 'duel2d', true, false],
+      ['Saxons-0', 'supply', true, false], ['Saxons-0', 'sim', false, false],
+      ['Saxons-1', 'production', true, false], ['Saxons-1', 'sim', false, false], ['Saxons-1', 'duel2d', false, false],
       ['Saxons-2', 'garrison', true, false], ['Saxons-2', 'duel2d', true, false], ['Portuguese-2', 'supply', true, false],
       ['Franks-3', 'buildingCost', true, false], ['Franks-3', 'sandboxFree', true, false],
       ['Armenians-2', 'earlyAge', true, false], ['Bohemians-4', 'earlyAge', true, false], ['Burgundians-2', 'earlyAge', true, false],

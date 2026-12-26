@@ -33,7 +33,7 @@ const USAGE_TONE = { true: 'ok', false: 'txt', null: 'part' } as const;
 const USAGE_NUM_ATOM = String.raw`[+-]?\d+(?:\.\d+)?`;
 const USAGE_NUM_PART = String.raw`(?:\d+v\d+|${USAGE_NUM_ATOM})(?:\s*\/\s*${USAGE_NUM_ATOM}|\s*[–—]\s*${USAGE_NUM_ATOM})*`;
 const USAGE_NUM_RE = new RegExp(
-  `(${USAGE_NUM_PART}(?:\\s*(?:%|项|个?村民|人口|[个套]模板|套开局|件|倍|秒|分钟|食物|木材|黄金|石头|石料|资源|生命值|攻击力|护甲|射程|视野|格))?)`,
+  `(${USAGE_NUM_PART}(?:\\s*(?:%|项|个?村民|人口|[个套]模板|套开局|件|座|倍|秒|分钟|食物|木材|黄金|石头|石料|资源|生命值|攻击力|护甲|射程|视野|格))?)`,
   'g',
 );
 const ageTxt = (a: number[]) => a.map((x) => AGE_ZH[x]!.slice(0, 2)).join('/');

@@ -1,195 +1,73 @@
 /** issue 204 稳态连续训练。游戏数值只读固定 eco / effects；不修改旧真实费用默认口径。 */
 import { ECO as eco } from '../data/eco';
-import { civByEn, type Core } from '../data';
+import { civByEn } from '../data';
 import { DAT, type DatEco } from './datEffects';
 import type { CivEcoRow } from './ecoTypes';
 import { matchingGenericFx } from './effects';
 import { AGE_ZH } from './ratings';
 import { unitCost } from './unitCost';
-import { gatherModel, gatherUnsupportedSources, hasGatherAttrEffect, type GatherRes } from './realCost';
+import { gatherModel, gatherUnsupportedSources, type GatherRes } from './realCost';
 import { isEconomicBonusText, mergeProductionEcoWarnings, resolveGatherBonusIdx } from './productionWarnings';
 import { mapucheSettlementWarningLabel, resolveCivTrainingAppliedLabel } from './productionLabels';
 export { mergeProductionEcoWarnings, resolveGatherBonusIdx };
-import type { Cost, Tech, Trees, Unit } from './types';
-import { buildingAge, litTreeIds, trainingUnitAge } from './availabilityAge';
+import type { Cost, Tech, Unit } from './types';
+import { litTreeIds, trainingUnitAge } from './availabilityAge';
 import { productionTechAge } from './productionTechAge';
-import { CUMAN_MERCENARY_KIPCHAK_ID, isAgeTech, NON_PRICING_RESOURCE_SET, TC_BY_AGE, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
+import { TC_BY_AGE, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
 import { trainingCycle, type TrainingCycleOp } from './trainingCycle';
 import { formatProductionNumber, ratePerMinute } from './formatTime';
-import { toggleSelected } from './prereq';
 import { unitTrainCount } from './trainBatch';
-import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding } from './unitTrainingSites';
-import { requiredTrainingUnlockTech, TRAINING_UNLOCK_TECH_ID_SET, TRAINING_UNLOCK_TECH_IDS } from './trainingUnlocks';
+import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT } from './unitTrainingSites';
 import { productionSupplyGather } from './productionSupplyGather';
-import { isCivSupplyTech } from './productionCivSupply';
 import { applySupplyToResources, validateProductionSupply } from './productionSupply';
 import { decodeProductionBase, decodeProductionBaseWithDiagnostics, encodeProductionBase } from './productionSupplyCodec';
-import type { ProductionCalculateOptions, ProductionSupplyConfig, ProductionSupplyLedger } from './productionSupplyTypes';
+import type { ProductionCalculateOptions, ProductionSupplyLedger } from './productionSupplyTypes';
+import { parseSaxonsDropOffRate } from './productionCivSupply';
+import { clampSaxonControlled } from './frontlineRoute';
+import {
+  BUILDING_LIMIT,
+  DEFAULT_PRODUCTION,
+  DEFAULT_PRODUCTION_COUNT,
+  PRODUCTION_LIMIT,
+  PRODUCTION_RES,
+  PRODUCTION_UNLOCK_TECH_IDS,
+  effectiveProductionTechs,
+  freeProductionTechs,
+  isCivEcoTech,
+  isCivSupplyTech,
+  isGatherTech,
+  productionBuildings,
+  productionTechs,
+  productionUnits,
+  readCivSupplyData,
+  toggleProductionTech,
+  type ProductionConfig,
+  type ProductionContext,
+  type ProductionRow,
+} from './productionCatalog';
 
-export const PRODUCTION_RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
-export const PRODUCTION_LIMIT = 12;
-export const BUILDING_LIMIT = 100;
-export const DEFAULT_PRODUCTION_COUNT = '1';
-/** 只决定能否训练的科技。统一派生自 trainingUnlocks 单一真源，保持对外导出兼容。 */
-export const PRODUCTION_UNLOCK_TECH_IDS = TRAINING_UNLOCK_TECH_IDS;
-export interface ProductionRow {
-  unit: number;
-  building: number;
-  count: string;
-}
-export interface ProductionConfig {
-  civ: string;
-  age: number;
-  techs: number[];
-  walk: number;
-  farm: number;
-  rows: ProductionRow[];
-  supply?: ProductionSupplyConfig;
-}
-export interface ProductionContext {
-  core: Core;
-  trees: Trees;
-}
-export const DEFAULT_PRODUCTION: ProductionConfig = {
-  civ: 'Franks',
-  age: 3,
-  techs: [],
-  walk: 3,
-  farm: 1,
-  rows: [{ unit: VILLAGER_UNIT_ID, building: TC_BY_AGE[0]!, count: DEFAULT_PRODUCTION_COUNT }],
+export {
+  BUILDING_LIMIT,
+  DEFAULT_PRODUCTION,
+  DEFAULT_PRODUCTION_COUNT,
+  PRODUCTION_LIMIT,
+  PRODUCTION_RES,
+  PRODUCTION_UNLOCK_TECH_IDS,
+  effectiveProductionTechs,
+  freeProductionTechs,
+  isCivEcoTech,
+  productionBuildings,
+  productionTechAge,
+  productionTechs,
+  productionUnits,
+  toggleProductionTech,
+  type ProductionConfig,
+  type ProductionContext,
+  type ProductionRow,
 };
 const task = { Food: 'farm', Wood: 'wood', Gold: 'gold', Stone: 'stone' } as const;
 const costAttrs: Record<number, GatherRes | 'all'> = { 100: 'all', 103: 'Food', 104: 'Wood', 105: 'Gold', 106: 'Stone' };
 const unique = (s: string[]) => [...new Set(s)];
-
-/** 文明专属的采集科技（仅由持续生产主工具按需勾选，不并入通用 ecoTechs）。 */
-export function isCivEcoTech(id: number): boolean {
-  return !!eco.civEcoTechs && Object.hasOwn(eco.civEcoTechs, String(id));
-}
-
-export { productionTechAge };
-function isGatherTech(t: Tech, civ?: string) {
-  if (hasGatherAttrEffect(eco.ecoTechs[t.id]?.effects)) return true;
-  const civTech = civ ? eco.civEcoTechs?.[t.id] : undefined;
-  return !!civTech && civTech.civ === civ && hasGatherAttrEffect(civTech.effects);
-}
-const prodTechsCache = new WeakMap<Core, WeakMap<Trees, Map<string, Tech[]>>>();
-const freeProdTechsCache = new WeakMap<Core, WeakMap<Trees, Map<string, Set<number>>>>();
-
-function getCacheMap<V>(root: WeakMap<Core, WeakMap<Trees, Map<string, V>>>, core: Core, trees: Trees): Map<string, V> {
-  let byTrees = root.get(core);
-  if (!byTrees) {
-    byTrees = new WeakMap();
-    root.set(core, byTrees);
-  }
-  let byKey = byTrees.get(trees);
-  if (!byKey) {
-    byKey = new Map();
-    byTrees.set(trees, byKey);
-  }
-  return byKey;
-}
-
-export function productionTechs(ctx: ProductionContext, config: Pick<ProductionConfig, 'civ' | 'age'>): Tech[] {
-  const cache = getCacheMap(prodTechsCache, ctx.core, ctx.trees);
-  const key = `${config.civ}:${config.age}`;
-  const cached = cache.get(key);
-  if (cached) return [...cached];
-  const litTechs = litTreeIds(ctx.trees, config.civ, 't');
-  const result = ctx.core.techs.filter((t) => {
-    if (!t.civs.includes(config.civ) || productionTechAge(t, config.civ) > config.age || !litTechs.has(t.id)) return false;
-    const d = DAT.techs[t.en];
-    return (
-      isGatherTech(t, config.civ) ||
-      isCivSupplyTech(t.id, config.civ) ||
-      TRAINING_UNLOCK_TECH_ID_SET.has(t.id) ||
-      (!!d &&
-        (d.eco.some(
-          (e) =>
-            e.a !== undefined &&
-            ((costAttrs[e.a] && e.t?.some((id) => !!ctx.core.unitById[id])) || (e.a === 13 && e.t?.some((id) => !!ctx.core.buildingById[id]))),
-        ) ||
-          d.rules.some((r) => !r.b && r.fx.some((f) => f.s === 'bt'))))
-    );
-  });
-  cache.set(key, result);
-  return [...result];
-}
-/** “免费”须原费用的每项资源和研究时间全部归零，不能采用 eco 的零单项费用推断。 */
-export function freeProductionTechs(ctx: ProductionContext, config: Pick<ProductionConfig, 'civ' | 'age'>): Set<number> {
-  const cache = getCacheMap(freeProdTechsCache, ctx.core, ctx.trees);
-  const key = `${config.civ}:${config.age}`;
-  const cached = cache.get(key);
-  if (cached) return new Set(cached);
-  const entries = (DAT.civs[config.civ]?.bonus ?? []).filter((r) => r.age <= config.age);
-  const zeroes = entries.flatMap((r) => r.eco).filter((e) => e.tid !== undefined && e.op === 'set' && e.v === 0);
-  const resName: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
-  const result = new Set(
-    productionTechs(ctx, config)
-      .filter((t) => {
-        const zeros = zeroes.filter((e) => e.tid === t.id);
-        return (
-          zeros.some((e) => e.what === '研究时间') &&
-          Object.entries(t.cost)
-            .filter(([, v]) => v > 0)
-            .every(([r]) => zeros.some((e) => e.what === resName[r]))
-        );
-      })
-      .map((t) => t.id),
-  );
-  cache.set(key, result);
-  return new Set(result);
-}
-export function effectiveProductionTechs(ctx: ProductionContext, config: ProductionConfig): Set<number> {
-  const available = new Set(productionTechs(ctx, config).map((t) => t.id));
-  const selected = new Set([...config.techs.filter((id) => available.has(id)), ...freeProductionTechs(ctx, config)]);
-  const add = (id: number) => {
-    const pre = ctx.core.techById[id]?.pre;
-    if (pre && available.has(pre) && !selected.has(pre)) {
-      selected.add(pre);
-      add(pre);
-    }
-  };
-  [...selected].forEach(add);
-  return selected;
-}
-export function toggleProductionTech(ctx: ProductionContext, config: ProductionConfig, id: number): number[] {
-  const sel = effectiveProductionTechs(ctx, config);
-  const next = toggleSelected(id, sel, ctx.core.techById, {
-    available: new Set(productionTechs(ctx, config).map((t) => t.id)),
-    free: freeProductionTechs(ctx, config),
-    removeMissing: 'any',
-  });
-  return [...effectiveProductionTechs(ctx, { ...config, techs: [...next] })];
-}
-
-/** 独立生产地点由该文明树格确认；已按固定文明树登记的替换或条件地点共享 unitTrainingSites，其余地点沿用 .dat 训练记录。 */
-export function productionBuildings(ctx: ProductionContext, config: ProductionConfig, u: Unit): number[] {
-  if (u.id === CUMAN_MERCENARY_KIPCHAK_ID) return [];
-  const data = eco.units[u.id];
-  if (!data || !u.civs.includes(config.civ)) return [];
-  const selected = effectiveProductionTechs(ctx, config);
-  return (ctx.trees.t[config.civ] ?? [])
-    .filter((block) => {
-      const b = ctx.core.buildingById[block[0]];
-      if (!b || !b.civs.includes(config.civ)) return false;
-      const site = trainingAtBuilding(u, b.id);
-      if (site ? !site.civs.includes(config.civ) : !data.at.includes(b.id)) return false;
-      if (buildingAge(b, config.civ, ctx.trees) > config.age) return false;
-      const cell = block[3].find((c) => c[2] === 'u' && c[3] === u.id && c[4] === 1);
-      if (!cell) return false;
-      // 训练时代包含文明提前解锁与长矛兵下限。
-      if (trainingUnitAge(config.civ, u.id, u.age) > config.age) return false;
-      // 统一按 trainingUnlocks 核验训练解锁门槛（含条件建筑与化学等全局解锁）。
-      const requiredUnlock = site?.tech ?? requiredTrainingUnlockTech(u.id, b.id);
-      if (requiredUnlock !== undefined && !selected.has(requiredUnlock)) return false;
-      return true;
-    })
-    .map((b) => b[0]);
-}
-export function productionUnits(ctx: ProductionContext, config: ProductionConfig): Unit[] {
-  return ctx.core.units.filter((u) => productionBuildings(ctx, config, u).length > 0);
-}
 
 type EcoEffect = CivEcoRow['effects'][number];
 function matches(e: EcoEffect, u: Unit) {
@@ -207,6 +85,8 @@ function buildingTarget(building: number, age: number) {
 function selectedTechEffects(ctx: ProductionContext, sel: Set<number>, civ: string) {
   return [...sel].map((id) => ctx.core.techById[id]).filter((t): t is Tech => !!t && !isGatherTech(t, civ) && !isCivSupplyTech(t.id, civ));
 }
+import { isAgeTech, NON_PRICING_RESOURCE_SET } from './gameIds';
+
 const VALID_PRODUCTION_OPS = new Set(['set', 'mul', 'add']);
 
 function isValidProductionEcoEffect(e: DatEco): boolean {
@@ -464,7 +344,13 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
     if (row.building === SETTLEMENT && sel.has(CONSCRIPTION_TECH_ID) && !conscriptionTargetsSettlement) {
       rowWarnings.push('征招不作用于聚落，本行训练时间未加快。');
     }
-    const priced = unitCost({ id: u.id, cost: data.cost }, config.civ, config.age, costTechs);
+    const priced = unitCost(
+      { id: u.id, cost: data.cost, datClass: u.datClass },
+      config.civ,
+      config.age,
+      costTechs,
+      { saxonsControlled: clampSaxonControlled(config.saxonTcCastles) },
+    );
     notes.unshift(...priced.discount.applied.map((x) => x.text));
     warnings.push(...priced.discount.unsupported.map((x) => `${x.text || '文明训练费用折扣'}：折扣未计入。`));
     const cost = priced.cost;
@@ -492,10 +378,44 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       rowWarnings: unique(rowWarnings),
     });
   });
-  const spendTotals = Object.fromEntries(PRODUCTION_RES.map((key) => [key, errors.length ? 0 : lines.reduce((total, l) => total + l.spend[key], 0)])) as Record<
-    GatherRes,
-    number
-  >;
+  // 前线拍防御建筑报价校验：config.frontline 非空而缺有效报价或含 NaN/负值时显式报错（issue 2636）
+  const hasFrontline = Boolean(config.frontline && config.frontline.length > 0);
+  const frontlineSpend: Record<GatherRes, number> = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
+  if (hasFrontline) {
+    const fq = options?.frontline;
+    if (!fq || !fq.valid) {
+      if (fq?.errors?.length) errors.push(...fq.errors);
+      else errors.push('前线拍建筑报价缺失或无效，无法合并计算。');
+    } else if (!fq.spendTotals) {
+      errors.push('前线拍建筑报价缺失或无效，无法合并计算。');
+    } else if (fq.errors?.length) {
+      errors.push(...fq.errors);
+    } else {
+      for (const key of PRODUCTION_RES) {
+        const val = fq.spendTotals[key];
+        if (typeof val !== 'number' || !Number.isFinite(val) || val < 0) {
+          errors.push('前线拍建筑报价数值无效，无法合并计算。');
+          break;
+        }
+        frontlineSpend[key] = val;
+      }
+    }
+  }
+  // 撒克逊 Tech 1465 建点木耗必须在生产账本行生成之前唯一叠加一次（issue 2636）
+  let saxonsDropOffWood = 0;
+  if (effectiveSupplyConfig && config.civ === 'Saxons') {
+    const dropRate = parseSaxonsDropOffRate(effectiveSupplyConfig.civSpecific?.saxonsDropOffRate);
+    const cs = readCivSupplyData();
+    if (dropRate !== null && dropRate > 0 && cs) {
+      saxonsDropOffWood = dropRate * (cs.saxonsDropOff.cost.Wood ?? 0);
+    }
+  }
+  const spendTotals = Object.fromEntries(
+    PRODUCTION_RES.map((key) => [
+      key,
+      errors.length ? 0 : lines.reduce((total, l) => total + l.spend[key], 0) + frontlineSpend[key] + (key === 'Wood' ? saxonsDropOffWood : 0),
+    ]),
+  ) as Record<GatherRes, number>;
   const resources = PRODUCTION_RES.map((key) => {
     const spend = spendTotals[key];
     const income = ratePerMinute(gather.rate[task[key]], 1);

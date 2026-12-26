@@ -1,11 +1,11 @@
-import { ECO as eco } from '../data/eco';
-import type { CivSupplyData } from './ecoTypes';
 import type { GatherRes } from './realCost';
-import type { ProductionConfig } from './production';
+import { readCivSupplyData, validateCivSupplyShape, isCivSupplyTech, type ProductionConfig } from './productionCatalog';
 import {
   LEDGER_RESOURCE_ORDER,
   SUPPLY_FEITORIA_MAX,
   SUPPLY_LIVESTOCK_MAX,
+  SUPPLY_SAXONS_DROPOFF_MAX,
+  SUPPLY_SAXONS_DROPOFF_STEP,
   SUPPLY_TUNTIAN_MAX,
   type CivSupplyLedgerMeta,
   type ProductionCivSupplyConfig,
@@ -17,112 +17,37 @@ import {
   type SupplyFieldErrors,
 } from './productionSupplyTypes';
 
-const isPos = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
-const isPosInt = (v: unknown): v is number => isPos(v) && Number.isSafeInteger(v);
+export { readCivSupplyData, validateCivSupplyShape, isCivSupplyTech };
+
 const parseIntRaw = (raw: string): number | null => (/^\d+$/.test(raw) ? Number(raw) : null);
 
 const PAPER_MONEY_TIER_LABELS = ['无伐木科技', '双刃斧', '弓锯', '双人锯'] as const;
+const SDROP_RE = /^\d+(?:\.\d+)?$/;
 
-let cachedSource: unknown;
-let cachedValidated: CivSupplyData | null = null;
-
-export function readCivSupplyData(): CivSupplyData | null {
-  const cs = eco.civSupply;
-  if (cs === cachedSource) return cachedValidated;
-  cachedSource = cs;
-  cachedValidated = validateCivSupplyShape(cs);
-  return cachedValidated;
+/** 解析撒克逊资源点木转石建成节奏（接受 0..15、0.5 步进及整档 .0 写法，issue 2636）。 */
+export function parseSaxonsDropOffRate(raw: string | undefined): number | null {
+  if (raw === undefined || raw === '') return 0;
+  const trimmed = raw.trim();
+  if (!SDROP_RE.test(trimmed)) return null;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || n < 0 || n > SUPPLY_SAXONS_DROPOFF_MAX) return null;
+  const doubled = n / SUPPLY_SAXONS_DROPOFF_STEP;
+  if (Math.abs(doubled - Math.round(doubled)) > 1e-9) return null;
+  return Math.round(doubled) * SUPPLY_SAXONS_DROPOFF_STEP;
 }
 
-function isValidKhitanPasture(kp: CivSupplyData['khitanPasture'] | undefined): boolean {
-  if (!kp || kp.civ !== 'Khitans' || kp.building !== 1889 || kp.completedUnit !== 1897 || kp.annexBuilding !== 1890 || kp.footprintTiles !== 4 || kp.maxWorkers !== 2 || kp.steadyRateClosed !== false) return false;
-  const { baseFood: bf, baseAnimals: ba, foodPerAnimal: fpa, ageFood: af, ageAnimals: aa, upgradeSteps: us, upgradeTechs: ut } = kp;
-  if (!isPos(kp.cost?.Wood) || !isPosInt(kp.buildTime) || !isPosInt(bf) || !isPosInt(ba) || !isPosInt(fpa) || bf !== ba * fpa) return false;
-  if (!isPos(kp.herders?.female?.workRate) || !isPos(kp.herders?.male?.workRate)) return false;
-  if (!Array.isArray(af) || !Array.isArray(aa) || af.length !== 4 || aa.length !== 4 || af[0] !== bf || aa[0] !== ba) return false;
-  if (!af.every((f, i) => isPosInt(f) && isPosInt(aa[i]) && f === aa[i]! * fpa)) return false;
-  if (!Array.isArray(us) || !Array.isArray(ut) || us.length !== 3 || ut.length !== 3) return false;
-  let accF = bf;
-  let accA = ba;
-  return us.every((s, i) => {
-    const tech = [1014, 1013, 1012][i];
-    if (ut[i] !== tech || !s || s.tech !== tech || s.age !== i + 2 || !isPosInt(s.addFood) || !isPosInt(s.addAnimals) || s.addFood !== s.addAnimals * fpa) return false;
-    accF += s.addFood;
-    accA += s.addAnimals;
-    return af[i + 1] === accF && aa[i + 1] === accA;
-  });
+/** 规范 URL 与展示格式：整档去 .0，半档留 .5。 */
+export function formatSaxonsDropOffRate(rate: number): string {
+  const rounded = Math.round(rate * 2) / 2;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-function validateCivSupplyShape(cs: CivSupplyData | undefined): CivSupplyData | null {
-  if (!cs) return null;
-  const { feitoria, vineyards, paperMoney, fortifiedChurch, gurjaraMill, tuntian, khitanPasture } = cs;
-  if (
-    !feitoria ||
-    feitoria.civ !== 'Portuguese' ||
-    feitoria.building !== 1021 ||
-    feitoria.age !== 4 ||
-    !isPosInt(feitoria.population) ||
-    !LEDGER_RESOURCE_ORDER.every((r) => isPos(feitoria.ratesPerSecond[r]))
-  )
-    return null;
-  if (
-    !vineyards ||
-    vineyards.civ !== 'Burgundians' ||
-    vineyards.tech !== 754 ||
-    vineyards.age !== 3 ||
-    !isPos(vineyards.res236) ||
-    vineyards.effectFunction !== 14
-  )
-    return null;
-  if (
-    !paperMoney ||
-    paperMoney.civ !== 'Vietnamese' ||
-    paperMoney.tech !== 629 ||
-    paperMoney.age !== 4 ||
-    !isPos(paperMoney.baseRes266) ||
-    paperMoney.effectFunction !== 15 ||
-    paperMoney.lumberTiers.length !== 3 ||
-    !paperMoney.lumberTiers.every((t) => isPosInt(t.requiresLumberTech) && isPos(t.mul))
-  )
-    return null;
-  if (
-    !fortifiedChurch ||
-    fortifiedChurch.civ !== 'Georgians' ||
-    fortifiedChurch.building !== 1806 ||
-    fortifiedChurch.upgradeTech !== 930 ||
-    fortifiedChurch.baseEnableTech !== 210 ||
-    fortifiedChurch.age !== 3 ||
-    fortifiedChurch.effectFunction !== 9 ||
-    !isPos(fortifiedChurch.workRateMultiplier) ||
-    fortifiedChurch.workRateMultiplier <= 1 ||
-    fortifiedChurch.stacks !== false ||
-    fortifiedChurch.appliesTo !== 'landVillagers'
-  )
-    return null;
-  if (
-    !gurjaraMill ||
-    gurjaraMill.civ !== 'Gurjaras' ||
-    gurjaraMill.tech !== 856 ||
-    !isPosInt(gurjaraMill.capacityPerMill) ||
-    !isPos(gurjaraMill.res254) ||
-    !isPos(gurjaraMill.formulaDivisor) ||
-    gurjaraMill.globalDiminishing !== true ||
-    !isPos(gurjaraMill.livestock.sheep.food) ||
-    !isPos(gurjaraMill.livestock.cow.food)
-  )
-    return null;
-  if (!tuntian || tuntian.civ !== 'Wei' || tuntian.tech !== 1061 || tuntian.age !== 3 || !isPos(tuntian.res287) || !isPosInt(tuntian.periodSeconds))
-    return null;
-  if (!isValidKhitanPasture(khitanPasture)) return null;
-  return cs;
-}
-
-/** 数据驱动判定某科技是否属于文明专属供给科技（754/629/1061），零硬编码 ID。 */
-export function isCivSupplyTech(id: number, civ?: string): boolean {
+/** 按扣除其他外供、未扣 1465 自身返石前的石料缺口计算一键补齐目标（向上进到 0.5，封顶 15）。 */
+export function saxonsDropOffTargetRate(stoneGapBeforeDropOff: number): number {
+  if (!Number.isFinite(stoneGapBeforeDropOff) || stoneGapBeforeDropOff <= 0) return 0;
   const cs = readCivSupplyData();
-  if (!cs) return false;
-  const entries = [cs.vineyards, cs.paperMoney, cs.tuntian] as const;
-  return entries.some((entry) => entry.tech === id && (civ === undefined || entry.civ === civ));
+  const stonePerDrop = cs?.saxonsDropOff.grant.Stone ?? 10;
+  return Math.min(SUPPLY_SAXONS_DROPOFF_MAX, Math.ceil((stoneGapBeforeDropOff / stonePerDrop) * 2 - 1e-9) / 2);
 }
 
 export function civSupplyTechIdsForContext(civ: string, age: number): number[] {
@@ -311,6 +236,19 @@ export function validateCivSupplyConfig(
     }
   }
 
+  if (civSpecific.saxonsDropOffRate !== undefined && civSpecific.saxonsDropOffRate !== '' && civSpecific.saxonsDropOffRate !== '0') {
+    if (civ !== cs.saxonsDropOff.civ) {
+      errors.push('资源点木转石仅适用于撒克逊人。');
+    } else {
+      const rate = parseSaxonsDropOffRate(civSpecific.saxonsDropOffRate);
+      if (rate === null) {
+        const message = '请填 0–15 座/分，每次调整 0.5 座/分。';
+        errors.push(message);
+        fieldErrors.saxonsDropOffRate = message;
+      }
+    }
+  }
+
   return { errors: [...new Set(errors)], fieldErrors };
 }
 
@@ -435,6 +373,17 @@ export function solveCivSupplyFacilities(
       });
       entities.push({ kind: 'tuntian', label: '名屯田陆军', count: soldiers, population: 0 });
       appliedLabels.push(`魏屯田陆军外供（${soldiers} 名）已计入`);
+    }
+  }
+
+  if (cs && config.civ === cs.saxonsDropOff.civ) {
+    const rate = parseSaxonsDropOffRate(supply.civSpecific?.saxonsDropOffRate);
+    if (rate !== null && rate > 0) {
+      const fmt = formatSaxonsDropOffRate(rate);
+      const label = `撒克逊资源点外供（${fmt} 座/分）`;
+      externalItems.push({ sourceKind: 'facility', resource: 'Stone', amount: rate * cs.saxonsDropOff.grant.Stone, count: rate, label });
+      externalItems.push({ sourceKind: 'facility', resource: 'Food', amount: rate * cs.saxonsDropOff.grant.Food, count: rate, label });
+      appliedLabels.push(`撒克逊资源点木转石（${fmt} 座/分）已计入`);
     }
   }
 
