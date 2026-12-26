@@ -57,16 +57,27 @@ test('AC2: 4 断点折展联动/独立切换、强制展开禁收起与 390/360 
     await expect(page.locator('#duel-form-b')).toBeHidden();
   }
 
-  // 不可用单位强制展开且联动双侧均禁收起、aria-describedby 均存在目标
-  await openRoute(page, '/duel?a=569.Aztecs.4.f&b=359.Japanese.4.f&m=1', '#duel-compare-edit-a', { viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('#duel-compare-edit-a')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.locator('#duel-compare-edit-b')).toHaveAttribute('aria-disabled', 'true');
-  await expect(page.locator('#duel-form-a')).toBeVisible();
-  for (const id of ['duel-compare-edit-a', 'duel-compare-edit-b']) {
-    const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
-    expect(descId, id).toBeTruthy();
-    await expect(page.locator(`#${descId}`)).toBeVisible();
+  // 不可用单位强制展开且联动双侧均禁收起、两侧表单真实可见可编辑，900px 保持独立
+  for (const w of [1280, 901] as const) {
+    await openRoute(page, '/duel?a=569.Aztecs.4.f&b=359.Japanese.4.f&m=1', '#duel-compare-edit-a', { viewport: { width: w, height: 900 } });
+    await expect(page.locator('#duel-form-a')).toBeVisible();
+    await expect(page.locator('#duel-form-b')).toBeVisible();
+    await expect(page.locator('#duel-b-unit')).toBeEnabled();
+    for (const id of ['duel-compare-edit-a', 'duel-compare-edit-b']) {
+      await expect(page.locator(`#${id}`)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator(`#${id}`)).toHaveAttribute('aria-disabled', 'true');
+      const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
+      expect(descId, `${id}@${w}`).toBeTruthy();
+      await expect(page.locator(`#${descId}`)).toBeVisible();
+    }
   }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.locator('#duel-form-a')).toBeVisible();
+  await expect(page.locator('#duel-form-b')).toBeHidden();
+  await page.locator('#duel-compare-edit-b').click();
+  await expect(page.locator('#duel-form-b')).toBeVisible();
+  await page.locator('#duel-compare-edit-b').click();
+  await expect(page.locator('#duel-form-b')).toBeHidden();
 
   // P2-2: 清空 N vs M 数量与等资源预算错误卡含字段回焦按钮
   await openRoute(page, '/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=n&na=10&nb=10', '#duel-na', { viewport: { width: 1280, height: 900 } });
@@ -180,31 +191,55 @@ test('AC4 & AC5: 混编预设自动收起与展开重算滚动、失效纠错、
     expect(settled, `recompute settled headTop@${vp.width}`).toBeLessThanOrEqual(240);
   }
 
-  // 与 issue 2615 真单配 B 共存 + P2-1 联动双侧锁定且 aria-describedby 目标均存在
+  // 与 issue 2615 真单配 B 共存 + 1280/901 联动双侧真实可见可编辑、900 独立对照
   const pendingBUrl = buildMixedDuelHash(
     { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }] },
     { civ: 'Japanese', age: '4', techs: [], rows: [] },
   ).replace(/&mb=[^&]*/, '');
-  await openRoute(page, pendingBUrl, '[data-testid="mix-compare-pending-b"]', { viewport: { width: 1280, height: 900 } });
+  for (const w of [1280, 901] as const) {
+    await openRoute(page, pendingBUrl, '[data-testid="mix-compare-pending-b"]', { viewport: { width: w, height: 900 } });
+    await expect(page.locator('#mix-form-a')).toBeVisible();
+    await expect(page.locator('#mix-form-b')).toBeVisible();
+    await expect(page.locator('#mix-a-qty-0')).toBeEditable();
+    for (const id of ['mix-compare-edit-a', 'mix-compare-edit-b']) {
+      await expect(page.locator(`#${id}`)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator(`#${id}`)).toHaveAttribute('aria-disabled', 'true');
+      const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
+      expect(descId, `${id}@${w}`).toBeTruthy();
+      await expect(page.locator(`#${descId}`)).toBeVisible();
+    }
+  }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.locator('#mix-form-b')).toBeVisible();
+  await expect(page.locator('#mix-form-a')).toBeHidden();
+  await page.locator('#mix-compare-edit-a').click();
+  await expect(page.locator('#mix-form-a')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
   const pickB = page.locator('[data-testid="mix-b-pending-card-trigger"]');
   await expect(pickB).toHaveAttribute('aria-label', /^选推荐对手/);
   await pickB.click();
   await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#mix-steady-modal-title')).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
   await expect(pickB).toBeFocused();
-  for (const id of ['mix-compare-edit-a', 'mix-compare-edit-b']) {
-    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-disabled', 'true');
-    const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');
-    expect(descId, id).toBeTruthy();
-    await expect(page.locator(`#${descId}`)).toBeVisible();
-  }
 
-  // 失效 7 项科技：两处读数一致且自动展开
+  // 失效 7 项科技：两处读数一致，1280/901 联动双侧可见且 B 可编辑，900 独立
   const invalidUrl = buildMixedDuelHash(
     { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '422', qty: '5' }] },
     { civ: 'Japanese', age: '4', techs: [], rows: [{ uid: '359', qty: '10' }] },
   );
-  await openRoute(page, invalidUrl, '[data-t="mix-a-tech-correction"]', { viewport: { width: 1280, height: 900 } });
+  for (const w of [1280, 901] as const) {
+    await page.goto('about:blank');
+    await openRoute(page, invalidUrl, '[data-t="mix-a-tech-correction"]', { viewport: { width: w, height: 900 } });
+    await expect(page.locator('#mix-form-a')).toBeVisible();
+    await expect(page.locator('#mix-form-b')).toBeVisible();
+    await expect(page.locator('#mix-b-qty-0')).toBeEditable();
+    await expect(page.locator('#mix-compare-edit-b')).toHaveAttribute('aria-disabled', 'true');
+  }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(page.locator('#mix-form-a')).toBeVisible();
+  await expect(page.locator('#mix-form-b')).toBeHidden();
   await expect(page.locator('[data-t="mix-compare-a"]')).toContainText('已选 7 项（7 项待清理）');
   await expect(page.locator('[data-t="mix-a-tech-count"]')).toHaveText('已选 7 项 · 0 项生效 · 7 项待清理');
   await expect(page.locator('[data-t="mix-compare-b"]')).toContainText('已选 0 项（无科技）');

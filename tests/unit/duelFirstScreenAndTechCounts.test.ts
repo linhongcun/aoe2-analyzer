@@ -114,6 +114,9 @@ describe('issue 2616: collapsible panel state machine, risk anchors & CSS guardr
     expect(syncDuelPanelAcrossBreakpoint({ a: false, b: true }, true)).toEqual({ a: true, b: true });
     expect(syncDuelPanelAcrossBreakpoint({ a: true, b: false }, false)).toEqual({ a: true, b: false });
     expect(resolveEffectivePanelOpen({ a: false, b: false }, { a: false, b: true }, false)).toEqual({ a: false, b: true });
+    expect(resolveEffectivePanelOpen({ a: false, b: false }, { a: true, b: false }, false)).toEqual({ a: true, b: false });
+    expect(resolveEffectivePanelOpen({ a: false, b: false }, { a: false, b: true }, true)).toEqual({ a: true, b: true });
+    expect(resolveEffectivePanelOpen({ a: false, b: false }, { a: true, b: false }, true)).toEqual({ a: true, b: true });
   });
 
   it('computes risk anchor labels accurately and returns null with no risks', () => {

@@ -51,7 +51,7 @@ export function resolveEffectivePanelOpen(
 ): DuelPanelOpenState {
   const a = manual.a || forced.a;
   const b = manual.b || forced.b;
-  if (linked && (manual.a || manual.b)) return { a: true, b: true };
+  if (linked && (a || b)) return { a: true, b: true };
   return { a, b };
 }
 
