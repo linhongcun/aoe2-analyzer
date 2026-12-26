@@ -192,3 +192,62 @@ test('issue 2621: 哥特未解锁试算禁用壳、印加候选近似常规档�
     await ctx.close();
   }
 });
+
+test('issue 2621: 整串越界输入不截断（大商站 100 / 磨坊绵羊 250 / 试算 1000）与空格坏链拦截', async ({ page, openHash }) => {
+  const replaceWhole = async (locator: ReturnType<typeof page.getByTestId>, text: string) => {
+    await locator.click();
+    await locator.selectText();
+    await page.keyboard.insertText(text);
+  };
+
+  // P1-1 ① 葡萄牙大商站整串输入 100：保留 100、报错、不写 feit=10、禁用生产入口
+  await openHash('/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47', {
+    ready: '[data-testid="fm-steady-supply-toggle"]', viewport: DESKTOP, theme: 'light',
+  });
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const feitInput = page.getByTestId('fm-steady-feit-input');
+  await replaceWhole(feitInput, '100');
+  await expect(feitInput).toHaveValue('100');
+  await expect(feitInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).not.toHaveURL(/feit=10(?:&|$)/);
+  await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+  await expect(page.locator('[role="alert"]').first()).toBeVisible();
+  await page.locator('[role="alert"] button', { hasText: '恢复有效值' }).click();
+  await expect(feitInput).toHaveValue('0');
+  await expect(page.getByTestId('fm-action-production')).toBeEnabled();
+
+  // P1-1 ② 瞿折罗磨坊绵羊整串输入 250：保留 250、不生成 msheep=25 且禁用生产入口
+  await openHash('/formations?civ=Gurjaras&age=4', { ready: '[data-testid="fm-steady-supply-toggle"]', viewport: DESKTOP, theme: 'light' });
+  await page.getByTestId('fm-steady-supply-toggle').click();
+  const sheepInput = page.getByTestId('fm-steady-msheep-input');
+  await replaceWhole(sheepInput, '250');
+  await expect(sheepInput).toHaveValue('250');
+  await expect(sheepInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).not.toHaveURL(/msheep=25(?:&|$)/);
+  await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+
+  // P1-1 ③ 法兰克试算整串输入 1000：保留 1000、保留 URL n=30、撤下试算报价与禁用 PK
+  await openHash('/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=30', {
+    ready: '[data-testid="fm-trial-input"]', viewport: DESKTOP, theme: 'light',
+  });
+  const trialInput = page.getByTestId('fm-trial-input');
+  await replaceWhole(trialInput, '1000');
+  await expect(trialInput).toHaveValue('1000');
+  await expect(trialInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL(/[?&]n=30(?:&|$)/);
+  await expect(page.getByTestId('fm-trial-prices')).toHaveCount(0);
+  await expect(page.getByTestId('fm-trial-duel')).toBeDisabled();
+  await expect(page.getByTestId('fm-trial-train-total')).toBeDisabled();
+
+  // P2 空格包围的试算坏链 n=+30 / n=30%20：保留原值、设 aria-invalid 并展示一次错误与恢复
+  for (const rawParam of ['n=+30', 'n=30%20']) {
+    await openHash(`/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&${rawParam}`, {
+      ready: '[data-testid="fm-trial-input"]', viewport: DESKTOP, theme: 'light',
+    });
+    await expect(trialInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('fm-trial-error')).toHaveCount(1);
+    await expect(page.getByTestId('fm-trial-restore')).toHaveCount(1);
+    await expect(page.getByTestId('fm-trial-prices')).toHaveCount(0);
+    await expect(page.getByTestId('fm-trial-duel')).toBeDisabled();
+  }
+});

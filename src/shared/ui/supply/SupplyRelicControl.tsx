@@ -1,5 +1,7 @@
-/** 零重依赖共享圣物与无神论供给控件（issue 2621）；宿主负责 useRelicIncomeData 与验证。 */
+/** 零重依赖共享圣物与无神论供给控件（issue 2621）；统一接入 compact/full 两页真实回调。 */
 import type { ReactNode } from 'react';
+import { SUPPLY_RELIC_MAX } from '../../../domain/productionSupplyTypes';
+import { SupplyBoundedStepper } from './SupplyBoundedStepper';
 import '../../styles/supply-controls.css';
 
 const RELIC_QUICK = [0, 1, 2, 3] as const;
@@ -7,6 +9,10 @@ const RELIC_QUICK = [0, 1, 2, 3] as const;
 export interface SupplyRelicControlProps {
   readonly variant: 'compact' | 'full';
   readonly relics: number;
+  readonly rawRelics?: string;
+  readonly relicInvalid?: boolean;
+  readonly relicErrorText?: string;
+  readonly relicDescribedBy?: string;
   readonly atheism: boolean;
   readonly disabled?: boolean;
   readonly loading?: boolean;
@@ -15,17 +21,20 @@ export interface SupplyRelicControlProps {
   readonly suppressRelicAlert?: boolean;
   readonly fromProductionSource?: boolean;
   readonly onChangeRelics: (next: number) => void;
+  readonly onRawRelicsChange?: (next: string) => void;
   readonly onChangeAtheism: (next: boolean) => void;
   readonly onRetryRelic?: () => void;
-  /** full 变体插槽：步进器、无神论下拉、速率徽标与提示。 */
   readonly headerSlot?: ReactNode;
-  readonly controlsSlot?: ReactNode;
   readonly footerSlot?: ReactNode;
 }
 
 export function SupplyRelicControl({
   variant,
   relics,
+  rawRelics,
+  relicInvalid = false,
+  relicErrorText,
+  relicDescribedBy,
   atheism,
   disabled = false,
   loading = false,
@@ -33,17 +42,47 @@ export function SupplyRelicControl({
   suppressRelicAlert = false,
   fromProductionSource = false,
   onChangeRelics,
+  onRawRelicsChange,
   onChangeAtheism,
   onRetryRelic,
   headerSlot,
-  controlsSlot,
   footerSlot,
 }: SupplyRelicControlProps) {
   if (variant === 'full') {
     return (
       <section className="supply-section ds-grid" aria-labelledby="supply-relic-title">
         {headerSlot}
-        {controlsSlot}
+        <div className="supply-grid-2 ds-grid-2">
+          <SupplyBoundedStepper
+            variant="full"
+            id="production-supply-relics"
+            label={<>圣物数量（<span className="num nw">0–{SUPPLY_RELIC_MAX}</span>）</>}
+            value={relics}
+            rawValue={rawRelics}
+            max={SUPPLY_RELIC_MAX}
+            inputAria="圣物数量"
+            decAria="圣物数量减 1"
+            incAria="圣物数量加 1"
+            disabled={disabled}
+            invalid={relicInvalid}
+            errorText={relicErrorText}
+            describedBy={relicDescribedBy}
+            onCommit={onChangeRelics}
+            onRawChange={onRawRelicsChange}
+          />
+          <label className="production-field">
+            敌方匈奴无神论
+            <select
+              aria-label="敌方匈奴无神论"
+              value={atheism ? 'one' : 'none'}
+              disabled={disabled}
+              onChange={(event) => onChangeAtheism(event.target.value === 'one')}
+            >
+              <option value="none">未生效（默认）</option>
+              <option value="one">敌方匈奴已研究（圣物产出 ×0.5）</option>
+            </select>
+          </label>
+        </div>
         {footerSlot}
       </section>
     );

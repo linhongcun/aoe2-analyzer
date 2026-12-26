@@ -535,6 +535,19 @@ test('issue 2621: 冷开零 relicIncome 请求、fm= 来源仅标捕鱼船与非
   await expect(page.getByTestId('fm-dismiss-backfill-summary')).toHaveAccessibleName('收起提示');
   await page.getByTestId('fm-dismiss-backfill-summary').click();
   await expect(page.locator('#fm-steady-heading')).toBeFocused();
+
+  // P1-2 同源越界对照：由葡萄牙帝王带 fm= 进入生产页，大商站整串输入 100 不截断、报错并禁用带回
+  await openRoute(page, '/formations?civ=Portuguese&age=4&route=portuguese-arbalest-halberdier-bbc&unlock=47', '[data-testid="fm-action-production"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('fm-action-production').click();
+  await expect(page).toHaveURL(/#\/production\?.*fm=/);
+  if ((await page.locator('#production-supply-toggle').getAttribute('aria-expanded')) !== 'true') await page.locator('#production-supply-toggle').click();
+  const prodFeit = page.locator('#production-supply-feitoria');
+  await prodFeit.click();
+  await prodFeit.selectText();
+  await page.keyboard.insertText('100');
+  await expect(prodFeit).toHaveValue('100');
+  await expect(prodFeit).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('production-apply-backfill')).toBeDisabled();
 });
 
 test('production train-total and army-cost handoff to mixed duel bPending while excluded modes omit bar (issue 2619)', async ({ page }) => {

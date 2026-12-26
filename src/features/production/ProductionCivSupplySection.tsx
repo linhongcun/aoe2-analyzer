@@ -1,6 +1,6 @@
 import { Icon } from '../../shared/ui/Icon';
 import { BuildingIcon, RK, StatIcon, TechIcon } from '../../shared/ui/art';
-import { SupplyFeitoriaControl } from '../../shared/ui/supply';
+import { SupplyFeitoriaControl, SupplySimpleToggleControl } from '../../shared/ui/supply';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { ProductionConfig, ProductionContext } from '../../domain/production';
 import { feitoriaRatesPerMin, isCivSupplyTechActive, paperMoneyTierState, readCivSupplyData } from '../../domain/productionCivSupply';
@@ -10,13 +10,11 @@ import type { ProductionEditAction, SupplyParamKey } from '../../domain/producti
 import {
   DEFAULT_PRODUCTION_SUPPLY,
   LEDGER_RESOURCE_ORDER,
-  SUPPLY_FEITORIA_MAX,
   type ProductionCivSupplyConfig,
   type ProductionSupplyConfig,
   type ProductionSupplyLedger,
 } from '../../domain/productionSupplyTypes';
 import { RES_ZH } from '../../domain/ratings';
-import { SupplyStepperField } from './ProductionResources';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 import { GeorgianChurchAuraCard, GurjaraMillCard, WeiTuntianCard } from './ProductionCivSupplyExtraCards';
 
@@ -72,7 +70,11 @@ export function ProductionCivSupplySection({
       <SupplyFeitoriaControl
         variant="full"
         value={count}
+        rawValue={raw}
+        invalid={invalid}
+        errorText={SUPPLY_COUNT_ERRORS.feitoria}
         onChange={(next) => patchCiv({ feitoria: String(next) })}
+        onRawChange={(feitoria) => patchCiv({ feitoria })}
         headerSlot={
           <div className="supply-section-head ds-row-wrap-between">
             <h3 id="supply-civ-title">
@@ -84,39 +86,26 @@ export function ProductionCivSupplySection({
             </span>
           </div>
         }
-        fullBodySlot={
-          <>
-            <div className="supply-grid-2 ds-grid-2">
-              <SupplyStepperField
-                id="production-supply-feitoria"
-                label={<>大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）</>}
-                value={raw}
-                max={SUPPLY_FEITORIA_MAX}
-                inputLabel="大商站座数"
-                unitName="大商站座数"
-                invalid={invalid}
-                errorText={SUPPLY_COUNT_ERRORS.feitoria}
-                onChange={(feitoria) => patchCiv({ feitoria })}
-              />
-              <div className="supply-civ-note-box ds-subcard">
-                <strong>单座人口与条件</strong>
-                <p className="note">
-                  仅帝王时代可用；每座占 <span className="num nw">{rates.population} 人口</span>，独立计入供给总人口，不并入所需村民数。
-                </p>
+        noteBoxSlot={
+          <div className="supply-civ-note-box ds-subcard">
+            <strong>单座人口与条件</strong>
+            <p className="note">
+              仅帝王时代可用；每座占 <span className="num nw">{rates.population} 人口</span>，独立计入供给总人口，不并入所需村民数。
+            </p>
+          </div>
+        }
+        ratesSlot={
+          <div className="feitoria-rates-grid ds-grid-2">
+            {LEDGER_RESOURCE_ORDER.map((res) => (
+              <div key={res} className="supply-fact-card ds-subcard">
+                <span className="supply-fact-label ds-inline-sm ds-muted-xs">
+                  <StatIcon k={RK[res] ?? ''} t="" />
+                  {RES_ZH[res]}
+                </span>
+                <strong className="num nw">+{num(rates[res])} / 分</strong>
               </div>
-            </div>
-            <div className="feitoria-rates-grid ds-grid-2">
-              {LEDGER_RESOURCE_ORDER.map((res) => (
-                <div key={res} className="supply-fact-card ds-subcard">
-                  <span className="supply-fact-label ds-inline-sm ds-muted-xs">
-                    <StatIcon k={RK[res] ?? ''} t="" />
-                    {RES_ZH[res]}
-                  </span>
-                  <strong className="num nw">+{num(rates[res])} / 分</strong>
-                </div>
-              ))}
-            </div>
-          </>
+            ))}
+          </div>
         }
         footerSlot={
           !invalid && count > 0 ? (
@@ -174,13 +163,18 @@ export function ProductionCivSupplySection({
                 : `${tierHeadLabel} · 系数 ${formatCoef(tierState!.res266)}`}
           </span>
         </div>
-        <label className="production-checkbox supply-civ-tech">
-          <input type="checkbox" checked={checked} onChange={(event) => toggle(event.target.checked)} />
-          <span>
-            {isVineyards ? <>已研究勃艮第葡萄园（{syncHint}）</> : <>已研究纸币（帝王时代可用，{syncHint}）</>}
-            {mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
-          </span>
-        </label>
+        <SupplySimpleToggleControl
+          variant="full"
+          checked={checked}
+          testId={isVineyards ? 'production-supply-vineyards' : 'production-supply-paper-money'}
+          onChange={toggle}
+          label={
+            <>
+              {isVineyards ? <>已研究勃艮第葡萄园（{syncHint}）</> : <>已研究纸币（帝王时代可用，{syncHint}）</>}
+              {mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
+            </>
+          }
+        />
         {tierState && (
           <div className="papermoney-tiers ds-grid-2" data-testid="supply-papermoney-tiers">
             {tierState.tiers.map((tier) => (

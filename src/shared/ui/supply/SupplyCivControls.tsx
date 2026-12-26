@@ -31,17 +31,21 @@ export function SupplyMahayanaControl({
   checked,
   disabled = false,
   testId = 'fm-steady-maha',
+  className = 'sc-check',
+  iconSlot,
   label,
   onChange,
 }: {
   readonly checked: boolean;
   readonly disabled?: boolean;
   readonly testId?: string;
+  readonly className?: string;
+  readonly iconSlot?: ReactNode;
   readonly label?: ReactNode;
   readonly onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="sc-check">
+    <label className={className}>
       <input
         type="checkbox"
         data-testid={testId}
@@ -49,6 +53,7 @@ export function SupplyMahayanaControl({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
+      {iconSlot}
       <span>{label ?? <>大乘佛教 · 每名村民占 <span className="num nw">0.9 人口</span>。</>}</span>
     </label>
   );
@@ -60,7 +65,9 @@ export function SupplyChurchAuraControl({
   disabled = false,
   headerSlot,
   footerSlot,
-  fullGridSlot,
+  fullResLabels,
+  renderFullIcon,
+  fullMulText,
   onChangeAura,
 }: {
   readonly variant: 'compact' | 'full';
@@ -68,7 +75,9 @@ export function SupplyChurchAuraControl({
   readonly disabled?: boolean;
   readonly headerSlot?: ReactNode;
   readonly footerSlot?: ReactNode;
-  readonly fullGridSlot?: ReactNode;
+  readonly fullResLabels?: Readonly<Record<string, string>>;
+  readonly renderFullIcon?: (res: GatherRes) => ReactNode;
+  readonly fullMulText?: string;
   readonly onChangeAura: (next: readonly GatherRes[]) => void;
 }) {
   const toggleRes = (res: GatherRes) => {
@@ -90,7 +99,32 @@ export function SupplyChurchAuraControl({
             清空覆盖
           </button>
         </div>
-        {fullGridSlot}
+        <div className="church-aura-grid ds-grid-2" role="group" aria-label="强化教堂光环覆盖资源">
+          {LEDGER_RESOURCE_ORDER.map((res) => {
+            const checked = aura.includes(res);
+            const name = fullResLabels?.[res] ?? CHURCH_OPTIONS.find((o) => o.res === res)?.label ?? res;
+            return (
+              <label key={res} className={`ds-subcard ds-row church-aura-tile${checked ? ' is-checked' : ''}`}>
+                <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleRes(res)} />
+                {renderFullIcon?.(res)}
+                <span className="church-aura-tile-body ds-stack-md">
+                  <strong>{name}村民</strong>
+                  <small>
+                    {checked && fullMulText ? (
+                      <>
+                        已覆盖 · <span className="num nw">×{fullMulText}</span>
+                      </>
+                    ) : checked ? (
+                      '已覆盖'
+                    ) : (
+                      '未覆盖 · 基础速率'
+                    )}
+                  </small>
+                </span>
+              </label>
+            );
+          })}
+        </div>
         {footerSlot}
       </section>
     );
@@ -129,33 +163,41 @@ export function SupplyChurchAuraControl({
 }
 
 export function SupplySimpleToggleControl({
+  variant = 'compact',
   groupLabel,
   checked,
   label,
   testId,
+  className,
   disabled = false,
   onChange,
 }: {
-  readonly groupLabel: string;
+  readonly variant?: 'compact' | 'full';
+  readonly groupLabel?: string;
   readonly checked: boolean;
   readonly label: ReactNode;
-  readonly testId: string;
+  readonly testId?: string;
+  readonly className?: string;
   readonly disabled?: boolean;
   readonly onChange: (next: boolean) => void;
 }) {
+  const control = (
+    <label className={className ?? (variant === 'full' ? 'production-checkbox supply-civ-tech' : 'sc-check')}>
+      <input
+        type="checkbox"
+        data-testid={testId}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+  if (variant === 'full') return control;
   return (
     <div className="fm-supply-group">
-      <span className="fm-supply-label">{groupLabel}</span>
-      <label className="sc-check">
-        <input
-          type="checkbox"
-          data-testid={testId}
-          checked={checked}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <span>{label}</span>
-      </label>
+      {groupLabel && <span className="fm-supply-label">{groupLabel}</span>}
+      {control}
     </div>
   );
 }
@@ -163,27 +205,56 @@ export function SupplySimpleToggleControl({
 export function SupplyFeitoriaControl({
   variant,
   value,
+  rawValue,
+  invalid = false,
+  errorText,
   disabled = false,
   onChange,
+  onRawChange,
   onDraftErrorChange,
   headerSlot,
-  fullBodySlot,
+  noteBoxSlot,
+  ratesSlot,
   footerSlot,
 }: {
   readonly variant: 'compact' | 'full';
   readonly value: number;
+  readonly rawValue?: string;
+  readonly invalid?: boolean;
+  readonly errorText?: string;
   readonly disabled?: boolean;
   readonly onChange: (next: number) => void;
+  readonly onRawChange?: (next: string) => void;
   readonly onDraftErrorChange?: (key: string, hasError: boolean) => void;
   readonly headerSlot?: ReactNode;
-  readonly fullBodySlot?: ReactNode;
+  readonly noteBoxSlot?: ReactNode;
+  readonly ratesSlot?: ReactNode;
   readonly footerSlot?: ReactNode;
 }) {
   if (variant === 'full') {
     return (
       <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
         {headerSlot}
-        {fullBodySlot}
+        <div className="supply-grid-2 ds-grid-2">
+          <SupplyBoundedStepper
+            variant="full"
+            id="production-supply-feitoria"
+            label={<>大商站座数（<span className="num nw">0–{SUPPLY_FEITORIA_MAX}</span>）</>}
+            value={value}
+            rawValue={rawValue}
+            max={SUPPLY_FEITORIA_MAX}
+            inputAria="大商站座数"
+            decAria="大商站座数减 1"
+            incAria="大商站座数加 1"
+            disabled={disabled}
+            invalid={invalid}
+            errorText={errorText}
+            onCommit={onChange}
+            onRawChange={onRawChange}
+          />
+          {noteBoxSlot}
+        </div>
+        {ratesSlot}
         {footerSlot}
       </section>
     );
@@ -225,27 +296,35 @@ export function SupplyTuntianControl({
   variant,
   checked,
   soldiers,
+  rawSoldiers,
+  soldiersInvalid = false,
+  soldiersErrorText,
   disabled = false,
   onToggle,
   onChangeSoldiers,
+  onRawSoldiersChange,
   onDraftErrorChange,
   extraAction,
   headerSlot,
   toggleLabel,
-  fullBodySlot,
+  noteBoxSlot,
   footerSlot,
 }: {
   readonly variant: 'compact' | 'full';
   readonly checked: boolean;
   readonly soldiers: number;
+  readonly rawSoldiers?: string;
+  readonly soldiersInvalid?: boolean;
+  readonly soldiersErrorText?: string;
   readonly disabled?: boolean;
   readonly onToggle: (next: boolean) => void;
   readonly onChangeSoldiers: (next: number) => void;
+  readonly onRawSoldiersChange?: (next: string) => void;
   readonly onDraftErrorChange?: (key: string, hasError: boolean) => void;
   readonly extraAction?: ReactNode;
   readonly headerSlot?: ReactNode;
   readonly toggleLabel?: ReactNode;
-  readonly fullBodySlot?: ReactNode;
+  readonly noteBoxSlot?: ReactNode;
   readonly footerSlot?: ReactNode;
 }) {
   if (variant === 'full') {
@@ -262,7 +341,27 @@ export function SupplyTuntianControl({
           />
           <span>{toggleLabel}</span>
         </label>
-        {fullBodySlot}
+        {checked && (
+          <div className="supply-grid-2 ds-grid-2">
+            <SupplyBoundedStepper
+              variant="full"
+              id="production-supply-tuntian-soldiers"
+              label={<>场上合资格陆军存量（<span className="num nw">0–{SUPPLY_TUNTIAN_MAX}</span>）</>}
+              value={soldiers}
+              rawValue={rawSoldiers}
+              max={SUPPLY_TUNTIAN_MAX}
+              inputAria="场上合资格陆军存量"
+              decAria="合资格陆军存量减 1"
+              incAria="合资格陆军存量加 1"
+              disabled={disabled}
+              invalid={soldiersInvalid}
+              errorText={soldiersErrorText}
+              onCommit={onChangeSoldiers}
+              onRawChange={onRawSoldiersChange}
+            />
+            {noteBoxSlot}
+          </div>
+        )}
         {footerSlot}
       </section>
     );
@@ -303,30 +402,81 @@ export function SupplyGurjaraMillControl({
   variant,
   sheep,
   cows,
+  rawSheep,
+  rawCows,
+  sheepLabel,
+  cowsLabel,
+  sheepInvalid = false,
+  cowsInvalid = false,
+  sheepErrorText,
+  cowsErrorText,
   disabled = false,
   onChangeSheep,
   onChangeCows,
+  onRawSheepChange,
+  onRawCowsChange,
   onDraftErrorChange,
   headerSlot,
-  fullBodySlot,
   footerSlot,
 }: {
   readonly variant: 'compact' | 'full';
   readonly sheep: number;
   readonly cows: number;
+  readonly rawSheep?: string;
+  readonly rawCows?: string;
+  readonly sheepLabel?: ReactNode;
+  readonly cowsLabel?: ReactNode;
+  readonly sheepInvalid?: boolean;
+  readonly cowsInvalid?: boolean;
+  readonly sheepErrorText?: string;
+  readonly cowsErrorText?: string;
   readonly disabled?: boolean;
   readonly onChangeSheep: (next: number) => void;
   readonly onChangeCows: (next: number) => void;
+  readonly onRawSheepChange?: (next: string) => void;
+  readonly onRawCowsChange?: (next: string) => void;
   readonly onDraftErrorChange?: (key: string, hasError: boolean) => void;
   readonly headerSlot?: ReactNode;
-  readonly fullBodySlot?: ReactNode;
   readonly footerSlot?: ReactNode;
 }) {
   if (variant === 'full') {
     return (
       <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
         {headerSlot}
-        {fullBodySlot}
+        <div className="supply-grid-2 ds-grid-2">
+          <SupplyBoundedStepper
+            variant="full"
+            id="production-supply-mill-sheep"
+            label={sheepLabel ?? <>绵羊类（<span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
+            value={sheep}
+            rawValue={rawSheep}
+            max={SUPPLY_LIVESTOCK_MAX}
+            inputAria="绵羊类数量"
+            decAria="绵羊类数量减 1"
+            incAria="绵羊类数量加 1"
+            disabled={disabled}
+            invalid={sheepInvalid}
+            errorText={sheepErrorText}
+            onCommit={onChangeSheep}
+            onRawChange={onRawSheepChange}
+          />
+          <SupplyBoundedStepper
+            variant="full"
+            id="production-supply-mill-cows"
+            label={cowsLabel ?? <>牛类（<span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
+            value={cows}
+            rawValue={rawCows}
+            max={SUPPLY_LIVESTOCK_MAX}
+            inputAria="牛类数量"
+            decAria="牛类数量减 1"
+            incAria="牛类数量加 1"
+            disabled={disabled}
+            invalid={cowsInvalid}
+            errorText={cowsErrorText}
+            onCommit={onChangeCows}
+            onRawChange={onRawCowsChange}
+          />
+        </div>
         {footerSlot}
       </section>
     );

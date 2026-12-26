@@ -84,13 +84,15 @@ export function useFormationImperialTrial({
         ? trialPopQuery.raw
         : '';
 
-  const draftTrimmed = shownDraft.trim();
-  const parsedDraft = POSITIVE_INT_RE.test(draftTrimmed) ? Number(draftTrimmed) : NaN;
+  // issue 2621: 无本地草稿时以 URL 解析状态为准，拒绝 n=+30 / n=30%20 等空格包裹坏链；本地草稿同样按原串校验。
+  const isInvalidUrlWithoutDraft = !hasLocalDraft && trialPopQuery?.kind === 'invalid';
+  const parsedDraft = POSITIVE_INT_RE.test(shownDraft) ? Number(shownDraft) : NaN;
   const draftOutOfRange =
     trialOpen &&
     !unlockLocked &&
-    (hasLocalDraft || trialPopQuery?.kind === 'invalid' || (validUrlN !== undefined && validUrlN < minTotal)) &&
-    (!Number.isSafeInteger(parsedDraft) || parsedDraft < minTotal || parsedDraft > FORMATION_BATCH_MAX_TOTAL);
+    (isInvalidUrlWithoutDraft ||
+      ((hasLocalDraft || (validUrlN !== undefined && validUrlN < minTotal)) &&
+        (!Number.isSafeInteger(parsedDraft) || parsedDraft < minTotal || parsedDraft > FORMATION_BATCH_MAX_TOTAL)));
 
   const restoreTarget =
     validUrlN !== undefined && validUrlN >= minTotal && validUrlN <= FORMATION_BATCH_MAX_TOTAL
@@ -149,9 +151,8 @@ export function useFormationImperialTrial({
   const handleInputChange = useCallback(
     (raw: string) => {
       if (unlockLocked) return;
-      const trimmed = raw.trim();
-      if (POSITIVE_INT_RE.test(trimmed)) {
-        const parsed = Number(trimmed);
+      if (POSITIVE_INT_RE.test(raw)) {
+        const parsed = Number(raw);
         if (Number.isSafeInteger(parsed) && parsed >= minTotal && parsed <= FORMATION_BATCH_MAX_TOTAL) {
           commitN(parsed);
           return;

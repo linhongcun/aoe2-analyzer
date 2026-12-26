@@ -6,16 +6,12 @@ import type { ProductionConfig, ProductionContext } from '../../domain/productio
 import { activeChurchAura, gurjaraMillFoodRate, isCivSupplyTechActive, readCivSupplyData, tuntianFoodPerSoldierPerMin } from '../../domain/productionCivSupply';
 import { parseSupplyCount } from '../../domain/productionSupply';
 import {
-  LEDGER_RESOURCE_ORDER,
   SUPPLY_LIVESTOCK_MAX,
-  SUPPLY_TUNTIAN_MAX,
   type ProductionCivSupplyConfig,
   type ProductionSupplyConfig,
   type SupplyFieldErrors,
 } from '../../domain/productionSupplyTypes';
-import type { GatherRes } from '../../domain/realCost';
 import { RES_ZH } from '../../domain/ratings';
-import { SupplyStepperField } from './ProductionResources';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 
 interface ExtraCardProps {
@@ -36,14 +32,13 @@ export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: 
   const churchBld = ctx.core.buildingById[cs.fortifiedChurch.building];
   const aura = activeChurchAura(config.civ, config.age, supply.civSpecific);
   const mulText = cs.fortifiedChurch.workRateMultiplier.toFixed(2);
-  const toggleRes = (res: GatherRes) => {
-    const next = aura.includes(res) ? aura.filter((item) => item !== res) : LEDGER_RESOURCE_ORDER.filter((item) => item === res || aura.includes(item));
-    patchCiv({ churchAura: next });
-  };
   return (
     <SupplyChurchAuraControl
       variant="full"
       aura={aura}
+      fullResLabels={RES_ZH}
+      fullMulText={mulText}
+      renderFullIcon={(res) => <StatIcon k={RK[res] ?? ''} t="" />}
       onChangeAura={(next) => patchCiv({ churchAura: [...next] })}
       headerSlot={
         <div className="supply-section-head ds-row-wrap-between">
@@ -56,31 +51,6 @@ export function GeorgianChurchAuraCard({ ctx, config, supply, mode, patchCiv }: 
           <span className={`supply-badge num nw${aura.length > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
             {aura.length > 0 ? `已覆盖 ${aura.length} 项 · ×${mulText}` : '未覆盖'}
           </span>
-        </div>
-      }
-      fullGridSlot={
-        <div className="church-aura-grid ds-grid-2" role="group" aria-label="强化教堂光环覆盖资源">
-          {LEDGER_RESOURCE_ORDER.map((res) => {
-            const checked = aura.includes(res);
-            return (
-              <label key={res} className={`ds-subcard ds-row church-aura-tile${checked ? ' is-checked' : ''}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggleRes(res)} />
-                <StatIcon k={RK[res] ?? ''} t="" />
-                <span className="church-aura-tile-body ds-stack-md">
-                  <strong>{RES_ZH[res]}村民</strong>
-                  <small>
-                    {checked ? (
-                      <>
-                        已覆盖 · <span className="num nw">×{mulText}</span>
-                      </>
-                    ) : (
-                      '未覆盖 · 基础速率'
-                    )}
-                  </small>
-                </span>
-              </label>
-            );
-          })}
         </div>
       }
       footerSlot={
@@ -119,8 +89,18 @@ export function GurjaraMillCard({
       variant="full"
       sheep={sheepCount}
       cows={cowsCount}
+      rawSheep={sheepRaw}
+      rawCows={cowsRaw}
+      sheepInvalid={sheepInvalid}
+      cowsInvalid={cowsInvalid}
+      sheepErrorText={SUPPLY_COUNT_ERRORS.millSheep}
+      cowsErrorText={SUPPLY_COUNT_ERRORS.millCows}
+      sheepLabel={<>绵羊类（<span className="num nw">{sheepFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
+      cowsLabel={<>牛类（<span className="num nw">{cowFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
       onChangeSheep={(next) => patchCiv({ millSheep: String(next) })}
       onChangeCows={(next) => patchCiv({ millCows: String(next) })}
+      onRawSheepChange={(millSheep) => patchCiv({ millSheep })}
+      onRawCowsChange={(millCows) => patchCiv({ millCows })}
       headerSlot={
         <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
@@ -130,32 +110,6 @@ export function GurjaraMillCard({
           <span className={`supply-badge num nw${anyInvalid ? ' is-error' : mill.totalCount > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
             {anyInvalid ? '待修正数量' : mill.totalCount > 0 ? `外供 +${num(mill.foodPerMin)} 食/分` : '未驻扎 · +0 食/分'}
           </span>
-        </div>
-      }
-      fullBodySlot={
-        <div className="supply-grid-2 ds-grid-2">
-          <SupplyStepperField
-            id="production-supply-mill-sheep"
-            label={<>绵羊类（<span className="num nw">{sheepFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
-            value={sheepRaw}
-            max={SUPPLY_LIVESTOCK_MAX}
-            inputLabel="绵羊类数量"
-            unitName="绵羊类数量"
-            invalid={sheepInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.millSheep}
-            onChange={(millSheep) => patchCiv({ millSheep })}
-          />
-          <SupplyStepperField
-            id="production-supply-mill-cows"
-            label={<>牛类（<span className="num nw">{cowFood} 食/只</span> · <span className="num nw">0–{SUPPLY_LIVESTOCK_MAX}</span>）</>}
-            value={cowsRaw}
-            max={SUPPLY_LIVESTOCK_MAX}
-            inputLabel="牛类数量"
-            unitName="牛类数量"
-            invalid={cowsInvalid}
-            errorText={SUPPLY_COUNT_ERRORS.millCows}
-            onChange={(millCows) => patchCiv({ millCows })}
-          />
         </div>
       }
       footerSlot={
@@ -195,8 +149,12 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
       variant="full"
       checked={checked}
       soldiers={soldiersCount}
+      rawSoldiers={soldiersRaw}
+      soldiersInvalid={soldiersInvalid}
+      soldiersErrorText={SUPPLY_COUNT_ERRORS.tuntianSoldiers}
       onToggle={toggle}
       onChangeSoldiers={(next) => patchCiv({ tuntianSoldiers: String(next) })}
+      onRawSoldiersChange={(tuntianSoldiers) => patchCiv({ tuntianSoldiers })}
       headerSlot={
         <div className="supply-section-head ds-row-wrap-between">
           <h3 id="supply-civ-title">
@@ -224,26 +182,11 @@ export function WeiTuntianCard({ ctx, config, supply, selected, fieldErrors, mod
           ）{mode === 'army' && checked && syncedTechs.has(techId) && <em className="supply-synced">同步自原账本</em>}
         </>
       }
-      fullBodySlot={
-        checked ? (
-          <div className="supply-grid-2 ds-grid-2">
-            <SupplyStepperField
-              id="production-supply-tuntian-soldiers"
-              label={<>场上合资格陆军存量（<span className="num nw">0–{SUPPLY_TUNTIAN_MAX}</span>）</>}
-              value={soldiersRaw}
-              max={SUPPLY_TUNTIAN_MAX}
-              inputLabel="场上合资格陆军存量"
-              unitName="合资格陆军存量"
-              invalid={soldiersInvalid}
-              errorText={SUPPLY_COUNT_ERRORS.tuntianSoldiers}
-              onChange={(tuntianSoldiers) => patchCiv({ tuntianSoldiers })}
-            />
-            <div className="supply-civ-note-box ds-subcard">
-              <strong>合资格与人口口径</strong>
-              <p className="note">仅限步兵、弓手、骑兵等常规陆军（不含攻城武器、战船、僧侣、英雄与村民）。</p>
-            </div>
-          </div>
-        ) : null
+      noteBoxSlot={
+        <div className="supply-civ-note-box ds-subcard">
+          <strong>合资格与人口口径</strong>
+          <p className="note">仅限步兵、弓手、骑兵等常规陆军（不含攻城武器、战船、僧侣、英雄与村民）。</p>
+        </div>
       }
       footerSlot={
         <p className="note">与训练行每分钟产兵数及军团原阵容数量独立，存量为 0 时贡献为 0；已有士兵不计入新增后勤供给人口。</p>

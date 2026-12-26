@@ -120,7 +120,6 @@ export function FormationImperialTrialPanel({
                         inputMode="numeric"
                         className="fm-total-input num"
                         data-testid="fm-trial-input"
-                        maxLength={3}
                         autoComplete="off"
                         aria-invalid={showErr || undefined}
                         aria-describedby={showErr ? errId : undefined}
