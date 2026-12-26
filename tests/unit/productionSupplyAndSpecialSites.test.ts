@@ -42,6 +42,7 @@ import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/rel
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding, trainingSites } from '../../src/domain/unitTrainingSites';
 import { encodeArmyCost } from '../../src/features/production/armyCostCodec';
 import { armySupplyHref, decodeArmySupply, emptyArmySupply, encodeArmySupply } from '../../src/features/production/armySupplyCodec';
+import { resolveArmySupplyReturnTarget } from '../../src/features/production/ProductionModeNav';
 import { mergeSyncedSupply } from '../../src/features/production/useArmySupplyCivSync';
 
 let ctx: ProductionContext;
@@ -191,6 +192,11 @@ describe('Army supply handoff, Fortified Church 56-civ tree audit & Mapuche Sett
     stale.set('asSource', encodeArmyCost(ledger, 'old'));
     expect(ARMY_COST_DATA).not.toBe('old');
     expect(decodeArmySupply(stale.toString()).kind).toBe('invalid');
+    expect(decodeArmySupply('?mode=army-supply')).toEqual({ kind: 'empty' });
+    expect(decodeArmySupply('mode=army-supply')).toEqual({ kind: 'empty' });
+    expect(decodeArmySupply('?mode=army-supply&asv=1').kind).toBe('invalid');
+    expect(resolveArmySupplyReturnTarget('?mode=army-supply')).toMatchObject({ hasVerifiedSource: false, to: '/production?mode=army-cost' });
+    expect(resolveArmySupplyReturnTarget(stale.toString())).toMatchObject({ hasVerifiedSource: true, subtitle: '回原账' });
 
     // Bohemians Houfnice (1709) blocked in current stance without t:47 / t:787
     const bohSrc: ArmyCostConfig = { ...emptyArmyCost('Bohemians', '4'), rows: [{ unit: 1709, qty: '2' }] };

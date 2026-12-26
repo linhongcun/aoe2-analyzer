@@ -408,7 +408,7 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
       }
     };
     let planner!: ReturnType<typeof useCustomBuildPlanner>;
-    let navFn!: (to: string) => void;
+    let navFn!: (to: string, opts?: { replace?: boolean }) => void;
     let root: ReactTestRenderer | null = null;
     const setRoot = (next: ReactTestRenderer) => { root = next; };
     function Harness() {
@@ -433,11 +433,14 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
       });
       expect(planner.draft.mapId).toBeNull();
 
-      // 2. 慢阿拉伯等待期仅改文明为 Franks -> 到达后合并保留 civ=Franks 与 mapId=arabia
+      // 2. 慢阿拉伯等待期经 URL REPLACE 仅改文明为 Franks（复刻 BuildOrderList.selectCiv 真实路径）-> 到达后合并保留 civ=Franks 与 mapId=arabia
       act(() => {
         planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
-        planner.updateDraft((d) => ({ ...d, civ: 'Franks' }));
       });
+      act(() => {
+        navFn('/sandbox?civ=Franks', { replace: true });
+      });
+      flushRaf();
       await act(async () => {
         resolveArabia(getMapPhysicalModel('arabia', '1v1')!);
         await Promise.resolve();

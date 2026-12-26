@@ -125,7 +125,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
     : selected && isModeledMap
       ? resolveMapCalibrationLightSummary(selected.id, activeSize)
       : null;
-  const modelLoadFailed = Boolean(activeModelKey && !physicalModel && failedEntry?.key === activeModelKey && failedEntry.retrySeq === retrySeq);
+  const modelLoadFailed = Boolean(activeModelKey && !syncModelHit && failedEntry?.key === activeModelKey && failedEntry.retrySeq === retrySeq);
   const retryModelLoad = useCallback(() => {
     setFailedEntry(null);
     setRetrySeq((n) => n + 1);
@@ -254,9 +254,11 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const shareSearch = effectiveParamsState
     ? serializeMapAnalysisParams(selected.id, effectiveParamsState, { defaultSize, enclosedKind: selectedEnclosedKind, isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
     : canonical.canonicalSearch;
+  // 切档在途时将已提交快照序列化给工作台，切档失败时统一隐藏过期工作台/沙盘入口避免混档（issue 2624）。
+  const effectiveParams = new URLSearchParams(shareSearch);
   const nominalDim = MAP_RANKED_SIZE_SPECS[effectiveSize].widthTiles;
-  const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles ?? getMapModelIndex(selected.id, activeSize)?.actualGridDimensionTiles ?? null;
-  const sandboxNode = isModeledMap && calibration && effectiveParamsState ? (
+  const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles ?? getMapModelIndex(selected.id, effectiveSize)?.actualGridDimensionTiles ?? null;
+  const sandboxNode = isModeledMap && !modelLoadFailed && calibration && effectiveParamsState ? (
     <MapSandboxCard
       mapId={selected.id} mapName={selected.name} size={effectiveParamsState.size}
       role={effectiveParamsState.role} route={effectiveParamsState.route} seed={effectiveParamsState.seed}
@@ -315,16 +317,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
             />
             <div className="map-detail-grid">
               <div className="map-detail-main">
-                {physicalModel ? (
-                  <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
-                    <LazyMapPhysicalWorkbench
-                      key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes}
-                      params={params} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
-                      provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
-                      provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
-                    />
-                  </Suspense>
-                ) : modelLoadFailed ? (
+                {modelLoadFailed ? (
                   <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
                     <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
                     <span>正在读取地图资料…</span>
@@ -333,6 +326,15 @@ export function MapDetailView({ target }: MapDetailViewProps) {
                       <span>重新加载</span>
                     </button>
                   </div>
+                ) : physicalModel ? (
+                  <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
+                    <LazyMapPhysicalWorkbench
+                      key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes}
+                      params={effectiveParams} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
+                      provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
+                      provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
+                    />
+                  </Suspense>
                 ) : (
                   <p className="note map-wb-fallback" role="status">正在读取地图资料…</p>
                 )}

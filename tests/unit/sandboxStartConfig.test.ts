@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
+import '../../src/data/mapModels';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild } from '../../src/domain/buildSim';
 import type { CustomSimOptions } from '../../src/domain/customBuildPlanner';

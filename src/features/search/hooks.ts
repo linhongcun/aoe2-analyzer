@@ -11,6 +11,7 @@ import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
 import { cleanBuildingName } from '../../domain/unitOrder';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionModeLabels';
+import { SEARCH_SUB_TASKS } from '../../domain/searchSubTasks';
 import { useLazyResource } from '../../shared/utils/useCoreTrees';
 
 export { TECH_AKA } from '../../data/aliases';
@@ -185,7 +186,7 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
         alt: [civByEn(b.civ)!.zh + b.zh],
       }),
     );
-    return [...items, ...searchEntries, ...MODE_TASKS].map(withSearchPy);
+    return [...items, ...searchEntries, ...MODE_TASKS, ...SEARCH_SUB_TASKS].map(withSearchPy);
   }, [core, mapCatalog]);
   const error = needEntities && ((coreRes.error && !core) || (mapRes.error && !mapCatalog));
   const ready = !needEntities || (Boolean(core) && Boolean(mapCatalog));

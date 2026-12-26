@@ -9,10 +9,10 @@ const notFoundMeta: ResolvedPageMeta = {
   description: '这个地址没有对应的页面，请检查链接，或通过全局搜索查找内容。',
 };
 
-function applyHeadMeta(effectiveKey: string, meta: ResolvedPageMeta, pathname: string, search: string, docTitle?: string): string {
+function applyHeadMeta(effectiveKey: string, meta: ResolvedPageMeta, pathname: string, search: string, docTitle?: string, skipTitle = false): string {
   // issue 775：首页 metaTitle 就是站点名，不能拼成「帝国时代 II 分析器 | 帝国时代 II 分析器」。
   const canonicalTitle = meta.title === SITE_NAME ? SITE_NAME : `${meta.title} | ${SITE_NAME}`;
-  document.title = docTitle ?? canonicalTitle;
+  if (!skipTitle) document.title = docTitle ?? canonicalTitle;
   const set = (name: string, content: string, property = false) => {
     const attr = property ? 'property' : 'name';
     let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`);
@@ -66,7 +66,8 @@ export default function PageMeta({
     }
 
     const sync = resolvePageMetaSync(rawKey, coreCache);
-    const canonicalTitle = applyHeadMeta(sync.key, sync.meta, pathname, search);
+    // 生产页待懒加载模式模块解析或回退后再写一次 document.title，避免双次写入（issue 2624）。
+    const canonicalTitle = applyHeadMeta(sync.key, sync.meta, pathname, search, undefined, rawKey === '/production');
 
     if (rawKey === '/production') {
       void import('../../domain/productionMode')

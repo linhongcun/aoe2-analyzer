@@ -286,11 +286,14 @@ function manualChunks(id: string): string | undefined {
   if (/\0?vite\/preload-helper\.js$/.test(norm)) return 'civs-data';
   if (norm === '\0virtual:map-models-index') return 'map-shared';
   if (norm === '\0virtual:build-order-scopes') return 'build-sim-coverage';
+  if (norm === '\0virtual:bonus-sim-slice') return 'bonusUsage';
   const mapModelMatch = /^\0virtual:map-model\/([^/]+)\/([^/]+)$/.exec(norm);
   if (mapModelMatch) return `mapModel-${mapModelMatch[1]}-${mapModelMatch[2]}`;
   if (norm.includes('/node_modules/')) return 'vendor';
 
   const rel = relOf(norm);
+  if (rel === 'src/domain/bonusUsage.ts' || rel === 'src/data/bonusSimSlice.ts') return 'bonusUsage';
+  if (rel === 'src/data/core.ts' || rel === 'src/data/raw/units.ts' || rel === 'src/data/raw/techs.ts' || rel === 'src/data/raw/buildings.ts' || rel === 'data/game/units.json' || rel === 'data/game/techs.json' || rel === 'data/game/buildings.json') return 'core';
   if (rel === 'src/data/mapCatalog.ts' || rel === 'data/game/mapCatalog.json') return 'mapCatalog';
   if (rel === 'src/data/relicIncome.ts' || rel === 'data/game/relic_income.json') return undefined;
   if (rel === 'src/domain/relicIncome.ts') return 'relic-logic';
@@ -306,7 +309,7 @@ function manualChunks(id: string): string | undefined {
   if (CIV_EFFECTS_FILES.has(rel)) return 'civ-effects';
   if (BUILD_SIM_COVERAGE_FILES.has(rel)) return 'build-sim-coverage';
   if (DOMAIN_EFFECTS_FILES.has(rel)) return 'domain-effects';
-  if (rel === 'src/data/armyCostUsage.ts' || rel === 'data/game/army_cost_usage.json') return 'build-sim-coverage';
+  if (rel === 'src/data/armyCostUsage.ts' || rel === 'data/game/army_cost_usage.json') return 'bonusUsage';
   if (rel === 'src/data/armyResearch.ts' || rel === 'data/game/army_research.json') return 'armyResearch';
   if (rel === 'src/data/simResearchPrices.ts' || rel === 'data/game/sim_research_prices.json') return 'datEffects';
   if (DUEL_CORE_FILES.has(rel)) return 'duel-core';
@@ -315,7 +318,7 @@ function manualChunks(id: string): string | undefined {
   if (rel === 'src/domain/duelToSimulator.ts' || rel === 'src/domain/civUnitFallback.ts') return 'duel-helpers';
   if (rel.startsWith('src/domain/duel') || rel === 'src/domain/relicParams.ts') return 'duel-engine';
   if (rel.startsWith('src/features/duel/logic/') && !rel.includes('mixed')) return 'duel-helpers';
-  if (rel.startsWith('src/shared/ui/sim/') || rel === 'src/shared/hooks/useSimState.ts') return 'sim-ui-kit';
+  if (rel.startsWith('src/shared/ui/sim/') || rel === 'src/shared/hooks/useSimState.ts' || rel === 'src/domain/upgradeComparison.ts' || rel === 'src/shared/utils/productionTransferState.ts' || rel === 'src/shared/ui/RealCost.tsx' || rel === 'src/shared/ui/RangeB.tsx' || rel === 'src/shared/ui/ProductionTransferBanner.tsx') return 'sim-ui-kit';
   if (CIV_PICKER_FILES.has(rel)) return 'civ-picker';
   if (UNIT_PICKER_FILES.has(rel)) return 'unit-picker';
   if (ENTITY_DETAIL_KIT_FILES.has(rel)) return 'entity-detail-kit';

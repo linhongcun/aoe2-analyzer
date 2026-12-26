@@ -1,6 +1,6 @@
 /** 页尾两层 <details> 共享溯源区：表驱动来源行、摘要卡片与按图懒加载录像清单。 */
 import type { ReactNode, Ref, SyntheticEvent } from 'react';
-import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapProvenanceSummaryHeading, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { isNomadTrialPublicEnabled } from '../../../domain/sandboxMapCapability';
@@ -40,12 +40,7 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
   const dim = `${model.topology.widthTiles} × ${model.topology.heightTiles} 格`;
   const rmsBase = `Steam 官方 ${model.rmsAnchor.scriptFile} ${model.rmsAnchor.scriptVersion} 与 includes/*.inc`;
 
-  const summaryHeading =
-    calibration.state === 'calibrated'
-      ? `多局实测统计摘要、距离口径与官方录像溯源（${nMatches} 局 DE ${build} · 含 min–max 极值）`
-      : calibration.state === 'small_sample'
-        ? `小样本实测统计摘要、距离口径与录像溯源（${nMatches} 局 DE ${build} · 未满 30 局门槛）`
-        : `物理模型来源与脚本约束口径说明（0 局实测 · 仅 ${calibration.scriptFile}）`;
+  const summaryHeading = formatMapProvenanceSummaryHeading(calibration, nMatches);
 
   const nomadGridDim = model.nomadProfile?.actualGridDimensionTiles ?? Math.floor(model.topology.widthTiles * 1.05);
   const modeKey = isNomad ? 'nomad' : isOpen ? 'open' : isForestChoke ? 'forest' : 'closed';

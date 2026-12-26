@@ -402,7 +402,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       didCleanInitialHerd.current = true;
       return;
     }
-    const seq = invalidatePendingMapSwitch();
+    // 仅改文明的 URL REPLACE 在途切图期间不得作废 mapSwitchSeqRef，避免吞掉正在加载的地图（issue 2624）。
+    const preservePendingForCiv = isCivOnlyReplace && pendingMapSwitchRef.current !== null;
+    const seq = preservePendingForCiv ? mapSwitchSeqRef.current : invalidatePendingMapSwitch();
     const token = solveToken.current;
     const isCurrent = () => isMountedRef.current && mapSwitchSeqRef.current === seq;
     const frame = requestAnimationFrame(() => {

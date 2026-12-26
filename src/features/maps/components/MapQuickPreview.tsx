@@ -1,17 +1,19 @@
 /** 地图目录原地速览面板（桌面 >=901px 右栏常驻，展开证据加宽不遮列表；窄屏 <=900px 底部抽屉弹窗）。 */
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { preloadMapModel, useMapPhysicalModel } from '../../../data/mapModelsLoader';
-import { resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapProvenanceSummaryHeading, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
+import { EvidenceDisclosure } from '../../../shared/ui/EvidenceDisclosure';
 import { Icon } from '../../../shared/ui/Icon';
 import { getModeledSizeCounts, MAP_GROUP_LABELS, type MapCatalogEntrySummary, type MapGroupKey } from '../mapCatalogParams';
-import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapSandboxCard } from './MapSandboxCard';
 import './map-workbench.css';
+
+const LazyMapProvenanceDetails = lazy(() => import('./MapProvenanceDetails').then((m) => ({ default: m.MapProvenanceDetails })));
 
 export interface MapQuickPreviewProps {
   readonly entry: MapCatalogEntrySummary;
@@ -56,7 +58,8 @@ export function MapQuickPreview({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [item.id, open]);
 
-  const modelRes = useMapPhysicalModel(item.id, activeSize, open && hasModel);
+  // 默认速览与口径折叠只读轻量索引，完整模型延迟到用户主动展开口径说明后再按需加载（issue 2624）。
+  const modelRes = useMapPhysicalModel(item.id, activeSize, open && hasModel && provenanceOpen);
 
   if (!open) return null;
 
@@ -169,14 +172,27 @@ export function MapQuickPreview({
 
               <div className="map-preview-provenance">
                 {model ? (
-                  <MapProvenanceDetails
+                  <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
+                    <LazyMapProvenanceDetails
+                      id="map-wb-provenance-details"
+                      model={model}
+                      role={model.teamLayout.defaultRole}
+                      calibration={calibration}
+                      open={provenanceOpen}
+                      onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
+                    />
+                  </Suspense>
+                ) : !provenanceOpen ? (
+                  <EvidenceDisclosure
                     id="map-wb-provenance-details"
-                    model={model}
-                    role={model.teamLayout.defaultRole}
-                    calibration={calibration}
-                    open={provenanceOpen}
+                    className="map-wb-provenance"
+                    testId="map-wb-provenance-details"
+                    open={false}
                     onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
-                  />
+                    summary={formatMapProvenanceSummaryHeading(calibration, formatMapInt(calibration.sampleMatchCount))}
+                  >
+                    {null}
+                  </EvidenceDisclosure>
                 ) : modelRes.error ? (
                   <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
                     <Icon name="triangle-alert" className="ic map-wb-inline-ic" />

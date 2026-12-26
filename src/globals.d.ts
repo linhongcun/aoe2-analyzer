@@ -13,6 +13,11 @@ declare module 'virtual:build-order-scopes' {
   export default scopes;
 }
 
+declare module 'virtual:bonus-sim-slice' {
+  const slice: unknown;
+  export default slice;
+}
+
 declare module 'virtual:map-models-index' {
   const index: {
     readonly b: number;

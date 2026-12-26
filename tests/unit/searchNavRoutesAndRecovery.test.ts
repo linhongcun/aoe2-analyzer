@@ -428,12 +428,14 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
       expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([30, true, [], 0, true]);
       expect(res.bonusMore, q).toMatchObject({ href: `/bonuses?q=${encodeURIComponent(q)}`, shown: 0, total: bonuses.total, query: q, queryFiltered: true });
     }
-    for (const q of ['食物', '升级', '视野']) {
+    for (const q of ['食物', '视野']) {
       const res = searchGrouped(fullIndex, q);
       expect([res.groups.map((g) => g.key), res.groups[0]!.items.length > BONUS_INLINE_LIMIT, res.groups[0]!.items.length <= 30, res.groups[0]!.shown, res.bonusMore], q).toEqual([
         ['bonuses'], true, true, res.groups[0]!.total, null,
       ]);
     }
+    const upg = searchGrouped(fullIndex, '升级');
+    expect([upg.groups.map((g) => g.key), upg.groups[0]!.items[0]?.id, upg.groups[1]!.items.length]).toEqual([['pages', 'bonuses'], 'dash-combat', BONUS_INLINE_LIMIT]);
   });
 
   it('preserves PY_RESERVE in both primary and pure-bonus pools, handles pure-pinyin bonusMore fallback, and keeps siege ram href', () => {
@@ -575,16 +577,21 @@ describe('Platform, qtyStepper & AgePicker options', () => {
   });
 
   it('壳层与 CommandPalette 静态闭包零泄漏 page-metadata/productionMode/relicIncome/mapCatalog/mapModelsIndex（issue 2624）', () => {
-    const visited = new Set<string>();
-    const queue = ['src/main.tsx', 'src/features/share/PageMeta.tsx', 'src/domain/shareUrl.ts', 'src/features/civs/components/CivDetailShareCard.tsx', 'src/features/search/components/CommandPalette.tsx', 'src/features/search/hooks.ts'];
-    while (queue.length) {
-      const rel = queue.shift()!;
-      if (visited.has(rel) || !/\.(?:ts|tsx|js|jsx|mjs|cjs)$/u.test(rel)) continue;
-      visited.add(rel);
-      for (const edge of parseImports(rel)) if (edge.to && !edge.dynamic && !edge.typeOnly && !visited.has(edge.to)) queue.push(edge.to);
-    }
+    const walk = (roots: string[], edgeFn: (r: string) => { to?: string | null; dynamic?: boolean; typeOnly?: boolean }[]) => {
+      const seen = new Set<string>(), queue = [...roots];
+      while (queue.length) {
+        const rel = queue.shift()!;
+        if (seen.has(rel)) continue;
+        seen.add(rel);
+        if (!/\.(?:ts|tsx|js|jsx|mjs|cjs)$/u.test(rel)) continue;
+        for (const e of edgeFn(rel)) if (e.to && !e.dynamic && !e.typeOnly && !seen.has(e.to)) queue.push(e.to);
+      }
+      return seen;
+    };
+    const visited = walk(['src/main.tsx', 'src/features/share/PageMeta.tsx', 'src/domain/shareUrl.ts', 'src/features/civs/components/CivDetailShareCard.tsx', 'src/features/search/components/CommandPalette.tsx', 'src/features/search/hooks.ts'], parseImports);
     for (const f of ['data/game/page-metadata.json', 'src/domain/productionMode.ts', 'src/data/relicIncome.ts', 'src/domain/relicIncome.ts', 'src/data/mapCatalog.ts', 'data/game/mapCatalog.json', 'src/data/mapModelsIndex.ts']) {
       expect(visited.has(f), f).toBe(false);
     }
+    expect(walk(['virtual.ts'], () => [{ to: 'data/game/page-metadata.json' }]).has('data/game/page-metadata.json')).toBe(true);
   });
 });

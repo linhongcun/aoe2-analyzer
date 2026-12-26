@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { FarmScale } from '../../../domain/dashboardEconomyPhysical';
 import { CONSTRUCTION_BENCHMARKS } from '../../../domain/dashboardEconomyTypes';
+import { DASHBOARD_SUBTABS, defaultDashboardSubTab } from '../../../domain/dashboardUrl';
 import type { GatherRes } from '../../../domain/realCost';
 import { validRelicIncomeData, type RelicIncomeData } from '../../../domain/relicIncome';
-import { AnchorJumpNav, SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
+import { SliceStateGuard } from '../../../shared/ui/DashboardSectionShell';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { useCoreTrees } from '../../../shared/utils/useCoreTrees';
 import { readDashboardFocusSection } from '../components/DashboardPrimitives';
+import { DashboardSubTabs } from '../components/DashboardSubTabs';
 import type { DashboardViewProps } from '../dashboardRegistry';
 import EconomyConstructionSection from './economy/EconomyConstructionSection';
 import EconomyPayoffSection from './economy/EconomyPayoffSection';
@@ -20,32 +22,13 @@ import './economy/dashboard-economy.css';
 
 type ConstructionModule = typeof import('../../../domain/dashboardEconomyConstruction');
 
-const ECON_ANCHORS = [
-  { id: 'dash-econ-resources', index: '01', label: '省钱与免金' },
-  { id: 'dash-econ-payoff', index: '02', label: '科技回本' },
-  { id: 'dash-econ-production', index: '03', label: '双建筑爆兵' },
-  { id: 'dash-econ-construction', index: '04', label: '建城与血量' },
-  { id: 'dash-econ-relic', index: '05', label: '产金与圣物' },
-  { id: 'dash-econ-pop-hybrid', index: '06', label: '人口与混合图' },
-  { id: 'dash-econ-physical', index: '07', label: '多圈农田与林线' },
-] as const;
+const ECONOMY_SUBTABS = DASHBOARD_SUBTABS.economy!;
 
-function jumpToEconomyAnchor(id: string): void {
-  const section = document.getElementById(id);
-  if (!section) return;
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  section.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-  const heading = document.getElementById(`${id}-title`) ?? section.querySelector<HTMLElement>('h2, h3');
-  if (heading) {
-    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
-    heading.focus({ preventScroll: true });
-  }
-}
-
-function useLazySlice<T>(loader: () => Promise<T>) {
+function useLazySlice<T>(loader: () => Promise<T>, enabled: boolean) {
   const [state, setState] = useState<{ data: T | null; pending: boolean; error: boolean }>({ data: null, pending: true, error: false });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!enabled || state.data) return;
     let live = true;
     void loader().then(
       (data) => { if (live) setState({ data, pending: false, error: false }); },
@@ -55,7 +38,7 @@ function useLazySlice<T>(loader: () => Promise<T>) {
       },
     );
     return () => { live = false; };
-  }, [attempt, loader]);
+  }, [attempt, enabled, loader, state.data]);
   const retry = () => { setState({ data: null, pending: true, error: false }); setAttempt((v) => v + 1); };
   return { ...state, retry };
 }
@@ -67,9 +50,10 @@ const loadRelicData = (): Promise<RelicIncomeData> =>
     throw new Error('invalid relic data');
   });
 
-export default function EconomyView({ search, onViewParamsChange }: DashboardViewProps) {
+export default function EconomyView({ search, subTab, onSubTabChange, onViewParamsChange }: DashboardViewProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const activeSub = subTab && ECONOMY_SUBTABS.some((item) => item.key === subTab) ? subTab : defaultDashboardSubTab('economy')!;
   const focusSection = readDashboardFocusSection(location.state);
   const params = new URLSearchParams(search);
   const ageParam = params.get('age');
@@ -92,8 +76,8 @@ export default function EconomyView({ search, onViewParamsChange }: DashboardVie
   const coreTrees = useCoreTrees();
   const core = coreTrees.core.data;
   const trees = coreTrees.trees.data;
-  const construction = useLazySlice(loadConstructionMod);
-  const relic = useLazySlice(loadRelicData);
+  const construction = useLazySlice(loadConstructionMod, activeSub === 'construction');
+  const relic = useLazySlice(loadRelicData, activeSub === 'relic');
 
   const ctx = useMemo(() => (core && trees ? { core, trees } : null), [core, trees]);
   const constructionResults = useMemo(
@@ -103,71 +87,90 @@ export default function EconomyView({ search, onViewParamsChange }: DashboardVie
   const donjon = useMemo(() => (ctx && construction.data ? construction.data.computeSicilianDonjon(ctx) : null), [ctx, construction.data]);
 
   useEffect(() => {
-    if (focusSection !== 'dash-econ-a2' || !core || !trees) return;
+    if (focusSection !== 'dash-econ-a2' || activeSub !== 'resources' || !core || !trees) return;
     const target = document.getElementById('dash-econ-a2');
     if (!target) return;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     navigate({ pathname: '/dashboard', search: location.search }, { replace: true, state: null });
-  }, [focusSection, core, trees, navigate, location.search]);
+  }, [focusSection, activeSub, core, trees, navigate, location.search]);
 
   if (coreTrees.core.error || coreTrees.trees.error) {
     return (
-      <SliceStateGuard
-        status="error"
-        label="经济与爆兵"
-        errorTitle="数据加载失败"
-        errorMessage="经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。"
-        onRetry={() => { if (coreTrees.core.error) coreTrees.core.retry(); if (coreTrees.trees.error) coreTrees.trees.retry(); }}
-      />
+      <DashboardSubTabs groupKey="economy" ariaLabel="经济与爆兵子专题" items={ECONOMY_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
+        <SliceStateGuard
+          status="error"
+          label="经济与爆兵"
+          errorTitle="数据加载失败"
+          errorMessage="经济或施工数据未能加载，暂时不显示残缺榜单。请检查网络后重试，或切回其他专题。"
+          onRetry={() => { if (coreTrees.core.error) coreTrees.core.retry(); if (coreTrees.trees.error) coreTrees.trees.retry(); }}
+        />
+      </DashboardSubTabs>
     );
   }
   if (coreTrees.core.pending || coreTrees.trees.pending || !ctx) {
-    return <SliceStateGuard status="loading" label="经济与爆兵" />;
+    return (
+      <DashboardSubTabs groupKey="economy" ariaLabel="经济与爆兵子专题" items={ECONOMY_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
+        <SliceStateGuard status="loading" label="经济与爆兵" />
+      </DashboardSubTabs>
+    );
   }
 
   return (
     <div className="econ-view">
-      <div className="econ-anchor-nav-wrap">
-        <AnchorJumpNav items={ECON_ANCHORS} ariaLabel="经济与爆兵板块快跳" onJump={jumpToEconomyAnchor} />
-      </div>
-      <EconomyUnitsSection
-        ctx={ctx}
-        age={discountAge}
-        metric={discountMetric}
-        onFilterChange={(age, metric) => onViewParamsChange({ age: age === 'all' ? undefined : String(age), cost: metric === 'total' ? undefined : metric })}
-      />
-      <EconomyPayoffSection
-        ctx={ctx}
-        target={payoffTech}
-        direction={payoffOrder}
-        onFilterChange={(tech, order) => onViewParamsChange({ tech: tech === 202 ? undefined : String(tech), order: order === 'fast' ? undefined : order })}
-      />
-      <EconomyProductionSection
-        ctx={ctx}
-        modes={productionModes}
-        onModeChange={(key, mode) => onViewParamsChange({ [key]: mode === 'speed' ? undefined : mode })}
-      />
-      <EconomyConstructionSection
-        ctx={ctx}
-        constructionResults={constructionResults}
-        donjon={donjon}
-        constructionPending={construction.pending}
-        constructionError={construction.error}
-        onRetryConstruction={construction.retry}
-      />
-      <EconomyRelicSection ctx={ctx} data={relic.data} pending={relic.pending} error={relic.error} onRetry={relic.retry} />
-      <EconomyPopHybridSection ctx={ctx} resource={popResource} onResourceChange={(resource) => onViewParamsChange({ res: resource === 'Wood' ? undefined : resource })} />
-      <EconomyPhysicalSection
-        ctx={ctx}
-        farmCount={farmScale}
-        withHandcart={withHandcart}
-        onFilterChange={({ farmCount: nextFarms, withHandcart: nextHc }) =>
-          onViewParamsChange({
-            ...(nextFarms !== undefined ? { farms: nextFarms === 36 ? undefined : String(nextFarms) } : {}),
-            ...(nextHc !== undefined ? { hc: nextHc ? '1' : undefined } : {}),
-          })
-        }
-      />
+      <DashboardSubTabs groupKey="economy" ariaLabel="经济与爆兵子专题" items={ECONOMY_SUBTABS} activeSub={activeSub} onSelect={onSubTabChange}>
+        {activeSub === 'resources' && (
+          <EconomyUnitsSection
+            ctx={ctx}
+            age={discountAge}
+            metric={discountMetric}
+            onFilterChange={(age, metric) => onViewParamsChange({ age: age === 'all' ? undefined : String(age), cost: metric === 'total' ? undefined : metric })}
+          />
+        )}
+        {activeSub === 'payoff' && (
+          <EconomyPayoffSection
+            ctx={ctx}
+            target={payoffTech}
+            direction={payoffOrder}
+            onFilterChange={(tech, order) => onViewParamsChange({ tech: tech === 202 ? undefined : String(tech), order: order === 'fast' ? undefined : order })}
+          />
+        )}
+        {activeSub === 'production' && (
+          <EconomyProductionSection
+            ctx={ctx}
+            modes={productionModes}
+            onModeChange={(key, mode) => onViewParamsChange({ [key]: mode === 'speed' ? undefined : mode })}
+          />
+        )}
+        {activeSub === 'construction' && (
+          <EconomyConstructionSection
+            ctx={ctx}
+            constructionResults={constructionResults}
+            donjon={donjon}
+            constructionPending={construction.pending}
+            constructionError={construction.error}
+            onRetryConstruction={construction.retry}
+          />
+        )}
+        {activeSub === 'relic' && (
+          <EconomyRelicSection ctx={ctx} data={relic.data} pending={relic.pending} error={relic.error} onRetry={relic.retry} />
+        )}
+        {activeSub === 'pop-hybrid' && (
+          <EconomyPopHybridSection ctx={ctx} resource={popResource} onResourceChange={(resource) => onViewParamsChange({ res: resource === 'Wood' ? undefined : resource })} />
+        )}
+        {activeSub === 'physical' && (
+          <EconomyPhysicalSection
+            ctx={ctx}
+            farmCount={farmScale}
+            withHandcart={withHandcart}
+            onFilterChange={({ farmCount: nextFarms, withHandcart: nextHc }) =>
+              onViewParamsChange({
+                ...(nextFarms !== undefined ? { farms: nextFarms === 36 ? undefined : String(nextFarms) } : {}),
+                ...(nextHc !== undefined ? { hc: nextHc ? '1' : undefined } : {}),
+              })
+            }
+          />
+        )}
+      </DashboardSubTabs>
     </div>
   );
 }

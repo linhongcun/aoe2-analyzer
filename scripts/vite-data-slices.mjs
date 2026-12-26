@@ -6,6 +6,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { build as esbuild } from 'esbuild';
 
 const MULTI_SEED_MIN_MATCHES = 30;
 const DEFAULT_DATA_BUILD = 188329;
@@ -16,6 +17,7 @@ const ENCLOSED_KINDS = ['open', 'mixed_wall_forest', 'full_wall', 'forest_choke'
 const CAL_CODES = { rms_only: 0, small_sample: 1, calibrated: 2 };
 
 const V_BUILD_ORDER_SCOPES = 'virtual:build-order-scopes';
+const V_BONUS_SIM_SLICE = 'virtual:bonus-sim-slice';
 const V_MAP_MODELS_INDEX = 'virtual:map-models-index';
 const V_MAP_MODEL_PREFIX = 'virtual:map-model/';
 
@@ -171,9 +173,36 @@ function buildOrderScopesJson(root = process.cwd()) {
   );
 }
 
+async function buildBonusSimSliceJson(root = process.cwd()) {
+  const scopeSource = `export default ${buildOrderScopesJson(root)};`;
+  const result = await esbuild({
+    entryPoints: [join(root, 'src/domain/bonusSimEval.ts')],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    target: 'node20',
+    define: {
+      'import.meta.env': JSON.stringify(Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('VITE_')))),
+    },
+    plugins: [{
+      name: 'virtual-scopes-for-bonus',
+      setup(b) {
+        b.onResolve({ filter: /^virtual:build-order-scopes$/ }, () => ({ path: 'scopes', namespace: 'v-scopes' }));
+        b.onLoad({ filter: /.*/, namespace: 'v-scopes' }, () => ({ contents: scopeSource, loader: 'js' }));
+      },
+    }],
+  });
+  const mod = { exports: {} };
+  const fn = new Function('module', 'exports', 'require', result.outputFiles[0].text);
+  fn(mod, mod.exports, () => { throw new Error('unexpected require in bonusSimEval'); });
+  return JSON.stringify(mod.exports.evalBonusSimSlice());
+}
+
 export function dataSlicesPlugin() {
   const root = resolve(process.cwd());
   let modelMapCache = null;
+  let bonusSimSliceCache = null;
   const getModelsByKey = () => {
     if (!modelMapCache) {
       const data = JSON.parse(readFileSync(join(root, 'data/game/mapModels.json'), 'utf8'));
@@ -186,16 +215,21 @@ export function dataSlicesPlugin() {
     name: 'aoe2-data-slices',
     buildStart() {
       modelMapCache = null;
+      bonusSimSliceCache = null;
     },
     resolveId(id) {
-      if (id === V_BUILD_ORDER_SCOPES || id === V_MAP_MODELS_INDEX || id.startsWith(V_MAP_MODEL_PREFIX)) {
+      if (id === V_BUILD_ORDER_SCOPES || id === V_BONUS_SIM_SLICE || id === V_MAP_MODELS_INDEX || id.startsWith(V_MAP_MODEL_PREFIX)) {
         return `\0${id}`;
       }
       return null;
     },
-    load(id) {
+    async load(id) {
       if (id === `\0${V_BUILD_ORDER_SCOPES}`) {
         return `export default ${buildOrderScopesJson(root)};`;
+      }
+      if (id === `\0${V_BONUS_SIM_SLICE}`) {
+        bonusSimSliceCache ??= await buildBonusSimSliceJson(root);
+        return `export default ${bonusSimSliceCache};`;
       }
       if (id === `\0${V_MAP_MODELS_INDEX}`) {
         return `export default ${JSON.stringify(buildCompactMapModelsIndex(root))};`;

@@ -13,7 +13,7 @@ const FILES = {
   notes: 'src/domain/buildSimNotes.ts',
   coverage: 'src/domain/buildSimCoverage.ts',
   parity: 'scripts/build_mechanisms_parity.ts',
-  bonusUsage: 'src/domain/bonusUsage.ts',
+  bonusUsage: 'src/domain/bonusSimEval.ts',
   exclusions: 'src/domain/mechanismExclusions.ts',
 };
 const EXPECTED = { mechanisms: 20, notes: 18, simSupport: 14, parity: 13, bonusUsage: 11 };

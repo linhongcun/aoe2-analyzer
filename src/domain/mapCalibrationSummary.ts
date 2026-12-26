@@ -93,3 +93,13 @@ export const resolveBackGoldUnavailableReason = (model: MapPhysicalModel): strin
   model.enclosureProfile?.isMultiSeedCalibrated
     ? '已侦察背金：前金压金模型不适用；非前向主金距墙多局实测分位见下方对照。'
     : '已侦察背金：前金压金模型不适用，背金距墙的多局分布待校准。';
+
+export function formatMapProvenanceSummaryHeading(calibration: MapCalibrationSummary, formattedMatches: string): string {
+  if (calibration.state === 'calibrated') {
+    return `多局实测统计摘要、距离口径与官方录像溯源（${formattedMatches} 局 DE ${calibration.dataBuild} · 含 min–max 极值）`;
+  }
+  if (calibration.state === 'small_sample') {
+    return `小样本实测统计摘要、距离口径与录像溯源（${formattedMatches} 局 DE ${calibration.dataBuild} · 未满 30 局门槛）`;
+  }
+  return `物理模型来源与脚本约束口径说明（0 局实测 · 仅 ${calibration.scriptFile}）`;
+}

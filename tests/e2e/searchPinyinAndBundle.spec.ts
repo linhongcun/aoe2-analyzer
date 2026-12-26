@@ -81,24 +81,33 @@ test.describe('构建产物与入口包体预算', () => {
     expect(entries[0]!.gz, `入口 ${entries[0]!.f} gzip ${entries[0]!.gz}`).toBeLessThanOrEqual(MAIN_GZIP_LIMIT);
   });
 
-  test('12 组 13 个锁定前缀恰好各 1 个，7 条 PRD 路由静态闭包与零泄漏护栏全过（issue 2624）', () => {
+  test('12 组 13 个锁定前缀恰好各 1 个，7 条 PRD 路由完整挂载根静态闭包与零泄漏护栏全过（issue 2624）', () => {
     const { files, info, find, closure } = buildStaticGraph();
     for (const prefix of LOCKED_PREFIXES) {
       expect(files.filter((f) => f.startsWith(prefix)), prefix).toHaveLength(1);
     }
-    const entryText = info.get(find(/^index-.*\.js$/)[0]!)!.txt;
+    const mustOne = (re: RegExp, label: string): string => {
+      const hits = find(re);
+      expect(hits, `必需挂载根 ${label}`).toHaveLength(1);
+      return hits[0]!;
+    };
+    const idx = mustOne(/^index-/, 'index');
+    const core = mustOne(/^core-/, 'core');
+    const trees = mustOne(/^trees-/, 'trees');
+    const entryText = info.get(idx)!.txt;
     expect(entryText).not.toMatch(/black-forest|golden-swamp|salt-marsh|黑森林/);
     expect(entryText).not.toMatch(/mapModels|actualGridDimensionTiles|enclosedKind/);
-    expect(closure(find(/^CommandPalette-.*\.js$/)).filter((f) => /^(mapCatalog|map-shared|productionMode)-/.test(f))).toEqual([]);
+    expect(closure([mustOne(/^CommandPalette-/, 'CommandPalette')]).filter((f) => /^(mapCatalog|map-shared|productionMode)-/.test(f))).toEqual([]);
 
+    // PageMeta 已随 index 静态挂载；法兰克含 CivDetailPage/BonusBody/CivDetailShareCard/CivTechTree/bonusUsage/core/trees；PK 含 Duel/core/trees；沙盘按 TRD 表 A 排除异步 core/trees。
     const routes: readonly (readonly [string, string[], readonly [number, number, number], RegExp])[] = [
-      ['#/', [...find(/^index-/), ...find(/^Home-/)], [5, 440, 138], /relic-logic|relicIncome|page-metadata|buildSim|mapModel-|mapCatalog|productionMode/],
-      ['#/civ/Franks', [...find(/^index-/), ...find(/^CivDetailPage-/), ...find(/^CivDetail-/), ...find(/^BonusRows-/), ...find(/^BonusBody-/), ...find(/^CivDetailShareCard-/)], [22, 2100, 435], /relic-logic|relicIncome|page-metadata|mapModel-|mapCatalog|duel-core|duel-engine|sim2d-runtime|garrison_general/],
-      ['#/maps', [...find(/^index-/), ...find(/^Maps-/)], [12, 720, 225], /mapModel-|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
-      ['#/maps?map=arena', [...find(/^index-/), ...find(/^Maps-/), ...find(/^MapPhysicalWorkbench-/), ...find(/^mapModel-arena-1v1-/)], [18, 1100, 320], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
-      ['#/sandbox', [...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/)], [24, 2350, 665], /mapModel-|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
-      ['#/sandbox?map=arena', [...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/), ...find(/^mapModel-arena-1v1-/), ...find(/^SandboxMapStrategySlot-/)], [26, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
-      ['#/duel', [...find(/^index-/), ...find(/^Duel-/)], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-/],
+      ['#/', [idx], [5, 440, 138], /relic-logic|relicIncome|page-metadata|buildSim|mapModel-|mapCatalog|productionMode/],
+      ['#/civ/Franks', [idx, mustOne(/^CivDetailPage-/, 'CivDetailPage'), mustOne(/^BonusBody-/, 'BonusBody'), mustOne(/^CivDetailShareCard-/, 'CivDetailShareCard'), mustOne(/^CivTechTree-/, 'CivTechTree'), mustOne(/^bonusUsage-/, 'bonusUsage'), core, trees], [22, 2100, 435], /relic-logic|relicIncome|page-metadata|mapModel-|mapCatalog|duel-core|duel-engine|sim2d-runtime|garrison_general/],
+      ['#/maps', [idx, mustOne(/^Maps-/, 'Maps')], [12, 720, 225], /mapModel-|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
+      ['#/maps?map=arena', [idx, mustOne(/^Maps-/, 'Maps'), mustOne(/^MapPhysicalWorkbench-/, 'MapPhysicalWorkbench'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')], [18, 1100, 320], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
+      ['#/sandbox', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner')], [24, 2350, 665], /mapModel-|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
+      ['#/sandbox?map=arena', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1'), mustOne(/^SandboxMapStrategySlot-/, 'SandboxMapStrategySlot')], [26, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
+      ['#/duel', [idx, mustOne(/^Duel-/, 'Duel'), core, trees], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-/],
     ];
     for (const [label, roots, [maxCh, maxRawK, maxGzK], forbidden] of routes) {
       const list = closure(roots);
@@ -109,8 +118,20 @@ test.describe('构建产物与入口包体预算', () => {
       expect(gz, `${label} gz`).toBeLessThanOrEqual(maxGzK * 1024);
       expect(list.filter((f) => forbidden.test(f)), `${label} leaks`).toEqual([]);
     }
-    expect(closure([...find(/^index-/), ...find(/^Maps-/), ...find(/^MapPhysicalWorkbench-/), ...find(/^mapModel-arena-1v1-/)]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
-    expect(closure([...find(/^index-/), ...find(/^BuildOrderList-/), ...find(/^CustomBuildPlanner-/), ...find(/^mapModel-arena-1v1-/), ...find(/^SandboxMapStrategySlot-/)]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
+    expect(closure([idx, mustOne(/^Maps-/, 'Maps'), mustOne(/^MapPhysicalWorkbench-/, 'MapPhysicalWorkbench'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
+    expect(closure([idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1'), mustOne(/^SandboxMapStrategySlot-/, 'SandboxMapStrategySlot')]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
     expect(files.filter((f) => f.startsWith('mapModel-'))).toHaveLength(16);
+  });
+
+  test('冷开 #/maps 无操作时不下载完整 mapModel 分块（issue 2624）', async ({ page }) => {
+    const modelReqs: string[] = [];
+    page.on('request', (req) => {
+      if (/\/mapModel-.*\.js(\?|$)/.test(req.url())) modelReqs.push(req.url());
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('./#/maps', { waitUntil: 'networkidle' });
+    await expect(page.locator('#map-details')).toHaveAttribute('data-map-id', 'arabia');
+    await page.waitForTimeout(1500);
+    expect(modelReqs).toEqual([]);
   });
 });
