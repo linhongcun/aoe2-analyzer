@@ -84,6 +84,25 @@ describe('Formation route URL protocol & legacy redirects', () => {
     expect(parseFormationsQuery('?civ=Armenians&pick=359&pick=567', civs)).toMatchObject({ kind: 'civ', pick: { kind: 'invalid', reason: 'duplicate' } });
   });
 
+  it('handles implicit steady params on default Franks entry and rejects missing civ with all 6 keys (issue 2615)', () => {
+    const barePace = parseFormationsQuery('?pace=2', civs);
+    expect(barePace).toMatchObject({ kind: 'empty', age: AGE_DEF, steady: { kind: 'valid', values: { mode: 'pace', paceMinutes: 2 } } });
+    const crossAge = parseFormationsQuery('?age=2&pace=2', civs);
+    expect(crossAge).toEqual({ kind: 'empty', age: { kind: 'explicit', age: 2 }, needsCanonicalize: true, canonicalSearch: '?age=2' });
+    const badSteady = parseFormationsQuery('?pace=9', civs);
+    expect(badSteady).toMatchObject({ kind: 'empty', age: AGE_DEF, steady: { kind: 'invalid' } });
+    for (const [q, reason] of [
+      ['?route=franks-feudal-scouts', 'missing-with-route'],
+      ['?pick=359', 'missing-with-pick'],
+      ['?n=30', 'missing-with-batch'],
+      ['?unlock=47', 'missing-with-batch'],
+      ['?ctech=924', 'missing-with-batch'],
+      ['?queue=569:101:2', 'missing-with-batch'],
+    ] as const) {
+      expect(parseFormationsQuery(q, civs)).toMatchObject({ kind: 'invalid-civ', reason });
+    }
+  });
+
   it('decodes the complete 1,726-case link matrix including 238 historical entries without silent correction', () => {
     const postPhaseOneRouteIds = new Set([
       'hindustani-ghulam-escort', 'malay-elite-elephant-arbalester', 'sicilians-cavalier-arbalester', 'saxons-arbalester-guard',

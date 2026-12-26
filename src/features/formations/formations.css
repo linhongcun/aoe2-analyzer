@@ -36,6 +36,32 @@
 
 /* —— 顶部文明与三时代栏 —— */
 .fm-top-controls { gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-5); }
+.fm-default-banner {
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-accent-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+.fm-default-banner-lead, .fm-default-banner-roster { gap: var(--space-2); min-width: 0; }
+.fm-default-banner-badge { background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }
+.fm-default-banner-scope { color: var(--color-text-2); font-weight: 600; }
+.fm-default-banner-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.fm-default-banner-unit .uico { width: 22px; height: 22px; flex: none; border-radius: var(--radius-sm); object-fit: cover; }
+.fm-default-banner-total { color: var(--color-text-2); font-weight: 700; }
+@media (max-width: 900px) {
+  .fm-default-banner { flex-direction: column; align-items: flex-start; gap: 6px; padding: var(--space-2) var(--space-3); }
+}
 .fm-top-civ-pair { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; }
 .fm-top-civ-pair .cp-trigger { min-height: 44px; padding: 6px 14px 6px 10px; border-radius: var(--radius-pill); background: var(--color-surface); box-shadow: var(--shadow-1); font-size: var(--fs-body); font-weight: 650; }
 .fm-age-radiogroup { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--color-control); }

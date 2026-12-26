@@ -1,0 +1,271 @@
+/** 混编「只配 B 方对手（保留当前 A 方）」面板（issue 2615）。 */
+import { AGE_ZH } from '../../../domain/ratings';
+import type { FormationSteadyPace } from '../../../domain/formationSteadyRoute';
+import { fmtTrim } from '../../../domain/shared/formatNumbers';
+import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
+import { CivPicker } from '../../../shared/ui/CivPicker';
+import type {
+  MixedSingleBASnapshot,
+  MixedSingleBPreviewResult,
+  MixedSingleBScaleMode,
+  MixedSteadyAge,
+  MixedSteadyRouteOption,
+} from '../logic/mixedSteadyLoad';
+
+const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonly label: string }> = [
+  { value: 4.5, label: '稳健 4.5 分' },
+  { value: 3, label: '常规 3.0 分' },
+  { value: 2, label: '激战 2.0 分' },
+];
+
+export interface MixedSteadySinglePanelProps {
+  readonly loadStatus: 'loading' | 'ready' | 'error';
+  readonly aSnapshot: MixedSingleBASnapshot;
+  readonly staleRawError: string | null;
+  readonly bCiv: string;
+  readonly bAge: MixedSteadyAge;
+  readonly bKey: string;
+  readonly bOptions: readonly MixedSteadyRouteOption[];
+  readonly scaleMode: MixedSingleBScaleMode;
+  readonly paceMinutes: FormationSteadyPace;
+  readonly closeFarmReseed: boolean;
+  readonly reseedApplicable: boolean;
+  readonly reseedReason: string | null;
+  readonly preview: MixedSingleBPreviewResult | null;
+  readonly onChangeBCiv: (civEn: string) => void;
+  readonly onChangeBAge: (age: MixedSteadyAge) => void;
+  readonly onChangeBKey: (key: string) => void;
+  readonly onChangeScaleMode: (mode: MixedSingleBScaleMode) => void;
+  readonly onChangePace: (pace: FormationSteadyPace) => void;
+  readonly onChangeReseed: (next: boolean) => void;
+}
+
+export function MixedSteadySinglePanel({
+  loadStatus,
+  aSnapshot,
+  staleRawError,
+  bCiv,
+  bAge,
+  bKey,
+  bOptions,
+  scaleMode,
+  paceMinutes,
+  closeFarmReseed,
+  reseedApplicable,
+  reseedReason,
+  preview,
+  onChangeBCiv,
+  onChangeBAge,
+  onChangeBKey,
+  onChangeScaleMode,
+  onChangePace,
+  onChangeReseed,
+}: MixedSteadySinglePanelProps) {
+  const showSteadyControls = bAge === 4 && scaleMode === 'steady';
+  const aPopText = `${fmtTrim(aSnapshot.fieldPopMilli / 1000, 1)} 人口`;
+
+  return (
+    <div className="mix-single-panel" data-testid="mix-steady-single-panel">
+      <div className="mix-single-a-card" data-testid="mix-single-a-snapshot">
+        <div className="mix-single-a-head">
+          <span className="ds-pill civ-side-badge is-a">A 方 · 只读保留</span>
+          <strong>{aSnapshot.civZh} · {AGE_ZH[aSnapshot.age] ?? '帝王时代'}</strong>
+        </div>
+        <p className="mix-single-a-meta">
+          {aSnapshot.rows.length > 0 ? (
+            aSnapshot.rows.map((r, i) => (
+              <span key={`${r.uid}-${i}`} className="mix-single-a-unit">
+                {r.unitZh} <span className="num nw">×{r.qty}</span>
+              </span>
+            ))
+          ) : (
+            <span>纯防御建筑配置</span>
+          )}
+          <span className="num nw">野战 {aSnapshot.totalQty} 名 / {aPopText}</span>
+          <span className="num nw">科技 {aSnapshot.techCount} 项</span>
+          {aSnapshot.buildingCount > 0 && <span className="num nw">建筑 {aSnapshot.buildingCount} 座</span>}
+          {aSnapshot.hasKite && <span>含拉扯</span>}
+          {aSnapshot.relics > 0 && <span className="num nw">圣物 {aSnapshot.relics} 件</span>}
+        </p>
+        {aSnapshot.isDarkAge && (
+          <p className="mix-steady-side-note">A 方为黑暗时代，已默认切到封建搭配。</p>
+        )}
+      </div>
+
+      {staleRawError && (
+        <p className="mix-steady-err" role="alert" data-testid="mix-steady-stale-error">
+          {staleRawError}
+        </p>
+      )}
+
+      <div className="mix-steady-side is-b">
+        <div className="mix-steady-field">
+          <label htmlFor="mix-single-b-civ">B 方文明</label>
+          <CivPicker
+            id="mix-single-b-civ"
+            value={bCiv}
+            label="B 方文明"
+            emptyText="选择文明"
+            onChange={(nextEn) => {
+              if (nextEn) onChangeBCiv(nextEn);
+            }}
+          />
+        </div>
+
+        <div className="mix-steady-field">
+          <span className="mix-steady-lbl">B 方时代</span>
+          <AgePicker
+            variant="inline"
+            inlineStyle="segmented"
+            compact
+            label="B 方时代"
+            testId="mix-single-b-age"
+            value={String(bAge)}
+            options={buildAgeOptions([2, 3, 4], { short: true })}
+            onChange={(val) => {
+              const n = Number(val);
+              if (n === 2 || n === 3 || n === 4) onChangeBAge(n);
+            }}
+          />
+        </div>
+
+        <div className="mix-steady-field">
+          <label htmlFor="mix-single-b-route">推荐搭配</label>
+          <select
+            id="mix-single-b-route"
+            data-testid="mix-single-b-route"
+            value={bKey}
+            disabled={loadStatus !== 'ready' || !bCiv || bOptions.length === 0}
+            onChange={(e) => onChangeBKey(e.target.value)}
+          >
+            <option value="">
+              {!bCiv
+                ? '请先选择 B 方文明'
+                : bOptions.length === 0 && loadStatus === 'ready'
+                  ? '该时代暂无正式搭配，请切换时代或文明。'
+                  : '请选择推荐搭配'}
+            </option>
+            {bOptions.map((opt) => (
+              <option key={opt.key} value={opt.key}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+
+        {bCiv && !reseedApplicable && showSteadyControls && (
+          <p className="mix-steady-side-note">B 方暂不估算补种木耗。{reseedReason}</p>
+        )}
+      </div>
+
+      {bAge === 4 && (
+        <div className="mix-steady-controls">
+          <div className="mix-steady-pace-block">
+            <span className="mix-steady-lbl">B 方规模</span>
+            <div className="mix-steady-pace-group" role="group" aria-label="B 方规模">
+              <button
+                type="button"
+                data-testid="mix-single-b-scale-steady"
+                aria-pressed={scaleMode === 'steady'}
+                onClick={() => onChangeScaleMode('steady')}
+              >
+                帝王稳态
+              </button>
+              <button
+                type="button"
+                data-testid="mix-single-b-scale-match"
+                aria-pressed={scaleMode === 'match-pop'}
+                disabled={!aSnapshot.matchPopAllowed}
+                onClick={() => onChangeScaleMode('match-pop')}
+              >
+                按 A 方同人口
+              </button>
+            </div>
+            {!aSnapshot.matchPopAllowed && (
+              <span className="mix-steady-side-note">
+                {aSnapshot.fieldPopMilli <= 0 ? 'A 方无野战人口，同人口已禁用。' : 'A 方超过 200 人口，同人口已禁用。'}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showSteadyControls && (
+        <div className="mix-steady-controls">
+          <div className="mix-steady-pace-block">
+            <span className="mix-steady-lbl">B 方战损节奏</span>
+            <div className="mix-steady-pace-group" role="group" aria-label="B 方战损节奏">
+              {PACE_OPTIONS.map((opt) => (
+                <button
+                  key={String(opt.value)}
+                  type="button"
+                  data-testid={`mix-single-b-pace-${String(opt.value).replace('.', '-')}`}
+                  aria-pressed={paceMinutes === opt.value}
+                  onClick={() => onChangePace(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="mix-steady-reseed-check">
+            <input
+              type="checkbox"
+              data-testid="mix-single-b-reseed"
+              checked={reseedApplicable && closeFarmReseed}
+              disabled={!reseedApplicable}
+              onChange={(e) => onChangeReseed(e.target.checked)}
+            />
+            <span>计入农田补种闭环</span>
+          </label>
+        </div>
+      )}
+
+      {!staleRawError && preview && !preview.ok && (
+        <p className="mix-steady-err" role="alert" data-testid="mix-single-b-error">{preview.message}</p>
+      )}
+
+      {!staleRawError && preview?.ok && (
+        <div
+          className={`mix-steady-preview${preview.overHardCap || preview.staticFallbackBlocked ? ' is-blocked' : ''}`}
+          data-testid="mix-single-b-preview"
+          data-fallback-tier={preview.fallbackTier}
+        >
+          <p className="mix-steady-preview-model">
+            <strong>
+              {preview.bCivZh} · {AGE_ZH[preview.bAge]} ·{' '}
+              {preview.scaleMode === 'steady' ? '帝王稳态' : `同人口 ${fmtTrim(preview.budgetPop ?? 0, 1)}`}
+            </strong>
+            <span className="num nw">共 {preview.bTotal} 名</span>
+          </p>
+          <p className="mix-single-b-units">
+            {preview.bSide.rows.map((r) => (
+              <span key={r.uid} className="mix-single-a-unit">
+                {preview.bOption.label && preview.bSide.rows.length === 1
+                  ? preview.bOption.label
+                  : (preview.bOption.route.units.core.includes(Number(r.uid)) || preview.bOption.unitIds.includes(Number(r.uid))
+                    ? (preview.bOption.label.split('＋')[preview.bOption.unitIds.indexOf(Number(r.uid))] ?? `单位 ${r.uid}`)
+                    : `单位 ${r.uid}`)}
+                {' '}
+                <span className="num nw">×{r.qty}</span>
+              </span>
+            ))}
+          </p>
+          {preview.budgetNotice && <p className="mix-steady-note">{preview.budgetNotice}</p>}
+          {preview.fallbackNotice && (
+            <p
+              className={preview.overHardCap || preview.staticFallbackBlocked ? 'mix-steady-err' : 'mix-steady-note'}
+              role={preview.overHardCap || preview.staticFallbackBlocked ? 'alert' : undefined}
+              data-testid="mix-single-b-fallback-notice"
+            >
+              {preview.fallbackNotice}
+            </p>
+          )}
+          {preview.trebExcluded && <p className="mix-steady-note">B 方已忽略巨型投石机。</p>}
+          <p className="mix-steady-note">
+            {AGE_ZH[preview.bAge]}满战斗科技（<span className="num nw">{preview.techCount} 项</span>） · 仅写入 B 方，完整保留当前 A 方、种子与环境参数。
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

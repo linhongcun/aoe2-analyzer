@@ -538,3 +538,62 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await page.setViewportSize({ width: 360, height: 800 });
   await expectNoHorizontalOverflow(page, 'mixed steady 360');
 });
+
+test('issue 2615: 版本失配锁定快捷入口保种子 + 单侧 B 原子提交保留 ma 与清理 ff=0', async ({ page }) => {
+  test.setTimeout(120_000);
+  const customMa = '{"kite":false,"techs":[],"rows":[{"qty":"15","uid":"6"},{"qty":"15","uid":"569"}],"age":"4","civ":"Franks"}';
+  const baseQuery = (data: string) => `/duel?${new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data, ma: customMa, seed: '777', el: 'b', tf: 'c', sf: 'ab', ff: '0' }).toString()}`;
+  const longLegacyData = 'DE-188329|aoe2techtree:old|dat:old';
+  for (const staleData of [longLegacyData, 'DE-OLD']) {
+    await openRoute(page, baseQuery(staleData), '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+    await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeDisabled();
+    await expect(page.getByTestId('mix-steady-load-trigger')).toBeDisabled();
+    await expect(page.locator('#mix-presets-panel')).toHaveCount(0);
+    await page.getByRole('button', { name: '确认使用当前数据重新校验' }).click();
+    await expect.poll(() => hashParams(page).get('data')).toBe(CURRENT_MIXED_DATA);
+    const p = hashParams(page);
+    expect([p.get('ma'), p.has('mb'), p.get('seed'), p.get('el'), p.get('tf'), p.get('sf'), p.get('ff')]).toEqual([customMa, false, '777', 'b', 'c', 'ab', '0']);
+  }
+  // 冷开待配 B：0 civFormations / 0 relicIncome；横幅+B卡双入口；取消回焦；提交仅写 mb 且单次 REPLACE
+  const civFormHits: string[] = []; const relicHits: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/assets/civFormations-')) civFormHits.push(req.url());
+    if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url());
+  });
+  await openRoute(page, baseQuery(CURRENT_MIXED_DATA), '[data-testid="mix-b-pending-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  expect([civFormHits.length, relicHits.length]).toEqual([0, 0]);
+  await expect(page.getByTestId('mix-b-pending-card-trigger')).toBeVisible();
+  await page.getByTestId('mix-b-pending-card-trigger').click();
+  await expect(page.getByTestId('mix-steady-single-panel')).toBeVisible();
+  await expect(page.locator('#mix-steady-modal-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await expect(page.getByTestId('mix-b-pending-card-trigger')).toBeFocused();
+  // 五宽零溢出与 Axe AA
+  for (const vp of [{ width: 1280, height: 900 }, { width: 900, height: 800 }, { width: 720, height: 800 }, { width: 390, height: 844 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(vp);
+    await expectNoHorizontalOverflow(page, `b-pending ${vp.width}`);
+    await expect(page.getByTestId('mix-b-pending-card-trigger')).toBeVisible();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expectAxeClean(page, 'b-pending 1280', { include: '#duel', tags: AXE_WCAG21 });
+  await page.evaluate(() => {
+    const w = window as unknown as { __rep: string[] }; w.__rep = [];
+    const orig = history.replaceState.bind(history);
+    history.replaceState = (s, t, u) => { if (u) w.__rep.push(String(u)); return orig(s, t, u); };
+  });
+  await page.getByTestId('mix-b-pending-load-trigger').click();
+  await expect(page.getByTestId('mix-single-b-route')).toBeVisible();
+  await page.locator('#mix-single-b-civ').click();
+  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
+  await page.locator('[data-testid="mix-single-b-age"] button', { hasText: '封建' }).click();
+  await expect(page.getByTestId('mix-single-b-preview')).toBeVisible();
+  await page.getByTestId('mix-steady-confirm').click();
+  await expect(page.getByTestId('mixed-result')).toBeVisible();
+  await expect(page.locator('#mix-result-title')).toBeFocused();
+  const fp = hashParams(page);
+  expect([fp.get('ma'), fp.get('seed'), fp.get('el'), fp.get('tf'), fp.get('sf'), fp.get('ff')]).toEqual([customMa, '777', 'b', 'c', 'ab', null]);
+  expect((JSON.parse(fp.get('mb') ?? '{}') as { civ?: string; age?: string }).civ).toBe('Franks');
+  expect(relicHits).toHaveLength(0);
+  expect(await page.evaluate(() => ((window as unknown as { __rep: string[] }).__rep ?? []).length)).toBe(1);
+});

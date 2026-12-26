@@ -10,6 +10,7 @@ export {
   type FormationBatchQueryValues, type FormationBatchSearchParams, type FormationQueueQuery, type FormationQueueRowSpec,
 } from './formationBatchRoute';
 
+export const DEFAULT_FORMATIONS_CIV = 'Franks';
 export const RETIRED_FORMATION_QUERY_KEYS = [
   'k', 'tier', 'roster', 'kind', 'wing', 'eg', 'ec', 'ea', 'enemy', 'partner', 'seen',
   'tight', 'act', 'field', 'hold', 'tech', 'lock',
@@ -23,7 +24,7 @@ export type FormationAgeQuery = { readonly kind: 'default' } | { readonly kind: 
 export type FormationPickQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly raw: string } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' };
 
 export type FormationsQueryState =
-  | { readonly kind: 'empty'; readonly age: FormationAgeQuery; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
+  | { readonly kind: 'empty'; readonly age: FormationAgeQuery; readonly steady?: FormationSteadyQuery; readonly needsCanonicalize?: boolean; readonly canonicalSearch?: string }
   | {
       readonly kind: 'invalid-civ';
       readonly reason: 'blank' | 'unknown' | 'missing-with-route' | 'missing-with-pick' | 'missing-with-batch' | 'duplicate';
@@ -107,12 +108,23 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
       : { kind: 'invalid', reason: 'unknown' };
 
   const hasBatchOrQueue = BATCH_QUERY_KEYS.some((k) => params.has(k));
+  const steadyKeySet: ReadonlySet<string> = new Set<string>(FORMATION_STEADY_QUERY_KEYS);
   if (rawCivs.length === 0) {
     if (rawRoutes.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-route', age, ...retiredCanon };
     if (rawPicks.length > 0) return { kind: 'invalid-civ', reason: 'missing-with-pick', age, ...retiredCanon };
     if (hasBatchOrQueue) return { kind: 'invalid-civ', reason: 'missing-with-batch', age, ...retiredCanon };
     if (age.kind === 'invalid') return { kind: 'invalid-age', age, ...retiredCanon };
-    return { kind: 'empty', age, ...retiredCanon };
+    const hasSteadyKey = FORMATION_STEADY_QUERY_KEYS.some((k) => params.has(k));
+    if (!hasSteadyKey) return { kind: 'empty', age, ...retiredCanon };
+    if (age.kind === 'explicit' && age.age !== 4) {
+      const cleaned = new URLSearchParams();
+      for (const [k, v] of params.entries()) {
+        if (!steadyKeySet.has(k)) cleaned.append(k, v);
+      }
+      const body = cleaned.toString();
+      return { kind: 'empty', age, needsCanonicalize: true, canonicalSearch: body ? `?${body}` : '' };
+    }
+    return { kind: 'empty', age, steady: parseFormationSteadyParams(params), ...retiredCanon };
   }
   if (rawCivs.length > 1) return { kind: 'invalid-civ', reason: 'duplicate', rawCiv: rawCivs[0], age, ...retiredCanon };
   const rawCiv = rawCivs[0]!;
@@ -125,7 +137,6 @@ export function parseFormationsQuery(search: string, civCatalog: readonly { en: 
   const pickParsed = parseNonBlankSingle(rawPicks);
   const pick: FormationPickQuery = pickParsed.kind === 'explicit' ? { kind: 'explicit', raw: pickParsed.value } : pickParsed;
 
-  const steadyKeySet: ReadonlySet<string> = new Set<string>(FORMATION_STEADY_QUERY_KEYS);
   const explicitNonImperial = age.kind === 'explicit' && age.age !== 4;
   const steadyParams = new URLSearchParams();
   let strippedCrossAgeSteady = false;

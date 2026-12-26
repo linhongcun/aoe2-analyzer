@@ -34,8 +34,8 @@ export interface StaticPageSample {
 interface FormationsReadySnapshot {
   readonly pageVisible: boolean;
   readonly h1Text: string;
-  readonly emptyVisible: boolean;
-  readonly emptyText: string;
+  readonly panelVisible: boolean;
+  readonly bannerVisible: boolean;
   readonly loadingCount: number;
   readonly errorCount: number;
 }
@@ -54,11 +54,12 @@ async function readFormationsReadySnapshot(page: Page): Promise<FormationsReadyS
     };
     const main = document.querySelector('main');
     if (!main) {
-      return { pageVisible: false, h1Text: '', emptyVisible: false, emptyText: '', loadingCount: 0, errorCount: 0 };
+      return { pageVisible: false, h1Text: '', panelVisible: false, bannerVisible: false, loadingCount: 0, errorCount: 0 };
     }
     const pageRoot = main.querySelector('[data-testid="formations-page"]');
     const h1 = main.querySelector('h1');
-    const emptyCard = main.querySelector('[data-testid="formations-empty"]');
+    const panel = main.querySelector('[data-testid="formation-route-panel"]');
+    const banner = main.querySelector('[data-testid="fm-default-example-banner"]');
     const loadingNodes = [...main.querySelectorAll('[data-testid="formations-loading"]')].filter((el) => isVis(el));
     const errorNodes = [...main.querySelectorAll('[data-testid="formations-error"], [data-testid="formations-invalid-civ"], [role="alert"]')].filter((el) =>
       isVis(el),
@@ -66,15 +67,15 @@ async function readFormationsReadySnapshot(page: Page): Promise<FormationsReadyS
     return {
       pageVisible: isVis(pageRoot),
       h1Text: isVis(h1) ? (h1?.textContent ?? '').replace(/\s+/g, ' ').trim() : '',
-      emptyVisible: isVis(emptyCard),
-      emptyText: isVis(emptyCard) ? (emptyCard?.textContent ?? '').replace(/\s+/g, ' ').trim() : '',
+      panelVisible: isVis(panel),
+      bannerVisible: isVis(banner),
       loadingCount: loadingNodes.length,
       errorCount: errorNodes.length,
     };
   });
 }
 
-/** 阵容推荐未选文明态就绪检查：加载中或报错态不得被当作零表，须实见「阵容推荐」与「先选一个文明」后再展开详情（issue 2194）。 */
+/** 阵容推荐默认示例态就绪检查：加载中或报错态不得被当作零表，须实见「阵容推荐」、默认示例条与推荐面板（issue 2615）。 */
 export async function prepareFormationsStaticPage(page: Page, opts: { readonly timeout?: number; readonly expandDetails?: boolean } = {}) {
   const width = page.viewportSize()?.width ?? 0;
   let last: FormationsReadySnapshot | null = null;
@@ -85,7 +86,7 @@ export async function prepareFormationsStaticPage(page: Page, opts: { readonly t
         last = await readFormationsReadySnapshot(page);
         if (last.loadingCount > 0) return 'loading';
         if (last.errorCount > 0) return 'error';
-        if (last.pageVisible && last.h1Text.includes('阵容推荐') && last.emptyVisible && last.emptyText.includes('先选一个文明')) {
+        if (last.pageVisible && last.h1Text.includes('阵容推荐') && last.panelVisible && last.bannerVisible) {
           return 'ready';
         }
         return 'not-ready';
@@ -100,7 +101,7 @@ export async function prepareFormationsStaticPage(page: Page, opts: { readonly t
       throw new Error(`@${width} #/formations：页面处于报错状态（error=${snap.errorCount}），不得将报错当作零表`);
     }
     throw new Error(
-      `@${width} #/formations：未就绪，缺少「阵容推荐」与「先选一个文明」空态（pageVisible=${snap.pageVisible}，h1=「${snap.h1Text}」，emptyVisible=${snap.emptyVisible}）`,
+      `@${width} #/formations：未就绪，缺少「阵容推荐」、默认示例条或路线面板（pageVisible=${snap.pageVisible}，h1=「${snap.h1Text}」，panelVisible=${snap.panelVisible}，bannerVisible=${snap.bannerVisible}）`,
     );
   }
   if (opts.expandDetails !== false) {

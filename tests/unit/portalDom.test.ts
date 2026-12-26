@@ -342,4 +342,19 @@ describe('portalDom 恢复终态', () => {
     detach();
     for (const set of listeners.values()) expect(set.size).toBe(0);
   });
+
+  it('裸 /formations 与 /formations?age=2 等待可见 formation-route-panel 而非旧空态（issue 2615）', () => {
+    const mainEl = main as unknown as HTMLElement;
+    expect(pageReadyForRestore(recordFor('/formations'), mainEl)).toBe(false);
+    expect(pageReadyForRestore(recordFor('/formations?age=2'), mainEl)).toBe(false);
+    el(main, 'div', { 'data-testid': 'formations-loading' });
+    expect(pageReadyForRestore(recordFor('/formations'), mainEl)).toBe(false);
+    while (main.children.length) main.children.pop();
+    el(main, 'div', { 'data-testid': 'formation-route-panel' });
+    expect(pageReadyForRestore(recordFor('/formations'), mainEl)).toBe(true);
+    expect(pageReadyForRestore(recordFor('/formations?age=2'), mainEl)).toBe(true);
+    while (main.children.length) main.children.pop();
+    el(main, 'div', { 'data-testid': 'formations-invalid-age' });
+    expect(pageReadyForRestore(recordFor('/formations?age=9'), mainEl)).toBe(true);
+  });
 });

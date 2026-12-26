@@ -303,8 +303,6 @@ function formationsPageReady(sourceFullUrl: string): boolean {
   )
     return true;
   const params = parseRouteSearch(sourceFullUrl);
-  const hasCivOrRoute = params.has('civ') || params.has('route');
-  if (!hasCivOrRoute) return Boolean(visibleByTestId('formations-empty'));
   if (visibleByTestId('formations-loading')) return false;
   const panel = visibleByTestId('formation-route-panel');
   if (!panel) return false;

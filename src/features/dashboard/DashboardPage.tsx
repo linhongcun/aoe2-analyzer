@@ -36,7 +36,7 @@ const RELATED_LINKS: ToolRelatedLink[] = [
     ),
     spanFull: true,
   },
-  { to: '/formations', label: '阵容推荐', suffix: '（需另选文明）', spanFull: true },
+  { to: '/formations', label: '阵容推荐', spanFull: true },
 ];
 
 const elementVisible = (el: Element) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;

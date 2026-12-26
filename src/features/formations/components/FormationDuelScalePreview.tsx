@@ -60,6 +60,7 @@ export function FormationDuelScalePreview({
         {entries.map((entry) => (
           <button
             key={entry.targetCap}
+            id={`fm-duel-scale-${entry.targetCap}`}
             ref={(el) => { triggerRefs.current[entry.targetCap] = el; }}
             type="button"
             className="fm-duel-scale-btn"
@@ -95,7 +96,7 @@ export function FormationDuelScalePreview({
           </ul>
           <p className="fm-duel-scale-note">仅本次带入缩编后的数量，不修改当前阵容。</p>
           <div className="fm-duel-scale-preview-actions ds-row-wrap">
-            <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-duel-scale-confirm" disabled={disabled} onClick={() => onNavigateTool(expanded.href, `fm-duel-scale-confirm-${expanded.targetCap}`)}>
+            <button type="button" className="fm-btn fm-btn-primary" data-testid="fm-duel-scale-confirm" disabled={disabled} onClick={() => onNavigateTool(expanded.href, `fm-duel-scale-${expanded.targetCap}`)}>
               <Icon name="swords" /><span>按此规模进入 PK</span>
             </button>
             <button type="button" className="fm-btn" data-testid="fm-duel-scale-cancel" onClick={() => closeAndFocusTrigger(expanded.targetCap)}>取消</button>

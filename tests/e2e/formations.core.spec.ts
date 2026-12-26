@@ -28,19 +28,24 @@ test('状态机 S0-S8、冷载零分包、文明详情来路回焦、旧链兼�
   expect(blockedHits).toEqual([]);
   await page.unrouteAll({ behavior: 'wait' });
 
-  // 冷开 #/formations 空态零 civFormations 请求、绝不代选 lastCiv
-  const coldHits: string[] = [];
-  await page.route(/civFormations-[^/]+\.js/, (route) => {
-    coldHits.push(route.request().url());
-    return route.continue();
-  });
-  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
-  expect(coldHits).toEqual([]);
+  // 冷开 #/formations 默认法兰克帝王稳态（44+44）、干净 URL、零 relicIncome 请求
+  const relicHits: string[] = [];
+  await page.route(/relicIncome-[^/]+\.js/, (route) => { relicHits.push(route.request().url()); return route.continue(); });
+  await openHash('/formations', { ready: '[data-testid="fm-default-example-banner"]', viewport: DESKTOP, theme: 'light' });
+  expect(relicHits).toEqual([]);
   await page.unrouteAll({ behavior: 'wait' });
-  await expect(page.getByRole('heading', { level: 1, name: '阵容推荐', exact: true })).toBeVisible();
-  await expect(page.getByTestId('formations-empty')).toContainText('先选一个文明');
-  await expect(page.getByTestId('fm-top-controls')).toHaveCount(0);
-  await expect(page.locator('#fm-duel')).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/formations$/);
+  await expect(page.getByTestId('fm-default-example-banner')).toContainText('默认示例');
+  await expect(page.getByTestId('fm-roster-qty-569')).toContainText('44 只');
+  await expect(page.getByTestId('fm-roster-qty-6')).toContainText('44 只');
+  await expect(page.getByTestId('formation-copy-link')).toBeVisible();
+  await openHash('/formations?age=2', { ready: '[data-testid="fm-default-example-banner"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page).toHaveURL(/#\/formations\?age=2$/);
+  await expect(page.getByTestId('fm-default-example-banner')).toContainText('封建时代');
+  await pickCiv(page, '#formations-civ-picker', 'Britons');
+  await expect(page).toHaveURL(/#\/formations\?civ=Britons&age=2$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/formations\?age=2$/);
 
   // 非法文明、非法时代、非法路线与非法 pick 恢复
   for (const bad of ['/formations?civ=', '/formations?civ=UnknownCiv', '/formations?civ=Franks&civ=Britons', '/formations?route=britons-archer-progression']) {
@@ -125,7 +130,7 @@ test('状态机 S0-S8、冷载零分包、文明详情来路回焦、旧链兼�
   await expect(page).toHaveURL(/#\/formations\?civ=Wei&age=4&n=40$/);
   await expect(page.getByTestId('fm-total-input')).toHaveValue('40');
   await expect(page.getByTestId('fm-invalid-batch-banner')).toHaveCount(0);
-  await openHash('/formations?k=2&tier=high&roster=bad&kind=rush&lock=1:2', { ready: '[data-testid="formations-empty"]' });
+  await openHash('/formations?k=2&tier=high&roster=bad&kind=rush&lock=1:2', { ready: '[data-testid="fm-default-example-banner"]' });
   await expect(page).toHaveURL(/#\/formations$/);
 });
 
@@ -562,8 +567,8 @@ test('统一页头：无贴边间距、H2 层级、帮助开合与窄屏非吸�
       };
     }, selector);
 
-  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
-  let m = await readMetrics('[data-testid="formations-empty"]');
+  await openHash('/formations', { ready: '.formations-page .fm-lineup-title', viewport: DESKTOP, theme: 'light' });
+  let m = await readMetrics('[data-testid="fm-top-controls"]');
   expect([m.h1Size, m.h1Weight, m.h2Size, m.h2Weight, m.kickerCount]).toEqual([40, '800', 26, '700', 0]);
   expect(Math.abs(m.gap - 20)).toBeLessThanOrEqual(0.6);
 
