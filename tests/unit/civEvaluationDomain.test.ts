@@ -330,8 +330,8 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
     for (const [en, scores] of Object.entries(milOracles)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
 
     const ecoOracles: Record<string, [number, number]> = {
-      Armenians: [4.1, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
-      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.3], Poles: [6.2, 5.5], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
+      Armenians: [4.2, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
+      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.3], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
@@ -387,12 +387,12 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[LandEvalSliceKey, string]>([
-    ['a4_full', '3d7ae0d379d5dc2395e866c834df0e87354e531181d1a5ad7870a8a40d12a45e'],
-    ['a4_none', 'dceab03c04202c49418c085539ab04a1e8a0192fdfe27fa7cd12ff18fb3b9d99'],
-    ['a3_full', '4a96e64d8b9a7b2325c68ac0e9fabab96c26b0eec2b493b0f16ba3ab171ca979'],
-    ['a3_none', '0ef4bc73c017832d91ec37561dcf4387e07678e3e504aafd3036584f4ff16358'],
-    ['a2_full', 'e8fccc90ccca962a421b022e784d99357ee07688aab8c98addc11dea7ebd3e81'],
-    ['a2_none', 'd741204adebfcf59e70c2bbd41dc6ce1ef9ab5d11119b5bcaff2f5c01864068c'],
+    ['a4_full', '2fad039d9070714ea8777d7341b1b44b6e64b5360855b8db7ccb6a453802a58b'],
+    ['a4_none', '59ce6e5db3458cd40b51d193d53f6893b2b08a38353945ab8392e497f0bbf37b'],
+    ['a3_full', 'd0c2ff47226d7956d105b6d899e28aa0e015860edeb17b78b89a71a6880ae0e1'],
+    ['a3_none', '63386ee144ee2e9b0dc9e97b22be8ff5a30297d0f66f98e9fb8dd558632feb7d'],
+    ['a2_full', 'ea937ac32d897e76e4a85d57993e6665e95506dcfcaa00d5c86b75e425ae8a64'],
+    ['a2_none', '3198f9c31d36b33410a91116b240b7778adf1acb659c2b9737c1faa1a13f79a6'],
   ])('locks monk+eco hash for land slice %s', (key, hash) => {
     const proj = JSON.stringify(Object.fromEntries(civs.map((c) => [
       c.en,

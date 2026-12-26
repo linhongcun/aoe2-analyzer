@@ -176,7 +176,7 @@ const VILLAGER_CIV_NOTES: Readonly<Record<string, string>> = {
   Aztecs: '阿兹特克村民携带量 +3 已计入，正走距下减少往返折损。',
   Danes: '丹麦村民食物存放加成（×1.0501）已计入，不作用于圣物食物。',
   Malians: '马里采金工存放黄金 +10% 已计入，不作用于圣物黄金。',
-  Mayans: '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，单农略慢于未启用多元供给时的基础基线；储量多持续 15% 与补田未模拟。',
+  Mayans: '玛雅启用多元供给后，农田等采集按固定数据工作率与资源产量配对净效率（0.81 × 1.15 = 0.9315）估算，选择农田时与基础方案采用相同的采集速率；储量多持续 15% 与补田未模拟。',
   Poles: '波兰石矿工副产黄金（+33.33%）已按净采石流量计入；大庄园机制仍未模拟。',
   Shu: '蜀伐木工副产食物（+7%）已按净伐木流量计入。',
   Dravidians: '达罗毗荼渔夫携带量 +15 已计入（选择村民岸鱼时生效）。',
@@ -185,7 +185,6 @@ const VILLAGER_CIV_NOTES: Readonly<Record<string, string>> = {
 };
 
 const VILLAGER_TASK_NOTES: Readonly<Record<string, readonly [FoodGatherTask, string]>> = {
-  Khmer: ['farm', '高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。'],
   Britons: ['sheep', '不列颠羊倌工作速度 +25% 已计入。'],
   Franks: ['berries', '法兰克采果工工作速度 +15% 已计入。'],
   Mongols: ['hunt', '蒙古猎人工作速度 +40% 已计入。'],
@@ -195,6 +194,13 @@ const VILLAGER_TASK_NOTES: Readonly<Record<string, readonly [FoodGatherTask, str
 export function villagerCivNotes(config: ProductionConfig, supply: ProductionSupplyConfig): string[] {
   const notes: string[] = [];
   if (VILLAGER_CIV_NOTES[config.civ]) notes.push(VILLAGER_CIV_NOTES[config.civ]!);
+  if (config.civ === 'Khmer' && supply.foodTask === 'farm') {
+    notes.push(
+      config.farm > 0
+        ? '高棉农田免回仓按固定数据工作率连续估算（不受田距与推车影响，固定数据已含 0.95 倍率）。'
+        : '农田步距为 0 格时按通用农田速率估算，暂不套用高棉免回仓倍率。',
+    );
+  }
   const taskNote = VILLAGER_TASK_NOTES[config.civ];
   if (taskNote && supply.foodTask === taskNote[0]) notes.push(taskNote[1]);
   if (config.civ === 'Portuguese')

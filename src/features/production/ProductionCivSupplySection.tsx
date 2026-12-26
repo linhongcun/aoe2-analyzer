@@ -245,6 +245,8 @@ export function ProductionCivSupplySection({
     const p = cs.khitanPasture;
     const pastureBld = ctx.core.buildingById[p.building];
     const herder = p.herders.female;
+    const ageLabels = ['黑暗', '封建', '城堡', '帝王'] as const;
+    const ageConds = ['初始', '驯化术', '畜牧业', '畜牧季移'] as const;
     return (
       <section className="supply-section supply-civ-section ds-grid" aria-labelledby="supply-civ-title" data-testid="supply-civ-section">
         <div className="supply-section-head ds-row-wrap-between">
@@ -257,12 +259,12 @@ export function ProductionCivSupplySection({
           </span>
         </div>
         <p className="supply-civ-banner is-warn" data-testid="supply-pasture-notice">
-          契丹以牧场取代农田。因双人共用周转、动物游走与任务切换损耗尚缺客户端稳态实测，当前食物所需人数维持基础农田模型估算，暂不自动定量替代，绝不输出双人线性翻倍实收。
+          食物人数暂按农田速率估算。场内游走、宰杀切换和双牧民共用时的损耗尚未实测，不能用单人产量翻倍推算双人实收。
         </p>
         <div className="pasture-facts-grid ds-grid-2" data-testid="supply-pasture-facts">
           {[
-            ['建造费用', `${p.cost.Wood ?? 0} 木`],
-            ['同时工作', `最多 ${p.maxWorkers} 人`],
+            ['建造费用 / 工期', `${p.cost.Wood ?? 0} 木 · ${p.buildTime} 秒`],
+            ['同时工作 / 占地', `最多 ${p.maxWorkers} 人 · ${p.footprintTiles}×${p.footprintTiles} 格`],
             ['牧工工作率', `${herder.workRate} / 秒`],
             ['携带 / 移速', `${herder.carry} 食 · ${herder.speed} 格/秒`],
           ].map(([label, val]) => (
@@ -272,7 +274,22 @@ export function ProductionCivSupplySection({
             </div>
           ))}
         </div>
-        <p className="note">以上为固定游戏数据核实元数据；后续补齐客户端实测后再升级为牧场稳态采集模型。</p>
+        <div className="pasture-storage-wrap" data-testid="supply-pasture-storage">
+          <p className="pasture-storage-title ds-muted-xs">每座牧场储量 · 按各时代研究齐全计算</p>
+          <div className="pasture-storage-grid">
+            {ageLabels.map((ageName, idx) => (
+              <div key={ageName} className="supply-fact-card ds-subcard pasture-storage-cell">
+                <span className="ds-muted-xs">{ageName}</span>
+                <strong className="num nw">{(p.ageFood[idx] ?? 0).toLocaleString('en-US')} 食</strong>
+                <small className="ds-muted-xs">{ageConds[idx]}</small>
+              </div>
+            ))}
+          </div>
+          <p className="note">
+            两人共用时人均 <span className="num nw">{(p.footprintTiles * p.footprintTiles) / p.maxWorkers} 格</span>。在牧场中心的附属建筑（<span className="num nw">{p.annexBuilding}</span>）交存，不因外圈离城镇中心或磨坊更远而减速。
+          </p>
+          <p className="note">DE 188329 固定数据。牧工工作率不等于每秒实际入库量。</p>
+        </div>
       </section>
     );
   }

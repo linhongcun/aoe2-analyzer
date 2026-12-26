@@ -28,11 +28,10 @@ export function filterSandboxProductionWarnings(
   eco: EcoData,
 ): string[] {
   const sel = effectiveProductionTechs(ctx, config);
-  const gatherOpts = { techIds: sel, availableTechIds: litTreeIds(ctx.trees, config.civ, 't') };
+  const gatherOpts = { techIds: sel, availableTechIds: litTreeIds(ctx.trees, config.civ, 't'), farmTiles: config.farm };
   const gather = gatherModel(config.age, config.civ, {
     ...gatherOpts,
     walkTiles: config.walk,
-    farmTiles: config.farm,
     includeCivEcoTechs: true,
   });
   const civ = civByEn(config.civ);

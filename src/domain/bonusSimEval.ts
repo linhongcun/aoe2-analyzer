@@ -133,7 +133,7 @@ export function evalBonusSimSlice(): BonusSimSlice {
   const gatherCache = new Map<string, ReturnType<typeof gatherModel>['applied']>();
   const gatherLines = (b: CivBonusEnt) => {
     let a = gatherCache.get(b.civ);
-    if (!a) gatherCache.set(b.civ, (a = gatherModel(4, b.civ).applied));
+    if (!a) gatherCache.set(b.civ, (a = gatherModel(4, b.civ, { farmTiles: 1 }).applied));
     return typeof b.idx === 'number' && gatherBonusIdx(b.civ).includes(b.idx) ? a.filter((l) => l.source === b.zh) : [];
   };
   const bonusTechsFor = (b: CivBonusEnt) => {

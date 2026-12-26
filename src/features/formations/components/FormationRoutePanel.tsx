@@ -96,9 +96,10 @@ export function FormationRoutePanel({
   const priceNotice = steadyBlocked
     ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
     : null;
+  const detailsBodyId = `formation-${visibleBundle?.view.route.id ?? route.id}-details-body`;
   const showConclusion = Boolean(isImperial && !relicBlocked && steadyResult && steadyQuery.kind === 'valid' && !hasGlobalLinkError && !hasInPlaceError);
   const conclusionNode = showConclusion && steadyResult && steadyQuery.kind === 'valid' ? (
-    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} onOpenSteadyDetails={onOpenSteadyDetails} />
+    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} detailsOpen={detailsOpen} detailsBodyId={detailsBodyId} onOpenSteadyDetails={onOpenSteadyDetails} />
   ) : null;
 
   return (
@@ -169,6 +170,8 @@ export function FormationRoutePanel({
             relicBlocked={relicBlocked}
             supplyPanelOpen={supplyPanelOpen}
             hasBackfillRelicSource={hasBackfillRelicSource}
+            detailsOpen={detailsOpen}
+            detailsBodyId={detailsBodyId}
             frontlineBlocked={frontlineBlocked}
             onToggleSupplyPanel={onToggleSupplyPanel}
             onSupplyDraftErrorChange={onSupplyDraftErrorChange}

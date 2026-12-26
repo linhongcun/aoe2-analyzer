@@ -309,6 +309,7 @@ export default function UnitDetail() {
               displayAge={displayAge} routeAge={effectiveAgeForCost ?? undefined} buildingLabel={trainingBuildingLabel}
               context={context} canTrain={canTrain} core={core} trees={trees} treesPending={resources.treesPending}
               toolLinks={toolLinks} setCiv={setCiv} siegeEntry={siegeEntry}
+              selectedTechIds={coreState.effectiveMode === 'base' ? [] : coreState.activeSelIds}
             />
           </>
         }

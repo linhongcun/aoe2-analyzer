@@ -118,16 +118,27 @@ test('坏链 n 展开恢复、默认示例展开具体化、同模式改 sv 不�
   await expect(page.getByTestId('fm-duel-over-200-note')).not.toHaveAttribute('role', 'alert');
   expect(await page.locator('[role="alert"]').count()).toBe(1);
 
-  // 5. 玛雅 ×1.15 农田补种解除禁用 + 契丹禁用
+  // 5. 玛雅 ×1.15 农田补种解除禁用 + 契丹牧场补种闭环（issue 2627）
   await openHash('/formations?civ=Mayans&age=4&route=mayans-plumed-archer-halberdier', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
   await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeEnabled();
   await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('632.5 粮/田');
   await page.getByTestId('fm-steady-reseed-toggle').click();
   await expect(page).toHaveURL(/reseed=1/);
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('98');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('99');
   await openHash('/formations?civ=Khitans&age=4', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeDisabled();
-  await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('牧场取代农田');
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeEnabled();
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('计入牧场补种木耗闭环');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('133');
+  await page.getByTestId('fm-steady-reseed-toggle').click();
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('124');
+  await page.getByTestId('fm-steady-reseed-details-link').click();
+  await expect(page.getByTestId('fm-details-steady-reseed')).toContainText('110 木 / 1,035 食');
+  await expect(page.locator('#fm-details-steady')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-details-body')).toBeHidden();
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeFocused();
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeInViewport();
 
   // 6. R2 P2-1: 图皮默认主 156 实体 + 试算 n=150（225 实体），双预览唯一 ID 与隔离 Escape
   await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=150', { ready: '[data-testid="fm-trial-duel-scale-200"]', viewport: MOBILE_360, theme: 'light' });
@@ -250,4 +261,133 @@ test('issue 2621: 整串越界输入不截断（大商站 100 / 磨坊绵羊 250
     await expect(page.getByTestId('fm-trial-prices')).toHaveCount(0);
     await expect(page.getByTestId('fm-trial-duel')).toBeDisabled();
   }
+});
+
+test('issue 2627: 主按钮三次 Enter 不误切补种、三入口可视回焦、牧场文案与数字不拆行、单兵无重复时代', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+  const assertInViewport = async (locator: ReturnType<typeof page.getByTestId>, label: string) => {
+    await expect(locator, label).toBeFocused();
+    await expect(locator, label).toBeInViewport();
+    const box = await locator.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, ih: window.innerHeight };
+    });
+    expect(box.top, `${label} top>=0`).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, `${label} bottom<=innerHeight`).toBeLessThanOrEqual(box.ih);
+  };
+  const assertNumNwSingleLine = async (container: ReturnType<typeof page.getByTestId>, requiredTokens: readonly string[], label: string) => {
+    const result = await container.evaluate((root, tokens) => {
+      const spans = [...root.querySelectorAll('.num.nw')];
+      const wrapped: string[] = [];
+      const foundTexts = spans.map((s) => (s.textContent ?? '').trim());
+      for (const s of spans) {
+        const txt = s.textContent ?? '';
+        if (!txt.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(s);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+        if (rects.length === 0) continue;
+        const minTop = Math.min(...rects.map((r) => r.top));
+        const maxTop = Math.max(...rects.map((r) => r.top));
+        if (maxTop - minTop > 2) wrapped.push(`${txt} (${minTop.toFixed(1)}/${maxTop.toFixed(1)})`);
+      }
+      const missing = tokens.filter((t) => !foundTexts.some((ft) => ft.includes(t)));
+      return { wrapped, missing };
+    }, requiredTokens);
+    expect(result.wrapped, `${label} wrapped .num.nw`).toEqual([]);
+    expect(result.missing, `${label} missing .num.nw tokens`).toEqual([]);
+  };
+
+  // 1. 三组文明对主按钮 fm-details-toggle 连续三次 Enter：aria-expanded true -> false -> true 且 URL / reseed / 村民数不变
+  const tripleEnterCases = [
+    { hash: '/formations?civ=Khitans&age=4', vp: MOBILE_390, vils: '133' },
+    { hash: '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher', vp: { width: 1280, height: 844 }, vils: '112' },
+    { hash: '/formations?civ=Mayans&age=4', vp: { width: 360, height: 844 }, vils: '94' },
+  ] as const;
+  for (const c of tripleEnterCases) {
+    await openHash(c.hash, { ready: '[data-testid="fm-details-toggle"]', viewport: c.vp, theme: 'light' });
+    const toggle = page.getByTestId('fm-details-toggle');
+    const reseedSwitch = page.getByTestId('fm-steady-reseed-toggle');
+    const vils = page.getByTestId('fm-steady-villagers');
+    await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await toggle.focus();
+    const url0 = page.url();
+    const reseed0 = await reseedSwitch.getAttribute('aria-checked');
+    await expect(vils).toContainText(c.vils);
+
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await assertInViewport(toggle, `${c.hash} collapse`);
+
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(page.url()).toBe(url0);
+    expect(await reseedSwitch.getAttribute('aria-checked')).toBe(reseed0);
+    await expect(vils).toContainText(c.vils);
+  }
+
+  // 2. 契丹 360x840 开启补种：三入口（主按钮鼠标开+Esc、开关旁查看明细、结论查看明细）均回焦且在视口内；抽屉顶部用牧场名词
+  await openHash('/formations?civ=Khitans&age=4&reseed=1', { ready: '[data-testid="fm-details-toggle"]', viewport: { width: 360, height: 840 }, theme: 'light' });
+  const toggle = page.getByTestId('fm-details-toggle');
+  await toggle.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await toggle.click();
+  await expect(page.getByTestId('fm-details-body')).toBeVisible();
+  const lead = page.locator('.fm-details-steady-lead');
+  await expect(lead).toContainText('已计入牧场补种闭环');
+  await expect(lead).not.toContainText('农田补种闭环');
+  await page.locator('#fm-details-steady').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-details-body')).toBeHidden();
+  await assertInViewport(toggle, 'main toggle Esc');
+
+  const switchLink = page.getByTestId('fm-steady-reseed-details-link');
+  await switchLink.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await switchLink.click();
+  await expect(page.locator('#fm-details-steady')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-details-body')).toBeHidden();
+  await assertInViewport(switchLink, 'switch details link Esc');
+
+  const conclLink = page.locator('.fm-sc-detail-link:visible').first();
+  await expect(conclLink).toBeVisible();
+  await conclLink.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await conclLink.click();
+  await expect(page.locator('#fm-details-steady')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-details-body')).toBeHidden();
+  await assertInViewport(conclLink, 'conclusion details link Esc');
+
+  // 3. 契丹数字与单位不跨行（360 / 375 / 390 / 425）
+  for (const w of [360, 375, 390, 425] as const) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await openHash('/formations?civ=Khitans&age=4', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: { width: w, height: 844 }, theme: 'light' });
+    await assertNumNwSingleLine(page.getByTestId('fm-steady-reseed-toggle'), ['110 木', '1,035 食', '9 只'], `khitan off switch ${w}`);
+    await assertNumNwSingleLine(page.getByTestId('fm-steady-reseed'), ['110 木', '1,035 食'], `khitan off conclusion ${w}`);
+
+    await page.getByTestId('fm-steady-reseed-toggle').click();
+    await expect(page).toHaveURL(/reseed=1/);
+    await assertNumNwSingleLine(page.getByTestId('fm-steady-reseed-toggle'), ['110 木', '1,035 食', '9 只'], `khitan on switch ${w}`);
+    await assertNumNwSingleLine(page.getByTestId('fm-steady-reseed'), ['124 名', '9 只', '110 木', '1,035 食'], `khitan on conclusion ${w}`);
+  }
+
+  // 4. 沙盘契丹帝王牧场卡 425px 与 360px 数字单位不跨行
+  await openHash('/sandbox?civ=Khitans&age=4', { ready: '[data-testid="sbx-khitan-pasture-note"]', viewport: { width: 425, height: 844 }, theme: 'light' });
+  await assertNumNwSingleLine(page.getByTestId('sbx-khitan-pasture-note'), ['110 木', '1,035 食', '100 食'], 'khitan sandbox 425');
+  await page.setViewportSize({ width: 360, height: 844 });
+  await assertNumNwSingleLine(page.getByTestId('sbx-khitan-pasture-note'), ['110 木', '1,035 食', '100 食'], 'khitan sandbox 360');
+
+  // 5. 单兵 sustained preview 不重复「时代时代」
+  await openHash('/unit/83/Franks/4/213,249', { ready: '[data-t="usp-basis"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('[data-t="usp-basis"]')).toContainText('帝王时代');
+  await expect(page.locator('[data-t="usp-basis"]')).not.toContainText('时代时代');
+
+  await openHash('/unit/38', { ready: '[data-t="usp-basis"]', viewport: DESKTOP, theme: 'light' });
+  await expect(page.locator('[data-t="usp-basis"]')).toContainText('城堡时代');
+  await expect(page.locator('[data-t="usp-basis"]')).not.toContainText('时代时代');
 });

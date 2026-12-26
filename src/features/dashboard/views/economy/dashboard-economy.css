@@ -230,9 +230,19 @@
 .econ-phys-link:hover { text-decoration: underline; }
 .econ-phys-note { grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.5; border-top: 1px dashed var(--color-line); padding-top: 5px; }
 .econ-phys-excluded { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); }
-.econ-phys-excluded-head { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text); }
+.econ-phys-excluded.is-pasture-ref { display: grid; gap: 10px; padding: 12px; }
+.econ-phys-excluded-head { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-text); }
 .econ-phys-excluded-head .ico { width: 20px; height: 20px; flex: 0 0 auto; }
+.econ-phys-pasture-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.econ-phys-pasture-grid > div { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface); }
+.econ-phys-pasture-grid dt { font-size: var(--fs-xs); color: var(--color-muted); font-weight: 600; }
+.econ-phys-pasture-grid dd { display: grid; gap: 2px; margin: 0; color: var(--color-text); font-size: var(--fs-sm); }
+.econ-phys-pasture-grid dd small { font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.45; }
+.econ-phys-excluded-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .econ-phys-excluded p { margin: 0; flex: 1 1 220px; line-height: 1.55; }
+@media (max-width: 720px) {
+  .econ-phys-pasture-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .econ-phys-state { margin: 0; padding: 14px; border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .econ-phys-state p { margin: 0; }
 .econ-phys-retry { min-height: 44px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font-size: var(--fs-xs); font-weight: 650; cursor: pointer; }

@@ -125,7 +125,10 @@ describe('多人施工模型：并发工时、全库矩阵、文明/科技修正
       const r = calc({ buildingId: bId, civ: 'Burmese', age, task: 'wood', walk: '3', farm: '0' });
       expect([r.errors, [...r.free].sort((a, b) => a - b), r.target!.forgone, r.target!.extraForgone]).toEqual([[], [...free], expect.closeTo(fg, 3), expect.closeTo(efg, 3)]);
     }
-    expect(calc({ buildingId: 82, civ: 'Danes', age: 4, builders: '1', baseline: '1', task: 'farm', walk: '3', farm: '1' }).warnings).toContain('食物采集加成未计入：停采量采用已支持的采集模型。');
+    const danesRes = calc({ buildingId: 82, civ: 'Danes', age: 4, builders: '1', baseline: '1', task: 'farm', walk: '3', farm: '1' });
+    const genericFarmRes = calc({ buildingId: 82, civ: 'Britons', age: 4, builders: '1', baseline: '1', task: 'farm', walk: '3', farm: '1' });
+    expect(danesRes.target!.forgone!).toBeCloseTo(genericFarmRes.target!.forgone! * 1.0501, 6);
+    expect(danesRes.warnings.join()).not.toContain('食物采集加成未计入');
     expect(calc({ buildingId: 82, civ: 'Khitans', age: 4, builders: '1', baseline: '1', task: 'farm', walk: '3', farm: '1' }).warnings).toContain('牧场取代农田未计入：停采量采用已支持的采集模型。');
     expect(calc({ civ: 'Spanish' }).warnings).toContain('本工具计入了这个文明的建造速度加成，结果可能和开局模拟不同。');
     expect(calc({ buildingId: 109 }).warnings).toContain('按游戏里实际建造城镇中心的 150 秒计算，和其他页面里的 100 秒不是同一个口径。');

@@ -45,6 +45,8 @@ describe('dashboardEconomyPhysical', () => {
       const board = computeFarmRingsLeaderboard(ctx, scale, hc);
       expect(board.ranked).toHaveLength(55);
       expect(board.khitansExcluded.civ).toBe('Khitans');
+      expect(board.khitansExcluded.pastureRef).toMatchObject({ woodCost: 110, castleFood: 690, footprintTiles: 4, maxWorkers: 2, tilesPerWorker: 8, annexBuilding: 1890 });
+      expect(board.ranked.find((r) => r.civ === 'Poles')!.noteZh).toContain('10%');
       expect(board.ranked[0]!.civ, `${scale}-${hc}`).toBe(topCiv);
       expect(board.ranked[0]!.netFoodPerEcoVil, `${scale}-${hc}`).toBeCloseTo(topNet, 3);
       const khmer = board.ranked.find((r) => r.civ === 'Khmer')!;

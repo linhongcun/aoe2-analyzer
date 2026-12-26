@@ -61,7 +61,6 @@ export interface SandboxResultSecondaryPanelsProps {
 }
 
 const PINNED_UNMODELED_NOTES: ReadonlySet<string> = new Set([
-  '契丹使用牧场而非普通农田，当前规划器按通用农田近似处理。',
   SAXONS_UNMODELED_NOTE_ZH,
   WU_UNMODELED_NOTE_ZH,
 ]);
@@ -98,7 +97,9 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
   } = props;
   const isFullPlanMap = isSandboxFullPlanMapModel(mapModel);
   const pinnedNotes = result.feasibilityNotes.filter((x) => PINNED_UNMODELED_NOTES.has(x));
-  const extraNotes = result.feasibilityNotes.filter((x) => !PINNED_UNMODELED_NOTES.has(x)).slice(0, 3);
+  const extraNotes = result.feasibilityNotes
+    .filter((x) => !PINNED_UNMODELED_NOTES.has(x) && !(goalCiv === 'Khitans' && x.startsWith('契丹牧场 · ')))
+    .slice(0, 3);
   const visibleNotes = [...new Set([...pinnedNotes, ...extraNotes])];
 
   return (

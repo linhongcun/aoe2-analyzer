@@ -75,7 +75,18 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         self.assertEqual((dom['op'], dom['depRes'], dom['resMode']), ('dep-add', 69, 1))
         bl = self.checked_eco['resourceBaseline']
         self.assertEqual((bl['farmFoodResource36'], bl['farmFoodDependencyResource69'], bl['fishTrapFoodResource88'], bl['consistentNonGaiaCivs']), (175, 1, 700, 62))
+        self.assertEqual((bl['pastureFoodResource288'], bl['pastureAnimalsResource289']), (345, 3))
+        self.assertTrue(bl['consistent']['288'])
+        self.assertNotIn('289', bl['consistent'])
         self.assertEqual(self.checked_eco['resourceStorageEvidence']['fishTrap'][0], {'unitId': 199, 'resourceType': 17, 'amount': 15, 'flag': 0})
+        self.assertEqual(self.checked_eco['resourceStorageEvidence']['pasture'][0], {'unitId': 1897, 'resourceType': 0, 'amount': 15.0, 'flag': 0})
+        self.assertEqual(
+            self.checked_eco['resourceStorageEvidence']['pastureAnimals'],
+            [
+                {'unitId': 1899, 'resourceType': 0, 'amount': 100.0, 'flag': 0},
+                {'unitId': 1900, 'resourceType': 0, 'amount': 100.0, 'flag': 0},
+            ],
+        )
 
     def test_eco_disabled_civs_grand_trunk_and_civ_supply_invariants(self):
         # 1) ecoTechDisabledCivs 与 56 国科技树一致 + fail-closed
@@ -104,21 +115,50 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         self.assertEqual((cs['paperMoney']['baseRes266'], [t['mul'] for t in cs['paperMoney']['lumberTiers']]), (1.5, [1.2, 1.2, 1.1]))
         self.assertEqual((cs['fortifiedChurch']['civ'], cs['fortifiedChurch']['workRateMultiplier'], cs['fortifiedChurch']['radiusTiles']), ('Georgians', 1.1, 9))
         self.assertEqual((cs['gurjaraMill']['res254'], cs['gurjaraMill']['formulaDivisor'], cs['gurjaraMill']['capacityPerMill']), (15.0, 200, 10))
-        self.assertEqual((cs['khitanPasture']['cost'], cs['khitanPasture']['maxWorkers'], cs['khitanPasture']['steadyRateClosed']), ({'Wood': 110}, 2, False))
+        kp = cs['khitanPasture']
+        self.assertEqual((kp['cost'], kp['maxWorkers'], kp['steadyRateClosed']), ({'Wood': 110}, 2, False))
+        self.assertEqual(
+            (kp['annexBuilding'], kp['footprintTiles'], kp['baseFood'], kp['baseAnimals'], kp['foodPerAnimal']),
+            (1890, 4, 345, 3, 115),
+        )
+        self.assertEqual((kp['ageFood'], kp['ageAnimals']), ([345, 460, 690, 1035], [3, 4, 6, 9]))
+        self.assertEqual(
+            kp['upgradeSteps'],
+            [
+                {'tech': 1014, 'age': 2, 'addFood': 115, 'addAnimals': 1},
+                {'tech': 1013, 'age': 3, 'addFood': 230, 'addAnimals': 2},
+                {'tech': 1012, 'age': 4, 'addFood': 345, 'addAnimals': 3},
+            ],
+        )
         self.assertEqual(cs['tuntian'], {'civ': 'Wei', 'tech': 1061, 'effectId': 1061, 'age': 3, 'researchBuilding': 82, 'res287': 3.0, 'effectFunction': 4, 'periodSeconds': 100})
         self.assertEqual(cs['saxonsDropOff'], {'age': 1, 'buildTime': 35, 'buildings': [68, 562, 584], 'civ': 'Saxons', 'cost': {'Wood': 100}, 'effectId': 1465, 'grant': {'Food': 35, 'Stone': 10}, 'storageFlag': 8, 'tech': 1465})
         self.assertEqual(cs['saxonsFootDiscount'], {'age': 1, 'builtEffectFunction': 38, 'builtTech': 1498, 'civ': 'Saxons', 'countBuildings': [82, 109, 71, 141, 142], 'counterRes': 275, 'destroyedEffectFunction': 39, 'destroyedTech': 1497, 'effectId': 1469, 'maxStacks': 4, 'stacking': 'linear', 'stepDiscount': 0.05, 'targetClasses': [6, 0, 44], 'tech': 1469})
 
-        # 4) 篡改反例 fail-closed（大商站缺任务 / 错文明 / 养鱼场缺失 / validate_civ_supply 拒收）
+        # 4) 篡改反例 fail-closed（大商站缺任务 / 错文明 / 养鱼场缺失 / 牧场畸形储量 / validate_civ_supply 拒收）
         for mut in (
             lambda d: d['Tasks'].__setitem__('1021', d['Tasks']['1021'][:3]),
             lambda d: d['Techs'][754].__setitem__('Civ', 1),
             lambda d: d['Tasks'].__setitem__('13', [t for t in d['Tasks']['13'] if not (t.get('Action') == 5 and t.get('Unit') == 199)]),
+            lambda d: d['Civs'][1]['Units'][1889].__setitem__('OutlineSizeX', 1.5),
+            lambda d: d['Civs'][1]['Units'][1890].__setitem__('OutlineSizeX', 2.0),
+            lambda d: d['Effects'][d['Techs'][1012]['EffectID']]['EffectCommands'][0].__setitem__('D', 346.0),
         ):
             m = copy.deepcopy(self.data)
             mut(m)
             with self.assertRaises(ValueError):
                 _export_eco(m)
+        bad_cs_1036 = copy.deepcopy(cs)
+        bad_cs_1036['khitanPasture']['ageFood'] = [345, 460, 690, 1036]
+        with self.assertRaises(ValueError):
+            eco_build.validate_civ_supply(bad_cs_1036)
+        bad_cs_base = copy.deepcopy(cs)
+        bad_cs_base['khitanPasture']['ageFood'] = [340, 460, 690, 1035]
+        with self.assertRaises(ValueError):
+            eco_build.validate_civ_supply(bad_cs_base)
+        bad_cs_step = copy.deepcopy(cs)
+        bad_cs_step['khitanPasture']['upgradeSteps'][0]['addFood'] = 116
+        with self.assertRaises(ValueError):
+            eco_build.validate_civ_supply(bad_cs_step)
         # 5) 撒克逊 1469 (C=66 / 升级 2717 / 缺失 / 重复) 与 1465 (ResourceStorages flag!=8) fail-closed
         def mut_1469_c(d):
             for c in d['Effects'][d['Techs'][1469]['EffectID']]['EffectCommands']:

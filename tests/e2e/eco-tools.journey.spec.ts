@@ -71,13 +71,14 @@ test('/eco-payoff: payback calculation, share roundtrip, 0-villager boundary & v
   await expect(page.getByRole('alert')).toContainText('链接参数');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
 
-  // 三态精度：高棉双刃斧估算（1 格偏慢 vs 0 格方向未定）、马里采金、魏/波兰阻断
-  await openRoute(page, '/eco-payoff?civ=Khmer&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0', '[data-testid="eco-precision-badge"]');
-  await expect(page.getByTestId('eco-balance')).toContainText('4:41');
-  await expect(page.getByTestId('eco-omissions')).toContainText('回本可能偏慢');
+  // 三态精度：高棉双刃斧 farm=1 已计入 complete（4:31）、farm=0 保留方向未定；马里采金已计入（7:19）；魏/波兰阻断
+  await openRoute(page, '/eco-payoff?civ=Khmer&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0', '[data-testid="eco-balance"]');
+  await expect(page.getByTestId('eco-balance')).toContainText('4:31');
+  await expect(page.getByTestId('eco-precision-badge')).toHaveCount(0);
+  await expect(page.getByTestId('eco-omissions')).toHaveCount(0);
   await page.locator('#eco-farm').fill('0');
   await expect(page.getByTestId('eco-omissions')).toContainText('方向未定');
-  await openRoute(page, '/eco-payoff?civ=Malians&age=2&target=55&known=&distance=3&farm=1&minutes=10&food=0&wood=0&gold=10&stone=0', '[data-testid="eco-precision-badge"]');
+  await openRoute(page, '/eco-payoff?civ=Malians&age=2&target=55&known=&distance=3&farm=1&minutes=10&food=0&wood=0&gold=10&stone=0', '[data-testid="eco-balance"]');
   await expect(page.getByTestId('eco-balance')).toContainText('7:19');
   await openRoute(page, '/eco-payoff?civ=Wei&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0', '[data-testid="eco-blocked-reasons"]');
   await expect(page.getByTestId('eco-blocked-reasons')).toContainText('赠送 1 名村民');

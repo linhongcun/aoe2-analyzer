@@ -41,17 +41,12 @@ const farm = T.farm!.workRate;
 
 const LABEL_REASON: Record<string, string> = { 波兰庄园农田加成: '大庄园替代磨坊，未建模' };
 const UNCOUNTED_CASES = [
-  ['Danes', '捕鱼船和村民存放的食物 +5%', '存放食物，未建模'],
   ['Khitans', '牧场取代农田', '按农田算，未建模'],
-  ['Malians', '村民存放的黄金额外 +10%', '存放黄金加成，未建模'],
   ['Poles', '石矿工不仅能产生石料，还能产生黄金', '石矿工兼产黄金，未建模'],
-  ['Portuguese', '采果工不仅能产生食物，还能产生木材', '采果兼产木材，未建模'],
   ['Shu', '伐木工不仅能产生木材，还能产生食物', '伐木兼产食物，未建模'],
-  ['Sicilians', '农田升级提供的食物 +125%', '农田升级，未建模'],
-  ['Khmer', '农民不需要磨坊或城镇中心就可以存放食物', '免磨坊存放食物，未建模'],
-  ['Aztecs', '村民携带量 +3', '携带量加成，未建模'],
+  ['Khmer', '农民不需要磨坊或城镇中心就可以存放食物', '农田步距为 0 格，未套用免回仓'],
 ] as const;
-const UNCOUNTED_CIVS = ['Bohemians', 'Mayans', ...UNCOUNTED_CASES.map(([civ]) => civ)];
+const UNCOUNTED_CIVS = UNCOUNTED_CASES.map(([civ]) => civ);
 
 const timeOf = (uid: number, cost: Record<string, number>, civ: string, age = 3) => {
   const d = discountedCost({ id: uid, cost }, civ, priceAge(3, age));
@@ -74,9 +69,10 @@ describe('真实费用 / 等采集时间：采集速率、Kent 手算表与文�
     const ber = gatherModel(3, 'Berbers');
     const tur = gatherModel(3, 'Turks');
     const mal = gatherModel(3, 'Malians');
-    expect([ber.applied.map((x) => x.label), tur.applied.map((x) => x.label), mal.applied, mal.unsupported.map((x) => x.label), mal.rate]).toEqual([
-      ['村民移速 +10%'], ['采金 +25%'], [], ['采金加成'], g3.rate,
+    expect([ber.applied.map((x) => x.label), tur.applied.map((x) => x.label), mal.applied.map((x) => x.label), mal.unsupported]).toEqual([
+      ['村民移速 +10%'], ['采金 +25%'], ['采金交存 +10%'], [],
     ]);
+    expect(mal.rate.gold).toBeCloseTo(g3.rate.gold * 1.1, 6);
     expect([g3.rate.gold, g3.rate.wood, g4.rate.wood, ber.rate.gold, tur.rate.gold]).toEqual([
       expect.closeTo(0.4319, 4), expect.closeTo(0.47481, 4), expect.closeTo(0.51434, 4), expect.closeTo(0.43749, 4), expect.closeTo(0.52154, 4),
     ]);
@@ -89,7 +85,7 @@ describe('真实费用 / 等采集时间：采集速率、Kent 手算表与文�
       [329, { Food: 55, Gold: 60 }, 'Berbers', 3, 205.25, 29, { Food: 47, Gold: 51 }],
       [125, { Gold: 100 }, '', 3, 231.54, 25],
       [38, { Food: 60, Gold: 75 }, 'Turks', 3, 257.01, 23],
-      [38, { Food: 60, Gold: 75 }, 'Malians', 3, 286.86, 20],
+      [38, { Food: 60, Gold: 75 }, 'Malians', 3, 271.09, 22],
       [492, { Wood: 25, Gold: 45 }, '', 4, 152.8, 39],
     ];
     for (const [uid, cost, civ, age, sec, cnt, disc] of kentRows) {
@@ -155,13 +151,26 @@ describe('真实费用 / 等采集时间：采集速率、Kent 手算表与文�
 
     expect([
       gatherModel(3, 'Bohemians', { techIds: new Set([202]) }).unsupported,
-      gatherModel(3, 'Bohemians', { techIds: new Set([252]) }).unsupported.map((x) => x.label),
+      gatherModel(3, 'Bohemians', { techIds: new Set([252]) }).applied.map((x) => x.label),
+      gatherModel(3, 'Bohemians', { techIds: new Set([252]) }).unsupported,
       gatherModel(2, 'Bohemians').unsupported,
-      gatherModel(4, 'Bohemians').unsupported.map((x) => x.label),
-    ]).toEqual([[], ['村民移速 +15%'], [], ['村民移速 +15%']]);
+      gatherModel(4, 'Bohemians').unsupported,
+    ]).toEqual([[], ['村民移速 +15%'], [], [], []]);
+
+    // 高棉 farm=1 免回仓 30.21/min vs farm=0 守通用 31.80/min；丹麦/阿兹特克/玛雅/西西里/葡萄牙对齐
+    expect(gatherModel(4, 'Khmer', { farmTiles: 1, techIds: new Set() }).rate.farm * 60).toBeCloseTo(30.21, 2);
+    expect(gatherModel(4, 'Khmer', { farmTiles: 0, techIds: new Set() }).rate.farm * 60).toBeCloseTo(31.8, 2);
+    expect(gatherModel(4, 'Khmer', { farmTiles: 1 }).unsupported).toEqual([]);
+    expect(gatherModel(4, 'Khmer', { farmTiles: 0 }).unsupported.map((x) => x.label)).toEqual(['农田采集 −5%']);
+    expect(gatherModel(4, 'Aztecs', { techIds: new Set(), walkTiles: 3, farmTiles: 1 }).applied.map((x) => x.label)).toEqual(['村民携带量 +3']);
+    expect(gatherModel(4, 'Danes', { techIds: new Set(), walkTiles: 3, farmTiles: 1 }).rate.farm * 60).toBeCloseTo(29.49, 2);
+    expect(gatherModel(4, 'Mayans', { techIds: new Set(), walkTiles: 3, farmTiles: 1 }).applied).toHaveLength(1);
+    expect(gatherModel(4, 'Mayans', { techIds: new Set(), walkTiles: 3, farmTiles: 1 }).rate.farm * 60).toBeCloseTo(26.37, 2);
+    expect(gatherUnsupportedSources(4, 'Sicilians')).toEqual([]);
+    expect(gatherUnsupportedSources(4, 'Portuguese')).toEqual([]);
 
     for (const age of [1, 2, 3, 4]) {
-      expect(gatherUnsupportedSources(age, 'Danes')).toEqual([{ key: 'res:299', label: '食物采集加成', techs: [1494], fromTree: false }]);
+      expect(gatherUnsupportedSources(age, 'Danes')).toEqual([]);
       expect(gatherUnsupportedSources(age, 'Khitans')).toEqual([{ key: 'civ:pasture', label: '牧场取代农田', techs: [], fromTree: false, bonusIdx: 0 }]);
       expect(civs.filter((c) => gatherUnsupportedSources(age, c.en).some((s) => s.key === 'civ:pasture')).map((c) => c.en)).toEqual(['Khitans']);
       for (const civ of ['Mapuche', 'Varangians'] as const) expect(gatherUnsupportedSources(age, civ)).toEqual([]);

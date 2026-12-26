@@ -238,16 +238,16 @@ export function evaluatePayoffPrecision(input: PrecisionEvalInput): PrecisionEva
     }
   }
 
-  // B4 与高棉非阻断全覆盖（严格限定 civ === 'Khmer'，避免误拦玛雅推车）
-  if (civ === 'Khmer' && keys.has('task:farm:workRate')) {
-    if (workers.Food > 0 && FARM_RATE_TARGETS.has(targetId)) {
-      unreliable.add('Food');
-      pushBlock({
-        key: 'task:farm:workRate',
-        label: '高棉农田免回仓',
-        reason: '高棉农夫无需回仓。按往返计算会虚增农田收益。',
-      });
-    } else if ((targetId === 14 || targetId === 12) && workers.Food > 0) {
+  // B4 显式阻断（issue 2627）：无论 farmTiles 是否为 0，高棉有农夫测 213/249/13 均须阻断；其余分支仅在 farm=0 时保留 khmer:farm 遗漏
+  if (civ === 'Khmer' && workers.Food > 0 && FARM_RATE_TARGETS.has(targetId)) {
+    unreliable.add('Food');
+    pushBlock({
+      key: 'task:farm:workRate',
+      label: '高棉农田免回仓',
+      reason: '高棉农夫无需回仓。按往返计算会虚增农田收益。',
+    });
+  } else if (civ === 'Khmer' && keys.has('task:farm:workRate')) {
+    if ((targetId === 14 || targetId === 12) && workers.Food > 0) {
       pushOmit({
         key: 'khmer:farm',
         label: '高棉农田免回仓',

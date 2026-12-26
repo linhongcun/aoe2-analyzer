@@ -68,7 +68,7 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
               } else if (res.farmReseed.kind !== 'zero-food') {
                 expect([res.farmReseedClosed, res.reseedVillagersApplied]).toEqual([false, 0]);
               }
-              if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind).toBe('unmodeled-khitans');
+              if (entry.civ === 'Khitans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) expect(res.farmReseed.kind === 'ok' && res.farmReseed.isPasture && res.farmReseed.foodPerFarm === 1035).toBe(true);
               if (entry.civ === 'Mayans' && res.productionResult.resources.find((r) => r.key === 'Food')!.spend > 0) {
                 expect(res.farmReseed.kind === 'ok' && res.farmReseed.foodPerFarm === 632.5 && res.farmReseed.mayanDatNote).toBe(true);
               }
@@ -334,8 +334,8 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       ctx: FORMATION_CATALOG, civ: 'Khitans', refillUnitIds: [569, 6],
       steady: defaultFormationSteadyValues(false),
     });
-    if (khi.ok) {
-      expect(formatSteadyReseedNotice(khi)?.detail).toBe('牧场取代农田，暂不估算农田补种木耗。');
+    if (khi.ok && khi.farmReseed.kind === 'ok') {
+      expect(formatSteadyReseedNotice(khi)?.detail).toContain('产食村民人数暂以农田速率代理');
     }
     const pol = solveFormationImperialSteady({
       ctx: FORMATION_CATALOG, civ: 'Poles', refillUnitIds: [569, 6],
@@ -580,9 +580,9 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     const gDef = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ: 'Goths', refillUnitIds: [761, 359], activePaidUnlockIds: [16], steady: defaultFormationSteadyValues(false) });
     expect(gDef.ok && [gDef.villagers, gDef.remainingPopMilli, gDef.queueRows.map((q) => q.count)]).toEqual([92, 118_000, [2, 2]]);
     for (const [units, paceMinutes, vil, reseedVil] of [
-      [[492, 752], 4.5, 77, 1], [[492, 752], 3, 95, 2], [[492, 752], 2, 111, 2],
-      [[763, 359], 4.5, 76, 2], [[763, 359], 3, 98, 2], [[763, 359], 2, 113, 3],
-      [[359, 6], 4.5, 70, 4], [[359, 6], 3, 84, 4], [[359, 6], 2, 106, 5],
+      [[492, 752], 4.5, 78, 1], [[492, 752], 3, 96, 2], [[492, 752], 2, 112, 2],
+      [[763, 359], 4.5, 78, 2], [[763, 359], 3, 99, 2], [[763, 359], 2, 115, 3],
+      [[359, 6], 4.5, 71, 3], [[359, 6], 3, 87, 4], [[359, 6], 2, 102, 5],
     ] as const) {
       const r = solveFormationImperialSteady({ ctx: FORMATION_CATALOG, civ: 'Mayans', refillUnitIds: units, closeFarmReseed: true, steady: { ...defaultFormationSteadyValues(false), paceMinutes } });
       expect(r.ok && r.status === 'ok' && r.farmReseed.kind === 'ok' && r.farmReseed.foodPerFarm === 632.5 && r.farmReseed.mayanDatNote, `${units}-${paceMinutes}`).toBe(true);

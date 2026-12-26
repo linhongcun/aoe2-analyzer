@@ -120,6 +120,11 @@ export const EXTRA_USAGE: Readonly<Record<string, readonly ExtraUsageEntry[]>> =
   'Sicilians-1': [{ tool: 'formations', on: true, note: '帝王稳态农田补种按农田升级食物储量 +125% 计入木耗估算' }],
   'Gurjaras-1': [{ tool: 'supply', on: true, note: '可在持续生产供给中按磨坊驻畜数量估算被动食物产出' }],
   'Mapuche-1': [{ tool: 'production', on: true, note: '长矛兵系与掷矛手可在聚落按对应训练耗时计算' }],
+  'Khitans-0': [
+    { tool: 'formations', on: true, partial: true, note: '帝王稳态补种木耗按 110 木材 / 1035 食物计入；产食速率暂按农田代理' },
+    { tool: 'sandboxFree', on: true, partial: true, note: '自由推演稳态补种木耗按各时代 345/460/690/1035 食物计入；排产与产食速率暂按农田代理' },
+    { tool: 'sim', on: false, note: '经典开局模板与双牧民稳态产食速率未建模' },
+  ],
   'Khitans-3': EARLY_AGE_ENTRY,
   'Khmer-1': [{ tool: 'supply', on: true, note: '持续生产供给按高棉农田免回仓效率计算食物产出' }],
   'Koreans-0': [{ tool: 'sandboxFree', on: true, note: '自由推演安排采石时按 +20% 速率计算' }],

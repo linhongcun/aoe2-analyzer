@@ -13,12 +13,15 @@ test('dashboard economy 02: five buckets sum to 56, estimated round-trip matches
   expect(nums).toHaveLength(5);
   expect(nums.reduce((a, b) => a + b, 0)).toBe(56);
 
-  // 马里在「估算参考（不入精确排行）」内，点「回本验算」落收益页同为 7:19
+  // 马里已进入精确排行；契丹仍在「估算参考（不入精确排行）」内，点「回本验算」落收益页同为 7:19
   const estCard = section.getByTestId('econ-payoff-estimated');
-  await expect(estCard).toContainText('马里');
+  await expect(estCard).not.toContainText('马里');
+  await expect(estCard).toContainText('契丹');
   await expect(estCard).toContainText('7:19');
-  const maliLink = estCard.locator('.econ-est-item', { hasText: '马里' }).getByRole('link', { name: '回本验算' });
-  await maliLink.click();
+  await section.getByRole('button', { name: /展开全部 49 文明/ }).click();
+  await expect(section).toContainText('马里');
+  const khitansLink = estCard.locator('.econ-est-item', { hasText: '契丹' }).getByRole('link', { name: '回本验算' });
+  await khitansLink.click();
   await expect(page.getByTestId('eco-precision-badge')).toBeVisible();
   await expect(page.getByTestId('eco-balance')).toContainText('7:19');
 

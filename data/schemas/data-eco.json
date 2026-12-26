@@ -374,21 +374,25 @@
         "farmFoodResource36": {"type": "number"},
         "farmFoodDependencyResource69": {"type": "number"},
         "fishTrapFoodResource88": {"type": "number"},
+        "pastureFoodResource288": {"const": 345},
+        "pastureAnimalsResource289": {"const": 3},
         "consistentNonGaiaCivs": {"type": "integer"},
         "consistent": {
           "type": "object",
           "properties": {
             "36": {"type": "boolean"},
             "69": {"type": "boolean"},
-            "88": {"type": "boolean"}
+            "88": {"type": "boolean"},
+            "288": {"const": true}
           },
-          "required": ["36", "69", "88"],
+          "required": ["36", "69", "88", "288"],
           "additionalProperties": false
         }
       },
       "required": [
         "farmFoodResource36", "farmFoodDependencyResource69", "fishTrapFoodResource88",
-        "consistentNonGaiaCivs", "consistent"
+        "pastureFoodResource288", "pastureAnimalsResource289", "consistentNonGaiaCivs",
+        "consistent"
       ],
       "additionalProperties": false
     },
@@ -422,9 +426,37 @@
             "required": ["unitId", "resourceType", "amount", "flag"],
             "additionalProperties": false
           }
+        },
+        "pasture": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "unitId": {"type": "integer"},
+              "resourceType": {"type": "integer"},
+              "amount": {"type": "number"},
+              "flag": {"type": "integer"}
+            },
+            "required": ["unitId", "resourceType", "amount", "flag"],
+            "additionalProperties": false
+          }
+        },
+        "pastureAnimals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "unitId": {"type": "integer"},
+              "resourceType": {"type": "integer"},
+              "amount": {"type": "number"},
+              "flag": {"type": "integer"}
+            },
+            "required": ["unitId", "resourceType", "amount", "flag"],
+            "additionalProperties": false
+          }
         }
       },
-      "required": ["farm", "fishTrap"],
+      "required": ["farm", "fishTrap", "pasture", "pastureAnimals"],
       "additionalProperties": false
     },
     "civSupply": {"$ref": "#/$defs/civSupply"},
@@ -1508,10 +1540,43 @@
             "civ": {"const": "Khitans"},
             "building": {"const": 1889},
             "completedUnit": {"const": 1897},
+            "annexBuilding": {"const": 1890},
+            "footprintTiles": {"const": 4},
             "enableTech": {"const": 1008},
             "cost": {"$ref": "common.defs.json#/$defs/cost"},
             "buildTime": {"type": "integer", "minimum": 1},
             "maxWorkers": {"type": "integer", "minimum": 1},
+            "baseFood": {"const": 345},
+            "baseAnimals": {"const": 3},
+            "foodPerAnimal": {"const": 115},
+            "ageFood": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {"type": "number", "exclusiveMinimum": 0}
+            },
+            "ageAnimals": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {"type": "integer", "minimum": 1}
+            },
+            "upgradeSteps": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tech": {"type": "integer", "minimum": 1},
+                  "age": {"type": "integer", "minimum": 1, "maximum": 4},
+                  "addFood": {"type": "integer", "minimum": 1},
+                  "addAnimals": {"type": "integer", "minimum": 1}
+                },
+                "required": ["tech", "age", "addFood", "addAnimals"],
+                "additionalProperties": false
+              }
+            },
             "herders": {
               "type": "object",
               "properties": {
@@ -1530,8 +1595,9 @@
             "steadyRateClosed": {"const": false}
           },
           "required": [
-            "civ", "building", "completedUnit", "enableTech", "cost", "buildTime", "maxWorkers",
-            "herders", "upgradeTechs", "steadyRateClosed"
+            "civ", "building", "completedUnit", "annexBuilding", "footprintTiles", "enableTech",
+            "cost", "buildTime", "maxWorkers", "baseFood", "baseAnimals", "foodPerAnimal",
+            "ageFood", "ageAnimals", "upgradeSteps", "herders", "upgradeTechs", "steadyRateClosed"
           ],
           "additionalProperties": false
         },
