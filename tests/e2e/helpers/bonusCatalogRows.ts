@@ -215,8 +215,8 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
         await expect(page.locator('#blist > section')).toHaveCount(expectedGroups);
       };
 
-      await checkFilter('全部', /有计入/, 198, 56);
-      await checkFilter('全部', /仅文本/, 83, 44);
+      await checkFilter('全部', /有计入/, 238, 56);
+      await checkFilter('全部', /仅文本/, 43, 33);
       await lvGroup.getByRole('radio', { name: '全部', exact: true }).click();
       await checkFilter('建筑', null, 85, 48);
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);
@@ -226,8 +226,8 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);
 
       await checkFilter('团队', null, 56, 56);
-      await checkFilter('团队', /仅文本/, 27, 27);
-      await checkFilter('团队', /有计入/, 29, 29);
+      await checkFilter('团队', /仅文本/, 19, 19);
+      await checkFilter('团队', /有计入/, 37, 37);
       await expect(page.locator('#bg-Aztecs .bg-n')).toHaveText('1 / 5 条');
 
       await page.locator('#bq').fill('aZtEcS');
@@ -239,7 +239,7 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       await expect(page.locator('#blist .bg-row')).toHaveCount(281);
       await expect(page.locator('#bq')).toBeFocused();
 
-      await checkFilter('团队', /有计入/, 29, 29);
+      await checkFilter('团队', /有计入/, 37, 37);
       await pickCiv(page, '#bon-jump', 'Aztecs', { assertValue: false });
       await expect(page.locator('#bg-Aztecs .bg-head a')).toBeFocused();
       await page.keyboard.press('Tab');
@@ -249,7 +249,7 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/#\/civ\/Aztecs\/bonus\/team$/);
       await page.goBack();
-      await expect(page.locator('#blist .bg-row')).toHaveCount(29);
+      await expect(page.locator('#blist .bg-row')).toHaveCount(37);
       await expect(aztTeam).toBeFocused();
       await expect.poll(async () => Math.abs((await aztTeam.evaluate((el) => el.getBoundingClientRect().top)) - aztTopBefore)).toBeLessThanOrEqual(1);
 
@@ -257,7 +257,7 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
         await aztTeam.locator(sel).click();
         await expect(page).toHaveURL(/#\/civ\/Aztecs\/bonus\/team$/);
         await page.goBack();
-        await expect(page.locator('#blist .bg-row')).toHaveCount(29);
+        await expect(page.locator('#blist .bg-row')).toHaveCount(37);
       }
     },
     { width: 1280, height: 900 },

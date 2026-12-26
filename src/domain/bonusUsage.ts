@@ -3,6 +3,7 @@ import { ARMY_COST_USAGE, type EcoOnlyUnitId } from '../data/armyCostUsage';
 import { BONUS_SIM_SLICE } from '../data/bonusSimSlice';
 import { CORE } from '../data/core';
 import { ECO as eco } from '../data/eco';
+import { EXTRA_ECO_TECHS, EXTRA_TOOL_ZH, extraUsageLines } from './bonusUsageCatalog';
 import type { CivBonusEnt } from './civBonus';
 import { bonusDiscountCounted } from './costPolicy';
 import { DAT } from './datEffects';
@@ -12,7 +13,15 @@ import { gatherBonusIdx, gatherModel, touchesGather } from './realCost';
 /** 从构建期切片派生；排除项集中在 mechanismExclusions.ts。 */
 export const BONUS_USAGE_CIVS = Object.freeze([...BONUS_SIM_SLICE.bonusUsageCivs]);
 
-export type UsageTool = 'sim' | 'gather' | 'cost' | 'armyCost' | 'construction' | 'relic' | 'repair';
+export type UsageTool =
+  | 'sim'
+  | 'gather'
+  | 'cost'
+  | 'armyCost'
+  | 'construction'
+  | 'relic'
+  | 'repair'
+  | keyof typeof EXTRA_TOOL_ZH;
 export type BonusLevel = 'all' | 'part' | 'none';
 export interface BonusUsageLine {
   tool: UsageTool;
@@ -20,6 +29,7 @@ export interface BonusUsageLine {
   on: boolean | null;
   note: string;
   href?: string;
+  partial?: true;
 }
 
 export const USAGE_TOOL_ZH: Record<UsageTool, string> = {
@@ -30,6 +40,7 @@ export const USAGE_TOOL_ZH: Record<UsageTool, string> = {
   construction: '多人施工',
   relic: '圣物收益',
   repair: '修理',
+  ...EXTRA_TOOL_ZH,
 };
 export const LEVEL_ZH: Record<BonusLevel, string> = { all: '已计入', part: '部分计入', none: '仅文本' };
 const ECO_UNIT_ZH: Readonly<Record<EcoOnlyUnitId, string>> = { 83: '村民', 128: '贸易车', 17: '贸易船' };
@@ -77,16 +88,18 @@ export function bonusTechs(b: CivBonusEnt): { techs: number[]; treeOnly: boolean
   if (b.id === 'Armenians-1') return { techs: [...BONUS_SIM_SLICE.armenianResearchIds], treeOnly: false };
   const dat = b.dat.map((d) => d.tech).filter((t) => t > 0);
   const g = gatherLines(b);
-  const techs = [...new Set([...dat, ...g.flatMap((l) => l.techs)])];
+  const extra = EXTRA_ECO_TECHS[b.id] ?? [];
+  const techs = [...new Set([...dat, ...g.flatMap((l) => l.techs), ...extra])];
   const hasTreeEcoOrBt = b.dat.some((d) => d.tech < 0 && (d.eco.length > 0 || d.rules.some((r) => r.fx.some((f) => f.s === 'bt'))));
   return { techs, treeOnly: techs.length === 0 && (hasTreeEcoOrBt || g.length > 0) };
 }
 
 const mkSim = (on: boolean | null, note: string): BonusUsageLine => ({ tool: 'sim', name: USAGE_TOOL_ZH.sim, on, note });
+const mkRepairOff = (): BonusUsageLine => ({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
 
 const DIRECT_USAGE_IDS = new Set(['Poles-0', 'Poles-2', 'Gurjaras-0', 'Gurjaras-1', 'Mapuche-1', 'Chinese-2', 'Sicilians-4']);
 
-export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
+function baseUsage(b: CivBonusEnt): BonusUsageLine[] {
   if (b.id === 'Khmer-1')
     return [
       ...usageLines(b as CivBonusEnt & { idx: number }),
@@ -100,7 +113,7 @@ export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
     ];
   if (DIRECT_USAGE_IDS.has(b.id)) return usageLines(b as CivBonusEnt & { idx: number });
   if (b.id === 'Mayans-1') return [mkSim(BONUS_SIM_SLICE.mayans1Line.on, BONUS_SIM_SLICE.mayans1Line.note)];
-  if (b.team) return b.src === 'eco' ? teamUsageLines(b) : [];
+  if (b.team) return b.src === 'eco' ? teamUsageLines(b) : b.src === 'text' && /repair/i.test(b.en) ? [mkRepairOff()] : [];
   if (typeof b.idx !== 'number') return [];
   const nb = b as CivBonusEnt & { idx: number };
   if (b.src === 'text') {
@@ -110,6 +123,14 @@ export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
   if (b.src === 'eco' || b.src === 'dat') return usageLines(nb);
   const ac = armyCostLine(nb);
   return ac ? [ac] : [];
+}
+
+/** 汇总经济/模拟判定与附加工具覆盖目录（issue 2623：不在运行时导入 bonusSimEval/simSupport）。 */
+export function bonusUsage(b: CivBonusEnt): BonusUsageLine[] {
+  const extra = extraUsageLines(b);
+  const base = baseUsage(b);
+  if (!extra.length) return base;
+  return [...base, ...extra];
 }
 
 function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
@@ -134,7 +155,7 @@ function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
   const cf = BONUS_SIM_SLICE.construction[b.id];
   if (cf?.builder) out.push({ tool: 'construction', name: USAGE_TOOL_ZH.construction, on: true, note: '建造者工作速率已计入' });
   else if (cf?.buildTime) out.push({ tool: 'construction', name: USAGE_TOOL_ZH.construction, on: true, note: '施工工期已计入' });
-  if (/repair/i.test(b.en)) out.push({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
+  if (/repair/i.test(b.en)) out.push(mkRepairOff());
   return out;
 }
 
@@ -155,13 +176,16 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
   }
   if ((eco.civEco[b.civ] ?? []).some((r) => r.source === 'team' && r.effects.some((e) => e.res === 191 || e.res === 225)))
     out.push({ tool: 'relic', name: USAGE_TOOL_ZH.relic, on: true, note: '已计入：本方选用该文明时自动生效', href: '/relic-income' });
-  if (/repair/i.test(b.en)) out.push({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
+  if (/repair/i.test(b.en)) out.push(mkRepairOff());
   return out;
 }
 
-export const usageLevel = (lines: BonusUsageLine[]): BonusLevel =>
-  !lines.some((l) => l.on === true) ? 'none' : lines.every((l) => l.on === true) ? 'all' : 'part';
+export const usageLevel = (lines: readonly BonusUsageLine[]): BonusLevel =>
+  !lines.some((l) => l.on === true) ? 'none' : lines.every((l) => l.on === true && !l.partial) ? 'all' : 'part';
 
-export const bonusLevel = (b: CivBonusEnt): BonusLevel => (b.encoded ? 'all' : usageLevel(bonusUsage(b)));
+export const bonusLevel = (b: CivBonusEnt): BonusLevel => {
+  const lines = bonusUsage(b);
+  return b.encoded ? (lines.some((l) => l.on !== true) ? 'part' : 'all') : usageLevel(lines);
+};
 
 export const showEcoSourceTag = (b: CivBonusEnt) => !((b.src === 'eco' || b.src === 'text') && !b.encoded && usageLevel(bonusUsage(b)) !== 'none');

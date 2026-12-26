@@ -570,11 +570,11 @@ test('civ bonuses chapter, dialog, single detail and filtered catalog keep disti
   await expect(button).toBeFocused();
 
   const before = await readCatalogEntryGeometry(page);
-  await enterCatalog(page, CATALOG_CASES.Franks, 'keyboard');
-  const textOnly = page.getByRole('radio', { name: /仅文本/ });
-  await textOnly.click();
+  await enterCatalog(page, CATALOG_CASES.Franks, 'keyboard'); await page.getByRole('button', { name: '筛选' }).click();
+  const textOnly = page.getByRole('radio', { name: /有计入/ });
+  await textOnly.click(); await page.getByRole('button', { name: /^筛选/ }).click();
   const rows = page.locator('#blist .bg-row');
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(5);
   const row = rows.filter({ hasText: '城堡' }).locator('a').first();
   await nextFrames(page, 3);
   const y = await page.evaluate(() => window.scrollY);
@@ -582,9 +582,9 @@ test('civ bonuses chapter, dialog, single detail and filtered catalog keep disti
   await expect(page.locator('#bonus h1')).toBeVisible();
   await page.goBack();
   await expect(row).toBeFocused();
-  await expect(textOnly).toBeChecked();
-  await expect(rows).toHaveCount(2);
+  await expect(rows).toHaveCount(5);
   expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  await page.getByRole('button', { name: /^筛选/ }).press('Enter'); await expect(textOnly).toBeChecked();
   await page.goBack();
   await expect(page).toHaveURL(/#\/civ\/Franks#bonuses$/);
   await expectCatalogEntryRestored(page, before, true);
