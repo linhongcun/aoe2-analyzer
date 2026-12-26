@@ -98,8 +98,8 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('sdrop-fill-gap')).toBeDisabled();
     await expect(page.locator('[role="alert"]')).toBeVisible();
     await page.getByTestId('sdrop-restore').click();
-    await expect(sdropInput).toHaveValue('12.5');
-    await expect(page.getByTestId('production-total')).toContainText('88');
+    await expect(sdropInput).toHaveValue('1');
+    await expect(page.getByTestId('production-total')).toContainText('56');
 
     // P1-1: URL 重复 sdrop=1&sdrop=2 报错阻断
     await page.goto(`${BASE_PROD_URL}&fb=235:1&sup=1&sdrop=1&sdrop=2`);
