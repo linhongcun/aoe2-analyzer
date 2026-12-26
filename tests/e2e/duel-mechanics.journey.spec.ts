@@ -350,4 +350,18 @@ test('issue 2576: flattened card depth, single-column footer, 2D dedup vs fallba
     expect(b.gap).toBeGreaterThanOrEqual(6);
     expect(b.h).toBeGreaterThanOrEqual(44);
   }
+
+  // issue 2619: footer audit handoff links in mixed duel (native buttons, zero select, fixed B label & A icon/qty)
+  const handoff = page.locator('[data-t="duel-audit-handoff"]');
+  await expect(handoff).toBeVisible();
+  await expect(handoff.locator('select')).toHaveCount(0);
+  await expect(handoff.locator('[data-t="duel-audit-pick-a-0"] img')).toHaveCount(1);
+  await expect(handoff.locator('[data-t="duel-audit-pick-a-0"]')).toContainText('× 10');
+  await expect(handoff.locator('[data-t="duel-audit-fixed-b"]')).toContainText('日本长戟兵');
+  await expect(handoff.locator('[data-t="duel-audit-fixed-b"]')).toContainText('× 10');
+  await expect(handoff.locator('[data-t="duel-audit-fixed-b"] img')).toHaveCount(1);
+  await expect(handoff.locator('[data-t="duel-audit-a"]')).toHaveAttribute('href', /tab=audit/);
+  await handoff.locator('[data-t="duel-audit-a"]').click();
+  await expect(page.locator('#sim-tech-audit')).toBeVisible();
+  await expect(page.locator('[data-t="sta-opp-error"]')).toHaveCount(0);
 });

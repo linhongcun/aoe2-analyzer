@@ -15,7 +15,8 @@ import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled
 import { TECH_EFFECTS, unitRelicBonus } from './effects';
 import { collectRankSources, type AutoGroup, type RankExplanation } from './rankSource';
 import { applicableSimCostTechs } from './simEffectiveCost';
-import { simTechs, simulate, unitPath, type SimContext } from './simulator';
+import { simTechs, simulate, type SimContext } from './simulator';
+import { encodeSimWorkbenchQuery } from './simWorkbenchCodec';
 import type { Tech, Unit } from './types';
 import type { AppliedCostOp } from './unitCost';
 import { deriveUnitRankFilterTechs, type UnitCivRankFilterTech } from './unitCivRankFilter';
@@ -212,7 +213,7 @@ export const filterUnitCivRankRows = (rows: readonly UnitCivRankRow[], rawQuery:
   filterCivRankRows(rows, rawQuery, unit, age, '训练');
 
 export const buildCivRankSimHref = (unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'simTechIds'>, age: number): string =>
-  `${unitPath(unitId, row.civ, age, row.simTechIds)}?tab=sim`;
+  `/simulator${encodeSimWorkbenchQuery({ unitId, civ: row.civ, age, techIds: row.simTechIds })}`;
 
 function buildDuelSideSpec(unitId: number, row: Pick<UnitCivRankRow, 'civ' | 'selTechIds' | 'activeUnmodeledTechIds'>, age: number): SideSpec {
   const selSet = new Set(row.selTechIds);

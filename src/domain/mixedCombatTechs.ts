@@ -2,7 +2,7 @@
 import { civByEn } from '../data';
 import { militaryTechAge } from './availabilityAge';
 import { BALLISTICS_TECH_ID, ballisticsScope } from './ballistics';
-import { isDuelExcludedUnit } from './duelBudget';
+import { isDuelExcludedUnit } from './gameIds';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';

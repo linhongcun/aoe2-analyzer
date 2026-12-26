@@ -275,9 +275,9 @@ export async function assertAllStatIconConsumersAndCostBaseline(page: Page) {
   expect(discountStyle.mainFs).toBe('20px');
   expect(discountStyle.baseDeco).toContain('line-through');
 
-  for (const path of ['/unit/38?civ=Franks&tab=sim', '/unit/38?civ=Sicilians&tab=sim', '/unit/1234?civ=Lithuanians&tab=sim']) {
-    await openRoute(page, path, '#sim .simtab');
-    await measureTableStatIcons(page, '#sim .simtab', `unit sim ${path}`);
+  for (const path of ['/simulator?u=38&civ=Franks&age=4&techs=', '/simulator?u=38&civ=Sicilians&age=4&techs=', '/simulator?u=1234&civ=Lithuanians&age=4&techs=']) {
+    await openRoute(page, path, '#simwork .simtab');
+    await measureTableStatIcons(page, '#simwork .simtab', `simulator ${path}`);
   }
   for (const path of ['/building/101?tab=sim&civ=Franks', '/building/82?tab=sim&civ=Franks']) {
     await openRoute(page, path, '#sim .simtab');

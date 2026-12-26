@@ -9,7 +9,7 @@ import { isBallisticsActiveForUnit } from './ballistics';
 import { hitCount } from './damageCore';
 import { resolveFriendlyFireDamage } from './datEffects';
 import { costSum, damagePerHit, fighterCanAttack, fighterFrom, oneWay, type Fighter } from './duel';
-import { isDuelExcludedUnit } from './duelBudget';
+import { isDuelExcludedUnit } from './gameIds';
 import { resolveDuelSelection, resolveSideAge, verifyDuelSideLosslessExport } from './duelSideContract';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining } from './duelTrainingCost';
@@ -18,8 +18,9 @@ import { getProjectileGuidanceScope } from './duelUnmodeledEco';
 import { prereqChain } from './prereq';
 import { checkSim2dEligibility } from './sim2d/eligibility';
 import { SIM2D_MAX_PER_SIDE } from './sim2d/types';
-import { applicableSimCostTechs, mergeSimCostTechs } from './simEffectiveCost';
+import { mergeSimCostTechs } from './simEffectiveCost';
 import { quoteSimTechPrice, summarizeSimResearch } from './simResearchCost';
+import { resolveAuditOpponentAllowedTechs } from './simTechAuditAllowed';
 import { classifyAuditTech, inspectAuditTechSignals } from './simTechAuditClassify';
 import {
   AUDIT_PRESETS, formatAuditOppSpec, type AuditBudgetInfo, type AuditCostInfo, type AuditHitDirection, type AuditLinks,
@@ -112,23 +113,11 @@ export function resolveAuditOpponent(
   if (spec.age < minAge) return { status: 'error', code: 'age-too-low', raw: rawOpp, unit, owner, civ: spec.civ, age: spec.age, earliestAge: minAge };
   if (spec.techs === 'f' && spec.age < 4) return { status: 'error', code: 'invalid-techs', raw: rawOpp, unit, owner, civ: spec.civ, age: spec.age };
 
-  const avail = simTechs(ctx, unit, spec.civ);
-  const availIds = new Set(avail.map((x) => x.t.id));
-  const { earlyAgeMarker } = resolveSideAge({ byId: unitById, trees: ctx.trees }, spec.civ, owner, spec.age, true);
-  const trainingCosts = applicableTrainingTechs(ctx, owner, spec.civ, spec.age, earlyAgeMarker);
-  const simCostIds = new Set((unit.formOrigin ? [] : applicableSimCostTechs(ctx, unit, spec.civ)).map((x) => x.tech.id));
-  const unmodeledIds = applicableUnmodeledTechIds(avail, unit.id, unit.combatAbility ?? 0, unit.chargeType ?? 0, unit.cls);
+  const allowed = resolveAuditOpponentAllowedTechs(ctx, unitById, techById, unit, owner, spec.civ, spec.age);
+  const { avail, availIds, trainingCosts, allowedExplicit } = allowed;
 
   let sel: Set<number>;
   if (Array.isArray(spec.techs)) {
-    const allowedExplicit = new Set<number>(resolveDuelSelection('c', avail, spec.age, trainingCosts, spec.civ, unit));
-    for (const id of new Set<number>([...availIds, ...simCostIds, ...trainingCosts.map((c) => c.tech.id)])) {
-      const t = techById[id];
-      if (!t || militaryTechAge(spec.civ, id, t.age) > spec.age) continue;
-      if (inspectAuditTechSignals({ tech: t, myUnit: unit, myOwner: owner, myCiv: spec.civ, myAge: spec.age, costTechIds: simCostIds, scopedUnmodeledIds: unmodeledIds, techById }).isTargetRelevant) {
-        allowedExplicit.add(id);
-      }
-    }
     const reqSet = new Set(spec.techs);
     const invalidTechIds = [...reqSet].filter((id) => {
       const t = techById[id];

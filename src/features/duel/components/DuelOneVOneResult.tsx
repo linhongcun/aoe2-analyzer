@@ -1,5 +1,6 @@
 /** 单兵种 1v1 结果区。 */
 import { useCallback, useEffect, useMemo, useState, type Ref, type RefObject } from 'react';
+import type { KiteOptions } from '../../../domain/contactKite';
 import { oneWay, unitIsNonAttackingCaster } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import type { SimContext } from '../../../domain/simulator';
@@ -18,6 +19,7 @@ import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { CounterSummary } from './CounterSummary';
 import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
+import { DuelAuditHandoffGroup } from './DuelAuditHandoffGroup';
 import { OneFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
 import { computeDuelRiskAnchor, DuelMechanicsBox, jumpToDuelMechBox } from './DuelMechanicsBox';
@@ -33,9 +35,9 @@ import { DisengagedNotice, KiteSummaryCard } from './KiteSummaryCard';
 const NARROW_KEY_CLASH_QUERY = '(max-width: 720px)';
 
 export function OneVOne({
-  ctx, A, B, outcome, envView, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef, onBackToConfig,
+  ctx, A, B, outcome, envView, kite, showPendingOverlay, onRetrySeed, onResetSeed, onRetrySim2d, batch, resultElRef, headingRef, onBackToConfig,
 }: {
-  ctx: SimContext; A: Resolved; B: Resolved; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; showPendingOverlay?: boolean;
+  ctx: SimContext; A: Resolved; B: Resolved; outcome: DuelResolvedOutcome; envView?: DuelBattleEnvView; kite?: KiteOptions; showPendingOverlay?: boolean;
   onRetrySeed?: () => void; onResetSeed?: () => void; onRetrySim2d?: () => void; batch?: UseSim2dBatchController;
   resultElRef?: Ref<HTMLDivElement>; headingRef?: RefObject<HTMLHeadingElement>; onBackToConfig?: () => void;
 }) {
@@ -257,6 +259,20 @@ export function OneVOne({
         context={
           <>
             {s && <BattleEnvResultBanner envView={envView} engineKind={outcome.engineKind} fallbackKind={outcome.fallbackNotice?.kind} />}
+            <DuelAuditHandoffGroup
+              ctx={ctx}
+              configSig={outcome.configSig}
+              aOptions={[{ key: 'a-0', label: A.u.zh, side: { uid: A.u.id, civ: A.civ, age: A.age, techIds: [...A.sel], relics: A.relics } }]}
+              bOptions={[{ key: 'b-0', label: B.u.zh, side: { uid: B.u.id, civ: B.civ, age: B.age, techIds: [...B.sel], relics: B.relics } }]}
+              env={{
+                mode: '1',
+                elevation: envView?.elevation ?? 'flat',
+                effectiveTerrain: envView?.effectiveTerrain ?? 'open',
+                effectiveStaggered: envView?.effectiveStaggered ?? 'none',
+                kiteA: Boolean(kite?.a),
+                kiteB: Boolean(kite?.b),
+              }}
+            />
             <ShareImage title={`${A.u.zh} 对 ${B.u.zh}：${summary.headline}`} mode={shareMode} stats={shareStats} note={shareNote} />
           </>
         }

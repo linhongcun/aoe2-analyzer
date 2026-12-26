@@ -228,13 +228,13 @@ test('unit detail 3-state combat profile, radar, multi-form simulator, peers & v
   await page.locator('[data-t="unit-core-reset"]').click();
   await expect(page).toHaveURL(/#\/unit\/77\/Byzantines\/3\/$/);
 
-  // Multi-form child simulator (Bengalis Elite Ratha Melee 1740) & form back-link
-  await openRoute(page, '/unit/1740?tab=sim', '#sim .simtab');
-  await expect(page.locator('[data-t="sim-form-banner"]')).toContainText('主动切换 · 近战模式');
-  await page.getByRole('radio', { name: '普通', exact: true }).click();
-  await expect(page).toHaveURL(/#\/unit\/1738/);
-  await page.locator('[data-t="sim-form-back"]').click();
-  await expect(page).toHaveURL(/#\/unit\/1759\?tab=sim/);
+  // Legacy ?tab=sim subform redirects losslessly to /simulator
+  await openRoute(page, '/unit/1740?tab=sim', '#simwork .simtab');
+  await expect(page).toHaveURL(/#\/simulator\?u=1740/);
+  await expect(page).toHaveURL(/techs=/);
+  await openRoute(page, '/unit/569', '[data-t="unit-aside-duel"]');
+  await expect(page.locator('[data-t="unit-aside-sim"]')).toHaveAttribute('href', /#\/simulator\?u=569/);
+  await expect(page.locator('[data-t="unit-aside-duel"]')).toHaveAttribute('href', /#\/duel\?a=569\.Franks\.4\.f&m=1/);
 
   // Peers comparison & Villager gather baseline
   await openRoute(page, '/unit/8', '#unit-peers');

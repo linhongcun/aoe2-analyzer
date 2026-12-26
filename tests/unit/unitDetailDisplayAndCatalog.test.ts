@@ -27,12 +27,11 @@ import { makeSimContext, simulate, type SimContext } from '../../src/domain/simu
 import { emptyTrainTotal, evaluateTrainTotal } from '../../src/domain/trainTotal';
 import type { Trees } from '../../src/domain/types';
 import {
-  closeUnitSimLocation,
+  buildLegacyUnitSimRedirect,
   discountView,
   replaceUnitCiv,
   stripUnitRouteToBase,
   unitTypeLabel,
-  unitWorkspaceOpen,
   upgradeNotes,
   withUnitTab,
 } from '../../src/domain/unitDetailView';
@@ -58,11 +57,6 @@ import { formatKnightCaseValue } from '../../src/features/units/components/Knigh
 import { projectUnitDisplayAges, unitDisplayAge } from '../../src/features/units/displayAge';
 import { coreSafeForUnitDetail, projectUnitForDetail, treesSafeForUnitDetail } from '../../src/features/units/unitDetailSafety';
 import { resolveUnitForm } from '../../src/features/units/unitFormDetail';
-import {
-  advanceUnitSimReturnState,
-  createUnitSimReturnState,
-  readUnitSimReturnSource,
-} from '../../src/features/units/unitSimReturnProvenance';
 import { CLASS_AKA } from '../../src/shared/ui/sim/SimPanel';
 import { computeFixedPopoverLayout } from '../../src/shared/ui/useFixedPopover';
 import { fmtStat } from '../../src/shared/utils/simFormat';
@@ -81,19 +75,27 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
     const pal = core.unitById[569]!;
     expect([
       unitTypeLabel(pal.type),
-      unitWorkspaceOpen({ age: undefined, ids: [] }, '?tab=sim'),
       withUnitTab('?civ=Franks', 'rank'),
       replaceUnitCiv('/unit/569', '?civ=Franks', 'Britons').search,
-      closeUnitSimLocation({ pathname: '/unit/569', search: '?tab=sim&civ=Franks', hash: '' }).search,
       stripUnitRouteToBase('/unit/569', '?civ=Franks&relics=2', 'Franks', false).search,
     ]).toEqual([
       '升级单位',
-      true,
       expect.stringContaining('tab=rank'),
       expect.stringContaining('civ=Britons'),
-      expect.not.stringContaining('tab=sim'),
       '?civ=Franks',
     ]);
+    // 外部/历史 ?tab=sim 原始分段无损重定向矩阵（issue 2619）
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/bad,999999,67', '?tab=sim&relics=2')).toBe(
+      '/simulator?u=569&civ=Franks&age=4&techs=bad,999999,67&relics=2',
+    );
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67%2C68', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67,68');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67%ZZ,68', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67%25ZZ,68');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Aztecs', '?civ=Franks&tab=sim')).toBe('/simulator?u=569&civ=Aztecs&techs=');
+    expect(buildLegacyUnitSimRedirect('/unit/1740', '?tab=sim')).toBe('/simulator?u=1740&techs=');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67/team1', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=67');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/', '?tab=sim')).toBe('/simulator?u=569&civ=Franks&age=4&techs=');
+    expect(buildLegacyUnitSimRedirect('/unit/569/Franks/4/67', '')).toBeNull();
+    expect(buildLegacyUnitSimRedirect('/building/82', '?tab=sim&civ=Franks')).toBeNull();
     const quote = discountedCost(pal, 'Franks', 4);
     expect(discountView('Franks', true, quote).kind).toBe('omit');
     expect(upgradeNotes(upgradeLine(pal, core.units, core.unitById), core.units).length).toBeGreaterThan(0);
@@ -105,14 +107,6 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
     const proj = projectUnitForDetail(pal);
     expect(proj.unit.id).toBe(569);
     expect(resolveUnitForm(core, 569).rawTarget?.id).toBe(569);
-
-    // Sim return provenance state machine
-    const loc1 = { pathname: '/unit/569', search: '?civ=Franks', hash: '' };
-    const loc2 = { pathname: '/unit/569', search: '?civ=Franks&tab=sim', hash: '' };
-    const loc3 = { pathname: '/unit/569/Franks/4', search: '?civ=Franks&tab=sim', hash: '' };
-    const st0 = createUnitSimReturnState(loc1, loc2, 569, pal.civs, 'Franks');
-    const st1 = advanceUnitSimReturnState(st0, loc2, loc3, 569, pal.civs, 'Franks');
-    expect(readUnitSimReturnSource(st1, loc3, 569, pal.civs)).toEqual(loc1);
 
     // Unit order, picker model, popover layout & query/role filters
     const famMap = buildFamilies(core.units, core.unitById);

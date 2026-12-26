@@ -51,12 +51,12 @@ export interface UnitCorePanelProps {
   readonly targetLinkFor: (targetId: number) => TargetLinkSpec;
   readonly onTransitionNotice?: (targetId: number, notice: string | null) => void;
   readonly captureFormSwitch?: (request: UnitFormAnchorRequest) => void;
-  readonly openSimWithPreset: (civ: string, age: number, techIds: readonly number[]) => void;
+  readonly simHref: string;
 }
 
 export function UnitCorePanel({
   u, owner, base, elite, alternate, isE, invalidCombatProjection, peerComparison,
-  resources, state, setCiv, targetLinkFor, onTransitionNotice, captureFormSwitch, openSimWithPreset,
+  resources, state, setCiv, targetLinkFor, onTransitionNotice, captureFormSwitch, simHref,
 }: UnitCorePanelProps) {
   const { treesPending, treesError, retryTrees } = resources;
   const {
@@ -211,7 +211,7 @@ export function UnitCorePanel({
         </>
       )}
       {preview && (
-        <UnitCoreFooter preview={preview} multiCiv={!isSingleCiv} onOpenSim={() => openSimWithPreset(preview.civ, preview.activeAge, preview.simTechIds)} />
+        <UnitCoreFooter preview={preview} simHref={simHref} />
       )}
       <UnitPeerSampleModal modal={modal} reference={peerReference} view={portraitView} onClose={closeModal} />
     </div>

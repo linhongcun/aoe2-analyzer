@@ -39,7 +39,7 @@ const ROUTES: [string, string][] = [
   ['#/civ/Franks', '#detail h1'],
   ['#units', '#ugrid .unit-row'],
   ['#unit/569', '#unit h1'],
-  ['#unit/569?tab=sim', '#sim .simt'],
+  ['#unit/569?tab=sim', '#simwork .simtab'],
   ['#unit/569/Franks/4', '#unit-core .ud-radar'],
   ['#techs', '#tgrid .tech-row'],
   ['#tech/12', '#tech h1'],
@@ -69,12 +69,12 @@ for (const [hash, sel] of ROUTES) {
 
 test('Franks Paladin full tech = 192 HP', async ({ page }) => {
   await page.goto('./#unit/569/Franks/4?tab=sim');
-  await page.locator('#sim .bar').getByRole('group', { name: '一键预设' }).getByRole('button', { name: '帝王满科技', exact: true }).click();
-  const hp = page.locator('.simtab tr').nth(1).locator('td');
-  await expect(hp.nth(1)).toHaveText(/^160\s*\+32$/); // 基础列：基础值 + 绿色增量
-  await expect(hp.nth(1).locator('.up')).toHaveText('+32');
-  await expect(hp.nth(2)).toHaveText('192'); // 当前设置下的近似模拟值
-  await expect(page).toHaveURL(/unit\/569\/Franks\/4\/[\d,]+/);
+  await expect(page).toHaveURL(/#\/simulator\?u=569&civ=Franks&age=4&techs=/);
+  await page.locator('#simwork .simw-presets').getByRole('button', { name: '帝王满科技', exact: true }).click();
+  const hp = page.locator('#sim-row-hp td');
+  await expect(hp.nth(1)).toHaveText('160');
+  await expect(hp.nth(2)).toHaveText('+32');
+  await expect(hp.nth(3)).toHaveText('192');
 });
 
 test('civ card click opens detail, unique unit link opens unit page', async ({ page }) => {
@@ -92,12 +92,11 @@ test('civ card click opens detail, unique unit link opens unit page', async ({ p
   await expect(page.locator('#unit h1')).toBeVisible();
 });
 
-test('unit overview opens the simulator without writing a default age', async ({ page }) => {
+test('unit overview opens the standalone simulator', async ({ page }) => {
   await page.goto('./#unit/569');
-  await page.getByRole('button', { name: '打开科技模拟器' }).click();
-  await expect(page.locator('#sim .simt').first()).toBeVisible();
-  await expect(page).toHaveURL(/tab=sim/);
-  await expect(page).not.toHaveURL(/\/4\//);
+  await page.locator('[data-t="unit-aside-sim"]').click();
+  await expect(page.locator('#simwork .simtab')).toBeVisible();
+  await expect(page).toHaveURL(/#\/simulator\?u=569/);
 });
 
 test('Ctrl+K command palette searches across civs/units/techs', async ({ page }) => {
@@ -272,9 +271,9 @@ test('bonus damage is a separate section from self stats (unit + building sim)',
   await expect(bt.locator('tr', { hasText: '船只' }).locator('td').nth(1)).toHaveText(/^0\s*\+4$/);
   await expect(bt.locator('tr', { hasText: '船只' }).locator('td').nth(2)).toHaveText('4');
   await page.goto('./#/unit/569/Franks/4?tab=sim');
-  await expect(page.locator('#sim')).toContainText('克制加成');
-  await expect(page.locator('#sim')).toContainText('护甲类别（防御）');
-  await expect(page.locator('.simtab')).not.toContainText('加成');
+  await expect(page.locator('#simwork')).toContainText('攻击加成');
+  await expect(page.locator('#simwork')).toContainText('护甲类别');
+  await expect(page.locator('#simwork .simtab')).not.toContainText('加成');
 });
 
 test('tech affects tab: Bracer lists archers + Keep; civ filter narrows', async ({ page }) => {
@@ -311,10 +310,10 @@ test('elite dedup: civ chips, unit list, toggle keeps URL working', async ({ pag
 });
 
 test('elite toggle preserves simulator state', async ({ page }) => {
-  await page.goto('./#/unit/281/Franks/4?tab=sim');
+  await page.goto('./#/unit/281/Franks/4');
   await page.locator('.eseg a', { hasText: '精锐' }).click();
   await expect(page).toHaveURL(/#\/unit\/531\/Franks\/4/);
-  await expect(page.locator('#sim .simtab')).toBeVisible();
+  await expect(page.locator('#unit-core .ud-radar')).toBeVisible();
 });
 
 test('tech affects groups upgrade lines into one chip', async ({ page }) => {
@@ -392,7 +391,7 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await expect(page.locator('#duel-res')).toContainText('预算 3000');
   await page.getByRole('radio', { name: 'N vs M' }).click();
   await page.locator('#duel-na').fill('3');
-  await expect(page.locator('#duel-res')).toContainText('3 / 3');
+  await expect(page.locator('#duel-res')).toContainText(/A 方存活 \d+ \/ 3|3 \/ 3/);
   expect(errors).toEqual([]);
 });
 

@@ -170,16 +170,15 @@ export function UnitUpgradeSwitch({ isE, baseTo, eliteTo }: { isE: boolean; base
 const UNIT_DETAIL_JUMPS = [
   ['unit-core', '属性'], ['unit-obtain', '如何获得'], ['unit-garrison', '驻军'], ['unit-reverse-counters', '克制'],
   ['unit-notes', '说明'], ['unit-related', '相关'], ['unit-peers', '同类对照'], ['unit-civ-rank', '各文明对照'],
-  ['unit-sim', '科技模拟器'], ['unit-history', '更新日志'],
+  ['unit-history', '更新日志'],
 ] as const;
 
-export function buildUnitChapterItems({ alternate, workspace, showCivRank, showPeers, onOpenHistory }: {
-  alternate: boolean; workspace: boolean; showCivRank: boolean; showPeers: boolean; onOpenHistory: () => void;
+export function buildUnitChapterItems({ alternate, showCivRank, showPeers, onOpenHistory }: {
+  alternate: boolean; showCivRank: boolean; showPeers: boolean; onOpenHistory: () => void;
 }): DetailChapterItem[] {
   return UNIT_DETAIL_JUMPS.filter(
     ([id]) =>
       (!alternate || (id !== 'unit-obtain' && id !== 'unit-garrison')) &&
-      (id !== 'unit-garrison' || !workspace) &&
       (id !== 'unit-civ-rank' || showCivRank) &&
       (id !== 'unit-peers' || showPeers),
   ).map(([id, label]) => ({

@@ -548,7 +548,7 @@ test('detail headings scale, lang=en, semantic levels, removed kickers & long na
     }, scope);
   const entities = [
     { path: '/civ/Franks', h1: '.civ-identity h1', en: '.civ-identity h1 span', h2s: ['#civ-bonus-title', '#civ-kit-title', '#civ-tt-title', '#civ-profile-title', '.civ-patches .et-title'], share: '#civ-share-title', first: '#bonuses .brow' },
-    { path: '/unit/569', h1: '#unit.ud .dh-hero h1', en: '#unit.ud .ud-en', h2s: ['#unit-core-title', '#unit-reverse-title', '#unit-peers-heading', '#unit-civ-rank .ucr-head h2', '#unit-sim h2', '#unit-history .et-title'], share: '#unit-share-title', first: '#unit-core .ud-core-modes' },
+    { path: '/unit/569', h1: '#unit.ud .dh-hero h1', en: '#unit.ud .ud-en', h2s: ['#unit-core-title', '#unit-reverse-title', '#unit-peers-heading', '#unit-civ-rank .ucr-head h2', '#unit-history .et-title'], share: '#unit-share-title', first: '#unit-core .ud-core-modes' },
     { path: '/building/82', h1: '#building.bd .dh-hero h1', en: '#building.bd .bd-en', h2s: ['#building-core h2', '#building-workspace > h2', '#building-catalog-section > h2', '#building-civ-rank .ucr-head h2', '#building-history .et-title'], share: '#building-share-title', first: '#building-core .bd-profile-seg' },
     { path: '/tech/22', h1: '#tech.td .dh-hero h1', en: '#tech.td .td-en', h2s: ['#tech-research h2', '#tech-conditions .ds-card-title', '#tech-links h2', '#tech-civs h2', '#tech-history h2'], share: '#tech-share-title', first: '#tech-research' },
     { path: '/maps?map=arabia', h1: 'h1.map-detail-h1', en: '.map-detail-en', h2s: ['#map-wb-base-stats-head', '#map-wb-zones-head', '#map-opening-head', '.map-rail-title'], share: null, first: '[data-testid="map-topology-svg"]' },
