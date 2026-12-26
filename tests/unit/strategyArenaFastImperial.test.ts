@@ -18,7 +18,7 @@ import { calculateSiege } from '../../src/domain/siege';
 import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
 import rawStrategies from '../../data/content/map-strategies.json';
 import { STRATEGY_COMMON_QUERY_KEYS } from '../../src/domain/strategyRoute';
-import { patchFastImperialCiv, patchFastImperialQuery } from '../../src/domain/strategyArenaFastImperialCodec';
+import { patchFastImperialCiv, patchFastImperialQuery, patchFastImperialSize } from '../../src/domain/strategyArenaFastImperialCodec';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
   computeAgeUpLedger,
@@ -435,9 +435,37 @@ describe('arena fast-imperial domain engine (issue 2659)', () => {
 
     // Civ patch cleans valid inapplicable flags but keeps unrelated invalid params
     const spCiv = new URLSearchParams('civ=Turks&opp=Italians&gart=1&aimp=30&pre=2');
-    const afterCiv = patchFastImperialCiv(spCiv, 'Italians', 'Italians', CORE, trees, true);
-    expect(afterCiv.has('gart')).toBe(false);
-    expect(afterCiv.get('aimp')).toBe('30');
-    expect(afterCiv.get('pre')).toBe('2');
+    const afterCiv = patchFastImperialCiv(spCiv, 'civ', 'Italians', CORE, trees);
+    expect(afterCiv.nextSp.has('gart')).toBe(false);
+    expect(afterCiv.removedLabels).toContain('火炮术');
+    expect(afterCiv.nextSp.get('aimp')).toBe('30');
+    expect(afterCiv.nextSp.get('pre')).toBe('2');
+
+    // R3 P1: single-side civ isolation & size patch preserving untouched invalid params
+    const badOpp = patchFastImperialCiv(new URLSearchParams('civ=Turks&opp=bad'), 'civ', 'Spanish', CORE, trees);
+    expect(badOpp.nextSp.get('civ')).toBe('Spanish');
+    expect(badOpp.nextSp.get('opp')).toBe('bad');
+    const badCiv = patchFastImperialCiv(new URLSearchParams('civ=bad&opp=Italians'), 'opp', 'Byzantines', CORE, trees);
+    expect(badCiv.nextSp.get('civ')).toBe('bad');
+    expect(badCiv.nextSp.get('opp')).toBe('Byzantines');
+
+    // R3 P2: Bohemians pre=0 & gsu=1709 -> Turks reports merged cleanup labels
+    const bohClean = patchFastImperialCiv(new URLSearchParams('civ=Bohemians&pre=0&gsu=1709'), 'civ', 'Turks', CORE, trees);
+    expect(bohClean.nextSp.has('pre')).toBe(false);
+    expect(bohClean.nextSp.has('gsu')).toBe(false);
+    expect(bohClean.removedLabels).toEqual(['榴弹炮（切回手推炮）', '升帝途中预攒']);
+
+    // Size patch preserves aimp=30 & dtcs=4, cleans valid drole on 1v1/2v2, preserves invalid drole=bad
+    const sz2 = patchFastImperialSize(new URLSearchParams('aimp=30&dtcs=4'), '2v2');
+    expect(sz2.nextSp.get('size')).toBe('2v2');
+    expect(sz2.nextSp.get('aimp')).toBe('30');
+    expect(sz2.nextSp.get('dtcs')).toBe('4');
+    const szDropDrole = patchFastImperialSize(new URLSearchParams('size=4v4&drole=pocket&aimp=30'), '2v2');
+    expect(szDropDrole.nextSp.has('drole')).toBe(false);
+    expect(szDropDrole.nextSp.get('aimp')).toBe('30');
+    expect(szDropDrole.removedLabels).toEqual(['攻方位置']);
+    const szKeepBadDrole = patchFastImperialSize(new URLSearchParams('size=4v4&drole=bad'), '1v1');
+    expect(szKeepBadDrole.nextSp.has('size')).toBe(false);
+    expect(szKeepBadDrole.nextSp.get('drole')).toBe('bad');
   });
 });

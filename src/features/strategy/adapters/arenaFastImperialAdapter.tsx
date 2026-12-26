@@ -27,7 +27,9 @@ import {
   resolveDefenderMatchedScenarioIds,
 } from '../../../domain/strategyArenaFastImperialEco';
 import {
+  patchFastImperialCiv,
   patchFastImperialQuery,
+  patchFastImperialSize,
 } from '../../../domain/strategyArenaFastImperialCodec';
 import {
   buildStrategyFormationsLink,
@@ -186,7 +188,7 @@ function buildRenderModel(
   };
 }
 
-function ControlsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotProps<FastImperialState>) {
+function ControlsSlot({ shared, state, deps, invalidFields, onChangeShared }: StrategyTopicSlotProps<FastImperialState>) {
   const access = getFastImperialAccess(deps.core, deps.trees, shared.civ);
   const conflicts = invalidFields
     .filter((f): f is typeof f & { param: 'pre' | 'gsu' | 'se' | 'gart' } => f.param === 'pre' || f.param === 'gsu' || f.param === 'se' || f.param === 'gart')
@@ -200,8 +202,6 @@ function ControlsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotP
 
   return (
     <StrategyFastImperialControls
-      core={deps.core}
-      trees={deps.trees}
       size={shared.size}
       civ={shared.civ}
       opp={shared.opp}
@@ -209,6 +209,7 @@ function ControlsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotP
       access={access}
       conflicts={conflicts}
       invalidFields={invalidFields}
+      onChangeShared={onChangeShared}
     />
   );
 }
@@ -272,6 +273,24 @@ export const arenaFastImperialAdapter: StrategyTopicAdapter<FastImperialState> =
   },
   onCivOrAgeChange(prev: FastImperialState, nextShared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps) {
     return sanitizeFastImperialForCiv(prev, nextShared.civ, deps.core, deps.trees);
+  },
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+    let nextSp = new URLSearchParams(currentSp);
+    const removedLabels: string[] = [];
+    if (patch.civ !== undefined) {
+      const res = patchFastImperialCiv(nextSp, 'civ', patch.civ, deps.core, deps.trees);
+      nextSp = res.nextSp;
+      removedLabels.push(...res.removedLabels);
+    }
+    if (patch.opp !== undefined) {
+      const res = patchFastImperialCiv(nextSp, 'opp', patch.opp, deps.core, deps.trees);
+      nextSp = res.nextSp;
+      removedLabels.push(...res.removedLabels);
+    }
+    return { nextSp, removedLabels };
+  },
+  patchSizeUrl(currentSp: URLSearchParams, nextSize: MapMatchSize) {
+    return patchFastImperialSize(currentSp, nextSize);
   },
   compute: buildRenderModel,
   renderControls: (props) => <ControlsSlot {...props} />,

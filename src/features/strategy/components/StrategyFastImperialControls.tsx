@@ -1,6 +1,6 @@
 /** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与按键增量 URL 写入的随节点挂载字符串草稿输入）。 */
 import { useSearchParams } from 'react-router-dom';
-import { civByEn, type Core } from '../../../data';
+import { civByEn } from '../../../data';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import {
   FAST_IMPERIAL_TARGETS,
@@ -11,18 +11,14 @@ import {
   type FastImperialState,
 } from '../../../domain/strategyArenaFastImperial';
 import {
-  patchFastImperialCiv,
   patchFastImperialQuery,
   type FastImperialEditableKey,
 } from '../../../domain/strategyArenaFastImperialCodec';
 import type { StrategyInvalidField } from '../../../domain/strategyRoute';
-import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 
 export interface StrategyFastImperialControlsProps {
-  readonly core: Core;
-  readonly trees: Trees;
   readonly size: MapMatchSize;
   readonly civ: string;
   readonly opp: string;
@@ -30,6 +26,7 @@ export interface StrategyFastImperialControlsProps {
   readonly access: FastImperialAccess;
   readonly conflicts: readonly FastImperialConflictFlag[];
   readonly invalidFields: readonly StrategyInvalidField[];
+  readonly onChangeShared: (patch: { civ?: string; opp?: string }) => void;
 }
 
 const TIER_OPTIONS: readonly (readonly [FastImperialDistTier, string])[] = [
@@ -100,8 +97,6 @@ function FiNumField({
 }
 
 export function StrategyFastImperialControls({
-  core,
-  trees,
   size,
   civ,
   opp,
@@ -109,6 +104,7 @@ export function StrategyFastImperialControls({
   access,
   conflicts,
   invalidFields,
+  onChangeShared,
 }: StrategyFastImperialControlsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const fieldError = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
@@ -129,15 +125,6 @@ export function StrategyFastImperialControls({
   const commitField = <K extends FastImperialEditableKey>(key: K, value: FastImperialState[K]) => {
     const nextState: FastImperialState = { ...state, [key]: value };
     setSearchParams((prev) => patchFastImperialQuery(prev, nextState, [key], size, civ), { replace: true });
-  };
-
-  const commitCivOrOpp = (patch: { civ?: string; opp?: string }) => {
-    const nextCiv = patch.civ ?? civ;
-    const nextOpp = patch.opp ?? opp;
-    setSearchParams(
-      (prev) => patchFastImperialCiv(prev, nextCiv, nextOpp, core, trees, patch.civ !== undefined),
-      { replace: true },
-    );
   };
 
   return (
@@ -165,11 +152,11 @@ export function StrategyFastImperialControls({
       <div className="st-field-pair">
         <div className="st-field">
           <span className="st-label">攻方 · 直帝</span>
-          <CivPicker id="strategy-civ-self" label="攻方文明" value={civ} onChange={(nextCiv) => commitCivOrOpp({ civ: nextCiv })} />
+          <CivPicker id="strategy-civ-self" label="攻方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
         </div>
         <div className="st-field">
           <span className="st-label">守方 · 发展</span>
-          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(nextOpp) => commitCivOrOpp({ opp: nextOpp })} />
+          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(nextOpp) => onChangeShared({ opp: nextOpp })} />
         </div>
       </div>
 

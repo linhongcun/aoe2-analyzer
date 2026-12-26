@@ -431,28 +431,64 @@ export function patchFastImperialQuery(
 }
 
 /**
- * 仅更新攻/守文明并清理对新攻方已不适用的合法标记（gsu=1709、se=1、gart=1、非波希米亚的合法 pre=0/1），
- * 完整保留其余未修复的原始非法参数（如 aimp=30、sw=3、dtier=bad、pre=2）。
+ * 仅更新单侧攻方或守方文明（绝不触碰另一侧或无关原始非法参数），
+ * 切攻方时仅清理对新攻方已不适用的合法标记（gsu=1709、se=1、gart=1、非波希米亚的合法 pre=0/1），
+ * 并返回被清理项文案列表供统一提示。
  */
 export function patchFastImperialCiv(
   currentSp: URLSearchParams,
-  nextCiv: string,
-  nextOpp: string,
+  role: 'civ' | 'opp',
+  nextCivEn: string,
   core: Core,
   trees: Trees,
-  civChanged: boolean,
-): URLSearchParams {
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
   const next = new URLSearchParams(currentSp);
-  next.set('civ', nextCiv);
-  next.set('opp', nextOpp);
-  if (!civChanged) return next;
-  const access = getFastImperialAccess(core, trees, nextCiv);
-  if (next.getAll('gsu').length === 1 && next.get('gsu') === '1709' && !access.hasBombard) next.delete('gsu');
-  if (next.getAll('se').length === 1 && next.get('se') === '1' && !access.hasSe) next.delete('se');
-  if (next.getAll('gart').length === 1 && next.get('gart') === '1' && !access.hasArtillery) next.delete('gart');
-  if (nextCiv !== 'Bohemians' && next.getAll('pre').length === 1) {
-    const preRaw = next.get('pre');
-    if (preRaw === '0' || preRaw === '1') next.delete('pre');
+  const removedLabels: string[] = [];
+  if (role === 'opp') {
+    next.set('opp', nextCivEn);
+    return { nextSp: next, removedLabels };
   }
-  return next;
+  next.set('civ', nextCivEn);
+  const access = getFastImperialAccess(core, trees, nextCivEn);
+  if (next.getAll('gsu').length === 1 && next.get('gsu') === '1709' && !access.hasBombard) {
+    next.delete('gsu');
+    removedLabels.push('榴弹炮（切回手推炮）');
+  }
+  if (next.getAll('se').length === 1 && next.get('se') === '1' && !access.hasSe) {
+    next.delete('se');
+    removedLabels.push('攻城技师');
+  }
+  if (next.getAll('gart').length === 1 && next.get('gart') === '1' && !access.hasArtillery) {
+    next.delete('gart');
+    removedLabels.push('火炮术');
+  }
+  if (nextCivEn !== 'Bohemians' && next.getAll('pre').length === 1) {
+    const preRaw = next.get('pre');
+    if (preRaw === '0' || preRaw === '1') {
+      next.delete('pre');
+      removedLabels.push('升帝途中预攒');
+    }
+  }
+  return { nextSp: next, removedLabels };
+}
+
+/**
+ * 仅更新对局规模并在切回 1v1/2v2 时清理合法的攻方位置 drole（保留所有未修复的原始非法参数）。
+ */
+export function patchFastImperialSize(
+  currentSp: URLSearchParams,
+  nextSize: MapMatchSize,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const next = new URLSearchParams(currentSp);
+  const removedLabels: string[] = [];
+  if (nextSize === '1v1') next.delete('size');
+  else next.set('size', nextSize);
+  if ((nextSize === '1v1' || nextSize === '2v2') && next.getAll('drole').length === 1) {
+    const raw = next.get('drole');
+    if (raw === 'flank' || raw === 'pocket') {
+      next.delete('drole');
+      removedLabels.push('攻方位置');
+    }
+  }
+  return { nextSp: next, removedLabels };
 }

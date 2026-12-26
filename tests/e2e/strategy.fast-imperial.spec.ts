@@ -297,3 +297,155 @@ test('R2 regressions: ordinary edits preserve untouched raw invalid URL params, 
     expect(rectsCount, `Turks evidence ${token} single-line`).toBe(1);
   }
 });
+
+test('R3 regressions: matrix/size/picker single-side incremental patches, unified cleanup notices, and copy status reset', async ({ page }) => {
+  const pickCiv = async (id: string, en: string) => {
+    await page.locator(`#${id}`).click();
+    await page.locator('.cp-panel .cp-q').fill(en);
+    await page.locator(`.cp-panel [role="option"][data-civ="${en}"]`).click();
+  };
+  const open56 = async () => {
+    const toggle = page.getByRole('button', { name: '逐国核对 · 56 国' });
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+    await expect(page.locator('#strategy-56-table')).toBeVisible();
+  };
+
+  // R3 P1 #1: Italians gart=1 & aimp=30 -> Enter remove gart -> 远 · P90 -> 56-civ set Byzantines opp keeps aimp=30
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Italians&gart=1&aimp=30', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.locator('#fi-conflict-gart').press('Enter');
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '远 · P90' }).click();
+  await open56();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '拜占庭' }).getByRole('button', { name: '将拜占庭设为守方' }).click();
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).toHaveURL(/opp=Byzantines/);
+  await expect(page.locator('#fi-aimp')).toHaveValue('30');
+  await expect(page.locator('#strategy-results')).not.toContainText('24:17.5');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+
+  // R3 P1 #2: 5-way matrix on &aimp=30&dtcs=4 (left picker opp, curated highlight card opp, 56-civ opp, 56-civ self, size 2v2)
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&aimp=30&dtcs=4', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await pickCiv('strategy-civ-opp', 'Byzantines');
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).toHaveURL(/opp=Byzantines/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+
+  await page.locator('#strategy-civ-matrix .st-civ-card').first().getByRole('button', { name: /设为守方/ }).click();
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+
+  await open56();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '拜占庭' }).getByRole('button', { name: '将拜占庭设为守方' }).click();
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '西班牙' }).getByRole('button', { name: '将西班牙设为攻方' }).click();
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).toHaveURL(/civ=Spanish/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+
+  await page.getByRole('group', { name: '选择对局规模' }).getByRole('button', { name: '2v2' }).click();
+  await expect(page).toHaveURL(/size=2v2/);
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).toHaveURL(/dtcs=4/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+
+  await page.locator('#fi-aimp').fill('20.5');
+  await expect(page).not.toHaveURL(/aimp=/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeEnabled();
+
+  // R3 P1 #3: Bohemians pre=2 & dtier=bad -> P90 -> 56-civ set opp keeps pre=2
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians&pre=2&dtier=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '远 · P90' }).click();
+  await open56();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '拜占庭' }).getByRole('button', { name: '将拜占庭设为守方' }).click();
+  await expect(page).toHaveURL(/pre=2/);
+  await expect(page.locator('#strategy-results')).toContainText('预攒无效');
+  await expect(page.locator('#strategy-results')).not.toContainText('28 火枪');
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+
+  // R3 P1 #4: single-side invalid civ/opp isolation
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&opp=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await pickCiv('strategy-civ-self', 'Spanish');
+  await expect(page).toHaveURL(/civ=Spanish/);
+  await expect(page).toHaveURL(/opp=bad/);
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await pickCiv('strategy-civ-opp', 'Byzantines');
+  await expect(page).toHaveURL(/civ=bad/);
+  await expect(page).toHaveURL(/opp=Byzantines/);
+});
+
+test('R3 P2 regressions: unified cleanup notices from left CivPicker and edit clears stale copy success/failure state', async ({ page }) => {
+  const pickCiv = async (id: string, en: string) => {
+    await page.locator(`#${id}`).click();
+    await page.locator('.cp-panel .cp-q').fill(en);
+    await page.locator(`.cp-panel [role="option"][data-civ="${en}"]`).click();
+  };
+
+  // R3 P2 #1: unified cleanup notice from left CivPicker (single merged message)
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Turks&gart=1', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await pickCiv('strategy-civ-self', 'Italians');
+  await expect(page).not.toHaveURL(/gart=/);
+  await expect(page.locator('.st-live-status')).toContainText('已同步清理不适用条件：火炮术。');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians&pre=0&gsu=1709', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await pickCiv('strategy-civ-self', 'Turks');
+  await expect(page).not.toHaveURL(/pre=/);
+  await expect(page).not.toHaveURL(/gsu=/);
+  await expect(page.locator('.st-live-status')).toContainText('榴弹炮（切回手推炮）、升帝途中预攒');
+
+  // R3 P2 #2: edit clears stale copy success & copy failure/manual box status
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.evaluate(() => {
+    let shouldFail = false;
+    (window as unknown as { __setCopyFail?: (v: boolean) => void }).__setCopyFail = (v) => { shouldFail = v; };
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          if (shouldFail) throw new Error('denied');
+        },
+      },
+    });
+  });
+  await page.evaluate(() => (window as unknown as { __setCopyFail?: (v: boolean) => void }).__setCopyFail?.(false));
+  await page.locator('[data-dock-action^="action-0:"]').click();
+  await expect(page.locator('#strategy-page')).toContainText('方案链接已复制');
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '远 · P90' }).click();
+  await expect(page.locator('#strategy-page')).not.toContainText('方案链接已复制');
+
+  await page.evaluate(() => (window as unknown as { __setCopyFail?: (v: boolean) => void }).__setCopyFail?.(true));
+  await page.locator('[data-dock-action^="action-0:"]').click();
+  await expect(page.locator('#strategy-page')).toContainText('未能复制，请手动复制链接');
+  await expect(page.locator('.st-manual-copy')).toBeVisible();
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '典型 · P50' }).click();
+  await expect(page.locator('#strategy-page')).not.toContainText('未能复制，请手动复制链接');
+  await expect(page.locator('.st-manual-copy')).toHaveCount(0);
+});

@@ -284,11 +284,15 @@ export default function StrategyPage({
     return list;
   }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
 
-  const [statusNote, setStatusNote] = useState('');
+  const [statusState, setStatusState] = useState<{ note: string; qs: string } | null>(null);
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
   const currentSearchQs = searchParams.toString();
-  // P2-3：方案 URL 变化即自动关闭手动复制框，绝不保留过期链接
+  // URL 变化自动关闭旧状态提示（如已复制/复制失败）与手动复制框，避免跨方案残留。
+  const statusNote = statusState && statusState.qs === currentSearchQs ? statusState.note : '';
   const manualCopyUrl = manualCopyState && manualCopyState.qs === currentSearchQs ? manualCopyState.url : '';
+  const setStatusNote = useCallback((note: string, qs = currentSearchQs) => {
+    setStatusState(note ? { note, qs } : null);
+  }, [currentSearchQs]);
 
   // 记忆当前专题有效局部条件及其原共享条件，切题再切回不丢合法局部值（P1-6 / R2 P1-1）
   useEffect(() => {
@@ -307,13 +311,23 @@ export default function StrategyPage({
     nextAge: StrategyAge,
     extra: Readonly<Record<string, string | undefined>>,
     mode: 'push' | 'replace',
+    note?: string,
   ) => {
     const href = buildStrategyHref({ map: nextMap, topic: nextTopic, size: nextSize, civ: nextCiv, opp: nextOpp, age: nextAge, extra });
     const qs = href.includes('?') ? href.slice(href.indexOf('?') + 1) : '';
     if (qs !== searchParams.toString()) {
       setNavTracker((prev) => ({ ...prev, internalQs: qs }));
     }
+    if (note !== undefined) setStatusState(note ? { note, qs } : null);
     setSearchParams(new URLSearchParams(qs), { replace: mode === 'replace' });
+  }, [setSearchParams, searchParams]);
+
+  const applyPatchedSp = useCallback((nextSp: URLSearchParams, note: string) => {
+    const qs = nextSp.toString();
+    setManualCopyState(null);
+    setStatusState(note ? { note, qs } : null);
+    if (qs !== searchParams.toString()) setNavTracker((prev) => ({ ...prev, internalQs: qs }));
+    setSearchParams(nextSp, { replace: true });
   }, [setSearchParams, searchParams]);
 
   const saveCurrentTopicExtra = useCallback(() => {
@@ -333,7 +347,7 @@ export default function StrategyPage({
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
     const targetDefaultAge = getTopicContent(reg.mapId, reg.defaultTopic)?.defaultAge ?? 3;
-    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, targetDefaultAge, {}, 'push');
+    commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, targetDefaultAge, {}, 'push', '');
   }, [activeMap, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectTopic = useCallback((nextTopic: StrategyTopicSlug) => {
@@ -343,7 +357,6 @@ export default function StrategyPage({
     setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
-    setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
     const keepCiv = baseParsed.state.civ ?? undefined;
     const keepOpp = baseParsed.state.opp ?? undefined;
@@ -351,66 +364,67 @@ export default function StrategyPage({
     const targetKey = strategyAdapterKey(activeMap, nextTopic);
     const saved = savedExtraByTopicRef.current.get(targetKey);
     let restoreExtra: Readonly<Record<string, string | undefined>> = {};
+    let topicNote = '';
     if (saved && saved.size === activeSize) {
       const targetAdapter = adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null;
       const targetShared: StrategyTopicSharedContext = {
-        map: activeMap,
-        topic: nextTopic,
-        size: activeSize,
+        map: activeMap, topic: nextTopic, size: activeSize,
         civ: keepCiv ?? (targetAdapter?.defaultCiv ?? nextContent?.defaultCiv ?? 'Spanish'),
         opp: keepOpp ?? (targetAdapter?.defaultOpp ?? nextContent?.defaultOpp ?? 'Britons'),
-        age: keepAge,
-        civExplicit: keepCiv !== undefined,
-        oppExplicit: keepOpp !== undefined,
+        age: keepAge, civExplicit: keepCiv !== undefined, oppExplicit: keepOpp !== undefined,
       };
       const sharedChanged = saved.civ !== targetShared.civ || saved.opp !== targetShared.opp || saved.age !== targetShared.age;
       if (sharedChanged && targetAdapter && deps && core && trees) {
-        const oldShared: StrategyTopicSharedContext = {
-          ...targetShared,
-          civ: saved.civ,
-          opp: saved.opp,
-          age: saved.age,
-        };
+        const oldShared: StrategyTopicSharedContext = { ...targetShared, civ: saved.civ, opp: saved.opp, age: saved.age };
         const spOld = new URLSearchParams();
         for (const [k, v] of Object.entries(saved.extra)) if (v !== undefined) spOld.set(k, v);
         setStrategyAdapterRuntimeCtx({ core, trees, prevShared: oldShared });
         const parsedOld = targetAdapter.parseQuery(spOld, activeSize, model, oldShared);
         const cleaned = targetAdapter.onCivOrAgeChange(parsedOld.state, targetShared, deps);
         restoreExtra = targetAdapter.encodeQuery(cleaned.state, activeSize, model, targetShared);
-        if (cleaned.removedLabels.length) setStatusNote(`已同步清理不适用条件：${cleaned.removedLabels.join('、')}。`);
+        if (cleaned.removedLabels.length) topicNote = `已同步清理不适用条件：${cleaned.removedLabels.join('、')}。`;
       } else if (!sharedChanged) {
         restoreExtra = saved.extra;
       }
     }
-    commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push');
+    commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push', topicNote);
   }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
-    setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
-    setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
+    if (adapter.patchSizeUrl) {
+      const { nextSp, removedLabels } = adapter.patchSizeUrl(searchParams, nextSize);
+      const tail = removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '';
+      applyPatchedSp(nextSp, `已按 ${nextSize} 更新样本和默认条件。${tail}`);
+      return;
+    }
+    setManualCopyState(null);
     const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
     const nextState = adapter.onSizeChange(parsed.state, nextSize, nextModel, { ...shared, size: nextSize });
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
     savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, opp, age, extra: nextExtra });
-    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, clearScopeDraftErrors, scopeKey, commitUrl]);
+    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace', `已按 ${nextSize} 更新样本和默认条件。`);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp, commitUrl]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
-    setStatusNote('已恢复默认条件。');
-    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
+    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace', '已恢复默认条件。');
   }, [aKey, activeMap, activeTopic, activeSize, defaultAge, clearScopeDraftErrors, scopeKey, commitUrl]);
 
-  // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交
+  // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交；按键补丁适配器绝不误清未修复坏参。
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => {
     if (!adapter || !parsed || !deps || !core || !trees) return;
+    if (adapter.patchSharedUrl && patch.age === undefined && (patch.civ !== undefined || patch.opp !== undefined)) {
+      const { nextSp, removedLabels } = adapter.patchSharedUrl(searchParams, patch, deps);
+      applyPatchedSp(nextSp, removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '');
+      return;
+    }
     const nextCiv = patch.civ ?? civ;
     const nextOpp = patch.opp ?? opp;
     const nextAge = patch.age ?? age;
@@ -426,19 +440,17 @@ export default function StrategyPage({
     const { state: nextState, removedLabels } = adapter.onCivOrAgeChange(parsed.state, nextShared, deps);
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, nextShared);
     savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ: nextCiv, opp: nextOpp, age: nextAge, extra: nextExtra });
-    if (removedLabels.length) setStatusNote(`已同步清理不适用条件：${removedLabels.join('、')}。`);
-    else setStatusNote('');
-    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextOpp, nextAge, nextExtra, 'replace');
-  }, [adapter, parsed, deps, core, trees, shared, civ, opp, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
+    const note = removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '';
+    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextOpp, nextAge, nextExtra, 'replace', note);
+  }, [adapter, parsed, deps, core, trees, searchParams, applyPatchedSp, shared, civ, opp, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
 
   const handleChangeState = useCallback((nextState: unknown) => {
     if (!adapter || !core || !trees) return;
     setManualCopyState(null);
-    setStatusNote('');
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, shared);
     savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, opp, age, extra: nextExtra });
-    commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
+    commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace', '');
   }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, civ, opp, baseParsed.state.civ, baseParsed.state.opp, age, commitUrl]);
 
   const handleAssignCivFromMatrix = useCallback((role: 'self' | 'opp', civEn: string) => {
@@ -532,16 +544,9 @@ export default function StrategyPage({
       controlsSlot={
         adapter && parsed && deps ? (
           <AdapterControlsSlot
-            adapter={adapter}
-            shared={shared}
-            state={parsed.state}
-            deps={deps}
-            invalidFields={invalidFields}
-            onChangeShared={handleChangeShared}
-            onChangeState={handleChangeState}
-            onRetryModel={handleRetryModel}
-            onRetryRelic={relicLoad.retry}
-            onResetTopic={handleResetTopic}
+            adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
+            onChangeShared={handleChangeShared} onChangeState={handleChangeState}
+            onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
           />
         ) : (
           <p className="st-muted" role="status">正在读取游戏数据…</p>
@@ -550,16 +555,9 @@ export default function StrategyPage({
       resultsSlot={
         adapter && parsed && deps ? (
           <AdapterResultsSlot
-            adapter={adapter}
-            shared={shared}
-            state={parsed.state}
-            deps={deps}
-            invalidFields={invalidFields}
-            onChangeShared={handleChangeShared}
-            onChangeState={handleChangeState}
-            onRetryModel={handleRetryModel}
-            onRetryRelic={relicLoad.retry}
-            onResetTopic={handleResetTopic}
+            adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
+            onChangeShared={handleChangeShared} onChangeState={handleChangeState}
+            onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
           />
         ) : (
           <p className="st-muted" role="status">正在加载战略专题…</p>
