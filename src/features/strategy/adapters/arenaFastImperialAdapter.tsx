@@ -1,4 +1,5 @@
 /** 竞技场专题三「直帝火药推进与时间窗博弈」冻结适配器实现（issue 2659，零 relicIncome/mapModels/sim2d 引擎依赖）。 */
+import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -25,6 +26,9 @@ import {
   FAST_IMPERIAL_DUEL_SCENARIOS,
   resolveDefenderMatchedScenarioIds,
 } from '../../../domain/strategyArenaFastImperialEco';
+import {
+  patchFastImperialQuery,
+} from '../../../domain/strategyArenaFastImperialCodec';
 import {
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
@@ -182,7 +186,7 @@ function buildRenderModel(
   };
 }
 
-function ControlsSlot({ shared, state, deps, invalidFields, onChangeShared, onChangeState }: StrategyTopicSlotProps<FastImperialState>) {
+function ControlsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotProps<FastImperialState>) {
   const access = getFastImperialAccess(deps.core, deps.trees, shared.civ);
   const conflicts = invalidFields
     .filter((f): f is typeof f & { param: 'pre' | 'gsu' | 'se' | 'gart' } => f.param === 'pre' || f.param === 'gsu' || f.param === 'se' || f.param === 'gart')
@@ -196,6 +200,8 @@ function ControlsSlot({ shared, state, deps, invalidFields, onChangeShared, onCh
 
   return (
     <StrategyFastImperialControls
+      core={deps.core}
+      trees={deps.trees}
       size={shared.size}
       civ={shared.civ}
       opp={shared.opp}
@@ -203,13 +209,12 @@ function ControlsSlot({ shared, state, deps, invalidFields, onChangeShared, onCh
       access={access}
       conflicts={conflicts}
       invalidFields={invalidFields}
-      onChangeShared={onChangeShared}
-      onChangeState={onChangeState}
     />
   );
 }
 
-function ResultsSlot({ shared, state, deps, invalidFields, onChangeState }: StrategyTopicSlotProps<FastImperialState>) {
+function ResultsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotProps<FastImperialState>) {
+  const [, setSearchParams] = useSearchParams();
   const invalidParams = new Set(invalidFields.map((f) => f.param));
   const calc = computeAll(state, shared, deps, invalidParams);
   return (
@@ -229,7 +234,12 @@ function ResultsSlot({ shared, state, deps, invalidFields, onChangeState }: Stra
       rangeDiff={calc.rangeDiff}
       siege={calc.siege}
       invalidParams={invalidParams}
-      onSelectCtr={(id) => onChangeState({ ...state, ctr: id })}
+      onSelectCtr={(id) =>
+        setSearchParams(
+          (prev) => patchFastImperialQuery(prev, { ...state, ctr: id }, ['ctr'], shared.size, shared.civ),
+          { replace: true },
+        )
+      }
     />
   );
 }

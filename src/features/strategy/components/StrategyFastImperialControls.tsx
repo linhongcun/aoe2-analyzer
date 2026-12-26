@@ -1,6 +1,6 @@
-/** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与随节点挂载寿命的字符串草稿输入）。 */
+/** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与按键增量 URL 写入的随节点挂载字符串草稿输入）。 */
 import { useSearchParams } from 'react-router-dom';
-import { civByEn } from '../../../data';
+import { civByEn, type Core } from '../../../data';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import {
   FAST_IMPERIAL_TARGETS,
@@ -10,11 +10,19 @@ import {
   type FastImperialDtcs,
   type FastImperialState,
 } from '../../../domain/strategyArenaFastImperial';
+import {
+  patchFastImperialCiv,
+  patchFastImperialQuery,
+  type FastImperialEditableKey,
+} from '../../../domain/strategyArenaFastImperialCodec';
 import type { StrategyInvalidField } from '../../../domain/strategyRoute';
+import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 
 export interface StrategyFastImperialControlsProps {
+  readonly core: Core;
+  readonly trees: Trees;
   readonly size: MapMatchSize;
   readonly civ: string;
   readonly opp: string;
@@ -22,8 +30,6 @@ export interface StrategyFastImperialControlsProps {
   readonly access: FastImperialAccess;
   readonly conflicts: readonly FastImperialConflictFlag[];
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string }) => void;
-  readonly onChangeState: (next: FastImperialState) => void;
 }
 
 const TIER_OPTIONS: readonly (readonly [FastImperialDistTier, string])[] = [
@@ -41,6 +47,7 @@ function FiNumField({
   fieldId,
   label,
   value,
+  rawDisplayValue,
   min,
   max,
   integer = false,
@@ -52,6 +59,7 @@ function FiNumField({
   readonly fieldId: string;
   readonly label: string;
   readonly value: number;
+  readonly rawDisplayValue: string | null;
   readonly min: number;
   readonly max: number;
   readonly integer?: boolean;
@@ -64,6 +72,7 @@ function FiNumField({
     fieldId,
     label,
     value,
+    displayValue: rawDisplayValue,
     min,
     max,
     integer,
@@ -91,6 +100,8 @@ function FiNumField({
 }
 
 export function StrategyFastImperialControls({
+  core,
+  trees,
   size,
   civ,
   opp,
@@ -98,18 +109,35 @@ export function StrategyFastImperialControls({
   access,
   conflicts,
   invalidFields,
-  onChangeShared,
-  onChangeState,
 }: StrategyFastImperialControlsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const fieldError = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
+  const rawInvalidDisplay = (param: string) =>
+    fieldError(param) && searchParams.getAll(param).length === 1 ? searchParams.get(param) : null;
   const selfZh = civByEn(civ)?.zh ?? civ;
+  const preErr = fieldError('pre');
 
-  // 单项冲突修复只删除该单个 URL 键，完整保留其余未修复的非法/冲突参数与告警。
+  // 单项冲突修复与普通编辑均仅修改目标 URL 键，完整保留其余未修复的原始非法参数与告警。
   const resolveConflict = (param: FastImperialConflictFlag['param']) => {
-    const nextSp = new URLSearchParams(searchParams);
-    nextSp.delete(param);
-    setSearchParams(nextSp, { replace: true });
+    setSearchParams((prev) => {
+      const nextSp = new URLSearchParams(prev);
+      nextSp.delete(param);
+      return nextSp;
+    }, { replace: true });
+  };
+
+  const commitField = <K extends FastImperialEditableKey>(key: K, value: FastImperialState[K]) => {
+    const nextState: FastImperialState = { ...state, [key]: value };
+    setSearchParams((prev) => patchFastImperialQuery(prev, nextState, [key], size, civ), { replace: true });
+  };
+
+  const commitCivOrOpp = (patch: { civ?: string; opp?: string }) => {
+    const nextCiv = patch.civ ?? civ;
+    const nextOpp = patch.opp ?? opp;
+    setSearchParams(
+      (prev) => patchFastImperialCiv(prev, nextCiv, nextOpp, core, trees, patch.civ !== undefined),
+      { replace: true },
+    );
   };
 
   return (
@@ -137,11 +165,11 @@ export function StrategyFastImperialControls({
       <div className="st-field-pair">
         <div className="st-field">
           <span className="st-label">攻方 · 直帝</span>
-          <CivPicker id="strategy-civ-self" label="攻方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
+          <CivPicker id="strategy-civ-self" label="攻方文明" value={civ} onChange={(nextCiv) => commitCivOrOpp({ civ: nextCiv })} />
         </div>
         <div className="st-field">
           <span className="st-label">守方 · 发展</span>
-          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(nextOpp) => onChangeShared({ opp: nextOpp })} />
+          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(nextOpp) => commitCivOrOpp({ opp: nextOpp })} />
         </div>
       </div>
 
@@ -150,13 +178,13 @@ export function StrategyFastImperialControls({
       <div className="st-field-pair">
         <FiNumField
           draftKey="fi-aimp" param="aimp" fieldId="fi-aimp" label="攻方抵帝（分）"
-          value={state.aimp} min={18} max={24} error={fieldError('aimp')}
-          onCommit={(next) => onChangeState({ ...state, aimp: next })}
+          value={state.aimp} rawDisplayValue={rawInvalidDisplay('aimp')} min={18} max={24} error={fieldError('aimp')}
+          onCommit={(next) => commitField('aimp', next)}
         />
         <FiNumField
           draftKey="fi-dimp" param="dimp" fieldId="fi-dimp" label="守方抵帝（分）"
-          value={state.dimp} min={22} max={35} error={fieldError('dimp')}
-          onCommit={(next) => onChangeState({ ...state, dimp: next })}
+          value={state.dimp} rawDisplayValue={rawInvalidDisplay('dimp')} min={22} max={35} error={fieldError('dimp')}
+          onCommit={(next) => commitField('dimp', next)}
         />
       </div>
 
@@ -169,7 +197,7 @@ export function StrategyFastImperialControls({
               type="button"
               className="st-chip"
               aria-pressed={state.dtcs === tc}
-              onClick={() => onChangeState({ ...state, dtcs: tc })}
+              onClick={() => commitField('dtcs', tc)}
             >
               <span className="num nw">{tc} 座</span>
             </button>
@@ -180,8 +208,8 @@ export function StrategyFastImperialControls({
 
       <FiNumField
         draftKey="fi-post" param="post" fieldId="fi-post" label="抵帝后观察（分）"
-        value={state.post} min={0} max={10} error={fieldError('post')}
-        onCommit={(next) => onChangeState({ ...state, post: next })}
+        value={state.post} rawDisplayValue={rawInvalidDisplay('post')} min={0} max={10} error={fieldError('post')}
+        onCommit={(next) => commitField('post', next)}
       />
 
       {!access.hasHc && !access.hasBbc ? (
@@ -191,15 +219,15 @@ export function StrategyFastImperialControls({
           {access.hasHc && (
             <FiNumField
               draftKey="fi-ar" param="ar" fieldId="fi-ar" label="靶场（座）"
-              value={state.ar} min={1} max={4} integer error={fieldError('ar')}
-              onCommit={(next) => onChangeState({ ...state, ar: next })}
+              value={state.ar} rawDisplayValue={rawInvalidDisplay('ar')} min={1} max={4} integer error={fieldError('ar')}
+              onCommit={(next) => commitField('ar', next)}
             />
           )}
           {access.hasBbc && (
             <FiNumField
               draftKey="fi-sw" param="sw" fieldId="fi-sw" label="攻城厂（座）"
-              value={state.sw} min={1} max={2} integer error={fieldError('sw')}
-              onCommit={(next) => onChangeState({ ...state, sw: next })}
+              value={state.sw} rawDisplayValue={rawInvalidDisplay('sw')} min={1} max={2} integer error={fieldError('sw')}
+              onCommit={(next) => commitField('sw', next)}
             />
           )}
         </div>
@@ -211,13 +239,13 @@ export function StrategyFastImperialControls({
             <input
               id="fi-pre"
               type="checkbox"
-              checked={state.pre}
-              aria-invalid={fieldError('pre') ? 'true' : undefined}
-              onChange={(e) => onChangeState({ ...state, pre: e.target.checked, preExplicit: true })}
+              checked={preErr ? false : state.pre}
+              aria-invalid={preErr ? 'true' : undefined}
+              onChange={(e) => commitField('pre', preErr ? true : e.target.checked)}
             />
             <span>升帝途中预攒火枪手</span>
           </label>
-          {fieldError('pre') && <p className="st-fi-field-err">{fieldError('pre')}</p>}
+          {preErr && <p className="st-fi-field-err">{preErr}</p>}
         </div>
       )}
 
@@ -225,8 +253,8 @@ export function StrategyFastImperialControls({
         <div className="st-field">
           <span className="st-label">攻方位置</span>
           <div id="fi-drole" tabIndex={-1} className="st-seg-row" role="group" aria-label="攻方位置">
-            <button type="button" className="st-chip" aria-pressed={state.drole === 'flank'} onClick={() => onChangeState({ ...state, drole: 'flank' })}>边家</button>
-            <button type="button" className="st-chip" aria-pressed={state.drole === 'pocket'} onClick={() => onChangeState({ ...state, drole: 'pocket' })}>内家</button>
+            <button type="button" className="st-chip" aria-pressed={state.drole === 'flank'} onClick={() => commitField('drole', 'flank')}>边家</button>
+            <button type="button" className="st-chip" aria-pressed={state.drole === 'pocket'} onClick={() => commitField('drole', 'pocket')}>内家</button>
           </div>
           {fieldError('drole') && <p className="st-fi-field-err">{fieldError('drole')}</p>}
         </div>
@@ -236,7 +264,7 @@ export function StrategyFastImperialControls({
         <span className="st-label">推进距离</span>
         <div id="fi-dtier" tabIndex={-1} className="st-seg-row" role="group" aria-label="推进距离">
           {TIER_OPTIONS.map(([val, label]) => (
-            <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => onChangeState({ ...state, dtier: val })}>
+            <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => commitField('dtier', val)}>
               <span className="nw">{label}</span>
             </button>
           ))}
@@ -250,7 +278,7 @@ export function StrategyFastImperialControls({
             <span className="st-label">拆除目标</span>
             <div id="fi-gtgt" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="拆除目标">
               {FAST_IMPERIAL_TARGETS.map((t) => (
-                <button key={t.id} type="button" className="st-chip" aria-pressed={state.gtgt === t.id} onClick={() => onChangeState({ ...state, gtgt: t.id })}>
+                <button key={t.id} type="button" className="st-chip" aria-pressed={state.gtgt === t.id} onClick={() => commitField('gtgt', t.id)}>
                   {t.label}
                 </button>
               ))}
@@ -262,8 +290,8 @@ export function StrategyFastImperialControls({
             <div className="st-field">
               <span className="st-label">齐射炮型</span>
               <div id="fi-gsu" tabIndex={-1} className="st-seg-row" role="group" aria-label="齐射炮型">
-                <button type="button" className="st-chip" aria-pressed={state.gsu === 36} onClick={() => onChangeState({ ...state, gsu: 36 })}>手推炮</button>
-                <button type="button" className="st-chip" aria-pressed={state.gsu === 1709} onClick={() => onChangeState({ ...state, gsu: 1709 })}>榴弹炮</button>
+                <button type="button" className="st-chip" aria-pressed={state.gsu === 36} onClick={() => commitField('gsu', 36)}>手推炮</button>
+                <button type="button" className="st-chip" aria-pressed={state.gsu === 1709} onClick={() => commitField('gsu', 1709)}>榴弹炮</button>
               </div>
               {fieldError('gsu') && <p className="st-fi-field-err">{fieldError('gsu')}</p>}
             </div>
@@ -271,20 +299,20 @@ export function StrategyFastImperialControls({
 
           <FiNumField
             draftKey="fi-gsn" param="gsn" fieldId="fi-gsn" label="齐射炮数（门）"
-            value={state.gsn} min={1} max={4} integer error={fieldError('gsn')}
-            onCommit={(next) => onChangeState({ ...state, gsn: next })}
+            value={state.gsn} rawDisplayValue={rawInvalidDisplay('gsn')} min={1} max={4} integer error={fieldError('gsn')}
+            onCommit={(next) => commitField('gsn', next)}
           />
 
           {access.hasSe && (
             <label className="st-fi-check">
-              <input id="fi-se" type="checkbox" checked={state.se} onChange={(e) => onChangeState({ ...state, se: e.target.checked })} />
+              <input id="fi-se" type="checkbox" checked={state.se} onChange={(e) => commitField('se', e.target.checked)} />
               <span>攻城技师</span>
             </label>
           )}
 
           {access.hasArtillery && (
             <label className="st-fi-check">
-              <input id="fi-gart" type="checkbox" checked={state.gart} onChange={(e) => onChangeState({ ...state, gart: e.target.checked })} />
+              <input id="fi-gart" type="checkbox" checked={state.gart} onChange={(e) => commitField('gart', e.target.checked)} />
               <span>火炮术 · 仅比较射程</span>
             </label>
           )}

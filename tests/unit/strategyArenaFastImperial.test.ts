@@ -18,6 +18,7 @@ import { calculateSiege } from '../../src/domain/siege';
 import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
 import rawStrategies from '../../data/content/map-strategies.json';
 import { STRATEGY_COMMON_QUERY_KEYS } from '../../src/domain/strategyRoute';
+import { patchFastImperialCiv, patchFastImperialQuery } from '../../src/domain/strategyArenaFastImperialCodec';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
   computeAgeUpLedger,
@@ -399,5 +400,44 @@ describe('arena fast-imperial domain engine (issue 2659)', () => {
     expect(sanitized.state.se).toBe(false);
     expect(sanitized.state.gart).toBe(false);
     expect(sanitized.removedLabels.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('closes R2 P1: incremental URL patches preserve untouched raw invalid params and clear fixed defaults', () => {
+    const def = createDefaultFastImperialState();
+
+    // Repro 1: civ=Italians&gart=1&aimp=30 -> remove gart -> edit dtier=p90 preserves aimp=30
+    const sp1 = new URLSearchParams('map=arena&topic=fast-imperial&civ=Italians&aimp=30');
+    const afterTier = patchFastImperialQuery(sp1, { ...def, dtier: 'p90' }, ['dtier'], '1v1', 'Italians');
+    expect(afterTier.get('dtier')).toBe('p90');
+    expect(afterTier.get('aimp')).toBe('30');
+    const fixedAimp = patchFastImperialQuery(afterTier, { ...def, aimp: 20.5, dtier: 'p90' }, ['aimp'], '1v1', 'Italians');
+    expect(fixedAimp.has('aimp')).toBe(false);
+    expect(fixedAimp.get('dtier')).toBe('p90');
+
+    // Repro 2: sw=3&aimp=30&dtcs=4 -> edit sw=2 preserves aimp=30 and dtcs=4; sw=1 deletes sw
+    const sp2 = new URLSearchParams('map=arena&topic=fast-imperial&sw=3&aimp=30&dtcs=4');
+    const afterSw2 = patchFastImperialQuery(sp2, { ...def, sw: 2 }, ['sw'], '1v1', 'Turks');
+    expect(afterSw2.get('sw')).toBe('2');
+    expect(afterSw2.get('aimp')).toBe('30');
+    expect(afterSw2.get('dtcs')).toBe('4');
+    const afterSw1 = patchFastImperialQuery(afterSw2, { ...def, sw: 1 }, ['sw'], '1v1', 'Turks');
+    expect(afterSw1.has('sw')).toBe(false);
+    expect(afterSw1.get('aimp')).toBe('30');
+
+    // Repro 3: Bohemians pre=2&dtier=bad -> edit dtier=p90 preserves pre=2; pre=true deletes pre
+    const sp3 = new URLSearchParams('map=arena&topic=fast-imperial&civ=Bohemians&pre=2&dtier=bad');
+    const afterBohTier = patchFastImperialQuery(sp3, { ...def, dtier: 'p90' }, ['dtier'], '1v1', 'Bohemians');
+    expect(afterBohTier.get('dtier')).toBe('p90');
+    expect(afterBohTier.get('pre')).toBe('2');
+    const afterBohPre = patchFastImperialQuery(afterBohTier, { ...def, pre: true, dtier: 'p90' }, ['pre'], '1v1', 'Bohemians');
+    expect(afterBohPre.has('pre')).toBe(false);
+    expect(afterBohPre.get('dtier')).toBe('p90');
+
+    // Civ patch cleans valid inapplicable flags but keeps unrelated invalid params
+    const spCiv = new URLSearchParams('civ=Turks&opp=Italians&gart=1&aimp=30&pre=2');
+    const afterCiv = patchFastImperialCiv(spCiv, 'Italians', 'Italians', CORE, trees, true);
+    expect(afterCiv.has('gart')).toBe(false);
+    expect(afterCiv.get('aimp')).toBe('30');
+    expect(afterCiv.get('pre')).toBe('2');
   });
 });

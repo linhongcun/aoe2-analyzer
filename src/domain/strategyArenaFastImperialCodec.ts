@@ -406,3 +406,53 @@ export function sanitizeFastImperialForCiv(
   }
   return { state: { ...prev, gsu, se, gart, pre, preExplicit }, removedLabels: removed };
 }
+
+export type FastImperialEditableKey = keyof Omit<FastImperialState, 'preExplicit'>;
+
+/**
+ * 按键增量更新直帝专题 URL 查询参数：
+ * 仅修改 changedKeys（若新值等于默认则 delete 以消除原非法值），完整保留其余未触碰的原始参数（含非法参数）。
+ */
+export function patchFastImperialQuery(
+  currentSp: URLSearchParams,
+  nextState: FastImperialState,
+  changedKeys: readonly FastImperialEditableKey[],
+  size: MapMatchSize,
+  civ: string,
+): URLSearchParams {
+  const enc = encodeFastImperialQuery(nextState, size, civ);
+  const next = new URLSearchParams(currentSp);
+  for (const key of changedKeys) {
+    const val = enc[key];
+    next.delete(key);
+    if (val !== undefined) next.set(key, val);
+  }
+  return next;
+}
+
+/**
+ * 仅更新攻/守文明并清理对新攻方已不适用的合法标记（gsu=1709、se=1、gart=1、非波希米亚的合法 pre=0/1），
+ * 完整保留其余未修复的原始非法参数（如 aimp=30、sw=3、dtier=bad、pre=2）。
+ */
+export function patchFastImperialCiv(
+  currentSp: URLSearchParams,
+  nextCiv: string,
+  nextOpp: string,
+  core: Core,
+  trees: Trees,
+  civChanged: boolean,
+): URLSearchParams {
+  const next = new URLSearchParams(currentSp);
+  next.set('civ', nextCiv);
+  next.set('opp', nextOpp);
+  if (!civChanged) return next;
+  const access = getFastImperialAccess(core, trees, nextCiv);
+  if (next.getAll('gsu').length === 1 && next.get('gsu') === '1709' && !access.hasBombard) next.delete('gsu');
+  if (next.getAll('se').length === 1 && next.get('se') === '1' && !access.hasSe) next.delete('se');
+  if (next.getAll('gart').length === 1 && next.get('gart') === '1' && !access.hasArtillery) next.delete('gart');
+  if (nextCiv !== 'Bohemians' && next.getAll('pre').length === 1) {
+    const preRaw = next.get('pre');
+    if (preRaw === '0' || preRaw === '1') next.delete('pre');
+  }
+  return next;
+}

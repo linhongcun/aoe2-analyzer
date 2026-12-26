@@ -212,3 +212,88 @@ test('R1 regressions: civ switch input rebind & hidden error clear, fail-closed 
   await expect(page.locator('.st-fi-duel-card.is-match')).toHaveCount(1);
   await expect(page.locator('.st-fi-duel-card.is-match')).toContainText('4. 拜占庭折扣精锐掷矛');
 });
+
+test('R2 regressions: ordinary edits preserve untouched raw invalid URL params, default fixes clear errors, and 75 HP stays single-line', async ({ page }) => {
+  // R2 P1 repro 1: Italians gart=1 & aimp=30 -> Enter remove gart -> click 远 · P90 -> aimp=30 stays, raw 30 displayed -> fix to default 20.5 unlocks copy
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Italians&gart=1&aimp=30', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#fi-aimp')).toHaveValue('30');
+  await page.locator('#fi-conflict-gart').press('Enter');
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).not.toHaveURL(/gart=/);
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '远 · P90' }).click();
+  await expect(page).toHaveURL(/dtier=p90/);
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page.locator('#fi-aimp')).toHaveValue('30');
+  await expect(page.locator('#strategy-results')).not.toContainText('24:17.5');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+  await page.locator('#fi-aimp').fill('20.5');
+  await expect(page).not.toHaveURL(/aimp=/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeEnabled();
+
+  // R2 P1 repro 2: sw=3 & aimp=30 & dtcs=4 -> edit sw=2 preserves aimp=30 & dtcs=4 -> fix sw=1 & aimp=20.5 unlocks copy
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&sw=3&aimp=30&dtcs=4', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#fi-sw')).toHaveValue('3');
+  await expect(page.locator('#fi-aimp')).toHaveValue('30');
+  await page.locator('#fi-sw').fill('2');
+  await expect(page).toHaveURL(/sw=2/);
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page).toHaveURL(/dtcs=4/);
+  await expect(page.locator('#strategy-results')).not.toContainText('22:21.1');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+  await page.locator('#fi-sw').fill('1');
+  await expect(page).not.toHaveURL(/sw=/);
+  await expect(page).toHaveURL(/aimp=30/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.locator('#fi-aimp').fill('20.5');
+  await expect(page).not.toHaveURL(/aimp=/);
+  await expect(page).toHaveURL(/dtcs=4/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeEnabled();
+
+  // R2 P1 repro 3: Bohemians pre=2 & dtier=bad -> click 远 · P90 keeps pre=2 -> clicking #fi-pre sets default ON and clears error
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians&pre=2&dtier=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '远 · P90' }).click();
+  await expect(page).toHaveURL(/dtier=p90/);
+  await expect(page).toHaveURL(/pre=2/);
+  await expect(page.locator('#strategy-results')).toContainText('预攒无效');
+  await expect(page.locator('#strategy-results')).not.toContainText('28 火枪');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeDisabled();
+  await page.locator('#fi-pre').click();
+  await expect(page).not.toHaveURL(/pre=/);
+  await expect(page.locator('#fi-pre')).toBeChecked();
+  await expect(page.locator('#strategy-results')).toContainText('28 火枪');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('[data-dock-action^="action-0:"]')).toBeEnabled();
+
+  // R2 P2: 1280 light 56-civ Turks evidence renders 75 HP / 50 HP / 100 HP each on a single line (.num.nw)
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Turks', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    theme: 'light',
+    waitFonts: true,
+  });
+  await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
+  await page.locator('#strategy-56-table .st-56-card', { hasText: '土耳其' }).getByRole('button', { name: '查看土耳其依据' }).click();
+  const evBox = page.locator('#strategy-56-table .st-56-card', { hasText: '土耳其' }).locator('.st-56-evidence');
+  await expect(evBox).toBeVisible();
+  for (const token of ['75 HP', '50 HP', '100 HP']) {
+    const rectsCount = await evBox.locator('.num.nw', { hasText: token }).first().evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(rectsCount, `Turks evidence ${token} single-line`).toBe(1);
+  }
+});

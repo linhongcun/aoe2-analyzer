@@ -26,6 +26,19 @@ const PARTICIPATES_LABEL: Readonly<Record<string, string>> = {
   unverified: '未核实，未计入',
 };
 
+const UNIT_NUM_RE = /(\d+(?:\.\d+)?\s*(?:HP|格\/秒|格|秒|木|金|肉|石|发|点|%))(?![A-Za-z0-9])/gu;
+
+function renderEvidenceBasis(text: string) {
+  const parts = text.split(UNIT_NUM_RE);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx} className="num nw">{part}</span>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function StrategyCivMatrix({
   columns,
   highlights,
@@ -208,7 +221,7 @@ export function StrategyCivMatrix({
                                 <>
                                   <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
                                   <div><dt>适用条件</dt><dd>{evDetail.condition}</dd></div>
-                                  <div><dt>实际数值</dt><dd>{evDetail.dataBasis}</dd></div>
+                                  <div><dt>实际数值</dt><dd>{renderEvidenceBasis(evDetail.dataBasis)}</dd></div>
                                   <div><dt>数据来源</dt><dd>{evDetail.sourceLabel}（{evDetail.version}）</dd></div>
                                   <div>
                                     <dt>是否计入</dt>
@@ -325,7 +338,7 @@ export function StrategyCivMatrix({
                           <dl key={evDetail.id} className="st-evidence-dl">
                             <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
                             <div><dt>适用条件</dt><dd>{evDetail.condition}</dd></div>
-                            <div><dt>实际数值</dt><dd>{evDetail.dataBasis}</dd></div>
+                            <div><dt>实际数值</dt><dd>{renderEvidenceBasis(evDetail.dataBasis)}</dd></div>
                             <div><dt>数据来源</dt><dd>{evDetail.sourceLabel}（{evDetail.version}）</dd></div>
                             <div>
                               <dt>是否计入</dt>

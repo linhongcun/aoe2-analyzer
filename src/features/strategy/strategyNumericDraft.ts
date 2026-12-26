@@ -14,6 +14,7 @@ export interface UseStrategyNumericDraftOptions {
   readonly fieldId: string;
   readonly label: string;
   readonly value: number | null;
+  readonly displayValue?: string | null;
   readonly min: number;
   readonly max: number;
   readonly integer?: boolean;
@@ -35,6 +36,7 @@ export function useStrategyNumericDraft({
   fieldId,
   label,
   value,
+  displayValue,
   min,
   max,
   integer = false,
@@ -119,7 +121,13 @@ export function useStrategyNumericDraft({
     reportDraftError(key, null, scopeKey);
   }, [reportDraftError, key, scopeKey]);
 
-  const text = activeDraft ? activeDraft.text : value !== null ? String(value) : '';
+  const text = activeDraft
+    ? activeDraft.text
+    : displayValue !== undefined && displayValue !== null
+      ? displayValue
+      : value !== null
+        ? String(value)
+        : '';
   const invalid = activeDraft !== null && parseValid(activeDraft.text) === null;
   return { text, invalid, onChange: () => {}, onBlur, clear };
 }
