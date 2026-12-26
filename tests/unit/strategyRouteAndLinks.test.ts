@@ -21,17 +21,19 @@ import {
   buildStrategyDuelLink,
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
-  buildStrategyMixedDuelHref,
   buildStrategyProductionLink,
   buildStrategySandboxHref,
   buildStrategySiegeLink,
 } from '../../src/domain/strategyDeepLinks';
+import { buildStrategyMixedDuelHref } from '../../src/domain/strategyBlackForestChoke';
+import { formationRoutesForAge } from '../../src/domain/civFormations';
+import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
 import { trees } from './helpers';
 
-describe('strategyRoute & topic query lossless codecs (issue 2644)', () => {
-  it('registers only arena in phase 1 and prevents extra from overriding common keys', () => {
-    expect(STRATEGY_MAP_REGISTRY.map((r) => r.mapId)).toEqual(['arena']);
+describe('strategyRoute & topic query lossless codecs (issue 2644 / issue 2645)', () => {
+  it('registers all four maps in order and prevents extra from overriding common keys', () => {
+    expect(STRATEGY_MAP_REGISTRY.map((r) => r.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
     const href = buildStrategyHref({
       map: 'arena',
       topic: 'castle-drop',
@@ -146,7 +148,7 @@ describe('strategyRoute & topic query lossless codecs (issue 2644)', () => {
 
     const mixHref = buildStrategyMixedDuelHref(
       {
-        rule: '2026-04-06',
+        rule: MIXED_RULE,
         a: { civ: 'Spanish', age: '3', techs: [], rows: [{ uid: '38', qty: '2' }] },
         b: { civ: 'Teutons', age: '3', techs: [], rows: [{ uid: '93', qty: '3' }] },
       },
@@ -154,8 +156,10 @@ describe('strategyRoute & topic query lossless codecs (issue 2644)', () => {
     );
     expect(mixHref).toContain(`data=${encodeURIComponent(mixedDataVersion(dataSources))}`);
 
-    expect(buildStrategyFormationsLink('Spanish', 3, 4).href).not.toContain('relics=');
-    expect(buildStrategyFormationsLink('Spanish', 4, 4).href).toContain('relics=4');
+    const spRoutes = formationRoutesForAge('Spanish', 3).map((r) => ({ id: r.id }));
+    const spImpRoutes = formationRoutesForAge('Spanish', 4).map((r) => ({ id: r.id }));
+    expect(buildStrategyFormationsLink('Spanish', 3, 4, undefined, spRoutes).href).not.toContain('relics=');
+    expect(buildStrategyFormationsLink('Spanish', 4, 4, undefined, spImpRoutes).href).toContain('relics=4');
     expect(buildStrategyProductionLink(CORE, trees, 'Armenians', 3, 1811, 1806).href).toContain('rows=1811%3A1806%3A1');
     expect(buildStrategySiegeLink(null, false).href).toBeNull();
     expect(buildStrategyConstructionLink(null).href).toBeNull();

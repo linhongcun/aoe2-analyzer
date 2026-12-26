@@ -97,6 +97,7 @@ def _validate_manifest_entries(report: dict[str, Any], manifest_slice: dict[str,
 
     seen_mids: set[str] = set()
     seen_guids: set[str] = set()
+    report_by_mid: dict[str, dict[str, Any]] = {}
     normal_cnt = 0
     explored_cnt = 0
     for idx, entry in enumerate(entries):
@@ -108,12 +109,15 @@ def _validate_manifest_entries(report: dict[str, Any], manifest_slice: dict[str,
             raise ValueError(f"Duplicate or empty guid at index {idx}: {guid}")
         seen_mids.add(mid)
         seen_guids.add(guid)
+        report_by_mid[mid] = entry
         if entry.get("leaderboard") != "unranked":
             raise ValueError(f"Entry {mid} has unexpected leaderboard: {entry.get('leaderboard')}")
         if entry.get("build") != TARGET_BUILD:
             raise ValueError(f"Entry {mid} has wrong build: {entry.get('build')}")
         if entry.get("actualGridDim") != 120:
             raise ValueError(f"Entry {mid} has wrong actualGridDim: {entry.get('actualGridDim')}")
+        if "mapSize" in entry and entry.get("mapSize") != "1v1":
+            raise ValueError(f"Entry {mid} has wrong mapSize: {entry.get('mapSize')}")
         reveal = entry.get("revealMap")
         if reveal == "normal":
             normal_cnt += 1
@@ -122,19 +126,57 @@ def _validate_manifest_entries(report: dict[str, Any], manifest_slice: dict[str,
         else:
             raise ValueError(f"Entry {mid} has forbidden revealMap: {reveal}")
 
-    slice_mids = [str(e.get("matchId") or "") for e in slice_entries]
-    slice_guids = [str(e.get("guid") or "") for e in slice_entries]
-    if set(slice_mids) != seen_mids or set(slice_guids) != seen_guids:
+    slice_seen_mids: set[str] = set()
+    slice_seen_guids: set[str] = set()
+    slice_normal_cnt = 0
+    slice_explored_cnt = 0
+    for idx, s_entry in enumerate(slice_entries):
+        mid = str(s_entry.get("matchId") or "")
+        guid = str(s_entry.get("guid") or "")
+        if not mid or mid in slice_seen_mids:
+            raise ValueError(f"Manifest slice duplicate or empty matchId at index {idx}: {mid}")
+        if not guid or guid in slice_seen_guids:
+            raise ValueError(f"Manifest slice duplicate or empty guid at index {idx}: {guid}")
+        r_entry = report_by_mid.get(mid)
+        if r_entry is None:
+            raise ValueError(f"Manifest slice entry {mid} missing from report manifest")
+        slice_seen_mids.add(mid)
+        slice_seen_guids.add(guid)
+        if s_entry.get("leaderboard") != "unranked":
+            raise ValueError(f"Manifest slice entry {mid} has unexpected leaderboard: {s_entry.get('leaderboard')}")
+        if s_entry.get("build") != TARGET_BUILD:
+            raise ValueError(f"Manifest slice entry {mid} has wrong build: {s_entry.get('build')}")
+        if s_entry.get("actualGridDim") != 120:
+            raise ValueError(f"Manifest slice entry {mid} has wrong actualGridDim: {s_entry.get('actualGridDim')}")
+        if "mapSize" in s_entry and s_entry.get("mapSize") != "1v1":
+            raise ValueError(f"Manifest slice entry {mid} has wrong mapSize: {s_entry.get('mapSize')}")
+        s_reveal = s_entry.get("revealMap")
+        if s_reveal == "normal":
+            slice_normal_cnt += 1
+        elif s_reveal == "explored":
+            slice_explored_cnt += 1
+        else:
+            raise ValueError(f"Manifest slice entry {mid} has forbidden revealMap: {s_reveal}")
+        for field in ("guid", "build", "leaderboard", "revealMap", "actualGridDim"):
+            if s_entry.get(field) != r_entry.get(field):
+                raise ValueError(f"Manifest slice entry {mid} field {field} mismatch: slice={s_entry.get(field)} vs report={r_entry.get(field)}")
+        for opt_field in ("mapSize", "visibility"):
+            if (opt_field in s_entry or opt_field in r_entry) and s_entry.get(opt_field) != r_entry.get(opt_field):
+                raise ValueError(f"Manifest slice entry {mid} field {opt_field} mismatch: slice={s_entry.get(opt_field)} vs report={r_entry.get(opt_field)}")
+
+    if slice_seen_mids != seen_mids or slice_seen_guids != seen_guids:
         raise ValueError("Report manifest and manifest slice entries differ")
 
-    if normal_cnt + explored_cnt != sample_count:
-        raise ValueError(f"Reveal map sum mismatch: {normal_cnt} + {explored_cnt} != {sample_count}")
+    if slice_normal_cnt != normal_cnt or slice_explored_cnt != explored_cnt:
+        raise ValueError(f"Manifest slice reveal count mismatch: slice=({slice_normal_cnt},{slice_explored_cnt}) vs report=({normal_cnt},{explored_cnt})")
+    if slice_normal_cnt + slice_explored_cnt != sample_count:
+        raise ValueError(f"Reveal map sum mismatch: {slice_normal_cnt} + {slice_explored_cnt} != {sample_count}")
     for label, obj in (("report", report), ("manifest_slice", manifest_slice)):
         rb = obj.get("revealMapBreakdown") or {}
-        if rb.get("normalMatchCount") != normal_cnt or rb.get("exploredMatchCount") != explored_cnt:
-            raise ValueError(f"{label} revealMapBreakdown mismatch: {rb} vs normal={normal_cnt}, explored={explored_cnt}")
+        if rb.get("normalMatchCount") != slice_normal_cnt or rb.get("exploredMatchCount") != slice_explored_cnt:
+            raise ValueError(f"{label} revealMapBreakdown mismatch: {rb} vs normal={slice_normal_cnt}, explored={slice_explored_cnt}")
 
-    return sample_count, normal_cnt, explored_cnt
+    return sample_count, slice_normal_cnt, slice_explored_cnt
 
 
 def _range_from_q(q: dict[str, float], is_calibrated: bool) -> dict[str, float]:

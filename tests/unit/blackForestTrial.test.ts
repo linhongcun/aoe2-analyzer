@@ -14,6 +14,8 @@ import {
 } from '../../src/domain/buildMapEnv';
 import { validateCustomBuildGoal, type CustomBuildGoal } from '../../src/domain/customBuildPlanner';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { DEFAULT_CUSTOM_BUILD_DRAFT, type CustomBuildDraft } from '../../src/features/builds/custom/customBuildCodec';
+import { goalFromDraft, planDraft, targetAgeTiming } from '../../src/features/builds/custom/plannerAdapter';
 import { supportsMapHerdChoice } from '../../src/features/builds/custom/customBuildHerdCodec';
 
 const ctx = { core: CORE, trees, eco: ECO };
@@ -236,5 +238,57 @@ describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 18
       expect(err!.messageZh).toContain('家池记录不完整');
       expect(err!.focusAnchor).toEqual({ section: 'production', rowIndex: 1, entityId: 13 });
     }
+  });
+
+  it('P1-1：goalFromDraft 与 planDraft 贯通黑森林三档（站距、转矿与求解哈希互异，小样本降级 typical）', () => {
+    const baseDraft: CustomBuildDraft = { ...DEFAULT_CUSTOM_BUILD_DRAFT, mapId: 'black-forest', herd: 'cow' };
+    const seenHashes = new Set<string>();
+    const reachByTier: Record<string, number | undefined> = {};
+    const firstUnitByTier: Record<string, number | undefined> = {};
+    const goldByTier: Record<string, number | undefined> = {};
+
+    for (const tier of ['min', 'typical', 'max'] as const) {
+      const draft: CustomBuildDraft = { ...baseDraft, tier };
+      const goal = goalFromDraft(draft, bf1v1);
+      expect(goal.mapContext?.tier, tier).toBe(tier);
+      goldByTier[tier] = goal.simParams?.siteDistances?.gold;
+      expect(goal.simParams?.harassmentMapGoldDefaults).toEqual(extractMapGoldRelocateDefaults(bf1v1, tier));
+
+      const res = planDraft({ ...ctx, mapModelOverride: bf1v1 }, draft);
+      expect(res.status, tier).toBe('feasible');
+      seenHashes.add(JSON.stringify(res));
+      reachByTier[tier] = targetAgeTiming(res).at ?? undefined;
+      firstUnitByTier[tier] = res.milestones?.firstUnitDoneAt ?? undefined;
+    }
+
+    expect(seenHashes.size).toBe(3);
+    expect(goldByTier.min).toBeCloseTo(7.66, 2);
+    expect(goldByTier.typical).toBeCloseTo(8.24, 2);
+    expect(goldByTier.max).toBeCloseTo(9.24, 2);
+    expect(reachByTier.min).toBeCloseTo(1065.5, 1);
+    expect(reachByTier.typical).toBeCloseTo(1029.5, 1);
+    expect(reachByTier.max).toBeCloseTo(1040.4, 1);
+    expect(firstUnitByTier.min).toBeCloseTo(1090.5, 1);
+    expect(firstUnitByTier.typical).toBeCloseTo(1054.5, 1);
+    expect(firstUnitByTier.max).toBeCloseTo(1065.4, 1);
+
+    // 小样本（整档未满多局校准）仍自动降级 typical，不误放开三档
+    const uncalibrated: MapPhysicalModel = structuredClone(bf1v1);
+    for (const r of uncalibrated.spatialRoutes ?? []) {
+      if (r.metric.status === 'known' && r.metric.samples) {
+        r.metric.samples = { ...r.metric.samples, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+      }
+    }
+    for (const metric of Object.values(uncalibrated.distances)) {
+      if (metric?.status === 'known' && metric.samples) {
+        metric.samples = { ...metric.samples, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+      }
+    }
+    if (uncalibrated.goldExposureStats) uncalibrated.goldExposureStats = { ...uncalibrated.goldExposureStats, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+    if (uncalibrated.elevationProfile) uncalibrated.elevationProfile = { ...uncalibrated.elevationProfile, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+    if (uncalibrated.chokepointProfile) uncalibrated.chokepointProfile = { ...uncalibrated.chokepointProfile, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+    const fallbackGoal = goalFromDraft({ ...baseDraft, tier: 'max' }, uncalibrated);
+    expect(fallbackGoal.mapContext?.tier).toBe('typical');
+    expect(fallbackGoal.simParams?.siteDistances?.gold).toBeCloseTo(8.24, 2);
   });
 });

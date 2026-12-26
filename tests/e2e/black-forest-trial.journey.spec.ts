@@ -2,31 +2,67 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe('黑森林 1v1 三档试算、断网重试与 360/390 双主题旅程（issue 2629）', () => {
-  test('手点三档与分享链接重开均真实联动数值且零旧单局残留', async ({ page }) => {
+  test('手点三档与分享链接重开均真实联动林道与城堡时间线且零旧单局残留', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
 
     await page.goto('./#/sandbox?v=1&map=black-forest&size=1v1&trial=bf_1v1&tier=min&herd=cow');
     await expect(page.getByTestId('bf-trial-panel')).toBeVisible();
     const minWalk = (await page.getByTestId('bf-choke-walkable').textContent()) ?? '';
+    await expect(page.getByTestId('sbx-ms-reach_age')).toContainText('17:45.5');
     expect(page.url()).toContain('tier=min');
     expect(page.url()).toContain('herd=cow');
     expect(await page.content()).not.toMatch(/526233032|单局样本试算|本局两家均未观察到家池/);
 
-    // 手点切至偏远档，核对数值变化与 URL
+    // 手点切至典型档，核对实际到达城堡时间线（非单调：17:45.5 -> 17:09.5 -> 17:20.4）
+    await page.getByTestId('sbx-result-tier-typical').click();
+    await expect(page).toHaveURL(/tier=typical/);
+    await expect(page.getByTestId('bf-choke-walkable')).not.toHaveText(minWalk);
+    const typWalk = (await page.getByTestId('bf-choke-walkable').textContent()) ?? '';
+    await expect(page.getByTestId('sbx-ms-reach_age')).toContainText('17:09.5');
+
+    // 手点切至偏远档，核对林道与城堡时间线同步更新
     await page.getByTestId('sbx-result-tier-max').click();
     await expect(page).toHaveURL(/tier=max/);
-    await expect(page.getByTestId('bf-choke-walkable')).not.toHaveText(minWalk);
+    await expect(page.getByTestId('bf-choke-walkable')).not.toHaveText(typWalk);
     const maxWalk = (await page.getByTestId('bf-choke-walkable').textContent()) ?? '';
+    await expect(page.getByTestId('sbx-ms-reach_age')).toContainText('17:20.4');
 
-    // 分享链接重开验证数值与档位一致
-    const reopenUrl = page.url();
-    await page.goto('./#/');
-    await page.goto(reopenUrl);
-    await expect(page.getByTestId('bf-trial-panel')).toBeVisible();
-    await expect(page.getByTestId('bf-choke-walkable')).toHaveText(maxWalk);
-    await expect(page.getByTestId('sbx-result-tier-max')).toHaveAttribute('aria-checked', 'true');
+    // 分享链接重开验证三档里程碑与面板数值均一致
+    for (const [tier, expectedReach, expectedWalk] of [
+      ['min', '17:45.5', minWalk],
+      ['typical', '17:09.5', typWalk],
+      ['max', '17:20.4', maxWalk],
+    ] as const) {
+      await page.goto('./#/');
+      await page.goto(`./#/sandbox?v=1&map=black-forest&size=1v1&trial=bf_1v1&tier=${tier}&herd=cow`);
+      await expect(page.getByTestId('bf-trial-panel')).toBeVisible();
+      await expect(page.getByTestId('bf-choke-walkable')).toHaveText(expectedWalk);
+      await expect(page.getByTestId('sbx-ms-reach_age')).toContainText(expectedReach);
+      await expect(page.getByTestId(`sbx-result-tier-${tier}`)).toHaveAttribute('aria-checked', 'true');
+    }
     expect(errors).toEqual([]);
+  });
+
+  test('他图首次手选黑森林回到典型档，桌面非排位清单 aria-label 一致（P2-1/P2-3）', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('./#/sandbox?map=arena&tier=max');
+    await expect(page.getByTestId('sbx-map-tier-max')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('sbx-map-opt-black-forest').click();
+    await expect(page.getByTestId('sbx-map-tier-typical')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('sbx-map-tier-max').click();
+    await expect(page.getByTestId('sbx-map-tier-max')).toHaveAttribute('aria-checked', 'true');
+    // 重复点击黑森林保留当前已选档位
+    await page.getByTestId('sbx-map-opt-black-forest').click();
+    await expect(page.getByTestId('sbx-map-tier-max')).toHaveAttribute('aria-checked', 'true');
+
+    // 桌面展开非排位黑森林 1v1 录像清单，核对表格容器 aria-label
+    await page.goto('./#/maps?map=black-forest&size=1v1');
+    await page.getByTestId('map-wb-provenance-details').locator('summary').first().click();
+    const drawer = page.getByTestId('map-replay-manifest-details');
+    await drawer.locator('summary').click();
+    await expect(page.getByTestId('map-manifest-table')).toBeVisible();
+    await expect(drawer.locator('.map-wb-table-wrap')).toHaveAttribute('aria-label', '1v1 非排位录像清单');
   });
 
   test('360×820 下模型分包与懒面板分包两路断网重试均恢复且保留 max/cow/v=1/trial', async ({ browser }) => {

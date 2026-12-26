@@ -74,10 +74,11 @@ export function useSandboxMapFlow({
       });
       return;
     }
-    // issue 2620：表单切图严格 formEdit 零隐式求解，始终提示确认后生成
+    // issue 2620 / issue 2629：表单切图严格 formEdit 零隐式求解；从他图首次手选黑森林回到默认典型档
     const nextBfSupportsTier = nextMapId === 'black-forest' && resolveSandboxMapCapability('black-forest', '1v1').supportsTierChoice;
+    const resetBfTier = nextMapId === 'black-forest' && (draft.mapId !== 'black-forest' || !nextBfSupportsTier);
     applyMapSelection(nextMapId, {
-      tier: (nextMapId === 'black-forest' && !nextBfSupportsTier) || nextMapId === null ? 'typical' : draft.tier,
+      tier: resetBfTier || nextMapId === null ? 'typical' : draft.tier,
       herd: nextMapId === null ? 'sheep' : draft.herd,
       autosolve: false, message: '已更新计算条件，请确认后生成。',
     });

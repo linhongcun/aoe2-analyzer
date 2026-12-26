@@ -252,6 +252,32 @@ class AssembleBlackForestTest(unittest.TestCase):
         self.assertEqual(built["distances"]["siteDeerFromTcTiles"]["status"], "unknown")
         self.assertIsNone(built["distances"]["siteDeerFromTcTiles"]["range"])
 
+    def test_rejects_tampered_manifest_slice_entries_row_by_row(self) -> None:
+        doc = json.loads((REPO_ROOT / "data/game/mapModels.json").read_text(encoding="utf-8"))
+        base_bf1 = next(m for m in doc["maps"] if m["mapId"] == "black-forest" and m["matchSize"] == "1v1")
+        cases = [
+            ("all_visible_slice", "revealMap", "all_visible"),
+            ("ranked_slice", "leaderboard", "rm_1v1"),
+            ("wrong_build_slice", "build", 185872),
+            ("guid_swap_slice", "guid", "ffffffff-ffff-4fff-8fff-ffffffffffff"),
+            ("wrong_grid_slice", "actualGridDim", 200),
+            ("wrong_map_size_slice", "mapSize", "2v2"),
+        ]
+        for label, key, bad_val in cases:
+            with self.subTest(label=label):
+                rep, sl = _make_report_and_slice(n=32, normal=26, explored=6)
+                tampered_sl = copy.deepcopy(sl)
+                tampered_sl["entries"][0][key] = bad_val
+                with self.assertRaises(ValueError):
+                    build_black_forest_1v1_model(base_bf1, rep, tampered_sl)
+
+        # Swapping revealMap between normal and explored on slice only must fail paired check
+        rep_flip, sl_flip = _make_report_and_slice(n=32, normal=26, explored=6)
+        tampered_flip = copy.deepcopy(sl_flip)
+        tampered_flip["entries"][0]["revealMap"] = "explored"
+        with self.assertRaises(ValueError):
+            build_black_forest_1v1_model(base_bf1, rep_flip, tampered_flip)
+
 
 if __name__ == "__main__":
     unittest.main()

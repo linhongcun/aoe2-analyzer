@@ -11,16 +11,22 @@ import { buildFullSearchIndex } from './searchTestIndex';
 const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
-  it('registers all 15 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(15);
+  it('registers all 21 direct entries with zero heavy runtime imports and clean badges', () => {
+    expect(SEARCH_SUB_TASKS).toHaveLength(21);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
     const byId = new Map(SEARCH_SUB_TASKS.map((it) => [it.id, it]));
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '看板')).toHaveLength(7);
-    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(2);
+    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(8);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
     expect(byId.get('strategy-arena-castle-drop')?.href).toBe('/strategy?map=arena&topic=castle-drop');
+    expect(byId.get('strategy-arabia-hill-control')?.href).toBe('/strategy?map=arabia&topic=hill-control');
+    expect(byId.get('strategy-arabia-feudal-pressure')?.href).toBe('/strategy?map=arabia&topic=feudal-pressure');
+    expect(byId.get('strategy-black-forest-chokepoint')?.href).toBe('/strategy?map=black-forest&topic=chokepoint');
+    expect(byId.get('strategy-black-forest-tree-cut')?.href).toBe('/strategy?map=black-forest&topic=tree-cut');
+    expect(byId.get('strategy-nomad-dock-boom')?.href).toBe('/strategy?map=nomad&topic=dock-boom');
+    expect(byId.get('strategy-nomad-close-neighbor')?.href).toBe('/strategy?map=nomad&topic=close-neighbor');
     expect(PAGE_SEARCH_EXTRAS.strategy?.aliases).toContain('战略');
     expect(byId.get('about-data')).toMatchObject({ zh: '关于数据', href: '/about-data', badge: '资料' });
     expect(byId.get('production-army-supply')).toMatchObject({ zh: '阵容补给', href: '/production?mode=army-supply', badge: '子模式' });

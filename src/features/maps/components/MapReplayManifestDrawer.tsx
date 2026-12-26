@@ -131,7 +131,7 @@ export function MapReplayManifestDrawer({ mapId, matchSize, calibration, loadMan
                 ))}
               </ul>
             ) : (
-              <div className="map-wb-table-wrap" tabIndex={0} aria-label={`${matchSize} 官方录像溯源清单`}>
+              <div className="map-wb-table-wrap" tabIndex={0} aria-label={`${matchSize} ${isUnranked ? '非排位录像清单' : '官方录像溯源清单'}`}>
                 <table className="map-wb-prov-table map-manifest-table" data-testid="map-manifest-table">
                   <thead>
                     <tr><th>对局 ID 与日期</th><th>队列与分段</th><th>校验状态</th><th>录像 SHA-256</th><th>代表测距（原始 2 位小数）</th></tr>
