@@ -110,10 +110,10 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     expect(bingOpen.groups.map((g) => g.key)).toEqual(bing.groups.map((g) => g.key));
 
     const s0 = searchGrouped(fullIndex, 's');
-    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([4, 28]);
+    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([4, 29]);
     expect([group(s0, 'entities').shown, group(s0, 'entities').total]).toEqual([26, 302]);
     const sOpen = extra('s', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([28, 28]);
+    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([29, 29]);
     expect(group(sOpen, 'entities')).toEqual(group(s0, 'entities'));
     const sEntitiesOpen = extra('s', 'entities', SEARCH_EXPAND_STEP);
     const sBoth = searchGrouped(fullIndex, 's', 30, BONUS_INLINE_LIMIT, { pages: SEARCH_EXPAND_STEP, entities: SEARCH_EXPAND_STEP });
