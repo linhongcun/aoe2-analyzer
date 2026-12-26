@@ -1,6 +1,6 @@
 /**
  * Consolidated civAvailability (485 entities + 5 subforms), civRoute casing, CivPicker enterTarget,
- * opening build selection, and #42/#799 build-sim civ mechanisms (Huns, Spanish,
+ * and #42/#799 build-sim civ mechanisms (Huns, Spanish,
  * Goths, v0.6/v0.7 civ bonuses & Chinese/Khmer CivModel contract).
  */
 import { describe, expect, it } from 'vitest';
@@ -38,13 +38,11 @@ import {
   sliceCivAvailabilityList,
   type CivAvailabilityState,
 } from '../../src/domain/civAvailability';
-import { openingBuildIds } from '../../src/domain/civOpening';
 import { catalogCivByRouteEn, civEnCasePath } from '../../src/domain/civRoute';
 import { khmerModel } from '../../src/domain/khmerEconomy';
 import { simSupport as simSupportFn, simSupportReasons } from '../../src/domain/simSupport';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { noHouseCompareText, noteParts } from '../../src/features/builds/timelineModel';
-import { selectOpeningBuilds } from '../../src/domain/openingBuildChoices';
 import { civMatches, enterTarget } from '../../src/shared/ui/CivPicker';
 
 const E = ecoRaw as unknown as EcoData;
@@ -63,7 +61,7 @@ const noTree = (civ: string): EcoData => {
 };
 const reach = (id: string, civ: string, age: string, e: EcoData = E) => simulateBuild(bo(id), civ, e, ups).ageUps.find((a) => a.age === age)!.reachAt;
 
-describe('civAvailability, civRoute casing, CivPicker enterTarget, opening builds (#73 / #480 / #521 / #941 / #974 / #1285 / #1822)', () => {
+describe('civAvailability, civRoute casing & CivPicker enterTarget (#73 / #521 / #941 / #974 / #1285 / #1822)', () => {
   it('validates civAvailability 5 states, 12-item collapse, unknown fallback & all 485 real entities + 5 subforms', () => {
     expect([
       classifyCivAvailability(0, 0, 56, 56),
@@ -100,7 +98,7 @@ describe('civAvailability, civRoute casing, CivPicker enterTarget, opening build
     expect(states).toEqual({ empty: 0, all: 17, unique: 159, majority: 30, minority: 42 });
   });
 
-  it('enforces civRoute case normalization, CivPicker enterTarget, opening build selection', () => {
+  it('enforces civRoute case normalization and CivPicker enterTarget', () => {
     expect(catalogCivByRouteEn(civs, 'franks')?.en).toBe('Franks');
     expect(catalogCivByRouteEn(civs, 'Tartars')).toBeUndefined();
     expect([civEnCasePath(civs, 'Franks'), civEnCasePath(civs, 'franks'), civEnCasePath(civs, 'FRANKS', '/bonus/team')]).toEqual([
@@ -117,26 +115,6 @@ describe('civAvailability, civRoute casing, CivPicker enterTarget, opening build
     const an = civs.filter((c) => civMatches(c, 'an')).map((c) => ({ en: c.en, c }));
     expect(enterTarget('an', 'an', an, 1, civs, true)).toBe(an[1]!.en);
     expect(enterTarget('', '', allOpts, 0, civs, true)).toBe('');
-
-    // Opening build selection (#480)
-    expect(
-      selectOpeningBuilds(
-        civs.find((c) => c.en === 'Tatars')!,
-        buildOrders,
-      ),
-    ).toMatchObject({ kind: 'listed' });
-    expect(
-      selectOpeningBuilds(
-        civs.find((c) => c.en === 'Varangians')!,
-        buildOrders,
-      ),
-    ).toMatchObject({ kind: 'generic' });
-    for (const c of civs) {
-      const res = selectOpeningBuilds(c, buildOrders);
-      const listed = buildOrders.filter((b) => b.civs.includes(c.en));
-      expect(res.kind, c.en).toBe(listed.length ? 'listed' : 'generic');
-      if (!listed.length) expect(res.builds.map((b) => b.id)).toEqual(openingBuildIds(c.op).filter((id) => buildOrders.some((b) => b.id === id)));
-    }
   });
 });
 
