@@ -180,13 +180,18 @@ test('AC4 & AC5: 混编预设自动收起与展开重算滚动、失效纠错、
     expect(settled, `recompute settled headTop@${vp.width}`).toBeLessThanOrEqual(240);
   }
 
-  // P1-5 & P2-1: 缺 B 时无误接双侧弹窗的「选推荐对手」按钮，联动双侧锁定且 aria-describedby 目标均存在
+  // 与 issue 2615 真单配 B 共存 + P2-1 联动双侧锁定且 aria-describedby 目标均存在
   const pendingBUrl = buildMixedDuelHash(
     { civ: 'Franks', age: '4', techs: ['39', '67', '81', '68', '82', '75', '80'], rows: [{ uid: '569', qty: '10' }] },
     { civ: 'Japanese', age: '4', techs: [], rows: [] },
   ).replace(/&mb=[^&]*/, '');
   await openRoute(page, pendingBUrl, '[data-testid="mix-compare-pending-b"]', { viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('[data-testid="mix-compare-pick-b"]')).toHaveCount(0);
+  const pickB = page.locator('[data-testid="mix-b-pending-card-trigger"]');
+  await expect(pickB).toHaveAttribute('aria-label', /^选推荐对手/);
+  await pickB.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pickB).toBeFocused();
   for (const id of ['mix-compare-edit-a', 'mix-compare-edit-b']) {
     await expect(page.locator(`#${id}`)).toHaveAttribute('aria-disabled', 'true');
     const descId = await page.locator(`#${id}`).getAttribute('aria-describedby');

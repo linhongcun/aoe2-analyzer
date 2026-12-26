@@ -356,7 +356,7 @@
   background: var(--color-scrim);
 }
 #duel .mix-steady-dialog {
-  display: flex; flex-direction: column; width: min(760px, 100%); max-height: calc(100dvh - 32px);
+  display: flex; flex-direction: column; width: min(784px, 100%); max-height: calc(100dvh - 32px);
   border: 1px solid var(--color-border); border-radius: var(--radius-xl);
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3);
 }
@@ -455,4 +455,26 @@
 }
 @media (max-width: 480px) {
   #duel .mix-quick-load-btn { width: 100%; }
+}
+
+/* issue 2615：待配 B 空卡底部兄弟按钮（零改动 DuelComparison.tsx，严守 duelCssOnly）。 */
+#duel.pane .mix-sides.has-b-pending-cta .duel-compare-pending {
+  padding-bottom: calc(44px + var(--space-6));
+}
+#duel.pane .mix-b-pending-card-cta {
+  grid-column: 3;
+  grid-row: 2 / span 3;
+  align-self: end;
+  justify-self: center;
+  z-index: 1;
+  padding-bottom: var(--space-4);
+}
+@media (max-width: 900px) {
+  #duel.pane .mix-sides.has-b-pending-cta .duel-compare-pending {
+    padding-bottom: calc(44px + var(--space-5));
+  }
+  #duel.pane .mix-b-pending-card-cta {
+    grid-row: 5 / span 5;
+    padding-bottom: var(--space-3);
+  }
 }

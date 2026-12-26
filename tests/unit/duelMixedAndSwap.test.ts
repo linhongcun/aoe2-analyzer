@@ -18,9 +18,12 @@ import {
   mixedRawFriendlyFireDirty,
   mixedRawSeedDirty,
   mixedRawTeamDirty,
+  serializeMixedSideJson,
   type MixedDuelInput,
   type MixedSideInput,
 } from '../../src/domain/mixedDuelParams';
+import { DATA_SOURCES } from '../../src/data/sources';
+import { mixedDuelHasModeledSplash } from '../../src/features/duel/logic/friendlyFireView';
 import { DUEL_DEFAULT_SEED } from '../../src/domain/duelParams';
 import { formatMixedTechEffectText } from '../../src/features/duel/components/MixedSideEditor';
 import { buildExitSingleDuelParams } from '../../src/features/duel/logic/mixedDuel';
@@ -212,8 +215,31 @@ describe('mixedDuel adapter, strict URL codec & UI summaries (#1054 / #1635 / #1
     for (const raw of ['m=mix', 'm=mix&', '&m=mix', 'm=%6dix']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(true);
     for (const raw of ['', 'm=1', 'm=Mix', 'm=mix&m=n', 'm=mix&x=1', 'm=mix&ma=']) expect(isPureMixedDuelEntry(new URLSearchParams(raw))).toBe(false);
     expect(isMixedDuelLink(new URLSearchParams('m=n&na=20'))).toBe(false);
-    expect(mixedDataVersion({ patch: { build: 188329 }, sources: { tree: { commit: 'abc' }, dat: { commit: 'def', sha256: 'hash' } } })).toBe('DE-188329|dat:hash|tree:abc');
+    expect(mixedDataVersion({ patch: { build: 188329 }, sources: { tree: { commit: 'abc' }, dat: { commit: 'def', sha256: 'hash' } } })).toBe('DE-188329-351aad6a');
+    expect(mixedDataVersion({ patch: { build: 188329 }, sources: { dat: { commit: 'def', sha256: 'hash' }, tree: { commit: 'abc' } } })).toBe('DE-188329-351aad6a');
+    expect(mixedDataVersion({ patch: { build: 188329 }, sources: {} })).toBe('DE-188329');
+    expect(mixedDataVersion({})).toBe('DE-unknown');
+    const liveDataVer = mixedDataVersion(DATA_SOURCES);
+    expect(liveDataVer).toBe('DE-188329-33a36f83');
+    expect(liveDataVer).toHaveLength(18);
+    expect(liveDataVer).not.toBe('DE-188329|aoe2techtree:old');
     expect(emptyMixedDuelDecode('fixed-data')).toMatchObject({ errors: [], bPending: false, input: { data: 'fixed-data', a: { rows: [] } } });
+
+    // issue 2615: 单侧 B 仅写 mb 字节级保留原始 ma（键序、kite:false、techs:[]、seed、环境与 ff 统一清理策略）
+    const customMa = '{"kite":false,"techs":[],"rows":[{"qty":"15","uid":"6"},{"qty":"15","uid":"569"}],"age":"4","civ":"Franks"}';
+    const opened = new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data: liveDataVer, ma: customMa, seed: '777', el: 'b', tf: 'c', sf: 'ab', ff: '0' });
+    const nextB = { civ: 'Franks', age: '2', techs: ['67', '81'], rows: [{ uid: '448', qty: '10' }] };
+    const decodedA = decodeMixedDuel(opened);
+    const vA = resolveMixedSide(ctx, CORE, decodedA.input.a, 'a');
+    const vBNoSplash = resolveMixedSide(ctx, CORE, nextB, 'b');
+    const committedNoSplash = new URLSearchParams(opened.toString());
+    committedNoSplash.set('mb', serializeMixedSideJson(nextB));
+    if (committedNoSplash.has('ff') && !mixedDuelHasModeledSplash(vA, vBNoSplash)) committedNoSplash.delete('ff');
+    expect(committedNoSplash.get('ma')).toBe(customMa);
+    expect([committedNoSplash.get('seed'), committedNoSplash.get('el'), committedNoSplash.get('tf'), committedNoSplash.get('sf'), committedNoSplash.get('ff')]).toEqual(['777', 'b', 'c', 'ab', null]);
+    expect(decodeMixedDuel(committedNoSplash).errors).toEqual([]);
+    const vBSplash = resolveMixedSide(ctx, CORE, { civ: 'Celts', age: '4', techs: [], rows: [{ uid: '550', qty: '10' }] }, 'b');
+    expect(mixedDuelHasModeledSplash(vA, vBSplash)).toBe(true);
   });
 
   it('produces mixed summaries, active preset state, disambiguated subtitles & default mixed params', () => {

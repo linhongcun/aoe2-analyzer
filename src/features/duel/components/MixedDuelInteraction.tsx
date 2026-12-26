@@ -14,6 +14,7 @@ import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import type { DuelRadarController } from '../hooks/useDuelRadar';
 import { useDuelPanelState } from '../hooks/useDuelPanelState';
 import { useMixedDuelExit, type MixedExitMode } from '../hooks/useMixedDuelExit';
+import { useMixedSteadyModal } from '../hooks/useMixedSteadyModal';
 import type { UseSim2dBatchController, UseSim2dRunState } from '../hooks/useSim2dEngine';
 import { patchMixedEnvInput, resolveMixedEnvFallbackKind, type DuelBattleEnvView } from '../logic/duelEnvView';
 import type { MixedInvestment } from '../logic/duelInvestment';
@@ -46,7 +47,7 @@ import { MixedSidesSection } from './MixedSidesSection';
 import { MixedSteadyLoadModal } from './MixedSteadyLoadModal';
 import { MixedSteadyOriginBanner } from './MixedSteadyOriginBanner';
 import type { MixedReceiptPhase } from './MixedTechReceipt';
-import { canonicalMixedSidesSig, type MixedSteadyPreviewResult } from '../logic/mixedSteadyLoad';
+import { canonicalMixedSidesSig } from '../logic/mixedSteadyLoad';
 
 const DATA_VERSION = mixedDataVersion(DATA_SOURCES);
 type CoreData = NonNullable<CoreTreesResources['core']['data']>;
@@ -114,11 +115,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
 
   const latestRawRef = useRef(raw);
   const noticeRafRef = useRef<number | null>(null);
-  const steadyTriggerRef = useRef<HTMLButtonElement>(null);
-  const steadyOriginBannerRef = useRef<HTMLElement>(null);
-  const steadySessionSeqRef = useRef(0);
   const pendingCollapseRef = useRef<string | null>(null);
-  const [steadyModalOpen, setSteadyModalOpen] = useState(false);
   const [steadyOrigin, setSteadyOrigin] = useState<MixedSteadyOriginSession | null>(null);
   const forcedA = Boolean(view?.a?.errors.length || techAnalysis?.a.inapplicable.length || techAnalysis?.a.conditional.length);
   const forcedB = Boolean(bPending || view?.b?.errors.length || techAnalysis?.b.inapplicable.length || techAnalysis?.b.conditional.length);
@@ -133,8 +130,13 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       panelState.collapseAll();
     }
   }, [hasVisibleResult, raw, panelState]);
+  const canQuickLoad = Boolean(ready && !loadError && protocolErrors.length === 0 && !legacy && !dataMismatch);
+  const canQuickPickB = Boolean(canQuickLoad && bPending && !view?.error && fields.length === 0 && Boolean(view?.a?.army));
   useLayoutEffect(() => { latestRawRef.current = raw; }, [raw]);
   useLayoutEffect(() => () => { if (noticeRafRef.current !== null) cancelAnimationFrame(noticeRafRef.current); }, []);
+  useEffect(() => {
+    if (!canQuickLoad && presetsOpen) setPresetsOpen(false);
+  }, [canQuickLoad, presetsOpen, setPresetsOpen]);
   useEffect(() => {
     if (!steadyOrigin) return;
     const rawMismatch = allowedSteadyRawRef.current !== null && raw !== allowedSteadyRawRef.current;
@@ -151,17 +153,11 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
 
   const [presetFocusSignal, setPresetFocusSignal] = useState<{ readonly kind: 'receipt' | 'toggle'; readonly nonce: number } | null>(null);
-  const clearPresetState = () => {
-    setUndoSnapshot(null);
-    setPresetError(null);
-  };
+  const clearPresetState = () => { setUndoSnapshot(null); setPresetError(null); };
   const commitInstantParams = (nextParams: URLSearchParams, keepSteadyOrigin = false) => {
     const nextRaw = nextParams.toString();
     if (nextRaw === raw) {
-      if (!keepSteadyOrigin) {
-        setHasRun(true);
-        setComputeSig(nextRaw);
-      }
+      if (!keepSteadyOrigin) { setHasRun(true); setComputeSig(nextRaw); }
       return;
     }
     if (keepSteadyOrigin) allowedSteadyRawRef.current = nextRaw;
@@ -183,7 +179,18 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     }
     commitInstantParams(nextParams, true);
   };
+  const {
+    modalState: steadyModalState, steadyTriggerRef, bBannerTriggerRef, bCardTriggerRef, steadyOriginBannerRef,
+    openModal: openSteadyModal, setModalMode: setSteadyModalMode, resetModal: resetSteadyModal,
+    closeModal: closeSteadyModal, handleConfirmSteady, handleConfirmSingleB, handleToggleSteadyScale,
+  } = useMixedSteadyModal({
+    raw, input, core, ctx, viewA: view?.a, dataVersion: DATA_VERSION, canQuickLoad,
+    steadyOrigin, setSteadyOrigin, allowedSteadyRawRef, pendingResultFocusRef,
+    clearPreloadedSnap, clearRadar: () => radar.invalidate('clear'), clearPresetState,
+    setPresetsOpen, setNotice, setShareFallback, commitInstantParams, commitSteadyParams,
+  });
   const handleLoadPreset = (preset: MixedHighlightPreset) => {
+    if (!canQuickLoad) return;
     if (!core || !ctx) {
       setPresetError('无法载入，已保留当前配置。');
       return;
@@ -194,21 +201,14 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       return;
     }
     const snap: MixedPresetUndoSnapshot = {
-      presetId: preset.id,
-      presetName: preset.name,
-      fieldSummary: preset.fieldCountLabel,
-      prevRaw: raw,
-      prevInput: input,
-      prevWasSubmitted: shouldRun,
-      prevHadRun: hasRun,
-      prevBPending: bPending,
-      prevNotice: notice?.text ?? null,
-      prevSteadyOrigin: steadyOrigin,
+      presetId: preset.id, presetName: preset.name, fieldSummary: preset.fieldCountLabel,
+      prevRaw: raw, prevInput: input, prevWasSubmitted: shouldRun, prevHadRun: hasRun,
+      prevBPending: bPending, prevNotice: notice?.text ?? null, prevSteadyOrigin: steadyOrigin,
     };
     clearPreloadedSnap();
     radar.invalidate('clear');
     clearSteadyOrigin();
-    setSteadyModalOpen(false);
+    resetSteadyModal();
     setPresetError(null);
     setPresetsOpen(false);
     setUndoSnapshot(snap);
@@ -219,7 +219,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     commitInstantParams(nextParams);
   };
   const handleUndoPreset = () => {
-    if (!undoSnapshot) return;
+    if (!canQuickLoad || !undoSnapshot) return;
     const snap = undoSnapshot;
     clearPreloadedSnap();
     radar.invalidate('clear');
@@ -244,6 +244,24 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     } else {
       commitInstantParams(prevParams, canRestoreSteady);
     }
+  };
+  const handleConfirmDataVersion = () => {
+    if (!ready || loadError || protocolErrors.length > 0 || legacy || !dataMismatch) return;
+    resetSteadyModal();
+    clearSteadyOrigin();
+    cancelPendingNotice();
+    clearPresetState();
+    setNotice(null);
+    setShareFallback('');
+    const nextParams = new URLSearchParams(raw);
+    nextParams.set('data', DATA_VERSION);
+    const nextRaw = nextParams.toString();
+    if (nextRaw === raw) return;
+    setAutoEligible(false);
+    setComputeSig(null);
+    setPendingUserEditRaw(nextRaw);
+    lastSelfWrittenRawRef.current = nextRaw;
+    setParams(nextParams, { replace: true });
   };
   const rememberEdit = (side?: 'a' | 'b') => {
     const active = document.activeElement as HTMLElement | null;
@@ -386,59 +404,6 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     />
   );
 
-  const handleConfirmSteady = (preview: Extract<MixedSteadyPreviewResult, { ok: true }>) => {
-    const targetSides = preview.scaled ? preview.coScaledSides : preview.unscaledSides;
-    const nextInput: MixedDuelInput = { rule: MIXED_RULE, data: DATA_VERSION, a: targetSides.a, b: targetSides.b };
-    const nextParams = encodeMixedDuel(nextInput);
-    const nextSig = canonicalMixedSidesSig(nextInput, DATA_VERSION);
-    clearPreloadedSnap();
-    radar.invalidate('clear');
-    clearPresetState();
-    setPresetsOpen(false);
-    setNotice(null);
-    setSteadyModalOpen(false);
-    setSteadyOrigin({
-      sessionId: ++steadySessionSeqRef.current,
-      mode: preview.scaled ? 'co-scaled-2d' : 'unscaled-2d',
-      boundSideSig: nextSig,
-      paceMinutes: preview.paceMinutes,
-      closeFarmReseed: preview.closeFarmReseed,
-      aCivZh: preview.a.civZh,
-      bCivZh: preview.b.civZh,
-      aTitle: preview.a.option.label,
-      bTitle: preview.b.option.label,
-      aTechCount: preview.a.techCount,
-      bTechCount: preview.b.techCount,
-      aTrebExcluded: preview.a.trebExcluded,
-      bTrebExcluded: preview.b.trebExcluded,
-      scaled: preview.scaled,
-      scaleFactor: preview.scaleFactor,
-      aOrigTotal: preview.aOrigTotal,
-      bOrigTotal: preview.bOrigTotal,
-      aScaledTotal: preview.aScaledTotal,
-      bScaledTotal: preview.bScaledTotal,
-      origRatio: preview.origRatio,
-      scaledRatio: preview.scaledRatio,
-      coScaledSides: preview.coScaledSides,
-      unscaledSides: preview.unscaledSides,
-    });
-    commitSteadyParams(nextParams);
-    requestAnimationFrame(() => steadyOriginBannerRef.current?.focus({ preventScroll: true }));
-  };
-  const handleToggleSteadyScale = () => {
-    if (!steadyOrigin || !steadyOrigin.scaled) return;
-    const nextMode = steadyOrigin.mode === 'co-scaled-2d' ? 'unscaled-analytic' : 'co-scaled-2d';
-    const targetSides = nextMode === 'unscaled-analytic' ? steadyOrigin.unscaledSides : steadyOrigin.coScaledSides;
-    clearPreloadedSnap();
-    radar.invalidate('clear');
-    clearPresetState();
-    const nextInput: MixedDuelInput = { ...input, rule: MIXED_RULE, data: DATA_VERSION, a: targetSides.a, b: targetSides.b };
-    const nextSig = canonicalMixedSidesSig(nextInput, DATA_VERSION);
-    setSteadyOrigin({ ...steadyOrigin, mode: nextMode, boundSideSig: nextSig });
-    commitSteadyParams(encodeMixedDuel(nextInput));
-    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="mix-steady-toggle-scale"]')?.focus({ preventScroll: true }));
-  };
-
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">
       <DuelPageHead
@@ -460,8 +425,10 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       {showBuildingsCleanedBanner && <p className="mix-info" role="status" data-t="duel-buildings-cleaned">链接中部分不适用于当前文明/时代、超容量或超限的防御建筑配置已自动清理。</p>}
       <MixedPresetsBar
         open={presetsOpen}
+        disabled={!canQuickLoad}
         onToggleOpen={(next) => {
-          if (next) setSteadyModalOpen(false);
+          if (!canQuickLoad) return;
+          if (next && steadyModalState) closeSteadyModal();
           setPresetsOpen(next);
         }}
         onLoadPreset={handleLoadPreset}
@@ -481,11 +448,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
             type="button"
             className="mix-quick-load-btn"
             data-testid="mix-steady-load-trigger"
-            disabled={!ready || loadError || protocolErrors.length > 0 || legacy || dataMismatch}
-            onClick={() => {
-              setPresetsOpen(false);
-              setSteadyModalOpen(true);
-            }}
+            disabled={!canQuickLoad}
+            onClick={() => openSteadyModal('pair', 'steady')}
           >
             <Icon name="scale" />
             <span>从 200 人口稳态载入双侧对决</span>
@@ -494,10 +458,12 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       />
       {steadyOrigin && <MixedSteadyOriginBanner bannerRef={steadyOriginBannerRef} origin={steadyOrigin} onToggleScale={handleToggleSteadyScale} />}
       <MixedBanners
-        bPending={bPending} legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input}
+        bPending={bPending} canQuickPickB={canQuickPickB} bBannerTriggerRef={bBannerTriggerRef}
+        onOpenPickB={() => openSteadyModal('single-b', 'b-banner')}
+        legacy={legacy} dataMismatch={dataMismatch} dataVersion={DATA_VERSION} input={input}
         ready={ready} loadError={loadError} notice={notice} protocolErrors={protocolErrors} viewError={view?.error ?? ''}
         fields={fields} configErrorRef={configError} onUpgrade={upgrade}
-        onResetBroken={() => update(emptyMixedDuel(DATA_VERSION))} onConfirmDataVersion={() => update({ ...input, data: DATA_VERSION })}
+        onResetBroken={() => update(emptyMixedDuel(DATA_VERSION))} onConfirmDataVersion={handleConfirmDataVersion}
         onRetry={retryResources} onFocusField={focusField}
       />
       <DuelStickyResult
@@ -508,8 +474,11 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       {core && view?.a && view.b && training && (
         <MixedSidesSection
           disabled={!ready || !!protocolErrors.length} input={input} viewA={view.a} viewB={view.b}
-          investments={investments} techCounts={techCounts} bPending={bPending} open={panelState.open}
-          linked={panelState.linked} forcedA={forcedA} forcedB={forcedB} controlsIds={controlsIds} onToggle={panelState.toggle}
+          investments={investments} techCounts={techCounts} bPending={bPending}
+          canQuickPickB={canQuickPickB} bCardTriggerRef={bCardTriggerRef}
+          onOpenPickB={() => openSteadyModal('single-b', 'b-card')}
+          open={panelState.open} linked={panelState.linked} forcedA={forcedA} forcedB={forcedB}
+          controlsIds={controlsIds} onToggle={panelState.toggle}
           onSwap={() => {
             if (bPending) return;
             clearSteadyOrigin(); swapDuelGroupMemory(modeMemory); swapMixedQtyMemory(modeMemory);
@@ -559,26 +528,23 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         · 拐点、盈亏平衡可在单兵种模式查看。
       </p>
       {core && view?.a && view.b && <CivArtCredit civs={[input.a.civ, input.b.civ]} />}
-      {core && ctx && steadyModalOpen && (
+      {core && ctx && steadyModalState && (
         <MixedSteadyLoadModal
-          open={steadyModalOpen}
+          open
+          mode={steadyModalState.mode}
+          onChangeMode={setSteadyModalMode}
+          openedRaw={steadyModalState.openedRaw}
+          currentRaw={raw}
           core={core}
           ctx={ctx}
           trees={ctx.trees}
           initialA={input.a}
           initialB={input.b}
+          viewA={view?.a}
           triggerRef={steadyTriggerRef}
-          onClose={() => {
-            const capturedSession = ++steadySessionSeqRef.current;
-            setSteadyModalOpen(false);
-            // issue 2584: 由常驻父级回焦触发按钮并校验会话，避免弹窗卸载拦截 rAF
-            requestAnimationFrame(() => {
-              if (steadySessionSeqRef.current === capturedSession && steadyTriggerRef.current?.isConnected) {
-                steadyTriggerRef.current.focus({ preventScroll: true });
-              }
-            });
-          }}
-          onConfirm={handleConfirmSteady}
+          onClose={closeSteadyModal}
+          onConfirmPair={handleConfirmSteady}
+          onConfirmSingleB={handleConfirmSingleB}
         />
       )}
       {exitMode && core && (

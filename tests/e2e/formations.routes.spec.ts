@@ -4,21 +4,10 @@ import { applyTheme, expect, expectNoHorizontalOverflow, expectNoWrappedNums, ha
 import { ensureBatchUnlocked, expectSingleSideMixDuelHref, openLineupModalAndSelect, queryFromHref, readConfirmedProductionHref, selectGoldTier } from './helpers/formationUi';
 
 interface CivFormationRouteData {
-  readonly id: string;
-  readonly age: 2 | 3 | 4;
-  readonly candidate?: true;
-  readonly techs?: readonly number[];
-  readonly units: {
-    readonly core: readonly number[];
-    readonly choices?: readonly (readonly number[])[];
-  };
-  readonly weakness: string;
+  readonly id: string; readonly age: 2 | 3 | 4; readonly candidate?: true; readonly techs?: readonly number[];
+  readonly units: { readonly core: readonly number[]; readonly choices?: readonly (readonly number[])[] }; readonly weakness: string;
 }
-
-interface CivFormationEntryData {
-  readonly civ: string;
-  readonly routes: readonly CivFormationRouteData[];
-}
+interface CivFormationEntryData { readonly civ: string; readonly routes: readonly CivFormationRouteData[]; }
 
 const CIVS = JSON.parse(readFileSync(new URL('../../data/game/civs.json', import.meta.url), 'utf8')) as { en: string; zh: string }[];
 const FORMATIONS = JSON.parse(readFileSync(new URL('../../data/content/civ-formations.json', import.meta.url), 'utf8')) as CivFormationEntryData[];
@@ -30,14 +19,8 @@ const DESKTOP = { width: 1280, height: 900 };
 const TREBUCHET_ID = 331;
 const SHARD_SIZE = 14;
 
-function defaultRouteUnits(route: CivFormationRouteData): number[] {
-  return [...new Set([...route.units.core, ...(route.units.choices?.[0] ?? [])])];
-}
-
-const SHARDS = Array.from({ length: Math.ceil(CIVS.length / SHARD_SIZE) }, (_, idx) => ({
-  index: idx + 1,
-  civs: CIVS.slice(idx * SHARD_SIZE, (idx + 1) * SHARD_SIZE),
-}));
+const defaultRouteUnits = (route: CivFormationRouteData): number[] => [...new Set([...route.units.core, ...(route.units.choices?.[0] ?? [])])];
+const SHARDS = Array.from({ length: Math.ceil(CIVS.length / SHARD_SIZE) }, (_, idx) => ({ index: idx + 1, civs: CIVS.slice(idx * SHARD_SIZE, (idx + 1) * SHARD_SIZE) }));
 
 for (const shard of SHARDS) {
   test(`全量文明逐路线落地与页面绑定对账（分片 ${shard.index}/${SHARDS.length}，${shard.civs.length} 国）`, async ({ page, openHash }) => {
@@ -48,16 +31,12 @@ for (const shard of SHARDS) {
       const routes = ROUTE_MAP.get(civ.en) ?? [];
       expect(routes.length, `${civ.en} routes`).toBeGreaterThan(0);
       const firstImperial = routes.find((r) => r.age === 4 && r.candidate !== true)!;
-
-      // 1. 两条旧文明入口均归一到 #/formations?civ=<civ> 并落至帝王首路
       for (const legacy of [`./#/civ/${civ.en}#formations`, `./#/civ/${civ.en}?tab=formations`]) {
         await page.goto(legacy);
         await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}`);
         await expect(page.locator(`#formation-${firstImperial.id}`)).toBeVisible({ timeout: 10_000 });
         await expect(page.locator('[role="tab"]')).toHaveCount(0);
       }
-
-      // 2. 逐路线核验旧锚点落地、短板、候选标识、单位行序与链接、独科链接、单侧 PK 与持续生产绑定
       for (const route of routes) {
         await page.goto(`./#/civ/${civ.en}#formation-${route.id}`);
         await expect.poll(() => new URL(page.url()).hash).toBe(`#/formations?civ=${civ.en}&route=${route.id}`);
@@ -65,18 +44,11 @@ for (const shard of SHARDS) {
         await expect(page.locator('[role="tab"]')).toHaveCount(0);
         await expect(page.getByTestId('fm-weakness-bar')).toContainText(route.weakness);
         await expect(page.getByTestId('formation-route-panel').locator('.fm-pill-candidate')).toHaveCount(route.candidate === true ? 1 : 0);
-
         const defaultUnits = defaultRouteUnits(route);
-        const actualLinks = await page
-          .getByTestId('formation-route-panel')
-          .locator('.fm-roster-unit-link')
-          .evaluateAll((els) => els.map((el) => ({ id: el.id, href: el.getAttribute('href'), text: el.textContent ?? '' })));
-        expect(actualLinks.map((item) => item.id), `${civ.en}/${route.id} 兵种行序`).toEqual(
-          defaultUnits.map((uid) => `formation-${route.id}-unit-${uid}`),
-        );
+        const actualLinks = await page.getByTestId('formation-route-panel').locator('.fm-roster-unit-link').evaluateAll((els) => els.map((el) => ({ id: el.id, href: el.getAttribute('href'), text: el.textContent ?? '' })));
+        expect(actualLinks.map((item) => item.id), `${civ.en}/${route.id} 兵种行序`).toEqual(defaultUnits.map((uid) => `formation-${route.id}-unit-${uid}`));
         for (let i = 0; i < defaultUnits.length; i++) {
-          const uid = defaultUnits[i]!;
-          const item = actualLinks[i]!;
+          const uid = defaultUnits[i]!; const item = actualLinks[i]!;
           expect(item.href, `${civ.en}/${route.id} unit ${uid} href`).toBe(`#/unit/${uid}?civ=${civ.en}`);
           const zh = UNIT_ZH.get(uid);
           if (zh) expect(item.text, `${civ.en}/${route.id} unit ${uid} zh`).toContain(zh);
@@ -597,4 +569,26 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   // 普通持续生产入口无来源条
   await openHash('/production', { ready: '[data-testid="production-page"]', viewport: DESKTOP, theme: 'light' });
   await expect(page.getByTestId('production-origin-banner')).toHaveCount(0);
+});
+
+test('issue 2615: 法兰克三时代一键进 PK 带满战斗科技及无科技重开保 0', async ({ page, openHash }) => {
+  for (const [path, count, label] of [
+    ['/formations', 13, '稳态 88 名'],
+    ['/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&n=30', 13, '手动 30 名'],
+    ['/formations?age=2', 2, '推荐 10 名'],
+    ['/formations?age=3', 5, '推荐 24 名'],
+  ] as const) {
+    await openHash(path, { ready: '#fm-duel', viewport: DESKTOP, theme: 'light' });
+    await expect(page.locator('#fm-duel')).toContainText(label);
+    await expect(page.getByTestId('fm-duel-roster-strip')).toContainText('本次参战');
+    await page.locator('#fm-duel').click();
+    await expect(page).toHaveURL(/#\/duel\?/);
+    const ma = JSON.parse(hashParams(page).get('ma') ?? '{}') as { techs?: string[] };
+    expect(ma.techs?.length, path).toBe(count);
+  }
+  await page.locator('.mix-side.side-a .mix-presets button', { hasText: '无科技' }).click();
+  const zeroUrl = new URL(page.url()).hash.slice(1);
+  await page.goto(`./#${zeroUrl}`);
+  await expect(page.locator('.mix-side.side-a .mix-presets')).toBeVisible();
+  expect((JSON.parse(hashParams(page).get('ma') ?? '{}') as { techs?: string[] }).techs).toEqual([]);
 });

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { DATA_PATCH } from '../../../data/sources';
 import type { FormationBatchProjection, FormationCatalog, FormationEntityLink, FormationRouteView } from '../../../domain/civFormations';
 import { formatShareTenths } from '../../../domain/formationBatchAlloc';
-import { BuildingIcon } from '../../../shared/ui/art';
+import { BuildingIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { BatchFormationActionsDescription } from '../logic/formationActions';
 import { renderProtectedCopy } from '../logic/formationCopyText';
@@ -11,6 +11,7 @@ import { formationEntityDomId } from '../logic/useFormationsReturn';
 import type { RememberEntityFn } from './FormationLineupCard';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
+const AGE_SHORT = { 2: '封建', 3: '城堡', 4: '帝王' } as const;
 const COST_ORDER = [['Food', '食'], ['Wood', '木'], ['Gold', '金'], ['Stone', '石']] as const;
 
 function CompactCost({ cost, emptyText = '无需另付' }: { readonly cost: Partial<Record<'Food' | 'Wood' | 'Gold' | 'Stone', number>> | null | undefined; readonly emptyText?: string }) {
@@ -30,21 +31,28 @@ function entityForPrereq(prereq: { readonly id: number; readonly techId: number;
   return { id: t ? Number(t[1]) : prereq.techId, kind: 'tech', zh: prereq.label, href: prereq.href };
 }
 
-function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason, describedBy, onNavigate }: {
+function ToolLinkButton({ id, testId, icon, label, href, disabled, blockedReason, describedBy, metaParts, onNavigate }: {
   id: string; testId: string; icon: IconName; label: string; href?: string;
-  disabled: boolean; blockedReason: string | null; describedBy?: string; onNavigate: (href: string, domId: string) => void;
+  disabled: boolean; blockedReason: string | null; describedBy?: string; metaParts?: readonly string[]; onNavigate: (href: string, domId: string) => void;
 }) {
   if (!disabled && href) {
     return (
       <Link
-        id={id} className="fm-tool-btn" data-testid={testId} to={href} aria-describedby={describedBy}
+        id={id} className={`fm-tool-btn${metaParts?.length ? ' fm-tool-btn-duel' : ''}`} data-testid={testId} to={href} aria-describedby={describedBy}
         onClick={(e) => {
           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
           onNavigate(href, id);
         }}
       >
-        <Icon name={icon} className="ic fm-tool-ico" /><span className="nw">{label}</span>
+        <Icon name={icon} className="ic fm-tool-ico" />
+        <span className="nw">{label}</span>
+        {metaParts?.map((part) => (
+          <span key={part} className="fm-duel-btn-meta-wrap">
+            <span className="fm-duel-btn-sep" aria-hidden="true">·</span>
+            <span className="fm-duel-btn-meta num nw">{part}</span>
+          </span>
+        ))}
       </Link>
     );
   }
@@ -121,6 +129,20 @@ export function FormationDetailsDrawer({
     ? `单价与配比 · ${evaluation.hasExplicitTotal ? '手动' : '自动'} ${fmtPopValue(evaluation.total)} 人口`
     : '单价与配比';
 
+  const duelReady = !toolsDisabled && Boolean(actions.duelHref) && batch.duel.aFieldRows.length > 0;
+  const duelSource = evaluation.hasExplicitTotal ? '手动' : evaluation.age === 4 ? '稳态' : '推荐';
+  const duelFastFallback = batch.duel.aFieldTotal > 120 && batch.duel.aFieldTotal <= 200;
+  const duelMetaParts = duelReady
+    ? [duelFastFallback ? duelSource : `${duelSource} ${fmtInt(batch.duel.aFieldTotal)} 名`, `含${AGE_SHORT[route.age]}战斗科技`]
+    : undefined;
+  const duelDescribedBy = actions.fastFallbackNotice
+    ? 'fm-fast-fallback-note'
+    : actions.duelOverCapNotice
+      ? 'fm-duel-cap-note'
+      : !duelReady && actions.duelBlockedReason
+        ? 'fm-duel-blocked-reason'
+        : undefined;
+
   return (
     <>
       <div className="fm-card-footer ds-row-wrap-between" data-testid="fm-card-footer">
@@ -130,21 +152,41 @@ export function FormationDetailsDrawer({
           <Icon name="chevron-down" className="ic fm-details-chevron" />
         </button>
 
-        <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
-          <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} describedBy={actions.fastFallbackNotice ? 'fm-fast-fallback-note' : actions.duelOverCapNotice ? 'fm-duel-cap-note' : undefined} onNavigate={onNavigateTool} />
-          {route.age === 4 ? (
-            <ToolLinkButton id="fm-production-confirm" testId="fm-action-production" icon="factory" label="持续生产" href={actions.productionHref} disabled={toolsDisabled} blockedReason={actions.productionBlockedReason} onNavigate={onNavigateTool} />
-          ) : (
-            <button
-              type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
-              data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
-              disabled={toolsDisabled || !actions.canOpenProductionModal} title={actions.productionBlockedReason ?? undefined} onClick={onOpenProductionModal}
-            >
-              <Icon name="factory" className="ic fm-tool-ico" />
-              <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
-            </button>
+        <div className="fm-tool-zone">
+          {duelReady && (
+            <div className="fm-duel-roster-strip" data-testid="fm-duel-roster-strip">
+              <span className="fm-duel-roster-label">本次参战</span>
+              {batch.duel.aFieldRows.map((row) => {
+                const unit = catalog.core.unitById[row.unitId];
+                return (
+                  <span key={row.unitId} className="fm-duel-roster-item">
+                    {unit && <UnitIcon u={unit} />}
+                    <span>{row.unitZh}</span>
+                    <span className="num nw">×{fmtInt(row.qty)}</span>
+                  </span>
+                );
+              })}
+            </div>
           )}
-          <ToolLinkButton id="fm-train-total" testId="fm-action-train-total" icon="calculator" label="核对训练总价" href={actions.trainTotalHref} disabled={toolsDisabled} blockedReason={actions.trainTotalBlockedReason} onNavigate={onNavigateTool} />
+          <div className="fm-tool-actions ds-row-wrap" data-testid="fm-tool-actions">
+            <ToolLinkButton id="fm-duel" testId="fm-action-duel" icon="swords" label={actions.duelLabel} href={actions.duelHref} disabled={toolsDisabled} blockedReason={actions.duelBlockedReason} describedBy={duelDescribedBy} metaParts={duelMetaParts} onNavigate={onNavigateTool} />
+            {!duelReady && actions.duelBlockedReason && !actions.fastFallbackNotice && !actions.duelOverCapNotice && (
+              <span id="fm-duel-blocked-reason" className="sr-only">{actions.duelBlockedReason}</span>
+            )}
+            {route.age === 4 ? (
+              <ToolLinkButton id="fm-production-confirm" testId="fm-action-production" icon="factory" label="持续生产" href={actions.productionHref} disabled={toolsDisabled} blockedReason={actions.productionBlockedReason} onNavigate={onNavigateTool} />
+            ) : (
+              <button
+                type="button" id="fm-production-confirm" className="fm-tool-btn" data-testid="fm-action-production"
+                data-production-href={actions.productionHref ? `#${actions.productionHref}` : undefined}
+                disabled={toolsDisabled || !actions.canOpenProductionModal} title={actions.productionBlockedReason ?? undefined} onClick={onOpenProductionModal}
+              >
+                <Icon name="factory" className="ic fm-tool-ico" />
+                <span className="nw">{actions.queueError ? '重新确认生产建筑' : '持续生产'}</span>
+              </button>
+            )}
+            <ToolLinkButton id="fm-train-total" testId="fm-action-train-total" icon="calculator" label="核对训练总价" href={actions.trainTotalHref} disabled={toolsDisabled} blockedReason={actions.trainTotalBlockedReason} onNavigate={onNavigateTool} />
+          </div>
         </div>
       </div>
 

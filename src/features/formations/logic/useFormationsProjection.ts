@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn, civs } from '../../../data';
-import { parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
+import { DEFAULT_FORMATIONS_CIV, parseFormationsQuery, type FormationBatchQuery, type FormationQueueQuery } from '../../../domain/formationRoute';
 import { useRelicIncomeData } from '../../../shared/hooks/useRelicIncomeData';
 import { useCoreTrees, useLazyResource } from '../../../shared/utils/useCoreTrees';
 import { resolveFormationSupplyScopeKey, serializeBatchKey, serializeQueueKey } from './formationQueryParams';
@@ -22,9 +22,10 @@ const validQueryAge = (age: { kind: string; age?: number }): FormationAge | unde
 
 export function useFormationsProjection(search: string, supplyPanelOpen: boolean | ((scopeKey: string) => boolean) = false) {
   const queryState = useMemo(() => parseFormationsQuery(search, civs), [search]);
+  const isDefaultExample = queryState.kind === 'empty';
   const ageInvalid = queryState.age.kind === 'invalid';
   const queryAge = validQueryAge(queryState.age);
-  const activeCivEn = queryState.kind === 'civ' ? queryState.civ : '';
+  const activeCivEn = queryState.kind === 'civ' ? queryState.civ : isDefaultExample ? DEFAULT_FORMATIONS_CIV : '';
   const activeCiv = activeCivEn ? civByEn(activeCivEn) : undefined;
   const needsCanonicalize = Boolean(queryState.needsCanonicalize);
   const shouldLoad = Boolean(activeCivEn && activeCiv && !needsCanonicalize && !ageInvalid);
@@ -70,7 +71,10 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
 
   const batchQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.batch : DEFAULT_BATCH_QUERY), [queryState]);
   const queueQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.queue : DEFAULT_QUEUE_QUERY), [queryState]);
-  const steadyQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.steady : DEFAULT_STEADY_QUERY), [queryState]);
+  const steadyQuery = useMemo(
+    () => (queryState.kind === 'civ' ? queryState.steady : queryState.kind === 'empty' && queryState.steady ? queryState.steady : DEFAULT_STEADY_QUERY),
+    [queryState],
+  );
   const supplyScopeKey = resolveFormationSupplyScopeKey(activeCivEn, effectiveAge, activeRoute?.id);
   const resolvedSupplyOpen = typeof supplyPanelOpen === 'function' ? supplyPanelOpen(supplyScopeKey) : supplyPanelOpen;
   const needsRelicData = Boolean(shouldLoad && effectiveAge === 4 && steadyQuery.kind === 'valid' && steadyQuery.values.relics > 0);
@@ -143,7 +147,7 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   const clearRetryingCiv = useCallback(() => setRetryingCiv(null), []);
 
   return {
-    queryState, ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, formationsData, formationsPending, formationsError,
+    queryState, isDefaultExample, ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, formationsData, formationsPending, formationsError,
     catalog, allRoutes, explicitRouteId, routeInvalid, effectiveAge, ageRoutes, formalRoutes, candidateRoutes, activeRoute,
     candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,
     projectionPending, projectionError, anyResourcePending, anyResourceError, isRetrying, handleRetry, clearRetryingCiv,

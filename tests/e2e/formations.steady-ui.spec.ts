@@ -226,40 +226,36 @@ test('R1 回归：逐键输入 88/114 不失焦不丢键、建筑/节奏播报�
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('fm-duel-scale-preview')).toHaveCount(0);
   await expect(scale120).toBeFocused();
+  // issue 2615 P2-1: 120 档与 200 档缩编跳 PK 后 POP 精准回焦常驻缩编档按钮
+  for (const cap of [120, 200] as const) {
+    await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=200', { ready: `#fm-duel-scale-${cap}`, viewport: DESKTOP, theme: 'light' });
+    await page.locator(`#fm-duel-scale-${cap}`).click();
+    await page.getByTestId('fm-duel-scale-confirm').click();
+    await expect(page).toHaveURL(/#\/duel\?/);
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 10_000 });
+    await page.goBack();
+    await expect(page.locator(`#fm-duel-scale-${cap}`)).toBeFocused({ timeout: 10_000 });
+  }
 });
 
-test('formations empty and invalid civ pickers use primary pill CTA without placeholder circle', async ({ page, openHash }) => {
-  for (const route of ['/formations', '/formations?civ=UnknownCiv'] as const) {
-    const ready = route.includes('UnknownCiv') ? '[data-testid="formations-invalid-civ"]' : '[data-testid="formations-empty"]';
-    for (const vp of [{ width: 1280, height: 900 }, { width: 360, height: 800 }] as const) {
-      await openHash(route, { ready, viewport: vp, theme: 'light' });
-      const trigger = page.locator('.formation-empty-picker .cp-trigger');
-      await expect(trigger.locator('.cp-noico')).toHaveCount(0);
-      const box = await trigger.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      const style = await trigger.evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { radius: s.borderRadius, bg: s.backgroundColor, color: s.color, justify: s.justifyContent };
-      });
-      expect(style.radius).toBe('999px');
-      expect(style.justify).toBe('center');
-      const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim());
-      expect(accent.length).toBeGreaterThan(0);
-      await trigger.evaluate((el) => el.focus());
-      await page.keyboard.press('Enter');
-      await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
-      await page.keyboard.press('Escape');
-      await expect(trigger).toBeFocused();
-    }
+test('formations invalid civ picker uses primary pill CTA without placeholder circle', async ({ page, openHash }) => {
+  for (const vp of [{ width: 1280, height: 900 }, { width: 360, height: 800 }] as const) {
+    await openHash('/formations?civ=UnknownCiv', { ready: '[data-testid="formations-invalid-civ"]', viewport: vp, theme: 'light' });
+    const trigger = page.locator('.formation-empty-picker .cp-trigger');
+    await expect(trigger.locator('.cp-noico')).toHaveCount(0);
+    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const style = await trigger.evaluate((el) => ({ radius: getComputedStyle(el).borderRadius, justify: getComputedStyle(el).justifyContent }));
+    expect([style.radius, style.justify]).toEqual(['999px', 'center']);
+    await trigger.evaluate((el) => el.focus());
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
   }
-  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'dark' });
-  await page.locator('.formation-empty-picker .cp-trigger').click();
-  await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
-  await expect(page.getByTestId('fm-top-controls')).toBeVisible();
+  await openHash('/formations', { ready: '[data-testid="fm-default-example-banner"]', viewport: DESKTOP, theme: 'dark' });
   const topBtn = page.locator('.fm-top-civ-pair .cp-trigger');
   const iconBox = await topBtn.locator('.ico').boundingBox();
-  expect(Math.round(iconBox?.width ?? 0)).toBe(24);
-  expect(Math.round(iconBox?.height ?? 0)).toBe(24);
+  expect([Math.round(iconBox?.width ?? 0), Math.round(iconBox?.height ?? 0)]).toEqual([24, 24]);
 });
 
 test('issue 2584: 三档阶梯预警换阵、补种闭环与明细直跳、圣物懒加载与失败隔离', async ({ page, openHash }) => {
@@ -338,9 +334,10 @@ test('issue 2584: 换文明迁移不缺队列且保留通用假设、非法供�
   await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
 
   // 2. 手动 n=70 下换文明保留通用供给参数，剥离文明专属 vin
-  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&n=70&reseed=1&relics=5&ath=1&vin=1', {
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&unlock=47&n=70&reseed=1&relics=5&ath=1&vin=1', {
     ready: '[data-testid="fm-steady-workspace"]', viewport: DESKTOP, theme: 'light',
   });
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
   await page.locator('.fm-top-civ-pair .cp-trigger').click();
   await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
   await expect(page).toHaveURL(/civ=Franks/);
@@ -484,11 +481,11 @@ test('issue 2584: 同文明换搭配/分支/候选回退节奏模式且非法供
 test('issue 2584: 空白阵容页与文明详情入口首次逐键输入 20/31 不折面板不截断并核对生产参数', async ({ page, browser, openHash }) => {
   test.setTimeout(120_000);
 
-  // 1. 空白 #/formations 选择瞿折罗 -> 展开供给 -> 逐键输入 20 完整落盘且精调转出 20
-  await openHash('/formations', { ready: '[data-testid="formations-empty"]', viewport: DESKTOP, theme: 'light' });
-  await page.locator('.formation-empty-picker .cp-trigger').click();
+  // 1. 默认态法兰克选择瞿折罗 -> 展开供给 -> 逐键输入 20 完整落盘且精调转出 20
+  await openHash('/formations', { ready: '[data-testid="fm-top-controls"]', viewport: DESKTOP, theme: 'light' });
+  await page.locator('.fm-top-civ-pair .cp-trigger').click();
   await page.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
-  await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras$/);
+  await expect(page).toHaveURL(/#\/formations\?civ=Gurjaras&age=4&route=gurjaras-hussar-elephant-archer/);
   await page.getByTestId('fm-steady-supply-toggle').click();
   const sheepInput = page.getByTestId('fm-steady-msheep-input');
   await sheepInput.click();
@@ -511,8 +508,8 @@ test('issue 2584: 空白阵容页与文明详情入口首次逐键输入 20/31 �
   try {
     const p2 = await ctx2.newPage();
     const checkErrors = watchPageErrors(p2);
-    await openHashOn(p2, '/formations', { ready: '[data-testid="formations-empty"]', theme: 'light' });
-    await p2.locator('.formation-empty-picker .cp-trigger').click();
+    await openHashOn(p2, '/formations', { ready: '[data-testid="fm-top-controls"]', theme: 'light' });
+    await p2.locator('.fm-top-civ-pair .cp-trigger').click();
     await p2.locator('.cp-panel .cp-opt[data-civ="Gurjaras"]').click();
     await p2.getByTestId('fm-steady-supply-toggle').click();
     const sheep2 = p2.getByTestId('fm-steady-msheep-input');

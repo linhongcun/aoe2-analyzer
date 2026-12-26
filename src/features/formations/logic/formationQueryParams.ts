@@ -1,4 +1,4 @@
-import type { CivFormationRoute, FormationBatchEvaluation } from '../../../domain/civFormations';
+import type { CivFormationRoute, FormationBatchEvaluation, FormationCatalog, ImperialGoldTierId } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import type { FormationImperialSteadyRow, FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import {
@@ -15,7 +15,7 @@ import {
   type FormationSteadyQuery,
   type FormationSteadyQueryValues,
 } from '../../../domain/formationSteadyRoute';
-import type { ProjectedFormationBundle } from './formationsLoader';
+import { findFirstImperialTierTarget, minTotalForRouteLineup, type ProjectedFormationBundle } from './formationsLoader';
 
 export function fmtVal(value: number): string {
   return value.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
@@ -310,4 +310,29 @@ export function buildFormationShareParams(input: {
     ...(!input.queueInvalid && input.activeQueue?.length ? queueToSearchParams(input.activeQueue, input.defaultQueue, { force: input.steadyQuery?.kind === 'valid' && input.steadyQuery.values.mode === 'bldg' }) : {}),
     ...(input.steadyQuery && input.evaluation?.age === 4 ? steadyToSearchParams(input.steadyQuery) : {}),
   };
+}
+
+function stripStateKeys(state: unknown, keys: readonly string[]): unknown {
+  if (!state || typeof state !== 'object') return state;
+  const obj = state as Record<string, unknown>;
+  if (!keys.some((k) => k in obj)) return state;
+  const rest = { ...obj };
+  for (const k of keys) delete rest[k];
+  return Object.keys(rest).length > 0 ? rest : null;
+}
+
+export const stripFocusRouteState = (state: unknown) => stripStateKeys(state, ['focusFormationRoute', 'focusUnlockTechId']);
+export const stripBackfillReceiptState = (state: unknown) => stripStateKeys(state, ['formationBackfillReceipt']);
+
+export function resolveTierSwitch(
+  routes: readonly CivFormationRoute[],
+  age: 2 | 3 | 4,
+  rememberedTier: ImperialGoldTierId | null,
+  catalog: FormationCatalog | null,
+) {
+  if (age === 4 && rememberedTier) {
+    const target = findFirstImperialTierTarget(routes, rememberedTier, catalog);
+    if (target) return { routeId: target.routeId, pick: target.pick || undefined, minTotal: target.minTotal };
+  }
+  return { routeId: undefined, pick: undefined, minTotal: minTotalForRouteLineup(routes.find((r) => r.age === age && r.candidate !== true), '', catalog) };
 }

@@ -17,6 +17,7 @@ import {
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
 import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
+import { selectEraMixedCombatTechIds } from '../../src/domain/mixedCombatTechs';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
@@ -493,4 +494,100 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     const href = buildProductionTargetHref('Saxons', 4, [], [{ unit: 2706, building: 82, count: 1 }, { unit: 331, building: 82, count: 0 }]);
     expect(href).toBe(`/production?${encodeProduction({ civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }] })}`);
   });
+
+  it('全 56 文明 403 展开组合一键进 PK 带满时代战斗科技（issue 2615）', async () => {
+    const simCtx = makeSimContext(FORMATION_CATALOG.core.techs, FORMATION_CATALOG.trees);
+    let expanded = 0;
+    let trebGroups = 0;
+    let unlockGroups = 0;
+    let georgians924 = 0;
+    let scale120Count = 0;
+    let scale200Count = 0;
+
+    for (const entry of civFormationContent) {
+      for (const route of entry.routes) {
+        const count = Math.max(1, route.units.choices?.length ?? 0);
+        for (let i = 0; i < count; i += 1) {
+          expanded += 1;
+          const group = route.units.choices?.[i];
+          const pick = i > 0 && group ? group.join('.') : undefined;
+          const opts = { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true }) };
+          let bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, opts))!;
+          const reqUnlocks = bundle.batch.evaluation.requiredUnlocks.map((u) => u.techId);
+          if (reqUnlocks.length > 0) {
+            unlockGroups += 1;
+            expect(bundle.batch.duel.href).toBeUndefined();
+            bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, {
+              ...(pick ? { pick } : {}),
+              batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true, unlockTechIds: reqUnlocks }),
+            }))!;
+          }
+          const duel = bundle.batch.duel;
+          if (duel.trebuchetExcluded) trebGroups += 1;
+          expect(duel.aTechIds.length, `${entry.civ}/${route.id}/${pick ?? 'default'} non-empty`).toBeGreaterThan(0);
+          const fieldInput = {
+            civ: entry.civ,
+            age: String(route.age),
+            techs: [],
+            rows: duel.aFieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })),
+          };
+          const probe = resolveMixedSide(simCtx, FORMATION_CATALOG.core, fieldInput, 'a');
+          const expectedIds = selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age);
+          expect(duel.aTechIds, `${entry.civ}/${route.id}/${pick ?? 'default'} exact tech set`).toEqual(expectedIds);
+          if (duel.aFieldTotal <= 200) {
+            const verified = resolveMixedSide(simCtx, FORMATION_CATALOG.core, { ...fieldInput, techs: duel.aTechIds.map(String) }, 'a');
+            expect(verified.errors, `${entry.civ}/${route.id}/${pick ?? 'default'} resolveMixedSide`).toEqual([]);
+          }
+          if (duel.scale120) {
+            scale120Count += 1;
+            const s120 = decodeMixedDuel(new URL(`https://test.local${duel.scale120.href}`).searchParams);
+            expect(s120.errors).toEqual([]);
+            expect(s120.input.a.techs.map(Number)).toEqual(duel.aTechIds);
+            expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, s120.input.a, 'a').errors).toEqual([]);
+          }
+          if (duel.scale200) {
+            scale200Count += 1;
+            const s200 = decodeMixedDuel(new URL(`https://test.local${duel.scale200.href}`).searchParams);
+            expect(s200.errors).toEqual([]);
+            expect(s200.input.a.techs.map(Number)).toEqual(duel.aTechIds);
+            expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, s200.input.a, 'a').errors).toEqual([]);
+          }
+          if (entry.civ === 'Georgians' && bundle.batch.evaluation.costTechOptions.some((o) => o.techId === 924)) {
+            georgians924 += 1;
+            const gBundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, {
+              ...(pick ? { pick } : {}),
+              batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, unlockTechIds: reqUnlocks, costTechIds: [924] }),
+            }))!;
+            expect(gBundle.batch.duel.aTechIds).toContain(924);
+          }
+        }
+      }
+    }
+    expect(expanded).toBe(403);
+    expect(trebGroups).toBe(12);
+    expect(unlockGroups).toBe(27);
+    expect(georgians924).toBe(6);
+    expect(scale120Count).toBeGreaterThan(0);
+    expect(scale200Count).toBeGreaterThan(0);
+
+    // 法兰克三时代精确科技 ID 与动作区「本次参战」SSR 标注
+    const frFeudal = await projectBundle('Franks', 'franks-feudal-scouts');
+    expect(frFeudal.batch.duel.aTechIds).toEqual([67, 81]);
+    const frCastle = await projectBundle('Franks', 'franks-castle-knights');
+    expect(frCastle.batch.duel.aTechIds).toEqual([39, 67, 68, 81, 82]);
+    const frImpRoute = civFormationContent.find((c) => c.civ === 'Franks')!.routes.find((r) => r.id === 'franks-paladin-skirmisher')!;
+    const frImp = (await projectFormationBundle('Franks', frImpRoute, FORMATION_CATALOG, {
+      steadyQuery: { kind: 'valid', values: defaultFormationSteadyValues(false) },
+    }))!;
+    expect(frImp.batch.duel.aTechIds).toEqual([39, 47, 67, 68, 75, 80, 81, 82, 93, 199, 200, 211, 212]);
+    const noop = () => {};
+    const frDrawer = renderToStaticMarkup(createElement(StaticRouter, { location: '/formations' }, createElement(FormationDetailsDrawer, {
+      civ: 'Franks', view: frImp.view, batch: frImp.batch, catalog: FORMATION_CATALOG, actions: describeBatchFormationActions(frImp.batch),
+      detailsOpen: true, toolsDisabled: false, onDetailsOpenChange: noop, onOpenProductionModal: noop, onNavigateTool: noop, onEntityClick: noop,
+    })));
+    expect(frDrawer).toContain('fm-duel-roster-strip');
+    expect(frDrawer).toContain('本次参战');
+    expect(frDrawer).toContain('稳态 88 名');
+    expect(frDrawer).toContain('含帝王战斗科技');
+  }, 60_000);
 });

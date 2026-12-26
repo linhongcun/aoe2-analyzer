@@ -4,17 +4,7 @@
  */
 import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { AXE_WCAG21, buildMixedDuelHash, CURRENT_MIXED_DATA, ensureDuelSideExpanded } from './helpers/duel';
-import {
-  expect,
-  expectAxeClean,
-  expectNoHorizontalOverflow,
-  expectResponsiveClean,
-  hashParams,
-  openRoute,
-  pickCiv,
-  test,
-  withWatchedTab,
-} from './helpers/journey';
+import { expect, expectAxeClean, expectNoHorizontalOverflow, expectResponsiveClean, hashParams, openRoute, pickCiv, test, withWatchedTab } from './helpers/journey';
 
 test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit confirmation', async ({ page, context }) => {
   await openRoute(page, '/duel?m=n&a=359.Japanese.4..&b=567.Japanese.4..&na=20&nb=10', '#duel-res', {
@@ -445,6 +435,7 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
     { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
   );
   await openRoute(page, url, '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeEnabled();
   expect(civFormHits).toHaveLength(0);
   expect(relicHits).toHaveLength(0);
 
@@ -476,7 +467,7 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await expect(page.getByTestId('mix-steady-preview')).toContainText('120');
   await expect(page.getByTestId('mix-steady-preview')).toContainText('87');
   await expectNoHorizontalOverflow(page, 'steady modal 1280');
-  await expectAxeClean(page, 'steady modal 1280', { include: '[data-testid="mix-steady-modal"]', tags: AXE_WCAG21 });
+  await expectAxeClean(page, { label: 'steady modal 1280', include: '[data-testid="mix-steady-modal"]', tags: AXE_WCAG21 });
 
   // 弹窗取消/Esc 均回焦触发按钮（避免卸载拦截 rAF）
   await page.keyboard.press('Escape');
@@ -544,4 +535,58 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   // 移动端 360 溢出与无障碍
   await page.setViewportSize({ width: 360, height: 800 });
   await expectNoHorizontalOverflow(page, 'mixed steady 360');
+});
+
+test('issue 2615: 版本失配锁定保种子、单侧 B 原子提交、模式切换与 R1 WCAG 2.1 AA', async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const customMa = '{"kite":false,"techs":[],"rows":[{"qty":"15","uid":"6"},{"qty":"15","uid":"569"}],"age":"4","civ":"Franks"}';
+  const baseQuery = (data: string, extra: Record<string, string> = {}) => `/duel?${new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data, ma: customMa, seed: '777', el: 'b', tf: 'c', sf: 'ab', ff: '0', ...extra }).toString()}`;
+  const spyRep = () => page.evaluate(() => { const w = window as unknown as { __rep: string[] }; w.__rep = []; const o = history.replaceState.bind(history); history.replaceState = (s, t, u) => { if (u) w.__rep.push(String(u)); return o(s, t, u); }; });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const staleData of ['DE-188329|aoe2techtree:old|dat:old', 'DE-OLD']) {
+    let releaseTrees!: () => void; const held = new Promise<void>((r) => { releaseTrees = r; });
+    await page.route(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/, async (route) => { await held; await route.continue(); });
+    await page.goto('about:blank'); await page.goto(`${baseURL}#${baseQuery(staleData)}`);
+    const confirmBtn = page.getByRole('button', { name: '确认使用当前数据重新校验' });
+    await expect(confirmBtn).toBeDisabled(); await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeDisabled();
+    await expect(page.getByTestId('mix-steady-load-trigger')).toBeDisabled(); await expect(page.locator('#mix-presets-panel')).toHaveCount(0);
+    releaseTrees(); await expect(confirmBtn).toBeEnabled({ timeout: 15_000 }); await page.unroute(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/);
+    await confirmBtn.click(); await expect.poll(() => hashParams(page).get('data')).toBe(CURRENT_MIXED_DATA);
+    const p = hashParams(page);
+    expect([p.get('ma'), p.has('mb'), p.get('seed'), p.get('el'), p.get('tf'), p.get('sf'), p.get('ff')]).toEqual([customMa, false, '777', 'b', 'c', 'ab', '0']);
+  }
+  const civFormHits: string[] = []; const relicHits: string[] = [];
+  page.on('request', (req) => { if (req.url().includes('/assets/civFormations-')) civFormHits.push(req.url()); if (req.url().includes('/assets/relicIncome-')) relicHits.push(req.url()); });
+  await openRoute(page, baseQuery(CURRENT_MIXED_DATA), '[data-testid="mix-b-pending-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  expect([civFormHits.length, relicHits.length]).toEqual([0, 0]);
+  await page.getByTestId('mix-b-pending-card-trigger').click();
+  await expect(page.locator('#mix-steady-modal-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await expect(page.getByTestId('mix-b-pending-card-trigger')).toBeFocused();
+  for (const vp of [{ width: 1280, height: 900 }, { width: 900, height: 800 }, { width: 720, height: 800 }, { width: 390, height: 844 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(vp); await expectNoHorizontalOverflow(page, `b-pending ${vp.width}`); await expect(page.getByTestId('mix-b-pending-card-trigger')).toBeVisible();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const theme of ['light', 'dark'] as const) { await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await expectAxeClean(page, { label: `b-pending-${theme}`, include: '#duel', tags: AXE_WCAG21 }); }
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.getByTestId('mix-b-pending-load-trigger').click(); await expect(page.getByTestId('mix-steady-single-panel')).toBeVisible();
+  await page.goto(`./#${baseQuery('DE-OLD', { seed: '888' })}`); await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  await page.getByRole('button', { name: '确认使用当前数据重新校验' }).click();
+  await expect.poll(() => hashParams(page).get('data')).toBe(CURRENT_MIXED_DATA); await expect(page.getByTestId('mix-steady-modal')).toHaveCount(0);
+  const mb = JSON.stringify({ civ: 'Celts', age: '4', techs: [], rows: [{ uid: '550', qty: '10' }] });
+  await openRoute(page, baseQuery(CURRENT_MIXED_DATA, { mb }), '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  await spyRep(); await page.getByTestId('mix-steady-load-trigger').click(); await page.getByTestId('mix-steady-tab-single').click();
+  await page.locator('#mix-single-b-civ').click(); await page.locator('.cp-panel .cp-opt[data-civ="Byzantines"]').click();
+  await page.locator('[data-testid="mix-single-b-age"] button', { hasText: '封建' }).click();
+  await expect(page.getByTestId('mix-single-b-units')).toContainText('掷矛手');
+  await expect(page.getByTestId('mix-single-b-units')).toContainText('长矛兵');
+  await expect(page.getByTestId('mix-single-b-units')).not.toContainText('封建掷矛长矛防守');
+  await page.getByTestId('mix-steady-confirm').click(); await expect(page.locator('#mix-result-title')).toBeFocused();
+  const fp = hashParams(page);
+  expect([fp.get('ma'), fp.get('seed'), fp.get('el'), fp.get('tf'), fp.get('sf'), fp.get('ff'), JSON.parse(fp.get('mb') ?? '{}').civ]).toEqual([customMa, '777', 'b', 'c', 'ab', null, 'Byzantines']);
+  expect(relicHits).toHaveLength(0); expect(await page.evaluate(() => ((window as unknown as { __rep: string[] }).__rep ?? []).length)).toBe(1);
+  await openRoute(page, baseQuery(CURRENT_MIXED_DATA, { ma: '{"civ":"Franks","age":"4","techs":[],"rows":[{"uid":"569","qty":"0"}]}', mb }), '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  await page.getByTestId('mix-steady-load-trigger').click(); await page.getByTestId('mix-steady-tab-single').click();
+  await expect(page.getByTestId('mix-single-a-invalid')).toBeVisible(); await expect(page.getByTestId('mix-single-b-preview')).toHaveCount(0); await expect(page.getByTestId('mix-steady-confirm')).toBeDisabled();
 });

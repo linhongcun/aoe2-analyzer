@@ -9,6 +9,7 @@ import '../mixed-presets.css';
 
 export interface MixedPresetsBarProps {
   readonly open: boolean;
+  readonly disabled?: boolean;
   readonly onToggleOpen: (next: boolean) => void;
   readonly onLoadPreset: (preset: MixedHighlightPreset) => void;
   readonly undoSnapshot: MixedPresetUndoSnapshot | null;
@@ -21,6 +22,7 @@ export interface MixedPresetsBarProps {
 
 export function MixedPresetsBar({
   open,
+  disabled = false,
   onToggleOpen,
   onLoadPreset,
   undoSnapshot,
@@ -30,6 +32,7 @@ export function MixedPresetsBar({
   rulesSlot,
   steadyButtonSlot,
 }: MixedPresetsBarProps) {
+  const effectiveOpen = open && !disabled;
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const receiptRef = useRef<HTMLDivElement | null>(null);
   const lastFocusNonceRef = useRef(0);
@@ -37,15 +40,15 @@ export function MixedPresetsBar({
   useEffect(() => {
     if (!focusSignal || focusSignal.nonce === lastFocusNonceRef.current) return;
     lastFocusNonceRef.current = focusSignal.nonce;
-    if (focusSignal.kind === 'receipt' && undoSnapshot) {
+    if (focusSignal.kind === 'receipt' && undoSnapshot && !disabled) {
       receiptRef.current?.focus();
-    } else if (focusSignal.kind === 'toggle') {
+    } else if (focusSignal.kind === 'toggle' && !disabled) {
       toggleBtnRef.current?.focus();
     }
-  }, [focusSignal, undoSnapshot]);
+  }, [disabled, focusSignal, undoSnapshot]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!effectiveOpen) return;
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
@@ -55,7 +58,7 @@ export function MixedPresetsBar({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onToggleOpen]);
+  }, [effectiveOpen, onToggleOpen]);
 
   return (
     <div
@@ -71,18 +74,22 @@ export function MixedPresetsBar({
         <button
           ref={toggleBtnRef}
           type="button"
-          className={`mix-quick-load-btn${open ? ' is-active' : ''}`}
+          className={`mix-quick-load-btn${effectiveOpen ? ' is-active' : ''}`}
           data-t="mix-presets-toggle"
-          aria-expanded={open}
+          disabled={disabled}
+          aria-expanded={effectiveOpen}
           aria-controls="mix-presets-panel"
-          onClick={() => onToggleOpen(!open)}
+          onClick={() => {
+            if (disabled) return;
+            onToggleOpen(!effectiveOpen);
+          }}
         >
           <Icon name="sparkles" className="ic" />
           <span>高光战术预设</span>
         </button>
       </div>
 
-      {open && (
+      {effectiveOpen && (
         <div id="mix-presets-panel" className="mix-presets-panel" data-t="mix-presets-panel">
           <div className="mix-presets-head">
             <p className="mix-presets-notice" id="mix-presets-overwrite-note">
@@ -120,7 +127,10 @@ export function MixedPresetsBar({
                   data-t={`mix-preset-load-${preset.id}`}
                   aria-label={`载入${preset.name}`}
                   aria-describedby="mix-presets-overwrite-note"
-                  onClick={() => onLoadPreset(preset)}
+                  onClick={() => {
+                    if (disabled) return;
+                    onLoadPreset(preset);
+                  }}
                 >
                   载入
                 </button>
@@ -130,13 +140,13 @@ export function MixedPresetsBar({
         </div>
       )}
 
-      {receiptError && (
+      {!disabled && receiptError && (
         <div className="mix-preset-receipt is-error" role="status" aria-live="polite" data-t="mix-preset-error">
           <span>{receiptError}</span>
         </div>
       )}
 
-      {undoSnapshot && (
+      {!disabled && undoSnapshot && (
         <div
           ref={receiptRef}
           tabIndex={-1}
@@ -150,7 +160,10 @@ export function MixedPresetsBar({
             type="button"
             className="mix-quick-load-btn"
             data-t="mix-preset-undo"
-            onClick={onUndo}
+            onClick={() => {
+              if (disabled) return;
+              onUndo();
+            }}
           >
             <Icon name="rotate-ccw" className="ic" />
             <span>恢复原配置</span>

@@ -4,6 +4,7 @@ import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { MixedInvestment } from '../logic/duelInvestment';
 import type { MixedSideView } from '../logic/mixedDuel';
 import type { MixedSideTechCountView } from '../logic/mixedTechCounts';
+import { Icon } from '../../../shared/ui/Icon';
 import { MixedDuelSummaryCard } from './DuelComparison';
 import { SwapSidesButton } from './DuelSharedParts';
 import { MixedSubmitBar } from './MixedSubmitBar';
@@ -16,6 +17,9 @@ export interface MixedSidesSectionProps {
   readonly investments: { a: MixedInvestment; b: MixedInvestment } | null;
   readonly techCounts?: { a: MixedSideTechCountView; b: MixedSideTechCountView } | null;
   readonly bPending: boolean;
+  readonly canQuickPickB?: boolean;
+  readonly bCardTriggerRef?: RefObject<HTMLButtonElement>;
+  readonly onOpenPickB?: () => void;
   readonly open: { a: boolean; b: boolean };
   readonly linked: boolean;
   readonly forcedA: boolean;
@@ -38,7 +42,7 @@ export interface MixedSidesSectionProps {
   readonly renderSide: (side: 'a' | 'b') => ReactNode;
 }
 
-export function MixedSidesSection(p: MixedSidesSectionProps) {
+export function MixedSidesSection({ bCardTriggerRef, shareFallbackRef, ...p }: MixedSidesSectionProps) {
   const lockA = p.forcedA || (p.linked && p.forcedB);
   const lockB = p.forcedB || (p.linked && p.forcedA);
   const reasonA = p.forcedA
@@ -56,7 +60,7 @@ export function MixedSidesSection(p: MixedSidesSectionProps) {
   return (
     <fieldset disabled={p.disabled} className="mix-editor-fieldset">
       <legend className="sr-only">双方混编配置</legend>
-      <div className="mix-sides">
+      <div className={`mix-sides${p.canQuickPickB ? ' has-b-pending-cta' : ''}`}>
         {p.investments && (
           <MixedDuelSummaryCard
             side="a" input={p.input.a} view={p.viewA} investment={p.investments.a} techCountView={p.techCounts?.a}
@@ -74,12 +78,27 @@ export function MixedSidesSection(p: MixedSidesSectionProps) {
             onToggle={() => p.onToggle('b', p.bPending || !p.input.b.rows.length ? 'mix-b-civ' : 'mix-b-unit-0', 'mix-compare-edit-b')}
           />
         )}
+        {p.canQuickPickB && p.onOpenPickB && (
+          <div className="mix-b-pending-card-cta">
+            <button
+              ref={bCardTriggerRef}
+              type="button"
+              className="mix-quick-load-btn mix-b-pending-card-btn"
+              data-testid="mix-b-pending-card-trigger"
+              aria-label="选推荐对手：从推荐阵容选 B 方对手（保留当前 A 方）"
+              onClick={p.onOpenPickB}
+            >
+              <Icon name="scale" className="ic" />
+              <span>选推荐对手</span>
+            </button>
+          </div>
+        )}
         {p.showSubmitBar && (
           <div className="mix-submit-slot">
             <MixedSubmitBar
               bPending={p.bPending} canCompute={p.canCompute} legacy={p.legacy} running={p.running}
               stale={p.stale} hasVisibleResult={p.hasVisibleResult} hasTechInvalid={p.hasTechInvalid}
-              shareFallback={p.shareFallback} calcRef={p.calcRef} shareFallbackRef={p.shareFallbackRef}
+              shareFallback={p.shareFallback} calcRef={p.calcRef} shareFallbackRef={shareFallbackRef}
               onCompute={p.onCompute} onShare={p.onShare}
             />
           </div>
