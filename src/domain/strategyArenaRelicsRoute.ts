@@ -45,6 +45,14 @@ export function availableCarriersForCiv(civ: string): readonly RelicCarrierUnitI
   if (civ === 'Armenians') return [1811, 125];
   return [125];
 }
+/** 实际载体适用的科技 ID 白名单（严禁给僧侣隐式套用传教士骑兵甲或牧师战士护卫，issue 2644 R2 P1-1）。 */
+export function allowedRelicTechIdsForCarrier(civ: string, carrierId: RelicCarrierUnitId): ReadonlySet<number> {
+  if (carrierId === 775) return new Set([39, 435, 81, 82, 80, 231, 252, 230, 492]);
+  if (carrierId === 1811) return new Set([215, 252, 921]);
+  const ids = [231, 252, 230, 492];
+  if (civ === 'Hindustanis') ids.push(506);
+  return new Set(ids);
+}
 export function basePoolForSize(size: MapMatchSize, model: MapPhysicalModel | null): number {
   if (model) return model.zones.center.relicCount;
   return size === '1v1' ? 5 : size === '2v2' ? 7 : size === '3v3' ? 8 : 9;
@@ -123,17 +131,18 @@ export function sanitizeArenaRelicsForCivOrAge(
   if (!civChanged && cua !== prev.cua) removed.push('己方载体');
   if (!oppChanged && cub !== prev.cub) removed.push('对手载体');
 
-  const keepTechs = (ids: readonly number[], ownerCiv: string, label: string, reset: boolean): number[] => {
+  const keepTechs = (ids: readonly number[], ownerCiv: string, carrierId: RelicCarrierUnitId, label: string, reset: boolean): number[] => {
     if (reset) {
       if (ids.length) removed.push(label);
       return [];
     }
-    const kept = ids.filter((id) => isRelicTechUsable(core, trees, ownerCiv, id, nextAge));
+    const allowed = allowedRelicTechIdsForCarrier(ownerCiv, carrierId);
+    const kept = ids.filter((id) => allowed.has(id) && isRelicTechUsable(core, trees, ownerCiv, id, nextAge));
     if (kept.length !== ids.length) removed.push(label);
     return kept;
   };
-  const ta = keepTechs(prev.ta, nextCiv, '己方科技', civChanged || cua !== prev.cua);
-  const tb = keepTechs(prev.tb, nextOpp, '对手科技', oppChanged || cub !== prev.cub);
+  const taRaw = keepTechs(prev.ta, nextCiv, cua, '己方科技', civChanged || cua !== prev.cua);
+  const tbRaw = keepTechs(prev.tb, nextOpp, cub, '对手科技', oppChanged || cub !== prev.cub);
 
   const keepEscort = (esc: RelicEscortSpec | null, ownerCiv: string, label: string, reset: boolean): RelicEscortSpec | null => {
     if (!esc) return null;
@@ -146,10 +155,12 @@ export function sanitizeArenaRelicsForCivOrAge(
   const ea = keepEscort(prev.ea, nextCiv, '己方护送', civChanged);
   const eb = keepEscort(prev.eb, nextOpp, '对手护送', oppChanged);
 
-  const gtra = nextCiv === 'Hindustanis' && nextAge >= 3 ? prev.gtra : false;
-  const gtrb = nextOpp === 'Hindustanis' && nextAge >= 3 ? prev.gtrb : false;
-  if (prev.gtra && !gtra) removed.push('己方大干道');
-  if (prev.gtrb && !gtrb) removed.push('对手大干道');
+  const gtra = nextCiv === 'Hindustanis' && nextAge >= 3 ? (prev.gtra || prev.ta.includes(506)) : false;
+  const gtrb = nextOpp === 'Hindustanis' && nextAge >= 3 ? (prev.gtrb || prev.tb.includes(506)) : false;
+  if ((prev.gtra || prev.ta.includes(506)) && !gtra) removed.push('己方大干道');
+  if ((prev.gtrb || prev.tb.includes(506)) && !gtrb) removed.push('对手大干道');
+  const ta = gtra ? [...new Set([...taRaw, 506])].sort((a, b) => a - b) : taRaw.filter((id) => id !== 506);
+  const tb = gtrb ? [...new Set([...tbRaw, 506])].sort((a, b) => a - b) : tbRaw.filter((id) => id !== 506);
 
   const atha: RelicAtheismOption = nextOpp === 'Huns' && nextAge >= 4 ? prev.atha : 'none';
   const athb: RelicAtheismOption = nextCiv === 'Huns' && nextAge >= 4 ? prev.athb : 'none';
@@ -236,11 +247,18 @@ export function parseArenaRelicsQuery(
   };
   const cua = parseCarrier('cua', '己方载体', civ, def.cua);
   const cub = parseCarrier('cub', '对手载体', opp, def.cub);
-  const parseTech = (k: 'ta' | 'tb', label: string, ownerCiv: string): number[] => {
+  const parseTech = (k: 'ta' | 'tb', label: string, ownerCiv: string, carrierId: RelicCarrierUnitId): number[] => {
     const v = readOne(k, label);
     if (v === null) return [];
     const parsed = parseCsvIds(v);
     if (parsed === null) { invalid.push({ param: k, label, reason: `科技列表格式无效：${v}。` }); return []; }
+    const carrierAllowed = allowedRelicTechIdsForCarrier(ownerCiv, carrierId);
+    const wrongCarrier = parsed.filter((id) => !carrierAllowed.has(id));
+    if (wrongCarrier.length > 0) {
+      const zhNames = core ? wrongCarrier.map((id) => core.techById[id]?.zh ?? String(id)).join('、') : wrongCarrier.join('、');
+      invalid.push({ param: k, label, reason: `当前载体不适用科技：${zhNames}。` });
+      return parsed.filter((id) => carrierAllowed.has(id));
+    }
     if (core && trees && age !== undefined) {
       const bad = parsed.filter((id) => !isRelicTechUsable(core, trees, ownerCiv, id, age));
       if (bad.length > 0) {
@@ -258,8 +276,8 @@ export function parseArenaRelicsQuery(
     }
     return parsed;
   };
-  const ta = parseTech('ta', '己方科技', civ);
-  const tb = parseTech('tb', '对手科技', opp);
+  const taRaw = parseTech('ta', '己方科技', civ, cua);
+  const tbRaw = parseTech('tb', '对手科技', opp, cub);
   const parseEsc = (k: 'ea' | 'eb', label: string, ownerCiv: string, fieldId: string): RelicEscortSpec | null => {
     const v = readOne(k, label);
     if (v === null) return null;
@@ -290,18 +308,20 @@ export function parseArenaRelicsQuery(
     invalid.push({ param: k, label, reason: `${label}须为 0 或 1。` });
     return null;
   };
-  let gtra = parseBool('gtra', '己方大干道') ?? false;
-  let gtrb = parseBool('gtrb', '对手大干道') ?? false;
+  let gtra = (parseBool('gtra', '己方大干道') ?? false) || taRaw.includes(506);
+  let gtrb = (parseBool('gtrb', '对手大干道') ?? false) || tbRaw.includes(506);
   if (hasGtr && !sp.has('gtra') && !sp.has('gtrb')) {
     const gVal = parseBool('gtr', '大干道') ?? false;
-    if (civ === 'Hindustanis' && opp !== 'Hindustanis') gtra = gVal;
-    else if (opp === 'Hindustanis' && civ !== 'Hindustanis') gtrb = gVal;
+    if (civ === 'Hindustanis' && opp !== 'Hindustanis') gtra = gtra || gVal;
+    else if (opp === 'Hindustanis' && civ !== 'Hindustanis') gtrb = gtrb || gVal;
     else if (gVal) invalid.push({ param: 'gtr', label: '大干道', reason: '镜像或非印度斯坦对局请显式使用 gtra/gtrb。' });
   }
   if (gtra && civ !== 'Hindustanis') invalid.push({ param: 'gtra', label: '己方大干道', reason: '仅印度斯坦可使用大干道。' });
   if (gtrb && opp !== 'Hindustanis') invalid.push({ param: 'gtrb', label: '对手大干道', reason: '仅印度斯坦可使用大干道。' });
   if (gtra && age !== undefined && age < 3) invalid.push({ param: 'gtra', label: '己方大干道', reason: '大干道须到城堡时代方可研究。' });
   if (gtrb && age !== undefined && age < 3) invalid.push({ param: 'gtrb', label: '对手大干道', reason: '大干道须到城堡时代方可研究。' });
+  const ta = gtra && civ === 'Hindustanis' ? [...new Set([...taRaw, 506])].sort((a, b) => a - b) : taRaw.filter((id) => id !== 506);
+  const tb = gtrb && opp === 'Hindustanis' ? [...new Set([...tbRaw, 506])].sort((a, b) => a - b) : tbRaw.filter((id) => id !== 506);
   const hasAth = sp.has('ath');
   if (hasAth && (sp.has('atha') || sp.has('athb'))) invalid.push({ param: 'ath', label: '无神论', reason: 'ath 与 atha/athb 不可同时传入。' });
   const parseAth = (k: string, label: string): RelicAtheismOption => {
@@ -327,7 +347,12 @@ export function parseArenaRelicsQuery(
 
 export function encodeArenaRelicsQuery(state: ArenaRelicsState, size: MapMatchSize, model: MapPhysicalModel | null, civ: string, opp: string): Record<string, string | undefined> {
   const def = createDefaultArenaRelicsState(size, model, civ, opp);
-  const sortCsv = (ids: readonly number[]) => (ids.length ? [...new Set(ids)].sort((a, b) => a - b).join(',') : undefined);
+  const sortCsv = (ids: readonly number[]) => {
+    const filtered = [...new Set(ids)].filter((id) => id !== 506).sort((a, b) => a - b);
+    return filtered.length ? filtered.join(',') : undefined;
+  };
+  const hasGtra = civ === 'Hindustanis' && (state.gtra || state.ta.includes(506));
+  const hasGtrb = opp === 'Hindustanis' && (state.gtrb || state.tb.includes(506));
   return {
     metric: state.metric !== def.metric ? state.metric : undefined,
     dist: state.dist !== def.dist ? state.dist : undefined,
@@ -343,8 +368,8 @@ export function encodeArenaRelicsQuery(state: ArenaRelicsState, size: MapMatchSi
     ea: state.ea ? `${state.ea.unitId}:${state.ea.qty}` : undefined,
     eb: state.eb ? `${state.eb.unitId}:${state.eb.qty}` : undefined,
     gift: civ === 'Armenians' && opp === 'Armenians' && state.gift ? state.gift : undefined,
-    gtra: state.gtra ? '1' : undefined,
-    gtrb: state.gtrb ? '1' : undefined,
+    gtra: hasGtra ? '1' : undefined,
+    gtrb: hasGtrb ? '1' : undefined,
     atha: state.atha !== 'none' ? state.atha : undefined,
     athb: state.athb !== 'none' ? state.athb : undefined,
   };

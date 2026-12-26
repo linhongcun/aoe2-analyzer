@@ -1,7 +1,7 @@
 /** 无圣物静态依赖的前置拍堡/拍塔端到端时间账（issue 2644）。 */
 import { civByEn } from '../data';
 import { buildingAge } from './availabilityAge';
-import { calculateConstruction, constructionTechs, idealConstructionSeconds, type ConstructionConfig, type ConstructionTask } from './construction';
+import { calculateConstruction, constructionTechs, effectiveConstructionTechs, idealConstructionSeconds, type ConstructionConfig, type ConstructionTask } from './construction';
 import type { ForwardDropInput, ForwardDropLedgerResult, MapAnalysisContext } from './mapAnalysisTypes';
 import {
   addRangeScalar, calculateTravelTime, divideRange, isValidAge, MAP_GAME_SPEED_STANDARD,
@@ -55,12 +55,12 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
   const baseBuildingCost = positiveCostOnly(building.cost);
   const buildingCost = unitCost(building, engineCiv, input.age, []);
   const effectiveBuildingCost = positiveCostOnly(buildingCost.cost);
-  const travel = calculateTravelTime(ctx, {
-    mode: 'one_way',
-    outbound: { unitId: VILLAGER_UNIT_ID, civ: engineCiv === '' ? 'Generic' : input.civ, age: input.age, distance: input.travelDistance, techIds: input.techIds },
-  });
 
   if (engineCiv === '') {
+    const travel = calculateTravelTime(ctx, {
+      mode: 'one_way',
+      outbound: { unitId: VILLAGER_UNIT_ID, civ: 'Generic', age: input.age, distance: input.travelDistance, techIds: input.techIds },
+    });
     const buildSeconds = idealConstructionSeconds(building.bt, input.builders);
     if (buildSeconds === null) return { ...base, status: 'unavailable', errors: ['该建筑缺少有效建造时长。'] };
     const buildVillagerSeconds = buildSeconds * input.builders;
@@ -79,7 +79,14 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
     baseline: String(baselineBuilders), hasTownCenter, task: originalTask, walk: String(gatherWalkTiles), farm: String(gatherFarmTiles),
   };
   const validConsTechIds = new Set(constructionTechs(cCtx, probeConfig).map((t) => t.id));
-  const constructionConfig: ConstructionConfig = { ...probeConfig, techs: uniqueSortedIds(input.techIds).filter((id) => validConsTechIds.has(id)) };
+  const rawFiltered = uniqueSortedIds(input.techIds).filter((id) => validConsTechIds.has(id));
+  const effTechSet = effectiveConstructionTechs(cCtx, { ...probeConfig, techs: rawFiltered });
+  const effectiveTechs = [...effTechSet].sort((a, b) => a - b);
+  const travel = calculateTravelTime(ctx, {
+    mode: 'one_way',
+    outbound: { unitId: VILLAGER_UNIT_ID, civ: input.civ, age: input.age, distance: input.travelDistance, techIds: effectiveTechs },
+  });
+  const constructionConfig: ConstructionConfig = { ...probeConfig, techs: effectiveTechs };
   const constructionResult = calculateConstruction(cCtx, constructionConfig);
   if (constructionResult.errors.length > 0 || !constructionResult.target) {
     return { ...base, status: 'invalid', constructionConfig, constructionResult, errors: constructionResult.errors, warnings: constructionResult.warnings };

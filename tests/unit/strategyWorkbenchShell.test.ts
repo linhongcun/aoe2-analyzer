@@ -13,14 +13,18 @@ import {
   availableCastleDropTechsForCiv,
   computeArenaCastleDropLedger,
   createDefaultArenaCastleDropState,
+  encodeArenaCastleDropQuery,
+  expandCastleDropTechPrereqs,
   parseArenaCastleDropQuery,
   sanitizeArenaCastleDropForCivOrAge,
 } from '../../src/domain/strategyArenaCastleDrop';
 import { buildArenaCastleDropMatrix56 } from '../../src/domain/strategyArenaMatrix';
 import {
   availableEscortUnitsForCiv,
+  availableRelicTechsForSide,
   computeArenaRelicsLedger,
   createDefaultArenaRelicsState,
+  encodeArenaRelicsQuery,
   parseArenaRelicsQuery,
   sanitizeArenaRelicsForCivOrAge,
 } from '../../src/domain/strategyArenaRelics';
@@ -220,5 +224,63 @@ describe('PR 2652 R1 rework regressions (issue 2644)', () => {
     const slvH = relicHighlights.find((h) => h.civ === 'Slavs' && h.column === 'A')!;
     const slvEv = resolveHighlightEvidence(slvH as never, CORE, trees, 3, relicData);
     expect(slvEv.dataBasis).toContain('×1.20');
+  });
+
+  it('R2 P1-1: rejects cavalry armor on monks via direct URL and strips stale tech/gtr on cross-topic civ change', () => {
+    const frBad = parseArenaRelicsQuery(new URLSearchParams('civ=Franks&ta=81,82'), '1v1', arena1v1, 'Franks', 'Britons', { core: CORE, trees, age: 3 });
+    expect(frBad.invalidFields.map((f) => f.param)).toContain('ta');
+    expect(frBad.invalidFields[0]!.reason).toContain('当前载体不适用');
+
+    const spMonkBad = parseArenaRelicsQuery(new URLSearchParams('civ=Spanish&cua=125&ta=81,82'), '1v1', arena1v1, 'Spanish', 'Britons', { core: CORE, trees, age: 3 });
+    expect(spMonkBad.invalidFields.map((f) => f.param)).toContain('ta');
+
+    // Cross-topic sanitize keeps own=4 while dropping missionary armor and Grand Trunk Road
+    const prevHin = { ...createDefaultArenaRelicsState('1v1', arena1v1, 'Hindustanis', 'Britons'), own: 4, ta: [506], gtra: true };
+    const cleanedHin = sanitizeArenaRelicsForCivOrAge(prevHin, 'Hindustanis', 'Britons', 'Franks', 'Britons', 3, CORE, trees);
+    expect(cleanedHin.state.own).toBe(4);
+    expect(cleanedHin.state.ta).toEqual([]);
+    expect(cleanedHin.state.gtra).toBe(false);
+  });
+
+  it('R2 P1-2: unifies Hindustanis Grand Trunk Road (ta=506 / gtra=1 / both) with single cost and +10% gold', () => {
+    expect(availableRelicTechsForSide(CORE, trees, 'Hindustanis', 3, 125).some((t) => t.id === 506)).toBe(false);
+    for (const qs of ['civ=Hindustanis&ta=506', 'civ=Hindustanis&gtra=1', 'civ=Hindustanis&ta=506&gtra=1']) {
+      const p = parseArenaRelicsQuery(new URLSearchParams(qs), '1v1', arena1v1, 'Hindustanis', 'Britons', { core: CORE, trees, age: 3 });
+      expect(p.invalidFields, qs).toEqual([]);
+      expect(p.state.gtra, qs).toBe(true);
+      expect(p.state.ta, qs).toContain(506);
+      const enc = encodeArenaRelicsQuery(p.state, '1v1', arena1v1, 'Hindustanis', 'Britons');
+      expect(enc.gtra, qs).toBe('1');
+      expect(enc.ta, qs).toBeUndefined();
+
+      const led = computeArenaRelicsLedger(p.state, '1v1', 'Hindustanis', 'Britons', 3, arena1v1, CORE, trees, relicData);
+      expect(led.netGoldAtSelected, qs).toBeCloseTo(1170, 2);
+      expect(led.self.investment.techCost.Food, qs).toBe(250);
+      expect(led.self.investment.techCost.Wood, qs).toBe(200);
+      expect(led.self.steadyPaybackMin, qs).toBeCloseTo(1.01, 2);
+    }
+
+    // Mirror Hindustanis supports independent gtra/gtrb and tb=506
+    const mir = parseArenaRelicsQuery(new URLSearchParams('civ=Hindustanis&opp=Hindustanis&gtra=1&tb=506'), '1v1', arena1v1, 'Hindustanis', 'Hindustanis', { core: CORE, trees, age: 3 });
+    expect(mir.invalidFields).toEqual([]);
+    expect(mir.state.gtra).toBe(true);
+    expect(mir.state.gtrb).toBe(true);
+    const mirLed = computeArenaRelicsLedger(mir.state, '1v1', 'Hindustanis', 'Hindustanis', 3, arena1v1, CORE, trees, relicData);
+    expect(mirLed.opp.investment.techCost.Food).toBe(250);
+    expect(mirLed.opp.investment.techCost.Wood).toBe(200);
+  });
+
+  it('R2 P1-3: expands castle-drop ct prerequisites recursively across URL, travel, construction, and link', () => {
+    expect(expandCastleDropTechPrereqs(CORE, trees, 'Spanish', 3, [249]).expanded).toEqual([213, 249]);
+    const parsed = parseArenaCastleDropQuery(new URLSearchParams('ct=249'), CORE, trees, 'Spanish', 3);
+    expect(parsed.invalidFields).toEqual([]);
+    expect(parsed.state.ct).toEqual([213, 249]);
+    expect(encodeArenaCastleDropQuery(parsed.state, CORE, trees, 'Spanish', 3).ct).toBe('213,249');
+
+    const led = computeArenaCastleDropLedger(parsed.state, '1v1', 'Spanish', 'Teutons', 3, arena1v1, CORE, trees);
+    expect(led.travelTierSeconds).toBeCloseTo(67.79, 1);
+    expect(led.totalTierSeconds).toBeCloseTo(113.94, 1);
+    expect(led.forwardDrop.totalForgone?.typical).toBeCloseTo(315.46, 1);
+    expect(led.forwardDrop.constructionConfig?.techs).toEqual([213, 249]);
   });
 });

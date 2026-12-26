@@ -165,8 +165,9 @@ function computeSide(
 ): RelicSideComputation {
   const totalRelics = wallRelics + giftRelics;
   const spd = computeCarrierSpeeds(relicData, carrierUnitId, civ, age, selectedTechIds);
-  const income = calculateRelicIncome({ civ, count: String(totalRelics), minutes: String(minutes), target: '0', grandTrunkRoad, atheism }, relicData);
-  const single = calculateRelicIncome({ civ, count: '1', minutes: '1', target: '0', grandTrunkRoad, atheism }, relicData);
+  const hasGtr = civ === 'Hindustanis' && age >= 3 && (grandTrunkRoad || selectedTechIds.includes(506));
+  const income = calculateRelicIncome({ civ, count: String(totalRelics), minutes: String(minutes), target: '0', grandTrunkRoad: hasGtr, atheism }, relicData);
+  const single = calculateRelicIncome({ civ, count: '1', minutes: '1', target: '0', grandTrunkRoad: hasGtr, atheism }, relicData);
   const paused = income.status === 'paused';
   const goldPerMin = paused ? null : income.resources.Gold.perMinute;
   const foodPerMin = paused ? null : income.resources.Food.perMinute;
@@ -185,7 +186,10 @@ function computeSide(
   if (bldg) addCost(bCost, unitCost(bldg, civ, age, []).cost, 1);
   const unit = core.unitById[carrierUnitId];
   if (unit) addCost(cCost, unitCost(unit, civ, age, []).cost, carrierCount);
-  for (const tid of new Set(selectedTechIds)) {
+  const techIdsToPay = new Set(selectedTechIds);
+  if (hasGtr) techIdsToPay.add(506);
+  else techIdsToPay.delete(506);
+  for (const tid of techIdsToPay) {
     const t = core.techById[tid];
     if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', tid)) {
       const q = quoteSimTechPrice(t, civ, age);
@@ -382,6 +386,7 @@ export function availableRelicTechsForSide(core: Core, trees: Trees, civ: string
     .map((item) => item.t.id);
   const extras = carrierId === 775 ? [39, 435, 81, 82, 80, 231, 252, 230, 492] : carrierId === 1811 ? [215, 252, 921] : [231, 252, 230, 492];
   const merged = [...new Set([...ids, ...extras])].filter((id) => {
+    if (id === 506) return false; // 大干道由每侧单一统一开关管理（issue 2644 R2 P1-2）
     const t = core.techById[id];
     return t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && militaryTechAge(civ, id, t.age) <= age;
   });

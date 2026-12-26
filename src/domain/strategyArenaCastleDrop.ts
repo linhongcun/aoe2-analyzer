@@ -94,6 +94,43 @@ function isSiegeUnitTrainable(core: Core, trees: Trees, civ: string, unitId: num
   return availableUnitAge(civ, unitId, u.age, treeNodeEarliestAge(trees, civ, 'u', unitId)) <= age;
 }
 
+/** 递归展开并校验采集/施工/移速科技前置链（如手推车 249 补独轮推车 213，issue 2644 R2 P1-3）。 */
+export function expandCastleDropTechPrereqs(
+  core: Core,
+  trees: Trees,
+  civ: string,
+  age: StrategyAge,
+  ids: readonly number[],
+  allowedSet?: ReadonlySet<number>,
+): { readonly expanded: number[]; readonly invalidIds: number[] } {
+  const allowed = allowedSet ?? new Set([
+    ...availableCastleDropTechsForCiv(core, trees, civ, age, 'wood').map((t) => t.id),
+    ...availableCastleDropTechsForCiv(core, trees, civ, age, 'farm').map((t) => t.id),
+    ...availableCastleDropTechsForCiv(core, trees, civ, age, 'gold').map((t) => t.id),
+    ...availableCastleDropTechsForCiv(core, trees, civ, age, 'stone').map((t) => t.id),
+  ]);
+  const out = new Set<number>();
+  const invalid = new Set<number>();
+  const visit = (id: number) => {
+    if (out.has(id) || invalid.has(id)) return;
+    const t = core.techById[id];
+    if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', id) || militaryTechAge(civ, id, t.age) > age || !allowed.has(id)) {
+      invalid.add(id);
+      return;
+    }
+    if (t.pre !== null && t.pre !== undefined) {
+      visit(t.pre);
+      if (invalid.has(t.pre)) {
+        invalid.add(id);
+        return;
+      }
+    }
+    out.add(id);
+  };
+  for (const id of ids) visit(id);
+  return { expanded: [...out].sort((a, b) => a - b), invalidIds: [...invalid].sort((a, b) => a - b) };
+}
+
 /** 原子切换文明或时代时清理拍堡失效科技与攻城单位（issue 2644）。 */
 export function sanitizeArenaCastleDropForCivOrAge(
   prev: ArenaCastleDropState,
@@ -195,15 +232,11 @@ export function parseArenaCastleDropQuery(
     const parsed = parseTechCsv(rawCt);
     if (parsed === null) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `无效科技列表 ${rawCt}。` });
     else {
-      const allowedCt = new Set([
-        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'wood').map((t) => t.id),
-        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'farm').map((t) => t.id),
-        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'gold').map((t) => t.id),
-        ...availableCastleDropTechsForCiv(core, trees, civ, age, 'stone').map((t) => t.id),
-      ]);
-      const badCt = parsed.filter((id) => !allowedCt.has(id));
-      if (badCt.length > 0) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `当前文明或时代不可用科技：${badCt.join('、')}。` });
-      ct = parsed.filter((id) => allowedCt.has(id));
+      const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, civ, age, parsed);
+      if (invalidIds.length > 0) {
+        invalid.push({ param: 'ct', label: '采集与移速科技', reason: `当前文明或时代不可用科技或其前置：${invalidIds.join('、')}。` });
+      }
+      ct = expanded;
     }
   }
   let gp: MapEnemyGoldPosition = def.gp;
@@ -256,6 +289,7 @@ export function encodeArenaCastleDropQuery(
   const defRt = defaultRangeTechsForCiv(core, trees, civ, age).sort((a, b) => a - b).join(',');
   const normRt = [...new Set(state.rt)].sort((a, b) => a - b).join(',');
   const gpParam = state.gp === 'forward' ? undefined : state.gp;
+  const effCt = state.ct.length ? expandCastleDropTechPrereqs(core, trees, civ, age, state.ct).expanded : [];
   return {
     from: state.from !== 'tc' ? state.from : undefined,
     tier: state.tier !== 'typical' ? state.tier : undefined,
@@ -264,7 +298,7 @@ export function encodeArenaCastleDropQuery(
     wk: state.wk !== 3 ? String(state.wk) : undefined,
     fm: state.fm !== 0 ? String(state.fm) : undefined,
     sb: state.sb !== 0 ? String(state.sb) : undefined,
-    ct: state.ct.length ? [...new Set(state.ct)].sort((a, b) => a - b).join(',') : undefined,
+    ct: effCt.length ? effCt.join(',') : undefined,
     gp: gpParam,
     rt: normRt === '' ? 'none' : normRt !== defRt ? normRt : undefined,
     su: state.su !== 1258 ? String(state.su) : undefined,

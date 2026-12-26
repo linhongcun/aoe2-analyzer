@@ -63,12 +63,34 @@ export function StrategyCastleDropControls({
     onChangeState({ ...state, rt: has ? state.rt.filter((x) => x !== id) : [...state.rt, id].sort((a, b) => a - b) });
   };
 
+  const ecoTechSet = useMemo(() => new Set(ecoTechs.map((t) => t.id)), [ecoTechs]);
+
   const toggleCtTech = (id: number) => {
-    const has = state.ct.includes(id);
-    onChangeState({
-      ...state,
-      ct: has ? state.ct.filter((x) => x !== id) : [...state.ct, id].sort((a, b) => a - b),
-    });
+    const next = new Set(state.ct);
+    if (next.has(id)) {
+      next.delete(id);
+      // 取消前置时级联清除依赖它的高阶科技（如取消独轮推车 213 同时取消手推车 249）
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const tid of [...next]) {
+          const pre = core.techById[tid]?.pre;
+          if (pre !== null && pre !== undefined && !next.has(pre) && ecoTechSet.has(pre)) {
+            next.delete(tid);
+            changed = true;
+          }
+        }
+      }
+    } else {
+      next.add(id);
+      // 勾选高阶科技时递归补齐前置链（如勾选手推车 249 自动勾选独轮推车 213）
+      let pre = core.techById[id]?.pre;
+      while (pre !== null && pre !== undefined && ecoTechSet.has(pre) && !next.has(pre)) {
+        next.add(pre);
+        pre = core.techById[pre]?.pre;
+      }
+    }
+    onChangeState({ ...state, ct: [...next].sort((a, b) => a - b) });
   };
 
   const hasErr = (param: string) => invalidFields.some((f) => f.param === param);

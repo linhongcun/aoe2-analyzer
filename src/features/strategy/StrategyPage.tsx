@@ -70,6 +70,9 @@ const PENDING_RENDER_MODEL: StrategyTopicRenderModel = {
 
 interface SavedTopicEntry {
   readonly size: MapMatchSize;
+  readonly civ: string;
+  readonly opp: string;
+  readonly age: StrategyAge;
   readonly extra: Readonly<Record<string, string | undefined>>;
 }
 
@@ -110,27 +113,35 @@ export default function StrategyPage({
     [activeMap, activeTopic, mapContent],
   );
 
-  // 动态按 (map, topic) 加载对应适配器
+  // 动态按 (map, topic) 加载对应适配器（P2-1：失败展示错误与重试按钮，拒绝静默吞错）
   const aKey = strategyAdapterKey(activeMap, activeTopic);
   const overrideAdapter = adapterOverrides?.[aKey] ?? null;
   const [loadedAdapters, setLoadedAdapters] = useState<Readonly<Record<string, StrategyTopicAdapter<unknown>>>>({});
+  const [adapterErrorKey, setAdapterErrorKey] = useState<string | null>(null);
+  const [adapterRetrySeq, setAdapterRetrySeq] = useState(0);
+  const adapterReqSeqRef = useRef(0);
   const adapter = overrideAdapter ?? loadedAdapters[aKey] ?? null;
+  const adapterError = !adapter && adapterErrorKey === `${aKey}#${adapterRetrySeq}`;
 
   useEffect(() => {
     if (overrideAdapter || loadedAdapters[aKey]) return;
     const loader = adapterLoaders[aKey];
     if (!loader) return;
+    const reqId = ++adapterReqSeqRef.current;
+    const errToken = `${aKey}#${adapterRetrySeq}`;
     let alive = true;
     void loader()
       .then((mod) => {
-        if (!alive) return;
+        if (!alive || adapterReqSeqRef.current !== reqId) return;
+        setAdapterErrorKey((prev) => (prev === errToken ? null : prev));
         setLoadedAdapters((prev) => (prev[aKey] ? prev : { ...prev, [aKey]: mod }));
       })
       .catch(() => {
-        /* dynamic chunk retry handled by user reload or chunk recovery */
+        if (!alive || adapterReqSeqRef.current !== reqId) return;
+        setAdapterErrorKey(errToken);
       });
     return () => { alive = false; };
-  }, [aKey, adapterLoaders, overrideAdapter, loadedAdapters]);
+  }, [aKey, adapterLoaders, overrideAdapter, loadedAdapters, adapterRetrySeq]);
 
   const supportedAges = adapter?.supportedAges ?? topicContent.supportedAges;
   const defaultAge = adapter?.defaultAge ?? topicContent.defaultAge;
@@ -227,15 +238,18 @@ export default function StrategyPage({
   }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed]);
 
   const [statusNote, setStatusNote] = useState('');
-  const [manualCopyUrl, setManualCopyUrl] = useState('');
+  const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
+  const currentSearchQs = searchParams.toString();
+  // P2-3：方案 URL 变化即自动关闭手动复制框，绝不保留过期链接
+  const manualCopyUrl = manualCopyState && manualCopyState.qs === currentSearchQs ? manualCopyState.url : '';
 
-  // 记忆当前专题有效局部条件，切题再切回不丢状态（P1-6）
+  // 记忆当前专题有效局部条件及其原共享条件，切题再切回不丢合法局部值（P1-6 / R2 P1-1）
   useEffect(() => {
     if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const enc = adapter.encodeQuery(parsed.state, activeSize, model, shared);
-    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: enc });
-  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, model, aKey]);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, opp, age, extra: enc });
+  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, civ, opp, age, model, aKey]);
 
   const commitUrl = useCallback((
     nextMap: StrategyMapId,
@@ -256,14 +270,14 @@ export default function StrategyPage({
     if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const enc = adapter.encodeQuery(parsed.state, activeSize, model, shared);
-    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: enc });
-  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, model, aKey]);
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, opp, age, extra: enc });
+  }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, civ, opp, age, model, aKey]);
 
   const handleSelectMap = useCallback((nextMap: StrategyMapId) => {
     if (nextMap === activeMap) return;
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
-    setManualCopyUrl('');
+    setManualCopyState(null);
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
     commitUrl(reg.mapId, reg.defaultTopic, reg.defaultSize, undefined, undefined, defaultAge, {}, 'push');
@@ -273,32 +287,64 @@ export default function StrategyPage({
     if (nextTopic === activeTopic) return;
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
-    setManualCopyUrl('');
+    setManualCopyState(null);
     setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
     const keepCiv = baseParsed.state.civ ?? undefined;
     const keepOpp = baseParsed.state.opp ?? undefined;
     const keepAge = nextContent && nextContent.supportedAges.includes(age) ? age : (nextContent?.defaultAge ?? 3);
-    const saved = savedExtraByTopicRef.current.get(strategyAdapterKey(activeMap, nextTopic));
-    const restoreExtra = saved && saved.size === activeSize ? saved.extra : {};
+    const targetKey = strategyAdapterKey(activeMap, nextTopic);
+    const saved = savedExtraByTopicRef.current.get(targetKey);
+    let restoreExtra: Readonly<Record<string, string | undefined>> = {};
+    if (saved && saved.size === activeSize) {
+      const targetAdapter = adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null;
+      const targetShared: StrategyTopicSharedContext = {
+        map: activeMap,
+        topic: nextTopic,
+        size: activeSize,
+        civ: keepCiv ?? (targetAdapter?.defaultCiv ?? nextContent?.defaultCiv ?? 'Spanish'),
+        opp: keepOpp ?? (targetAdapter?.defaultOpp ?? nextContent?.defaultOpp ?? 'Britons'),
+        age: keepAge,
+        civExplicit: keepCiv !== undefined,
+        oppExplicit: keepOpp !== undefined,
+      };
+      const sharedChanged = saved.civ !== targetShared.civ || saved.opp !== targetShared.opp || saved.age !== targetShared.age;
+      if (sharedChanged && targetAdapter && deps && core && trees) {
+        const oldShared: StrategyTopicSharedContext = {
+          ...targetShared,
+          civ: saved.civ,
+          opp: saved.opp,
+          age: saved.age,
+        };
+        const spOld = new URLSearchParams();
+        for (const [k, v] of Object.entries(saved.extra)) if (v !== undefined) spOld.set(k, v);
+        setStrategyAdapterRuntimeCtx({ core, trees, prevShared: oldShared });
+        const parsedOld = targetAdapter.parseQuery(spOld, activeSize, model, oldShared);
+        const cleaned = targetAdapter.onCivOrAgeChange(parsedOld.state, targetShared, deps);
+        restoreExtra = targetAdapter.encodeQuery(cleaned.state, activeSize, model, targetShared);
+        if (cleaned.removedLabels.length) setStatusNote(`已同步清理不适用条件：${cleaned.removedLabels.join('、')}。`);
+      } else if (!sharedChanged) {
+        restoreExtra = saved.extra;
+      }
+    }
     commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push');
-  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, saveCurrentTopicExtra, commitUrl]);
+  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
-    setManualCopyUrl('');
+    setManualCopyState(null);
     setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
     const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
     const nextState = adapter.onSizeChange(parsed.state, nextSize, nextModel, { ...shared, size: nextSize });
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
-    savedExtraByTopicRef.current.set(aKey, { size: nextSize, extra: nextExtra });
+    savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, opp, age, extra: nextExtra });
     commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, age, baseParsed.state.civ, baseParsed.state.opp, aKey, commitUrl]);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, commitUrl]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
-    setManualCopyUrl('');
+    setManualCopyState(null);
     setStatusNote('已恢复默认条件。');
     commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
   }, [aKey, activeMap, activeTopic, activeSize, defaultAge, commitUrl]);
@@ -320,7 +366,7 @@ export default function StrategyPage({
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const { state: nextState, removedLabels } = adapter.onCivOrAgeChange(parsed.state, nextShared, deps);
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, nextShared);
-    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: nextExtra });
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ: nextCiv, opp: nextOpp, age: nextAge, extra: nextExtra });
     if (removedLabels.length) setStatusNote(`已同步清理不适用条件：${removedLabels.join('、')}。`);
     else setStatusNote('');
     commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextOpp, nextAge, nextExtra, 'replace');
@@ -328,11 +374,13 @@ export default function StrategyPage({
 
   const handleChangeState = useCallback((nextState: unknown) => {
     if (!adapter || !core || !trees) return;
+    setManualCopyState(null);
+    setStatusNote('');
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, shared);
-    savedExtraByTopicRef.current.set(aKey, { size: activeSize, extra: nextExtra });
+    savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, opp, age, extra: nextExtra });
     commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace');
-  }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, baseParsed.state.civ, baseParsed.state.opp, age, commitUrl]);
+  }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, civ, opp, baseParsed.state.civ, baseParsed.state.opp, age, commitUrl]);
 
   const handleAssignCivFromMatrix = useCallback((role: 'self' | 'opp', civEn: string) => {
     handleChangeShared(role === 'self' ? { civ: civEn } : { opp: civEn });
@@ -343,15 +391,15 @@ export default function StrategyPage({
     const url = window.location.href;
     try {
       await navigator.clipboard.writeText(url);
-      setManualCopyUrl('');
+      setManualCopyState(null);
       setStatusNote('方案链接已复制。');
       return true;
     } catch {
-      setManualCopyUrl(url);
+      setManualCopyState({ url, qs: currentSearchQs });
       setStatusNote('未能复制，请手动复制链接。');
       return false;
     }
-  }, [invalidFields.length]);
+  }, [invalidFields.length, currentSearchQs]);
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
@@ -374,20 +422,27 @@ export default function StrategyPage({
     };
   }, [rawRenderModel, invalidFields]);
 
-  const failureBanner: StrategyLoadFailureBanner | null = modelError
+  const failureBanner: StrategyLoadFailureBanner | null = adapterError
     ? {
         scope: 'model',
-        message: '竞技场的地图数据加载失败。已保留当前条件，请重试。',
-        onRetry: () => setModelRetrySeq((n) => n + 1),
+        message: '当前战略专题模块加载失败。已保留当前条件，请重试。',
+        onRetry: () => setAdapterRetrySeq((n) => n + 1),
         onResetDefault: handleResetTopic,
       }
-    : needsRelic && relicStatus === 'error'
+    : modelError
       ? {
-          scope: 'relic',
-          message: '圣物数据加载失败。请重试。',
-          onRetry: relicLoad.retry,
+          scope: 'model',
+          message: '竞技场的地图数据加载失败。已保留当前条件，请重试。',
+          onRetry: () => setModelRetrySeq((n) => n + 1),
+          onResetDefault: handleResetTopic,
         }
-      : null;
+      : needsRelic && relicStatus === 'error'
+        ? {
+            scope: 'relic',
+            message: '圣物数据加载失败。请重试。',
+            onRetry: relicLoad.retry,
+          }
+        : null;
 
   const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
 

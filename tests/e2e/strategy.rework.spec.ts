@@ -127,3 +127,87 @@ test('P1-7: default relics mobile 360x800 and 390x844 pass full Axe WCAG 2.1 AA 
     }
   }
 });
+
+test('R2 P1-1..3 & P2-1..3: cross-topic sanitize, unified Grand Trunk Road, Hand Cart prereq, adapter retry, empty draft, manual copy sync', async ({ page }) => {
+  // R2 P1-1: Spanish missionary armor -> castle-drop -> Franks -> back to relics drops ta=81,82
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  await page.getByRole('button', { name: '骑兵锁甲' }).click();
+  await expect(page).toHaveURL(/ta=81%2C82/);
+  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await pickCiv(page, 'strategy-civ-self', '法兰克');
+  await expect(page).toHaveURL(/civ=Franks/);
+  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await expect(page).not.toHaveURL(/ta=/);
+  await expect(page.locator('#strategy-results')).toContainText('175 木 / 100 金');
+  await expect(page.locator('#strategy-results')).toContainText('1.11 分');
+
+  // R2 P1-1: Direct URL monk with missionary armor fails closed
+  await openRoute(page, '/strategy?civ=Franks&ta=81,82', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('当前载体不适用');
+  await expect(page.locator('#strategy-results')).toContainText('已暂停');
+
+  // R2 P1-2: Hindustanis single unified Grand Trunk Road toggle (single cost + +10% gold)
+  await openRoute(page, '/strategy?civ=Hindustanis', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  const gtrButtons = page.getByRole('button', { name: /大干道/ });
+  await expect(gtrButtons).toHaveCount(1);
+  await gtrButtons.click();
+  await expect(page).toHaveURL(/gtra=1/);
+  await expect(page).not.toHaveURL(/ta=506/);
+  await expect(page.locator('#strategy-results')).toContainText('1,170 金');
+  await expect(page.locator('#strategy-results')).toContainText('1.01 分');
+  await expect(page.locator('#strategy-results')).toContainText('250 食');
+  await expect(page.locator('#strategy-results')).toContainText('200 木');
+
+  // R2 P1-3: Castle-drop Hand Cart auto-selects Wheelbarrow & syncs URL/travel/total/forgone
+  await openRoute(page, '/strategy?topic=castle-drop', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
+  await page.getByRole('button', { name: '手推车' }).click();
+  await expect(page).toHaveURL(/ct=213%2C249/);
+  await expect(page.getByRole('button', { name: '独轮推车' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#strategy-results')).toContainText('67.79 秒');
+  await expect(page.locator('#strategy-results')).toContainText('113.94 秒');
+  await expect(page.locator('#strategy-results')).toContainText('315.46 木');
+  await page.getByRole('button', { name: '独轮推车' }).click();
+  await expect(page.getByRole('button', { name: '手推车' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page).not.toHaveURL(/ct=/);
+
+  // R2 P2-2: Clearing minutes retains blank draft without submitting min=0
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const minInput = page.locator('#relic-minutes');
+  await minInput.fill('');
+  await minInput.blur();
+  await expect(minInput).toHaveValue('');
+  await expect(page).not.toHaveURL(/min=0/);
+  await expect(page.locator('#strategy-results')).not.toContainText('双方产金相同');
+
+  // R2 P2-3: Manual copy box closes immediately when scheme changes from 3:2 to 4:1
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    });
+  });
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '复制方案' }).click();
+  await expect(page.getByLabel('方案链接')).toBeVisible();
+  await page.getByRole('button', { name: '4:1' }).click();
+  await expect(page).toHaveURL(/own=4/);
+  await expect(page.getByLabel('方案链接')).toHaveCount(0);
+
+  // R2 P2-1: Adapter load failure shows error banner with working retry button
+  let failOnce = true;
+  await page.route(/arenaCastleDropAdapter-.*\.js(\?|$)/, async (route) => {
+    if (failOnce) {
+      failOnce = false;
+      await route.abort('failed');
+      return;
+    }
+    await route.continue();
+  });
+  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('加载失败');
+  await page.getByRole('button', { name: '重试' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('拍堡时间账');
+});

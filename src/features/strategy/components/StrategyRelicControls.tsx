@@ -140,11 +140,32 @@ export function StrategyRelicControls({
 }: StrategyRelicControlsProps) {
   const [oppOpen, setOppOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  // 编辑草稿态（issue 2644 R2 P2-2）：保留空白/中间态，失焦绝不静默转为 0 提交
+  const [ownDraft, setOwnDraft] = useState<{ base: number; text: string } | null>(null);
+  const [minDraft, setMinDraft] = useState<{ base: number; text: string } | null>(null);
 
   const pool = basePoolForSize(size, model);
+  const ownText = ownDraft && ownDraft.base === state.own ? ownDraft.text : String(state.own);
+  const minText = minDraft && minDraft.base === state.minutes ? minDraft.text : String(state.minutes);
+  const ownDraftInvalid = ownDraft !== null && ownDraft.base === state.own && (!/^\d+$/.test(ownDraft.text.trim()) || Number(ownDraft.text) < 0 || Number(ownDraft.text) > pool);
+  const minDraftInvalid = minDraft !== null && minDraft.base === state.minutes && (!/^\d+(?:\.\d+)?$/.test(minDraft.text.trim()) || !Number.isFinite(Number(minDraft.text)) || Number(minDraft.text) < 0 || Number(minDraft.text) > 1_000_000);
   const selfArm = civ === 'Armenians', oppArm = opp === 'Armenians';
   const isArmMirror = selfArm && oppArm;
   const metric: RelicMetricMode = size === '1v1' ? state.metric : 'walk';
+
+  const hasGtra = civ === 'Hindustanis' && (state.gtra || state.ta.includes(506));
+  const hasGtrb = opp === 'Hindustanis' && (state.gtrb || state.tb.includes(506));
+  const toggleGtr = (side: 'self' | 'opp') => {
+    if (side === 'self') {
+      const next = !hasGtra;
+      const ta = next ? [...new Set([...state.ta, 506])].sort((a, b) => a - b) : state.ta.filter((id) => id !== 506);
+      onChangeState({ ...state, gtra: next, ta });
+    } else {
+      const next = !hasGtrb;
+      const tb = next ? [...new Set([...state.tb, 506])].sort((a, b) => a - b) : state.tb.filter((id) => id !== 506);
+      onChangeState({ ...state, gtrb: next, tb });
+    }
+  };
 
   const selfTechs = useMemo(() => availableRelicTechsForSide(core, trees, civ, age, state.cua), [core, trees, civ, age, state.cua]);
   const oppTechs = useMemo(() => availableRelicTechsForSide(core, trees, opp, age, state.cub), [core, trees, opp, age, state.cub]);
@@ -196,32 +217,41 @@ export function StrategyRelicControls({
       <div className="st-field">
         <label className="st-label" htmlFor="relic-own">墙外分配（己方 : 对手）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少己方墙外圣物" disabled={state.own <= 0} onClick={() => onChangeState({ ...state, own: Math.max(0, state.own - 1) })}>
+          <button type="button" className="st-step-btn" aria-label="减少己方墙外圣物" disabled={state.own <= 0} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: Math.max(0, state.own - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="relic-own"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={0}
-            max={pool}
-            step={1}
-            value={state.own}
-            aria-invalid={hasFieldErr('own') ? 'true' : undefined}
+            value={ownText}
+            aria-invalid={hasFieldErr('own') || ownDraftInvalid ? 'true' : undefined}
             onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isInteger(n)) onChangeState({ ...state, own: n });
+              const raw = e.target.value;
+              if (/^\d+$/.test(raw.trim())) {
+                const n = Number(raw.trim());
+                if (Number.isInteger(n) && n >= 0 && n <= pool) {
+                  setOwnDraft(null);
+                  onChangeState({ ...state, own: n });
+                  return;
+                }
+              }
+              setOwnDraft({ base: state.own, text: raw });
             }}
           />
-          <button type="button" className="st-step-btn" aria-label="增加己方墙外圣物" disabled={state.own >= pool} onClick={() => onChangeState({ ...state, own: Math.min(pool, state.own + 1) })}>
+          <button type="button" className="st-step-btn" aria-label="增加己方墙外圣物" disabled={state.own >= pool} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: Math.min(pool, state.own + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
           <span className="st-muted-xs num nw">对手 {Math.max(0, pool - state.own)} 件</span>
         </div>
+        {ownDraftInvalid && (
+          <p className="st-note-warn" role="alert">请输入 0–{pool} 件的整数，未提交当前草稿。</p>
+        )}
         {size === '1v1' && (
           <div className="st-seg-row" role="group" aria-label="墙外分配快捷档">
             {([[3, '3:2'], [4, '4:1'], [5, '5:0']] as const).map(([val, lbl]) => (
-              <button key={lbl} type="button" className="st-chip" aria-pressed={state.own === val} onClick={() => onChangeState({ ...state, own: val })}>
+              <button key={lbl} type="button" className="st-chip" aria-pressed={state.own === val} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: val }); }}>
                 <span className="num nw">{lbl}</span>
               </button>
             ))}
@@ -244,30 +274,40 @@ export function StrategyRelicControls({
       <div className="st-field">
         <label className="st-label" htmlFor="relic-minutes">全部交存后持有时间（分钟）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少持有时间" disabled={state.minutes <= 0} onClick={() => onChangeState({ ...state, minutes: Math.max(0, state.minutes - 1) })}>
+          <button type="button" className="st-step-btn" aria-label="减少持有时间" disabled={state.minutes <= 0} onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: Math.max(0, state.minutes - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="relic-minutes"
-            type="number"
+            type="text"
+            inputMode="decimal"
             className="st-num-input num"
-            min={0}
-            max={1_000_000}
-            step="any"
-            value={state.minutes}
-            aria-invalid={hasFieldErr('min') ? 'true' : undefined}
+            value={minText}
+            aria-invalid={hasFieldErr('min') || minDraftInvalid ? 'true' : undefined}
             onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isFinite(n)) onChangeState({ ...state, minutes: n });
+              const raw = e.target.value;
+              const trimmed = raw.trim();
+              if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+                const n = Number(trimmed);
+                if (Number.isFinite(n) && n >= 0 && n <= 1_000_000) {
+                  setMinDraft(null);
+                  onChangeState({ ...state, minutes: n });
+                  return;
+                }
+              }
+              setMinDraft({ base: state.minutes, text: raw });
             }}
           />
-          <button type="button" className="st-step-btn" aria-label="增加持有时间" onClick={() => onChangeState({ ...state, minutes: Math.min(1_000_000, state.minutes + 1) })}>
+          <button type="button" className="st-step-btn" aria-label="增加持有时间" onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: Math.min(1_000_000, state.minutes + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
+        {minDraftInvalid && (
+          <p className="st-note-warn" role="alert">请输入 0–1,000,000 分钟，未将空白提交为 0。</p>
+        )}
         <div className="st-seg-row" role="group" aria-label="持有时间快捷档">
           {[10, 20, 30, 40].map((m) => (
-            <button key={m} type="button" className="st-chip" aria-pressed={state.minutes === m} onClick={() => onChangeState({ ...state, minutes: m })}>
+            <button key={m} type="button" className="st-chip" aria-pressed={state.minutes === m && !minDraftInvalid} onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: m }); }}>
               <span className="num nw">{m} 分</span>
             </button>
           ))}
@@ -331,8 +371,8 @@ export function StrategyRelicControls({
             onChange={(ea) => onChangeState({ ...state, ea })}
           />
           {civ === 'Hindustanis' && (
-            <button type="button" className="st-chip" aria-pressed={state.gtra} onClick={() => onChangeState({ ...state, gtra: !state.gtra })}>
-              大干道（己方圣物金 +10%）
+            <button type="button" className="st-chip" aria-pressed={hasGtra} onClick={() => toggleGtr('self')}>
+              大干道（己方圣物金 +10%，250 食 / 200 木）
             </button>
           )}
           {opp === 'Huns' && age >= 4 && (
@@ -384,8 +424,8 @@ export function StrategyRelicControls({
             onChange={(eb) => onChangeState({ ...state, eb })}
           />
           {opp === 'Hindustanis' && (
-            <button type="button" className="st-chip" aria-pressed={state.gtrb} onClick={() => onChangeState({ ...state, gtrb: !state.gtrb })}>
-              大干道（对手圣物金 +10%）
+            <button type="button" className="st-chip" aria-pressed={hasGtrb} onClick={() => toggleGtr('opp')}>
+              大干道（对手圣物金 +10%，250 食 / 200 木）
             </button>
           )}
           {civ === 'Huns' && age >= 4 && (
