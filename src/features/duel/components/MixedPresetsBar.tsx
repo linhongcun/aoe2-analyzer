@@ -15,6 +15,7 @@ export interface MixedPresetsBarProps {
   readonly receiptError: string | null;
   readonly onUndo: () => void;
   readonly focusSignal?: { readonly kind: 'receipt' | 'toggle'; readonly nonce: number } | null;
+  readonly rulesSlot?: ReactNode;
   readonly steadyButtonSlot?: ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function MixedPresetsBar({
   receiptError,
   onUndo,
   focusSignal,
+  rulesSlot,
   steadyButtonSlot,
 }: MixedPresetsBarProps) {
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -64,6 +66,7 @@ export function MixedPresetsBar({
       aria-label="快捷载入"
     >
       <div className="mix-quick-load-actions">
+        {rulesSlot}
         {steadyButtonSlot}
         <button
           ref={toggleBtnRef}

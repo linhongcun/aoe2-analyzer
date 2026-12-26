@@ -117,8 +117,7 @@
   #duel .duel-duration-melee-mobile { display: none; }
 }
 /* —— 结果下部通栏、远程先手与交换比 —— */
-#duel .duel-result-lower { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); margin-top: var(--space-5); }
-#duel .duel-result-analysis, #duel .duel-result-context { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; }
+#duel .duel-result-analysis, #duel .duel-result-context { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; margin-top: var(--space-5); }
 #duel .duel-result-context { gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
 #duel .duel-context-title { margin: 0; color: var(--color-text); font-size: 18px; font-weight: 800; line-height: 1.35; }
 #duel .duel-context-subhead { margin: 0 0 var(--space-2); color: var(--color-text); font-size: 15px; font-weight: 700; line-height: 1.35; }

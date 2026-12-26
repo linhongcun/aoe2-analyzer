@@ -45,6 +45,14 @@ const TrampleDamageClause = ({ trample }: { trample: MeleeTrampleInfo }) =>
     <>按 <span className="num nw">{formatTramplePercent(trample.damage)}%</span> 比例伤及副目标</>
   );
 
+export function hasDuelMechNotes(a: Resolved, b: Resolved): boolean {
+  const pairs = [[a, b], [b, a]] as const;
+  return Boolean(
+    a.trample || b.trample || a.rangedSplash || b.rangedSplash || a.passThrough || b.passThrough ||
+    pairs.some(([atk, def]) => evaluateIgnoreArmor(atk.F, def.F).active || evaluateBonusDamageReduction(damageByClass(atk.F, def.F)).netPositive),
+  );
+}
+
 /** 单位 PK 结果区「无视护甲」「额外伤害减免」与「近战践踏」已计入说明行。 */
 export function DuelMechNotes({
   a, b, group = false, na = 1, nb = 1, engineKind, friendlyFireOnAllies = true,
@@ -166,6 +174,15 @@ function buildMixedBdrGroups(a: MixedSideView, b: MixedSideView): MixedBdrGroup[
     }
   }
   return groups;
+}
+
+export function hasMixedMechNotes(a: MixedSideView, b: MixedSideView): boolean {
+  return Boolean(
+    hasMixedRangedAoe(a, b) ||
+    [...a.rows, ...b.rows].some((r) => Boolean(r.resolved?.trample)) ||
+    buildMixedIgnoreArmorNote(a, b) ||
+    buildMixedBdrGroups(a, b).length > 0,
+  );
 }
 
 /** 混编结果区「无视护甲」「额外伤害减免」与「近战践踏」已计入说明行。 */

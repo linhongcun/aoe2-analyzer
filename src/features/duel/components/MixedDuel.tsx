@@ -31,6 +31,7 @@ import { mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { buildMixedFallbackOutcome, buildMixedSimSetup, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../logic/mixedDuel';
 import { aggregateMixedTechFieldErrors, analyzeMixedTechIssues } from '../logic/mixedInvalidTechs';
+import { buildMixedSideTechCountView } from '../logic/mixedTechCounts';
 import type { MixedPresetUndoSnapshot } from '../logic/mixedPresets';
 import { mixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { buildSim2dKiteSummary, deriveSim2dOpeningSummary, type DuelResolvedOutcome } from '../logic/sim2dAdapter';
@@ -110,6 +111,10 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     catch { return { a: null, b: null, error: '资料或属性解析异常，未生成战果。请重试资料，或更换单位后再计算。' }; }
   }, [core, ctx, input, pureEntry]);
   const techAnalysis = useMemo(() => (core && rawView?.a && rawView.b ? { a: analyzeMixedTechIssues(core, input.a, rawView.a), b: analyzeMixedTechIssues(core, input.b, rawView.b) } : null), [core, rawView, input]);
+  const techCounts = useMemo(() => (core && rawView?.a && rawView.b ? {
+    a: buildMixedSideTechCountView({ core, input: input.a, sideView: rawView.a, techAnalysis: techAnalysis?.a }),
+    b: buildMixedSideTechCountView({ core, input: input.b, sideView: rawView.b, techAnalysis: techAnalysis?.b }),
+  } : null), [core, rawView, input, techAnalysis]);
   const view = useMemo(() => (!rawView || !techAnalysis ? rawView : {
     ...rawView,
     a: rawView.a ? { ...rawView.a, errors: aggregateMixedTechFieldErrors('a', rawView.a.errors, techAnalysis.a) } : rawView.a,
@@ -373,7 +378,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
 
   return (
     <MixedDuelInteraction
-      raw={raw} input={input} seed={seed} bPending={bPending} modeMemory={modeMemory} setParams={setParams} core={core} ctx={ctx} view={view} techAnalysis={techAnalysis}
+      raw={raw} input={input} seed={seed} bPending={bPending} modeMemory={modeMemory} setParams={setParams} core={core} ctx={ctx} view={view} techAnalysis={techAnalysis} techCounts={techCounts}
       training={training} unitEntries={unitEntries} formatUnitLabel={formatUnitLabel} investments={investments} ready={ready} legacy={legacy} dataMismatch={dataMismatch}
       loadError={loadError} protocolErrors={protocolErrors} fields={fields} canCompute={canCompute} shouldRun={shouldRun} stale={stale}
       mixedHasModeledSplash={mixedHasModeledSplash} effectiveFf={effectiveFf} envView={envView} aEntityTotal={aEntityTotal} bEntityTotal={bEntityTotal}

@@ -20,15 +20,14 @@ import { DamageBreakdown } from './DamageBreakdown';
 import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { OneFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelMechLedger } from './DuelMechLedger';
+import { computeDuelRiskAnchor, DuelMechanicsBox, jumpToDuelMechBox } from './DuelMechanicsBox';
 import { StaticOneWayTable } from './DuelOneWayTable';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { OneTimeline } from './DuelTimeline';
 import { TradeRow } from './DuelTradeAndBudget';
-import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
-import { DuelMechNotes } from './IgnoreArmorNotes';
+import { DuelMechNotes, hasDuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice, KiteSummaryCard } from './KiteSummaryCard';
 
 const NARROW_KEY_CLASH_QUERY = '(max-width: 720px)';
@@ -159,12 +158,17 @@ export function OneVOne({
     );
   })() : undefined;
 
+  const entries1v1 = unmodeledEntries(A, B);
+  const riskAnchorLabel = computeDuelRiskAnchor({ entries: entries1v1, engineKind: outcome.engineKind, activeSim2dMechs: sim?.activeSim2dMechs });
+  const hasOneStaticNotes = hasDuelMechNotes(A, B);
+
   return (
     <div id="duel-res" className="posbox" ref={setResultRef}>
       {s ? (
         <DuelOutcomeHeader
           title={duelOutcomeTitle(s.status, s.winner, (s.winner === 'a' ? A : B).u.zh)} model="2D 逐单位仿真" tone={summary.winner} neutral={s.status !== 'win'}
           headingRef={headingRef} onBackToConfig={onBackToConfig} showSecondaryOnMobile={hasOpening}
+          riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox}
           durationText={
             <>
               含接近 <span className="num nw">{formatGameSeconds(s.duration)} 游戏秒</span>
@@ -208,11 +212,6 @@ export function OneVOne({
         onRetrySeed={onRetrySeed} onResetSeed={onResetSeed} onRetrySim2d={onRetrySim2d} batch={batch}
         onSeekReady={onSeekReady} onEditConfig={onBackToConfig} editLabel={aNoAttack || bNoAttack ? `更换 ${aNoAttack ? 'A' : 'B'} 方单位` : undefined}
       />
-      <DuelMechLedger
-        entries={unmodeledEntries(A, B)} engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry} simSummary={s}
-      />
-      <DuelMechNotes a={A} b={B} />
       {!s && (aNoAttack || bNoAttack) && (
         <aside className="pk-callout is-info ds-subcard" data-t="pk-no-attack" role="region" aria-label="无普通攻击说明">
           <p className="pk-callout-title ds-title-sm"><strong>{aNoAttack ? 'A' : 'B'} 方{noUnit.zh}没有普通攻击</strong></p>
@@ -220,11 +219,6 @@ export function OneVOne({
         </aside>
       )}
       {isDisengaged && s && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={sim!.kiteSummary.disengagedAt ?? s.duration} />}
-      <DuelUnmodeledNotes
-        usesContact={s ? true : r!.mode === 'contact'} entries={unmodeledEntries(A, B)} vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])}
-        engineKind={outcome.engineKind} activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry}
-        simSummary={s} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
-      />
       {s && hasAnyKiteEnabled(sim!.kiteSummary) && (
         <section className="contact-summary kite-one-summary" data-t="duel-kite-summary" aria-label="拉扯与后撤摘要">
           <KiteSummaryCard kite={sim!.kiteSummary} status={s.status} headingLevel={3} />
@@ -244,6 +238,21 @@ export function OneVOne({
             </section>
             {s && <DuelFinalLosses summary={s} vm={sim!.viewModel} onSeekTime={seekTime} />}
           </>
+        }
+        between={
+          <DuelMechanicsBox
+            usesContact={s ? true : r!.mode === 'contact'}
+            entries={entries1v1}
+            vgSides={vgSidesOf(A, B, vgSec[0], vgSec[1])}
+            engineKind={outcome.engineKind}
+            activeSim2dMechs={sim?.activeSim2dMechs}
+            specialTelemetry={s?.specialTelemetry}
+            simSummary={s}
+            fallbackLimit={outcome.fallbackNotice?.limit}
+            fallbackReason={outcome.fallbackNotice?.reason}
+            hasStaticNotes={hasOneStaticNotes}
+            staticNotes={<DuelMechNotes a={A} b={B} />}
+          />
         }
         context={
           <>

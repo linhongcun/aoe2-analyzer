@@ -67,7 +67,7 @@ export const positiveId = (raw: string): number | null => (/^[1-9]\d*$/.test(raw
 export const isPresetSelectableMixedTech = (t: MixedTechOption): boolean =>
   Boolean(
     t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial ||
-    t.buildingNumeric || t.buildingBallistics || t.buildingGarrison || t.buildingSpecial || t.garrisonBuildingIndices?.length,
+    t.buildingNumeric || t.buildingBallistics || t.buildingGarrison || t.buildingSpecial,
   );
 
 export function mixedSideRelicMatchedUnits(civ: string, rows: readonly MixedRowView[]): string[] {

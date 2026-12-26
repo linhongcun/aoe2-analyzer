@@ -30,15 +30,13 @@ import { getSim2dFrameMetrics } from '../logic/sim2dViewModel';
 import { BattleEnvResultBanner } from './BattleEnvResultBanner';
 import { MixedContact, Sim2dMixedSummary } from './ContactSummary';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelMechLedger } from './DuelMechLedger';
+import { computeDuelRiskAnchor, DuelMechanicsBox, jumpToDuelMechBox } from './DuelMechanicsBox';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelRadarPanel } from './DuelRadarPanel';
 import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
-import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
-import { FriendlyFireResultBox } from './FriendlyFireResultBox';
-import { MixedMechNotes } from './IgnoreArmorNotes';
+import { hasMixedMechNotes, MixedMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice } from './KiteSummaryCard';
 import { ArmyResult, type ArmyTableData } from './MixedArmyResult';
 import { MixedInputSnapshot, MixedRules, MixedStaticBuildingFallback } from './MixedStaticBuildingFallback';
@@ -199,12 +197,16 @@ function MixedResultContent({
     return out;
   }, [sidePairs, sim, outcome.engineKind]);
 
+  const riskAnchorLabel = useMemo(() => computeDuelRiskAnchor({ entries: unmodeledEntries, engineKind: outcome.engineKind, activeSim2dMechs: sim?.activeSim2dMechs, friendlyFireOnAllies, hasModeledSplash }), [unmodeledEntries, outcome.engineKind, sim?.activeSim2dMechs, friendlyFireOnAllies, hasModeledSplash]);
+  const hasMixedStaticNotes = useMemo(() => hasMixedMechNotes(a, b), [a, b]);
+
   return (
     <section className="mix-result" ref={resultElRef} data-testid="mixed-result" aria-labelledby="mix-result-title">
       <DuelOutcomeHeader
         title={title} model={MIXED_ENGINE_MODEL_LABEL[outcome.engineKind]}
         tone={status === 'win' && (winner === 'a' || winner === 'b') ? winner : 'draw'} neutral={status !== 'win'}
         headingRef={headingRef} headingId="mix-result-title" onBackToConfig={() => onEdit()}
+        riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox}
         durationText={<>{sim ? '含接近' : outcome.engineKind === 'analytic-fallback' ? '估算' : '静态对照'} <span className="num nw">{formatGameSeconds(duration)} 游戏秒</span></>}
         primaryMetric={
           status === 'win' && winnerTotal ? (
@@ -229,35 +231,11 @@ function MixedResultContent({
         editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? (hasConfiguredBuildings ? '修改建筑与驻军' : '修改混编配置') : undefined}
         mixed mixedEntityCounts={{ a: a.entityCounts, b: b.entityCounts }}
       />
-      {radar && onRequestRadarScan && (
-        <DuelRadarPanel
-          mode="mix"
-          engineKind={outcome.engineKind}
-          summary={sim?.summary}
-          bldgSideCount={bldgSideCount}
-          radar={radar}
-          onRequestScan={onRequestRadarScan}
-        />
-      )}
-      <DuelMechLedger
-        mixed group entries={unmodeledEntries} garrisonEntries={garrisonEntries} engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={sim?.summary.specialTelemetry} simSummary={sim?.summary}
-      />
       {status === 'disengaged' ? (
         <DisengagedNotice aName={aInfo.name} aRng={aInfo.rng} bName={bInfo.name} bRng={bInfo.rng} disengagedAt={sim ? (sim.kiteSummary.disengagedAt ?? duration) : (fb?.contact.kite?.disengagedAt ?? duration)} />
-      ) : (
-        <p role="status">{status === 'timeout' || status === 'limit' ? '下方显示停止时的存活数量。' : status === 'draw' ? '本次交锋双方同时全灭。' : '结果对应当前配置。'}</p>
-      )}
-      <MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
-      <DuelUnmodeledNotes
-        mixed group entries={unmodeledEntries} vgSides={vgSides} engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={sim?.summary.specialTelemetry}
-        simSummary={sim?.summary} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
-      />
-      <FriendlyFireResultBox
-        engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
-        result={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null} onRestore={onRestoreFriendlyFire}
-      />
+      ) : (status === 'timeout' || status === 'limit' || status === 'draw') ? (
+        <p role="status">{status === 'draw' ? '本次交锋双方同时全灭。' : '下方显示停止时的存活数量。'}</p>
+      ) : null}
       {sim ? (
         <Sim2dMixedSummary summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening} a={toSimLines(a)} b={toSimLines(b)} />
       ) : (
@@ -278,6 +256,39 @@ function MixedResultContent({
               </section>
             )}
             {sim && <DuelFinalLosses summary={sim.summary} vm={sim.viewModel} onSeekTime={seekTime} />}
+          </>
+        }
+        between={
+          <>
+            <DuelMechanicsBox
+              mixed
+              group
+              entries={unmodeledEntries}
+              garrisonEntries={garrisonEntries}
+              vgSides={vgSides}
+              engineKind={outcome.engineKind}
+              activeSim2dMechs={sim?.activeSim2dMechs}
+              specialTelemetry={sim?.summary.specialTelemetry}
+              simSummary={sim?.summary}
+              fallbackLimit={outcome.fallbackNotice?.limit}
+              fallbackReason={outcome.fallbackNotice?.reason}
+              friendlyFireOnAllies={friendlyFireOnAllies}
+              hasModeledSplash={hasModeledSplash}
+              friendlyFireResult={sim ? buildMixedFriendlyFireResultView(sim.summary, a, b) : null}
+              onRestoreFriendlyFire={onRestoreFriendlyFire}
+              hasStaticNotes={hasMixedStaticNotes}
+              staticNotes={<MixedMechNotes a={a} b={b} aTotal={aArmyData.total.initial} bTotal={bArmyData.total.initial} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />}
+            />
+            {radar && onRequestRadarScan && (
+              <DuelRadarPanel
+                mode="mix"
+                engineKind={outcome.engineKind}
+                summary={sim?.summary}
+                bldgSideCount={bldgSideCount}
+                radar={radar}
+                onRequestScan={onRequestRadarScan}
+              />
+            )}
           </>
         }
         context={

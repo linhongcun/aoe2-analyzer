@@ -13,6 +13,10 @@
   gap: var(--space-2);
 }
 
+#duel .mix-quick-load-actions:has(.mix-rules > details[open]) .mix-rules {
+  flex: 1 0 100%;
+}
+
 #duel .mix-quick-load-btn {
   min-height: 44px;
   min-width: 44px;

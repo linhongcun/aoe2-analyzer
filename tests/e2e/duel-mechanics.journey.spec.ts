@@ -3,7 +3,7 @@
  * ranged splash/pass-through, naval multi-proj, weighted budget, friendly fire,
  * dismount summary, aura/shield/reflect, status/charge & battle environment.
  */
-import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, openDetails } from './helpers/duel';
+import { AXE_WCAG21, buildMixedDuelHash, clickReplayMarker, ensureDuelSideExpanded, openDetails } from './helpers/duel';
 import {
   expect,
   expectAxeClean,
@@ -18,6 +18,7 @@ test('armor ignore, target resistance & bonus damage reduction', async ({ page }
   await openRoute(page, '/duel?a=1236.Lithuanians.4.f.&b=554.Teutons.4.f.&m=1', '#duel-res', {
     viewport: { width: 1280, height: 900 },
   });
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="ignore-armor-note-a"]')).toContainText('无视护甲');
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('18');
   const bd = await openDetails(page, '[data-t="damage-breakdown"]');
@@ -32,17 +33,21 @@ test('armor ignore, target resistance & bonus damage reduction', async ({ page }
   // Wootz Steel toggle & Ram resistance
   await openRoute(page, '/duel?a=567.Dravidians.4.f.&b=554.Teutons.4.f.&m=1', '#duel-res');
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('18');
+  await ensureDuelSideExpanded(page, 'a');
   await openDetails(page, '#duel-a details.duel-tech');
   await page.locator('#duel-a details.duel-tech .simt', { has: page.getByRole('link', { name: '乌兹钢', exact: true }) }).locator('label input[type="checkbox"]').uncheck();
   await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('5');
 
   await openRoute(page, '/duel?a=1236.Lithuanians.4.f.&b=422.Teutons.4.f.&m=1', '#duel-res');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="ignore-armor-note-a"]')).toContainText('中型冲车抵抗无视护甲');
 
   // Bonus damage reduction (Bengalis -25%, Sicilians -40%) & coexistence
   await openRoute(page, '/duel?a=1134.Bengalis.4.f.&b=207.Hindustanis.4.f.&m=r&bud=3000', '#duel-res');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="bdr-note-a"]')).toContainText('-25%');
   await openRoute(page, '/duel?a=359.Dravidians.4.f.&b=283.Sicilians.4.f.&m=1', '#duel-res');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('#duel-res .duel-mech-notes [data-t="ignore-armor-note-a"]')).toBeVisible();
   await expect(page.locator('#duel-res .duel-mech-notes [data-t="bdr-note-b"]')).toBeVisible();
 });
@@ -52,13 +57,16 @@ test('trample, ranged splash, pass-through, naval multi-proj & 0% accuracy', asy
     viewport: { width: 1280, height: 900 },
   });
   await expect(page.locator('#duel-res h2.duel-win')).toContainText('A · 冠军剑士 获胜');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="trample-note-a"]')).toContainText('来自皇家卫队');
 
   await openRoute(page, '/duel?a=36.Ethiopians.4.f&b=492.Britons.4.f&m=n&na=7&nb=30', '#duel-res');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="splash-note-a"]')).toContainText('半径 0.95 格');
   await expect(page.locator('#duel-res h2.duel-win')).toContainText('A · 手推炮 获胜');
 
   await openRoute(page, '/duel?a=542.Romans.4.f&b=492.Britons.4.f&m=n&na=15&nb=30', '#duel-res');
+  await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="pass-note-a"]')).toContainText('副伤按 50% 结算');
 
   await openRoute(page, '/duel?a=2628.Spanish.4.f.&b=532.Spanish.4.f.&m=n&na=10&nb=10', '#duel-res');
@@ -154,9 +162,11 @@ test('battle environment (elevation/formation), opening volley & responsive Axe 
 });
 
 test('duel drawer SimPanel: dynamic preset state, isolated A/B status IDs, compact container & outer radiogroup intact', async ({ page }) => {
-  await openRoute(page, '/duel?a=38.Franks.3.39-67-68-81-82&b=4.Britons.3.&m=1', '#duel-a details.duel-tech', {
+  await openRoute(page, '/duel?a=38.Franks.3.39-67-68-81-82&b=4.Britons.3.&m=1', '#duel-compare-edit-a', {
     viewport: { width: 1280, height: 900 },
   });
+  await ensureDuelSideExpanded(page, 'a');
+  await ensureDuelSideExpanded(page, 'b');
   const outerPresetsA = page.locator('#duel-a .duel-presets');
   await expect(outerPresetsA).toHaveAttribute('role', 'radiogroup');
   // Explicit techs list leaves outer radiogroup unchecked (existing DuelSelection behavior untouched)

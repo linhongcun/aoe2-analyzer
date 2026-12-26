@@ -48,7 +48,7 @@ export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
   friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrain: 'open', staggered: 'none' },
   onChangeElevation, onChangeTerrain, onChangeStaggered, onApplyRadarEnv, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
-  onResultKindChange, children,
+  onResultKindChange, onExpandConfigForFocus, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
@@ -57,7 +57,8 @@ export function DuelStage({
   onApplyRadarEnv?: (nextEnv: DuelEnvState) => void;
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
-  onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void; children: ReactNode;
+  onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void;
+  onExpandConfigForFocus?: (targetId: string) => void; children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -336,7 +337,15 @@ export function DuelStage({
     const capLimit = runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE;
     const countTarget = Math.max(0, nb - capLimit) > Math.max(0, na - capLimit) ? 'duel-nb' : 'duel-na';
     const targetId = mode === 'n' ? countTarget : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
+    if (onExpandConfigForFocus && targetId === 'duel-a-unit') {
+      onExpandConfigForFocus(targetId);
+      return;
+    }
     const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
+    if (onExpandConfigForFocus && (!el || el.closest('[hidden]'))) {
+      onExpandConfigForFocus(targetId);
+      return;
+    }
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     if (el instanceof HTMLElement) el.focus({ preventScroll: true });

@@ -71,15 +71,26 @@ export function NumericStepper({
   );
 }
 
-export function DuelResultLower({ analysis, context, contextTitle = '本局条件与分享' }: { analysis: ReactNode; context: ReactNode; contextTitle?: string }) {
+export function DuelResultLower({
+  analysis,
+  between,
+  context,
+  contextTitle = '本局条件与分享',
+}: {
+  analysis: ReactNode;
+  between?: ReactNode;
+  context: ReactNode;
+  contextTitle?: string;
+}) {
   return (
-    <div className="duel-result-lower">
+    <>
       <div className="duel-result-analysis">{analysis}</div>
+      {between}
       <section className="duel-result-context" aria-label={contextTitle}>
         <h3 className="duel-context-title">{contextTitle}</h3>
         {context}
       </section>
-    </div>
+    </>
   );
 }
 

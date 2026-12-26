@@ -86,8 +86,7 @@ test('civ card click opens detail, unique unit link opens unit page', async ({ p
   await expect(preview).toContainText('法兰克');
   await page.keyboard.press('Escape');
   await expect(preview).toBeHidden();
-  const card = page.locator('#grid .card', { hasText: 'Armenians' });
-  await card.locator('.civ-card-link').click();
+  const card = page.locator('#grid .card', { hasText: 'Armenians' }); await card.locator('.civ-card-link').click();
   await expect(page.locator('#detail h1')).toContainText('Armenians');
   await page.locator('[data-testid="civ-unique-units"] a').first().click();
   await expect(page.locator('#unit h1')).toBeVisible();
@@ -333,7 +332,7 @@ test('tech affects groups upgrade lines into one chip', async ({ page }) => {
 
 test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ page }) => {
   await page.goto('./#/duel?a=4.Franks.4.f.');
-  await page.locator('#duel-a-civ').click();
+  await page.locator('#duel-compare-edit-a').click(); await page.locator('#duel-a-civ').click();
   await expect(page.locator('.cp-panel [role="option"]')).toHaveCount(56);
   await expect(page.locator('.cp-panel .cp-q')).toBeFocused();
   await page.keyboard.type('不列颠');
@@ -363,7 +362,7 @@ test('CivPicker: keyboard navigation, Esc, none option, allowed civs', async ({ 
 test('CivPicker opens as bottom sheet on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/duel');
-  await page.locator('#duel-b-civ').click();
+  await page.locator('#duel-compare-edit-b').click(); await page.locator('#duel-b-civ').click();
   const box = await page.locator('.cp-panel').boundingBox();
   expect(box!.width).toBeGreaterThan(380);
   expect(Math.round(box!.y + box!.height)).toBeGreaterThanOrEqual(843);
@@ -378,7 +377,7 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await expect(page.locator('#duel-res')).toContainText('获胜');
   await expect(page.locator('#duel-res .duel-tab')).toContainText('37');
   // 换 B 方单位：冠军剑士；无科技
-  await page.locator('#duel-b-unit').click();
+  await page.locator('#duel-compare-edit-b').click(); await page.locator('#duel-b-unit').click();
   await page.locator('.cp-panel .cp-q').fill('Champion');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-t="duel-compare-b"]')).toContainText('冠军剑士');
@@ -393,13 +392,13 @@ test('unit duel: default Paladin vs Halberdier, URL state, modes', async ({ page
   await expect(page.locator('#duel-res')).toContainText('预算 3000');
   await page.getByRole('radio', { name: 'N vs M' }).click();
   await page.locator('#duel-na').fill('3');
-  await expect(page.locator('#duel-res')).toContainText('A 3');
+  await expect(page.locator('#duel-res')).toContainText('3 / 3');
   expect(errors).toEqual([]);
 });
 
 test('unit duel: elite toggle, civ picker, tech panel', async ({ page }) => {
   await page.goto('./#/duel?a=281.Franks.4.f.');
-  await page.locator('#duel-a').getByRole('radio', { name: '精锐' }).click();
+  await page.locator('#duel-compare-edit-a').click(); await page.locator('#duel-a').getByRole('radio', { name: '精锐' }).click();
   await expect(page).toHaveURL(/a=531\./);
   await pickCiv(page, 'duel-b-civ', 'Britons');
   await page.locator('#duel-a summary').click();
@@ -411,6 +410,7 @@ test('unit duel: elite toggle, civ picker, tech panel', async ({ page }) => {
 test('unit duel: mobile layout stacks sides', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/duel');
+  await page.locator('#duel-compare-edit-a').click(); await page.locator('#duel-compare-edit-b').click();
   const a = await page.locator('#duel-a').boundingBox(),
     b = await page.locator('#duel-b').boundingBox();
   expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
@@ -532,7 +532,7 @@ test('#22 对建筑射程：主数字下方小字「对建筑 N」，无括号�
   await page.goto('./#/unit/4');
   await expect(page.locator('#unit [data-t="range-building"]')).toHaveCount(0);
   await page.goto('./#/duel?a=1968.Wu.4.f.');
-  await expect(page.locator('#duel-a [data-t="range-building"] .rngb-full')).toHaveText('对建筑 12'); // 默认满科技
+  await page.locator('#duel-compare-edit-a').click(); await expect(page.locator('#duel-a [data-t="range-building"] .rngb-full')).toHaveText('对建筑 12');
   await page.setViewportSize({ width: 390, height: 844 });
   const pk = page.locator('#duel-a [data-t="range-building"]');
   await expect(pk.locator('.rngb-short')).toHaveText('建筑 12');
@@ -546,7 +546,7 @@ test('#27 火焰骆驼：攻击间隔原因小字；击杀用时「—」不为 
   await expect(rofReason).toHaveText('爆炸单位，无攻击间隔');
   await expect(rofReason).toHaveCSS('font-size', '13px');
   await page.goto('./#/duel?a=1263.Tatars.4.f.');
-  await expect(page.locator('#duel-a [data-t="rof-reason"]')).toHaveText('爆炸单位，无攻击间隔');
+  await page.locator('#duel-compare-edit-a').click(); await expect(page.locator('#duel-a [data-t="rof-reason"]')).toHaveText('爆炸单位，无攻击间隔');
   await expect(page.locator('#duel-a .duel-stats')).not.toContainText('-爆炸');
   const killRow = page.locator('#duel tr', { hasText: '击杀用时' }).first();
   await expect(killRow.locator('td').nth(1)).toHaveText('—');
@@ -554,7 +554,7 @@ test('#27 火焰骆驼：攻击间隔原因小字；击杀用时「—」不为 
 
 test('#38 PK 火焰弓箭手满科技：对建筑射程随射程科技变为 12', async ({ page }) => {
   await page.goto('./#/duel?a=1968.Wu.4.f.');
-  const a = page.locator('#duel-a');
+  await page.locator('#duel-compare-edit-a').click(); const a = page.locator('#duel-a');
   await a.getByRole('radio', { name: '帝王满科技', exact: true }).click();
   await expect(a.locator('[data-t="range-building"] .rngb-full')).toHaveText('对建筑 12');
   await a.getByRole('radio', { name: '无科技', exact: true }).click();

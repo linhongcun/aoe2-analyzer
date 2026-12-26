@@ -3,7 +3,7 @@
  * defensive buildings & garrison collapse, tech hints, pending-B from formations & production transfer.
  */
 import { MIXED_RULE } from '../../src/domain/mixedFight';
-import { AXE_WCAG21, buildMixedDuelHash, CURRENT_MIXED_DATA } from './helpers/duel';
+import { AXE_WCAG21, buildMixedDuelHash, CURRENT_MIXED_DATA, ensureDuelSideExpanded } from './helpers/duel';
 import {
   expect,
   expectAxeClean,
@@ -22,7 +22,7 @@ test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit c
   });
   await page.getByRole('radio', { name: '混编', exact: true }).click();
   await expect(page.getByTestId('mixed-duel')).toBeVisible();
-
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('#mix-a-add').click();
   await page.locator('#mix-a-unit-1').click();
   const picker = page.getByRole('dialog', { name: 'A 方第 2 行单位', exact: true });
@@ -31,15 +31,17 @@ test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit c
   await page.locator('#mix-a-qty-1').fill('15');
   await expect(page.getByTestId('mix-a-row-0')).toContainText('57.1%');
 
-  await page.getByRole('button', { name: '计算混编结果', exact: true }).click();
+  await page.locator('.mix-calculate button.pri').click();
   await expect(page.getByTestId('mixed-result')).toBeVisible();
 
   // Edit invalidates result; sharing URL reproduces & calculates in fresh tab
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('#mix-a-qty-1').fill('14');
   await expect(page.getByTestId('mixed-result')).toHaveCount(0);
-  await expect(page.getByText('配置已变化，请重新计算。', { exact: true })).toBeVisible();
+  await expect(page.getByText('配置已变更，原战果已失效。', { exact: true })).toBeVisible();
   await withWatchedTab(context, async (tab) => {
     await tab.goto(page.url());
+    await ensureDuelSideExpanded(tab, 'a', 'mix');
     await expect(tab.locator('#mix-a-qty-1')).toHaveValue('14');
     await expect(tab.getByTestId('mixed-result')).toBeVisible();
   });
@@ -66,9 +68,10 @@ test('mixed army row CRUD, reorder, stale invalidation, share tab, swap & exit c
 
 test('mixed validation, 3-row cap, legacy rule upgrades & fail-closed bad URLs', async ({ page }) => {
   await openRoute(page, '/duel?m=mix', '[data-testid="mixed-duel"]', { viewport: { width: 1280, height: 900 } });
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   for (const bad of ['', '1.5', '-2', '201']) {
     await page.locator('#mix-a-qty-0').fill(bad);
-    await expect(page.getByRole('button', { name: '计算混编结果', exact: true })).toBeDisabled();
+    await expect(page.locator('.mix-calculate button.pri')).toBeDisabled();
     await expect(page.locator('#mix-a-qty-0')).toHaveAttribute('aria-invalid', 'true');
   }
 
@@ -110,6 +113,7 @@ test('defensive buildings, garrison collapse event, range toggle, ledger & produ
     { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '20' }] },
   );
   await openRoute(page, pureWaveUrl, '[data-testid="mixed-result"]', { viewport: { width: 1280, height: 900 } });
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await expect(page.locator('[data-t="mix-training-pure-bldg"]')).toContainText('纯建筑守波不适用野战训练总价');
   await expect(page.locator('[data-t="mix-a-bldg-deadzone-0"]')).toContainText('死角 1 格');
   await page.locator('.mix-side.side-a').getByRole('button', { name: '满科技' }).click();
@@ -139,6 +143,7 @@ test('defensive buildings, garrison collapse event, range toggle, ledger & produ
   await expect(page.locator('[data-t="mix-ledger-zero-double-b"]')).toContainText('建筑 + 野战 + 驻军零双算');
 
   // Transfer side A to production train-total
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.getByRole('link', { name: '计算 A 方训练费用', exact: true }).click();
   await expect(page).toHaveURL(/#\/production\?.*mode=train-total/);
   await expect(page.getByTestId('production-transfer')).toContainText('已带入混编 PK 的 A 方');
@@ -195,6 +200,7 @@ test('G9 mixed duel checkbox renders 20px native box with 44px hit target', asyn
     viewport: { width: 1280, height: 900 },
   });
   await page.getByRole('radio', { name: '混编', exact: true }).click();
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('#mix-a-tech-summary').click();
   const lbl = page.locator('#mix-a-techs label.mix-check', { hasText: '锻造' }).first();
   const box = await lbl.evaluate((el) => {
@@ -528,6 +534,7 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await expect(page.getByTestId('mix-steady-origin-banner')).toContainText('等比共缩编');
 
   // 破坏性清除：80 -> 79 -> 80 不复活旧横幅
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   const qty0 = page.locator('#mix-a-qty-0');
   await qty0.fill('79');
   await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
