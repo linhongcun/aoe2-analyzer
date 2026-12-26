@@ -114,6 +114,33 @@ interface CivSupplyKhitanPasture {
   upgradeTechs: readonly number[];
   steadyRateClosed: false;
 }
+interface CivSupplySaxonsDropOff {
+  civ: 'Saxons';
+  tech: number;
+  effectId: number;
+  age: number;
+  buildings: readonly number[];
+  cost: Partial<Record<CivSupplyResourceKey, number>>;
+  buildTime: number;
+  grant: { Food: number; Stone: number };
+  storageFlag: number;
+}
+interface CivSupplySaxonsFootDiscount {
+  civ: 'Saxons';
+  tech: number;
+  effectId: number;
+  builtTech: number;
+  destroyedTech: number;
+  counterRes: number;
+  builtEffectFunction: number;
+  destroyedEffectFunction: number;
+  countBuildings: readonly number[];
+  age: number;
+  stepDiscount: number;
+  maxStacks: number;
+  stacking: 'linear';
+  targetClasses: readonly number[];
+}
 export interface CivSupplyData {
   feitoria: CivSupplyFeitoria;
   vineyards: CivSupplyVineyards;
@@ -122,5 +149,7 @@ export interface CivSupplyData {
   gurjaraMill: CivSupplyGurjaraMill;
   tuntian: CivSupplyTuntian;
   khitanPasture: CivSupplyKhitanPasture;
+  saxonsDropOff: CivSupplySaxonsDropOff;
+  saxonsFootDiscount: CivSupplySaxonsFootDiscount;
 }
 export type EcoDataView = Omit<EcoData, 'civEco'> & { civEco: Record<string, CivEcoRow[]>; meta?: EcoMeta; civSupply?: CivSupplyData };

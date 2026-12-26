@@ -69,6 +69,7 @@ export function FormationSteadySupplyPanel({
   toolsDisabled = disabled,
   relic,
   relicBlocked,
+  frontlineBlocked = false,
   hasBackfillRelicSource,
   productionHref,
   onToggleOpen,
@@ -87,6 +88,7 @@ export function FormationSteadySupplyPanel({
   readonly toolsDisabled?: boolean;
   readonly relic: RelicIncomeLoadState;
   readonly relicBlocked: boolean;
+  readonly frontlineBlocked?: boolean;
   readonly hasBackfillRelicSource: boolean;
   readonly productionHref?: string;
   readonly onToggleOpen: () => void;
@@ -287,7 +289,7 @@ export function FormationSteadySupplyPanel({
             </div>
 
             <div className="fm-supply-footer">
-              {effectiveHref && !toolsDisabled && !relicBlocked ? (
+              {effectiveHref && !toolsDisabled && !relicBlocked && !frontlineBlocked ? (
                 <Link
                   className="fm-inline-btn"
                   data-testid="fm-steady-supply-production"
@@ -301,7 +303,13 @@ export function FormationSteadySupplyPanel({
                   去持续生产精调
                 </Link>
               ) : (
-                <button type="button" className="fm-inline-btn" data-testid="fm-steady-supply-production" disabled>
+                <button
+                  type="button"
+                  className="fm-inline-btn"
+                  data-testid="fm-steady-supply-production"
+                  disabled
+                  title={frontlineBlocked ? '前线建筑存在错误，请先修正或删除后再前往精调' : undefined}
+                >
                   去持续生产精调
                 </button>
               )}

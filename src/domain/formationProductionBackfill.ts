@@ -1,18 +1,16 @@
 /** 阵容来源真值核验与持续生产主动回填判定；不静态引入阵容目录，目录索引由调用方动态注入。 */
 import { evaluateTrainTotal } from './trainTotal';
-import { buildFormationsSearch } from './formationRoute';
-import type { FormationBackfillReceipt, FormationProductionOriginV1, FormationProductionQueueRow } from './formationProductionOrigin';
-import { buildFormationProductionReturnOriginalHref } from './formationProductionOrigin';
+import type { FormationProductionOriginV1, FormationProductionQueueRow } from './formationProductionOrigin';
 import {
-  canonicalSupplyIntStr, checkOriginSupplyCivOwnership, diffFormationSupplySnapshots, FOOD_TASK_ZH,
-  snapshotFromCarriedSupply, STEADY_MODE_LABEL,
+  canonicalSupplyIntStr, checkOriginSupplyCivOwnership, FOOD_TASK_ZH,
 } from './formationProductionSupplyDiff';
 import {
   BUILDING_LIMIT, calculateProduction, effectiveProductionTechs, freeProductionTechs,
   productionBuildings, productionTechs, type ProductionConfig, type ProductionContext, type ProductionResult,
 } from './production';
-import { isCivSupplyTech, readCivSupplyData } from './productionCivSupply';
-import { appendCivSupplyParams } from './productionCivSupplyCodec';
+import { isFrontlineBuildingAvailableAtAge, quoteFrontlineSpend } from './frontlineBuildings';
+import { clampSaxonControlled, FRONTLINE_MAX_ROWS, hasDetinetsEligibleRow, isValidFrontlinePeriod, type FrontlineBuildingRow } from './frontlineRoute';
+import { formatSaxonsDropOffRate, isCivSupplyTech, parseSaxonsDropOffRate, readCivSupplyData } from './productionCivSupply';
 import { validateProductionSupply } from './productionSupply';
 import {
   DEFAULT_PRODUCTION_SUPPLY, LEDGER_RESOURCE_ORDER,
@@ -25,7 +23,16 @@ import { TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
 import { applicablePopSpaceTechs } from './unitPopulation';
 import type { FormationSteadyTechOverride } from './formationSteadyRoute';
 import { resolveImperialSteadyMaxSplit } from './formationImperialSteadyRules';
-import { resolveDefaultImperialProductionTechs } from './formationProductionTechs';
+
+import {
+  appendCarriedFormationSupplyParams,
+  buildApplyBackfillHref,
+  buildFormationBackfillReceipt,
+  buildReturnOriginalHref,
+  summarizeCarriedFormationSupply,
+} from './formationProductionBackfillHref';
+
+export { appendCarriedFormationSupplyParams, buildApplyBackfillHref, buildFormationBackfillReceipt, buildReturnOriginalHref };
 
 export interface VerifiedFormationProductionOrigin {
   readonly origin: FormationProductionOriginV1;
@@ -109,6 +116,22 @@ export function verifyFormationProductionOrigin(
   for (const techId of origin.sentTechs) if (!availableProdIds.has(techId)) return { ok: false, reason: `invalid-sentTech:${techId}` };
   if (Array.isArray(origin.prevStech) && origin.prevStech.some((techId) => !availableProdIds.has(techId))) return { ok: false, reason: 'invalid-prevStech' };
   if (origin.civ !== 'Bengalis' && (origin.sentMaha || origin.prevMaha !== undefined)) return { ok: false, reason: 'maha-non-bengalis' };
+  if (origin.civ !== 'Saxons' && (origin.prevStc !== undefined || origin.sentStc !== undefined)) return { ok: false, reason: 'stc-non-saxons' };
+  if ((origin.prevStc !== undefined) !== (origin.sentStc !== undefined)) return { ok: false, reason: 'stc-unpaired' };
+  if ((origin.prevFb !== undefined) !== (origin.sentFb !== undefined)) return { ok: false, reason: 'fb-unpaired' };
+  if ((origin.prevFb455 !== undefined) !== (origin.sentFb455 !== undefined)) return { ok: false, reason: 'fb455-unpaired' };
+  if (origin.civ !== 'Slavs' && (origin.prevFb455 !== undefined || origin.sentFb455 !== undefined)) return { ok: false, reason: 'fb455-non-slavs' };
+  for (const [label, rows] of [['prevFb', origin.prevFb], ['sentFb', origin.sentFb]] as const) {
+    if (!rows) continue;
+    if (rows.length === 0 || rows.length > FRONTLINE_MAX_ROWS) return { ok: false, reason: `${label}-length` };
+    for (const row of rows) {
+      if (!isFrontlineBuildingAvailableAtAge(ctx, origin.civ, 4, row.buildingId)) return { ok: false, reason: `${label}-illegal-bldg:${row.buildingId}` };
+      if (!isValidFrontlinePeriod(row.periodMin)) return { ok: false, reason: `${label}-invalid-period` };
+    }
+  }
+  if (origin.prevFb455 === true && (!hasDetinetsEligibleRow(origin.prevFb) || !hasDetinetsEligibleRow(origin.sentFb))) {
+    return { ok: false, reason: 'fb455-inapplicable' };
+  }
   if (origin.prevMode === 'split' && (origin.prevSplit === undefined || origin.prevSplit > resolveImperialSteadyMaxSplit(origin.civ))) {
     return { ok: false, reason: 'prevSplit-exceeds-civ-cap' };
   }
@@ -183,23 +206,6 @@ export interface ProductionBackfillSupplyOptions {
   readonly carryExtendedSupply?: boolean;
 }
 
-function summarizeCarriedFormationSupply(supply: ProductionSupplyConfig | undefined): string[] {
-  if (!supply?.enabled) return [];
-  const labels: string[] = [];
-  if (supply.relics !== '0') labels.push(`圣物（${supply.relics} 件）`);
-  if (supply.atheism) labels.push('无神论');
-  const cs = supply.civSpecific;
-  if (cs?.feitoria && cs.feitoria !== '0') labels.push(`大商站（${cs.feitoria} 座）`);
-  if (cs?.churchAura?.length) labels.push('强化教堂光环');
-  if ((cs?.millSheep && cs.millSheep !== '0') || (cs?.millCows && cs.millCows !== '0')) labels.push('磨坊驻扎牲畜');
-  if (cs?.tuntian) {
-    labels.push(cs.tuntianSoldiers && cs.tuntianSoldiers !== '0' ? `屯田（${cs.tuntianSoldiers} 名陆军）` : '屯田');
-  }
-  if (cs?.vineyards) labels.push('勃艮第葡萄园');
-  if (cs?.paperMoney) labels.push('纸币');
-  return labels;
-}
-
 /**
  * 提取可带回帝王 200 人口稳态的外部供给配置。
  * 硬前提：若 config.supply?.enabled !== true，立即返回
@@ -245,6 +251,12 @@ export function extractCarriedFormationSupply(
   const ships = canonicalSupplyIntStr(supply.ships, 100) ?? supply.ships;
   if (ships !== '0') remainingIgnored.push(`捕鱼船（${ships} 艘）`);
   if (supply.foodTask !== 'farm') remainingIgnored.push(`非农田食物采集（${FOOD_TASK_ZH[supply.foodTask]}）`);
+  if (civ === 'Saxons') {
+    const dropRate = parseSaxonsDropOffRate(csIn?.saxonsDropOffRate);
+    if (dropRate !== null && dropRate > 0) {
+      remainingIgnored.push(`资源点木转石 ${formatSaxonsDropOffRate(dropRate)} 座/分`);
+    }
+  }
 
   const relics = canonicalSupplyIntStr(supply.relics, SUPPLY_RELIC_MAX) ?? '0';
   const atheism = supply.atheism === true;
@@ -272,20 +284,6 @@ export function extractCarriedFormationSupply(
   };
 }
 
-export function appendCarriedFormationSupplyParams(
-  query: URLSearchParams,
-  supply: ProductionSupplyConfig | undefined,
-): void {
-  if (!supply?.enabled) return;
-  if (supply.relics !== '0') query.set('relics', supply.relics);
-  if (supply.atheism) query.set('ath', '1');
-  const cs = supply.civSpecific;
-  appendCivSupplyParams(query, cs);
-  if (cs?.vineyards === true) query.set('vin', '1');
-  if (cs?.paperMoney === true) query.set('pm', '1');
-  if (cs?.tuntian === true) query.set('tuntian', '1');
-}
-
 export interface ProductionBackfillAppliedResult {
   readonly canApply: true;
   readonly canReturnOriginal: true;
@@ -302,6 +300,9 @@ export interface ProductionBackfillAppliedResult {
   readonly mahayana: boolean | undefined;
   readonly queueChanged: boolean;
   readonly targetMode: 'pace' | 'split' | 'bldg';
+  readonly saxonTcCastles?: number;
+  readonly frontline?: readonly FrontlineBuildingRow[];
+  readonly frontlineDetinets?: boolean;
   /** 仅当 carryExtendedSupply === true、currentConfig.supply?.enabled === true 且存在有效可带回供给时非 undefined；默认 false 或供给关闭时恒为 undefined。 */
   readonly carriedSupply?: ProductionSupplyConfig;
 }
@@ -332,6 +333,10 @@ export function collectIgnoredExternalSupplies(
     if ((cs?.tuntianSoldiers && cs.tuntianSoldiers !== '0') || cs?.tuntian) out.push('屯田');
     if (cs?.vineyards) out.push('勃艮第葡萄园');
     if (cs?.paperMoney) out.push('纸币');
+    if (config.civ === 'Saxons') {
+      const dropRate = parseSaxonsDropOffRate(cs?.saxonsDropOffRate);
+      if (dropRate !== null && dropRate > 0) out.push(`资源点木转石 ${formatSaxonsDropOffRate(dropRate)} 座/分`);
+    }
   }
   if (effectiveTechs.has(754) && !out.includes('勃艮第葡萄园')) out.push('勃艮第葡萄园');
   if (effectiveTechs.has(629) && !out.includes('纸币')) out.push('纸币');
@@ -403,7 +408,8 @@ export function evaluateProductionBackfill({
   if (currentResult.errors.length > 0) {
     if (missingPaidUnlocks.length === 0) return { canApply: false, canReturnOriginal: true, blockKind: 'calc-error' };
     const probeCfg: ProductionConfig = { ...currentConfig, techs: uniqueSorted([...currentConfig.techs, ...missingPaidUnlocks]) };
-    const probeResult = calculateProduction(ctx, probeCfg);
+    const probeFrontline = quoteFrontlineSpend(ctx, probeCfg);
+    const probeResult = calculateProduction(ctx, probeCfg, probeFrontline ? { frontline: probeFrontline } : undefined);
     if (probeResult.errors.length > 0) return { canApply: false, canReturnOriginal: true, blockKind: 'calc-error' };
     for (const row of queue) {
       if (removedUnits.includes(row.unit)) continue;
@@ -438,6 +444,10 @@ export function evaluateProductionBackfill({
   const targetMode: 'pace' | 'split' | 'bldg' =
     carryExtendedSupply === true && !queueChanged ? origin.prevMode : 'bldg';
 
+  const stc = currentConfig.civ === 'Saxons' ? clampSaxonControlled(currentConfig.saxonTcCastles) : 0;
+  const fbRows = currentConfig.frontline?.length ? currentConfig.frontline.map((r) => ({ buildingId: r.buildingId, periodMin: r.periodMin })) : undefined;
+  const fb455 = Boolean(currentConfig.civ === 'Slavs' && currentConfig.frontlineDetinets && fbRows && hasDetinetsEligibleRow(fbRows));
+
   return {
     canApply: true,
     canReturnOriginal: true,
@@ -456,128 +466,10 @@ export function evaluateProductionBackfill({
     mahayana: currentConfig.civ === 'Bengalis' ? Boolean(currentConfig.supply?.enabled && currentConfig.supply.mahayana) : undefined,
     queueChanged,
     targetMode,
+    ...(stc > 0 ? { saxonTcCastles: stc } : {}),
+    ...(fbRows ? { frontline: fbRows } : {}),
+    ...(fb455 ? { frontlineDetinets: true } : {}),
     ...(extractedSupply?.carriedSupply ? { carriedSupply: extractedSupply.carriedSupply } : {}),
-  };
-}
-
-function sameIdSet(a: readonly number[], b: readonly number[]): boolean {
-  return a.length === b.length && uniqueSorted(a).every((id, index) => id === uniqueSorted(b)[index]);
-}
-
-/** 构造「应用调整」目标。非默认 stech 保留；与目标默认一致时省略；显式全清空保留 stech=none（R4 P2-2）。 */
-export function buildApplyBackfillHref(
-  ctx: ProductionContext,
-  verified: VerifiedFormationProductionOrigin,
-  applied: ProductionBackfillAppliedResult,
-  options?: ProductionBackfillSupplyOptions,
-): string {
-  const origin = verified.origin;
-  const keepNonBldgMode = options?.carryExtendedSupply === true && !applied.queueChanged && origin.prevMode !== 'bldg';
-  const base = buildFormationsSearch({
-    civ: origin.civ,
-    age: 4,
-    route: origin.route,
-    ...(origin.pick ? { pick: origin.pick } : {}),
-    ...(options?.carryExtendedSupply === true && origin.prevManualN !== undefined ? { n: origin.prevManualN } : {}),
-    ...(applied.nextUnlocks.length ? { unlock: applied.nextUnlocks.join('.') } : {}),
-    ...(applied.nextCtechs.length ? { ctech: applied.nextCtechs.join('.') } : {}),
-    ...(keepNonBldgMode ? {} : { queue: applied.queue.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',') }),
-  });
-  const query = new URLSearchParams(base.replace(/^\?/, ''));
-  if (keepNonBldgMode) {
-    if (origin.prevMode === 'split') { query.set('sm', 'split'); query.set('sv', String(origin.prevSplit)); }
-    else if (origin.prevPace && origin.prevPace !== '3') query.set('pace', origin.prevPace);
-    if (origin.prevSites?.length) query.set('sites', origin.prevSites.map((row) => `${row.unit}:${row.building}`).join(','));
-  } else query.set('sm', 'bldg');
-  if (applied.walk !== 3) query.set('sw', String(applied.walk));
-  if (applied.farm !== 1) query.set('sf', String(applied.farm));
-
-  const defaults = resolveDefaultImperialProductionTechs({
-    ctx,
-    civ: origin.civ,
-    refillUnitIds: origin.unitIds,
-    rowBuildings: applied.queue.map((row) => row.building),
-    activePaidUnlockIds: applied.nextUnlocks,
-    activeCostTechIds: applied.nextCtechs,
-  }).defaultStechIds;
-  if (applied.nextStech === 'none') query.set('stech', 'none');
-  else if (!sameIdSet(applied.nextStech, defaults)) query.set('stech', applied.nextStech.join('.'));
-  if (origin.civ === 'Bengalis' && applied.mahayana === false) query.set('maha', '0');
-  if (options?.carryExtendedSupply === true) {
-    if (origin.prevReseed === true) query.set('reseed', '1');
-    if (applied.carriedSupply) appendCarriedFormationSupplyParams(query, applied.carriedSupply);
-  }
-  return `/formations?${query.toString()}`;
-}
-
-export function buildReturnOriginalHref(verified: VerifiedFormationProductionOrigin): string {
-  return buildFormationProductionReturnOriginalHref(verified.origin);
-}
-
-/** 构造生产页确认回填后交给阵容页展示的变更摘要与忽略项回执。 */
-export function buildFormationBackfillReceipt(
-  ctx: ProductionContext,
-  verified: VerifiedFormationProductionOrigin,
-  applied: ProductionBackfillAppliedResult,
-  options?: ProductionBackfillSupplyOptions,
-): FormationBackfillReceipt {
-  const origin = verified.origin;
-  const unitName = (id: number) => ctx.core.unitById[id]?.zh ?? `单位 ${id}`;
-  const bldName = (id: number) => ctx.core.buildingById[id]?.zh ?? `建筑 ${id}`;
-  const techName = (id: number) => ctx.core.techById[id]?.zh ?? `科技 ${id}`;
-  const changes: string[] = [];
-
-  for (const nextRow of applied.queue) {
-    const prevRow = origin.sentRows.find((r) => r.unit === nextRow.unit);
-    if (!prevRow) continue;
-    if (prevRow.building !== nextRow.building || prevRow.count !== nextRow.count) {
-      if (prevRow.building !== nextRow.building) {
-        changes.push(`${unitName(nextRow.unit)}：${bldName(prevRow.building)} ${prevRow.count} 座 → ${bldName(nextRow.building)} ${nextRow.count} 座`);
-      } else {
-        changes.push(`${bldName(nextRow.building)}：${prevRow.count} → ${nextRow.count} 座`);
-      }
-    }
-  }
-  if (origin.sentWalk !== applied.walk) changes.push(`木金石距离：${origin.sentWalk} → ${applied.walk} 格`);
-  if (origin.sentFarm !== applied.farm) changes.push(`农田距离：${origin.sentFarm} → ${applied.farm} 格`);
-  if (origin.civ === 'Bengalis' && origin.sentMaha !== Boolean(applied.mahayana)) {
-    changes.push(`大乘佛教：${origin.sentMaha ? '开' : '关'} → ${applied.mahayana ? '开' : '关'}`);
-  }
-
-  const freeSet = freeProductionTechs(ctx, { civ: origin.civ, age: 4 });
-  const prevTechSet = new Set(origin.sentTechs.filter((id) => !freeSet.has(id) && !isCivSupplyTech(id, origin.civ)));
-  const nextStechIds = applied.nextStech === 'none' ? [] : applied.nextStech;
-  const nextTechSet = new Set([...applied.nextUnlocks, ...applied.nextCtechs.filter((id) => !verified.eligiblePopTechIds.includes(id)), ...nextStechIds]);
-  if (origin.civ === 'Hindustanis' && origin.sentTechs.includes(506)) prevTechSet.add(506);
-  const removedTechs = [...prevTechSet].filter((id) => !nextTechSet.has(id)).sort((a, b) => a - b);
-  const addedTechs = [...nextTechSet].filter((id) => !prevTechSet.has(id)).sort((a, b) => a - b);
-  if (removedTechs.length > 0) changes.push(`已关闭：${removedTechs.map(techName).join('、')}`);
-  if (addedTechs.length > 0) changes.push(`已开启：${addedTechs.map(techName).join('、')}`);
-
-  const carriedSupplies =
-    options?.carryExtendedSupply === true ? summarizeCarriedFormationSupply(applied.carriedSupply) : undefined;
-  let hasSupplyChanges = false;
-  if (options?.carryExtendedSupply === true) {
-    const hasPrevSnapshot = origin.prevReseed !== undefined || origin.sentSupply !== undefined;
-    if (hasPrevSnapshot) {
-      const supplyDiff = diffFormationSupplySnapshots(origin.sentSupply, snapshotFromCarriedSupply(applied.carriedSupply));
-      hasSupplyChanges = supplyDiff.length > 0;
-      changes.push(...supplyDiff);
-    } else if (carriedSupplies && carriedSupplies.length > 0) {
-      hasSupplyChanges = true;
-      changes.push(`当前外部供给：${carriedSupplies.join('、')}`);
-    }
-    if (applied.targetMode !== origin.prevMode) {
-      changes.push(`计算模式从 ${STEADY_MODE_LABEL[origin.prevMode]} 调到 ${STEADY_MODE_LABEL[applied.targetMode]}`);
-    }
-  }
-
-  return {
-    v: 1, civ: origin.civ, route: origin.route, ...(origin.pick ? { pick: origin.pick } : {}),
-    changes, ignoredExternalSupplies: applied.ignoredExternalSupplies,
-    extraUnits: applied.extraUnits.map(unitName), removedUnits: applied.removedUnits.map(unitName),
-    missingPaidUnlocks: applied.missingPaidUnlocks.map(techName),
-    ...(carriedSupplies !== undefined ? { carriedSupplies, hasSupplyChanges } : {}),
   };
 }
 

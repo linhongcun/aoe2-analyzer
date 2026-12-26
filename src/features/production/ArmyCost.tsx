@@ -136,7 +136,10 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
       />
       <p className="army-boundary ds-surface ds-row">
         <Icon name="info" />
-        <span>本期只算新增训练与研究。假设已具备必要的训练与研究建筑，不核实建筑存量、不计建筑投资、升时代、人口住房、维修及其它转型投入；不提供成型时间。</span>
+        <span>
+          本期只算新增训练与研究。假设已具备必要的训练与研究建筑，不核实建筑存量、不计建筑投资、升时代、人口住房、维修及其它转型投入；不提供成型时间。
+          {config?.civ === 'Saxons' && ' 撒克逊人按原价计算，不含已控城镇中心或城堡的徒步士兵折扣。'}
+        </span>
       </p>
       {['rows', 'units', 'techs'].some((key) => new URLSearchParams(location.search).has(key)) && (
         <p className="note">链接中的旧模式兵种与科技字段未用于此模式；请分别设置本次阵容、已完成和目标研究。</p>

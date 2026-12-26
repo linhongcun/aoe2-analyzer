@@ -144,6 +144,7 @@ export function evaluateImperialGoldTiers({ civ, route, activePick, evaluation, 
     const quote = active ? evaluation : quoteFormationBatchLineup({
       civ, age: 4, unitIds: target.unitIds, total: effectiveTargetN, catalog, batchRoleOverrides: targetRoute?.batchRoleOverrides,
       ...(steadyPopCap !== undefined ? { maxPop: steadyPopCap } : {}),
+      ...(civ === 'Saxons' && evaluation.saxonTcCastles ? { saxonTcCastles: evaluation.saxonTcCastles } : {}),
     });
     const goldDelta = !active && fallbackTotal === null && currentHasExactQuote && exactQuote(quote) && evaluation.totals && quote.totals
       ? round3(quote.totals.Gold - evaluation.totals.Gold) : null;

@@ -2,12 +2,11 @@
 import { formatHp } from '../../../domain/hpFormat';
 import type { Unit } from '../../../domain/types';
 import { formatWeighted } from '../../../domain/weightedCost';
-import { UnitIcon } from '../../../shared/ui/art';
+import { BuildingThumb, UnitIcon } from '../../../shared/ui/art';
 import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildingMeta';
 import { costBreakdownParts, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
-import { BuildingThumb } from './BuildingOptionPicker';
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 const clampPct = (num: number, den: number) => (den > 0 ? Math.max(0, Math.min(100, (num / den) * 100)) : 0);

@@ -5,6 +5,7 @@ import { parseQueueParam, type FormationTrialPopQuery } from '../../../domain/fo
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
 import type { GatherRes } from '../../../domain/realCost';
 import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
+import type { FrontlineBuildingRow } from '../../../domain/frontlineRoute';
 import { batchToSearchParams, fmtPopMilli, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
@@ -52,6 +53,7 @@ const currentBatchParams = (
     age: ev.age,
     unlockTechIds: overrides.unlockTechIds ?? ev.activePaidUnlockIds,
     costTechIds: overrides.costTechIds ?? ev.activeCostTechIds,
+    saxonTcCastles: ev.civ === 'Saxons' ? ev.saxonTcCastles : 0,
     explicitTotal: overrides.total !== undefined ? true : ev.hasExplicitTotal,
   });
 
@@ -78,6 +80,8 @@ export interface FormationSteadyControlPatch {
   readonly tuntianSoldiers?: number;
   readonly vineyards?: boolean;
   readonly paperMoney?: boolean;
+  readonly frontline?: readonly FrontlineBuildingRow[];
+  readonly frontlineDetinets?: boolean;
   readonly queueRows?: readonly FormationQueueRowSpec[];
 }
 
@@ -326,8 +330,9 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activePaidUnlockIds.includes(techId);
+      const stc = evaluation.civ === 'Saxons' ? evaluation.saxonTcCastles : 0;
       const batchPart = evaluation.age === 4
-        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId), costTechIds: evaluation.activeCostTechIds })
+        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId), costTechIds: evaluation.activeCostTechIds, saxonTcCastles: stc })
         : currentBatchParams(evaluation, { unlockTechIds: toggleId(evaluation.activePaidUnlockIds, techId) });
       const nextParams = { ...buildUpstreamParams(), ...batchPart, ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消假设研究${zh}` : `已假设研究${zh}`);
@@ -342,8 +347,9 @@ export function useFormationsBatchControls({
     (techId: number, zh: string) => {
       if (!evaluation || evaluation.linkError) return;
       const has = evaluation.activeCostTechIds.includes(techId);
+      const stc = evaluation.civ === 'Saxons' ? evaluation.saxonTcCastles : 0;
       const batchPart = evaluation.age === 4
-        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: evaluation.activePaidUnlockIds, costTechIds: toggleId(evaluation.activeCostTechIds, techId) })
+        ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: evaluation.activePaidUnlockIds, costTechIds: toggleId(evaluation.activeCostTechIds, techId), saxonTcCastles: stc })
         : currentBatchParams(evaluation, { costTechIds: toggleId(evaluation.activeCostTechIds, techId) });
       const nextParams = { ...buildUpstreamParams(), ...batchPart, ...currentSteadyParams(), ...currentQueueParams() };
       announceBatchText(buildFormationsSearch(nextParams), has ? `已取消${zh}` : `已计入${zh}`);
@@ -352,6 +358,14 @@ export function useFormationsBatchControls({
     },
     [activeTrialTotal, announceBatchText, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams, onAnnounce],
   );
+
+  const handleChangeSaxonControlled = useCallback((nextStc: number) => {
+    if (!evaluation || evaluation.civ !== 'Saxons') return;
+    const batchPart = evaluation.age === 4
+      ? batchToSearchParams({ total: activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4], age: 4, explicitTotal: activeTrialTotal !== undefined, unlockTechIds: evaluation.activePaidUnlockIds, costTechIds: evaluation.activeCostTechIds, saxonTcCastles: nextStc })
+      : batchToSearchParams({ total: evaluation.total, age: evaluation.age, explicitTotal: evaluation.hasExplicitTotal, unlockTechIds: evaluation.activePaidUnlockIds, costTechIds: evaluation.activeCostTechIds, saxonTcCastles: nextStc });
+    navigateRouteParams({ ...buildUpstreamParams(), ...batchPart, ...currentSteadyParams(), ...currentQueueParams() }, true);
+  }, [activeTrialTotal, buildUpstreamParams, currentQueueParams, currentSteadyParams, evaluation, navigateRouteParams]);
 
   const handleResetBadBatchLink = useCallback(() => {
     setTotalDraftState(null);
@@ -415,6 +429,8 @@ export function useFormationsBatchControls({
       tuntianSoldiers: patch.tuntianSoldiers ?? cur.tuntianSoldiers,
       vineyards: patch.vineyards ?? cur.vineyards,
       paperMoney: patch.paperMoney ?? cur.paperMoney,
+      frontline: patch.frontline ?? cur.frontline ?? [],
+      frontlineDetinets: patch.frontlineDetinets ?? cur.frontlineDetinets ?? false,
       requiresQueue: nextMode === 'bldg',
     };
     const isModeOrPaceSwitch =
@@ -430,6 +446,7 @@ export function useFormationsBatchControls({
         explicitTotal: keepExplicitManual,
         unlockTechIds: evaluation?.activePaidUnlockIds ?? [],
         costTechIds: evaluation?.activeCostTechIds ?? [],
+        saxonTcCastles: evaluation?.civ === 'Saxons' ? evaluation.saxonTcCastles : 0,
       }),
       ...steadyNavigationParams(values, queueRows),
     };
@@ -485,6 +502,7 @@ export function useFormationsBatchControls({
         explicitTotal: false,
         unlockTechIds: evaluation.activePaidUnlockIds,
         costTechIds: evaluation.activeCostTechIds,
+        saxonTcCastles: evaluation.civ === 'Saxons' ? evaluation.saxonTcCastles : 0,
       }),
       ...steadyNavigationParams(cur, cur.mode === 'bldg' ? prod?.activeQueue : undefined),
     };
@@ -549,6 +567,7 @@ export function useFormationsBatchControls({
     handleRestoreValidTotal,
     handleToggleUnlockTech,
     handleToggleCostTech,
+    handleChangeSaxonControlled,
     handleResetBadBatchLink,
     resetFocusRequest,
     consumeResetFocus,

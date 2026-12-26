@@ -7,6 +7,7 @@
  * 取整与开局相同：priceFromRawFactor，再走到 roundHalfPrice（issue 129）。恰好落在半数的直接显示半数。
  */
 import { civByEn } from '../data';
+import { ECO as eco } from '../data/eco';
 import { matchCostGroup, priceFromRawFactor } from './costPolicy';
 import { DAT, type DatCostDiscount } from './datEffects';
 import type { Cost } from './types';
@@ -60,10 +61,15 @@ const ALL = ['Food', 'Wood', 'Gold', 'Stone'];
 export const priceAge = (unitAge: number, selected: number | null) => Math.max(unitAge, selected ?? unitAge);
 
 export function discountedCost(
-  u: { id: number; cost: Cost },
+  u: { id: number; cost: Cost; datClass?: number },
   civEn: string,
   age: number,
-  opts: { techIds?: ReadonlySet<number>; table?: Record<string, DatCostDiscount[]>; discountProbe?: DiscountProbe } = {},
+  opts: {
+    techIds?: ReadonlySet<number>;
+    table?: Record<string, DatCostDiscount[]>;
+    discountProbe?: DiscountProbe;
+    saxonsControlled?: number;
+  } = {},
 ): CostDiscount {
   const table = opts.table ?? DAT.costDiscounts ?? {};
   const base = { ...u.cost };
@@ -92,6 +98,25 @@ export function discountedCost(
       records?.push({ line, tier, resources: res });
     });
   });
+  // 撒克逊 Tech 1469：已控 0-4 座城镇中心/城堡，徒步士兵线性折价（issue 2636，缺省 0 零副作用）
+  const sf = eco.civSupply?.saxonsFootDiscount;
+  const rawStc = opts.saxonsControlled ?? 0;
+  const stcStacks = Number.isFinite(rawStc) ? Math.min(sf?.maxStacks ?? 4, Math.max(0, Math.floor(rawStc))) : 0;
+  if (sf && civEn === sf.civ && age >= sf.age && stcStacks > 0) {
+    const unitClass = u.datClass ?? eco.units[u.id]?.class;
+    if (unitClass !== undefined && sf.targetClasses.includes(unitClass)) {
+      const touched = ALL.filter((r) => base[r]);
+      if (touched.length > 0) {
+        const tier = 1 - sf.stepDiscount * stcStacks;
+        const pct = Math.round(sf.stepDiscount * stcStacks * 100);
+        touched.forEach((r) => (factor[r] = (factor[r] ?? 1) * tier));
+        const text = `已控 ${stcStacks} 座城镇中心/城堡，徒步士兵 -${pct}%`;
+        const line: AppliedLine = { idx: null, text, label: text, techs: [sf.tech], pct, res: null };
+        applied.push(line);
+        records?.push({ line, tier, resources: touched });
+      }
+    }
+  }
   const exact: Cost = {},
     cost: Cost = {};
   Object.keys(base).forEach((r) => {
