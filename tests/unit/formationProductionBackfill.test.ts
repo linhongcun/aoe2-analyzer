@@ -193,7 +193,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
     let unlockCount = 0;
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
-        if (route.age !== 4) continue;
+        if (route.age !== 4 || route.style === 'fun') continue;
         const groups = route.units.choices?.length ? route.units.choices : [[]];
         for (const group of groups) {
           const unitIds = [...new Set([...route.units.core, ...group])];
@@ -553,5 +553,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
       expect(new URL(buildApplyBackfillHref(ctx, mVer.verified, ev, { carryExtendedSupply: true }), 'https://example.com').searchParams.get('n')).toBe('30');
       expect(ev.ignoredExternalSupplies).toEqual(['捕鱼船（1 艘）']);
     }
+    const funOrigin: FormationProductionOriginV1 = { ...frManualOrigin, civ: 'Bohemians', route: 'bohemians-fun-hussite-fortress', unitIds: [1706, 5, 1709], sentRows: [{ unit: 1706, building: 82, count: 1 }, { unit: 5, building: 87, count: 1 }, { unit: 1709, building: 49, count: 1 }] };
+    expect(verifyFormationProductionOrigin(ctx, funOrigin, catalogIndex)).toEqual({ ok: false, reason: 'route-not-found-or-not-imperial' });
   });
 });

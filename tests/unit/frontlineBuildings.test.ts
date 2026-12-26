@@ -323,7 +323,7 @@ describe('前线拍防御建筑与撒克逊 1469/1465 经济模型 (issue 2636)'
     let unlockCount = 0;
     for (const entry of civFormationContent) {
       for (const route of entry.routes) {
-        if (route.age !== 4) continue;
+        if (route.age !== 4 || route.style === 'fun') continue;
         const groups = route.units.choices?.length ? route.units.choices : [[]];
         for (const group of groups) {
           const unitIds = [...new Set([...route.units.core, ...group])];

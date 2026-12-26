@@ -137,7 +137,8 @@ export function serializeBatchKey(query: FormationBatchQuery | undefined): strin
   if (!query) return 'batch:default';
   if (query.kind === 'invalid') return `batch:invalid:${query.reason}`;
   const v = query.values;
-  return `batch:${v.hasExplicitTotal ? v.total ?? '' : ''}|${(v.unlockTechIds ?? []).join('.')}|${(v.costTechIds ?? []).join('.')}|${clampSaxonControlled(v.saxonTcCastles)}`;
+  const stc = clampSaxonControlled(v.saxonTcCastles);
+  return `batch:${v.hasExplicitTotal ? v.total ?? '' : ''}|${(v.unlockTechIds ?? []).join('.')}|${(v.costTechIds ?? []).join('.')}${stc > 0 ? `|stc=${stc}` : ''}`;
 }
 
 /** 试算缓存键序列化：严格区分 absent、valid 与不同 invalid 输入，防止 abc 与 201 撞键。 */

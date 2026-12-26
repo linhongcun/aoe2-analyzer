@@ -405,11 +405,8 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
     const knight = searchGrouped(fullIndex, '骑士');
     expect([knight.groups.map((g) => g.key), knight.bonusMore]).toEqual([['entities', 'bonuses'], null]);
     expect(knight.groups[0]!.items.map((x) => x.zh)).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
-    for (const q of ['推荐阵容', '阵容推荐', '配兵']) {
-      const hits = search(fullIndex, q);
-      expect(hits, q).toHaveLength(1);
-      expect(hits[0], q).toMatchObject({ kind: 'page', id: 'formations', zh: '阵容推荐', href: '/formations', sub: '按文明查看配兵建议、核心短板和测算入口', badge: '工具' });
-    }
+    for (const q of ['推荐阵容', '阵容推荐', '配兵']) expect(search(fullIndex, q)[0], q).toMatchObject({ id: 'formations', href: '/formations' });
+    for (const q of ['趣味玩法', '趣味阵容']) expect(search(fullIndex, q)[0], q).toMatchObject({ id: 'formations-fun', href: '/formations?mode=fun' });
   });
 
   it('prioritizes primary items up to limit, caps inline bonuses at BONUS_INLINE_LIMIT, handles 0/N overflow and pure-bonus queries', () => {

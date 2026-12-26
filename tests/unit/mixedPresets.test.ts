@@ -9,6 +9,7 @@ import { extractChokepointDeferredNotes, extractRadarSideMetrics } from '../../s
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d';
 import { buildMixedBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
 import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
+import { mixedSideCanKite } from '../../src/features/duel/logic/duelKiteView';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { buildMixedPresetInput, MIXED_HIGHLIGHT_PRESETS } from '../../src/features/duel/logic/mixedPresets';
 import { canonicalMixedSidesSig, matchesMixedSteadyOrigin } from '../../src/features/duel/logic/mixedQuickLoadBridge';
@@ -20,11 +21,16 @@ function runPresetSim(input: ReturnType<typeof buildMixedPresetInput> extends in
   expect(aView.errors).toEqual([]);
   expect(bView.errors).toEqual([]);
   const envView = buildMixedBattleEnvView(input, { a: aView, b: bView });
+  const kite =
+    (input.a.kite === true && mixedSideCanKite(aView)) || (input.b.kite === true && mixedSideCanKite(bView))
+      ? { a: input.a.kite === true && mixedSideCanKite(aView), b: input.b.kite === true && mixedSideCanKite(bView) }
+      : undefined;
   const setup = buildMixedSimSetup({
     ctx,
     input,
     aView,
     bView,
+    ...(kite ? { kite } : {}),
     seed: SIM2D_DEFAULT_SEED,
     isCustomSeed: false,
     friendlyFireOnAllies: true,
@@ -34,12 +40,12 @@ function runPresetSim(input: ReturnType<typeof buildMixedPresetInput> extends in
   const out = runSim2d({ ...setup!.input, options: { ...setup!.input.options, recordReplay: false } });
   expect(out.status).toBe('ok');
   if (out.status !== 'ok') throw new Error('expected ok');
-  return out.summary;
+  return { sum: out.summary, setup: setup! };
 }
 
-describe('issue 2586: 7 curated mixed highlight presets & product option A verification', () => {
-  it('validates all 7 presets with zero errors, preset 5 omits 489, and presets 6/7 pass issue 2580 gate', () => {
-    expect(MIXED_HIGHLIGHT_PRESETS).toHaveLength(7);
+describe('issue 2586 / issue 2635: 12 curated mixed highlight presets & product option A verification', () => {
+  it('validates all 12 presets with zero errors, preset 5 omits 489, saxon kite=927 rolls, and castle/church pass gate', () => {
+    expect(MIXED_HIGHLIGHT_PRESETS).toHaveLength(12);
 
     const p2 = MIXED_HIGHLIGHT_PRESETS.find((p) => p.id === 'choke-scorpion')!;
     expect(p2.a.rows[0]?.qty).toBe('36');
@@ -53,22 +59,32 @@ describe('issue 2586: 7 curated mixed highlight presets & product option A verif
       expect(p5Built.input.a.techs).toContain('1006');
     }
 
+    const funIds = new Set([
+      'malians-tigui-tc-push', 'koreans-eupseong-fire-lancer-keep', 'saxons-retainer-double-keep',
+      'spanish-supremacy-villager-keep', 'byzantines-greek-fire-bbt',
+    ]);
     for (const preset of MIXED_HIGHLIGHT_PRESETS) {
       const built = buildMixedPresetInput(ctx, CORE, 'test', preset);
       expect(built.ok, preset.id).toBe(true);
       if (!built.ok) continue;
-      const sum = runPresetSim(built.input);
+      const { sum, setup } = runPresetSim(built.input);
       expect(sum.status, preset.id).toBe('win');
+      if (funIds.has(preset.id)) expect(sum.winner, preset.id).toBe('a');
+      if (preset.id === 'saxons-retainer-double-keep') {
+        expect(built.input.b.kite).toBe(true);
+        expect(setup.input.options?.kite).toEqual({ a: false, b: true });
+        expect(sum.stochasticRolls).toBe(927);
+      }
       if (preset.id === 'choke-scorpion') {
         expect(sum.winner).toBe('a');
-        const flatSum = runPresetSim({ ...built.input, terrain: undefined });
+        const { sum: flatSum } = runPresetSim({ ...built.input, terrain: undefined });
         expect(flatSum.winner).toBe('b');
         const dA = extractRadarSideMetrics(sum.a).hpPct! - extractRadarSideMetrics(sum.b).hpPct!;
         const dF = extractRadarSideMetrics(flatSum.a).hpPct! - extractRadarSideMetrics(flatSum.b).hpPct!;
         expect(dA - dF).toBeGreaterThan(50);
       }
       if (preset.id === 'front-crenellations-castle' || preset.id === 'fortified-church-push') {
-        const chokeSum = runPresetSim({ ...built.input, terrain: 'chokepoint' });
+        const { sum: chokeSum } = runPresetSim({ ...built.input, terrain: 'chokepoint' });
         expect(chokeSum.status, `${preset.id} choke`).toBe('win');
         expect(extractChokepointDeferredNotes(chokeSum).length).toBeGreaterThan(0);
       }
@@ -84,8 +100,8 @@ describe('issue 2586: 7 curated mixed highlight presets & product option A verif
     });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    const flatSum = runPresetSim({ ...built.input, terrain: undefined });
-    const chokeSum = runPresetSim(built.input);
+    const { sum: flatSum } = runPresetSim({ ...built.input, terrain: undefined });
+    const { sum: chokeSum } = runPresetSim(built.input);
     expect(flatSum.winner).toBe('b');
     expect(chokeSum.winner).toBe('b');
     const iFlat = extractRadarSideMetrics(flatSum.a).hpPct! - extractRadarSideMetrics(flatSum.b).hpPct!;

@@ -20,8 +20,13 @@ import { buildMixedSideTechCountView, buildRowTechCountView } from '../../src/fe
 import { ctx } from './helpers';
 
 describe('issue 2616: single-source mixed tech counts & preset cleanup', () => {
-  it('matches exact expected totals and categories across all 7 highlight presets', () => {
+  it('matches exact expected totals and categories across all 12 highlight presets', () => {
     const expected: Record<string, { aTotal: number; bTotal: number; aNum: number; aSpec?: number; aBal?: number }> = {
+      'malians-tigui-tc-push': { aTotal: 26, bTotal: 8, aNum: 23, aSpec: 0, aBal: 1 },
+      'koreans-eupseong-fire-lancer-keep': { aTotal: 18, bTotal: 8, aNum: 16, aSpec: 0, aBal: 1 },
+      'saxons-retainer-double-keep': { aTotal: 18, bTotal: 17, aNum: 15, aSpec: 1, aBal: 1 },
+      'spanish-supremacy-villager-keep': { aTotal: 15, bTotal: 8, aNum: 13, aSpec: 0, aBal: 1 },
+      'byzantines-greek-fire-bbt': { aTotal: 15, bTotal: 8, aNum: 11, aSpec: 0, aBal: 1 },
       'high-ground-monaspa': { aTotal: 8, bTotal: 8, aNum: 8 },
       'choke-scorpion': { aTotal: 4, bTotal: 7, aNum: 3, aBal: 1 },
       'split-stagger-arb': { aTotal: 9, bTotal: 10, aNum: 8, aBal: 1 },

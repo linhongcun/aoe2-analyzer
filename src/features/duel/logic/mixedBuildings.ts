@@ -3,9 +3,6 @@
  * 零静态 CORE/raw/JSON 导入，严格守住 issue 412 懒加载分包与 lint:layers 门禁。
  */
 import { buildingAge, militaryTechAge } from '../../../domain/availabilityAge';
-import { BALLISTICS_TECH_ID } from '../../../domain/ballistics';
-import { buildingSimTechs, simulateBuilding } from '../../../domain/buildingSim';
-import { DAT } from '../../../domain/datEffects';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import {
   calculateGeneralGarrison,
@@ -17,6 +14,14 @@ import {
   type GarrisonCandidate,
   type GeneralGarrisonContext,
 } from '../../../domain/garrisonGeneral';
+import { collectBuildingCombatTechs, type MixedBuildingTechItem } from '../../../domain/mixedBuildingTechs';
+import {
+  BOMBARD_TOWER_ID,
+  computeMixedSideEntityTotal,
+  FORTIFIED_CHURCH_ID,
+  RELIC_GARRISON_ID,
+  type MixedSideEntityCounts,
+} from '../../../domain/mixedCombatTechs';
 import {
   MIXED_MAX_GARRISON_GROUPS,
   type MixedBuildingGarrisonInput,
@@ -35,29 +40,28 @@ import {
 } from '../../../domain/sim2dBuildingAdapter';
 import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
 import { perUnitCost, unitTrainCount } from '../../../domain/trainBatch';
-import type { Building, Effect, StatSet, Tech, Unit } from '../../../domain/types';
+import type { Building, StatSet, Unit } from '../../../domain/types';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import type { IconName } from '../../../shared/ui/Icon';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 import { BUILDING_PLACEMENT_META } from './mixedBuildingMeta';
 
-export { BUILDING_PLACEMENT_META };
+export {
+  BOMBARD_TOWER_ID,
+  BUILDING_PLACEMENT_META,
+  collectBuildingCombatTechs,
+  computeMixedSideEntityTotal,
+  FORTIFIED_CHURCH_ID,
+  RELIC_GARRISON_ID,
+  type MixedBuildingTechItem,
+  type MixedSideEntityCounts,
+};
 
-export const RELIC_GARRISON_ID = 285;
-export const BOMBARD_TOWER_ID = 236;
-export const FORTIFIED_CHURCH_ID = 1806;
 export const MAX_GARRISON_ROWS_PER_BUILDING = MIXED_MAX_GARRISON_GROUPS;
 
 /** 非陆战战斗/重复占位驻军排除表（女村民 293 合并至 83；牧畜由 herdableIds 排除；保留西西里 Age 2 萨金特 1660 由 variants 去重）。 */
 const EXCLUDED_GARRISON_UNIT_IDS = new Set([125, 286, 293, 434, 1808]);
 const HERDABLE_ID_SET = new Set(GENERAL_GARRISON_DATA.herdableIds);
-
-/** 纯非陆战/解锁建筑科技排除表：城镇瞭望/巡逻、脚踏起重机、炮塔解锁、加热射击（对船）、箭塔升级科技。 */
-const EXCLUDED_BUILDING_TECH_IDS = new Set([8, 280, 54, 64, 380, 140, 63]);
-/** 计入建筑战斗数值的属性白名单（排除纯视野 los 与纯建造时间 bt）。 */
-const COMBAT_BUILDING_STATS = new Set<Effect['s']>([
-  'hp', 'atk', 'ma', 'pa', 'rng', 'minr', 'rof', 'barm', 'bonus', 'gar', 'bdr', 'acc', 'ca',
-]);
 
 const DEFAULT_BUILDING_PRIORITY: Readonly<Record<number, readonly number[]>> = {
   4: [82, 236, 1251, 1665, 235, 234, 1806, 79, 109],
@@ -65,23 +69,6 @@ const DEFAULT_BUILDING_PRIORITY: Readonly<Record<number, readonly number[]>> = {
   2: [1665, 79, 109],
   1: [109, 1665],
 };
-
-export interface MixedSideEntityCounts {
-  readonly fieldTotal: number;
-  readonly buildingCount: number;
-  readonly combatGarrisonCount: number;
-  readonly relicCount: number;
-  /** 唯一权威 2D 实体上限口径：野战兵 + 建筑座数 + 可战斗驻军（不含圣物）。 */
-  readonly entityTotal: number;
-}
-
-export interface MixedBuildingTechItem {
-  readonly t: Tech;
-  readonly buildingNumeric: boolean;
-  readonly buildingBallistics: boolean;
-  readonly buildingGarrison: boolean;
-  readonly buildingSpecial: boolean;
-}
 
 export interface MixedBuildingGarrisonCandidate {
   readonly id: number;
@@ -129,30 +116,9 @@ export interface MixedResolvedBuildingSlot {
   readonly errors: readonly { field: string; message: string }[];
 }
 
-const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
+import { simulateBuilding } from '../../../domain/buildingSim';
 
-/** 单侧 2D 实体总数唯一真源：野战兵 + 建筑座数 + 可战斗驻军（圣物 285 / deposit 不计入上限）。 */
-export function computeMixedSideEntityTotal(fieldTotal: number, buildings?: readonly MixedBuildingInput[]): MixedSideEntityCounts {
-  const safeField = Number.isFinite(fieldTotal) && fieldTotal > 0 ? fieldTotal : 0;
-  const buildingCount = buildings?.length ?? 0;
-  let combatGarrisonCount = 0;
-  let relicCount = 0;
-  for (const b of buildings ?? []) {
-    for (const g of b.garrison ?? []) {
-      const qty = posInt(g.qty) ?? 0;
-      if (qty <= 0) continue;
-      if (g.entry === 'deposit' || g.uid === String(RELIC_GARRISON_ID)) relicCount += qty;
-      else combatGarrisonCount += qty;
-    }
-  }
-  return {
-    fieldTotal: safeField,
-    buildingCount,
-    combatGarrisonCount,
-    relicCount,
-    entityTotal: safeField + buildingCount + combatGarrisonCount,
-  };
-}
+const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
 
 /** 按文明与时代动态过滤首批 9 种陆战防御建筑。 */
 export function availableDefenseBuildings(ctx: GeneralGarrisonContext, civ: string, age: number): Building[] {
@@ -175,60 +141,6 @@ export function defaultDefenseBuildingId(ctx: GeneralGarrisonContext, civ: strin
     if (availSet.has(id)) return id;
   }
   return avail[0]!.id;
-}
-
-/** 建筑战斗科技确定性三路并集（来源 A: buildingSimTechs；来源 B: getGarrisonTechs；来源 C: DAT.techs 建筑特殊 eco）。 */
-export function collectBuildingCombatTechs(
-  simCtx: SimContext,
-  gctx: GeneralGarrisonContext,
-  b: Building,
-  civ: string,
-): MixedBuildingTechItem[] {
-  if (!civ || !gctx.trees.t[civ]) return [];
-  const st = civStatus(gctx.trees, civ);
-  const byId = new Map<number, { t: Tech; buildingNumeric: boolean; buildingBallistics: boolean; buildingGarrison: boolean; buildingSpecial: boolean }>();
-  const ensure = (t: Tech) => {
-    let entry = byId.get(t.id);
-    if (!entry) {
-      entry = { t, buildingNumeric: false, buildingBallistics: false, buildingGarrison: false, buildingSpecial: false };
-      byId.set(t.id, entry);
-    }
-    return entry;
-  };
-
-  // 来源 A：buildingSimTechs（过滤非陆战/非建筑战斗排除项与纯 los/bt）
-  for (const item of buildingSimTechs(simCtx, b, civ)) {
-    const tid = item.t.id;
-    if (EXCLUDED_BUILDING_TECH_IDS.has(tid) || !st['t' + tid]) continue;
-    const hasCombatStat = item.ef !== null && item.ef.some((e) => COMBAT_BUILDING_STATS.has(e.s));
-    const isBal = tid === BALLISTICS_TECH_ID;
-    const isSpecial = Boolean(item.scopeNote);
-    if (!hasCombatStat && !isBal && !isSpecial) continue;
-    const entry = ensure(item.t);
-    if (hasCombatStat) entry.buildingNumeric = true;
-    if (isBal) entry.buildingBallistics = true;
-    if (isSpecial) entry.buildingSpecial = true;
-  }
-
-  // 来源 B：getGarrisonTechs（补齐 484 射箭孔、576 蛮王、11 开垛口等驻军容量/弹丸科技）
-  for (const t of getGarrisonTechs(gctx, b, { civ, age: 4, techs: [], rows: [] })) {
-    if (EXCLUDED_BUILDING_TECH_IDS.has(t.id) || !st['t' + t.id]) continue;
-    const entry = ensure(t);
-    entry.buildingGarrison = true;
-  }
-
-  // 来源 C：DAT.techs 建筑特殊战斗 eco（a=22 溅射半径如拜占庭 464 希腊之火，a=24 附加伤减免）
-  for (const data of Object.values(DAT.techs)) {
-    if (EXCLUDED_BUILDING_TECH_IDS.has(data.id) || !st['t' + data.id]) continue;
-    if (!data.eco.some((e) => (e.a === 22 || e.a === 24) && e.t?.includes(b.id))) continue;
-    const t = gctx.core.techById[data.id];
-    if (!t) continue;
-    if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
-    const entry = ensure(t);
-    entry.buildingSpecial = true;
-  }
-
-  return [...byId.values()].sort((a, bItem) => a.t.age - bItem.t.age || a.t.id - bItem.t.id);
 }
 
 /** 获取单座防御建筑在当前文明/时代/已选科技下的合法驻军候选（保留西西里 Age 2 萨金特 1660 与强化教堂圣物 285）。 */

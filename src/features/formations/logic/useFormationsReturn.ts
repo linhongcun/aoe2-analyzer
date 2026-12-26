@@ -23,6 +23,7 @@ export interface FormationsEntityReturnSnapshot {
   readonly scrollY: number;
   readonly expectedPathname: string;
   readonly expectedHash: string;
+  readonly isFunCollection?: boolean;
 }
 
 export interface NavigateReturnOptions {
@@ -72,9 +73,9 @@ function readStoredSnapshot(
 }
 
 function matchReturnSnapshot(
-  civ: string, age: 2 | 3 | 4, search: string, locationKey: string, explicitRouteId: string | undefined, previous: NavigationEntry | undefined,
+  civ: string, age: 2 | 3 | 4, search: string, locationKey: string, explicitRouteId: string | undefined, previous: NavigationEntry | undefined, isFunCollection = false,
 ): FormationsEntityReturnSnapshot | undefined {
-  if (typeof window === 'undefined' || !civ) return undefined;
+  if (typeof window === 'undefined' || (!civ && !isFunCollection)) return undefined;
   const snapshot = readStoredSnapshot(window.history.state as HistoryEntry | null, civ, age, search, locationKey, explicitRouteId);
   if (!snapshot) return undefined;
   const idxMatches = snapshot.sourceIdx === null ? true : previous?.idx === snapshot.sourceIdx + 1;
@@ -97,10 +98,11 @@ interface UseFormationsReturnOptions {
   blocked: boolean;
   detailsOpen: boolean;
   onRestoreDetailsOpen: (open: boolean) => void;
+  isFunCollection?: boolean;
 }
 
 export function useFormationsReturn({
-  rootRef, civ, age, explicitRouteId, activeRouteId, blocked, detailsOpen, onRestoreDetailsOpen,
+  rootRef, civ, age, explicitRouteId, activeRouteId, blocked, detailsOpen, onRestoreDetailsOpen, isFunCollection = false,
 }: UseFormationsReturnOptions) {
   const location = useLocation(), navigate = useNavigate(), navigationType = useNavigationType(), previous = usePreviousHistoryEntry();
   const { transitionSeq, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
@@ -109,7 +111,7 @@ export function useFormationsReturn({
   const detailsOpenRef = useRef(detailsOpen);
   useLayoutEffect(() => { detailsOpenRef.current = detailsOpen; }, [detailsOpen]);
 
-  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous) : undefined;
+  const matched = navigationType === 'POP' ? matchReturnSnapshot(civ, age, location.search, location.key, explicitRouteId, previous, isFunCollection) : undefined;
   const matchedToken = matched?.token ?? null;
   const matchedRouteId = matched?.routeId ?? null;
   const ownsRestore = Boolean(matched || (arrivalOwner?.arrivalKey === arrivalKey ? arrivalOwner.token : null));
@@ -132,7 +134,7 @@ export function useFormationsReturn({
   }, []);
 
   useEffect(() => {
-    if (!matchedToken || blocked || activeRouteId !== matchedRouteId) return;
+    if (!matchedToken || blocked || (!matched?.isFunCollection && activeRouteId !== matchedRouteId)) return;
     if (isTransitionCancelled(transitionSeq)) {
       completeOwnerScroll('formations-return', transitionSeq);
       return;
@@ -238,5 +240,21 @@ export function useFormationsReturn({
     [navigateWithReturnSnapshot],
   );
 
-  return { ownsRestore, rememberEntityClick: rememberTargetClick, navigateWithReturnSnapshot };
+  const rememberFunCardClick = useCallback((to: string, cardDomId: string, routeId: string) => {
+    cancelPendingRestoreRef.current?.();
+    const entry = window.history.state as HistoryEntry | null;
+    const sourceKey = typeof entry?.key === 'string' ? entry.key : location.key;
+    const sourceIdx = typeof entry?.idx === 'number' && Number.isFinite(entry.idx) ? entry.idx : null;
+    const token = `${documentToken}${sourceKey}:${++nextToken}`;
+    const target = splitRouteTarget(to);
+    const snapshot: FormationsEntityReturnSnapshot = {
+      version: 5, token, sourceKey, sourceIdx, civ, age, routeId,
+      search: location.search, detailsOpen: false, domId: cardDomId,
+      scrollY: window.scrollY, expectedPathname: target.pathname, expectedHash: target.hash, isFunCollection: true,
+    };
+    window.history.replaceState({ ...entry, usr: { ...entry?.usr, formationsEntityReturn: snapshot } }, '');
+    navigate(to, { state: { formationReturn: token, focusFormationRoute: routeId } });
+  }, [age, civ, location.key, location.search, navigate]);
+
+  return { ownsRestore, rememberEntityClick: rememberTargetClick, navigateWithReturnSnapshot, rememberFunCardClick };
 }

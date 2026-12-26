@@ -2,6 +2,7 @@ import { civFormationContent, civFormationPlaybooks } from '../data/civFormation
 import type { Core } from '../data/core';
 import { DATA_SOURCES } from '../data/sources';
 import { REPO } from '../shared/utils/dataInfo';
+import { FUN_FORMATION_CIVS } from './civFormationLegacyRedirect';
 import { entityCivLink } from './civRoute';
 import type { ImperialGoldTierId } from './formationBatchAlloc';
 import type { FormationGuidance, FormationReadiness } from './formationEconomics';
@@ -30,12 +31,28 @@ export interface CivFormationCostTechGuidanceState {
 export interface CivFormationCostTechGuidance {
   techId: number; states: CivFormationCostTechGuidanceState[];
 }
+export type FormationRouteStyle = 'standard' | 'fun';
+export type FunFormationCategory = 'tower-push' | 'fort-tc-push' | 'mobile-quirk';
+export interface FunFieldRowSpec { readonly uid: number; readonly qty: number }
+export interface FunDuelBuildingGarrisonSpec { readonly uid: number; readonly qty: number; readonly entry?: 'deposit' }
+export interface FunDuelBuildingSpec {
+  readonly bid: number;
+  readonly pos: 'front' | 'middle' | 'rear';
+  readonly garrison?: readonly FunDuelBuildingGarrisonSpec[];
+}
+export interface FunFormationCollectionItem {
+  readonly civ: string;
+  readonly route: CivFormationRoute;
+}
+
 export interface CivFormationRoute {
   id: string; title: string; age: 2 | 3 | 4; units: { core: number[]; choices?: number[][] }; buildings?: number[]; techs?: number[];
   weakness: string; candidate?: true; goldTier?: ImperialGoldTierId; choiceGoldTiers?: ImperialGoldTierId[];
   choiceWeaknesses?: string[]; choiceWhens?: string[]; costTechGuidance?: CivFormationCostTechGuidance;
   batchRoleOverrides?: Readonly<Record<string, FormationBatchRole>>; playbook?: string; when?: string; keepOrStop?: string;
   next?: string; civNote?: string; priorTechs?: number[]; reviewIssue?: number;
+  style?: 'fun'; funCategory?: FunFormationCategory; funFieldRows?: readonly FunFieldRowSpec[];
+  duelBuildings?: readonly FunDuelBuildingSpec[]; sameTopicRouteId?: string;
 }
 export interface CivFormationContent { civ: string; goldTierGaps?: Partial<Record<ImperialGoldTierId, FormationGoldTierGap>>; routes: CivFormationRoute[] }
 export interface CivFormationPlaybook { id: string; age: 2 | 3 | 4; label: string; when: string; keepOrStop: string; next: string; priorTechs?: number[]; reviewIssue?: number }
@@ -54,10 +71,29 @@ export type FormationPickResolution =
 const AGE_LABEL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 const unique = (ids: readonly number[]) => [...new Set(ids)];
 
-export const formationRoutesFor = (civ: string): CivFormationRoute[] | null => civFormationContent.find((e) => e.civ === civ)?.routes ?? null;
-export const formationRoutesForAge = (civ: string, age: 2 | 3 | 4): CivFormationRoute[] => (formationRoutesFor(civ) ?? []).filter((r) => r.age === age);
+export const isFunFormationRoute = (route: Pick<CivFormationRoute, 'style'>): boolean => route.style === 'fun';
+export const allFormationRoutesFor = (civ: string): CivFormationRoute[] | null => civFormationContent.find((e) => e.civ === civ)?.routes ?? null;
+export const standardFormationRoutesFor = (civ: string): CivFormationRoute[] | null => {
+  const routes = allFormationRoutesFor(civ);
+  return routes ? routes.filter((r) => r.style !== 'fun') : null;
+};
+/** 默认仅返常规路线（style !== 'fun'），确保既有全部调用方零污染（issue 2635）。 */
+export const formationRoutesFor = (civ: string): CivFormationRoute[] | null => standardFormationRoutesFor(civ);
+export const formationRoutesForAge = (civ: string, age: 2 | 3 | 4): CivFormationRoute[] => (standardFormationRoutesFor(civ) ?? []).filter((r) => r.age === age);
+export const funFormationRoutesFor = (civ: string): CivFormationRoute[] => (allFormationRoutesFor(civ) ?? []).filter((r) => r.style === 'fun');
+export function allFunFormationEntries(): FunFormationCollectionItem[] {
+  const out: FunFormationCollectionItem[] = [];
+  for (const civ of FUN_FORMATION_CIVS) {
+    for (const route of funFormationRoutesFor(civ)) out.push({ civ, route });
+  }
+  return out;
+}
+/** 查同文明某条常规路线是否被趣味路线的 sameTopicRouteId 引用（反向互链）。 */
+export const findFunRouteForStandardTopic = (civ: string, standardRouteId: string): CivFormationRoute | undefined =>
+  funFormationRoutesFor(civ).find((r) => r.sameTopicRouteId === standardRouteId);
 export const formationGoldTierGapsFor = (civ: string): CivFormationContent['goldTierGaps'] | undefined => civFormationContent.find((e) => e.civ === civ)?.goldTierGaps;
-export const findFormationRoute = (civ: string, routeId: string): CivFormationRoute | undefined => (formationRoutesFor(civ) ?? []).find((r) => r.id === routeId);
+/** 按 ID 查全量（含趣味路线），确保直达 ?route=*-fun-* 与旧锚点立即命中并按 route.style 分轨。 */
+export const findFormationRoute = (civ: string, routeId: string): CivFormationRoute | undefined => (allFormationRoutesFor(civ) ?? []).find((r) => r.id === routeId);
 export const formationLineup = (route: CivFormationRoute): number[] => unique([...route.units.core, ...(route.units.choices?.[0] ?? [])]);
 
 export function resolveFormationPick(route: CivFormationRoute, pick?: readonly number[]): { ok: true; groupIndex: number; units: number[] } | { ok: false; reason: 'no-choices' | 'not-found' };
@@ -229,6 +265,7 @@ export async function projectFormationBundle(
     readonly relicBlocked?: boolean;
   } = {},
 ): Promise<{ readonly view: FormationRouteView; readonly batch: import('./formationBatchActions').FormationBatchProjection } | null> {
+  if (route.style === 'fun') return null;
   const pick = resolvePickOption(route, options.pick);
   if (!pick.ok) return null;
   const selectedGroupIndex = options.groupIndex ?? pick.groupIndex;

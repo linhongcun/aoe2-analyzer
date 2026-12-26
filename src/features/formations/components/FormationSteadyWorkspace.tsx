@@ -1,4 +1,4 @@
-import { type ChangeEvent } from 'react';
+import { lazy, Suspense, type ChangeEvent } from 'react';
 import type { CivFormationRoute, FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
@@ -11,9 +11,13 @@ import { EntityOptionPicker, EntityReadonlyField, type EntityOptionItem } from '
 import { Icon } from '../../../shared/ui/Icon';
 import { fmtDurationSec, fmtInt, fmtOneDec, fmtPopMilli, formatSteadyModeBadge, formatSteadyPaceShort } from '../logic/formationQueryParams';
 import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchControls';
-import { FormationFrontlineCard } from './FormationFrontlineCard';
 import { FormationSteadyLadder } from './FormationSteadyLadder';
 import { FormationSteadySupplyPanel } from './FormationSteadySupplyPanel';
+
+// 按需拆分前线拍建筑卡片，避免 FormationsPage 静态图直达 unitCost/eco.ts（issue 2636）
+const FormationFrontlineCard = lazy(() =>
+  import('./FormationFrontlineCard').then((mod) => ({ default: mod.FormationFrontlineCard })),
+);
 
 const SPLIT_QUICK = [100, 120, 130] as const;
 const DISTANCES = [0, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -316,24 +320,26 @@ export function FormationSteadyWorkspace({
         onNavigateTool={onNavigateTool}
       />
 
-      <FormationFrontlineCard
-        civ={civ}
-        route={route}
-        catalog={catalog}
-        gatherRatesPerMin={{
-          Food: result.resources.find((r) => r.key === 'Food')?.income ?? 0,
-          Wood: result.resources.find((r) => r.key === 'Wood')?.income ?? 0,
-          Gold: result.resources.find((r) => r.key === 'Gold')?.income ?? 0,
-          Stone: result.resources.find((r) => r.key === 'Stone')?.income ?? 0,
-        }}
-        rows={values.frontline ?? []}
-        detinets={Boolean(values.frontlineDetinets)}
-        frontlineError={values.frontlineError}
-        prodHref={batch?.production.href}
-        disabled={disabled}
-        onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}
-        onNavigateTool={onNavigateTool}
-      />
+      <Suspense fallback={null}>
+        <FormationFrontlineCard
+          civ={civ}
+          route={route}
+          catalog={catalog}
+          gatherRatesPerMin={{
+            Food: result.resources.find((r) => r.key === 'Food')?.income ?? 0,
+            Wood: result.resources.find((r) => r.key === 'Wood')?.income ?? 0,
+            Gold: result.resources.find((r) => r.key === 'Gold')?.income ?? 0,
+            Stone: result.resources.find((r) => r.key === 'Stone')?.income ?? 0,
+          }}
+          rows={values.frontline ?? []}
+          detinets={Boolean(values.frontlineDetinets)}
+          frontlineError={values.frontlineError}
+          prodHref={batch?.production.href}
+          disabled={disabled}
+          onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}
+          onNavigateTool={onNavigateTool}
+        />
+      </Suspense>
 
       <div className="fm-steady-rows" data-testid="fm-steady-rows">
         {steady.rows.map((row, rowIndex) => {

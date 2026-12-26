@@ -74,10 +74,25 @@
   flex: 1 1 220px;
 }
 
+#duel .mix-presets-pending-warn {
+  margin: 0;
+  flex: 1 0 100%;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-warn);
+  border-radius: var(--radius-sm);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 #duel .mix-presets-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
   border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
 }
 
 #duel .mix-preset-item {
@@ -85,9 +100,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
   flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  #duel .mix-presets-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 #duel .mix-preset-copy {

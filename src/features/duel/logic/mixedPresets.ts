@@ -1,6 +1,6 @@
 /**
- * issue 2586：混编页精选 7 组 1v1 高光战术预设、动态帝王满战斗科技派生与单步撤销快照辅助。
- * 产品定案（选项 A）：预设 2 为罗马 36 重型弩炮 vs 法兰克 28 游侠（窄口反转），预设 5 省略攻城科技 489。
+ * issue 2586 / issue 2635：混编页精选 12 组 1v1 高光战术预设（5 组趣味阵地新战例置顶 + 原 7 组保留）、动态帝王满战斗科技派生与单步撤销快照辅助。
+ * 产品定案（选项 A）：既有预设罗马 36 重型弩炮 vs 法兰克 28 游侠（窄口反转），既有预设 5 省略攻城科技 489。
  */
 import type { Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
@@ -15,6 +15,7 @@ export interface MixedPresetSideSpec {
   readonly rows: readonly { readonly uid: string; readonly qty: string }[];
   readonly buildings?: readonly MixedBuildingInput[];
   readonly omitTechIds?: readonly string[];
+  readonly kite?: true;
 }
 
 export interface MixedHighlightPreset {
@@ -32,6 +33,81 @@ export interface MixedHighlightPreset {
 }
 
 export const MIXED_HIGHLIGHT_PRESETS: readonly MixedHighlightPreset[] = [
+  {
+    id: 'malians-tigui-tc-push',
+    name: '蛮王前线城镇中心',
+    conditionTag: '平地开阔 · 驻村满箭城镇中心',
+    summary: '马里 1 阵前城镇中心（驻 10 村民）+ 16 重装骆驼兵 + 20 精锐飞刀女兵 vs 西班牙 4 重型冲车 + 20 游侠',
+    fieldCountLabel: '野战 36 兵（另驻 10 村）vs 24 兵',
+    a: {
+      civ: 'Malians',
+      rows: [{ uid: '330', qty: '16' }, { uid: '1015', qty: '20' }],
+      buildings: [{ bid: '109', pos: 'front', garrison: [{ uid: '83', qty: '10' }] }],
+    },
+    b: { civ: 'Spanish', rows: [{ uid: '548', qty: '4' }, { uid: '569', qty: '20' }] },
+  },
+  {
+    id: 'koreans-eupseong-fire-lancer-keep',
+    name: '邑城火矛箭塔',
+    conditionTag: '平地开阔 · 13 射程双塔',
+    summary: '高丽 2 阵前大型箭塔（各驻 5 精锐火矛兵）+ 25 精锐火矛兵 vs 西班牙 4 重型冲车 + 20 游侠',
+    fieldCountLabel: '野战 25 兵（另驻 10 名）vs 24 兵',
+    a: {
+      civ: 'Koreans',
+      rows: [{ uid: '1903', qty: '25' }],
+      buildings: [
+        { bid: '235', pos: 'front', garrison: [{ uid: '1903', qty: '5' }] },
+        { bid: '235', pos: 'front', garrison: [{ uid: '1903', qty: '5' }] },
+      ],
+    },
+    b: { civ: 'Spanish', rows: [{ uid: '548', qty: '4' }, { uid: '569', qty: '20' }] },
+  },
+  {
+    id: 'saxons-retainer-double-keep',
+    name: '双箭塔盾墙扈从',
+    conditionTag: '平地开阔 · 对手拉扯',
+    summary: '撒克逊人 2 阵前大型箭塔（各驻 5 精锐扈从部队）+ 30 精锐扈从部队 vs 不列颠 25 长戟兵 + 30 劲弩手（拉扯）',
+    fieldCountLabel: '野战 30 兵（另驻 10 名）vs 55 兵',
+    note: '含箭矢随机掷骰，默认单局与多局均值可能存在自然差异。',
+    a: {
+      civ: 'Saxons',
+      rows: [{ uid: '2706', qty: '30' }],
+      buildings: [
+        { bid: '235', pos: 'front', garrison: [{ uid: '2706', qty: '5' }] },
+        { bid: '235', pos: 'front', garrison: [{ uid: '2706', qty: '5' }] },
+      ],
+    },
+    b: { civ: 'Britons', rows: [{ uid: '359', qty: '25' }, { uid: '492', qty: '30' }], kite: true },
+  },
+  {
+    id: 'spanish-supremacy-villager-keep',
+    name: '霸权村民拆迁塔阵',
+    conditionTag: '平地开阔 · 双塔驻村民',
+    summary: '西班牙 2 阵前大型箭塔（各驻 5 村民）+ 60 村民 vs 西班牙 4 重型冲车 + 20 游侠',
+    fieldCountLabel: '野战 60 村（另驻 10 村）vs 24 兵',
+    a: {
+      civ: 'Spanish',
+      rows: [{ uid: '83', qty: '60' }],
+      buildings: [
+        { bid: '235', pos: 'front', garrison: [{ uid: '83', qty: '5' }] },
+        { bid: '235', pos: 'front', garrison: [{ uid: '83', qty: '5' }] },
+      ],
+    },
+    b: { civ: 'Spanish', rows: [{ uid: '548', qty: '4' }, { uid: '569', qty: '20' }] },
+  },
+  {
+    id: 'byzantines-greek-fire-bbt',
+    name: '希腊之火溅射炮塔',
+    conditionTag: '平地开阔 · 双炮塔无驻军',
+    summary: '拜占庭 2 阵前炮塔（无驻军）+ 24 精锐甲胄骑兵 vs 西班牙 4 重型冲车 + 20 游侠',
+    fieldCountLabel: '野战 24 兵（另 2 座炮塔）vs 24 兵',
+    a: {
+      civ: 'Byzantines',
+      rows: [{ uid: '553', qty: '24' }],
+      buildings: [{ bid: '236', pos: 'front' }, { bid: '236', pos: 'front' }],
+    },
+    b: { civ: 'Spanish', rows: [{ uid: '548', qty: '4' }, { uid: '569', qty: '20' }] },
+  },
   {
     id: 'high-ground-monaspa',
     name: '高地反杀',
@@ -97,9 +173,10 @@ export const MIXED_HIGHLIGHT_PRESETS: readonly MixedHighlightPreset[] = [
   {
     id: 'fortified-church-push',
     name: '强化教堂推进',
-    conditionTag: '平地开阔 · 存 3 圣物',
-    summary: '格鲁吉亚 1 阵前强化教堂（存 3 圣物）+ 20 精锐莫纳斯帕 vs 法兰克 25 游侠',
+    conditionTag: '平地开阔 · 1 教堂存 3 圣物（无箭塔）',
+    summary: '格鲁吉亚 1 阵前强化教堂（存 3 圣物、无箭塔）+ 20 精锐莫纳斯帕 vs 法兰克 25 游侠',
     fieldCountLabel: '野战 20 兵（另存 3 圣物）vs 25 兵',
+    note: '与趣味版（5 圣物＋斯万箭塔＋25 莫纳斯帕）配置不同，勿同名混淆。',
     a: {
       civ: 'Georgians',
       rows: [{ uid: '1805', qty: '20' }],
@@ -137,6 +214,7 @@ function buildPresetSide(ctx: SimContext, core: Core, spec: MixedPresetSideSpec,
           })),
         }
       : {}),
+    ...(spec.kite ? { kite: true } : {}),
   };
   const view = resolveMixedSide(ctx, core, baseSide, side);
   const omit = new Set(spec.omitTechIds ?? []);

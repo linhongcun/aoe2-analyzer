@@ -1,5 +1,13 @@
-/** 零依赖文明详情页历史阵容锚点重定向 helper（切断文明详情对 formationRoute 的静态依赖，issue 2624）。 */
+/** 零依赖文明详情页历史阵容锚点重定向与趣味收录索引 helper（切断文明详情对 formationRoute 的静态依赖，issue 2624 / issue 2635）。 */
 export type LegacyFormationRedirect = { readonly to: string; readonly focusRouteId?: string };
+
+export const FUN_FORMATION_CIVS = [
+  'Malians', 'Koreans', 'Saxons', 'Sicilians', 'Bulgarians',
+  'Georgians', 'Teutons', 'Spanish', 'Bohemians', 'Byzantines',
+] as const;
+
+const FUN_FORMATION_CIV_SET: ReadonlySet<string> = new Set(FUN_FORMATION_CIVS);
+export const hasFunFormations = (civEn: string): boolean => FUN_FORMATION_CIV_SET.has(civEn);
 
 function parseFormationAnchorIdLocal(hash: string): string | null {
   if (!hash.startsWith('#formation-')) return null;

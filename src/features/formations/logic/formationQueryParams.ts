@@ -250,7 +250,8 @@ export function serializeBatchKey(query: FormationBatchQuery): string {
   const v = query.values;
   const unlocks = v.unlockTechIds?.join('.') ?? '';
   const ctechs = v.costTechIds?.join('.') ?? '';
-  return `v:${v.hasExplicitTotal ? `explicit:${v.total ?? 'missing'}` : 'auto-or-default'}|${unlocks}|${ctechs}|${clampSaxonControlled(v.saxonTcCastles)}`;
+  const stc = clampSaxonControlled(v.saxonTcCastles);
+  return `v:${v.hasExplicitTotal ? `explicit:${v.total ?? 'missing'}` : 'auto-or-default'}|${unlocks}|${ctechs}${stc > 0 ? `|stc=${stc}` : ''}`;
 }
 
 export function serializeQueueKey(query: FormationQueueQuery): string {

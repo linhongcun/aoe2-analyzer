@@ -211,7 +211,7 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     let bgPaladinRec = '';
 
     for (const entry of civFormationContent) {
-      const ageRoutes = entry.routes.filter((r) => r.age === 4);
+      const ageRoutes = entry.routes.filter((r) => r.age === 4 && r.style !== 'fun');
       for (const route of ageRoutes) {
         if (route.candidate === true) continue;
         const count = Math.max(1, route.units.choices?.length ?? 0);

@@ -2,15 +2,13 @@
  * issue 2075：混编防御建筑 URL 领域层清洗、跨建筑驻军规范化与建筑/驻军科技候选合并。
  * 从 mixedBuildings.ts / mixedDuel.ts 拆出以保持全模块 < 500 行。
  */
-import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
-import { isDuelExcludedUnit } from '../../../domain/duelBudget';
-import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import {
   calculateGeneralGarrison,
   canonicalGarrisonUnitId,
   getGarrisonTechs,
   type GeneralGarrisonContext,
 } from '../../../domain/garrisonGeneral';
+import { mergeBuildingTechCandidates } from '../../../domain/mixedBuildingTechs';
 import {
   MIXED_MAX_BUILDINGS_PER_SIDE,
   type MixedBuildingGarrisonInput,
@@ -22,102 +20,22 @@ import {
 import type { KiteOptions } from '../../../domain/contactKite';
 import { mixedFight, type MixedFightResult } from '../../../domain/mixedFight';
 import type { Sim2dBuildingsBySide, Sim2dBuildingSlotInput, Sim2dFallback, Sim2dInput, Sim2dRowInput, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
-import { simTechs, type SimContext } from '../../../domain/simulator';
-import { resolveUnitOrForm } from '../../../domain/unitForm';
+import type { SimContext } from '../../../domain/simulator';
 import { buildSim2dEnvOptions, type DuelBattleEnvView } from './duelEnvView';
 import { summarizeMixed } from './duelSummary';
 import {
   availableDefenseBuildings,
-  collectBuildingCombatTechs,
   getMixedBuildingGarrisonCandidates,
   MAX_GARRISON_ROWS_PER_BUILDING,
   RELIC_GARRISON_ID,
 } from './mixedBuildings';
-import type { MixedSideView, MixedTechOption } from './mixedDuel';
+import type { MixedSideView } from './mixedDuel';
 import { formatSim2dFallback, formatSim2dWorkerErrorFallback, type DuelResolvedOutcome } from './sim2dAdapter';
 import { buildSim2dSpecialBundle, type Sim2dSpecialBuildingSlotContext } from './sim2dSpecialAdapter';
 
-const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
+export { mergeBuildingTechCandidates };
 
-/** 合并建筑战斗科技（三路并集）与驻军战斗单位科技至混编单侧共享科技候选表。 */
-export function mergeBuildingTechCandidates(params: {
-  simCtx: SimContext;
-  gctx: GeneralGarrisonContext;
-  input: MixedSideInput;
-  civValid: boolean;
-  age: number | null;
-  status: Record<string, number>;
-  candidates: Map<number, MixedTechOption>;
-}): boolean[] {
-  const { simCtx, gctx, input, civValid, age, status, candidates } = params;
-  const murderHolesByBldg: boolean[] = [];
-  for (let bIdx = 0; bIdx < (input.buildings?.length ?? 0); bIdx++) {
-    const slotInput = input.buildings![bIdx]!;
-    let hasMH = false;
-    const bid = posInt(slotInput.bid);
-    const b = bid !== null ? gctx.core.buildingById[bid] : undefined;
-    if (b && civValid && b.civs.includes(input.civ)) {
-      const bTechs = collectBuildingCombatTechs(simCtx, gctx, b, input.civ);
-      hasMH = bTechs.some((bt) => bt.t.id === 322);
-      for (const bt of bTechs) {
-        if (!status['t' + bt.t.id]) continue;
-        const cur = candidates.get(bt.t.id);
-        if (cur) {
-          cur.buildingIndices ??= [];
-          if (!cur.buildingIndices.includes(bIdx)) cur.buildingIndices.push(bIdx);
-          if (bt.buildingNumeric) cur.buildingNumeric = true;
-          if (bt.buildingBallistics) cur.buildingBallistics = true;
-          if (bt.buildingGarrison) cur.buildingGarrison = true;
-          if (bt.buildingSpecial) cur.buildingSpecial = true;
-        } else {
-          candidates.set(bt.t.id, {
-            t: bt.t,
-            numeric: false,
-            cost: false,
-            rows: [],
-            buildingIndices: [bIdx],
-            ...(bt.buildingNumeric ? { buildingNumeric: true } : {}),
-            ...(bt.buildingBallistics ? { buildingBallistics: true } : {}),
-            ...(bt.buildingGarrison ? { buildingGarrison: true } : {}),
-            ...(bt.buildingSpecial ? { buildingSpecial: true } : {}),
-          });
-        }
-      }
-      for (const g of slotInput.garrison ?? []) {
-        if (g.entry === 'deposit') continue;
-        const rawUid = posInt(g.uid);
-        if (rawUid === null || rawUid === RELIC_GARRISON_ID) continue;
-        const canonId = age ? canonicalGarrisonUnitId(gctx, rawUid, input.civ, age) : rawUid;
-        const uForm = resolveUnitOrForm(gctx.core.units, gctx.core.unitById, canonId);
-        const u = uForm?.unit;
-        if (!u || !uForm || isDuelExcludedUnit(u.id) || !uForm.owner.civs.includes(input.civ)) continue;
-        for (const { t, ef, chargeOnly } of simTechs(simCtx, u, input.civ)) {
-          if (ef === null && !keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls)) continue;
-          if (!status['t' + t.id]) continue;
-          const isBal = t.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(u.id) === 'normal';
-          const cur = candidates.get(t.id);
-          if (cur) {
-            cur.garrisonBuildingIndices ??= [];
-            if (!cur.garrisonBuildingIndices.includes(bIdx)) cur.garrisonBuildingIndices.push(bIdx);
-            if (ef) cur.numeric ||= true;
-            if (isBal) cur.ballistics = true;
-          } else {
-            candidates.set(t.id, {
-              t,
-              numeric: Boolean(ef),
-              cost: false,
-              rows: [],
-              garrisonBuildingIndices: [bIdx],
-              ...(isBal ? { ballistics: true } : {}),
-            });
-          }
-        }
-      }
-    }
-    murderHolesByBldg.push(hasMH);
-  }
-  return murderHolesByBldg;
-}
+const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
 
 /** 外部冷开 URL 领域层建筑清洗（仅用于冷开/历史导航，绝不用于页内交互切换文明/时代）。 */
 export function sanitizeMixedDuelBuildings(gctx: GeneralGarrisonContext, input: MixedDuelInput): { input: MixedDuelInput; changed: boolean } {

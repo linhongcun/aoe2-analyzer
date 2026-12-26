@@ -551,7 +551,7 @@ test('统一页头：无贴边间距、H2 层级、帮助开合与窄屏非吸�
     }, selector);
 
   await openHash('/formations', { ready: '.formations-page .fm-lineup-title', viewport: DESKTOP, theme: 'light' });
-  let m = await readMetrics('[data-testid="fm-top-controls"]');
+  let m = await readMetrics('[data-testid="fm-mode-bar"]');
   expect([m.h1Size, m.h1Weight, m.h2Size, m.h2Weight, m.kickerCount]).toEqual([40, '800', 26, '700', 0]);
   expect(Math.abs(m.gap - 20)).toBeLessThanOrEqual(0.6);
 
@@ -566,7 +566,7 @@ test('统一页头：无贴边间距、H2 层级、帮助开合与窄屏非吸�
 
   for (const width of [390, 360]) {
     await openHash('/formations?civ=Britons&age=4', { ready: '.formations-page .fm-lineup-title', viewport: { width, height: 844 }, theme: width === 360 ? 'dark' : 'light' });
-    m = await readMetrics('[data-testid="fm-top-controls"]');
+    m = await readMetrics('[data-testid="fm-mode-bar"]');
     expect([m.h1Size, m.h2Size, m.overflow, m.kickerCount]).toEqual([30, 20, false, 0]);
     expect(Math.abs(m.gap - 8)).toBeLessThanOrEqual(0.6);
     expect(m.actionsPos).not.toBe('fixed');
