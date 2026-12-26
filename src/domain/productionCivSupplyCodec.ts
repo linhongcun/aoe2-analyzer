@@ -66,9 +66,16 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
       else cs.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => mapped.includes(r));
     }
   }
-  const sdropRaw = p.get('sdrop');
-  if (sdropRaw !== null) {
-    if (sdropRaw.length <= QUERY_LIMIT) {
+  const sdropValues = p.getAll('sdrop');
+  if (sdropValues.length > 1) {
+    cs.saxonsDropOffRate = sdropValues.join(',');
+    errors.push('链接中的资源点木转石节奏参数重复。');
+  } else if (sdropValues.length === 1) {
+    const sdropRaw = sdropValues[0]!;
+    if (sdropRaw.trim() === '' || sdropRaw.length > QUERY_LIMIT) {
+      cs.saxonsDropOffRate = sdropRaw;
+      errors.push('请填 0–15 座/分，每次调整 0.5 座/分。');
+    } else {
       const parsed = parseSaxonsDropOffRate(sdropRaw);
       if (parsed === null) {
         cs.saxonsDropOffRate = sdropRaw;
@@ -76,7 +83,7 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
       } else if (parsed > 0) {
         cs.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
       }
-    } else errors.push('请填 0–15 座/分，每次调整 0.5 座/分。');
+    }
   }
   return { hasAny: true, civSpecific: Object.keys(cs).length ? cs : undefined, errors };
 }

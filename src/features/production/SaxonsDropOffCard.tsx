@@ -1,7 +1,7 @@
 /**
  * 撒克逊 Tech 1465 资源点木转石持续供给与物理隔离累计凑石速查卡（issue 2636）。
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { frontlineBuildingUnitCost } from '../../domain/frontlineBuildings';
 import type { ProductionConfig, ProductionContext } from '../../domain/productionCatalog';
@@ -24,6 +24,8 @@ export interface SaxonsDropOffCardProps {
   readonly errorText?: string;
   readonly ledger?: ProductionSupplyLedger;
   readonly fromFormationOrigin?: boolean;
+  readonly navResetToken?: number;
+  readonly onDraftErrorChange?: (error: string | null) => void;
   readonly onPatchCiv: (part: Partial<ProductionCivSupplyConfig>) => void;
 }
 
@@ -38,6 +40,8 @@ export function SaxonsDropOffCard({
   errorText,
   ledger,
   fromFormationOrigin = false,
+  navResetToken = 0,
+  onDraftErrorChange,
   onPatchCiv,
 }: SaxonsDropOffCardProps) {
   const cs = readCivSupplyData()?.saxonsDropOff;
@@ -46,9 +50,41 @@ export function SaxonsDropOffCard({
   const [cumError, setCumError] = useState<string | null>(null);
   const [linkedIdx, setLinkedIdx] = useState<number | null>(null);
   const [zeroedNote, setZeroedNote] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [synced, setSynced] = useState({ rawRate, navResetToken });
+  const [pendingCommit, setPendingCommit] = useState<string | null>(null);
+
+  if (synced.navResetToken !== navResetToken) {
+    setSynced({ rawRate, navResetToken });
+    setPendingCommit(null);
+    setDraft(null);
+    setLocalError(null);
+  } else if (synced.rawRate !== rawRate) {
+    const isSelfCommit = pendingCommit !== null && pendingCommit === rawRate;
+    setSynced({ rawRate, navResetToken });
+    if (isSelfCommit) {
+      setPendingCommit(null);
+    } else {
+      setPendingCommit(null);
+      setDraft(null);
+      setLocalError(null);
+    }
+  }
+
+  useEffect(() => {
+    onDraftErrorChange?.(localError);
+  }, [localError, onDraftErrorChange]);
+
+  useEffect(() => () => {
+    onDraftErrorChange?.(null);
+  }, [onDraftErrorChange]);
 
   if (!cs) return null;
 
+  const displayRaw = draft !== null ? draft : (rawRate === '' ? '0' : rawRate);
+  const isInvalid = invalid || Boolean(localError);
+  const displayError = localError ?? errorText ?? '请填 0–15 座/分，每次调整 0.5 座/分。';
   const parsedRate = parseSaxonsDropOffRate(rawRate);
   const activeRate = parsedRate ?? 0;
   const stoneRow = ledger?.resources.find((r) => r.key === 'Stone');
@@ -65,8 +101,39 @@ export function SaxonsDropOffCard({
 
   const updateRate = (next: number) => {
     const clamped = clampRate(next);
+    const nextStr = clamped === 0 ? '0' : formatSaxonsDropOffRate(clamped);
+    setPendingCommit(nextStr);
+    setDraft(null);
+    setLocalError(null);
     setZeroedNote(clamped === 0 && activeRate > 0);
-    onPatchCiv({ saxonsDropOffRate: clamped === 0 ? undefined : formatSaxonsDropOffRate(clamped) });
+    onPatchCiv({ saxonsDropOffRate: clamped === 0 ? undefined : nextStr });
+  };
+
+  const restoreLastValid = () => {
+    setDraft(null);
+    setLocalError(null);
+    if (invalid) {
+      setPendingCommit('0');
+      onPatchCiv({ saxonsDropOffRate: undefined });
+    }
+  };
+
+  const handleRateInput = (val: string) => {
+    setZeroedNote(false);
+    setDraft(val);
+    if (val.trim() === '') {
+      setLocalError('请填 0–15 座/分，每次调整 0.5 座/分。');
+      return;
+    }
+    const parsed = parseSaxonsDropOffRate(val);
+    if (parsed === null) {
+      setLocalError('请填 0–15 座/分，每次调整 0.5 座/分。');
+      return;
+    }
+    setLocalError(null);
+    const nextStr = parsed === 0 ? '0' : formatSaxonsDropOffRate(parsed);
+    setPendingCommit(nextStr);
+    onPatchCiv({ saxonsDropOffRate: parsed === 0 ? undefined : nextStr });
   };
 
   const handleCumInput = (raw: string) => {
@@ -104,8 +171,8 @@ export function SaxonsDropOffCard({
           <Icon name="hammer" />
           <span>撒克逊专属 · 资源点木转石</span>
         </h3>
-        <span className={`supply-badge num nw${invalid ? ' is-error' : activeRate > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
-          {invalid ? '待修正节奏' : activeRate > 0 ? `${formatSaxonsDropOffRate(activeRate)} 座/分` : '未启用'}
+        <span className={`supply-badge num nw${isInvalid ? ' is-error' : activeRate > 0 ? ' is-active' : ''}`} data-testid="supply-civ-badge">
+          {isInvalid ? '待修正节奏' : activeRate > 0 ? `${formatSaxonsDropOffRate(activeRate)} 座/分` : '未启用'}
         </span>
       </div>
 
@@ -123,7 +190,7 @@ export function SaxonsDropOffCard({
               type="button"
               className="sc-stepper-btn"
               aria-label="资源点节奏减 0.5 座/分"
-              disabled={!invalid && activeRate <= 0}
+              disabled={!isInvalid && activeRate <= 0}
               onClick={() => updateRate(activeRate - SUPPLY_SAXONS_DROPOFF_STEP)}
             >
               <Icon name="minus" />
@@ -134,28 +201,27 @@ export function SaxonsDropOffCard({
               className="sc-stepper-input"
               type="text"
               inputMode="decimal"
-              value={rawRate === '' ? '0' : rawRate}
-              aria-invalid={invalid || undefined}
-              aria-describedby={invalid ? errId : undefined}
-              onChange={(e) => {
-                setZeroedNote(false);
-                const val = e.target.value;
-                onPatchCiv({ saxonsDropOffRate: val === '' || val === '0' ? undefined : val });
-              }}
+              value={displayRaw}
+              aria-invalid={isInvalid || undefined}
+              aria-describedby={isInvalid ? errId : undefined}
+              onChange={(e) => handleRateInput(e.target.value)}
             />
             <button
               type="button"
               className="sc-stepper-btn"
               aria-label="资源点节奏加 0.5 座/分"
-              disabled={!invalid && activeRate >= SUPPLY_SAXONS_DROPOFF_MAX}
+              disabled={!isInvalid && activeRate >= SUPPLY_SAXONS_DROPOFF_MAX}
               onClick={() => updateRate(activeRate + SUPPLY_SAXONS_DROPOFF_STEP)}
             >
               <Icon name="plus" />
             </button>
           </div>
         </div>
-        {invalid && (
-          <p id={errId} className="sc-field-err" data-testid="sdrop-error">{errorText ?? '请填 0–15 座/分，每次调整 0.5 座/分。'}</p>
+        {isInvalid && (
+          <p id={errId} className="sc-field-err" data-testid="sdrop-error">
+            <span>{displayError}</span>
+            <button type="button" className="sc-inline-btn" data-testid="sdrop-restore" onClick={restoreLastValid}>恢复上次有效值</button>
+          </p>
         )}
       </div>
 
@@ -164,7 +230,7 @@ export function SaxonsDropOffCard({
           type="button"
           className="sc-inline-btn"
           data-testid="sdrop-fill-gap"
-          disabled={invalid || netStoneGap <= 0 || recommendedRate <= activeRate}
+          disabled={isInvalid || netStoneGap <= 0 || recommendedRate <= activeRate}
           onClick={() => updateRate(recommendedRate)}
         >
           按当前石料缺口补齐
@@ -173,7 +239,7 @@ export function SaxonsDropOffCard({
           type="button"
           className="sc-inline-btn"
           data-testid="sdrop-zero"
-          disabled={!invalid && activeRate === 0}
+          disabled={!isInvalid && activeRate === 0}
           onClick={() => updateRate(0)}
         >
           归零
@@ -184,7 +250,7 @@ export function SaxonsDropOffCard({
         <p className="note" role="status" data-testid="sdrop-zero-note">资源点已归零，木耗与返还已撤销。</p>
       )}
 
-      {!invalid && ledger && (
+      {!isInvalid && ledger && (
         <div className="sdrop-status-list" data-testid="sdrop-status">
           {netStoneGap > 0 && (
             <p className="supply-civ-banner is-info">

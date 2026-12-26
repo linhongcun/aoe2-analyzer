@@ -8,8 +8,8 @@ import {
   BUILDING_LIMIT, calculateProduction, effectiveProductionTechs, freeProductionTechs,
   productionBuildings, productionTechs, type ProductionConfig, type ProductionContext, type ProductionResult,
 } from './production';
-import { quoteFrontlineSpend } from './frontlineBuildings';
-import { clampSaxonControlled, hasDetinetsEligibleRow, type FrontlineBuildingRow } from './frontlineRoute';
+import { isFrontlineBuildingAvailableAtAge, quoteFrontlineSpend } from './frontlineBuildings';
+import { clampSaxonControlled, FRONTLINE_MAX_ROWS, hasDetinetsEligibleRow, isValidFrontlinePeriod, type FrontlineBuildingRow } from './frontlineRoute';
 import { formatSaxonsDropOffRate, isCivSupplyTech, parseSaxonsDropOffRate, readCivSupplyData } from './productionCivSupply';
 import { validateProductionSupply } from './productionSupply';
 import {
@@ -117,7 +117,22 @@ export function verifyFormationProductionOrigin(
   if (Array.isArray(origin.prevStech) && origin.prevStech.some((techId) => !availableProdIds.has(techId))) return { ok: false, reason: 'invalid-prevStech' };
   if (origin.civ !== 'Bengalis' && (origin.sentMaha || origin.prevMaha !== undefined)) return { ok: false, reason: 'maha-non-bengalis' };
   if (origin.civ !== 'Saxons' && (origin.prevStc !== undefined || origin.sentStc !== undefined)) return { ok: false, reason: 'stc-non-saxons' };
+  if ((origin.prevStc !== undefined) !== (origin.sentStc !== undefined)) return { ok: false, reason: 'stc-unpaired' };
+  if ((origin.prevFb !== undefined) !== (origin.sentFb !== undefined)) return { ok: false, reason: 'fb-unpaired' };
+  if ((origin.prevFb455 !== undefined) !== (origin.sentFb455 !== undefined)) return { ok: false, reason: 'fb455-unpaired' };
   if (origin.civ !== 'Slavs' && (origin.prevFb455 !== undefined || origin.sentFb455 !== undefined)) return { ok: false, reason: 'fb455-non-slavs' };
+  for (const [label, rows] of [['prevFb', origin.prevFb], ['sentFb', origin.sentFb]] as const) {
+    if (!rows) continue;
+    if (rows.length === 0 || rows.length > FRONTLINE_MAX_ROWS) return { ok: false, reason: `${label}-length` };
+    if (new Set(rows.map((r) => r.buildingId)).size !== rows.length) return { ok: false, reason: `${label}-duplicate` };
+    for (const row of rows) {
+      if (!isFrontlineBuildingAvailableAtAge(ctx, origin.civ, 4, row.buildingId)) return { ok: false, reason: `${label}-illegal-bldg:${row.buildingId}` };
+      if (!isValidFrontlinePeriod(row.periodMin)) return { ok: false, reason: `${label}-invalid-period` };
+    }
+  }
+  if (origin.prevFb455 === true && (!hasDetinetsEligibleRow(origin.prevFb) || !hasDetinetsEligibleRow(origin.sentFb))) {
+    return { ok: false, reason: 'fb455-inapplicable' };
+  }
   if (origin.prevMode === 'split' && (origin.prevSplit === undefined || origin.prevSplit > resolveImperialSteadyMaxSplit(origin.civ))) {
     return { ok: false, reason: 'prevSplit-exceeds-civ-cap' };
   }

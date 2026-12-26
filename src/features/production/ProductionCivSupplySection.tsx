@@ -32,6 +32,8 @@ export function ProductionCivSupplySection({
   mode,
   syncedTechs = new Set<number>(),
   fromFormationOrigin = false,
+  navResetToken = 0,
+  onSdropDraftErrorChange,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -43,6 +45,8 @@ export function ProductionCivSupplySection({
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
   fromFormationOrigin?: boolean;
+  navResetToken?: number;
+  onSdropDraftErrorChange?: (error: string | null) => void;
 }) {
   const cs = readCivSupplyData();
   if (!cs) return null;
@@ -282,6 +286,8 @@ export function ProductionCivSupplySection({
         errorText={validation.fieldErrors.saxonsDropOffRate}
         ledger={ledger}
         fromFormationOrigin={fromFormationOrigin}
+        navResetToken={navResetToken}
+        onDraftErrorChange={onSdropDraftErrorChange}
         onPatchCiv={patchCiv}
       />
     );

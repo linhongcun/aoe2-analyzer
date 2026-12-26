@@ -72,6 +72,7 @@ export interface FormationSteadyQueryValues {
   readonly frontlineError?: string;
   readonly rawInvalidFb?: string;
   readonly rawInvalidFb455?: string;
+  readonly rawInvalidPeriods?: Readonly<Record<number, string>>;
   /** queue 本身仍由一期 queue 编解码负责，这里只记录 sm=bldg 是否需要它。 */
   readonly requiresQueue: boolean;
 }
@@ -384,6 +385,7 @@ export function parseFormationSteadyParams(
       ...(fl.errors.length ? { frontlineError: fl.errors[0]! } : {}),
       ...(fl.rawInvalidFb !== undefined ? { rawInvalidFb: fl.rawInvalidFb } : {}),
       ...(fl.rawInvalidFb455 !== undefined ? { rawInvalidFb455: fl.rawInvalidFb455 } : {}),
+      ...(fl.rawInvalidPeriods ? { rawInvalidPeriods: fl.rawInvalidPeriods } : {}),
       requiresQueue: effectiveMode === 'bldg',
     },
   };

@@ -2,7 +2,7 @@
  * 持续生产 · 前线持续拍防御建筑四资源外算编辑区（0..3 行，issue 2636）。
  * 复用 shared/ui/BuildingOptionPicker（零原生 select）；支持斯拉夫罗斯堡垒 455 与完整施工直达链接。
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { constructionLink, constructionShapeUnlockChain } from '../../domain/construction';
 import { formatProductionNumber as num } from '../../domain/formatTime';
@@ -20,7 +20,9 @@ import {
   FRONTLINE_PERIOD_STEP,
   FRONTLINE_QUICK_PERIODS,
   defaultFrontlinePeriod,
+  isValidFrontlinePeriod,
   parseFrontlinePeriodText,
+  serializeFrontlineKey,
   type FrontlineBuildingRow,
 } from '../../domain/frontlineRoute';
 import { PRODUCTION_RES, type ProductionConfig, type ProductionContext } from '../../domain/productionCatalog';
@@ -34,6 +36,9 @@ export interface FrontlineBuildingsSectionProps {
   readonly evaluation: FrontlineBuildingsEvaluation;
   readonly rawInvalidFb?: string;
   readonly rawInvalidFb455?: string;
+  readonly rawInvalidPeriods?: Readonly<Record<number, string>>;
+  readonly navResetToken?: number;
+  readonly onDraftErrorsChange?: (errors: Record<number, string>) => void;
   readonly onChange: (rows: readonly FrontlineBuildingRow[], detinets: boolean) => void;
 }
 
@@ -46,20 +51,55 @@ export function FrontlineBuildingsSection({
   evaluation,
   rawInvalidFb,
   rawInvalidFb455,
+  rawInvalidPeriods,
+  navResetToken = 0,
+  onDraftErrorsChange,
   onChange,
 }: FrontlineBuildingsSectionProps) {
   const rows = config.frontline ?? [];
   const detinets = Boolean(config.frontlineDetinets);
+  const rowsKey = serializeFrontlineKey(rows, detinets);
   const options = availableFrontlineBuildings(ctx, config.civ, config.age);
   const canAdd = options.length > 0 && rows.length < FRONTLINE_MAX_ROWS;
   const addBtnRef = useRef<HTMLButtonElement>(null);
+  const [pendingCommitKey, setPendingCommitKey] = useState<string | null>(null);
 
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [periodDrafts, setPeriodDrafts] = useState<Record<number, string>>({});
   const [periodErrors, setPeriodErrors] = useState<Record<number, string>>({});
   const [clearedNote, setClearedNote] = useState(false);
+  const [synced, setSynced] = useState({ rowsKey, navResetToken });
 
-  const isRowOpen = (idx: number) => (rows.length === 1 ? true : Boolean(expanded[idx]));
+  if (synced.navResetToken !== navResetToken) {
+    setSynced({ rowsKey, navResetToken });
+    setPendingCommitKey(null);
+    setPeriodDrafts({});
+    setPeriodErrors({});
+  } else if (synced.rowsKey !== rowsKey) {
+    const isSelfCommit = pendingCommitKey !== null && pendingCommitKey === rowsKey;
+    setSynced({ rowsKey, navResetToken });
+    setPendingCommitKey(null);
+    if (!isSelfCommit) {
+      setPeriodDrafts({});
+      setPeriodErrors({});
+    }
+  }
+
+  useEffect(() => {
+    onDraftErrorsChange?.(periodErrors);
+  }, [onDraftErrorsChange, periodErrors]);
+
+  useEffect(() => () => {
+    onDraftErrorsChange?.({});
+  }, [onDraftErrorsChange]);
+
+  const isRowOpen = (idx: number) => (rows.length === 1 ? true : Boolean(expanded[idx] || periodErrors[idx] || rawInvalidPeriods?.[idx] !== undefined));
+
+  const commitRows = (nextRows: readonly FrontlineBuildingRow[], nextDetinets = detinets) => {
+    const keepDet = nextDetinets && config.civ === 'Slavs' && config.age >= 3 && nextRows.some((r) => DETINETS_BUILDING_ID_SET.has(r.buildingId));
+    setPendingCommitKey(serializeFrontlineKey(nextRows, keepDet));
+    onChange(nextRows, keepDet);
+  };
 
   const handleAdd = () => {
     if (!canAdd) return;
@@ -68,13 +108,8 @@ export function FrontlineBuildingsSection({
     const nextIdx = nextRows.length - 1;
     setClearedNote(false);
     setExpanded((prev) => ({ ...prev, [nextIdx]: true }));
-    onChange(nextRows, detinets);
+    commitRows(nextRows, detinets);
     requestAnimationFrame(() => document.getElementById(`frontline-bldg-${nextIdx}`)?.focus());
-  };
-
-  const commitRows = (nextRows: readonly FrontlineBuildingRow[], nextDetinets = detinets) => {
-    const keepDet = nextDetinets && config.civ === 'Slavs' && config.age >= 3 && nextRows.some((r) => DETINETS_BUILDING_ID_SET.has(r.buildingId));
-    onChange(nextRows, keepDet);
   };
 
   const handleDelete = (idx: number) => {
@@ -102,6 +137,7 @@ export function FrontlineBuildingsSection({
     setPeriodErrors({});
     setExpanded({});
     setClearedNote(true);
+    setPendingCommitKey(serializeFrontlineKey([], false));
     onChange([], false);
     requestAnimationFrame(() => addBtnRef.current?.focus());
   };
@@ -109,7 +145,8 @@ export function FrontlineBuildingsSection({
   const handlePeriodStep = (idx: number, delta: number) => {
     const row = rows[idx];
     if (!row) return;
-    const nextPeriod = clampPeriod(row.periodMin + delta);
+    const base = isValidFrontlinePeriod(row.periodMin) ? row.periodMin : defaultFrontlinePeriod(row.buildingId);
+    const nextPeriod = clampPeriod(base + delta);
     setPeriodDrafts((prev) => { const c = { ...prev }; delete c[idx]; return c; });
     setPeriodErrors((prev) => { const c = { ...prev }; delete c[idx]; return c; });
     commitRows(rows.map((r, i) => (i === idx ? { ...r, periodMin: nextPeriod } : r)));
@@ -127,8 +164,12 @@ export function FrontlineBuildingsSection({
   };
 
   const restorePeriod = (idx: number) => {
+    const row = rows[idx];
     setPeriodDrafts((prev) => { const c = { ...prev }; delete c[idx]; return c; });
     setPeriodErrors((prev) => { const c = { ...prev }; delete c[idx]; return c; });
+    if (row && !isValidFrontlinePeriod(row.periodMin)) {
+      commitRows(rows.map((r, i) => (i === idx ? { ...r, periodMin: defaultFrontlinePeriod(r.buildingId) } : r)));
+    }
   };
 
   return (
@@ -188,11 +229,17 @@ export function FrontlineBuildingsSection({
             const line = evaluation.lines[idx];
             const b = ctx.core.buildingById[row.buildingId];
             const open = isRowOpen(idx);
-            const draftVal = periodDrafts[idx] ?? String(row.periodMin);
+            const draftVal = periodDrafts[idx] ?? rawInvalidPeriods?.[idx] ?? (Number.isFinite(row.periodMin) ? String(row.periodMin) : '');
             const err = periodErrors[idx] ?? (line && !line.valid ? line.error : undefined);
             const errId = `frontline-err-${idx}`;
             const unitCost = line?.valid ? line.unitCost : frontlineBuildingUnitCost(ctx, row.buildingId, config.civ, config.age, evaluation.detinetsApplied);
             const costText = formatFrontlineCostSummary(unitCost);
+            const periodValid = isValidFrontlinePeriod(row.periodMin) && !periodErrors[idx];
+            const triggerMeta = line && !line.valid
+              ? <span className="uop-status-bad nw">{line.error ?? '不可建造'}</span>
+              : periodValid
+                ? <span className="num nw">{costText} · 每 {num(row.periodMin)} 分钟 1 座</span>
+                : <span className="num nw">{costText} · 周期无效</span>;
             const constructHref = constructionLink(ctx, {
               buildingId: row.buildingId,
               civ: config.civ,
@@ -206,7 +253,6 @@ export function FrontlineBuildingsSection({
               <article key={`${idx}-${row.buildingId}`} className={`fl-row${err ? ' is-error' : ''}`} data-testid={`frontline-row-${idx}`}>
                 <div className="fl-row-head">
                   <div className="fl-picker-wrap">
-                    <label htmlFor={`frontline-bldg-${idx}`} className="sr-only">选择防御建筑</label>
                     <BuildingOptionPicker
                       id={`frontline-bldg-${idx}`}
                       value={String(row.buildingId)}
@@ -219,7 +265,7 @@ export function FrontlineBuildingsSection({
                       searchable={false}
                       invalid={Boolean(line && !line.valid)}
                       describedBy={err ? errId : undefined}
-                      triggerMeta={<span className="num nw">{costText} · 每 {num(row.periodMin)} 分钟 1 座</span>}
+                      triggerMeta={triggerMeta}
                       optionMeta={(opt) => (
                         <span className="num nw">
                           {formatFrontlineCostSummary(frontlineBuildingUnitCost(ctx, opt.id, config.civ, config.age, evaluation.detinetsApplied))}
@@ -281,7 +327,6 @@ export function FrontlineBuildingsSection({
                           aria-invalid={Boolean(err) || undefined}
                           aria-describedby={err ? errId : undefined}
                           onChange={(e) => handlePeriodInput(idx, e.target.value)}
-                          onBlur={() => { if (periodErrors[idx]) restorePeriod(idx); }}
                         />
                         <button
                           type="button"
@@ -315,13 +360,13 @@ export function FrontlineBuildingsSection({
                 {err && (
                   <p id={errId} className="sc-field-err" data-testid={`frontline-error-${idx}`}>
                     <span>{err}</span>
-                    {periodErrors[idx] && (
-                      <button type="button" className="sc-inline-btn" onClick={() => restorePeriod(idx)}>恢复上次有效值</button>
+                    {(periodErrors[idx] || !isValidFrontlinePeriod(row.periodMin)) && (
+                      <button type="button" className="sc-inline-btn" data-testid={`frontline-restore-${idx}`} onClick={() => restorePeriod(idx)}>恢复上次有效值</button>
                     )}
                   </p>
                 )}
 
-                {line?.valid && (
+                {line?.valid && !periodErrors[idx] && (
                   <div className="fl-metrics">
                     <span className="note">每 <span className="num nw">{num(row.periodMin)} 分钟</span> 新建 <span className="num nw">1 座</span></span>
                     <div className="fl-metric-grid">

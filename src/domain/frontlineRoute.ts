@@ -73,10 +73,12 @@ export function parseFrontlineParams(params: URLSearchParams): {
   readonly detinets: boolean;
   readonly rawInvalidFb?: string;
   readonly rawInvalidFb455?: string;
+  readonly rawInvalidPeriods?: Readonly<Record<number, string>>;
   readonly errors: readonly string[];
 } {
   const errors: string[] = [];
   const rows: FrontlineBuildingRow[] = [];
+  const rawInvalidPeriods: Record<number, string> = {};
   let rawInvalidFb: string | undefined;
   let rawInvalidFb455: string | undefined;
   let detinets = false;
@@ -96,24 +98,33 @@ export function parseFrontlineParams(params: URLSearchParams): {
         rawInvalidFb = raw;
         errors.push(`前线拍建筑最多添加 ${FRONTLINE_MAX_ROWS} 行。`);
       } else {
-        let bad = false;
+        let badPeriod = false;
+        let badSyntax = false;
         for (const item of items) {
           const m = /^(\d+):([^:,]+)$/.exec(item);
           if (!m) {
-            bad = true;
-            break;
+            badSyntax = true;
+            continue;
           }
           const buildingId = Number(m[1]);
-          const periodMin = parseFrontlinePeriodText(m[2]!);
-          if (!Number.isSafeInteger(buildingId) || buildingId <= 0 || periodMin === null) {
-            bad = true;
-            break;
+          if (!Number.isSafeInteger(buildingId) || buildingId <= 0) {
+            badSyntax = true;
+            continue;
+          }
+          const rawPeriod = m[2]!;
+          const periodMin = parseFrontlinePeriodText(rawPeriod);
+          if (periodMin === null) {
+            badPeriod = true;
+            const idx = rows.length;
+            rawInvalidPeriods[idx] = rawPeriod;
+            const numeric = Number(rawPeriod.trim());
+            rows.push({ buildingId, periodMin: Number.isFinite(numeric) ? numeric : Number.NaN });
+            continue;
           }
           rows.push({ buildingId, periodMin });
         }
-        if (bad) {
+        if (badPeriod || badSyntax) {
           rawInvalidFb = raw;
-          rows.length = 0;
           errors.push('每座用时请填 0.25–15 分钟。');
         }
       }
@@ -138,6 +149,7 @@ export function parseFrontlineParams(params: URLSearchParams): {
     detinets,
     ...(rawInvalidFb !== undefined ? { rawInvalidFb } : {}),
     ...(rawInvalidFb455 !== undefined ? { rawInvalidFb455 } : {}),
+    ...(Object.keys(rawInvalidPeriods).length > 0 ? { rawInvalidPeriods } : {}),
     errors,
   };
 }

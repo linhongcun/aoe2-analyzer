@@ -152,11 +152,14 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
   const originState = useProductionFormationOrigin(context, location.search);
   const normalized = useMemo(() => normalizeProductionSupplyForContext(context, decodedRaw.config), [context, decodedRaw.config]);
   const decoded = useMemo(() => ({ ...decodedRaw, config: normalized.config }), [decodedRaw, normalized.config]);
-  const [observed, setObserved] = useState({ key: location.key, search: location.search });
+  const [observed, setObserved] = useState({ key: location.key, search: location.search, navSeq: 0 });
   const [rawCounts, setRawCounts] = useState<{ search: string; drafts: Record<number, string> }>({ search: location.search, drafts: {} });
+  let navResetToken = observed.navSeq;
   if (observed.key !== location.key || observed.search !== location.search) {
-    setObserved({ key: location.key, search: location.search });
-    if (navigationType !== 'REPLACE' || rawCounts.search !== location.search) setRawCounts({ search: location.search, drafts: {} });
+    const isExternal = navigationType !== 'REPLACE' || rawCounts.search !== location.search;
+    navResetToken = isExternal ? observed.navSeq + 1 : observed.navSeq;
+    setObserved({ key: location.key, search: location.search, navSeq: navResetToken });
+    if (isExternal) setRawCounts({ search: location.search, drafts: {} });
   }
   const activeDrafts = useMemo(
     () => (observed.key === location.key && rawCounts.search === location.search ? rawCounts.drafts : {}),
@@ -192,14 +195,14 @@ function LegacyProduction({ context, migration }: { context: ProductionContext; 
     <ProductionBody
       context={context} migration={migration} config={config} linkErrors={decoded.errors}
       supplyNotices={normalized.supplyNotices} update={update} shareStatus={share.status} manualLink={share.manualLink}
-      originState={originState} rawInvalid={decodedRaw.rawInvalid} carryRawFm={carryRawFm}
+      originState={originState} rawInvalid={decodedRaw.rawInvalid} carryRawFm={carryRawFm} navResetToken={navResetToken}
       share={() => share.copy(() => hashShareUrl('/production', encodeProduction(config)))}
     />
   );
 }
 
 function ProductionBody({
-  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink, originState, rawInvalid, carryRawFm,
+  context: ctx, migration, config, linkErrors, supplyNotices, update, share, shareStatus, manualLink, originState, rawInvalid, carryRawFm, navResetToken,
 }: {
   context: ProductionContext;
   migration?: ProductionDrafts['lastContextChange'];
@@ -213,11 +216,22 @@ function ProductionBody({
   originState: ReturnType<typeof useProductionFormationOrigin>;
   rawInvalid: Parameters<typeof encodeProductionPreservingUnfixed>[1];
   carryRawFm: string | null;
+  navResetToken: number;
 }) {
   const location = useLocation();
   const navigationType = useNavigationType();
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(config.supply?.enabled === true, location.search, navigationType);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
+  const [sdropDraftState, setSdropDraftState] = useState<{ token: number; error: string | null }>({ token: navResetToken, error: null });
+  const [flDraftState, setFlDraftState] = useState<{ token: number; errors: Record<number, string> }>({ token: navResetToken, errors: {} });
+  const handleSdropDraftError = useCallback((error: string | null) => {
+    setSdropDraftState((prev) => (prev.token === navResetToken && prev.error === error ? prev : { token: navResetToken, error }));
+  }, [navResetToken]);
+  const handleFlDraftErrors = useCallback((errs: Record<number, string>) => {
+    setFlDraftState((prev) => (prev.token === navResetToken && JSON.stringify(prev.errors) === JSON.stringify(errs) ? prev : { token: navResetToken, errors: errs }));
+  }, [navResetToken]);
+  const activeSdropDraftError = sdropDraftState.token === navResetToken ? sdropDraftState.error : null;
+  const activeFlDraftErrors = useMemo(() => (flDraftState.token === navResetToken ? flDraftState.errors : {}), [flDraftState, navResetToken]);
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
   const relic = useRelicIncomeData(supplyExpanded || config.supply?.enabled === true);
   const frontlineQuote = useMemo(() => quoteFrontlineSpend(ctx, config), [ctx, config]);
@@ -263,7 +277,14 @@ function ProductionBody({
   );
   const relicReadiness = relicSupplyReadiness(config.supply, relic, supplyValidation.errors.length === 0);
   const relicSurfaceState = relicSurfaceStateOf(relicReadiness);
-  const errors = useMemo(() => [...linkErrors, ...result.errors], [linkErrors, result.errors]);
+  const draftErrorList = useMemo(
+    () => [
+      ...Object.values(activeFlDraftErrors),
+      ...(activeSdropDraftError ? [activeSdropDraftError] : []),
+    ],
+    [activeFlDraftErrors, activeSdropDraftError],
+  );
+  const errors = useMemo(() => [...new Set([...linkErrors, ...result.errors, ...draftErrorList])], [draftErrorList, linkErrors, result.errors]);
 
   useEffect(() => { if (!linkErrors.length && !result.errors.length) saveProductionDraft(config); }, [config, linkErrors.length, result.errors.length]);
 
@@ -288,7 +309,7 @@ function ProductionBody({
     [ctx, config, units],
   );
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
-  const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid);
+  const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid) || draftErrorList.length > 0;
   const formationBackfill = useMemo(
     () => evaluateProductionBackfill({ ctx, originState, currentConfig: config, currentResult: result, linkErrors, hasInvalidDraft: hasInvalidProductionInput, carryExtendedSupply: true }),
     [ctx, originState, config, result, linkErrors, hasInvalidProductionInput],
@@ -333,10 +354,17 @@ function ProductionBody({
       if (s.buildingInvalid) list.push({ id: `production-building-${s.index}`, label: `修正需求 ${s.index + 1} 专用生产建筑` });
       if (s.countInvalid) list.push({ id: `production-count-${s.index}`, label: `修正需求 ${s.index + 1} 建筑数量` });
     }
-    for (const [key, id, label] of SUPPLY_JUMP_LABELS) if (supplyValidation.fieldErrors[key]) list.push({ id, label, inSupply: true });
+    for (const [key, id, label] of SUPPLY_JUMP_LABELS) {
+      if (supplyValidation.fieldErrors[key] || (key === 'saxonsDropOffRate' && activeSdropDraftError)) {
+        list.push({ id, label, inSupply: true });
+      }
+    }
+    for (const idxStr of Object.keys(activeFlDraftErrors)) {
+      list.push({ id: `frontline-period-${idxStr}`, label: `修正前线建筑 ${Number(idxStr) + 1} 周期` });
+    }
     if (invalidTechNames.length > 0) list.push({ id: 'production-techs-remove-invalid', label: '移除不可用科技' });
     return list;
-  }, [config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
+  }, [activeFlDraftErrors, activeSdropDraftError, config.age, config.civ, invalidTechNames.length, rowStates, supplyValidation.fieldErrors]);
 
   const ledgerVisible = errors.length === 0 && !relicSurfaceState ? result.supply : undefined;
   const hasDemandErrors = result.errors.some((e) => !supplyValidation.errors.includes(e));
@@ -466,6 +494,9 @@ function ProductionBody({
             evaluation={frontlineEval}
             rawInvalidFb={rawInvalid.fb}
             rawInvalidFb455={rawInvalid.fb455}
+            rawInvalidPeriods={rawInvalid.fbPeriods}
+            navResetToken={navResetToken}
+            onDraftErrorsChange={handleFlDraftErrors}
             onChange={(nextRows, nextDetinets) => {
               const nextCfg: ProductionConfig = { ...config };
               if (nextRows.length) nextCfg.frontline = nextRows;
@@ -484,6 +515,8 @@ function ProductionBody({
                 ctx={ctx} config={config} selected={selected} ledger={ledgerVisible} netLedgerUnknown={Boolean(relicSurfaceState)}
                 onSupply={actions.updateSupply} onToggleCivTech={actions.toggleTechWithSupply} mode="legacy"
                 fromFormationOrigin={originState.kind === 'verified'}
+                navResetToken={navResetToken}
+                onSdropDraftErrorChange={handleSdropDraftError}
               />
             }
           />

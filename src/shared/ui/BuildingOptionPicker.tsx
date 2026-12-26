@@ -136,14 +136,13 @@ export function BuildingOptionPicker({
       <button
         ref={btn} id={id} type="button" className="cp-trigger uop-trigger" disabled={disabled}
         aria-haspopup="listbox" aria-expanded={isOpen}
-        aria-label={`${label}：${curZh}${!triggerMeta && defaultMeta ? `，${defaultMeta}` : ''}${isUnavailable ? '，不可建造' : ''}`}
         aria-describedby={describedBy} aria-invalid={isInvalid || undefined} data-value={value}
         onClick={() => (isOpen ? close(true) : openMenu())}
         onKeyDown={(e) => { if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); openMenu(); } }}
       >
         <BuildingThumb pic={displayBuilding?.pic} invalid={isInvalid} />
         <span className="uop-trigger-body">
-          <span className="uop-trigger-line ds-row-wrap"><span className="uop-trigger-zh">{curZh}</span>{isUnavailable && <span className="uop-status-bad nw">不可建造</span>}</span>
+          <span className="uop-trigger-line ds-row-wrap"><span className="sr-only">{`${label}：`}</span><span className="uop-trigger-zh">{curZh}</span>{isUnavailable && <span className="uop-status-bad nw">不可建造</span>}</span>
           {hasTriggerMeta && <span className="uop-trigger-meta ds-muted-xs num">{triggerMeta !== undefined ? triggerMeta : defaultMeta}</span>}
         </span>
         <Icon name="chevron-down" className="ic uop-chevron" />
@@ -157,9 +156,9 @@ export function BuildingOptionPicker({
             placeholder="搜索防御建筑（中文或英文）" listId={lid} activeDescendant={activeIdx >= 0 ? `${lid}-${activeIdx}` : undefined}
           />
         ) : (
-          <div className="cp-head up-head uop-head" style={{ justifyContent: 'space-between' }}>
+          <div className="cp-head up-head uop-head uop-compact-head" style={{ justifyContent: 'space-between' }}>
             <strong className="uop-dialog-title">{dialogTitle ?? label}</strong>
-            <button type="button" className="up-close" aria-label="关闭" onClick={() => close(true)}><Icon name="x" className="ic" /></button>
+            <button type="button" className="cp-x up-desktop-close" aria-label="关闭" onClick={() => close(true)}><Icon name="x" className="ic" /></button>
           </div>
         )}
         <div ref={listRef} className="cp-list uop-list" id={lid} role="listbox" aria-label={label} hidden={!filtered.length}>

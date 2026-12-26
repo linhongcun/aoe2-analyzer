@@ -334,6 +334,7 @@ export function FormationSteadyWorkspace({
           rows={values.frontline ?? []}
           detinets={Boolean(values.frontlineDetinets)}
           frontlineError={values.frontlineError}
+          rawInvalidPeriods={values.rawInvalidPeriods}
           prodHref={batch?.production.href}
           disabled={disabled}
           onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}

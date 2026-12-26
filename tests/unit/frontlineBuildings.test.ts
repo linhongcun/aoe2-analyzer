@@ -19,7 +19,7 @@ import {
   frontlineBuildingUnitCost,
   quoteFrontlineSpend,
 } from '../../src/domain/frontlineBuildings';
-import { FRONTLINE_DEFENSE_BUILDING_IDS } from '../../src/domain/frontlineRoute';
+import { FRONTLINE_DEFENSE_BUILDING_IDS, parseFrontlineParams } from '../../src/domain/frontlineRoute';
 import { SIM2D_DEFENSE_BUILDING_IDS } from '../../src/domain/sim2d/buildingTypes';
 import {
   calculateProduction,
@@ -372,4 +372,87 @@ describe('前线拍防御建筑与撒克逊 1469/1465 经济模型 (issue 2636)'
     expect([0, 1, 4].map((stc) => feudalBase([202], stc))).toEqual([14, 13, 11]);
     expect([0, 1, 4].map((stc) => feudalBase([], stc))).toEqual([14, 14, 11]);
   }, 30_000);
+
+  it('R1 回归: 重复/越界 sdrop、部分坏行 fb、不可建造城楼 1665 与损坏/不成对 fm 全部 fail-closed', () => {
+    // P1-1: sdrop 重复参数、显式空值、16、未完成小数 12. 均报错
+    const dupSdrop = decodeProductionWithDiagnostics('?civ=Saxons&age=4&rows=2706:82:2&sup=1&sdrop=1&sdrop=2');
+    expect(dupSdrop.errors.some((e) => e.includes('重复'))).toBe(true);
+    expect(dupSdrop.rawInvalid.supply?.sdrop).toBe('1,2');
+    expect(decodeProductionWithDiagnostics('?civ=Saxons&age=4&rows=2706:82:2&sup=1&sdrop=').errors.length).toBeGreaterThan(0);
+    expect(decodeProductionWithDiagnostics('?civ=Saxons&age=4&rows=2706:82:2&sup=1&sdrop=16').errors.length).toBeGreaterThan(0);
+    expect(parseSaxonsDropOffRate('12.')).toBeNull();
+    expect(parseSaxonsDropOffRate('16')).toBeNull();
+
+    // P1-3: fb=235:1,109:0 保留合法行 235:1 与可修复坏行 109:0，并阻断报价
+    const partial = parseFrontlineParams(new URLSearchParams('fb=235:1,109:0'));
+    expect(partial.rows).toHaveLength(2);
+    expect(partial.rows[0]).toEqual({ buildingId: 235, periodMin: 1 });
+    expect(partial.rows[1]?.buildingId).toBe(109);
+    expect(partial.rawInvalidPeriods?.[1]).toBe('0');
+    expect(partial.errors.length).toBeGreaterThan(0);
+    const partialQuote = quoteFrontlineSpend(ctx, { civ: 'Saxons', age: 4, frontline: partial.rows });
+    expect(partialQuote?.valid).toBe(false);
+    // Saxons 不可建造 1665（城楼）
+    const saxonBad = evaluateFrontlineBuildings(ctx, {
+      civ: 'Saxons', age: 4, frontline: [{ buildingId: 235, periodMin: 1 }, { buildingId: 1665, periodMin: 2 }],
+    }, fullEcoRates('Saxons', 4, [315]).rates);
+    expect(saxonBad.errors.length).toBeGreaterThan(0);
+    expect(saxonBad.lines[0]?.valid).toBe(true);
+    expect(saxonBad.lines[1]?.valid).toBe(false);
+    const saxonOnly1665 = evaluateFrontlineBuildings(ctx, {
+      civ: 'Saxons', age: 4, frontline: [{ buildingId: 1665, periodMin: 2 }],
+    }, fullEcoRates('Saxons', 4, [315]).rates);
+    expect(saxonOnly1665.errors.length).toBeGreaterThan(0);
+
+    // P1-4: 损坏或不成对 fm 全部拒收；新字段全缺省的旧 fm 链保持向后兼容
+    const baseFm = {
+      v: 1 as const, civ: 'Saxons', route: 'saxons-retainer-tower', age: 4 as const,
+      unitIds: [2706, 331], prevMode: 'pace' as const, prevPace: '3' as const,
+      sentRows: [{ unit: 2706, building: 82, count: 2 }, { unit: 331, building: 82, count: 1 }], sentTechs: [315],
+      sentWalk: 3, sentFarm: 1, sentMaha: false,
+    };
+    const legacy = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin(baseFm)}`);
+    expect(legacy.kind).toBe('parsed');
+    if (legacy.kind === 'parsed') {
+      const verLegacy = verifyFormationProductionOrigin(ctx, legacy.origin, { findFormationRoute, resolveFormationPick } as never);
+      expect(verLegacy.ok).toBe(true);
+    }
+    // buildingId=99999
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevFb: [{ buildingId: 99999, periodMin: 1 }], sentFb: [{ buildingId: 99999, periodMin: 1 }],
+    })}`).kind).toBe('invalid');
+    // duplicate buildingId in prevFb
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevFb: [{ buildingId: 235, periodMin: 1 }, { buildingId: 235, periodMin: 2 }], sentFb: [{ buildingId: 235, periodMin: 1 }, { buildingId: 235, periodMin: 2 }],
+    })}`).kind).toBe('invalid');
+    // unpaired sentStc deleted while prevStc kept
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({ ...baseFm, prevStc: 4 })}`).kind).toBe('invalid');
+    // unpaired prevFb / sentFb
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({ ...baseFm, prevFb: [{ buildingId: 235, periodMin: 1 }] })}`).kind).toBe('invalid');
+    // unpaired / inapplicable fb455
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevFb: [{ buildingId: 235, periodMin: 1 }], sentFb: [{ buildingId: 235, periodMin: 1 }], prevFb455: true, sentFb455: true,
+    })}`).kind).toBe('invalid');
+    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevStc: 4, sentStc: 4, prevFb455: true,
+    })}`).kind).toBe('invalid');
+    // 第二层文明可用性校验：Saxons + 1665 虽是已知 ID，但在 verifyFormationProductionOrigin 中被拒
+    const saxon1665Fm = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevFb: [{ buildingId: 1665, periodMin: 2 }], sentFb: [{ buildingId: 1665, periodMin: 2 }],
+    })}`);
+    expect(saxon1665Fm.kind).toBe('parsed');
+    if (saxon1665Fm.kind === 'parsed') {
+      const ver1665 = verifyFormationProductionOrigin(ctx, saxon1665Fm.origin, { findFormationRoute, resolveFormationPick } as never);
+      expect(ver1665.ok).toBe(false);
+    }
+    // 合法成对 Saxons stc=4 + fb=235:1 通过两层校验
+    const validPaired = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevStc: 4, sentStc: 4, prevFb: [{ buildingId: 235, periodMin: 1 }], sentFb: [{ buildingId: 235, periodMin: 1 }],
+    })}`);
+    expect(validPaired.kind).toBe('parsed');
+    if (validPaired.kind === 'parsed') {
+      const verOk = verifyFormationProductionOrigin(ctx, validPaired.origin, { findFormationRoute, resolveFormationPick } as never);
+      expect(verOk.ok).toBe(true);
+    }
+  });
 });

@@ -1,6 +1,12 @@
 /** `#/production` legacy 支路的阵容来源快照（fm=）白名单编解码；零 CORE / civ-formations / production 依赖。 */
 import { civByEn } from '../data';
-import { formatFrontlineParam, isValidFrontlinePeriod, type FrontlineBuildingRow } from './frontlineRoute';
+import {
+  formatFrontlineParam,
+  FRONTLINE_DEFENSE_BUILDING_ID_SET,
+  hasDetinetsEligibleRow,
+  isValidFrontlinePeriod,
+  type FrontlineBuildingRow,
+} from './frontlineRoute';
 import { buildFormationsSearch } from './formationRoute';
 import { appendOriginSupplySnapshotParams } from './formationProductionSupplyDiff';
 import {
@@ -200,7 +206,14 @@ const isSiteRows = (v: unknown): v is FormationProductionSiteRow[] =>
 const isStcVal = (v: unknown): v is 1 | 2 | 3 | 4 => v === 1 || v === 2 || v === 3 || v === 4;
 const isFrontlineRows = (v: unknown): v is FrontlineBuildingRow[] =>
   Array.isArray(v) && v.length >= 1 && v.length <= 3 &&
-  v.every((row) => exactKeys(row, ['buildingId', 'periodMin']) && isPosInt(row.buildingId) && typeof row.periodMin === 'number' && isValidFrontlinePeriod(row.periodMin));
+  v.every((row) =>
+    exactKeys(row, ['buildingId', 'periodMin']) &&
+    isPosInt(row.buildingId) &&
+    FRONTLINE_DEFENSE_BUILDING_ID_SET.has(row.buildingId) &&
+    typeof row.periodMin === 'number' &&
+    isValidFrontlinePeriod(row.periodMin),
+  ) &&
+  new Set(v.map((row) => row.buildingId)).size === v.length;
 
 /** 第一层严格语法解析。rawFm 保持 URL 中的原始编码值，供逐字节透传。 */
 export function decodeFormationProductionOrigin(search: string): FormationProductionOriginDecode {
@@ -262,10 +275,19 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
   if (obj.sentSupply !== undefined && !isSupplySnapshot(obj.sentSupply)) return { kind: 'invalid', reason: 'sentSupply' };
   if (obj.prevStc !== undefined && !isStcVal(obj.prevStc)) return { kind: 'invalid', reason: 'prevStc' };
   if (obj.sentStc !== undefined && !isStcVal(obj.sentStc)) return { kind: 'invalid', reason: 'sentStc' };
+  if ((obj.prevStc !== undefined) !== (obj.sentStc !== undefined)) return { kind: 'invalid', reason: 'stc-unpaired' };
+  if (obj.civ !== 'Saxons' && obj.prevStc !== undefined) return { kind: 'invalid', reason: 'stc-non-saxons' };
   if (obj.prevFb !== undefined && !isFrontlineRows(obj.prevFb)) return { kind: 'invalid', reason: 'prevFb' };
   if (obj.sentFb !== undefined && !isFrontlineRows(obj.sentFb)) return { kind: 'invalid', reason: 'sentFb' };
+  if ((obj.prevFb !== undefined) !== (obj.sentFb !== undefined)) return { kind: 'invalid', reason: 'fb-unpaired' };
   if (obj.prevFb455 !== undefined && obj.prevFb455 !== true) return { kind: 'invalid', reason: 'prevFb455' };
   if (obj.sentFb455 !== undefined && obj.sentFb455 !== true) return { kind: 'invalid', reason: 'sentFb455' };
+  if ((obj.prevFb455 !== undefined) !== (obj.sentFb455 !== undefined)) return { kind: 'invalid', reason: 'fb455-unpaired' };
+  if (obj.prevFb455 === true) {
+    if (obj.civ !== 'Slavs' || !hasDetinetsEligibleRow(obj.prevFb as FrontlineBuildingRow[] | undefined) || !hasDetinetsEligibleRow(obj.sentFb as FrontlineBuildingRow[] | undefined)) {
+      return { kind: 'invalid', reason: 'fb455-inapplicable' };
+    }
+  }
   if (obj.unlockIds !== undefined && !isUniquePosIntArr(obj.unlockIds, 10)) return { kind: 'invalid', reason: 'unlockIds' };
   if (obj.ctechIds !== undefined && !isUniquePosIntArr(obj.ctechIds, 16)) return { kind: 'invalid', reason: 'ctechIds' };
   if (!isQueueRows(obj.sentRows) || !isUniquePosIntArr(obj.sentTechs, 40) || !isFiniteDist(obj.sentWalk) || !isFiniteDist(obj.sentFarm) || typeof obj.sentMaha !== 'boolean') {

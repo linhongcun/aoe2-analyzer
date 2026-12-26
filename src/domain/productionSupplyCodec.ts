@@ -1,4 +1,4 @@
-import { clampSaxonControlled, formatFrontlineParam, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
+import { clampSaxonControlled, formatFrontlineParam, isValidFrontlinePeriod, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
 import { setIfNotDefault } from '../shared/utils/queryCodec';
 import type { ProductionConfig, ProductionContext } from './productionCatalog';
 import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
@@ -96,7 +96,9 @@ export function encodeProductionBase(config: ProductionConfig): string {
   appendProductionSupplyParams(p, config.supply);
   const stc = clampSaxonControlled(config.saxonTcCastles);
   if (config.civ === 'Saxons' && stc > 0) p.set('stc', String(stc));
-  if (config.frontline?.length) p.set('fb', formatFrontlineParam(config.frontline));
+  if (config.frontline?.length && config.frontline.every((r) => isValidFrontlinePeriod(r.periodMin))) {
+    p.set('fb', formatFrontlineParam(config.frontline));
+  }
   if (config.frontlineDetinets && config.civ === 'Slavs' && config.age >= 3 && config.frontline?.some((r) => r.buildingId === 79 || r.buildingId === 234 || r.buildingId === 82)) {
     p.set('fb455', '1');
   }
@@ -164,6 +166,7 @@ export interface RawInvalidFields {
   readonly stc?: string;
   readonly fb?: string;
   readonly fb455?: string;
+  readonly fbPeriods?: Readonly<Record<number, string>>;
 }
 
 export type SupplyParamKey =
@@ -210,6 +213,7 @@ export function decodeProductionBaseWithDiagnostics(
     stc?: string;
     fb?: string;
     fb455?: string;
+    fbPeriods?: Readonly<Record<number, string>>;
   } = {};
 
   const civ = p.get('civ');
@@ -241,6 +245,10 @@ export function decodeProductionBaseWithDiagnostics(
     const badSupply: Record<string, string> = {};
     for (const key of SUPPLY_PARAM_KEYS) {
       if (!p.has(key)) continue;
+      if (key === 'sdrop' && p.getAll('sdrop').length > 1) {
+        badSupply[key] = p.getAll('sdrop').join(',');
+        continue;
+      }
       const probe = decodeProductionBase(`civ=Franks&age=4&${key}=${encodeURIComponent(p.get(key)!)}`, defaults, rowLimit, validCiv);
       if (probe.errors.length > 0) badSupply[key] = p.get(key)!;
     }
@@ -255,6 +263,7 @@ export function decodeProductionBaseWithDiagnostics(
   const fl = parseFrontlineParams(p);
   if (fl.rawInvalidFb !== undefined) rawInvalid.fb = fl.rawInvalidFb;
   if (fl.rawInvalidFb455 !== undefined) rawInvalid.fb455 = fl.rawInvalidFb455;
+  if (fl.rawInvalidPeriods) rawInvalid.fbPeriods = fl.rawInvalidPeriods;
   return { ...base, rawInvalid };
 }
 
