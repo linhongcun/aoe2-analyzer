@@ -1,5 +1,5 @@
 import { type ChangeEvent } from 'react';
-import type { FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
+import type { CivFormationRoute, FormationBatchProjection, FormationCatalog } from '../../../domain/civFormations';
 import type { FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationBackfillReceipt } from '../../../domain/formationProductionOrigin';
 import type { FormationQueueRowSpec } from '../../../domain/formationRoute';
@@ -11,6 +11,7 @@ import { EntityOptionPicker, EntityReadonlyField, type EntityOptionItem } from '
 import { Icon } from '../../../shared/ui/Icon';
 import { fmtDurationSec, fmtInt, fmtOneDec, fmtPopMilli, formatSteadyModeBadge, formatSteadyPaceShort } from '../logic/formationQueryParams';
 import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchControls';
+import { FormationFrontlineCard } from './FormationFrontlineCard';
 import { FormationSteadyLadder } from './FormationSteadyLadder';
 import { FormationSteadySupplyPanel } from './FormationSteadySupplyPanel';
 
@@ -26,6 +27,7 @@ function currentStechIds(steady: FormationImperialSteadySuccess, values: Formati
 }
 
 export function FormationSteadyWorkspace({
+  route,
   batch,
   catalog,
   steadyQuery,
@@ -54,6 +56,7 @@ export function FormationSteadyWorkspace({
   onResetDefaultImperial,
   onDismissBackfillReceipt,
 }: {
+  readonly route: CivFormationRoute;
   readonly batch: FormationBatchProjection | null;
   readonly catalog: FormationCatalog;
   readonly steadyQuery: FormationSteadyQuery;
@@ -310,6 +313,25 @@ export function FormationSteadyWorkspace({
         onUpdateSteady={onUpdateSteady}
         onSupplyDraftErrorChange={onSupplyDraftErrorChange}
         onOpenSteadyDetails={onOpenSteadyDetails}
+        onNavigateTool={onNavigateTool}
+      />
+
+      <FormationFrontlineCard
+        civ={civ}
+        route={route}
+        catalog={catalog}
+        gatherRatesPerMin={{
+          Food: result.resources.find((r) => r.key === 'Food')?.income ?? 0,
+          Wood: result.resources.find((r) => r.key === 'Wood')?.income ?? 0,
+          Gold: result.resources.find((r) => r.key === 'Gold')?.income ?? 0,
+          Stone: result.resources.find((r) => r.key === 'Stone')?.income ?? 0,
+        }}
+        rows={values.frontline ?? []}
+        detinets={Boolean(values.frontlineDetinets)}
+        frontlineError={values.frontlineError}
+        prodHref={batch?.production.href}
+        disabled={disabled}
+        onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}
         onNavigateTool={onNavigateTool}
       />
 

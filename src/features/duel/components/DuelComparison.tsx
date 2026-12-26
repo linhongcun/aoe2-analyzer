@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { AGE_ZH } from '../../../domain/ratings';
-import { CivIcon, UnitIcon } from '../../../shared/ui/art';
+import { BuildingThumb, CivIcon, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { isUnavail, type SideState } from '../logic/duelSide';
 import { unitTrainCount } from '../../../domain/trainBatch';
@@ -16,7 +16,6 @@ import {
 } from '../logic/duelInvestment';
 import type { MixedSideView } from '../logic/mixedDuel';
 import type { MixedSideTechCountView } from '../logic/mixedTechCounts';
-import { BuildingThumb } from './BuildingOptionPicker';
 import { PkCost } from './PkCost';
 
 function Metric({ label, value, invalid, wrap }: { label: string; value: ReactNode; invalid?: boolean; wrap?: boolean }) {

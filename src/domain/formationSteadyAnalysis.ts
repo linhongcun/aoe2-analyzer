@@ -211,6 +211,7 @@ export function analyzeImperialSteady({
   currentSteadyResult,
   ageRoutes,
   productionOptions,
+  saxonTcCastles,
 }: {
   readonly catalog: FormationCatalog;
   readonly civ: string;
@@ -225,7 +226,9 @@ export function analyzeImperialSteady({
   readonly currentSteadyResult: FormationImperialSteadyResult;
   readonly ageRoutes: readonly CivFormationRoute[];
   readonly productionOptions?: ProductionCalculateOptions;
+  readonly saxonTcCastles?: number;
 }): ImperialSteadyAnalysis {
+  const stcField = civ === 'Saxons' && saxonTcCastles && saxonTcCastles > 0 ? { saxonTcCastles } : {};
   const supply = buildFormationSteadySupply(civ, steadyValues);
   const solveForPace = (pace: FormationSteadyPace): FormationImperialSteadyResult => {
     if (pace === steadyValues.paceMinutes) return currentSteadyResult;
@@ -241,6 +244,7 @@ export function analyzeImperialSteady({
       closeFarmReseed: steadyValues.closeFarmReseed,
       supply,
       ...(productionOptions ? { productionOptions } : {}),
+      ...stcField,
     });
   };
 
@@ -326,6 +330,7 @@ export function analyzeImperialSteady({
         closeFarmReseed: steadyValues.closeFarmReseed,
         supply,
         ...(productionOptions ? { productionOptions } : {}),
+        ...stcField,
       });
       if (!res.ok || res.status !== 'ok') continue;
       const targetArmy20Milli = res.heroPopMilli + res.remainingPopMilli;

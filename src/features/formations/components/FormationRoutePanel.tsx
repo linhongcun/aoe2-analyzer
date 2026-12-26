@@ -145,6 +145,7 @@ export function FormationRoutePanel({
           )}
           {isMobile && conclusionNode}
           <FormationSteadyWorkspace
+            route={visibleBundle.view.route}
             batch={visibleBundle.batch}
             catalog={catalog}
             steadyQuery={steadyQuery}

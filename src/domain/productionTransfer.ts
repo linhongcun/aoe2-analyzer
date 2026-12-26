@@ -4,7 +4,8 @@ import { applicableTrainingTechs, selectTrainingIds } from './duelTrainingCost';
 import {
   DEFAULT_PRODUCTION, DEFAULT_PRODUCTION_COUNT, effectiveProductionTechs, freeProductionTechs,
   productionBuildings, productionTechs, type ProductionConfig, type ProductionContext,
-} from './production';
+} from './productionCatalog';
+import { clampSaxonControlled } from './frontlineRoute';
 import { makeSimContext, simTechs } from './simulator';
 import { emptyTrainTotal, evaluateTrainTotal, type TrainTotalConfig } from './trainTotal';
 import type { Unit } from './types';
@@ -54,6 +55,8 @@ export function duelToTrainTotal(
 
 export function trainTotalToProduction(ctx: ProductionContext, source: TrainTotalConfig): ProductionTransfer<ProductionConfig> {
   const config = shell(civByEn(source.civ) ? source.civ : DEFAULT_PRODUCTION.civ, source.age ?? DEFAULT_PRODUCTION.age);
+  const stc = clampSaxonControlled(source.saxonTcCastles);
+  if (config.civ === 'Saxons' && stc > 0) config.saxonTcCastles = stc;
   const evaluated = evaluateTrainTotal(ctx, source);
   const available = new Set(productionTechs(ctx, config).map((t) => t.id));
   const free = freeProductionTechs(ctx, config);
@@ -78,7 +81,9 @@ export function isDefaultProduction(config: ProductionConfig): boolean {
   const techs = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b).join(',');
   return (
     config.civ === d.civ && config.age === d.age && config.walk === d.walk && config.farm === d.farm &&
-    techs(config.techs) === techs(d.techs) && !config.supply?.enabled && config.rows.length === d.rows.length &&
+    techs(config.techs) === techs(d.techs) && !config.supply?.enabled &&
+    !(config.frontline?.length) && !config.frontlineDetinets && clampSaxonControlled(config.saxonTcCastles) === 0 &&
+    config.rows.length === d.rows.length &&
     config.rows.every((r, i) => r.unit === d.rows[i]!.unit && r.building === d.rows[i]!.building && r.count === d.rows[i]!.count)
   );
 }
@@ -86,6 +91,8 @@ export function isDefaultProduction(config: ProductionConfig): boolean {
 export function productionToTrainTotal(ctx: ProductionContext, source: ProductionConfig): ProductionTransfer<TrainTotalConfig> {
   const config = emptyTrainTotal(source.civ, source.age);
   if (isDefaultProduction(source)) return { config, notice: null };
+  const stc = clampSaxonControlled(source.saxonTcCastles);
+  if (source.civ === 'Saxons' && stc > 0) config.saxonTcCastles = stc;
   config.techs = totalTechs(ctx, { ...config, techs: [...effectiveProductionTechs(ctx, source)] });
   const target = shell(config.civ, source.age, config.techs);
   const skipped: TransferSkippedRow[] = [];

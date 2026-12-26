@@ -185,7 +185,7 @@ describe('fm= 来源核验、逐键解析错误留存与主动回填联动', () 
     expect(afterResetSupply).not.toContain('maha=bad');
     expect(afterResetSupply).not.toContain('ftech=bad');
     expect(afterResetSupply).toContain('walk=99');
-    expect(SUPPLY_PARAM_KEYS).toHaveLength(15);
+    expect(SUPPLY_PARAM_KEYS).toHaveLength(16);
   });
 
   it('27 套付费解锁的反事实校验、gtr 归一 506、波斯 488 切换、10 类外供忽略与 techs=x 阻断', () => {

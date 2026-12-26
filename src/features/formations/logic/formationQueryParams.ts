@@ -1,4 +1,5 @@
 import type { CivFormationRoute, FormationBatchEvaluation, FormationCatalog, ImperialGoldTierId } from '../../../domain/civFormations';
+import { clampSaxonControlled, formatFrontlineParam, hasDetinetsEligibleRow } from '../../../domain/frontlineRoute';
 import { FORMATION_AGE_DEFAULT_POP } from '../../../domain/formationBatchAlloc';
 import type { FormationImperialSteadyRow, FormationImperialSteadySuccess } from '../../../domain/formationImperialSteady';
 import type { FormationTrialPopQuery } from '../../../domain/formationBatchRoute';
@@ -162,6 +163,7 @@ export interface BatchSearchInput {
   readonly age?: 2 | 3 | 4;
   readonly unlockTechIds?: readonly number[];
   readonly costTechIds?: readonly number[];
+  readonly saxonTcCastles?: number;
   readonly explicitTotal?: boolean;
 }
 
@@ -171,10 +173,12 @@ export function batchToSearchParams(input: BatchSearchInput, options: { readonly
   const includeN = input.age === 4
     ? input.explicitTotal === true || (input.explicitTotal === undefined && input.total !== defaultTotal)
     : full || input.explicitTotal === true || input.total !== defaultTotal;
+  const stc = clampSaxonControlled(input.saxonTcCastles);
   return {
     ...(includeN ? { n: input.total } : {}),
     ...(input.unlockTechIds?.length ? { unlock: [...input.unlockTechIds].sort((a, b) => a - b).join('.') } : {}),
     ...(input.costTechIds?.length ? { ctech: [...input.costTechIds].sort((a, b) => a - b).join('.') } : {}),
+    ...(stc > 0 ? { stc } : {}),
   };
 }
 
@@ -188,6 +192,7 @@ export function evaluationToBatchSearchParams(
       age: evaluation.age,
       unlockTechIds: evaluation.activePaidUnlockIds,
       costTechIds: evaluation.activeCostTechIds,
+      saxonTcCastles: evaluation.civ === 'Saxons' ? evaluation.saxonTcCastles : 0,
       explicitTotal: evaluation.hasExplicitTotal,
     },
     options,
@@ -235,6 +240,8 @@ export function steadyToSearchParams(query: FormationSteadyQuery): Partial<Forma
     ...(v.tuntianSoldiers > 0 ? { tunt: v.tuntianSoldiers } : {}),
     ...(v.vineyards ? { vin: '1' } : {}),
     ...(v.paperMoney ? { pm: '1' } : {}),
+    ...(v.frontline?.length ? { fb: formatFrontlineParam(v.frontline) } : {}),
+    ...(v.frontlineDetinets && hasDetinetsEligibleRow(v.frontline) ? { fb455: '1' } : {}),
   };
 }
 
@@ -243,7 +250,7 @@ export function serializeBatchKey(query: FormationBatchQuery): string {
   const v = query.values;
   const unlocks = v.unlockTechIds?.join('.') ?? '';
   const ctechs = v.costTechIds?.join('.') ?? '';
-  return `v:${v.hasExplicitTotal ? `explicit:${v.total ?? 'missing'}` : 'auto-or-default'}|${unlocks}|${ctechs}`;
+  return `v:${v.hasExplicitTotal ? `explicit:${v.total ?? 'missing'}` : 'auto-or-default'}|${unlocks}|${ctechs}|${clampSaxonControlled(v.saxonTcCastles)}`;
 }
 
 export function serializeQueueKey(query: FormationQueueQuery): string {
@@ -316,6 +323,7 @@ export function buildFormationShareParams(input: {
 }): FormationsSearchParams {
   const isImperial = input.age === 4 || input.evaluation?.age === 4;
   const trialN = isImperial && input.trialPopQuery?.kind === 'valid' ? input.trialPopQuery.total : undefined;
+  const stcVal = input.civEn === 'Saxons' && input.evaluation?.saxonTcCastles ? input.evaluation.saxonTcCastles : undefined;
   const batchParams =
     input.evaluation && !input.evaluation.linkError
       ? isImperial
@@ -323,6 +331,7 @@ export function buildFormationShareParams(input: {
             ...(trialN !== undefined ? { n: trialN } : {}),
             ...(input.evaluation.activePaidUnlockIds.length ? { unlock: [...input.evaluation.activePaidUnlockIds].sort((a, b) => a - b).join('.') } : {}),
             ...(input.evaluation.activeCostTechIds.length ? { ctech: [...input.evaluation.activeCostTechIds].sort((a, b) => a - b).join('.') } : {}),
+            ...(stcVal ? { stc: stcVal } : {}),
           }
         : evaluationToBatchSearchParams(input.evaluation, { fullShare: true })
       : {};

@@ -1,18 +1,24 @@
 /** 阵容推荐同兵量与生产队列的 URL 编解码模块（零循环依赖、零 CORE 依赖）。 */
+import { clampSaxonControlled, parseSaxonControlledParam } from './frontlineRoute';
 import {
   FORMATION_BATCH_MAX_TOTAL,
   FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT,
 } from './formationBatchAlloc';
 
-export const BATCH_QUERY_KEYS = ['n', 'unlock', 'ctech', 'queue'] as const;
-const BATCH_CORE_KEYS = ['n', 'unlock', 'ctech'] as const;
+export const BATCH_QUERY_KEYS = ['n', 'unlock', 'ctech', 'stc', 'queue'] as const;
+const BATCH_CORE_KEYS = ['n', 'unlock', 'ctech', 'stc'] as const;
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
 const NON_NEG_INT_RE = /^(?:0|[1-9]\d*)$/;
 const POSITIVE_INT_LIST_RE = /^[1-9]\d*(?:\.[1-9]\d*)*$/;
 
 export interface FormationQueueRowSpec { readonly unit: number; readonly building: number; readonly count: number; }
 export interface FormationBatchQueryValues {
-  readonly total?: number; readonly hasExplicitTotal: boolean; readonly unlockTechIds?: readonly number[]; readonly costTechIds?: readonly number[];
+  readonly total?: number;
+  readonly hasExplicitTotal: boolean;
+  readonly unlockTechIds?: readonly number[];
+  readonly costTechIds?: readonly number[];
+  /** 撒克逊已控城镇中心与城堡数（0..4，issue 2636）。跨时代保留，不被非帝王剥离。 */
+  readonly saxonTcCastles?: number;
 }
 /** 帝王次级单批试算人口参数（issue 2621）；与主区科技参数彻底隔离。 */
 export type FormationTrialPopQuery =
@@ -25,7 +31,7 @@ export type FormationTrialPopQuery =
     };
 export type FormationBatchQuery = { readonly kind: 'valid'; readonly values: FormationBatchQueryValues } | { readonly kind: 'invalid'; readonly reason: string };
 export type FormationQueueQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly rows: readonly FormationQueueRowSpec[] } | { readonly kind: 'invalid'; readonly reason: string };
-export interface FormationBatchSearchParams { readonly n?: number | string; readonly unlock?: string; readonly ctech?: string; readonly queue?: string; }
+export interface FormationBatchSearchParams { readonly n?: number | string; readonly unlock?: string; readonly ctech?: string; readonly stc?: number | string; readonly queue?: string; }
 
 const parseStrictInt = (raw: string, re: RegExp, min: number, max: number): number | null => {
   if (!re.test(raw)) return null;
@@ -60,7 +66,22 @@ export function parseBatchParams(params: URLSearchParams): FormationBatchQuery {
     if (!ids) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
     costTechIds = ids;
   }
-  return { kind: 'valid', values: { ...(total !== undefined ? { total } : {}), hasExplicitTotal, ...(unlockTechIds ? { unlockTechIds } : {}), ...(costTechIds ? { costTechIds } : {}) } };
+  let saxonTcCastles: number | undefined;
+  if (params.has('stc')) {
+    const parsed = parseSaxonControlledParam(params.get('stc'));
+    if (parsed.error) return { kind: 'invalid', reason: parsed.error };
+    if (parsed.value > 0) saxonTcCastles = parsed.value;
+  }
+  return {
+    kind: 'valid',
+    values: {
+      ...(total !== undefined ? { total } : {}),
+      hasExplicitTotal,
+      ...(unlockTechIds ? { unlockTechIds } : {}),
+      ...(costTechIds ? { costTechIds } : {}),
+      ...(saxonTcCastles !== undefined ? { saxonTcCastles } : {}),
+    },
+  };
 }
 
 /** 解析帝王单批试算人口 n（严格 1..200；空值、重复、非正整数、越界均显式保留供展开报错）。 */
@@ -78,9 +99,9 @@ export function parseTrialPopParam(params: URLSearchParams): FormationTrialPopQu
   return { kind: 'valid', total: num };
 }
 
-/** 帝王主区只校验 unlock 与 ctech（忽略 n，固定 hasExplicitTotal: false）。 */
+/** 帝王主区只校验 unlock、ctech 与跨时代 stc（忽略 n，固定 hasExplicitTotal: false）。 */
 export function parseBatchTechOnlyParams(params: URLSearchParams): FormationBatchQuery {
-  for (const key of ['unlock', 'ctech'] as const) {
+  for (const key of ['unlock', 'ctech', 'stc'] as const) {
     if (params.getAll(key).length > 1) return { kind: 'invalid', reason: `链接参数 ${key} 重复。` };
   }
   let unlockTechIds: number[] | undefined;
@@ -95,14 +116,28 @@ export function parseBatchTechOnlyParams(params: URLSearchParams): FormationBatc
     if (!ids) return { kind: 'invalid', reason: '链接中的费用科技参数格式无效。' };
     costTechIds = ids;
   }
+  let saxonTcCastles: number | undefined;
+  if (params.has('stc')) {
+    const parsed = parseSaxonControlledParam(params.get('stc'));
+    if (parsed.error) return { kind: 'invalid', reason: parsed.error };
+    if (parsed.value > 0) saxonTcCastles = parsed.value;
+  }
   return {
     kind: 'valid',
     values: {
       hasExplicitTotal: false,
       ...(unlockTechIds ? { unlockTechIds } : {}),
       ...(costTechIds ? { costTechIds } : {}),
+      ...(saxonTcCastles !== undefined ? { saxonTcCastles } : {}),
     },
   };
+}
+
+export function serializeBatchKey(query: FormationBatchQuery | undefined): string {
+  if (!query) return 'batch:default';
+  if (query.kind === 'invalid') return `batch:invalid:${query.reason}`;
+  const v = query.values;
+  return `batch:${v.hasExplicitTotal ? v.total ?? '' : ''}|${(v.unlockTechIds ?? []).join('.')}|${(v.costTechIds ?? []).join('.')}|${clampSaxonControlled(v.saxonTcCastles)}`;
 }
 
 /** 试算缓存键序列化：严格区分 absent、valid 与不同 invalid 输入，防止 abc 与 201 撞键。 */
@@ -154,5 +189,6 @@ export function appendBatchSearchParams(query: URLSearchParams, params: Formatio
   if (params.n !== undefined) query.set('n', String(params.n));
   if (params.unlock !== undefined) query.set('unlock', params.unlock);
   if (params.ctech !== undefined) query.set('ctech', params.ctech);
+  if (params.stc !== undefined && String(params.stc) !== '0') query.set('stc', String(params.stc));
   if (params.queue !== undefined) query.set('queue', params.queue);
 }

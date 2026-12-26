@@ -4,13 +4,14 @@ import type { Core } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
 import type { MixedBuildingGarrisonInput, MixedBuildingInput, MixedBuildingPlacement } from '../../../domain/mixedDuelParams';
 import type { Building, Trees } from '../../../domain/types';
+import { BuildingThumb } from '../../../shared/ui/art';
+import { BuildingOptionPicker } from '../../../shared/ui/BuildingOptionPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { UnitOptionPicker, type UnitOptionItem } from '../../../shared/ui/UnitOptionPicker';
 import {
   BOMBARD_TOWER_ID, BUILDING_PLACEMENT_META, FORTIFIED_CHURCH_ID,
   MAX_GARRISON_ROWS_PER_BUILDING, RELIC_GARRISON_ID, type MixedResolvedBuildingSlot,
 } from '../logic/mixedBuildings';
-import { BuildingOptionPicker, BuildingThumb } from './BuildingOptionPicker';
 import '../duel-env-stagger.css';
 
 const PLACEMENT_ORDER: readonly MixedBuildingPlacement[] = ['front', 'middle', 'rear'];

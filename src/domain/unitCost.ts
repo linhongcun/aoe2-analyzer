@@ -65,6 +65,7 @@ export interface UnitCostOptions {
   table?: Record<string, DatCostDiscount[]>;
   discountProbe?: DiscountProbe;
   onAppliedOps?: (id: number, ops: AppliedCostOp[]) => void;
+  saxonsControlled?: number;
 }
 
 export type AppliedCostOp = { resource: UnitCostResource; op: string; v: number };
@@ -108,7 +109,7 @@ function applyCostEffect(exact: Cost, effect: UnitCostEffect, applied?: AppliedC
 }
 
 export function unitCost(
-  u: { id: number; cost: Cost },
+  u: { id: number; cost: Cost; datClass?: number },
   civEn: string,
   age: number,
   techs: readonly UnitCostTech[] = [],

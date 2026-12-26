@@ -1,5 +1,6 @@
 /** `#/production` legacy 支路的阵容来源快照（fm=）白名单编解码；零 CORE / civ-formations / production 依赖。 */
 import { civByEn } from '../data';
+import { formatFrontlineParam, isValidFrontlinePeriod, type FrontlineBuildingRow } from './frontlineRoute';
 import { buildFormationsSearch } from './formationRoute';
 import { appendOriginSupplySnapshotParams } from './formationProductionSupplyDiff';
 import {
@@ -62,6 +63,15 @@ export interface FormationProductionOriginV1 {
   readonly prevReseed?: boolean;
   readonly prevSupply?: FormationOriginSupplySnapshot;
   readonly sentSupply?: FormationOriginSupplySnapshot;
+  /** 撒克逊已控城镇中心与城堡数（1..4，issue 2636）。 */
+  readonly prevStc?: 1 | 2 | 3 | 4;
+  readonly sentStc?: 1 | 2 | 3 | 4;
+  /** 前线拍防御建筑计划（1..3 行，issue 2636）。 */
+  readonly prevFb?: readonly FrontlineBuildingRow[];
+  readonly sentFb?: readonly FrontlineBuildingRow[];
+  /** 斯拉夫罗斯堡垒开关（issue 2636）。 */
+  readonly prevFb455?: true;
+  readonly sentFb455?: true;
   readonly unlockIds?: readonly number[];
   readonly ctechIds?: readonly number[];
   readonly sentRows: readonly FormationProductionQueueRow[];
@@ -88,6 +98,7 @@ const ALLOWED_KEYS = new Set([
   'prevMode', 'prevPace', 'prevSplit', 'prevQueue', 'prevSites',
   'prevWalk', 'prevFarm', 'prevStech', 'prevMaha', 'prevManualN',
   'prevReseed', 'prevSupply', 'sentSupply',
+  'prevStc', 'sentStc', 'prevFb', 'sentFb', 'prevFb455', 'sentFb455',
   'unlockIds', 'ctechIds', 'sentRows', 'sentTechs', 'sentWalk', 'sentFarm', 'sentMaha',
 ]);
 const ALLOWED_SUPPLY_KEYS = new Set(['relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tuntian', 'tunt', 'vin', 'pm']);
@@ -186,6 +197,11 @@ const isSiteRows = (v: unknown): v is FormationProductionSiteRow[] =>
   v.every((row) => exactKeys(row, ['unit', 'building']) && isPosInt(row.unit) && isPosInt(row.building)) &&
   new Set(v.map((row) => row.unit)).size === v.length;
 
+const isStcVal = (v: unknown): v is 1 | 2 | 3 | 4 => v === 1 || v === 2 || v === 3 || v === 4;
+const isFrontlineRows = (v: unknown): v is FrontlineBuildingRow[] =>
+  Array.isArray(v) && v.length >= 1 && v.length <= 3 &&
+  v.every((row) => exactKeys(row, ['buildingId', 'periodMin']) && isPosInt(row.buildingId) && typeof row.periodMin === 'number' && isValidFrontlinePeriod(row.periodMin));
+
 /** 第一层严格语法解析。rawFm 保持 URL 中的原始编码值，供逐字节透传。 */
 export function decodeFormationProductionOrigin(search: string): FormationProductionOriginDecode {
   const { isLegacyCandidate, fmRawValues } = inspectRawQueryForLegacyFm(search);
@@ -244,6 +260,12 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
   if (obj.prevReseed !== undefined && typeof obj.prevReseed !== 'boolean') return { kind: 'invalid', reason: 'prevReseed' };
   if (obj.prevSupply !== undefined && !isSupplySnapshot(obj.prevSupply)) return { kind: 'invalid', reason: 'prevSupply' };
   if (obj.sentSupply !== undefined && !isSupplySnapshot(obj.sentSupply)) return { kind: 'invalid', reason: 'sentSupply' };
+  if (obj.prevStc !== undefined && !isStcVal(obj.prevStc)) return { kind: 'invalid', reason: 'prevStc' };
+  if (obj.sentStc !== undefined && !isStcVal(obj.sentStc)) return { kind: 'invalid', reason: 'sentStc' };
+  if (obj.prevFb !== undefined && !isFrontlineRows(obj.prevFb)) return { kind: 'invalid', reason: 'prevFb' };
+  if (obj.sentFb !== undefined && !isFrontlineRows(obj.sentFb)) return { kind: 'invalid', reason: 'sentFb' };
+  if (obj.prevFb455 !== undefined && obj.prevFb455 !== true) return { kind: 'invalid', reason: 'prevFb455' };
+  if (obj.sentFb455 !== undefined && obj.sentFb455 !== true) return { kind: 'invalid', reason: 'sentFb455' };
   if (obj.unlockIds !== undefined && !isUniquePosIntArr(obj.unlockIds, 10)) return { kind: 'invalid', reason: 'unlockIds' };
   if (obj.ctechIds !== undefined && !isUniquePosIntArr(obj.ctechIds, 16)) return { kind: 'invalid', reason: 'ctechIds' };
   if (!isQueueRows(obj.sentRows) || !isUniquePosIntArr(obj.sentTechs, 40) || !isFiniteDist(obj.sentWalk) || !isFiniteDist(obj.sentFarm) || typeof obj.sentMaha !== 'boolean') {
@@ -285,6 +307,11 @@ export function buildFormationProductionReturnOriginalHref(origin: FormationProd
   if (origin.prevStech !== undefined && origin.prevStech !== 'default') query.set('stech', origin.prevStech.length ? origin.prevStech.join('.') : 'none');
   if (origin.civ === 'Bengalis' && origin.prevMaha === false) query.set('maha', '0');
   if (origin.prevReseed === true) query.set('reseed', '1');
+  if (origin.civ === 'Saxons' && origin.prevStc) query.set('stc', String(origin.prevStc));
+  if (origin.prevFb?.length) query.set('fb', formatFrontlineParam(origin.prevFb));
+  if (origin.civ === 'Slavs' && origin.prevFb455 === true && origin.prevFb?.some((r) => r.buildingId === 79 || r.buildingId === 234 || r.buildingId === 82)) {
+    query.set('fb455', '1');
+  }
   appendOriginSupplySnapshotParams(query, origin.prevSupply);
   return `/formations?${query.toString()}`;
 }

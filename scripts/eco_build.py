@@ -509,6 +509,96 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
         'steadyRateClosed': False,
     }
 
+    # 8. 撒克逊资源点建成返食物与石料（Tech 1465 / Effect 1465 / Units[68, 562, 584]，issue 2636）
+    sax_id = dat_civ.get('Saxons')
+    if sax_id is None:
+        raise ValueError('未找到撒克逊人文明 ID')
+    t1465 = T[1465]
+    if t1465['Civ'] != sax_id or t1465['ResearchLocation'] > 0 or age_of(1465) != 1:
+        raise ValueError('Tech 1465 撒克逊资源点归属或时代校验失败：%r' % (t1465,))
+    e1465_id = t1465['EffectID']
+    e1465_cmds = eff(d, e1465_id)
+    drop_buildings = (68, 562, 584)
+    for bid in drop_buildings:
+        f_cmd = _unique_cmd(
+            e1465_cmds,
+            lambda c, target=bid: c['Type'] == 4 and c['A'] == target and c['B'] == -1 and c['C'] == 27,
+            '撒克逊资源点返食物(Tech 1465 -> %d)' % bid,
+        )
+        s_cmd = _unique_cmd(
+            e1465_cmds,
+            lambda c, target=bid: c['Type'] == 4 and c['A'] == target and c['B'] == -1 and c['C'] == 26,
+            '撒克逊资源点返石料(Tech 1465 -> %d)' % bid,
+        )
+        if _require_pos_num(f_cmd.get('D'), 'Tech 1465 food %d' % bid) != 35 or _require_pos_num(s_cmd.get('D'), 'Tech 1465 stone %d' % bid) != 10:
+            raise ValueError('Tech 1465 撒克逊资源点 %d 返还数值不符：%r / %r' % (bid, f_cmd, s_cmd))
+        u_drop = U[bid]
+        if cost(u_drop['Cost']) != {'Wood': 100} or u_drop['TrainTime'] != 35:
+            raise ValueError('撒克逊资源点 %d 造价或建造时间不符：%r / %r' % (bid, u_drop['Cost'], u_drop['TrainTime']))
+        storages = u_drop.get('ResourceStorages')
+        if not isinstance(storages, list):
+            raise ValueError('撒克逊资源点 %d 缺少 ResourceStorages：%r' % (bid, storages))
+        by_type = {}
+        for row in storages:
+            if not isinstance(row, (list, tuple)) or len(row) < 3:
+                raise ValueError('撒克逊资源点 %d ResourceStorages 条目非法：%r' % (bid, row))
+            by_type[row[0]] = row[2]
+        if by_type.get(0) != 8 or by_type.get(2) != 8:
+            raise ValueError('撒克逊资源点 %d ResourceStorages flag!=8：%r' % (bid, storages))
+    saxons_drop_off = {
+        'age': 1,
+        'buildTime': 35,
+        'buildings': list(drop_buildings),
+        'civ': 'Saxons',
+        'cost': {'Wood': 100},
+        'effectId': e1465_id,
+        'grant': {'Food': 35, 'Stone': 10},
+        'storageFlag': 8,
+        'tech': 1465,
+    }
+
+    # 9. 撒克逊已控城镇中心/城堡徒步士兵折扣（Tech 1469/1497/1498，issue 2636）
+    t1469 = T[1469]
+    if t1469['Civ'] != sax_id or t1469['ResearchLocation'] > 0 or age_of(1469) != 1:
+        raise ValueError('Tech 1469 撒克逊徒步士兵折扣归属或时代校验失败：%r' % (t1469,))
+    e1469_id = t1469['EffectID']
+    e1469_cmds = eff(d, e1469_id)
+    count_buildings = (82, 109, 71, 141, 142)
+    for target in count_buildings:
+        _unique_cmd(
+            e1469_cmds,
+            lambda c, tgt=target: c['Type'] == 0 and c['A'] == tgt and c['B'] == -1 and c['C'] == 66 and c['D'] == 2716,
+            '撒克逊折扣计数建筑(Tech 1469 -> %d)' % target,
+        )
+    for target in (890, 2718):
+        _unique_cmd(
+            e1469_cmds,
+            lambda c, tgt=target: c['Type'] == 3 and c['A'] == tgt and c['B'] == 2717,
+            '撒克逊折扣附属升级(Tech 1469 -> %d)' % target,
+        )
+    e1498_cmds = eff(d, T[1498]['EffectID'])
+    _unique_cmd(e1498_cmds, lambda c: c['Type'] == 1 and c['A'] == 275 and c['B'] == 1 and c['D'] == 1, 'Tech 1498 counterRes +1')
+    _unique_cmd(e1498_cmds, lambda c: c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1 and c['D'] == 38, 'Tech 1498 EffectFunction 38')
+    e1497_cmds = eff(d, T[1497]['EffectID'])
+    _unique_cmd(e1497_cmds, lambda c: c['Type'] == 1 and c['A'] == 275 and c['B'] == 1 and c['D'] == -1, 'Tech 1497 counterRes -1')
+    _unique_cmd(e1497_cmds, lambda c: c['Type'] == 1 and c['A'] == 33 and c['B'] == 0 and c['C'] == -1 and c['D'] == 39, 'Tech 1497 EffectFunction 39')
+    saxons_foot_discount = {
+        'age': 1,
+        'builtEffectFunction': 38,
+        'builtTech': 1498,
+        'civ': 'Saxons',
+        'countBuildings': list(count_buildings),
+        'counterRes': 275,
+        'destroyedEffectFunction': 39,
+        'destroyedTech': 1497,
+        'effectId': e1469_id,
+        'maxStacks': 4,
+        'stacking': 'linear',
+        'stepDiscount': 0.05,
+        'targetClasses': [6, 0, 44],
+        'tech': 1469,
+    }
+
     return {
         'feitoria': feitoria,
         'vineyards': vineyards,
@@ -517,6 +607,8 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
         'gurjaraMill': gurjara_mill,
         'tuntian': tuntian,
         'khitanPasture': khitan_pasture,
+        'saxonsDropOff': saxons_drop_off,
+        'saxonsFootDiscount': saxons_foot_discount,
     }
 
 
@@ -573,7 +665,10 @@ def build_building_pop(d, dat_civ):
 
 def validate_civ_supply(block):
     """CLI 与单测入口的严格 fail-closed 校验，绝不在 eco_build.main() 内部调用以兼容 #197 合成篡改测试。"""
-    expected_keys = {'feitoria', 'vineyards', 'paperMoney', 'fortifiedChurch', 'gurjaraMill', 'tuntian', 'khitanPasture'}
+    expected_keys = {
+        'feitoria', 'vineyards', 'paperMoney', 'fortifiedChurch', 'gurjaraMill', 'tuntian', 'khitanPasture',
+        'saxonsDropOff', 'saxonsFootDiscount',
+    }
     if not isinstance(block, dict) or set(block.keys()) != expected_keys:
         raise ValueError('civSupply 顶层键集合不符：%r' % (list(block.keys()) if isinstance(block, dict) else block,))
     f = block['feitoria']
@@ -640,6 +735,37 @@ def validate_civ_supply(block):
         _require_pos_num(h.get('workRate'), 'civSupply.khitanPasture.herders.%s.workRate' % sex)
         _require_pos_int(h.get('carry'), 'civSupply.khitanPasture.herders.%s.carry' % sex)
         _require_pos_num(h.get('speed'), 'civSupply.khitanPasture.herders.%s.speed' % sex)
+    sd = block['saxonsDropOff']
+    if (
+        sd.get('civ') != 'Saxons'
+        or sd.get('tech') != 1465
+        or sd.get('effectId') != 1465
+        or sd.get('age') != 1
+        or sd.get('buildings') != [68, 562, 584]
+        or sd.get('cost') != {'Wood': 100}
+        or sd.get('buildTime') != 35
+        or sd.get('grant') != {'Food': 35, 'Stone': 10}
+        or sd.get('storageFlag') != 8
+    ):
+        raise ValueError('civSupply.saxonsDropOff 非法：%r' % (sd,))
+    sf = block['saxonsFootDiscount']
+    if (
+        sf.get('civ') != 'Saxons'
+        or sf.get('tech') != 1469
+        or sf.get('effectId') != 1469
+        or sf.get('builtTech') != 1498
+        or sf.get('destroyedTech') != 1497
+        or sf.get('counterRes') != 275
+        or sf.get('builtEffectFunction') != 38
+        or sf.get('destroyedEffectFunction') != 39
+        or sf.get('countBuildings') != [82, 109, 71, 141, 142]
+        or sf.get('age') != 1
+        or sf.get('stepDiscount') != 0.05
+        or sf.get('maxStacks') != 4
+        or sf.get('stacking') != 'linear'
+        or sf.get('targetClasses') != [6, 0, 44]
+    ):
+        raise ValueError('civSupply.saxonsFootDiscount 非法：%r' % (sf,))
 
 
 def report_view(out, report):

@@ -1,5 +1,5 @@
 import { pushUnique } from '../shared/utils/queryCodec';
-import { readCivSupplyData } from './productionCivSupply';
+import { formatSaxonsDropOffRate, parseSaxonsDropOffRate, readCivSupplyData } from './productionCivSupply';
 import { LEDGER_RESOURCE_ORDER, type ProductionCivSupplyConfig, type ProductionSupplyConfig } from './productionSupplyTypes';
 import type { GatherRes } from './realCost';
 
@@ -9,7 +9,7 @@ const COUNT_FIELDS = [
   ['feit', 'feitoria', '大商站座数'], ['msheep', 'millSheep', '磨坊绵羊数量'],
   ['mcow', 'millCows', '磨坊奶牛数量'], ['tunt', 'tuntianSoldiers', '屯田陆军存量'],
 ] as const;
-const CIV_QUERY_KEYS = ['feit', 'fc', 'msheep', 'mcow', 'tunt'] as const;
+const CIV_QUERY_KEYS = ['feit', 'fc', 'msheep', 'mcow', 'tunt', 'sdrop'] as const;
 
 export const formatCivSupplyUrlNotice = (ignoredLabels: readonly string[]): string =>
   `链接中部分不适用于当前文明或时代的专属供给参数（${ignoredLabels.join('、')}）已按默认值忽略；贡献为 0，其余配置已正常还原。`;
@@ -23,6 +23,11 @@ export function cleanCivSpecific(cs: ProductionCivSupplyConfig | undefined): Pro
     if (valid.length) out.churchAura = valid;
   }
   for (const flag of ['vineyards', 'paperMoney', 'tuntian'] as const) if (cs[flag] === true) out[flag] = true;
+  if (cs.saxonsDropOffRate !== undefined && cs.saxonsDropOffRate !== '' && cs.saxonsDropOffRate !== '0') {
+    const parsed = parseSaxonsDropOffRate(cs.saxonsDropOffRate);
+    if (parsed === null) out.saxonsDropOffRate = cs.saxonsDropOffRate;
+    else if (parsed > 0) out.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
+  }
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -32,6 +37,10 @@ export function appendCivSupplyParams(p: URLSearchParams, cs: ProductionCivSuppl
   if (cs.churchAura?.length) {
     const tokens = [...new Set(cs.churchAura.filter((r) => (LEDGER_RESOURCE_ORDER as readonly string[]).includes(r)).map((r) => r.toLowerCase()))].sort();
     if (tokens.length) p.set('fc', tokens.join(','));
+  }
+  if (cs.saxonsDropOffRate !== undefined && cs.saxonsDropOffRate !== '' && cs.saxonsDropOffRate !== '0') {
+    const parsed = parseSaxonsDropOffRate(cs.saxonsDropOffRate);
+    if (parsed !== null && parsed > 0) p.set('sdrop', formatSaxonsDropOffRate(parsed));
   }
 }
 
@@ -56,6 +65,18 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
       if (bad) errors.push('链接中的强化教堂光环格式无效，已使用默认值。');
       else cs.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => mapped.includes(r));
     }
+  }
+  const sdropRaw = p.get('sdrop');
+  if (sdropRaw !== null) {
+    if (sdropRaw.length <= QUERY_LIMIT) {
+      const parsed = parseSaxonsDropOffRate(sdropRaw);
+      if (parsed === null) {
+        cs.saxonsDropOffRate = sdropRaw;
+        errors.push('请填 0–15 座/分，每次调整 0.5 座/分。');
+      } else if (parsed > 0) {
+        cs.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
+      }
+    } else errors.push('请填 0–15 座/分，每次调整 0.5 座/分。');
   }
   return { hasAny: true, civSpecific: Object.keys(cs).length ? cs : undefined, errors };
 }
@@ -88,6 +109,10 @@ export function pruneCivSupplyForContext(
   const canTuntian = Boolean(cs && civ === cs.tuntian.civ && age >= cs.tuntian.age);
   keepBool('tuntian', canTuntian, '屯田');
   keepCount('tuntianSoldiers', Boolean(cs && canTuntian && (techs.includes(cs.tuntian.tech) || next.tuntian === true)), '屯田陆军存量');
+  if (src.saxonsDropOffRate !== undefined && src.saxonsDropOffRate !== '' && src.saxonsDropOffRate !== '0') {
+    if (cs && civ === cs.saxonsDropOff.civ) next.saxonsDropOffRate = src.saxonsDropOffRate;
+    else pushUnique(ignoredLabels, '资源点木转石');
+  }
   const nextSupply: ProductionSupplyConfig = { ...supply };
   if (Object.keys(next).length) nextSupply.civSpecific = next; else delete nextSupply.civSpecific;
   return { supply: nextSupply, ignoredLabels };

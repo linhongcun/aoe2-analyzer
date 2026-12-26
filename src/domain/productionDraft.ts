@@ -1,7 +1,10 @@
 import { civByEn } from '../data';
 import { CORE } from '../data/core';
 import { emptyArmyCost, type ArmyCostConfig } from './armyCostConfig';
-import { freeProductionTechs, productionBuildings, productionTechs, type ProductionConfig, type ProductionContext } from './production';
+import { freeProductionTechs, productionBuildings, productionTechs, type ProductionConfig, type ProductionContext } from './productionCatalog';
+import { availableFrontlineBuildings } from './frontlineBuildings';
+import { clampSaxonControlled, FRONTLINE_MAX_ROWS, hasDetinetsEligibleRow, isValidFrontlinePeriod } from './frontlineRoute';
+import { formatSaxonsDropOffRate, parseSaxonsDropOffRate } from './productionCivSupply';
 import { normalizeProductionSupplyForContext } from './productionSupplyCodec';
 import { SUPPLY_FEITORIA_MAX, SUPPLY_LIVESTOCK_MAX, SUPPLY_TUNTIAN_MAX, type ProductionCivSupplyConfig } from './productionSupplyTypes';
 import { emptyTrainTotal, evaluateTrainTotal, type TrainTotalConfig } from './trainTotal';
@@ -29,6 +32,27 @@ export const draftKeyFor = (civ: string, age: number | null): ProductionContextK
 
 export function sanitizeProductionForDraft(config: ProductionConfig): ProductionConfig {
   const next: ProductionConfig = { ...config, techs: [...config.techs], rows: config.rows.map((r) => ({ ...r, count: integerText(r.count, 0, 100) })) };
+  const stc = clampSaxonControlled(config.saxonTcCastles);
+  if (config.civ === 'Saxons' && stc > 0) next.saxonTcCastles = stc;
+  else delete next.saxonTcCastles;
+  if (config.frontline?.length) {
+    const validRows = config.frontline
+      .filter((r) => Number.isSafeInteger(r.buildingId) && r.buildingId > 0 && isValidFrontlinePeriod(r.periodMin))
+      .slice(0, FRONTLINE_MAX_ROWS)
+      .map((r) => ({ buildingId: r.buildingId, periodMin: r.periodMin }));
+    if (validRows.length) {
+      next.frontline = validRows;
+      if (config.frontlineDetinets && config.civ === 'Slavs' && config.age >= 3 && hasDetinetsEligibleRow(validRows)) {
+        next.frontlineDetinets = true;
+      } else delete next.frontlineDetinets;
+    } else {
+      delete next.frontline;
+      delete next.frontlineDetinets;
+    }
+  } else {
+    delete next.frontline;
+    delete next.frontlineDetinets;
+  }
   if (config.supply) {
     const cs = config.supply.civSpecific;
     let nextCs: ProductionCivSupplyConfig | undefined;
@@ -39,6 +63,11 @@ export function sanitizeProductionForDraft(config: ProductionConfig): Production
         ['millCows', SUPPLY_LIVESTOCK_MAX], ['tuntianSoldiers', SUPPLY_TUNTIAN_MAX],
       ] as const;
       for (const [field, max] of limits) if (cs[field] !== undefined) nextCs[field] = integerText(cs[field]!, 0, max) || '0';
+      if (cs.saxonsDropOffRate !== undefined) {
+        const parsed = parseSaxonsDropOffRate(cs.saxonsDropOffRate);
+        if (parsed !== null && parsed > 0 && config.civ === 'Saxons') nextCs.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
+        else delete nextCs.saxonsDropOffRate;
+      }
       if (cs.churchAura) nextCs.churchAura = [...cs.churchAura];
     }
     next.supply = {
@@ -119,6 +148,30 @@ export function applyProductionDraft(
   const preservedDraftTechs = draft.techs.filter((id) => available.has(id) && !free.has(id) && !trainTotalPanelTechIds.has(id));
   const mergedTechs = [...new Set([...base.techs, ...preservedDraftTechs])].sort((a, b) => a - b);
   const merged: ProductionConfig = { ...base, techs: mergedTechs, rows: rows.map((i) => i.row), walk: draft.walk, farm: draft.farm };
+  // 撒克逊 stc 严格以切换来源 base 为准，显式 0 绝不被旧生产草稿覆盖（issue 2636）
+  const baseStc = clampSaxonControlled(base.saxonTcCastles);
+  if (base.civ === 'Saxons' && baseStc > 0) merged.saxonTcCastles = baseStc;
+  else delete merged.saxonTcCastles;
+  // 同文明同年代恢复有序前线建筑与适用罗斯堡垒开关（issue 2636）
+  if (base.civ === draft.civ && base.age === draft.age && draft.frontline?.length) {
+    const legalIds = new Set(availableFrontlineBuildings(ctx, base.civ, base.age).map((b) => b.id));
+    const restored = draft.frontline
+      .filter((r) => legalIds.has(r.buildingId) && isValidFrontlinePeriod(r.periodMin))
+      .slice(0, FRONTLINE_MAX_ROWS)
+      .map((r) => ({ buildingId: r.buildingId, periodMin: r.periodMin }));
+    if (restored.length) {
+      merged.frontline = restored;
+      if (draft.frontlineDetinets && base.civ === 'Slavs' && base.age >= 3 && hasDetinetsEligibleRow(restored)) {
+        merged.frontlineDetinets = true;
+      } else delete merged.frontlineDetinets;
+    } else {
+      delete merged.frontline;
+      delete merged.frontlineDetinets;
+    }
+  } else {
+    delete merged.frontline;
+    delete merged.frontlineDetinets;
+  }
   if (draft.supply) merged.supply = normalizeProductionSupplyForContext(ctx, { ...merged, supply: draft.supply }).config.supply;
   return { config: merged, facts };
 }

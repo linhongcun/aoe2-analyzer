@@ -1,5 +1,6 @@
 import type { RelicIncomeData } from './relicIncome';
 import type { GatherRes } from './realCost';
+import type { FrontlineSpendQuote } from './frontlineRoute';
 
 export type FoodGatherTask = 'farm' | 'berries' | 'sheep' | 'hunt' | 'fish';
 export type FishingSource = 'deep' | 'trap' | 'shore';
@@ -14,6 +15,8 @@ export interface ProductionCivSupplyConfig {
   vineyards?: boolean;
   paperMoney?: boolean;
   tuntian?: boolean;
+  /** 撒克逊资源点木转石建成节奏（0..15，0.5 步进，issue 2636）。 */
+  saxonsDropOffRate?: string;
 }
 
 export interface ProductionSupplyConfig {
@@ -34,6 +37,8 @@ export interface ProductionSupplyConfig {
 export interface ProductionCalculateOptions {
   relicData?: RelicIncomeData | null;
   relicLoadError?: boolean;
+  /** 生产业务侧预计算的前线四资源支出（issue 2636）；config.frontline 非空而缺有效报价时显式报错。 */
+  frontline?: FrontlineSpendQuote;
 }
 
 export const DEFAULT_PRODUCTION_SUPPLY: ProductionSupplyConfig = {
@@ -53,6 +58,8 @@ export const SUPPLY_SHIP_MAX = 100;
 export const SUPPLY_FEITORIA_MAX = 10;
 export const SUPPLY_LIVESTOCK_MAX = 30;
 export const SUPPLY_TUNTIAN_MAX = 200;
+export const SUPPLY_SAXONS_DROPOFF_MAX = 15;
+export const SUPPLY_SAXONS_DROPOFF_STEP = 0.5;
 export const SUPPLY_FISH_WALKS = [0, 1, 2, 3, 4, 5, 7, 10] as const;
 export const SUPPLY_FISH_TECH_IDS = [906, 65] as const;
 export const SUPPLY_FOOD_TASKS = ['farm', 'berries', 'sheep', 'hunt', 'fish'] as const satisfies readonly FoodGatherTask[];
@@ -153,6 +160,8 @@ export interface ProductionSupplyLedger {
   };
   relicPerItem: Partial<Record<GatherRes, number>>;
   civMeta?: CivSupplyLedgerMeta;
+  /** 撒克逊资源点 1465 自身返石之前、扣完其他外供后的石料缺口（issue 2636）。 */
+  stoneGapBeforeDropOff?: number;
 }
 
 export interface SupplyFieldErrors {
@@ -162,6 +171,7 @@ export interface SupplyFieldErrors {
   millSheep?: string;
   millCows?: string;
   tuntianSoldiers?: string;
+  saxonsDropOffRate?: string;
 }
 
 export const emptySupplyLedger = (): ProductionSupplyLedger => ({

@@ -7,7 +7,9 @@ import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { SameCivSteadyAlternative } from '../../domain/formationSteadyAnalysis';
 import { buildFormationsSearch, type FormationsSearchParams } from '../../domain/formationRoute';
+import { clampSaxonControlled } from '../../domain/frontlineRoute';
 import { Icon } from '../../shared/ui/Icon';
+import { SupplySaxonsControlled } from '../../shared/ui/supply';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { FormationCopyLink } from './components/FormationCopyLink';
 import { FormationDefaultBanner } from './components/FormationDefaultBanner';
@@ -245,6 +247,7 @@ export default function FormationsPage() {
         ...(opts.routeId ? { route: opts.routeId } : {}),
         ...(opts.pick ? { pick: opts.pick } : {}),
         ...(applyTotal ? batchToSearchParams({ total: nextTotal, age: targetAge, ...(targetAge === 4 ? { explicitTotal: true } : {}) }) : {}),
+        ...(opts.civ === 'Saxons' && !civChanged && ev?.saxonTcCastles ? { stc: ev.saxonTcCastles } : {}),
         ...keepSteadyParams,
       });
       if (ageChanged && (targetAge === 4 ? activeTrialTotal !== undefined : baseTotal !== FORMATION_AGE_DEFAULT_POP[effectiveAge])) {
@@ -432,6 +435,16 @@ export default function FormationsPage() {
           activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
           isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
           onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
+        />
+      )}
+
+      {activeCivEn === 'Saxons' && (
+        <SupplySaxonsControlled
+          idPrefix="fm"
+          variant="compact"
+          value={clampSaxonControlled(effectiveDisplayedBundle?.batch.evaluation.saxonTcCastles)}
+          disabled={Boolean(batchControls.hasLocalDraftError)}
+          onChange={batchControls.handleChangeSaxonControlled}
         />
       )}
 

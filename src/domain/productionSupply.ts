@@ -206,6 +206,10 @@ export function solveProductionSupply(
   const savedPopulation = rawSavedPopulation === 0 ? 0 : rawSavedPopulation;
   const otherFoodExternal = external.Food - fishFoodTotal;
   const foodGapAfterOtherExternal = Math.max(0, spend.Food - otherFoodExternal);
+  const dropOffStone = externalItems
+    .filter((item) => item.resource === 'Stone' && item.label.startsWith('撒克逊资源点外供'))
+    .reduce((sum, item) => sum + item.amount, 0);
+  const stoneGapBeforeDropOff = Math.max(0, spend.Stone - (external.Stone - dropOffStone));
 
   return {
     appliedLabels: civFacilities.appliedLabels,
@@ -243,6 +247,7 @@ export function solveProductionSupply(
       },
       relicPerItem: relic.perItem,
       civMeta: civFacilities.civMeta,
+      stoneGapBeforeDropOff,
     },
   };
 }

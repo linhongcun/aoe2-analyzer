@@ -2,6 +2,11 @@
 import { FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
 import type { FormationQueueRowSpec } from './formationBatchRoute';
 import {
+  parseFrontlineParams,
+  serializeFrontlineKey,
+  type FrontlineBuildingRow,
+} from './frontlineRoute';
+import {
   LEDGER_RESOURCE_ORDER,
   SUPPLY_FEITORIA_MAX,
   SUPPLY_LIVESTOCK_MAX,
@@ -14,6 +19,7 @@ export const FORMATION_STEADY_QUERY_KEYS = [
   'sm', 'pace', 'sv', 'sites', 'sw', 'sf', 'stech', 'maha',
   'reseed',
   'relics', 'ath', 'feit', 'fc', 'msheep', 'mcow', 'tunt', 'vin', 'pm', 'tuntian',
+  'fb', 'fb455',
 ] as const;
 export const FORMATION_STEADY_POP_CAP_MILLI = 200_000;
 export const FORMATION_STEADY_DEFAULT_WALK = 3;
@@ -58,6 +64,14 @@ export interface FormationSteadyQueryValues {
   readonly vineyards: boolean;
   /** 越南纸币开关（默认关）。 */
   readonly paperMoney: boolean;
+  /** 前线拍防御建筑计划（仅帝王外算另计，issue 2636）。 */
+  readonly frontline?: readonly FrontlineBuildingRow[];
+  /** 斯拉夫罗斯堡垒开关（仅帝王前线另计，issue 2636）。 */
+  readonly frontlineDetinets?: boolean;
+  /** 非法 fb/fb455 诊断信息；保留不拖垮主稳态求解（issue 2636）。 */
+  readonly frontlineError?: string;
+  readonly rawInvalidFb?: string;
+  readonly rawInvalidFb455?: string;
   /** queue 本身仍由一期 queue 编解码负责，这里只记录 sm=bldg 是否需要它。 */
   readonly requiresQueue: boolean;
 }
@@ -85,6 +99,8 @@ export interface FormationSteadySearchParams {
   readonly vin?: string;
   readonly pm?: string;
   readonly tuntian?: string;
+  readonly fb?: string;
+  readonly fb455?: string;
 }
 
 const POSITIVE_INT_RE = /^[1-9]\d*$/;
@@ -184,6 +200,8 @@ export function defaultFormationSteadyValues(queuePresent: boolean): FormationSt
     tuntianSoldiers: 0,
     vineyards: false,
     paperMoney: false,
+    frontline: [],
+    frontlineDetinets: false,
     requiresQueue: queuePresent,
   };
 }
@@ -204,6 +222,7 @@ export function stripCivSpecificSteadyValues(
     tuntianSoldiers: nextCiv === 'Wei' ? values.tuntianSoldiers : 0,
     vineyards: nextCiv === 'Burgundians' ? values.vineyards : false,
     paperMoney: nextCiv === 'Vietnamese' ? values.paperMoney : false,
+    frontlineDetinets: nextCiv === 'Slavs' ? values.frontlineDetinets : false,
   };
 }
 
@@ -228,7 +247,11 @@ export function parseFormationSteadyParams(
     options.maxSplit !== undefined && Number.isSafeInteger(options.maxSplit) && options.maxSplit >= 20
       ? options.maxSplit
       : 180;
-  for (const key of FORMATION_STEADY_QUERY_KEYS) if (duplicateKey(params, key)) return invalid(`链接参数 ${key} 重复。`);
+  for (const key of FORMATION_STEADY_QUERY_KEYS) {
+    if (key === 'fb' || key === 'fb455') continue;
+    if (duplicateKey(params, key)) return invalid(`链接参数 ${key} 重复。`);
+  }
+  const fl = parseFrontlineParams(params);
 
   const hasSm = params.has('sm');
   const rawSm = params.get('sm');
@@ -356,6 +379,11 @@ export function parseFormationSteadyParams(
       tuntianSoldiers,
       vineyards: vinFlag.value,
       paperMoney: pmFlag.value,
+      frontline: fl.rows,
+      frontlineDetinets: fl.detinets,
+      ...(fl.errors.length ? { frontlineError: fl.errors[0]! } : {}),
+      ...(fl.rawInvalidFb !== undefined ? { rawInvalidFb: fl.rawInvalidFb } : {}),
+      ...(fl.rawInvalidFb455 !== undefined ? { rawInvalidFb455: fl.rawInvalidFb455 } : {}),
       requiresQueue: effectiveMode === 'bldg',
     },
   };
@@ -387,6 +415,8 @@ export function appendFormationSteadySearchParams(query: URLSearchParams, params
   if (params.vin !== undefined) query.set('vin', params.vin);
   if (params.pm !== undefined) query.set('pm', params.pm);
   if (params.tuntian !== undefined) query.set('tuntian', params.tuntian);
+  if (params.fb !== undefined) query.set('fb', params.fb);
+  if (params.fb455 !== undefined) query.set('fb455', params.fb455);
 }
 
 export function formatFormationSteadySites(rows: readonly FormationSteadySiteSpec[]): string {
@@ -417,6 +447,8 @@ export function serializeFormationSteadyKey(query: FormationSteadyQuery): string
     String(v.tuntianSoldiers),
     v.vineyards ? '1' : '0',
     v.paperMoney ? '1' : '0',
+    serializeFrontlineKey(v.frontline, v.frontlineDetinets),
+    v.frontlineError ?? '',
   ].join('|');
 }
 
