@@ -12,6 +12,7 @@ const PARAM_LABEL_ZH: Record<string, string> = {
   target: '待研究科技',
   known: '已有科技',
   distance: '木金石单程距离',
+  farm: '农田单程距离',
   minutes: '观察时长',
   food: '食物村民数',
   wood: '木材村民数',
@@ -42,7 +43,66 @@ export function formatEcoParseError(message: string): string {
   return message;
 }
 
-export type PayoffWindowVerdict = 'ahead' | 'even' | 'behind' | 'incomplete-research' | 'zero-workers' | 'no-gain' | 'already' | 'free' | 'partial';
+export function parseDistanceInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n) || n < 0 || n > 10) return null;
+  return Object.is(n, -0) ? 0 : n;
+}
+
+/**
+ * issue 2614：将非负有限数字文本标准化为纯十进制串（支持科学计数法，无有效位数截断）。
+ * R2 P2-2：避免 1.2345678901234e-1 + 0.5 走 toPrecision(12) 被二次截断。
+ */
+function normalizeNonNegativeDecimal(raw: string): string | null {
+  const s = raw.trim();
+  const m = /^\+?(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(s) ?? /^\+?()\.(\d+)(?:[eE]([+-]?\d+))?$/.exec(s);
+  if (!m) return null;
+  const intPart = m[1] || '0';
+  const fracPart = m[2] || '';
+  const exp = m[3] ? Number(m[3]) : 0;
+  if (!Number.isSafeInteger(exp) || Math.abs(exp) > 100) {
+    const n = Number(s);
+    if (!Number.isFinite(n) || n === 0) return '0';
+    return null;
+  }
+  const digits = intPart + fracPart;
+  const point = intPart.length + exp;
+  if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return `${digits}${'0'.repeat(point - digits.length)}`;
+  return `${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
+/** 基于 BigInt 的精确非吸附十进制 ±0.5 步进器（范围 [0, 10]，无 6 位或 12 位截断）。 */
+export function stepDistance(raw: string, delta: 0.5 | -0.5): string {
+  const parsed = parseDistanceInput(raw);
+  if (parsed === null) return raw;
+  const decimal = normalizeNonNegativeDecimal(raw);
+  if (!decimal) return raw;
+  const [intPart = '0', fracPart = ''] = decimal.split('.');
+  const scale = Math.max(1, fracPart.length);
+  const unit = 10n ** BigInt(scale);
+  const maxVal = 10n * unit;
+  const step = 5n * 10n ** BigInt(scale - 1);
+  const scaled = BigInt(intPart) * unit + BigInt(fracPart.padEnd(scale, '0'));
+  const next = delta > 0 ? scaled + step : scaled - step;
+  const clamped = next < 0n ? 0n : next > maxVal ? maxVal : next;
+  const outInt = clamped / unit;
+  const outFrac = (clamped % unit).toString().padStart(scale, '0').replace(/0+$/, '');
+  return outFrac ? `${outInt}.${outFrac}` : `${outInt}`;
+}
+
+export type PayoffWindowVerdict =
+  | 'ahead'
+  | 'even'
+  | 'behind'
+  | 'incomplete-research'
+  | 'zero-workers'
+  | 'no-gain'
+  | 'already'
+  | 'free'
+  | 'blocked';
 
 export interface PayoffWindowAnalysis {
   verdict: PayoffWindowVerdict;
@@ -97,10 +157,10 @@ export function analyzePayoffWindow(result: EcoPayoffResult, minutesRaw: string)
       exactBalanceNote: null,
     };
   }
-  if (!result.complete) {
+  if (result.precision === 'blocked') {
     return {
-      verdict: 'partial',
-      statusLabel: '仅部分计入',
+      verdict: 'blocked',
+      statusLabel: '暂不估算',
       tone: 'warn',
       windowSeconds,
       netLabour: 0,
@@ -115,7 +175,8 @@ export function analyzePayoffWindow(result: EcoPayoffResult, minutesRaw: string)
   }
 
   const zeroWorkers = totalWorkers === 0;
-  const noExtraGain = !zeroWorkers && result.balance === null;
+  const zeroFarmersOnly = Boolean(result.farmReseed?.zeroFarmers);
+  const noExtraGain = !zeroWorkers && !zeroFarmersOnly && result.balance === null;
   const researchIncomplete = result.time > 0 && windowSeconds < result.time;
 
   let netText: string;
@@ -152,9 +213,9 @@ export function analyzePayoffWindow(result: EcoPayoffResult, minutesRaw: string)
   }
 
   let verdict: PayoffWindowVerdict = baseVerdict;
-  if (zeroWorkers) {
+  if (zeroWorkers || zeroFarmersOnly) {
     verdict = 'zero-workers';
-    statusLabel = '无人采集';
+    statusLabel = zeroFarmersOnly && !zeroWorkers ? '没有农夫' : '无人采集';
     tone = 'neutral';
   } else if (noExtraGain) {
     verdict = 'no-gain';
@@ -195,15 +256,33 @@ export function analyzePayoffWindow(result: EcoPayoffResult, minutesRaw: string)
   };
 }
 
+/** 移动底栏摘要行文案（与结果卡同源，绝不另推一套）。 */
+export function buildEcoDockSummary(result: EcoPayoffResult): string | null {
+  if (result.state === 'invalid') return null;
+  if (result.state === 'free') return '自动免费 · 无新增投入';
+  if (result.state === 'already') return '已研究 · 无新增投入';
+  if (result.precision === 'blocked') return '暂不估算 · 仅看分项';
+  const prefix = result.precision === 'estimated' ? '估算' : '精确';
+  if (result.balance === null) return `${prefix} · 无有限平衡时间`;
+  const clock = fmtClock(result.balance);
+  return result.targetCategory === 'farm' ? `${prefix} · 稳态约 ${clock}` : `${prefix} · 约 ${clock}`;
+}
+
+/** 递归收集所有缺失且当前可研的前置科技（按前置顺序排列，如 target=12 返回 [14, 13]）。 */
 export function findMissingPrereqTechs(ctx: ProductionContext, config: EcoPayoffConfig, available: Tech[], known: Set<number>): Tech[] {
   const allowed = new Set(available.map((t) => t.id));
   const missingIds = new Set<number>();
-  const check = (id: number) => {
+  const walk = (id: number, visited: Set<number>) => {
     const pre = ctx.core.techById[id]?.pre;
-    if (pre && !known.has(pre) && allowed.has(pre)) missingIds.add(pre);
+    if (!pre || visited.has(pre)) return;
+    visited.add(pre);
+    if (!known.has(pre) && allowed.has(pre)) {
+      walk(pre, visited);
+      missingIds.add(pre);
+    }
   };
-  for (const id of known) if (allowed.has(id)) check(id);
-  if (allowed.has(config.target) && !known.has(config.target)) check(config.target);
+  for (const id of known) if (allowed.has(id)) walk(id, new Set([id]));
+  if (allowed.has(config.target) && !known.has(config.target)) walk(config.target, new Set([config.target]));
   return [...missingIds].map((id) => ctx.core.techById[id]).filter((t): t is Tech => Boolean(t));
 }
 
@@ -223,6 +302,7 @@ export function partitionPayoffResources(resources: readonly PayoffResource[]): 
   const activeZero: PayoffResource[] = [];
   const idle: PayoffResource[] = [];
   for (const r of resources) {
+    if (!r.reliable) continue;
     if (r.gain > 0 || r.gainPerMinute > 0) {
       gained.push(r);
     } else if (r.workers > 0 || r.beforeIncome > 0 || r.afterIncome > 0) {

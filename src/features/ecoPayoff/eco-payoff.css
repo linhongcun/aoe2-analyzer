@@ -62,9 +62,13 @@
   align-items: stretch;
   width: 100%;
   min-width: 138px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   overflow: hidden;
   box-sizing: border-box;
 }
+.eco-stepper.is-invalid { border-color: var(--color-bad); }
 .eco-stepper-btn {
   display: inline-flex;
   align-items: center;
@@ -144,6 +148,11 @@
   .eco-techs-card, .eco-method-details { padding: 0; }
   .eco-techs-details > summary, .eco-method-details > summary { padding: var(--space-4) var(--space-5); }
   .eco-techs-body, .eco-method-body { padding: 0 var(--space-5) var(--space-5); }
+}
+
+@media (max-width: 900px) {
+  /* issue 2614：移动端配置区与结果区保持 32px 清晰分隔。 */
+  .eco-payoff .eco-columns { gap: 32px; }
 }
 
 @media (max-width: 720px) {

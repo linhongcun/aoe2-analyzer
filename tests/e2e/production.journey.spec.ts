@@ -485,3 +485,16 @@ test('issue 2584: 恢复供给默认值清除勃艮第葡萄园/越南纸币/魏
     for (const re of c.forbiddenParams) expect(backHash, `${c.label} back hash`).not.toMatch(re);
   }
 });
+
+test('eco-payoff and production handoff preserves non-preset walk/farm decimals and fallback suffix (issue 2614)', async ({ page }) => {
+  await openRoute(page, '/eco-payoff?civ=Britons&age=3&target=202&known=&distance=1.5&farm=1.5&minutes=10&food=10&wood=10&gold=0&stone=0', '[data-testid="eco-balance"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  const toProd = page.locator('.tool-foot a', { hasText: '持续生产工具' });
+  await expect(toProd).toHaveAttribute('href', /walk=1\.5.*farm=1\.5|farm=1\.5.*walk=1\.5/);
+  await toProd.click();
+  await expect(page.getByRole('combobox', { name: '木金石单程距离', exact: true })).toHaveValue('1.5');
+  await expect(page.getByRole('combobox', { name: '农田单程距离', exact: true })).toHaveValue('1.5');
+  const toEco = page.locator('.tool-foot a', { hasText: '经济科技收益' });
+  await expect(toEco).toHaveAttribute('href', /distance=1\.5.*farm=1\.5|farm=1\.5.*distance=1\.5/);
+});

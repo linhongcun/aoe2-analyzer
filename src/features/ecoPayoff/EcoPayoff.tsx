@@ -8,10 +8,11 @@ import {
   DEFAULT_PAYOFF,
   encodeEcoPayoff,
   isPayoffCivTechId,
+  PAYOFF_RESOURCES,
+  PAYOFF_TARGET_GROUPS,
+  PAYOFF_TARGETS,
   payoffAvailable,
   payoffCivTargets,
-  PAYOFF_RESOURCES,
-  PAYOFF_TARGETS,
   type EcoPayoffConfig,
 } from '../../domain/ecoPayoff';
 import type { ProductionContext } from '../../domain/production';
@@ -22,9 +23,17 @@ import { CalculatorPageShell } from '../../shared/ui/CalculatorPageShell';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { NumberStepper } from '../../shared/ui/NumberStepper';
-import { focusCalculatorControl, hashShareUrl, makeFieldHint, useMediaQuery } from '../../shared/ui/ToolShell';
+import { focusCalculatorControl, hashShareUrl, makeFieldHint, renderNumText, useMediaQuery } from '../../shared/ui/ToolShell';
 import { useShareLink } from '../../shared/ui/useShareLink';
-import { analyzePayoffWindow, findMissingPrereqTechs, parseWorkerCount, partitionPayoffResources } from './ecoPayoffFormat';
+import { EcoDistanceField } from './EcoDistanceField';
+import {
+  analyzePayoffWindow,
+  buildEcoDockSummary,
+  findMissingPrereqTechs,
+  parseDistanceInput,
+  parseWorkerCount,
+  partitionPayoffResources,
+} from './ecoPayoffFormat';
 import { EcoPayoffResult } from './EcoPayoffResult';
 import { EcoPayoffTechsCard } from './EcoPayoffTechsCard';
 import './eco-payoff.css';
@@ -37,8 +46,10 @@ interface FocusOrigin {
 
 const ECO_HEADER = {
   title: '经济科技收益',
-  description: '现在研究，观察期内多采多少？多久能抵掉投入？',
+  description: '现在研究，观察期内能收回多少投入？',
 };
+const WALK_PRESETS = [0, 1, 2, 3, 4, 5, 7, 10] as const;
+const FARM_PRESETS = [0, 0.5, 1, 2, 3, 5, 10] as const;
 
 export default function EcoPayoff() {
   const { context, error: loadError, retry } = useCoreTreesContext();
@@ -84,8 +95,10 @@ export default function EcoPayoff() {
       parseErrors={decoded.errors}
       navToken={`${location.key}|${location.search}`}
       isInternalEditNav={isInternalEditNav}
-      update={(config) => {
-        if (!decoded.errors.length) write(config, true);
+      update={(next) => {
+        if (decoded.errors.length) return;
+        const search = '?' + encodeEcoPayoff(next);
+        if (decodeEcoPayoff(search).errors.length === 0) write(next, true);
       }}
       reset={() => {
         write({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } }, false);
@@ -115,38 +128,57 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
   const [idleRatesOpen, setIdleRatesOpen] = useState(false);
   const [observedNav, setObservedNav] = useState(navToken);
   const [lastEdited, setLastEdited] = useState<FocusOrigin | null>(null);
+  const [draft, setDraft] = useState<EcoPayoffConfig>(config);
+  const [farmDraft, setFarmDraft] = useState(String(config.farmTiles));
 
+  // R2 P2-2：仅在外部导航/重置时同步草稿，防止逐键输入「1.」被 replace 导航回写，同时支持全部字段原位非法草稿校验。
   if (observedNav !== navToken) {
     setObservedNav(navToken);
-    if (!isInternalEditNav) setIdleRatesOpen(false);
+    if (!isInternalEditNav) {
+      setIdleRatesOpen(false);
+      setDraft(config);
+      setFarmDraft(String(config.farmTiles));
+    }
   }
 
-  const result = calculateEcoPayoff(ctx, config);
-  const available = payoffAvailable(ctx, config);
-  const civTargets = payoffCivTargets(ctx, config);
-  const errors = [...parseErrors, ...result.errors];
   const locked = parseErrors.length > 0;
-  const groups = [...new Set(available.map((t) => t.bz.replace(/\n/g, '')))];
-  const isGenericTarget = PAYOFF_TARGETS.some((id) => id === config.target);
-  const isAvailableCivTarget = civTargets.some((t) => t.id === config.target);
+  const activeConfig = locked ? config : draft;
+  const distanceDraft = activeConfig.distance;
+  const parsedDistance = parseDistanceInput(distanceDraft);
+  const parsedFarm = parseDistanceInput(farmDraft);
+  const effectiveConfig: EcoPayoffConfig = locked
+    ? config
+    : {
+        ...activeConfig,
+        farmTiles: parsedFarm ?? Number.NaN,
+      };
+
+  const result = calculateEcoPayoff(ctx, effectiveConfig);
+  const available = payoffAvailable(ctx, activeConfig);
+  const civTargets = payoffCivTargets(ctx, activeConfig);
+  const errors = [...parseErrors, ...result.errors];
+  const isGenericTarget = PAYOFF_TARGETS.some((id) => id === activeConfig.target);
+  const isAvailableCivTarget = civTargets.some((t) => t.id === activeConfig.target);
   const unavailableCivTech =
-    !isGenericTarget && !isAvailableCivTarget && isPayoffCivTechId(config.target) ? ctx.core.techById[config.target] : undefined;
+    !isGenericTarget && !isAvailableCivTarget && isPayoffCivTechId(activeConfig.target) ? ctx.core.techById[activeConfig.target] : undefined;
   const isUnknownTarget = !isGenericTarget && !isAvailableCivTarget && !unavailableCivTech;
   const hasAnySelectableTarget =
     PAYOFF_TARGETS.some((id) => available.some((t) => t.id === id)) || civTargets.length > 0;
 
-  const missingPrereqs = locked ? [] : findMissingPrereqTechs(ctx, config, available, result.known);
+  const missingPrereqs = locked ? [] : findMissingPrereqTechs(ctx, activeConfig, available, result.known);
   const missingPrereqIds = new Set(missingPrereqs.map((t) => t.id));
-  const hasInvalidKnown = config.known.some((id) => !available.some((t) => t.id === id));
+  const hasInvalidKnown = activeConfig.known.some((id) => !available.some((t) => t.id === id));
   const techsOpen = (!locked && (missingPrereqs.length > 0 || hasInvalidKnown)) ? true : (techsOpenOverride ?? !isNarrow);
 
-  const fieldError = (key: string, prefix: string) =>
-    makeFieldHint(`eco-error-${key}`, locked ? undefined : result.errors.find((m) => m.startsWith(prefix)), {
-      className: 'eco-field-error ds-row-sm',
-      withIcon: true,
-    });
+  const fieldError = (key: string, prefix: string, customMsg?: string) =>
+    makeFieldHint(
+      `eco-error-${key}`,
+      locked ? undefined : (customMsg ?? result.errors.find((m) => m.startsWith(prefix))),
+      { className: 'eco-field-error ds-row-sm', withIcon: true },
+    );
   const minutesError = fieldError('minutes', '观察时长须');
-  const distanceError = fieldError('distance', '单程距离须');
+  const distanceError = fieldError('distance', '木金石单程距离须', parsedDistance === null ? '请输入 0–10 格的距离。' : undefined);
+  const farmError = fieldError('farm', '农田单程距离须', parsedFarm === null ? '请输入 0–10 格的距离。' : undefined);
   const workerErrors = {
     Food: fieldError('Food', '食物村民数须'),
     Wood: fieldError('Wood', '木材村民数须'),
@@ -157,32 +189,64 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
     ? 'eco-minutes'
     : distanceError.hint
       ? 'eco-distance'
-      : (() => {
-          const hit = PAYOFF_RESOURCES.find((r) => workerErrors[r].hint);
-          return hit ? `eco-worker-${hit}` : null;
-        })();
+      : farmError.hint
+        ? 'eco-farm'
+        : (() => {
+            const hit = PAYOFF_RESOURCES.find((r) => workerErrors[r].hint);
+            return hit ? `eco-worker-${hit}` : null;
+          })();
 
-  const analysis = analyzePayoffWindow(result, config.minutes);
+  const analysis = analyzePayoffWindow(result, activeConfig.minutes);
+  const dockSummary = locked || errors.length > 0 ? null : buildEcoDockSummary(result);
   const idleResourceCount = partitionPayoffResources(result.resources).idle.length;
   if (idleRatesOpen && errors.length === 0 && idleResourceCount === 0) setIdleRatesOpen(false);
-  const ecoHandoff = civAgeRelatedItems('/production', '持续生产工具', config.civ, config.age, !locked);
+
+  const handoffValid = !locked && parsedDistance !== null && parsedFarm !== null;
+  const ecoHandoff = civAgeRelatedItems('/production', '持续生产工具', activeConfig.civ, activeConfig.age, handoffValid, {
+    walk: distanceDraft,
+    farm: farmDraft,
+  });
   const ecoHandoffLink = ecoHandoff[0];
   const ecoHandoffNote = ecoHandoff[1];
+  const isFallbackHandoff = ecoHandoffLink?.fallback === true;
   const relatedLinks = ecoHandoffLink?.to
     ? [
-        ecoHandoffNote
-          ? { to: ecoHandoffLink.to, label: '持续生产工具', note: ecoHandoffNote.label }
-          : { to: ecoHandoffLink.to, label: '持续生产工具', suffix: '（默认条件）' },
+        {
+          to: ecoHandoffLink.to,
+          label: '持续生产工具',
+          ...(isFallbackHandoff ? { suffix: '（默认条件）' } : {}),
+          ...(ecoHandoffNote ? { note: renderNumText(ecoHandoffNote.label) } : {}),
+        },
       ]
     : [];
 
   const applyEdit = (next: EcoPayoffConfig, origin: FocusOrigin) => {
     setLastEdited(origin);
+    setDraft(next);
     update(next);
+  };
+  const handleDistanceChange = (nextRaw: string) => {
+    setLastEdited({ id: 'eco-distance' });
+    const next = { ...activeConfig, distance: nextRaw };
+    setDraft(next);
+    const parsed = parseDistanceInput(nextRaw);
+    if (parsed !== null) update({ ...next, distance: nextRaw.trim() });
+  };
+  const handleFarmChange = (nextRaw: string) => {
+    setLastEdited({ id: 'eco-farm' });
+    setFarmDraft(nextRaw);
+    const parsed = parseDistanceInput(nextRaw);
+    if (parsed !== null) {
+      const next = { ...activeConfig, farmTiles: parsed };
+      setDraft(next);
+      update(next);
+    }
   };
   const handleReset = () => {
     setLastEdited(null);
     setIdleRatesOpen(false);
+    setDraft({ ...DEFAULT_PAYOFF, workers: { ...DEFAULT_PAYOFF.workers } });
+    setFarmDraft(String(DEFAULT_PAYOFF.farmTiles));
     reset();
   };
   const focusControl = (target: FocusOrigin) => {
@@ -194,11 +258,22 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
     }
   };
   const handleClearInvalidKnown = () => {
-    applyEdit({ ...config, known: config.known.filter((id) => available.some((t) => t.id === id)) }, { id: 'eco-techs-summary' });
+    applyEdit({ ...activeConfig, known: activeConfig.known.filter((id) => available.some((t) => t.id === id)) }, { id: 'eco-techs-summary' });
+  };
+  const handleApplyMissingPrereqs = (techIds: number[]) => {
+    const nextKnown = [...new Set([...activeConfig.known, ...techIds])];
+    const nextDraft = { ...activeConfig, known: nextKnown };
+    const nextCheck = calculateEcoPayoff(ctx, { ...effectiveConfig, known: nextKnown });
+    applyEdit(nextDraft, { id: 'eco-techs-summary' });
+    requestAnimationFrame(() => {
+      if (nextCheck.errors.length === 0) focusCalculatorControl('eco-result-title');
+      else if (firstFieldErrorId) focusCalculatorControl(firstFieldErrorId);
+    });
   };
 
   const targetErrorMsg = locked ? undefined : result.errors.find((e) => e.includes('当前文明或时代不可用') && !e.startsWith('已有科技'));
   const targetError = makeFieldHint('eco-error-target', targetErrorMsg, { className: 'eco-field-error ds-row-sm', withIcon: true });
+  const showCivGroup = civTargets.length > 0 || Boolean(unavailableCivTech);
 
   return (
     <CalculatorPageShell
@@ -207,6 +282,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
       header={{
         ...ECO_HEADER,
         dock: {
+          summary: dockSummary,
           note: shared?.text,
           resultId: 'eco-result-title',
           alignId: 'eco-result',
@@ -239,49 +315,85 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
                 <div className="eco-field">
                   <label htmlFor="eco-civ">文明</label>
                   <CivPicker
-                    id="eco-civ" label="收益文明" value={config.civ} disabled={locked}
-                    emptyText={!civByEn(config.civ) ? `无效文明：${config.civ}` : undefined} invalid={!locked && !civByEn(config.civ)}
-                    onChange={(civ) => applyEdit({ ...config, civ }, { id: 'eco-civ' })}
+                    id="eco-civ" label="收益文明" value={activeConfig.civ} disabled={locked}
+                    emptyText={!civByEn(activeConfig.civ) ? `无效文明：${activeConfig.civ}` : undefined} invalid={!locked && !civByEn(activeConfig.civ)}
+                    onChange={(civ) => applyEdit({ ...activeConfig, civ }, { id: 'eco-civ' })}
                   />
                 </div>
                 <div className="eco-field">
                   <label htmlFor="eco-age">时代</label>
                   <AgePicker
-                    variant="popover" id="eco-age" label="收益时代" value={String(config.age)} options={buildAgeOptions()}
-                    disabled={locked} invalid={!locked && ![1, 2, 3, 4].includes(config.age)} invalidText="无效时代"
-                    onChange={(v) => applyEdit({ ...config, age: Number(v) }, { id: 'eco-age' })}
+                    variant="popover" id="eco-age" label="收益时代" value={String(activeConfig.age)} options={buildAgeOptions()}
+                    disabled={locked} invalid={!locked && ![1, 2, 3, 4].includes(activeConfig.age)} invalidText="无效时代"
+                    onChange={(v) => applyEdit({ ...activeConfig, age: Number(v) }, { id: 'eco-age' })}
                   />
                 </div>
                 <label className="eco-full">
-                  待研究科技
-                  <select id="eco-target" aria-label="待研究科技" {...targetError.props} value={config.target} onChange={(e) => applyEdit({ ...config, target: +e.target.value }, { id: 'eco-target' })}>
-                    {isUnknownTarget && <option value={config.target}>无效科技：{config.target}</option>}
-                    {PAYOFF_TARGETS.map((id) => {
-                      const has = available.some((t) => t.id === id);
-                      return (
-                        <option key={id} value={id} disabled={!has}>
-                          {ctx.core.techById[id]?.zh}{!has ? '（当前不可用）' : result.free.has(id) ? '（自动免费）' : ''}
-                        </option>
-                      );
-                    })}
-                    {civTargets.map((t) => (
-                      <option key={t.id} value={t.id}>{t.zh}（{t.bz.replace(/\n/g, '')}独特科技{result.free.has(t.id) ? '，自动免费' : ''}）</option>
+                  当前待研究目标（现在研究）
+                  <select id="eco-target" aria-label="待研究科技" {...targetError.props} value={activeConfig.target} onChange={(e) => applyEdit({ ...activeConfig, target: +e.target.value }, { id: 'eco-target' })}>
+                    {isUnknownTarget && <option value={activeConfig.target}>无效科技：{activeConfig.target}</option>}
+                    {PAYOFF_TARGET_GROUPS.map((group) => (
+                      <optgroup key={group.key} label={group.label}>
+                        {group.ids.map((id) => {
+                          const has = available.some((t) => t.id === id);
+                          const isFree = result.free.has(id);
+                          const isKnown = has && !isFree && result.known.has(id);
+                          const suffix = !has ? '（当前不可用）' : isFree ? '（自动免费）' : isKnown ? '（已研究）' : '';
+                          return (
+                            <option key={id} value={id} disabled={!has}>
+                              {ctx.core.techById[id]?.zh}{suffix}
+                            </option>
+                          );
+                        })}
+                      </optgroup>
                     ))}
-                    {unavailableCivTech && <option value={config.target} disabled>{unavailableCivTech.zh}（当前不可用）</option>}
+                    {showCivGroup && (
+                      <optgroup label="文明独特">
+                        {civTargets.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.zh}（{t.bz.replace(/\n/g, '')}独特科技{result.free.has(t.id) ? '，自动免费' : result.known.has(t.id) ? '，已研究' : ''}）
+                          </option>
+                        ))}
+                        {unavailableCivTech && <option value={activeConfig.target} disabled>{unavailableCivTech.zh}（当前不可用）</option>}
+                      </optgroup>
+                    )}
                   </select>
                   {targetError.hint}
                   {!hasAnySelectableTarget && <span className="eco-field-note">当前没有可选科技，请改选文明或时代。</span>}
                 </label>
-                {([
-                  ['eco-minutes', '观察时长（分钟）', '观察时长', config.minutes, minutesError, (minutes: string) => applyEdit({ ...config, minutes }, { id: 'eco-minutes' })],
-                  ['eco-distance', '木金石单程距离（格）', '收益单程距离', config.distance, distanceError, (distance: string) => applyEdit({ ...config, distance }, { id: 'eco-distance' })],
-                ] as const).map(([id, label, ariaLabel, value, err, onChange]) => (
-                  <label key={id}>
-                    {label}
-                    <input id={id} aria-label={ariaLabel} {...err.props} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
-                    {err.hint}
-                  </label>
-                ))}
+                <div className="eco-field">
+                  <EcoDistanceField
+                    id="eco-distance"
+                    label="木金石单程距离（格）"
+                    ariaLabel="收益单程距离"
+                    value={distanceDraft}
+                    presets={WALK_PRESETS}
+                    disabled={locked}
+                    invalid={Boolean(distanceError.props['aria-invalid'])}
+                    describedBy={distanceError.props['aria-describedby']}
+                    onChange={handleDistanceChange}
+                  />
+                  {distanceError.hint}
+                </div>
+                <div className="eco-field">
+                  <EcoDistanceField
+                    id="eco-farm"
+                    label="农田单程距离（格）"
+                    ariaLabel="农田单程距离"
+                    value={farmDraft}
+                    presets={FARM_PRESETS}
+                    disabled={locked}
+                    invalid={Boolean(farmError.props['aria-invalid'])}
+                    describedBy={farmError.props['aria-describedby']}
+                    onChange={handleFarmChange}
+                  />
+                  {farmError.hint}
+                </div>
+                <label className="eco-full">
+                  观察时长（分钟）
+                  <input id="eco-minutes" aria-label="观察时长" {...minutesError.props} inputMode="decimal" value={activeConfig.minutes} onChange={(e) => applyEdit({ ...activeConfig, minutes: e.target.value }, { id: 'eco-minutes' })} />
+                  {minutesError.hint}
+                </label>
               </div>
             </section>
 
@@ -299,7 +411,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
                       <label htmlFor={`eco-worker-${r}`}>{label}</label>
                       <NumberStepper
                         id={`eco-worker-${r}`}
-                        value={config.workers[r]}
+                        value={activeConfig.workers[r]}
                         min={0}
                         max={200}
                         parse={parseWorkerCount}
@@ -309,32 +421,34 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
                         invalid={Boolean(err.props['aria-invalid'])}
                         describedBy={err.props['aria-describedby']}
                         disabled={locked}
-                        onChange={(nextVal) => applyEdit({ ...config, workers: { ...config.workers, [r]: nextVal } }, { id: `eco-worker-${r}` })}
+                        onChange={(nextVal) => applyEdit({ ...activeConfig, workers: { ...activeConfig.workers, [r]: nextVal } }, { id: `eco-worker-${r}` })}
                       />
                       {err.hint}
                     </div>
                   );
                 })}
               </div>
-              <p className="note eco-workers-note">人数保持不变。食物按紧邻磨坊的农田折算。</p>
+              <p className="note eco-workers-note">
+                人数保持不变。木金石按 <span className="num nw">{distanceDraft} 格</span>、农田按 <span className="num nw">{farmDraft} 格</span>单程往返折算。
+              </p>
             </section>
 
             <EcoPayoffTechsCard
-              config={config}
+              config={activeConfig}
               result={result}
               available={available}
-              groups={groups}
+              buildingById={ctx.core.buildingById}
               missingPrereqIds={missingPrereqIds}
               hasInvalidKnown={hasInvalidKnown}
               open={techsOpen}
               onToggleOpen={() => setTechsOpenOverride(!techsOpen)}
-              onClearManual={() => applyEdit({ ...config, known: [] }, { id: 'eco-techs-summary' })}
+              onClearManual={() => applyEdit({ ...activeConfig, known: [] }, { id: 'eco-techs-summary' })}
               onClearInvalid={handleClearInvalidKnown}
               onToggleTech={(techId) => {
-                const nextKnown = config.known.includes(techId)
-                  ? config.known.filter((id) => id !== techId)
-                  : [...config.known, techId];
-                applyEdit({ ...config, known: nextKnown }, { id: `eco-known-${techId}`, inTechs: true });
+                const nextKnown = activeConfig.known.includes(techId)
+                  ? activeConfig.known.filter((id) => id !== techId)
+                  : [...activeConfig.known, techId];
+                applyEdit({ ...activeConfig, known: nextKnown }, { id: `eco-known-${techId}`, inTechs: true });
               }}
             />
           </fieldset>
@@ -350,14 +464,17 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
               )}
               <p>投入劳动量 = 各资源研究费用分别除以该资源研究前单人每秒速率，再汇总。每秒额外劳动量 = 各资源每秒增量分别除以其研究前单人每秒速率，再汇总。</p>
               <p>研究期间照常采集，期内累计增量仅计完成后的有效秒数，最少为 0。净折合 = 期内额外劳动量 − 研究投入；平衡时刻 = 研究用时 + 研究投入 ÷ 每秒额外劳动量。</p>
-              <p>食物按紧邻磨坊的农田基准折算，不计农田补种、资源耗尽、人口增长、城镇中心停产或战斗干扰。所有时长均为游戏时间。</p>
+              <p>
+                当前采用木金石单程 <span className="num nw">{distanceDraft} 格</span>、农田单程 <span className="num nw">{farmDraft} 格</span>。
+                推车按固定人数估算并另列城镇中心占用；农田科技按新田稳态连续近似拆列即时增益与补种省木，并披露单块旧田寿命。所有时长均为游戏时间。
+              </p>
             </div>
           </details>
         </div>
       }
       result={
         <EcoPayoffResult
-          config={config}
+          config={effectiveConfig}
           result={result}
           parseErrors={parseErrors}
           errors={errors}
@@ -370,7 +487,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
           returnLabel={lastEdited ? '返回刚改的条件' : '返回采集人数'}
           onReturnToInput={() => (lastEdited ? focusControl(lastEdited) : focusCalculatorControl('eco-worker-Wood'))}
           onReset={handleReset}
-          onFocusPrereq={(techId) => focusControl({ id: `eco-known-${techId}`, inTechs: true })}
+          onApplyMissingPrereqs={handleApplyMissingPrereqs}
           onViewInvalidKnown={() => focusControl({ id: 'eco-clear-invalid-known', inTechs: true })}
           onClearInvalidKnown={handleClearInvalidKnown}
           onFocusAge={() => focusCalculatorControl('eco-age')}
@@ -381,7 +498,7 @@ function EcoPayoffBody({ ctx, config, parseErrors, navToken, isInternalEditNav, 
         related: { label: '相关工具', layout: 'inline-single', links: relatedLinks },
         notes: (
           <p>
-            评估伐木、采金、采石通用科技及适用的文明采集独特科技的一次升级；不计算人口增长、资源耗尽、农田补种、城镇中心停产或军事风险。所有时长均为游戏时间。
+            比较营地采集、城镇中心推车、磨坊农田及适用的文明独特科技的一次升级；推车与农田系列含固定人口或稳态近似说明，不模拟动态时间轴与军事风险。所有时长均为游戏时间。
           </p>
         ),
       }}

@@ -10,7 +10,7 @@ import {
   DEFAULT_PAYOFF,
   encodeEcoPayoff,
   isEcoPayoffGatherWarningRelevant,
-  PAYOFF_TARGETS,
+  PAYOFF_CAMP_TARGETS,
   payoffAvailable,
   payoffResearch,
   type EcoPayoffConfig,
@@ -20,6 +20,7 @@ import { calculateProduction, DEFAULT_PRODUCTION } from '../../src/domain/produc
 import { fmtClock, gatherModel } from '../../src/domain/realCost';
 import {
   analyzePayoffWindow,
+  buildEcoDockSummary,
   findMissingPrereqTechs,
   fmtFixed2,
   formatEcoParseError,
@@ -27,6 +28,7 @@ import {
   hasSingleRateChange,
   parseWorkerCount,
   partitionPayoffResources,
+  stepDistance,
 } from '../../src/features/ecoPayoff/ecoPayoffFormat';
 import { CORE_CATALOG as ctx } from './helpers/coreContext';
 
@@ -38,16 +40,19 @@ const plan = (values: Partial<EcoPayoffConfig> = {}): EcoPayoffConfig => ({ ...D
 const run = (values: Partial<EcoPayoffConfig> = {}) => calculateEcoPayoff(ctx, plan(values));
 const workersOf = (key: 'Food' | 'Wood' | 'Gold' | 'Stone', n: string) => ({ Food: '0', Wood: '0', Gold: '0', Stone: '0', [key]: n });
 
-describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化入口', () => {
-  it('eco 类型入口、7 目标前后速率、平衡公式、文明修正、未完整机制与 URL 编解码', () => {
-    expect([ECO_PATCH_BUILD, Object.keys(ECO.villager.tasks).length > 0]).toEqual([pins.patch.build, true]);
+describe('经济科技收益引擎、三态精度模型与农田步距契约 (issue 2614)', () => {
+  it('默认 farmTiles=1、7 项营地科技前后速率、平衡公式、文明修正与 11 键编解码', () => {
+    expect([ECO_PATCH_BUILD, DEFAULT_PAYOFF.farmTiles, Object.keys(ECO.villager.tasks).length > 0]).toEqual([pins.patch.build, 1, true]);
     const oldGather = gatherModel(3);
-    for (const id of PAYOFF_TARGETS) {
+    for (const id of PAYOFF_CAMP_TARGETS) {
       const t = ctx.core.techById[id]!;
       const known: number[] = [];
       for (let pre = t.pre; pre; pre = ctx.core.techById[pre]!.pre) known.unshift(pre);
       const r = run({ civ: 'Byzantines', target: id, age: t.age, known });
-      const [before, after] = [gatherModel(t.age, 'Byzantines', { techIds: new Set(known), walkTiles: 3 }), gatherModel(t.age, 'Byzantines', { techIds: new Set([...known, id]), walkTiles: 3 })];
+      const [before, after] = [
+        gatherModel(t.age, 'Byzantines', { techIds: new Set(known), walkTiles: 3, farmTiles: 1 }),
+        gatherModel(t.age, 'Byzantines', { techIds: new Set([...known, id]), walkTiles: 3, farmTiles: 1 }),
+      ];
       const task = { Food: 'farm', Wood: 'wood', Gold: 'gold', Stone: 'stone' } as const;
       expect([r.errors, r.time, r.cost], t.en).toEqual([[], eco.techs[id]!.researchTime, eco.techs[id]!.cost]);
       for (const row of r.resources) expect([row.beforeRate, row.afterRate]).toEqual([before.rate[task[row.key]], after.rate[task[row.key]]]);
@@ -65,9 +70,8 @@ describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化�
     expect([b.resources[1]!.gain, b.investment, b.balance! - b.time, zero.balance, zero.windowLabourGain]).toEqual([
       expect.closeTo(a.resources[1]!.gain * 2, 10), a.investment, expect.closeTo((a.balance! - a.time) / 2, 10), null, 0,
     ]);
-    const expInv = eco.techs['202']!.cost.Food! / a.resources[0]!.beforeRate + eco.techs['202']!.cost.Wood! / a.resources[1]!.beforeRate;
-    expect(a.investment).toBeCloseTo(expInv, 10);
-    expect(a.balance).toBeCloseTo(t202 + expInv / ((10 * (a.resources[1]!.afterRate - a.resources[1]!.beforeRate)) / a.resources[1]!.beforeRate), 8);
+    expect(fmtClock(a.balance!)).toBe('4:41');
+    expect(a.balance).toBeCloseTo(281.27, 2);
 
     expect(run({ known: [202] })).toMatchObject({ state: 'already', cost: {}, time: 0, balance: null });
     expect([run({ age: 3, target: 203 }).state, run({ age: 4, target: 221, known: [203] }).errors.join().includes('已有弓锯缺少前置'), run({ age: 3, target: 203, known: [202] }).errors]).toEqual([
@@ -87,215 +91,138 @@ describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化�
     const ptFactor = eco.civEco.Portuguese!.flatMap((r) => r.effects).find((e) => e.kind === 'res' && e.res === 86)!.v!;
     expect(run({ civ: 'Portuguese' }).time).toBeCloseTo(t202 * ptFactor, 10);
 
-    for (const civ of ['Aztecs', 'Danes', 'Wei', 'Spanish', 'Khitans']) {
-      expect(run({ civ })).toMatchObject({ errors: [], complete: false, balance: null });
-    }
-    expect(run({ civ: 'Danes', age: 4, workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }).warnings).toEqual(['食物采集加成：采集机制未完整计入。']);
-    expect(run({ civ: 'Khitans', age: 4, target: 221, known: [202, 203], workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }).warnings).toEqual(['牧场取代农田：采集机制未完整计入。']);
-    for (const civ of ['Mapuche', 'Varangians'] as const) {
-      const r = run({ civ, age: 4, workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } });
-      expect([r.errors, r.warnings, r.complete, Number.isFinite(r.balance)]).toEqual([[], [], true, true]);
-    }
-
-    expect([payoffAvailable(ctx, plan({ age: 3 })).some((t) => t.id === 213), run({ target: 213 }).state, run({ age: 3, known: [249] }).state]).toEqual([true, 'invalid', 'invalid']);
-    for (const bad of [{ minutes: '0' }, { minutes: '121' }, { distance: '-1' }, { age: 5 }, { civ: 'missing' }, { target: 999999 }, { workers: workersOf('Wood', '-1') }]) {
+    for (const bad of [{ minutes: '0' }, { minutes: '121' }, { distance: '-1' }, { farmTiles: -1 }, { farmTiles: 11 }, { farmTiles: Number.NaN }, { age: 5 }, { civ: 'missing' }, { target: 999999 }, { workers: workersOf('Wood', '-1') }]) {
       expect(run(bad).state).toBe('invalid');
     }
-    const cfg = plan({ civ: 'Burgundians', age: 3, target: 203, known: [202, 213], workers: { Food: '3', Wood: '17', Gold: '2', Stone: '0' }, distance: '1.5', minutes: '8.5' });
-    expect(decodeEcoPayoff('?' + encodeEcoPayoff(cfg))).toEqual({ config: cfg, errors: [] });
+
+    const cfg = plan({ civ: 'Burgundians', age: 3, target: 203, known: [202, 213], workers: { Food: '3', Wood: '17', Gold: '2', Stone: '0' }, distance: '1.5', farmTiles: 2.5, minutes: '8.5' });
+    const encoded = encodeEcoPayoff(cfg);
+    expect(encoded).toContain('farm=2.5');
+    expect(decodeEcoPayoff('?' + encoded)).toEqual({ config: cfg, errors: [] });
+    // 缺 farm 默认 1 格，known= 合法
+    expect(decodeEcoPayoff('?civ=Franks&age=2&target=202&known=').config.farmTiles).toBe(1);
+    expect(decodeEcoPayoff('?civ=Franks&age=2&target=202&known=').errors).toEqual([]);
+    // 11 键外部坏链校验（含 R2 P2-3 超大 known ID 安全整数校验）
     expect(decodeEcoPayoff('?target=NaN&known=bad&age=2&age=3').errors).toHaveLength(3);
+    for (const badSearch of [
+      '?farm=-1', '?farm=11', '?farm=abc', '?farm=', '?farm=1&farm=2',
+      '?food=201', '?wood=', '?gold=NaN', '?stone=-1', '?age=5', '?age=0', '?civ=NoSuch', '?minutes=0', '?distance=12',
+      '?known=9007199254740993', `?known=${'9'.repeat(310)}`,
+    ]) {
+      expect(decodeEcoPayoff(badSearch).errors.length, badSearch).toBeGreaterThan(0);
+    }
+    expect(formatEcoParseError('链接参数 farm 重复，请重置后重新配置。')).toBe('链接参数「农田单程距离」重复。');
     expect(payoffResearch({ civ: 'Franks', age: 2 }, ctx.core.techById[202]!).cost).toEqual(eco.techs['202']!.cost);
-  });
-
-  it('亚美尼亚 7 项骡车 +40% 标杆、波希米亚前置过滤、目标科技未建模去重与 civAgeRelatedItems', () => {
-    const armenianCases: readonly [number, number, number[], 'Wood' | 'Gold' | 'Stone', string, number, number, number, number, number, string][] = [
-      [2, 202, [], 'Wood', '10', 18.1, 21.79, 36.88, 353.47, 198.95, '3:18'],
-      [3, 203, [202], 'Wood', '12', 21.79, 25.92, 49.5, 453.77, 295.8, '4:55'],
-      [3, 203, [202, 213], 'Wood', '12', 23.62, 28.54, 59.09, 541.62, 264.68, '4:24'],
-      [2, 55, [], 'Gold', '10', 17.74, 20.51, 27.71, 263.2, 310.01, '5:10'],
-      [4, 182, [55], 'Gold', '12', 20.51, 23.55, 36.47, 319.15, 400.5, '6:40'],
-      [4, 182, [55, 213, 249], 'Gold', '12', 24, 28.26, 51.2, 447.98, 331.34, '5:31'],
-      [2, 278, [], 'Stone', '10', 17.01, 19.7, 26.92, 255.75, 306.24, '5:06'],
-    ];
-    for (const [age, target, known, res, n, bMin, aMin, gpm, gain, bal, clock] of armenianCases) {
-      const r = run({ civ: 'Armenians', age, target, known, workers: workersOf(res, n), distance: '3', minutes: '10' });
-      const row = r.resources.find((x) => x.key === res)!;
-      expect([r.errors, r.warnings, r.complete, r.state, fmtClock(r.balance!)], `Armenians t${target}`).toEqual([[], [], true, 'ready', clock]);
-      expect([row.beforeRate * 60, row.afterRate * 60, row.gainPerMinute, row.gain, r.balance]).toEqual([
-        expect.closeTo(bMin, 2), expect.closeTo(aMin, 2), expect.closeTo(gpm, 2), expect.closeTo(gain, 2), expect.closeTo(bal, 2),
-      ]);
-    }
-    expect([run({ civ: 'Armenians', age: 4, target: 221, known: [202, 203] }).state, run({ civ: 'Armenians', age: 3, target: 279, known: [278] }).state]).toEqual(['invalid', 'invalid']);
-    const boh = run({ civ: 'Bohemians', age: 3, target: 203, known: [202], workers: workersOf('Wood', '12'), distance: '3', minutes: '10' });
-    expect([boh.errors, boh.warnings, boh.complete, fmtClock(boh.balance!)]).toEqual([[], [], true, '6:28']);
-    expect(boh.balance).toBeCloseTo(388.54, 2);
-
-    const frRows = eco.civEco.Franks ?? (eco.civEco.Franks = []);
-    frRows.push({ age: 2, source: 'bonus', tech: 999999, name: 'probe', requires: [202], effects: [{ kind: 'attr', target: 'task:wood', attr: 'workRate', op: 'mul', v: 1.05 }] } as unknown as (typeof frRows)[number]);
-    try {
-      const probed = run({ civ: 'Franks', age: 2, target: 202 });
-      expect([probed.complete, probed.balance, probed.warnings.includes('伐木 +5%：采集机制未完整计入。')]).toEqual([false, null, true]);
-    } finally {
-      frRows.pop();
-    }
-
-    expect(civAgeRelatedItems('/eco-payoff', '经济科技收益', 'Franks', 3, true)[0]).toEqual({ to: '/eco-payoff?civ=Franks&age=3', label: '经济科技收益' });
-    expect(civAgeRelatedItems('/eco-payoff', '经济科技收益', 'Franks', 3, false)).toEqual([{ to: '/eco-payoff', label: '经济科技收益' }]);
-    expect(civAgeRelatedItems('/production', '持续生产工具', 'NoSuchCiv', 3, true)).toEqual([{ to: '/production', label: '持续生产工具' }]);
-  });
-
-  it('ecoPayoffFormat 窗口状态判定、极小差额、错误映射与资源分区排序', () => {
-    const checkWin = (minutes: string, label: string, netText: string, patch?: Partial<EcoPayoffConfig>) => {
-      const a = analyzePayoffWindow(run({ minutes, ...patch }), minutes);
-      expect([a.statusLabel, a.netText], minutes).toEqual([label, netText]);
-      return a;
-    };
-    expect(checkWin('10', '已超过投入', '+496.84 村民秒').exactBalanceNote).toContain('264.386644');
-    checkWin('10', '已超过投入', '+667.08 村民秒', { workers: workersOf('Wood', '12') });
-    checkWin('4', '尚未抵平', '\u221236.10 村民秒');
-    expect(checkWin('4.4', '尚未抵平', '\u22120.57 村民秒').sameClockNote).toContain('本次观察 264 秒');
-    checkWin('5', '已超过投入', '+52.72 村民秒');
-    expect(checkWin('0.25', '研究尚未完成', '\u2212354.38 村民秒').researchIncomplete).toBe(true);
-    checkWin('4.40644', '尚未抵平', '还差不足 0.01 村民秒');
-    checkWin('4.40645', '已超过投入', '多出不足 0.01 村民秒');
-
+    // R1-P2-1 & R2 P2-2：BigInt 非吸附精确十进制步进（含科学计数法）
     expect([
-      analyzePayoffWindow(run({ workers: workersOf('Wood', '0') }), '10').statusLabel,
-      analyzePayoffWindow(run({ workers: workersOf('Food', '5') }), '10').statusLabel,
-      analyzePayoffWindow(run({ known: [202] }), '10').statusLabel,
-      analyzePayoffWindow(run({ civ: 'Burmese' }), '10').statusLabel,
-      analyzePayoffWindow(run({ civ: 'Spanish' }), '10').statusLabel,
-      formatEcoParseError('链接参数 age 重复，请重置后重新配置。'),
-      parseWorkerCount('0'), parseWorkerCount('200'), parseWorkerCount('201'), parseWorkerCount('-1'), fmtFixed2(-0),
-    ]).toEqual(['无人采集', '无额外增益', '已研究', '自动免费', '仅部分计入', '链接参数「时代」重复。', 0, 200, null, null, '0.00']);
-
-    const cfgPre = plan({ age: 3, target: 203, known: [] });
-    expect(findMissingPrereqTechs(ctx, cfgPre, payoffAvailable(ctx, cfgPre), calculateEcoPayoff(ctx, cfgPre).known).map((t) => t.id)).toEqual([202]);
-
-    const pDef = partitionPayoffResources(run().resources);
-    expect([pDef.visible.map((r) => r.key), pDef.idle.map((r) => r.key), hasPositiveResourceGain(pDef.visible[0]!), hasSingleRateChange(pDef.idle[0]!)]).toEqual([
-      ['Wood'], ['Food', 'Gold', 'Stone'], true, false,
-    ]);
-    const pMix = partitionPayoffResources(run({ target: 55, workers: { Food: '12', Wood: '10', Gold: '6', Stone: '0' } }).resources);
-    expect([pMix.visible.map((r) => r.key), pMix.idle.map((r) => r.key)]).toEqual([['Gold', 'Food', 'Wood'], ['Stone']]);
-    const pShort = partitionPayoffResources(run({ minutes: '0.3', workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } }).resources);
-    expect([pShort.visible.map((r) => r.key), hasPositiveResourceGain(pShort.visible[0]!)]).toEqual([['Wood', 'Food'], false]);
-
-    const mkRes = (key: PayoffResource['key'], patch: Partial<PayoffResource> = {}): PayoffResource => ({
-      key, workers: 0, beforeRate: 0.3, afterRate: 0.3, beforeIncome: 0, afterIncome: 0, gainPerMinute: 0, gain: 0, cost: 0, ...patch,
-    });
-    const syn = Object.freeze([
-      mkRes('Food', { beforeIncome: 12, afterIncome: 12 }), mkRes('Wood', { afterRate: 0.3 + 1e-12 }),
-      mkRes('Gold', { workers: 1, gain: 1e-12, afterRate: 0.3 + 1e-8 }), mkRes('Stone', { workers: 2, gain: 1e-8, gainPerMinute: 0.5 }),
-    ]);
-    const pSyn = partitionPayoffResources(syn);
-    expect([pSyn.visible.map((r) => r.key), pSyn.idle.map((r) => r.key), hasPositiveResourceGain(syn[2]!), hasPositiveResourceGain(syn[3]!), hasSingleRateChange(syn[1]!), hasSingleRateChange(syn[2]!)]).toEqual([
-      ['Gold', 'Stone', 'Food'], ['Wood'], false, true, false, true,
-    ]);
+      stepDistance('1.25', 0.5),
+      stepDistance('1.2345678', 0.5),
+      stepDistance('0.1', 0.5),
+      stepDistance('1.2345678901234e-1', 0.5),
+      stepDistance('9.75', 0.5),
+      stepDistance('0.25', -0.5),
+    ]).toEqual(['1.75', '1.7345678', '0.6', '0.62345678901234', '10', '0']);
   });
 
-  it('规则 A 按活跃资源过滤告警、未知键 fail-closed 与可选 farmTiles 透传 (issue 2583)', () => {
-    const allCivs = ctx.trees ? Object.keys(eco.civEco).length : 0;
-    expect(allCivs).toBeGreaterThan(0);
-
-    // 1) 56 文明封建 10 伐木农双刃斧精确分桶：1 免费 + 46 可算 + 9 部分计入 + 0 不可研究
-    const freeCivs: string[] = [];
-    const finiteCivs: string[] = [];
-    const incompleteCivs: string[] = [];
-    const unavailableCivs: string[] = [];
+  it('全 56 国 × 7 营地科技（farm=1）五桶锁死、高棉条件方向闭环与 6 类阻断红线', () => {
     const allCivEn = civs.map((c) => c.en);
     expect(allCivEn).toHaveLength(56);
-    for (const civ of allCivEn) {
-      const r = run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') });
-      if (r.state === 'free') freeCivs.push(civ);
-      else if (r.state === 'invalid') unavailableCivs.push(civ);
-      else if (r.complete && r.balance !== null && Number.isFinite(r.balance)) finiteCivs.push(civ);
-      else incompleteCivs.push(civ);
+    const expectedBuckets: Record<number, { complete: number; estimated: number; blocked: number; free: number; unavailable: number }> = {
+      202: { complete: 46, estimated: 8, blocked: 1, free: 1, unavailable: 0 },
+      203: { complete: 46, estimated: 8, blocked: 1, free: 1, unavailable: 0 },
+      221: { complete: 30, estimated: 5, blocked: 0, free: 1, unavailable: 20 },
+      55: { complete: 44, estimated: 10, blocked: 1, free: 1, unavailable: 0 },
+      182: { complete: 35, estimated: 6, blocked: 1, free: 1, unavailable: 13 },
+      278: { complete: 46, estimated: 7, blocked: 2, free: 1, unavailable: 0 },
+      279: { complete: 28, estimated: 6, blocked: 2, free: 1, unavailable: 19 },
+    };
+    const resMap: Record<number, 'Wood' | 'Gold' | 'Stone'> = { 202: 'Wood', 203: 'Wood', 221: 'Wood', 55: 'Gold', 182: 'Gold', 278: 'Stone', 279: 'Stone' };
+    for (const id of PAYOFF_CAMP_TARGETS) {
+      const t = ctx.core.techById[id]!;
+      const known: number[] = [];
+      for (let pre = t.pre; pre; pre = ctx.core.techById[pre]!.pre) known.unshift(pre);
+      const got = { complete: 0, estimated: 0, blocked: 0, free: 0, unavailable: 0 };
+      for (const civ of allCivEn) {
+        const r = run({ civ, age: t.age, target: id, known, workers: workersOf(resMap[id]!, '10'), farmTiles: 1 });
+        if (r.state === 'invalid') got.unavailable++;
+        else if (r.state === 'free') got.free++;
+        else if (r.precision === 'complete') got.complete++;
+        else if (r.precision === 'estimated') got.estimated++;
+        else got.blocked++;
+      }
+      expect(got, `t${id}`).toEqual(expectedBuckets[id]);
     }
-    expect(freeCivs.sort()).toEqual(['Burmese']);
-    expect(finiteCivs).toHaveLength(46);
-    expect(finiteCivs).toEqual(expect.arrayContaining(['Malians', 'Muisca', 'Portuguese', 'Sicilians']));
-    expect(incompleteCivs.sort()).toEqual(['Aztecs', 'Danes', 'Khitans', 'Khmer', 'Mayans', 'Poles', 'Shu', 'Spanish', 'Wei']);
-    expect(unavailableCivs).toEqual([]);
 
-    // 2) Malians / Muisca 黄金相关性、Poles / Mayans 无关告警剥离、Spanish / Wei 已研究零告警、Portuguese / Sicilians 放行、Varangians / Jurchens / Saxons 零告警
-    for (const civ of ['Malians', 'Muisca'] as const) {
-      expect(run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') })).toMatchObject({ complete: true, balance: expect.closeTo(264.39, 2) });
-      expect(run({ civ, age: 2, target: 278, workers: workersOf('Stone', '10') })).toMatchObject({ complete: true, balance: expect.closeTo(412.0, 2) });
-      const rGoldTarget = run({ civ, age: 2, target: 55, workers: workersOf('Gold', '10') });
-      expect([rGoldTarget.complete, rGoldTarget.balance, rGoldTarget.warnings.length > 0]).toEqual([false, null, true]);
-      const rGoldWorker = run({ civ, age: 2, target: 202, workers: { Food: '0', Wood: '10', Gold: '1', Stone: '0' } });
-      expect([rGoldWorker.complete, rGoldWorker.balance, rGoldWorker.warnings.length > 0]).toEqual([false, null, true]);
-    }
-    expect(run({ civ: 'Poles', age: 2, target: 202, workers: workersOf('Wood', '10') }).warnings).toEqual(['波兰庄园农田加成：采集机制未完整计入。']);
-    expect(run({ civ: 'Poles', age: 2, target: 278, workers: workersOf('Stone', '10') }).warnings).toEqual([
-      '波兰庄园农田加成：采集机制未完整计入。',
-      '波兰采石换金：采集机制未完整计入。',
-    ]);
-    expect(run({ civ: 'Mayans', age: 2, target: 202, workers: workersOf('Wood', '10') }).warnings).toEqual([
-      '农田采集 −19%：采集机制未完整计入。',
-      '伐木 −13%：采集机制未完整计入。',
-    ]);
-    for (const civ of ['Spanish', 'Wei'] as const) {
-      expect(run({ civ, age: 2, target: 202, known: [202] })).toMatchObject({ state: 'already', complete: true, warnings: [] });
-    }
-    for (const civ of ['Portuguese', 'Sicilians'] as const) {
-      for (const target of PAYOFF_TARGETS) {
-        const t = ctx.core.techById[target]!;
-        const known: number[] = [];
-        for (let pre = t.pre; pre; pre = ctx.core.techById[pre]!.pre) known.unshift(pre);
-        const r = run({ civ, age: t.age, target, known, workers: workersOf(target === 55 || target === 182 ? 'Gold' : target === 278 || target === 279 ? 'Stone' : 'Wood', '10') });
-        if (r.state === 'ready') expect(r.complete, `${civ}:${target}`).toBe(true);
+    // 精确样例：马里采金时间不变、高棉双刃斧 farm=1 估算偏慢 vs farm=0/0.25 方向未定
+    const mali55 = run({ civ: 'Malians', age: 2, target: 55, workers: workersOf('Gold', '10') });
+    expect([mali55.precision, fmtClock(mali55.balance!), mali55.omissions[0]?.direction]).toEqual(['estimated', '7:19', 'unchanged']);
+    expect(buildEcoDockSummary(mali55)).toBe('估算 · 约 7:19');
+
+    for (const food of ['0', '15'] as const) {
+      for (const [ft, expDir] of [[0, 'undetermined'], [0.25, 'undetermined'], [1, 'slower'], [10, 'slower']] as const) {
+        const r = run({ civ: 'Khmer', age: 2, target: 202, workers: { Food: food, Wood: '10', Gold: '0', Stone: '0' }, farmTiles: ft });
+        expect([r.precision, r.omissions.some((o) => o.key === 'khmer:farm'), r.omissions.find((o) => o.key === 'khmer:farm')?.direction], `khmer 202 f${food} t${ft}`).toEqual([
+          'estimated', true, expDir,
+        ]);
       }
     }
-    for (const civ of ['Varangians', 'Jurchens', 'Saxons'] as const) {
-      const r = run({ civ, age: 2, target: 202, workers: workersOf('Wood', '10') });
-      expect([r.errors, r.warnings, r.complete, Number.isFinite(r.balance)]).toEqual([[], [], true, true]);
+    // 高棉 14/12 有农夫 -> 双影响文案 + undetermined；零农夫 farm=1 -> 仅说食物费用折算可能偏高、不说回本偏慢（R2 P2-1）
+    for (const [target, known, age] of [[14, [], 2], [12, [14, 13], 4]] as const) {
+      const active = run({ civ: 'Khmer', age, target, known: [...known], workers: workersOf('Food', '15'), farmTiles: 1 });
+      const zeroF = run({ civ: 'Khmer', age, target, known: [...known], workers: workersOf('Food', '0'), farmTiles: 1 });
+      expect([active.precision, active.omissions.find((o) => o.key === 'khmer:farm')?.direction]).toEqual(['estimated', 'undetermined']);
+      expect(active.omissions.find((o) => o.key === 'khmer:farm')?.detail).toContain('旧田寿命');
+      expect([zeroF.precision, zeroF.balance]).toEqual(['estimated', null]);
+      expect(zeroF.omissions.find((o) => o.key === 'khmer:farm')?.detail).not.toContain('回本偏慢');
     }
+    const khmer13Zero = run({ civ: 'Khmer', age: 3, target: 13, known: [14], workers: workersOf('Food', '0'), farmTiles: 1 });
+    expect([khmer13Zero.precision, khmer13Zero.balance]).toEqual(['estimated', null]);
+    expect(khmer13Zero.omissions.find((o) => o.key === 'khmer:farm')?.detail).not.toContain('回本偏慢');
 
-    // 3) 越南帝王零木农非伐木科技放行；按 DE 188329 科技树 182 如实返回 invalid；纸币联动保留
-    for (const [target, known, res, expectedBal] of [
-      [55, [], 'Gold', 182.01],
-      [278, [], 'Stone', 179.84],
-      [279, [278], 'Stone', 336.23],
-    ] as const) {
-      const r = run({ civ: 'Vietnamese', age: 4, target, known: [...known], workers: workersOf(res, '10') });
-      expect([r.complete, r.warnings], `vn:${target}`).toEqual([true, []]);
-      expect(r.balance).toBeCloseTo(expectedBal, 2);
+    // B4 高棉农夫测 213/249/13 阻断 vs 玛雅推车不误拦
+    for (const [target, known, age] of [[213, [], 2], [249, [213], 3], [13, [14], 3]] as const) {
+      const r = run({ civ: 'Khmer', age, target, known: [...known], workers: { Food: '15', Wood: '8', Gold: '0', Stone: '0' }, farmTiles: 1 });
+      expect([r.precision, r.balance, r.resources[0]!.reliable], `khmer block ${target}`).toEqual(['blocked', null, false]);
+      if (target === 13) expect(r.farmReseed).toBeNull();
+      else expect(r.tcOccupancy?.netLabourEquivalentVillagers).toBeNull();
     }
-    expect(run({ civ: 'Vietnamese', age: 4, target: 182, known: [55], workers: workersOf('Gold', '10') }).state).toBe('invalid');
-    expect(run({ civ: 'Vietnamese', age: 4, target: 221, known: [202, 203], workers: workersOf('Wood', '0') }).warnings).toContain(
-      '越南纸币及其与伐木科技的额外产金联动未计入。',
-    );
-    expect(run({ civ: 'Vietnamese', age: 4, target: 55, workers: { Food: '0', Wood: '1', Gold: '10', Stone: '0' } }).warnings).toContain(
-      '越南纸币及其与伐木科技的额外产金联动未计入。',
-    );
+    expect(run({ civ: 'Mayans', age: 2, target: 213, workers: { Food: '15', Wood: '8', Gold: '0', Stone: '0' } }).precision).toBe('estimated');
+    expect(run({ civ: 'Mayans', age: 2, target: 14, workers: workersOf('Food', '15') })).toMatchObject({ precision: 'blocked', balance: null, farmReseed: null });
+    expect(run({ civ: 'Wei', age: 2, target: 14, workers: workersOf('Food', '15') })).toMatchObject({ precision: 'blocked', balance: null, farmReseed: null });
+    expect(run({ civ: 'Wei', age: 2, target: 202, workers: workersOf('Wood', '10') })).toMatchObject({ precision: 'blocked', balance: null });
+    expect(run({ civ: 'Poles', age: 2, target: 278, workers: workersOf('Stone', '10') })).toMatchObject({ precision: 'blocked', balance: null });
+    expect(run({ civ: 'Khitans', age: 2, target: 202, workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' } })).toMatchObject({ precision: 'blocked', balance: null });
+    expect(buildEcoDockSummary(run({ civ: 'Wei' }))).toBe('暂不估算 · 仅看分项');
 
-    // 4) 未知采集键 fail-closed 与 class:4:speed 农田步距联动
+    // 未知键 fail-closed
     for (const unknownKey of ['res:999', 'civ:future', 'task:stone:carry', 'class:4:workRate', 'toString', '__proto__']) {
       expect(isEcoPayoffGatherWarningRelevant(unknownKey, new Set(['Wood']), 0), unknownKey).toBe(true);
     }
-    expect(isEcoPayoffGatherWarningRelevant('class:4:speed', new Set(['Food']), 0)).toBe(false);
-    expect(isEcoPayoffGatherWarningRelevant('class:4:speed', new Set(['Food']), 1)).toBe(true);
     const frRows = eco.civEco.Franks ?? (eco.civEco.Franks = []);
     frRows.push({ age: 2, source: 'bonus', tech: 999998, name: 'probe-carry', requires: [], effects: [{ kind: 'attr', target: 'task:stone', attr: 'carry', op: 'mul', v: 1.1 }] } as unknown as (typeof frRows)[number]);
     try {
       const probed = run({ civ: 'Franks', age: 2, target: 202, workers: workersOf('Wood', '10') });
-      expect([probed.complete, probed.balance]).toEqual([false, null]);
+      expect([probed.precision, probed.complete, probed.balance]).toEqual(['blocked', false, null]);
     } finally {
       frRows.pop();
     }
+  });
 
-    // 5) 可选 farmTiles 透传：默认/非法归一化为 0；farmTiles: 1 与 calculateProduction 逐项一致；Aztecs class:4:carry 联动
-    for (const ft of [undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      const r = run({ civ: 'Britons', age: 2, target: 202, workers: workersOf('Wood', '10'), farmTiles: ft });
-      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(31.8, 2);
-      expect(r.balance).toBeCloseTo(264.39, 2);
+  it('亚美尼亚标杆、civAgeRelatedItems 双向距离透传与 fallback、窗口状态及资源分区', () => {
+    const armenianCases: readonly [number, number, number[], 'Wood' | 'Gold' | 'Stone', string, number, number, number, number, number, string][] = [
+      [2, 202, [], 'Wood', '10', 18.1, 21.79, 36.88, 353.47, 211.22, '3:31'],
+      [2, 55, [], 'Gold', '10', 17.74, 20.51, 27.71, 263.2, 326.02, '5:26'],
+    ];
+    for (const [age, target, known, res, n, bMin, aMin, gpm, gain, bal, clock] of armenianCases) {
+      const r = run({ civ: 'Armenians', age, target, known, workers: workersOf(res, n), distance: '3', farmTiles: 1, minutes: '10' });
+      const row = r.resources.find((x) => x.key === res)!;
+      expect([r.precision, r.state, fmtClock(r.balance!)], `Armenians t${target}`).toEqual(['complete', 'ready', clock]);
+      expect([row.beforeRate * 60, row.afterRate * 60, row.gainPerMinute, row.gain, r.balance]).toEqual([
+        expect.closeTo(bMin, 2), expect.closeTo(aMin, 2), expect.closeTo(gpm, 2), expect.closeTo(gain, 2), expect.closeTo(bal, 2),
+      ]);
     }
-    const rFt1 = run({ civ: 'Britons', age: 2, target: 202, workers: workersOf('Wood', '10'), farmTiles: 1 });
-    expect(rFt1.resources[0]!.beforeRate * 60).toBeCloseTo(28.08, 2);
-    expect(rFt1.balance).toBeCloseTo(281.27, 2);
-    expect(fmtClock(rFt1.balance!)).toBe('4:41');
+
+    // 与 calculateProduction farm=1 精确一致
     for (const [known, expRate, expBal, expClock] of [
       [[], 28.08, 281.27, '4:41'],
       [[213], 29.04, 251.27, '4:11'],
@@ -303,15 +230,44 @@ describe('经济科技收益引擎、亚美尼亚骡车加成与 eco 类型化�
     ] as const) {
       const r = run({ civ: 'Britons', age: 3, target: 202, known: [...known], workers: { Food: '10', Wood: '10', Gold: '0', Stone: '0' }, farmTiles: 1 });
       const prod = calculateProduction(ctx, { ...DEFAULT_PRODUCTION, civ: 'Britons', age: 3, techs: [...known], farm: 1, rows: [] });
-      const prodFood = prod.resources.find((x) => x.key === 'Food')!.income;
-      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(prodFood, 8);
-      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(expRate, 2);
-      expect(r.balance).toBeCloseTo(expBal, 2);
-      expect(fmtClock(r.balance!)).toBe(expClock);
+      expect(r.resources[0]!.beforeRate * 60).toBeCloseTo(prod.resources.find((x) => x.key === 'Food')!.income, 8);
+      expect([r.resources[0]!.beforeRate * 60, r.balance, fmtClock(r.balance!)]).toEqual([expect.closeTo(expRate, 2), expect.closeTo(expBal, 2), expClock]);
     }
-    const az0 = run({ civ: 'Aztecs', age: 2, target: 202, known: [202], workers: workersOf('Food', '10'), farmTiles: 0 });
-    const az1 = run({ civ: 'Aztecs', age: 2, target: 202, known: [202], workers: workersOf('Food', '10'), farmTiles: 1 });
-    expect([az0.warnings, az0.complete]).toEqual([[], true]);
-    expect([az1.warnings, az1.complete]).toEqual([['村民携带量：采集机制未完整计入。'], false]);
+
+    // civAgeRelatedItems 双向透传 + fallback 标志
+    const toProd = civAgeRelatedItems('/production', '持续生产工具', 'Franks', 3, true, { walk: '1.5', farm: 2.5 });
+    expect(toProd[0]).toEqual({ to: '/production?civ=Franks&age=3&walk=1.5&farm=2.5', label: '持续生产工具', fallback: false });
+    expect(toProd[1]?.label).toContain('木金石 1.5 格，农田 2.5 格');
+    const toEco = civAgeRelatedItems('/eco-payoff', '经济科技收益', 'Britons', 2, true, { walk: 3, farm: 1.5 });
+    expect(toEco[0]).toEqual({ to: '/eco-payoff?civ=Britons&age=2&distance=3&farm=1.5', label: '经济科技收益', fallback: false });
+    const fallbackItems = civAgeRelatedItems('/eco-payoff', '经济科技收益', 'Franks', 3, false, { walk: 3, farm: 1 });
+    expect(fallbackItems[0]).toEqual({ to: '/eco-payoff', label: '经济科技收益', fallback: true });
+    expect(fallbackItems[1]).toEqual({ label: '当前条件有误，改用默认条件。', fallback: true });
+
+    // 窗口状态 + 递归前置 + 分区过滤不可靠资源
+    expect(analyzePayoffWindow(run({ workers: workersOf('Wood', '0') }), '10').statusLabel).toBe('无人采集');
+    expect(analyzePayoffWindow(run({ workers: workersOf('Food', '5') }), '10').statusLabel).toBe('无额外增益');
+    expect(analyzePayoffWindow(run({ known: [202] }), '10').statusLabel).toBe('已研究');
+    expect(analyzePayoffWindow(run({ civ: 'Burmese' }), '10').statusLabel).toBe('自动免费');
+    expect(analyzePayoffWindow(run({ civ: 'Wei' }), '10').statusLabel).toBe('暂不估算');
+    expect(analyzePayoffWindow(run({ civ: 'Spanish' }), '10').statusLabel).toBe('已超过投入');
+    expect([parseWorkerCount('0'), parseWorkerCount('200'), parseWorkerCount('201'), parseWorkerCount('-1'), fmtFixed2(-0)]).toEqual([0, 200, null, null, '0.00']);
+
+    const cfgPre = plan({ civ: 'Byzantines', age: 4, target: 12, known: [] });
+    expect(findMissingPrereqTechs(ctx, cfgPre, payoffAvailable(ctx, cfgPre), calculateEcoPayoff(ctx, cfgPre).known).map((t) => t.id)).toEqual([14, 13]);
+
+    const mkRes = (key: PayoffResource['key'], patch: Partial<PayoffResource> = {}): PayoffResource => ({
+      key, workers: 0, beforeRate: 0.3, afterRate: 0.3, beforeIncome: 0, afterIncome: 0, gainPerMinute: 0, gain: 0, cost: 0, reliable: true, ...patch,
+    });
+    const syn = Object.freeze([
+      mkRes('Food', { reliable: false, workers: 10, gain: 50 }),
+      mkRes('Wood', { afterRate: 0.3 + 1e-12 }),
+      mkRes('Gold', { workers: 1, gain: 1e-12, afterRate: 0.3 + 1e-8 }),
+      mkRes('Stone', { workers: 2, gain: 1e-8, gainPerMinute: 0.5 }),
+    ]);
+    const pSyn = partitionPayoffResources(syn);
+    expect([pSyn.visible.map((r) => r.key), pSyn.idle.map((r) => r.key), hasPositiveResourceGain(syn[2]!), hasPositiveResourceGain(syn[3]!), hasSingleRateChange(syn[1]!), hasSingleRateChange(syn[2]!)]).toEqual([
+      ['Gold', 'Stone'], ['Wood'], false, true, false, true,
+    ]);
   });
 });

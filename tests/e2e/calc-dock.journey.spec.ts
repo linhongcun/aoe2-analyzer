@@ -31,8 +31,9 @@ const PROD_SELECTORS: CalcDockSelectors = {
 
 test('mobile calc-dock jump threshold, landing focus ring & desktop static baseline', async ({ page }) => {
   test.setTimeout(60_000);
-  // 1. /eco-payoff at 390px: threshold & jump landing
+  // 1. /eco-payoff at 390px: threshold, summary line & jump landing
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 390, height: 844 } });
+  await expect(page.getByTestId('calc-dock-summary')).toContainText('精确 · 约');
   await scrollToDocumentTop(page);
   await expectCalcDockMatchesGeometry(page, ECO_SELECTORS, 'eco-top');
   await expectCriticalThreshold(page, ECO_SELECTORS, 'eco-threshold');

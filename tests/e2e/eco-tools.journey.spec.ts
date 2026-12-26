@@ -20,17 +20,24 @@ test('/eco-payoff: payback calculation, share roundtrip, 0-villager boundary & v
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('eco-balance')).toContainText('从现在起约');
+  await expect(page.locator('#eco-farm')).toHaveValue('1');
+  await expect(page.locator('main')).not.toContainText('紧邻磨坊');
 
   await page.getByRole('textbox', { name: '木材村民数', exact: true }).fill('17');
   await page.getByRole('textbox', { name: '观察时长', exact: true }).fill('8.5');
+  await page.locator('#eco-farm').fill('1.25');
+  await page.getByRole('button', { name: '农田单程距离加 0.5 格', exact: true }).click();
+  await expect(page.locator('#eco-farm')).toHaveValue('1.75');
   await page.getByRole('checkbox', { name: '已有独轮推车', exact: true }).check();
   const gain = await page.getByTestId('eco-gain-Wood').textContent();
 
   await page.getByRole('button', { name: '复制方案链接', exact: true }).click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toContain('/eco-payoff?');
+  expect(link).toContain('farm=1.75');
   await page.goto(link);
   await expect(page.getByRole('textbox', { name: '木材村民数', exact: true })).toHaveValue('17');
+  await expect(page.locator('#eco-farm')).toHaveValue('1.75');
   await expect(page.getByTestId('eco-gain-Wood')).toHaveText(gain!);
 
   await page.getByRole('textbox', { name: '木材村民数', exact: true }).fill('0');
@@ -39,16 +46,56 @@ test('/eco-payoff: payback calculation, share roundtrip, 0-villager boundary & v
   await expect(page.getByRole('alert')).toContainText('村民数须为');
   await expect(page.getByTestId('eco-balance')).toHaveCount(0);
 
-  await openRoute(page, '/eco-payoff?target=no&age=2&age=3', '.eco-errors');
+  // 原位非法农田距离草稿保持可编辑并可恢复
+  await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('#eco-farm').fill('11');
+  await expect(page.getByRole('alert')).toContainText('农田单程距离须');
+  await expect(page.locator('#eco-farm')).toBeEnabled();
+  await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
+  await page.locator('#eco-farm').fill('1.');
+  await expect(page.locator('#eco-farm')).toHaveValue('1.');
+  await page.locator('#eco-farm').fill('1.5');
+  await expect(page.getByTestId('eco-balance')).toBeVisible();
+
+  await openRoute(page, '/eco-payoff?target=no&age=2&age=3&farm=11&food=201', '.eco-errors');
   await expect(page.getByRole('alert')).toContainText('链接参数');
   await expect(page.getByRole('button', { name: '复制方案链接', exact: true })).toBeDisabled();
+
+  // 三态精度：高棉双刃斧估算（1 格偏慢 vs 0 格方向未定）、马里采金、魏/波兰阻断
+  await openRoute(page, '/eco-payoff?civ=Khmer&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0', '[data-testid="eco-precision-badge"]');
+  await expect(page.getByTestId('eco-balance')).toContainText('4:41');
+  await expect(page.getByTestId('eco-omissions')).toContainText('回本可能偏慢');
+  await page.locator('#eco-farm').fill('0');
+  await expect(page.getByTestId('eco-omissions')).toContainText('方向未定');
+  await openRoute(page, '/eco-payoff?civ=Malians&age=2&target=55&known=&distance=3&farm=1&minutes=10&food=0&wood=0&gold=10&stone=0', '[data-testid="eco-precision-badge"]');
+  await expect(page.getByTestId('eco-balance')).toContainText('7:19');
+  await openRoute(page, '/eco-payoff?civ=Wei&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0', '[data-testid="eco-blocked-reasons"]');
+  await expect(page.getByTestId('eco-blocked-reasons')).toContainText('赠送 1 名村民');
+  await openRoute(page, '/eco-payoff?civ=Poles&age=2&target=278&known=&distance=3&farm=1&minutes=10&food=0&wood=0&gold=0&stone=10', '[data-testid="eco-blocked-reasons"]');
+  await expect(page.getByTestId('eco-blocked-reasons')).toContainText('1/3');
+
+  // 推车 TC 占用 + 农田 0 格提示、重犁即时/延后拆项、拜占庭轮作一键补勾聚焦标题
+  await openRoute(page, '/eco-payoff?civ=Britons&age=2&target=213&known=&distance=3&farm=1&minutes=10&food=15&wood=8&gold=0&stone=0', '[data-testid="eco-tc-occupancy"]');
+  await expect(page.getByTestId('eco-balance')).toContainText('9:41');
+  await expect(page.getByTestId('eco-cost-equiv-food')).toContainText('150');
+  await page.locator('#eco-farm').fill('0');
+  await expect(page.getByTestId('eco-wheel-farm-zero')).toBeVisible();
+  await openRoute(page, '/eco-payoff?civ=Britons&age=3&target=13&known=14&distance=3&farm=1&minutes=10&food=15&wood=0&gold=0&stone=0', '[data-testid="eco-farm-reseed"]');
+  await expect(page.getByTestId('eco-farm-immediate')).toContainText('4.53');
+  await expect(page.getByTestId('eco-farm-deferred')).toContainText('34.06');
+  await expect(page.getByTestId('eco-farm-lifespan')).toContainText('8:49');
+  await openRoute(page, '/eco-payoff?civ=Byzantines&age=4&target=12&known=&distance=3&farm=1&minutes=10&food=15&wood=0&gold=0&stone=0', '[data-testid="eco-apply-prereqs"]');
+  await expect(page.getByTestId('eco-apply-prereqs')).toContainText('马轭、重犁');
+  await page.getByTestId('eco-apply-prereqs').click();
+  await expect(page.locator('#eco-result-title')).toBeFocused();
+  await expect(page.getByTestId('eco-balance')).toContainText('20:03');
 
   await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]');
   await expectStepBadges(page, ['1', '2', '3'], 'eco-payoff steps');
   for (const theme of ['light', 'dark'] as const) {
     for (const width of [1280, 390, 360] as const) {
       await openRoute(page, '/eco-payoff', '[data-testid="eco-balance"]', { viewport: { width, height: 844 }, theme });
-      await expectEditableFormFields(page, '.eco-payoff :is(#eco-civ, #eco-age, #eco-target, #eco-minutes, #eco-distance)', `eco-payoff@${width}-${theme}`);
+      await expectEditableFormFields(page, '.eco-payoff :is(#eco-civ, #eco-age, #eco-target, #eco-minutes)', `eco-payoff@${width}-${theme}`);
       await expectNoHorizontalOverflow(page, `eco-payoff@${width}-${theme}`);
     }
   }

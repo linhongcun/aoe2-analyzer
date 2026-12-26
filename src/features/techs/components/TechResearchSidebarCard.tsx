@@ -243,7 +243,10 @@ export function TechResearchSidebarCard({
               </label>
             ))}
             {payoffTools.payoff.ready && payoffTools.payoff.href ? (
-              <Link className="ds-cta-secondary td-payoff-link" to={payoffTools.payoff.href} data-t="tech-payoff-link"><span>查看经济收益</span><Icon name="arrow-right" /></Link>
+              <>
+                {payoffTools.payoff.workerHint && <p className="td-kicker"><NumWrappedText text={payoffTools.payoff.workerHint} /></p>}
+                <Link className="ds-cta-secondary td-payoff-link" to={payoffTools.payoff.href} data-t="tech-payoff-link"><span>查看经济收益</span><Icon name="arrow-right" /></Link>
+              </>
             ) : (
               <p className="td-kicker"><NumWrappedText text={payoffTools.payoff.note} /></p>
             )}

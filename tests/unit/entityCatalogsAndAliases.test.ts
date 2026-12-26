@@ -162,7 +162,14 @@ describe('三类实体目录、预览工具资格、回程快照与结果计数'
       evaluateTechPreviewTools({ ...tBase, tech: CORE.techById[203]!, checkedPrereqs: new Set([202]) }).payoff.href,
       evaluateTechPreviewTools({ ...tBase, tech: CORE.techById[756]! }).payoff.supported,
       evaluateTechPreviewTools({ ...tBase, tech: CORE.techById[435]! }).affectedGroupCount,
-    ]).toEqual(['/eco-payoff?civ=Byzantines&target=202&age=2', false, false, '/eco-payoff?civ=Byzantines&target=203&age=3&known=202', false, 45]);
+    ]).toEqual([
+      '/eco-payoff?civ=Byzantines&age=2&target=202&known=&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0',
+      false,
+      false,
+      '/eco-payoff?civ=Byzantines&age=3&target=203&known=202&distance=3&farm=1&minutes=10&food=0&wood=10&gold=0&stone=0',
+      false,
+      45,
+    ]);
 
     // 回程快照 + 结果计数 + 看板卡片排布
     const snap = captureEntityReturnSnapshot({ id: 'tok-u', sourceKey: 'tok-u', sourceIdx: 3, catalog: 'units', search: 'q=%E9%AA%91%E5%A3%AB&age=3', entityId: '25', actualUnitId: 554, listView: 'compact', scrollY: 120, cardTop: 280, viewportWidth: 1280, viewportHeight: 900 });
