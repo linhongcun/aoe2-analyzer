@@ -740,7 +740,7 @@ def main():
         with open(tree_path, encoding='utf-8') as f:
             t = json.load(f)
         for b in t['buildings']:
-            BN[b['building_id']] = (z.get(str(b['name_string_id']), b['name']).replace('<br>', ''), b['name'])
+            BN[b['building_id']] = (re.sub(r'<br>\s*', '', z.get(str(b['name_string_id']), b['name'])), b['name'])
         for x in t['units_techs']:
             if x['use_type'] != 'Unit':
                 continue

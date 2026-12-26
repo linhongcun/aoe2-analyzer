@@ -296,3 +296,38 @@ test('sandbox 360px start steppers unclipped, step badges, start/horizon/arena e
   await expect(buildersInput).not.toHaveAttribute('aria-describedby');
   await expect(page.locator('#arena-builders-error')).toHaveCount(0);
 });
+
+test('sandbox status line clears after generate, regenerate & history sync while keeping dirty warning (issue 2618)', async ({ page }) => {
+  for (const vp of [
+    { width: 1280, height: 900, genBtn: 'cbo-generate' },
+    { width: 390, height: 844, genBtn: 'cbo-mobile-generate' },
+  ] as const) {
+    await openRoute(page, '/sandbox', `[data-testid="${vp.genBtn}"]`, { viewport: { width: vp.width, height: vp.height }, theme: 'light' });
+    await page.getByTestId('sbx-map-opt-arena').click();
+    await expect(page.locator('.cbo-status-line')).toContainText('已更新计算条件，请确认后生成。');
+    await page.getByTestId(vp.genBtn).click();
+    await expect(page.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+
+    // 已有结果后切图未重算：保留旧结果过期提示；重算后清除过期提示与蓝条
+    await page.getByTestId('sbx-edit-config-btn').click();
+    await page.getByTestId('sbx-map-opt-arabia').click();
+    await expect(page.locator('.cbo-summary-stale-note')).toContainText('条件已变更，旧结果已过期');
+    await page.getByTestId(vp.genBtn).click();
+    await expect(page.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.cbo-summary-stale-note')).toHaveCount(0);
+    await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+  }
+
+  // 深链直开与浏览器历史跳转均无滞留蓝条
+  await openRoute(page, '/sandbox?v=1&civ=Khmer&map=arena', '#cbo-result-heading', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+  await openRoute(page, '/sandbox?v=1&civ=Khmer&map=arabia', '#cbo-result-heading', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+  await page.goForward();
+  await expect(page.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.cbo-status-line')).toHaveCount(0);
+});

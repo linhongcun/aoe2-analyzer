@@ -130,8 +130,8 @@ export function EcoPayoffResult({
           <section className={`ds-card-lg eco-card eco-result-card is-tone-${analysis.tone}`}>
             <div className="eco-identity ds-row-wrap-between">
               <div className="eco-identity-main ds-row ds-min-0">
-                {result.target && <TechIcon t={result.target} />}
-                {civ && <CivIcon c={civ} alt="" />}
+                {result.target && <TechIcon t={result.target} eager fetchPriority="high" />}
+                {civ && <CivIcon c={civ} alt="" eager />}
                 <AgeImg age={config.age} className="eco-age-icon" />
                 <div className="ds-min-0">
                   <p className="eco-identity-meta ds-muted-xs">

@@ -1,7 +1,8 @@
 import { createElement, useState } from 'react';
+import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { StaticRouter } from 'react-router-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { setNomadTrialPublicEnabledForTest } from '../../src/domain/sandboxMapCapability';
 import {
@@ -10,8 +11,11 @@ import {
   type InitialSetupConfig,
 } from '../../src/domain/sandboxStartConfig';
 import { cloneCustomBuildDraft, DEFAULT_CUSTOM_BUILD_DRAFT, type CustomBuildDraft } from '../../src/features/builds/custom/customBuildCodec';
+import * as plannerAdapter from '../../src/features/builds/custom/plannerAdapter';
 import { SandboxStartEditor } from '../../src/features/builds/custom/SandboxStartEditor';
+import { useCustomBuildPlanner } from '../../src/features/builds/custom/useCustomBuildPlanner';
 import { useSandboxStartFlow } from '../../src/features/builds/custom/useSandboxStartFlow';
+import { trees } from './helpers';
 
 type FlowApi = ReturnType<typeof useSandboxStartFlow>;
 
@@ -230,6 +234,128 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
       expect(hOverPop.hasTestId('cbo-overpop-hint')).toBe(true);
     } finally {
       hOverPop.unmount();
+    }
+  });
+});
+
+describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => {
+  it('覆盖生成清蓝条、回执保活、报错清旧蓝条、历史跳转清蓝条与未重算 isDirty', () => {
+    const rafQueue: FrameRequestCallback[] = [];
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevCancelRaf = globalThis.cancelAnimationFrame;
+    const prevDoc = globalThis.document;
+    globalThis.requestAnimationFrame = (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    };
+    globalThis.cancelAnimationFrame = () => {};
+    globalThis.document = { getElementById: () => null, querySelector: () => null } as unknown as Document;
+
+    const flushRaf = () => {
+      let guard = 0;
+      while (rafQueue.length > 0 && guard < 20) {
+        const batch = rafQueue.splice(0);
+        act(() => {
+          for (const fn of batch) fn(0);
+        });
+        guard += 1;
+      }
+    };
+
+    let planner!: ReturnType<typeof useCustomBuildPlanner>;
+    let navFn!: ReturnType<typeof useNavigate>;
+    function Harness() {
+      planner = useCustomBuildPlanner(CORE, trees);
+      navFn = useNavigate();
+      return null;
+    }
+
+    let root!: ReactTestRenderer;
+    try {
+      act(() => {
+        root = create(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness)));
+      });
+
+      // 1. 生成前设置提示，手动生成成功后清空旧蓝条
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arena', civ: 'Khmer' }), { autosolve: false, message: '已更新计算条件，请确认后生成。' });
+      });
+      expect(planner.statusMessage).toBe('已更新计算条件，请确认后生成。');
+      act(() => planner.generate());
+      flushRaf();
+      expect(planner.bundle?.kind).toBe('plan');
+      expect(planner.statusMessage).toBe('');
+
+      // 2. 已有结果后改条件未重算：isDirty 为真且保留提示
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { autosolve: false, message: '已更新计算条件，请确认后生成。' });
+      });
+      expect(planner.isDirty).toBe(true);
+      expect(planner.statusMessage).toBe('已更新计算条件，请确认后生成。');
+      act(() => planner.generate());
+      flushRaf();
+      expect(planner.isDirty).toBe(false);
+      expect(planner.statusMessage).toBe('');
+
+      // 3. updateOverrides 带 notice 与 resetOverrides 正当回执在 autosolve 后保留
+      act(() => planner.updateOverrides({ feudalClickVils: 22 }, '已按微调重算。'));
+      flushRaf();
+      expect(planner.statusMessage).toBe('已按微调重算。');
+      act(() => planner.resetOverrides());
+      flushRaf();
+      expect(planner.statusMessage).toBe('已恢复引擎推荐值。');
+
+      // 4. 游牧试算同样清空 stale 蓝条，但保留显式 notice
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'nomad' }), { autosolve: false, message: '已更新计算条件，请确认后生成。' });
+      });
+      expect(planner.statusMessage).toBe('已更新计算条件，请确认后生成。');
+      act(() => planner.generate());
+      flushRaf();
+      expect(planner.bundle?.kind).toBe('nomad_trial');
+      expect(planner.statusMessage).toBe('');
+
+      // 5. reconciled.notices 自动重算保留提示
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arena', civ: 'Cumans', targetAge: 3 }), { autosolve: true });
+      });
+      flushRaf();
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, civ: 'Franks', targetAge: 2, buildings: [{ buildingId: 109, count: 1 }] }), { autosolve: true });
+      });
+      flushRaf();
+      expect(planner.statusMessage).toBe('城镇中心在当前文明或目标时代不可用，已从落地建筑移除。');
+
+      // 6. 求解抛错时清空旧 statusMessage（不与 solveError 并存）
+      const spy = vi.spyOn(plannerAdapter, 'planDraft').mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      try {
+        act(() => {
+          planner.updateDraft((d) => ({ ...d, civ: 'Mayans' }), { autosolve: true, message: '旧提示' });
+        });
+        flushRaf();
+        expect(planner.solveError).not.toBeNull();
+        expect(planner.statusMessage).toBe('');
+      } finally {
+        spy.mockRestore();
+      }
+
+      // 7. 外部 URL 跳转（非仅改 civ replace）清空 statusMessage
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, civ: 'Khmer' }), { autosolve: false, message: '待清空蓝条' });
+      });
+      expect(planner.statusMessage).toBe('待清空蓝条');
+      act(() => {
+        navFn('/sandbox?v=1&civ=Britons&map=arena');
+      });
+      flushRaf();
+      expect(planner.statusMessage).toBe('');
+    } finally {
+      if (root) act(() => root.unmount());
+      globalThis.requestAnimationFrame = prevRaf;
+      globalThis.cancelAnimationFrame = prevCancelRaf;
+      globalThis.document = prevDoc;
     }
   });
 });

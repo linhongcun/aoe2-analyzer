@@ -49,7 +49,7 @@ export function ConstructionTechsCard({ available, result, open, onToggleOpen, o
                         disabled={isFree}
                         onChange={() => onToggleTech(t.id)}
                       />
-                      <TechIcon t={t} />
+                      <TechIcon t={t} eager />
                       <span>{t.zh}</span>
                     </label>
                     {isFree && <span className="ds-pill ds-tone-good con-free-tag">免费生效</span>}

@@ -119,8 +119,8 @@ export function ConstructionResult({
       <section className="ds-card-lg construction-card construction-summary" aria-labelledby="construction-result-title">
         <div className="con-identity ds-row-wrap-between">
           <div className="con-identity-main ds-row ds-min-0">
-            {building && <BuildingIcon b={building} />}
-            {civ && <CivIcon c={civ} alt="" />}
+            {building && <BuildingIcon b={building} eager fetchPriority="high" />}
+            {civ && <CivIcon c={civ} alt="" eager />}
             <AgeImg age={config.age} className="con-age-icon" />
             <div className="ds-min-0">
               <p className="con-identity-meta ds-muted-xs">{civ?.zh ?? config.civ} · {AGE_ZH[config.age] ?? ''}</p>

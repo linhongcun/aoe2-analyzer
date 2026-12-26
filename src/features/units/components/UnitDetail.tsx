@@ -14,6 +14,7 @@ import { stripUnitRankQuery } from '../../../domain/unitCivRankFilter';
 import { discountView, unitWorkspaceOpen, upgradeNotes, withUnitTab } from '../../../domain/unitDetailView';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { resolveUnitPeers } from '../../../domain/unitPeers';
+import { cleanBuildingName } from '../../../domain/unitOrder';
 import { upgradeLine } from '../../../domain/units';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import type { SimNavigationAdapter } from '../../../shared/hooks/useSimState';
@@ -192,12 +193,12 @@ export default function UnitDetail() {
   const buildingId = site?.building ?? u.b;
   const building = core.buildingById[buildingId];
   const trainingBuilding =
-    training?.kind !== 'unavailable' ? <BuildingTag id={buildingId} zh={site ? (building?.zh ?? '资料待核') : u.bz} building={building} civ={site?.civ} /> : null;
+    training?.kind !== 'unavailable' ? <BuildingTag id={buildingId} zh={site ? (building?.zh ?? '资料待核') : (building?.zh ?? cleanBuildingName(u.bz))} building={building} civ={site?.civ} /> : null;
   const extraBuildings =
     activeCiv && training?.kind === 'available'
       ? (training.additional ?? []).filter((e) => e.civ === activeCiv.en).map((e) => core.buildingById[e.building]?.zh ?? '资料待核')
       : [];
-  const baseBuildingLabel = training?.kind === 'unavailable' ? '当前文明不可训练' : site ? (building?.zh ?? '资料待核') : (building?.zh ?? u.bz.replace(/\s+/g, ''));
+  const baseBuildingLabel = training?.kind === 'unavailable' ? '当前文明不可训练' : site ? (building?.zh ?? '资料待核') : (building?.zh ?? cleanBuildingName(u.bz));
   const trainingBuildingLabel = extraBuildings.length ? [baseBuildingLabel, ...extraBuildings].join('、') : baseBuildingLabel;
   const siegeHref = unitSiegeHref(u, core.buildingById[82]);
   const showEngine = workspace && (!context || canTrain) && !invalidCombatProjection;

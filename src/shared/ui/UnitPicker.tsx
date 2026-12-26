@@ -160,7 +160,7 @@ export function UnitPicker({
         data-value={dataValue}
         onClick={toggleOpen}
       >
-        {value && <UnitIcon u={value} />}
+        {value && <UnitIcon u={value} eager />}
         <span className="cp-name">
           {triggerText}
           {value && !unavailableText && <small> {value.en}</small>}

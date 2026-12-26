@@ -8,6 +8,7 @@ import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH } from '../../../domain/ratings';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import type { Trees, Unit } from '../../../domain/types';
+import { cleanBuildingName } from '../../../domain/unitOrder';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CostView, UnitIcon } from '../../../shared/ui/art';
@@ -166,7 +167,7 @@ export default function UnitPreviewPanel({
         <h3>训练条件与可用文明</h3>
         {sites?.kind === 'available' ? (
           <>
-            <p className="ec-preview-note">{`训练地点 · ${core.buildingById[sites.primary.building]?.zh ?? activeUnit.bz ?? '资料待核'}`}</p>
+            <p className="ec-preview-note">{`训练地点 · ${core.buildingById[sites.primary.building]?.zh ?? (cleanBuildingName(activeUnit.bz) || '资料待核')}`}</p>
             {sites.exceptions?.map((exc) => (
               <p key={`${exc.civ}-${exc.building}`} className="ec-preview-muted">
                 {`${exc.civ ? (civByEn(exc.civ)?.zh ?? exc.civ) : ''}另可在${core.buildingById[exc.building]?.zh ?? '资料待核'}训练`}
@@ -177,7 +178,7 @@ export default function UnitPreviewPanel({
             )}
           </>
         ) : (
-          <p className="ec-preview-note">{`训练地点 · ${activeUnit.bz || '资料待核'}`}</p>
+          <p className="ec-preview-note">{`训练地点 · ${cleanBuildingName(activeUnit.bz) || '资料待核'}`}</p>
         )}
         <p className="ec-preview-muted">目录可用不保证当前时代或前置下立即可训。</p>
         <details key={activeUnit.id} className="ec-civ-disclosure ds-disclosure ds-disclosure--inset">
