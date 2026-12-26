@@ -209,5 +209,22 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     expect(varangianBonusCivs.map((c) => c.en)).toEqual(['Varangians']);
     const vRow = ECO.civEco.Varangians!.find((r) => r.tech === 1475)!;
     expect(vRow.effects.find((e) => e.kind === 'res' && e.res === 298)?.v).toBe(10.01);
+
+    // R1 P1-4 semantic guards against cross-civ bonus misattribution
+    const maliRow = ECO.civEco.Malians!.find((r) => r.tech === 594)!;
+    expect(maliRow.effects.find((e) => e.kind === 'res' && e.res === 276)?.v).toBe(10);
+    const maliHl = rawStrategies.maps.find((m) => m.mapId === 'arabia')!.topics.find((t) => t.slug === 'feudal-pressure')!.highlights.find((h) => h.civ === 'Malians')!;
+    expect(maliHl.summary).toContain('黄金交存');
+    expect(maliHl.summary).not.toContain('免费');
+    expect(maliHl.condition).not.toContain('免费');
+    expect(maliHl.participates).toBe('calculated');
+
+    const korHl = rawStrategies.maps.find((m) => m.mapId === 'black-forest')!.topics.find((t) => t.slug === 'chokepoint')!.highlights.find((h) => h.civ === 'Koreans')!;
+    expect(korHl.summary).toContain('神机箭');
+    expect((korHl.evidenceRef as { techIds?: number[] }).techIds).toContain(445);
+
+    const sicHl = rawStrategies.maps.find((m) => m.mapId === 'nomad')!.topics.find((t) => t.slug === 'close-neighbor')!.highlights.find((h) => h.civ === 'Sicilians' && h.column === 'A')!;
+    expect(sicHl.condition).toContain('黑暗时代');
+    expect((sicHl.evidenceRef as { minAge?: number }).minAge).toBe(1);
   });
 });

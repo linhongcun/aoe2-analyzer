@@ -13,6 +13,7 @@ import {
   buildArabiaFeudalMatrix56,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
+  parseArabiaFeudalQuery,
 } from '../../src/domain/strategyArabiaFeudal';
 import { trees } from './helpers';
 
@@ -37,6 +38,10 @@ describe('Arabia hill-control & feudal-pressure domain engines (issue 2645)', ()
 
     const bad = parseArabiaHillQuery(new URLSearchParams('u=24&hi=sideways'), CORE, trees, 'Bulgarians', 'Spanish', 3);
     expect(bad.invalidFields.map((f) => f.param)).toEqual(expect.arrayContaining(['u', 'hi']));
+
+    // R1 P2-1: default crossbowman 24 is also flagged invalid at feudal age (no silent rewrite)
+    const defaultAtFeudal = parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, 'Tatars', 'Georgians', 2);
+    expect(defaultAtFeudal.invalidFields.map((f) => f.param)).toEqual(expect.arrayContaining(['u', 'ou']));
 
     const matrix = buildArabiaHillMatrix56(CORE, trees, 3);
     expect(matrix).toHaveLength(56);
@@ -76,5 +81,18 @@ describe('Arabia hill-control & feudal-pressure domain engines (issue 2645)', ()
     expect(matrix).toHaveLength(56);
     expect(matrix.filter((r) => r.hasScout)).toHaveLength(50);
     expect(matrix.filter((r) => r.hasSpearman)).toHaveLength(56);
+
+    // R1 P1-3: reject out-of-candidate raider IDs (13 fishing ship, 83 villager)
+    for (const badId of [13, 83] as const) {
+      const parsed = parseArabiaFeudalQuery(new URLSearchParams(`raider=${badId}`), CORE, trees, 'Franks');
+      expect(parsed.invalidFields.some((f) => f.param === 'raider'), `parse ${badId}`).toBe(true);
+      const comp = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), raiderId: badId }, '1v1', 'Franks', 'Britons', arabiaModel('1v1'), CORE, trees);
+      expect(comp.raiderUsable, `compute ${badId}`).toBe(false);
+      expect(comp.marchSeconds, `march ${badId}`).toBeNull();
+    }
+
+    // R1 P1-4: Malians zero-tech gold/min reflects +10% dropoff (19.52 vs generic 17.74)
+    expect(matrix.find((r) => r.civEn === 'Malians')?.goldPerMin).toBeCloseTo(19.5175, 3);
+    expect(matrix.find((r) => r.civEn === 'Britons')?.goldPerMin).toBeCloseTo(17.7432, 3);
   });
 });

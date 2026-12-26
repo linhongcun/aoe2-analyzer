@@ -9,7 +9,6 @@ import {
   createDefaultArabiaHillState,
   encodeArabiaHillQuery,
   parseArabiaHillQuery,
-  sanitizeArabiaHillForCivOrAge,
   type ArabiaHillState,
 } from '../../../domain/strategyArabiaHill';
 import {
@@ -135,8 +134,9 @@ export const arabiaHillAdapter: StrategyTopicAdapter<ArabiaHillState> = {
   },
   encodeQuery: (state) => encodeArabiaHillQuery(state),
   onSizeChange: (prev) => prev,
-  onCivOrAgeChange(prev, nextShared, deps) {
-    return sanitizeArabiaHillForCivOrAge(prev, nextShared.civ, nextShared.opp, nextShared.age, deps.core, deps.trees);
+  // issue 2645 R1 P2-1: 切时代/切文明不静默改写为民兵等其他单位，保留原单位交由 parseQuery 纳入 invalidFields
+  onCivOrAgeChange(prev) {
+    return { state: prev, removedLabels: [] };
   },
   compute: buildModel,
   renderControls: (props) => (

@@ -14,6 +14,7 @@ import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { buildCalibrationMeta, fmt1, fmt2 } from '../strategyFormatHelpers';
+import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
 
 export interface StrategyBlackForestChokeProps {
@@ -42,6 +43,17 @@ export function StrategyBlackForestChokeControls({
   const sampleW = model?.chokepointProfile?.mainChokeWidthTiles?.p50;
   const shownW = state.width.source === 'custom' ? state.width.value : (typeof sampleW === 'number' ? Math.min(12, Math.max(5, Math.round(sampleW))) : null);
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+
+  const widthDraft = useStrategyNumericDraft({
+    key: 'choke-w', param: 'w', fieldId: 'st-choke-w', label: '窄口宽度',
+    value: shownW, min: 5, max: 12, integer: true,
+    onCommit: (w) => onChangeState({ ...state, width: { value: w, source: 'custom' } }),
+  });
+  const buildersDraft = useStrategyNumericDraft({
+    key: 'choke-b', param: 'b', fieldId: 'st-choke-b', label: '施工村民数',
+    value: state.builders, min: 1, max: 200, integer: true,
+    onCommit: (builders) => onChangeState({ ...state, builders }),
+  });
 
   return (
     <section className="st-card st-controls" aria-label="窄口封墙推演条件">
@@ -83,7 +95,7 @@ export function StrategyBlackForestChokeControls({
               type="button"
               className="st-chip"
               aria-pressed={shownW === w}
-              onClick={() => onChangeState({ ...state, width: { value: w, source: 'custom' } })}
+              onClick={() => { widthDraft.clear(); onChangeState({ ...state, width: { value: w, source: 'custom' } }); }}
             >
               <span className="num nw">{w} 格</span>
             </button>
@@ -92,7 +104,7 @@ export function StrategyBlackForestChokeControls({
             <button
               type="button"
               className="st-btn st-btn-ghost"
-              onClick={() => onChangeState({ ...state, width: { value: null, source: 'sample_default' } })}
+              onClick={() => { widthDraft.clear(); onChangeState({ ...state, width: { value: null, source: 'sample_default' } }); }}
             >
               跟随样本
             </button>
@@ -101,17 +113,13 @@ export function StrategyBlackForestChokeControls({
         <div className="st-stepper-row">
           <input
             id="st-choke-w"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={5}
-            max={12}
-            value={shownW ?? ''}
+            value={widthDraft.text}
             placeholder="读取中"
-            aria-invalid={hasErr('w') || hasErr('wsrc') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 5 && n <= 12) onChangeState({ ...state, width: { value: n, source: 'custom' } });
-            }}
+            aria-invalid={hasErr('w') || hasErr('wsrc') || widthDraft.invalid || undefined}
+            onChange={(e) => widthDraft.onChange(e.target.value)}
           />
           <span className="st-muted-xs">手动修改后切规模仍保留自定义值</span>
         </div>
@@ -137,23 +145,19 @@ export function StrategyBlackForestChokeControls({
       <div className="st-field">
         <label className="st-label" htmlFor="st-choke-b">施工村民数（1–200）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => onChangeState({ ...state, builders: Math.max(1, state.builders - 1) })}>
+          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.max(1, state.builders - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="st-choke-b"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={1}
-            max={200}
-            value={state.builders}
-            aria-invalid={hasErr('b') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 200) onChangeState({ ...state, builders: n });
-            }}
+            value={buildersDraft.text}
+            aria-invalid={hasErr('b') || buildersDraft.invalid || undefined}
+            onChange={(e) => buildersDraft.onChange(e.target.value)}
           />
-          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => onChangeState({ ...state, builders: Math.min(200, state.builders + 1) })}>
+          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.min(200, state.builders + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>

@@ -19,6 +19,7 @@ import type { Trees, Unit } from './types';
 export type FeudalActionKind = 'relocate' | 'hide';
 export const ARABIA_FEUDAL_OWN_QUERY_KEYS = ['raider', 'miners', 'act', 'hide'] as const;
 export const ARABIA_FEUDAL_CANDIDATE_RAIDERS = [448, 4, 93, 74] as const; // 斥候、步弓、长矛、民兵
+const ARABIA_FEUDAL_CANDIDATE_SET: ReadonlySet<number> = new Set(ARABIA_FEUDAL_CANDIDATE_RAIDERS);
 
 export interface ArabiaFeudalState {
   readonly raiderId: number;
@@ -89,7 +90,9 @@ export function parseArabiaFeudalQuery(
   if (core && trees && sp.has('raider') && !invalid.some((f) => f.param === 'raider')) {
     const u = core.unitById[raiderId];
     if (!u) invalid.push({ param: 'raider', fieldId: 'st-feudal-raider', label: '快攻兵种', reason: `单位 ${raiderId} 不存在。` });
-    else if (!unitUsableInAge(core, trees, civ, raiderId, 2)) {
+    else if (!ARABIA_FEUDAL_CANDIDATE_SET.has(raiderId)) {
+      invalid.push({ param: 'raider', fieldId: 'st-feudal-raider', label: '快攻兵种', reason: `「${u.zh}」不在封建快攻合法兵种范围（斥候骑兵、步弓手、长矛兵、民兵）。` });
+    } else if (!unitUsableInAge(core, trees, civ, raiderId, 2)) {
       invalid.push({ param: 'raider', fieldId: 'st-feudal-raider', label: '快攻兵种', reason: `当前文明在封建时代无法训练「${u.zh}」。` });
     }
   }
@@ -130,7 +133,7 @@ export function computeArabiaFeudal(
 ): ArabiaFeudalComputation {
   const ctx = createMapAnalysisContext(core, trees);
   const raider = core.unitById[state.raiderId] ?? null;
-  const raiderUsable = Boolean(raider && unitUsableInAge(core, trees, civ, raider.id, 2));
+  const raiderUsable = Boolean(raider && ARABIA_FEUDAL_CANDIDATE_SET.has(raider.id) && unitUsableInAge(core, trees, civ, raider.id, 2));
 
   const marchMetricRaw = size === '1v1'
     ? model?.distances.ownTcToEnemyTcTiles
@@ -145,7 +148,11 @@ export function computeArabiaFeudal(
   if (!model) {
     marchMissingReason = '正在读取地图距离样本…';
   } else if (!raider || !raiderUsable) {
-    marchMissingReason = raider ? `当前文明在封建时代无法训练「${raider.zh}」。` : '所选快攻兵种无效。';
+    marchMissingReason = raider
+      ? (!ARABIA_FEUDAL_CANDIDATE_SET.has(raider.id)
+          ? `「${raider.zh}」不在封建快攻合法兵种范围内。`
+          : `当前文明在封建时代无法训练「${raider.zh}」。`)
+      : '所选快攻兵种无效。';
   } else if (!marchDist || !marchWalk) {
     marchMissingReason = '样本不足，暂无法估算行军耗时。';
   } else {

@@ -13,6 +13,7 @@ import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmt2 } from '../strategyFormatHelpers';
+import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
 
 export interface StrategyArabiaFeudalProps {
@@ -39,6 +40,17 @@ export function StrategyArabiaFeudalControls({
 }: Omit<StrategyArabiaFeudalProps, 'model' | 'size' | 'onResetTopic'>) {
   const raiders = useMemo(() => availableArabiaRaiders(core, trees, civ), [core, trees, civ]);
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+
+  const minersDraft = useStrategyNumericDraft({
+    key: 'feudal-miners', param: 'miners', fieldId: 'st-feudal-miners', label: '受扰矿工',
+    value: state.miners, min: 1, max: 200, integer: true,
+    onCommit: (miners) => onChangeState({ ...state, miners }),
+  });
+  const hideDraft = useStrategyNumericDraft({
+    key: 'feudal-hide', param: 'hide', fieldId: 'st-feudal-hide', label: '躲避秒数',
+    value: state.hideSeconds, min: 0, max: 3600, integer: true,
+    onCommit: (hideSeconds) => onChangeState({ ...state, hideSeconds }),
+  });
 
   return (
     <section className="st-card st-controls" aria-label="开放快攻推演条件">
@@ -74,23 +86,19 @@ export function StrategyArabiaFeudalControls({
       <div className="st-field">
         <label className="st-label" htmlFor="st-feudal-miners">受扰矿工人数（1–200）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少受扰矿工" disabled={state.miners <= 1} onClick={() => onChangeState({ ...state, miners: Math.max(1, state.miners - 1) })}>
+          <button type="button" className="st-step-btn" aria-label="减少受扰矿工" disabled={state.miners <= 1} onClick={() => { minersDraft.clear(); onChangeState({ ...state, miners: Math.max(1, state.miners - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="st-feudal-miners"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={1}
-            max={200}
-            value={state.miners}
-            aria-invalid={hasErr('miners') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 200) onChangeState({ ...state, miners: n });
-            }}
+            value={minersDraft.text}
+            aria-invalid={hasErr('miners') || minersDraft.invalid || undefined}
+            onChange={(e) => minersDraft.onChange(e.target.value)}
           />
-          <button type="button" className="st-step-btn" aria-label="增加受扰矿工" disabled={state.miners >= 200} onClick={() => onChangeState({ ...state, miners: Math.min(200, state.miners + 1) })}>
+          <button type="button" className="st-step-btn" aria-label="增加受扰矿工" disabled={state.miners >= 200} onClick={() => { minersDraft.clear(); onChangeState({ ...state, miners: Math.min(200, state.miners + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
@@ -118,16 +126,12 @@ export function StrategyArabiaFeudalControls({
         <div className="st-stepper-row">
           <input
             id="st-feudal-hide"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={0}
-            max={3600}
-            value={state.hideSeconds}
-            aria-invalid={hasErr('hide') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 0 && n <= 3600) onChangeState({ ...state, hideSeconds: n });
-            }}
+            value={hideDraft.text}
+            aria-invalid={hasErr('hide') || hideDraft.invalid || undefined}
+            onChange={(e) => hideDraft.onChange(e.target.value)}
           />
           <span className="st-muted-xs">秒（与转矿方案并列对照，绝不相加）</span>
         </div>

@@ -56,8 +56,8 @@ describe('Nomad dock-boom & close-neighbor domain engines (issue 2645)', () => {
     expect(res.totalWoodInvest).toBe(450);
     expect(res.baseShipFoodPerMin).toBeCloseTo(21.63296, 4);
     expect(res.fullFleetFoodPerMin).toBeCloseTo(86.53186, 4);
-    expect(res.selectedMinutePoint.shipSeconds).toBe(2000);
-    expect(res.selectedMinutePoint.extraFishFood).toBeCloseTo(721.1, 1);
+    expect(res.selectedMinutePoint?.shipSeconds).toBe(2000);
+    expect(res.selectedMinutePoint?.extraFishFood).toBeCloseTo(721.1, 1);
     expect(res.paybackMinutes).toBeCloseTo(16.83449, 4);
 
     // Civ comparisons
@@ -80,6 +80,30 @@ describe('Nomad dock-boom & close-neighbor domain engines (issue 2645)', () => {
     const matrix = buildNomadDockMatrix56(CORE, trees);
     expect(matrix).toHaveLength(56);
     expect(matrix.filter((r) => r.hasDemoRaft)).toHaveLength(50);
+
+    // R1 P1-1: missing model in sample mode MUST NOT fall back to 1v1 3.71 tiles
+    const missing = computeNomadDock(createDefaultNomadDockState(null), 'Spanish', 'Italians', null, CORE, trees);
+    expect(missing.fishDistReady).toBe(false);
+    expect(missing.effectiveFishDist).toBeNull();
+    expect(missing.paybackMinutes).toBeNull();
+    expect(missing.baseShipFoodPerMin).toBeNull();
+    expect(missing.fullFleetFoodPerMin).toBeNull();
+    expect(missing.timeline).toEqual([]);
+    expect(missing.selectedMinutePoint).toBeNull();
+    expect(missing.compareCivRows.every((r) => r.foodPerShipPerMin === null && r.goldPerShipPerMin === null)).toBe(true);
+
+    // Custom fish distance continues computing independently even when model is null
+    const customOnly = computeNomadDock(
+      { boats: 4, fishTier: 'nearest1', fishDist: { value: 3, source: 'custom' }, minutes: 10 },
+      'Spanish',
+      'Italians',
+      null,
+      CORE,
+      trees,
+    );
+    expect(customOnly.fishDistReady).toBe(true);
+    expect(customOnly.paybackMinutes).toBeCloseTo(16.42361, 4);
+    expect(customOnly.fullFleetFoodPerMin).toBeCloseTo(88.94, 1);
   });
 
   it('classifies <18/<25 gap buckets, computes Sicilians donjon 1665, and verifies castle siege against TC 109', () => {

@@ -11,6 +11,7 @@ import {
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
   buildStrategyProductionLink,
+  buildStrategySandboxHref,
 } from '../../src/domain/strategyDeepLinks';
 import {
   createLazyCivFormationsController,
@@ -26,6 +27,15 @@ describe('Phase 2 strategy deep-links & lazy civFormations boundary (issue 2645)
     expect(buildStrategyMapsLink('nomad', '1v1', 'dock-boom').href).toBe('/maps?map=nomad&size=1v1');
     expect(buildStrategyMapsLink('nomad', '4v4', 'dock-boom').href).toBe('/maps?map=nomad&size=4v4');
     expect(buildStrategyMapsLink('arabia', '1v1', 'hill-control').href).toBe('/maps?map=arabia');
+
+    // R1 P2-3: team-size sandbox conversions preserve src_map and src_size
+    const ar3 = buildStrategySandboxHref({ mapId: 'arabia', civ: 'Franks', size: '3v3' });
+    const arSp = new URLSearchParams(ar3.href!.split('?')[1]);
+    expect([arSp.get('map'), arSp.get('src_map'), arSp.get('src_size'), arSp.get('civ')]).toEqual(['arabia', 'arabia', '3v3', 'Franks']);
+
+    const nm4 = buildStrategySandboxHref({ mapId: 'nomad', civ: 'Spanish', size: '4v4' });
+    const nmSp = new URLSearchParams(nm4.href!.split('?')[1]);
+    expect([nmSp.get('map'), nmSp.get('size'), nmSp.get('src_map'), nmSp.get('src_size'), nmSp.get('civ')]).toEqual(['nomad', '1v1', 'nomad', '4v4', 'Spanish']);
   });
 
   it('round-trips mixed chokepoint duel href with dynamic data version and tf=c', () => {

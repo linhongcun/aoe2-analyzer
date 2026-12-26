@@ -301,6 +301,8 @@ export default function StrategyPage({
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
+    setDraftErrors({});
+    setResetSeq((n) => n + 1);
     setStatusNote('');
     const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === nextMap) ?? STRATEGY_MAP_REGISTRY[0]!;
     const targetDefaultAge = getTopicContent(reg.mapId, reg.defaultTopic)?.defaultAge ?? 3;

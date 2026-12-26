@@ -49,12 +49,13 @@ function buildModel(
   }));
 
   const wall = model?.chokepointProfile?.thinForestWallTiles;
+  const isSingleSample = model?.chokepointProfile?.sampleMatchCount === 1;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
     {
       id: 'bf-thin-wall',
       label: '最薄林壁',
       valueText: wall ? `${fmt2(wall.p50)} 格` : '—',
-      rangeOrCountText: wall ? `P10–P90：${fmt2(wall.p10)}–${fmt2(wall.p90)} 格` : '读取中',
+      rangeOrCountText: wall ? (isSingleSample ? '单局观测值' : `P10–P90：${fmt2(wall.p10)}–${fmt2(wall.p90)} 格`) : '读取中',
     },
     {
       id: 'bf-cut-depth',

@@ -1,4 +1,4 @@
-/** 游牧专题一「抢海渔业账」控制与结果懒加载面板（issue 2645）。 */
+/** 游牧专题一「抢海渔业账」控制与结果懒加载面板（issue 2645 R1 P1-1 / P1-2）。 */
 import { useMemo } from 'react';
 import type { Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -13,12 +13,16 @@ import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmt1, fmt2 } from '../strategyFormatHelpers';
+import { useStrategyNumericDraft } from '../strategyNumericDraft';
+import type { StrategyLoadStatus } from '../strategyWorkbenchContract';
 import '../strategy-topics.css';
 
 export interface StrategyNomadDockProps {
   readonly core: Core;
   readonly trees: Trees;
   readonly model: MapPhysicalModel | null;
+  readonly modelStatus?: StrategyLoadStatus;
+  readonly onRetryModel?: () => void;
   readonly civ: string;
   readonly opp: string;
   readonly state: NomadDockState;
@@ -36,10 +40,26 @@ const TIER_LABELS: readonly [FishDistanceTier, string][] = [
 
 export function StrategyNomadDockControls({
   model, civ, opp, state, invalidFields, onChangeShared, onChangeState,
-}: Omit<StrategyNomadDockProps, 'core' | 'trees' | 'onResetTopic'>) {
+}: Omit<StrategyNomadDockProps, 'core' | 'trees' | 'modelStatus' | 'onRetryModel' | 'onResetTopic'>) {
   const sampleDist = resolveNomadFishSampleDist(model, state.fishTier);
   const shownDist = state.fishDist.source === 'custom' ? state.fishDist.value : sampleDist;
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+
+  const boatsDraft = useStrategyNumericDraft({
+    key: 'dock-boats', param: 'boats', fieldId: 'st-dock-boats', label: '渔船数量',
+    value: state.boats, min: 1, max: 12, integer: true,
+    onCommit: (boats) => onChangeState({ ...state, boats }),
+  });
+  const distDraft = useStrategyNumericDraft({
+    key: 'dock-fdist', param: 'fdist', fieldId: 'st-dock-fdist', label: '深海鱼水路距离',
+    value: shownDist, min: 0, max: 100, maxDecimals: 2,
+    onCommit: (v) => onChangeState({ ...state, fishDist: { value: v, source: 'custom' } }),
+  });
+  const minDraft = useStrategyNumericDraft({
+    key: 'dock-min', param: 'min', fieldId: 'st-dock-min', label: '观察时长',
+    value: state.minutes, min: 1, max: 60, integer: true,
+    onCommit: (minutes) => onChangeState({ ...state, minutes }),
+  });
 
   return (
     <section className="st-card st-controls" aria-label="抢海渔业推演条件">
@@ -58,23 +78,25 @@ export function StrategyNomadDockControls({
       <div className="st-field">
         <label className="st-label" htmlFor="st-dock-boats">渔船数量（1–12 艘）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少渔船" disabled={state.boats <= 1} onClick={() => onChangeState({ ...state, boats: Math.max(1, state.boats - 1) })}>
+          <button
+            type="button" className="st-step-btn" aria-label="减少渔船" disabled={state.boats <= 1}
+            onClick={() => { boatsDraft.clear(); onChangeState({ ...state, boats: Math.max(1, state.boats - 1) }); }}
+          >
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="st-dock-boats"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={1}
-            max={12}
-            value={state.boats}
-            aria-invalid={hasErr('boats') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 12) onChangeState({ ...state, boats: n });
-            }}
+            value={boatsDraft.text}
+            aria-invalid={hasErr('boats') || boatsDraft.invalid || undefined}
+            onChange={(e) => boatsDraft.onChange(e.target.value)}
           />
-          <button type="button" className="st-step-btn" aria-label="增加渔船" disabled={state.boats >= 12} onClick={() => onChangeState({ ...state, boats: Math.min(12, state.boats + 1) })}>
+          <button
+            type="button" className="st-step-btn" aria-label="增加渔船" disabled={state.boats >= 12}
+            onClick={() => { boatsDraft.clear(); onChangeState({ ...state, boats: Math.min(12, state.boats + 1) }); }}
+          >
             <Icon name="plus" className="ic" />
           </button>
         </div>
@@ -96,7 +118,7 @@ export function StrategyNomadDockControls({
                 type="button"
                 className="st-chip"
                 aria-pressed={state.fishDist.source === 'sample_default' && state.fishTier === tier}
-                onClick={() => onChangeState({ ...state, fishTier: tier, fishDist: { value: p50, source: 'sample_default' } })}
+                onClick={() => { distDraft.clear(); onChangeState({ ...state, fishTier: tier, fishDist: { value: p50, source: 'sample_default' } }); }}
               >
                 <span>{label}</span>
                 {p50 !== null && <span className="num nw">{fmt2(p50)}</span>}
@@ -107,21 +129,14 @@ export function StrategyNomadDockControls({
         <div className="st-stepper-row">
           <input
             id="st-dock-fdist"
-            type="number"
-            step="0.01"
+            type="text"
+            inputMode="decimal"
             className="st-num-input num"
-            min={0}
-            max={100}
-            value={shownDist ?? ''}
+            value={distDraft.text}
             placeholder="读取中"
             aria-label="自定义深海鱼水路距离"
-            aria-invalid={hasErr('fdist') || hasErr('fsrc') || undefined}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v) && v >= 0 && v <= 100) {
-                onChangeState({ ...state, fishDist: { value: Number(v.toFixed(2)), source: 'custom' } });
-              }
-            }}
+            aria-invalid={hasErr('fdist') || hasErr('fsrc') || distDraft.invalid || undefined}
+            onChange={(e) => distDraft.onChange(e.target.value)}
           />
           <span className="st-muted-xs">格（自定义后切规模保留数值）</span>
         </div>
@@ -132,16 +147,12 @@ export function StrategyNomadDockControls({
         <div className="st-stepper-row">
           <input
             id="st-dock-min"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={1}
-            max={60}
-            value={state.minutes}
-            aria-invalid={hasErr('min') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 60) onChangeState({ ...state, minutes: n });
-            }}
+            value={minDraft.text}
+            aria-invalid={hasErr('min') || minDraft.invalid || undefined}
+            onChange={(e) => minDraft.onChange(e.target.value)}
           />
           <span className="st-muted-xs">分钟（自船坞完工起算）</span>
         </div>
@@ -151,8 +162,8 @@ export function StrategyNomadDockControls({
 }
 
 export function StrategyNomadDockResults({
-  core, trees, model, civ, opp, state, invalidFields, onResetTopic,
-}: Pick<StrategyNomadDockProps, 'core' | 'trees' | 'model' | 'civ' | 'opp' | 'state' | 'invalidFields' | 'onResetTopic'>) {
+  core, trees, model, modelStatus, onRetryModel, civ, opp, state, invalidFields, onResetTopic,
+}: Pick<StrategyNomadDockProps, 'core' | 'trees' | 'model' | 'modelStatus' | 'onRetryModel' | 'civ' | 'opp' | 'state' | 'invalidFields' | 'onResetTopic'>) {
   const blocked = invalidFields.length > 0;
   const res = useMemo(
     () => (blocked ? null : computeNomadDock(state, civ, opp, model, core, trees)),
@@ -165,6 +176,25 @@ export function StrategyNomadDockResults({
         <h2>渔业产出与省木回本</h2>
         <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认。</p>
         <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
+      </section>
+    );
+  }
+
+  if (!res.fishDistReady || !res.selectedMinutePoint || res.baseShipFoodPerMin === null || res.fullFleetFoodPerMin === null || res.farmersEq === null || res.woodSavedPerMin === null) {
+    const isErr = modelStatus === 'error';
+    return (
+      <section className="st-card" aria-label="渔业产出与省木回本">
+        <h2>渔业产出与省木回本</h2>
+        <p className={isErr ? 'st-note-warn' : 'st-note-info'} role="status">
+          {isErr
+            ? '当前规模深海鱼样本加载失败，已暂停鱼距相关产出与回本计算。'
+            : '正在读取当前规模深海鱼距离样本，暂不沿用其他规模读数。'}
+        </p>
+        {isErr && onRetryModel && (
+          <button type="button" className="st-btn st-btn-secondary" style={{ marginTop: 10 }} onClick={onRetryModel}>
+            重试加载样本
+          </button>
+        )}
       </section>
     );
   }
@@ -239,8 +269,8 @@ export function StrategyNomadDockResults({
                 <td><strong>{row.civZh}</strong></td>
                 <td><span className="num nw">{row.dockWood} 木</span></td>
                 <td><span className="num nw">{row.boatWood} 木</span></td>
-                <td><span className="num nw">{fmt2(row.foodPerShipPerMin)} 食</span></td>
-                <td><span className="num nw">{row.goldPerShipPerMin > 0 ? `${fmt2(row.goldPerShipPerMin)} 金` : '—'}</span></td>
+                <td><span className="num nw">{row.foodPerShipPerMin !== null ? `${fmt2(row.foodPerShipPerMin)} 食` : '—'}</span></td>
+                <td><span className="num nw">{row.goldPerShipPerMin !== null && row.goldPerShipPerMin > 0 ? `${fmt2(row.goldPerShipPerMin)} 金` : '—'}</span></td>
               </tr>
             ))}
           </tbody>

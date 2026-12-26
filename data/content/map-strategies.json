@@ -665,11 +665,10 @@
             {
               "civ": "Malians",
               "column": "B",
-              "summary": "金矿采集科技免费生效，降低前期转矿后的补回成本。",
-              "condition": "封建时代起自动享受金矿升级。",
-              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里免费采金科技", "minAge": 2 },
-              "participates": "reference-only",
-              "uncalculatedReason": "当前对照统一按零科技采金率核算，便于横向比基线。"
+              "summary": "黄金交存量提升百分之十，零科技每人每分采金高于通用标准。",
+              "condition": "全时代对金矿交存自动生效，同样停采或转矿时长下少采黄金更多。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "马里黄金交存量加成", "minAge": 2 },
+              "participates": "calculated"
             },
             {
               "civ": "Berbers",
@@ -772,9 +771,9 @@
             {
               "civ": "Koreans",
               "column": "B",
-              "summary": "拥有重型火箭推车替代重型投石车路线，射程更远且适合守林道窄口。",
-              "condition": "帝王时代于攻城制造厂升级重型火箭推车。",
-              "evidenceRef": { "kind": "unit", "sourceLabel": "高丽重型火箭推车", "unitIds": [1907], "minAge": 4 },
+              "summary": "拥有重型火箭推车替代重型投石车，基础射程同为八格，研究神机箭后更远。",
+              "condition": "帝王时代于攻城制造厂升级重型火箭推车，射程加成需另行研究神机箭。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "高丽重型火箭推车与神机箭", "unitIds": [1907], "techIds": [445], "minAge": 4 },
               "participates": "calculated"
             },
             {
@@ -1061,8 +1060,8 @@
               "civ": "Sicilians",
               "column": "A",
               "summary": "无瞭望箭塔权限，改以城楼替代防御，工期与造价必须单独核算。",
-              "condition": "封建时代起可建造城楼，绝不套用箭塔工期。",
-              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西西里城楼替代箭塔", "buildingIds": [1665], "minAge": 2 },
+              "condition": "黑暗时代起即可建造城楼，绝不套用箭塔工期。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "西西里城楼替代箭塔", "buildingIds": [1665], "minAge": 1 },
               "participates": "calculated"
             },
             {

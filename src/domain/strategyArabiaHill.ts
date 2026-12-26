@@ -94,18 +94,19 @@ export function parseArabiaHillQuery(
     else invalid.push({ param: 'hi', fieldId: 'st-hill-side', label: '居高方', reason: `居高方「${v}」无效，应为 self 或 opp。` });
   }
 
-  if (core && trees && sp.has('u') && !invalid.some((f) => f.param === 'u')) {
+  // issue 2645 R1 P2-1: 无论是否显式携带 u/ou，只要核心数据就绪即统一校验时代与文明可用性
+  if (core && trees && !invalid.some((f) => f.param === 'u')) {
     const u = core.unitById[rawU];
     if (!u) invalid.push({ param: 'u', fieldId: 'st-hill-u', label: '己方单位', reason: `单位 ${rawU} 不存在。` });
     else if (!unitUsableInAge(core, trees, civ, rawU, age)) {
-      invalid.push({ param: 'u', fieldId: 'st-hill-u', label: '己方单位', reason: `当前文明或时代无法训练「${u.zh}」。` });
+      invalid.push({ param: 'u', fieldId: 'st-hill-u', label: '己方单位', reason: `当前文明或时代无法训练「${u.zh}」，请重选或切换时代。` });
     }
   }
-  if (core && trees && hasOu && !invalid.some((f) => f.param === 'ou')) {
+  if (core && trees && !invalid.some((f) => f.param === 'ou')) {
     const ou = core.unitById[rawOu];
     if (!ou) invalid.push({ param: 'ou', fieldId: 'st-hill-ou', label: '对手单位', reason: `单位 ${rawOu} 不存在。` });
     else if (!unitUsableInAge(core, trees, opp, rawOu, age)) {
-      invalid.push({ param: 'ou', fieldId: 'st-hill-ou', label: '对手单位', reason: `对手当前文明或时代无法训练「${ou.zh}」。` });
+      invalid.push({ param: 'ou', fieldId: 'st-hill-ou', label: '对手单位', reason: `对手当前文明或时代无法训练「${ou.zh}」，请重选或切换时代。` });
     }
   }
 

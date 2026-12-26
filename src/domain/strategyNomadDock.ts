@@ -42,11 +42,12 @@ export interface NomadDockCivCompareRow {
   readonly civZh: string;
   readonly dockWood: number;
   readonly boatWood: number;
-  readonly foodPerShipPerMin: number;
-  readonly goldPerShipPerMin: number;
+  readonly foodPerShipPerMin: number | null;
+  readonly goldPerShipPerMin: number | null;
 }
 
 export interface NomadDockComputation {
+  readonly fishDistReady: boolean;
   readonly effectiveFishDist: number | null;
   readonly distIsSampleDefault: boolean;
   readonly dockWoodBase: number;
@@ -56,13 +57,13 @@ export interface NomadDockComputation {
   readonly farmFood: number;
   readonly farmWood: number;
   readonly firstRingFarmRatePerMin: number;
-  readonly baseShipFoodPerMin: number;
-  readonly fullFleetFoodPerMin: number;
-  readonly farmersEq: number;
-  readonly woodSavedPerMin: number;
+  readonly baseShipFoodPerMin: number | null;
+  readonly fullFleetFoodPerMin: number | null;
+  readonly farmersEq: number | null;
+  readonly woodSavedPerMin: number | null;
   readonly paybackMinutes: number | null;
   readonly timeline: readonly NomadDockTimelinePoint[];
-  readonly selectedMinutePoint: NomadDockTimelinePoint;
+  readonly selectedMinutePoint: NomadDockTimelinePoint | null;
   readonly selfCivRow: NomadDockCivCompareRow;
   readonly oppCivRow: NomadDockCivCompareRow;
   readonly compareCivRows: readonly NomadDockCivCompareRow[];
@@ -241,10 +242,13 @@ export function computeDarkAgeDeepFishRates(
   return { foodPerShipPerMin, goldPerShipPerMin: foodPerShipPerMin * varangianGold, ratioGold: varangianGold };
 }
 
-function buildCivRow(core: Core, civEn: string, fishDist: number): NomadDockCivCompareRow {
+function buildCivRow(core: Core, civEn: string, fishDist: number | null): NomadDockCivCompareRow {
   const civZh = civByEn(civEn)?.zh ?? civEn;
   const dockWood = unitCost(core.buildingById[45]!, civEn, 1, []).cost.Wood ?? 150;
   const boatWood = unitCost(core.unitById[13]!, civEn, 1, []).cost.Wood ?? 75;
+  if (fishDist === null) {
+    return { civEn, civZh, dockWood, boatWood, foodPerShipPerMin: null, goldPerShipPerMin: null };
+  }
   const r = computeDarkAgeDeepFishRates(civEn, fishDist);
   return { civEn, civZh, dockWood, boatWood, foodPerShipPerMin: r.foodPerShipPerMin, goldPerShipPerMin: r.goldPerShipPerMin };
 }
@@ -262,7 +266,6 @@ export function computeNomadDock(
   const effectiveFishDist = state.fishDist.source === 'custom'
     ? state.fishDist.value
     : resolveNomadFishSampleDist(model, state.fishTier);
-  const fishWalk = effectiveFishDist ?? 3.71;
   const dockWoodBase = core.buildingById[45]?.cost.Wood ?? 150;
   const boatWoodBase = core.unitById[13]?.cost.Wood ?? 75;
   const trainTimeSec = core.unitById[13]?.tt ?? 40;
@@ -273,6 +276,23 @@ export function computeNomadDock(
   const farmWood = core.buildingById[50]?.cost.Wood ?? 60;
   const firstRingFarmRatePerMin = computeFirstRingFarmRatePerMin();
 
+  // issue 2645 R1 P1-1: 样本模式缺值时严禁回退单挑 3.71 格，暂停全部鱼距相关读数。
+  if (effectiveFishDist === null) {
+    return {
+      fishDistReady: false,
+      effectiveFishDist: null,
+      distIsSampleDefault: state.fishDist.source === 'sample_default',
+      dockWoodBase, boatWoodBase, totalWoodInvest, trainTimeSec,
+      farmFood, farmWood, firstRingFarmRatePerMin,
+      baseShipFoodPerMin: null, fullFleetFoodPerMin: null, farmersEq: null, woodSavedPerMin: null, paybackMinutes: null,
+      timeline: [], selectedMinutePoint: null,
+      selfCivRow: buildCivRow(core, civ, null),
+      oppCivRow: buildCivRow(core, opp, null),
+      compareCivRows: SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, null)),
+    };
+  }
+
+  const fishWalk = effectiveFishDist;
   const genericRates = computeDarkAgeDeepFishRates('', fishWalk);
   const baseShipFoodPerMin = genericRates.foodPerShipPerMin;
   const fullFleetFoodPerMin = baseShipFoodPerMin * state.boats;
@@ -293,6 +313,7 @@ export function computeNomadDock(
   const compareCivRows = SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, fishWalk));
 
   return {
+    fishDistReady: true,
     effectiveFishDist,
     distIsSampleDefault: state.fishDist.source === 'sample_default',
     dockWoodBase, boatWoodBase, totalWoodInvest, trainTimeSec,

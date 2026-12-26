@@ -49,12 +49,13 @@ function buildModel(
   }));
 
   const cp = model?.chokepointProfile;
+  const isSingleSample = cp?.sampleMatchCount === 1;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
     {
       id: 'bf-choke-w',
       label: '主隘口宽',
       valueText: cp ? `${fmt1(cp.mainChokeWidthTiles.p50)} 格` : '—',
-      rangeOrCountText: cp ? `P10–P90：${fmt1(cp.mainChokeWidthTiles.p10)}–${fmt1(cp.mainChokeWidthTiles.p90)} 格` : '读取中',
+      rangeOrCountText: cp ? (isSingleSample ? '单局观测值' : `P10–P90：${fmt1(cp.mainChokeWidthTiles.p10)}–${fmt1(cp.mainChokeWidthTiles.p90)} 格`) : '读取中',
     },
     {
       id: 'bf-extra-ch',
@@ -66,7 +67,7 @@ function buildModel(
       id: 'bf-detour',
       label: '绕路比',
       valueText: cp ? `${fmt2(cp.detourRatio.p50)}` : '—',
-      rangeOrCountText: cp ? `P10–P90：${fmt2(cp.detourRatio.p10)}–${fmt2(cp.detourRatio.p90)}` : '读取中',
+      rangeOrCountText: cp ? (isSingleSample ? '单局观测值' : `P10–P90：${fmt2(cp.detourRatio.p10)}–${fmt2(cp.detourRatio.p90)}`) : '读取中',
     },
     {
       id: 'bf-pond',

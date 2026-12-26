@@ -9,7 +9,7 @@ import { encodeConstruction, type ConstructionConfig } from './construction';
 import { verifyDuelSideLosslessExport } from './duelSideContract';
 import { fmtSide, type SideSpec } from './duelState';
 import { buildFormationsSearch, buildProductionTargetHref } from './formationRoute';
-import { serializeCanonicalMapDetailParams } from './mapDetailHref';
+import { buildDomainMapSandboxHref, serializeCanonicalMapDetailParams } from './mapDetailHref';
 import type { MapMatchSize, MapSpatialRouteId } from './mapModelTypes';
 import { encodeSiege, type SiegeConfig } from './siege';
 import { makeSimContext } from './simulator';
@@ -47,13 +47,14 @@ export function buildStrategyMapsLink(
   return { href: `/maps?${sp.toString()}`, note };
 }
 
-/** 2. 沙盘（纯领域编码，绝不导入 features/builds）。 */
+/** 2. 沙盘（团战复用 buildDomainMapSandboxHref 保留 src_map/src_size，绝不导入 features/builds）。 */
 export function buildStrategySandboxHref(opts: {
   readonly mapId: string; readonly civ: string; readonly size: MapMatchSize;
   readonly buildingId?: number; readonly buildingCount?: number;
 }): StrategyLinkResult {
-  const sp = new URLSearchParams();
+  let href: string;
   if (opts.buildingId && opts.buildingCount && opts.buildingCount > 0) {
+    const sp = new URLSearchParams();
     sp.set('v', '1');
     sp.set('civ', opts.civ);
     sp.set('map', opts.mapId);
@@ -61,17 +62,28 @@ export function buildStrategySandboxHref(opts: {
     sp.set('bld', `${opts.buildingId}:${opts.buildingCount}`);
     sp.set('loom', '0');
     sp.set('deer', '3');
+    if (opts.size !== '1v1') {
+      sp.set('src_map', opts.mapId);
+      sp.set('src_size', opts.size);
+    }
+    href = `/sandbox?${sp.toString()}`;
   } else {
-    sp.set('map', opts.mapId);
-    if (opts.mapId === 'black-forest' || opts.mapId === 'nomad') sp.set('size', '1v1');
+    const baseHref = buildDomainMapSandboxHref(
+      opts.mapId,
+      { size: opts.size, seed: 'typical' },
+      opts.size === '1v1' ? 'same_size' : 'convert_to_1v1',
+    );
+    const qIdx = baseHref.indexOf('?');
+    const sp = new URLSearchParams(qIdx >= 0 ? baseHref.slice(qIdx + 1) : '');
     sp.set('civ', opts.civ);
+    href = `/sandbox?${sp.toString()}`;
   }
   const note = opts.size !== '1v1'
     ? '沙盘仅支持单挑推演，团战人数不带入。'
     : opts.buildingId === 1806
       ? '强化教堂只作建造目标，沙盘未计其圣物经济。'
       : undefined;
-  return { href: `/sandbox?${sp.toString()}`, note };
+  return { href, note };
 }
 
 /** 3. 单位 PK（经 fmtSide + verifyDuelSideLosslessExport；支持高地 el=a|b；ra/rb 严格 1..4 且排除 1707）。 */

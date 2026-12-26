@@ -88,7 +88,11 @@ function buildModel(
   const pairSummary = [
     { label: '船坞木费', selfValue: `${comp.selfCivRow.dockWood} 木`, oppValue: `${comp.oppCivRow.dockWood} 木` },
     { label: '渔船木费', selfValue: `${comp.selfCivRow.boatWood} 木`, oppValue: `${comp.oppCivRow.boatWood} 木` },
-    { label: '单船鱼食/分', selfValue: `${fmt2(comp.selfCivRow.foodPerShipPerMin)} 食`, oppValue: `${fmt2(comp.oppCivRow.foodPerShipPerMin)} 食` },
+    {
+      label: '单船鱼食/分',
+      selfValue: comp.selfCivRow.foodPerShipPerMin !== null ? `${fmt2(comp.selfCivRow.foodPerShipPerMin)} 食` : '待加载',
+      oppValue: comp.oppCivRow.foodPerShipPerMin !== null ? `${fmt2(comp.oppCivRow.foodPerShipPerMin)} 食` : '待加载',
+    },
   ];
 
   return {
@@ -133,6 +137,7 @@ export const nomadDockAdapter: StrategyTopicAdapter<NomadDockState> = {
   renderResults: (props) => (
     <StrategyNomadDockResults
       core={props.deps.core} trees={props.deps.trees} model={props.deps.model}
+      modelStatus={props.deps.modelStatus} onRetryModel={props.onRetryModel}
       civ={props.shared.civ} opp={props.shared.opp}
       state={props.state} invalidFields={props.invalidFields}
       onResetTopic={props.onResetTopic}

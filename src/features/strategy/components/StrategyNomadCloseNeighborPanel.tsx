@@ -15,6 +15,7 @@ import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { fmt1, fmt2 } from '../strategyFormatHelpers';
+import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
 
 export interface StrategyNomadCloseProps {
@@ -37,7 +38,30 @@ export function StrategyNomadCloseControls({
   const win = resolveDropWindow(model);
   const shownD1 = state.selfDropSec.source === 'custom' ? state.selfDropSec.value : (win?.p50 ?? null);
   const shownD2 = state.oppDropSec.source === 'custom' ? state.oppDropSec.value : (win?.p50 ?? null);
+  const minDrop = win?.min ?? 0;
+  const maxDrop = win?.max ?? 600;
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+
+  const gapDraft = useStrategyNumericDraft({
+    key: 'close-gap', param: 'gap', fieldId: 'st-close-gap', label: '敌我落城距',
+    value: state.gapTiles, min: 0, max: 300, maxDecimals: 2,
+    onCommit: (gapTiles) => onChangeState({ ...state, gapTiles }),
+  });
+  const d1Draft = useStrategyNumericDraft({
+    key: 'close-d1', param: 'd1', fieldId: 'st-close-d1', label: '己方落基秒数',
+    value: shownD1, min: minDrop, max: maxDrop, maxDecimals: 2,
+    onCommit: (v) => onChangeState({ ...state, selfDropSec: { value: v, source: 'custom' } }),
+  });
+  const d2Draft = useStrategyNumericDraft({
+    key: 'close-d2', param: 'd2', fieldId: 'st-close-d2', label: '对手落基秒数',
+    value: shownD2, min: minDrop, max: maxDrop, maxDecimals: 2,
+    onCommit: (v) => onChangeState({ ...state, oppDropSec: { value: v, source: 'custom' } }),
+  });
+  const buildersDraft = useStrategyNumericDraft({
+    key: 'close-b', param: 'b', fieldId: 'st-close-b', label: '施工村民数',
+    value: state.builders, min: 1, max: 200, integer: true,
+    onCommit: (builders) => onChangeState({ ...state, builders }),
+  });
 
   const bldgOptions: readonly [NomadBuildingKind, string][] = age >= 3
     ? [['castle', '城堡'], ['tower', '箭塔 / 城楼']]
@@ -81,7 +105,7 @@ export function StrategyNomadCloseControls({
               type="button"
               className="st-chip"
               aria-pressed={state.gapTiles === g}
-              onClick={() => onChangeState({ ...state, gapTiles: g })}
+              onClick={() => { gapDraft.clear(); onChangeState({ ...state, gapTiles: g }); }}
             >
               <span className="num nw">{g} 格</span>
             </button>
@@ -89,17 +113,12 @@ export function StrategyNomadCloseControls({
         </div>
         <input
           id="st-close-gap"
-          type="number"
-          step="0.1"
+          type="text"
+          inputMode="decimal"
           className="st-num-input num"
-          min={0}
-          max={300}
-          value={state.gapTiles}
-          aria-invalid={hasErr('gap') || undefined}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            if (Number.isFinite(v) && v >= 0 && v <= 300) onChangeState({ ...state, gapTiles: Number(v.toFixed(2)) });
-          }}
+          value={gapDraft.text}
+          aria-invalid={hasErr('gap') || gapDraft.invalid || undefined}
+          onChange={(e) => gapDraft.onChange(e.target.value)}
         />
       </div>
 
@@ -113,16 +132,13 @@ export function StrategyNomadCloseControls({
           </div>
           <input
             id="st-close-d1"
-            type="number"
-            step="0.1"
+            type="text"
+            inputMode="decimal"
             className="st-num-input num"
-            value={shownD1 ?? ''}
+            value={d1Draft.text}
             placeholder="读取中"
-            aria-invalid={hasErr('d1') || hasErr('d1src') || undefined}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) onChangeState({ ...state, selfDropSec: { value: Number(v.toFixed(2)), source: 'custom' } });
-            }}
+            aria-invalid={hasErr('d1') || hasErr('d1src') || d1Draft.invalid || undefined}
+            onChange={(e) => d1Draft.onChange(e.target.value)}
           />
         </div>
         <div className="st-field">
@@ -134,16 +150,13 @@ export function StrategyNomadCloseControls({
           </div>
           <input
             id="st-close-d2"
-            type="number"
-            step="0.1"
+            type="text"
+            inputMode="decimal"
             className="st-num-input num"
-            value={shownD2 ?? ''}
+            value={d2Draft.text}
             placeholder="读取中"
-            aria-invalid={hasErr('d2') || hasErr('d2src') || undefined}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              if (Number.isFinite(v)) onChangeState({ ...state, oppDropSec: { value: Number(v.toFixed(2)), source: 'custom' } });
-            }}
+            aria-invalid={hasErr('d2') || hasErr('d2src') || d2Draft.invalid || undefined}
+            onChange={(e) => d2Draft.onChange(e.target.value)}
           />
         </div>
       </div>
@@ -173,23 +186,19 @@ export function StrategyNomadCloseControls({
       <div className="st-field">
         <label className="st-label" htmlFor="st-close-b">施工村民数（1–200）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => onChangeState({ ...state, builders: Math.max(1, state.builders - 1) })}>
+          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.max(1, state.builders - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
             id="st-close-b"
-            type="number"
+            type="text"
+            inputMode="numeric"
             className="st-num-input num"
-            min={1}
-            max={200}
-            value={state.builders}
-            aria-invalid={hasErr('b') || undefined}
-            onChange={(e) => {
-              const n = Math.trunc(Number(e.target.value));
-              if (Number.isFinite(n) && n >= 1 && n <= 200) onChangeState({ ...state, builders: n });
-            }}
+            value={buildersDraft.text}
+            aria-invalid={hasErr('b') || buildersDraft.invalid || undefined}
+            onChange={(e) => buildersDraft.onChange(e.target.value)}
           />
-          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => onChangeState({ ...state, builders: Math.min(200, state.builders + 1) })}>
+          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.min(200, state.builders + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
