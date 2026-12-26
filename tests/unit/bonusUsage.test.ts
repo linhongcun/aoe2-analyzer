@@ -11,7 +11,7 @@ import { CONSTRUCTION_DATA as constructionJson } from '../../src/data/constructi
 import { civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { armenianContext, ARMENIAN_RESEARCH_IDS } from '../../src/domain/armenianEconomy';
-import { EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES } from '../../src/domain/availabilityAge';
+import { availableUnitAge, EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge } from '../../src/domain/availabilityAge';
 import { CIV_MECHANISMS } from '../../src/domain/buildSimMechanisms';
 import { CIV_MECHANISM_KEYS } from '../../src/domain/buildSimMechanismMeta';
 import { bonusLevel, bonusTechs, bonusUsage, showEcoSourceTag, usageLevel } from '../../src/domain/bonusUsage';
@@ -247,11 +247,12 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     const rows = E.civEco[civ]!;
     const saved = rows.slice();
     const savedTeam = CJ.civs[civ]?.team;
-    const datTeam = (DAT.civs[civ] as { team?: { eco?: { v?: number }[] } } | undefined)?.team;
+    const datTeam = (DAT.civs[civ] as { team?: { eco?: { res?: number; v?: number }[] } } | undefined)?.team;
     const savedDatEco = datTeam?.eco?.map((e) => ({ ...e }));
     rows.splice(0, rows.length, ...saved.filter((r) => (r as { source?: string }).source !== 'team'));
     if (CJ.civs[civ]) CJ.civs[civ]!.team = [];
-    if (datTeam?.eco) datTeam.eco = datTeam.eco.map((e) => ({ ...e, v: 1 }));
+    // issue 2623：仅中和农田/资源倍率 36/288/69，保留 foodAmountFacts 依赖的资源 237（folwarkRatio 0.1）
+    if (datTeam?.eco) datTeam.eco = datTeam.eco.map((e) => (e.res === 36 || e.res === 288 || e.res === 69 ? { ...e, v: 1 } : { ...e }));
     try { return fn(); } finally {
       rows.splice(0, rows.length, ...saved);
       if (CJ.civs[civ]) CJ.civs[civ]!.team = savedTeam!;
@@ -277,10 +278,15 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     }
     return JSON.stringify(out);
   };
-  const ecoPayoffOut = (civ: string) => JSON.stringify(calculateEcoPayoff(ctx, { ...DEFAULT_PAYOFF, civ, age: 4, target: 202 }).time);
+  const ecoPayoffOut = (civ: string) => {
+    const r = calculateEcoPayoff(ctx, { ...DEFAULT_PAYOFF, civ, age: 4, target: 202 });
+    expect(r.errors, civ).toEqual([]);
+    return r.time;
+  };
   const formationsOut = (civ: string) => {
     const pr = calculateProduction(ctx, { civ, age: 4, techs: [], walk: 4, farm: 1, rows: [{ unit: 83, building: 109, count: '1' }] });
-    return JSON.stringify(estimateImperialFarmReseed({ ctx, civ, productionResult: pr, villagers: 50, pvMilli: 1000, popPoolMilli: 200_000, foodTask: 'farm' }));
+    expect(pr.errors, civ).toEqual([]);
+    return estimateImperialFarmReseed({ ctx, civ, productionResult: pr, villagers: 50, pvMilli: 1000, popPoolMilli: 200_000, foodTask: 'farm' });
   };
   const RELIC_MOD: Record<string, 'aztecs' | 'burgundians'> = { Aztecs: 'aztecs', Burgundians: 'burgundians' };
   const relicChanged = (civ: string) => {
@@ -297,7 +303,12 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     if (tool === 'construction') return constOut(b.civ) !== withoutTeam(b.civ, () => constOut(b.civ));
     if (tool === 'production') return prodOut(b.civ) !== withoutTeam(b.civ, () => prodOut(b.civ));
     if (tool === 'ecoPayoff') return ecoPayoffOut(b.civ) !== withoutTeam(b.civ, () => ecoPayoffOut(b.civ));
-    if (tool === 'formations') return formationsOut(b.civ) !== withoutTeam(b.civ, () => formationsOut(b.civ));
+    if (tool === 'formations') {
+      const before = formationsOut(b.civ);
+      const after = withoutTeam(b.civ, () => formationsOut(b.civ));
+      expect(after.kind, `${b.civ}:formations-kind`).toBe(before.kind);
+      return before.kind === 'ok' && after.kind === 'ok' && (before.foodPerFarm !== after.foodPerFarm || before.woodPerMin !== after.woodPerMin);
+    }
     if (tool === 'cost') return (DAT.costDiscounts?.[b.civ] ?? []).some((d) => (d as { idx: unknown }).idx === 'team');
     if (tool === 'repair') return false;
     throw new Error(`未知工具 ${tool}`);
@@ -326,6 +337,14 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     for (const id of ['Aztecs-team', 'Burgundians-team']) {
       const relic = bonusUsage(byId(id)).find((l) => /圣物/.test(l.name))!;
       expect([relic.on, relicChanged(id.split('-')[0]!)]).toEqual([true, true]);
+    }
+    const cnBefore = formationsOut('Chinese');
+    const cnAfter = withoutTeam('Chinese', () => formationsOut('Chinese'));
+    expect([cnBefore.kind, cnAfter.kind]).toEqual(['ok', 'ok']);
+    if (cnBefore.kind === 'ok' && cnAfter.kind === 'ok') {
+      expect([cnBefore.foodPerFarm, cnAfter.foodPerFarm]).toEqual([412.5, 375]);
+      expect(cnBefore.woodPerMin).toBeCloseTo(17.455, 2);
+      expect(cnAfter.woodPerMin).toBeCloseTo(19.2, 2);
     }
     expect(bonusUsage(byId('Saxons-team')).map((l) => [l.tool, l.on])).toEqual([['repair', false]]);
     const W = CJ.civs.Wu!.automatic!;
@@ -392,12 +411,12 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
   }, 120_000);
 
   it('availabilityAge 全枚举映射、EXTRA_USAGE 四元组双向全对账与分拆静态闭包隔离（issue 2623 / 2624）', () => {
-    const EXPECTED_EARLY_MAP: readonly [string, 'unit' | 'tech', number, string][] = [
-      ['Armenians', 'unit', 77, 'Armenians-2'], ['Armenians', 'unit', 473, 'Armenians-2'], ['Armenians', 'unit', 567, 'Armenians-2'],
-      ['Armenians', 'unit', 358, 'Armenians-2'], ['Armenians', 'unit', 359, 'Armenians-2'],
-      ['Cumans', 'unit', 1258, 'Cumans-3'], ['Cumans', 'unit', 422, 'Cumans-3'],
-      ['Burgundians', 'unit', 283, 'Burgundians-2'], ['Bohemians', 'unit', 5, 'Bohemians-4'], ['Khitans', 'unit', 474, 'Khitans-3'],
-      ['Bohemians', 'tech', 47, 'Bohemians-4'], ['Jurchens', 'tech', 377, 'Jurchens-2'], ['Persians', 'tech', 436, 'Persians-2'],
+    const EXPECTED_EARLY_MAP: readonly [string, 'unit' | 'tech', number, string, number][] = [
+      ['Armenians', 'unit', 77, 'Armenians-2', 2], ['Armenians', 'unit', 473, 'Armenians-2', 3], ['Armenians', 'unit', 567, 'Armenians-2', 3],
+      ['Armenians', 'unit', 358, 'Armenians-2', 2], ['Armenians', 'unit', 359, 'Armenians-2', 3],
+      ['Cumans', 'unit', 1258, 'Cumans-3', 2], ['Cumans', 'unit', 422, 'Cumans-3', 3],
+      ['Burgundians', 'unit', 283, 'Burgundians-2', 3], ['Bohemians', 'unit', 5, 'Bohemians-4', 3], ['Khitans', 'unit', 474, 'Khitans-3', 3],
+      ['Bohemians', 'tech', 47, 'Bohemians-4', 3], ['Jurchens', 'tech', 377, 'Jurchens-2', 3], ['Persians', 'tech', 436, 'Persians-2', 3],
     ];
     const seenEarly = new Set(EXPECTED_EARLY_MAP.map(([civ, kind, id]) => `${civ}:${kind}:${id}`));
     for (const [kind, table] of [['unit', EARLY_UNIT_AGES], ['tech', EARLY_MILITARY_TECH_AGES]] as const) {
@@ -405,7 +424,13 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
         for (const id of Object.keys(map)) expect(seenEarly.has(`${civ}:${kind}:${id}`), `unmapped ${civ}:${kind}:${id}`).toBe(true);
       }
     }
-    for (const [, , , bid] of EXPECTED_EARLY_MAP) {
+    for (const [civ, kind, id, bid, earlyAge] of EXPECTED_EARLY_MAP) {
+      const table = kind === 'unit' ? EARLY_UNIT_AGES : EARLY_MILITARY_TECH_AGES;
+      expect(table[civ]?.[id], `missing ${civ}:${kind}:${id}`).toBe(earlyAge);
+      const baseAge = kind === 'unit' ? (core.unitById[id]?.age ?? 4) : (core.techById[id]?.age ?? 4);
+      const actual = kind === 'unit' ? availableUnitAge(civ, id, baseAge, baseAge) : militaryTechAge(civ, id, baseAge);
+      expect(actual, `${civ}:${kind}:${id} earlyAge`).toBe(earlyAge);
+      expect(actual, `${civ}:${kind}:${id} < baseAge`).toBeLessThan(baseAge);
       expect(bonusUsage(byId(bid)).some((l) => l.tool === 'earlyAge' && l.on === true), bid).toBe(true);
     }
 
