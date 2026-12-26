@@ -81,9 +81,15 @@ export default function FormationsPage() {
   }
   const supplyPanelOpen = Boolean(supplyScopeKey && supplyPanelOpenByScope[supplyScopeKey]);
   const [supplyDraftErrState, setSupplyDraftErrState] = useState<{ scope: string; hasError: boolean }>({ scope: '', hasError: false });
+  const [flErrState, setFlErrState] = useState<{ scope: string; hasError: boolean }>({ scope: '', hasError: false });
   const hasSupplyDraftError = Boolean(supplyScopeKey && supplyDraftErrState.scope === supplyScopeKey && supplyDraftErrState.hasError);
+  const hasFrontlineError = Boolean((steadyQuery.kind === 'valid' && steadyQuery.values.frontlineError) || (supplyScopeKey && flErrState.scope === supplyScopeKey && flErrState.hasError));
   const setHasSupplyDraftError = useCallback(
     (hasError: boolean) => setSupplyDraftErrState((prev) => (prev.scope === supplyScopeKey && prev.hasError === hasError ? prev : { scope: supplyScopeKey, hasError })),
+    [supplyScopeKey],
+  );
+  const setHasFrontlineError = useCallback(
+    (hasError: boolean) => setFlErrState((prev) => (prev.scope === supplyScopeKey && prev.hasError === hasError ? prev : { scope: supplyScopeKey, hasError })),
     [supplyScopeKey],
   );
 
@@ -455,8 +461,8 @@ export default function FormationsPage() {
   );
   const copyDisabled = isFunView
     ? Boolean(funViewKind === 'detail' && (!funPreview || funPreviewPending || !funDraftValid || routeInvalid))
-    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
-  const copyDisabledHint = isFunView ? '请先输入合法的野战人数后再复制链接' : isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
+    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || hasFrontlineError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
+  const copyDisabledHint = isFunView ? '请先输入合法的野战人数后再复制链接' : isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : hasFrontlineError ? '前线建筑存在错误，请先修正或删除后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
   return (
     <section className="pane formations-page" data-testid="formations-page" ref={rootRef}>
@@ -557,9 +563,9 @@ export default function FormationsPage() {
         ageTransitionActive={Boolean(pendingAgeTransition)} agePanelMinHeight={pendingAgeTransition?.panelHeight}
         batchControls={batchControls} imperialTrial={imperialTrial} steadyQuery={steadyQuery} backfillReceipt={activeBackfillReceipt}
         onResetDefaultImperial={handleResetDefaultImperial} onDismissBackfillReceipt={handleDismissBackfillReceipt}
-        supplyPanelOpen={supplyPanelOpen} hasSupplyDraftError={hasSupplyDraftError}
+        supplyPanelOpen={supplyPanelOpen} hasSupplyDraftError={hasSupplyDraftError} hasFrontlineError={hasFrontlineError}
         hasBackfillRelicSource={Boolean(activeBackfillReceipt && (activeBackfillReceipt.hasSupplyChanges || (activeBackfillReceipt.carriedSupplies?.length ?? 0) > 0))}
-        onToggleSupplyPanel={handleToggleSupplyPanel} onSupplyDraftErrorChange={setHasSupplyDraftError}
+        onToggleSupplyPanel={handleToggleSupplyPanel} onSupplyDraftErrorChange={setHasSupplyDraftError} onFrontlineErrorChange={setHasFrontlineError}
         onSwitchAlternative={handleSwitchAlternative} onOpenSteadyDetails={handleOpenSteadyDetails}
         goldSlider={goldSlider} onPickCiv={handlePickCiv}
         onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }} onDetailsOpenChange={setDetailsOpen}

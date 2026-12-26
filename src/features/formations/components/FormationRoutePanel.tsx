@@ -43,9 +43,11 @@ interface FormationRoutePanelProps {
   readonly relicBlocked: boolean;
   readonly supplyPanelOpen: boolean;
   readonly hasSupplyDraftError: boolean;
+  readonly hasFrontlineError?: boolean;
   readonly hasBackfillRelicSource: boolean;
   readonly onToggleSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
   readonly onOpenSteadyDetails: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
@@ -60,7 +62,7 @@ interface FormationRoutePanelProps {
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, funTopicRoute, catalog, stateContent, preserveMinHeight,
   projectionPending, detailsOpen, batchControls, imperialTrial, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
-  relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onSwitchAlternative, onOpenSteadyDetails,
+  relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasFrontlineError = false, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onFrontlineErrorChange, onSwitchAlternative, onOpenSteadyDetails,
   goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
@@ -78,6 +80,7 @@ export function FormationRoutePanel({
   const mainResultUsable = visibleBundle?.batch.mainResultUsable ?? false;
   const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError);
   const baseToolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError || relicBlocked);
+  const frontlineBlocked = Boolean(hasFrontlineError || (steadyQuery.kind === 'valid' && steadyQuery.values.frontlineError));
   const toolsDisabled = Boolean(baseToolsDisabled || (isImperial && !mainResultUsable));
   const trialDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError);
   const steadyResult =
@@ -166,8 +169,10 @@ export function FormationRoutePanel({
             relicBlocked={relicBlocked}
             supplyPanelOpen={supplyPanelOpen}
             hasBackfillRelicSource={hasBackfillRelicSource}
+            frontlineBlocked={frontlineBlocked}
             onToggleSupplyPanel={onToggleSupplyPanel}
             onSupplyDraftErrorChange={onSupplyDraftErrorChange}
+            onFrontlineErrorChange={onFrontlineErrorChange}
             onOpenSteadyDetails={onOpenSteadyDetails}
             onNavigateTool={onNavigateTool}
             onSwitchAlternative={onSwitchAlternative}
@@ -235,7 +240,7 @@ export function FormationRoutePanel({
             actions={actions}
             detailsOpen={detailsOpen}
             toolsDisabled={toolsDisabled}
-            productionDisabled={baseToolsDisabled}
+            productionDisabled={Boolean(baseToolsDisabled || frontlineBlocked)}
             mainResultUsable={mainResultUsable}
             steadyBlockedText={priceNotice?.text ?? null}
             onDetailsOpenChange={onDetailsOpenChange}

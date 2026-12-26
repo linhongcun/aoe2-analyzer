@@ -240,4 +240,74 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     const fmAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['color-contrast']).analyze();
     expect(fmAxe.violations).toEqual([]);
   });
+
+  test('R2 P1-1..4: 阵容全入口联动拦截、同建筑分行 fm 往返、折叠供给保错与多行坏链修复保焦', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // R2 P1-1: 逐键改 20 失焦、235:1,109:0 与 235:1,1665:2 统一禁用复制/抽屉/供给精调链接，主稳态保持可见
+    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await expect(page.getByTestId('fm-action-production')).toBeEnabled();
+    const fmP0 = page.getByTestId('fm-frontline-period-0');
+    await fmP0.click();
+    await fmP0.press('ControlOrMeta+a');
+    await fmP0.pressSequentially('20');
+    await fmP0.blur();
+    await expect(page.getByTestId('fm-frontline-error-0')).toBeVisible();
+    await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+    await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
+    await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
+
+    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,109:0');
+    await expect(page.getByTestId('fm-frontline-error-1')).toBeVisible();
+    await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+    await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
+    await page.getByTestId('fm-steady-supply-toggle').click();
+    await expect(page.getByTestId('fm-steady-supply-production')).toBeDisabled();
+
+    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,1665:2');
+    await expect(page.getByTestId('fm-frontline-row-1')).toContainText('不可建造');
+    await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+    await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
+
+    // R2 P1-2: 手填同建筑分行 235:1,235:1.5 -> 去持续生产精调正常识别来源并可回填
+    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.getByTestId('fm-frontline-add-btn').click();
+    await expect(page).toHaveURL(/fb=235(%3A|:)1(%2C|,)235(%3A|:)1\.5/);
+    await page.getByTestId('fm-frontline-to-prod').click();
+    await expect(page).toHaveURL(/#\/production\?.*fm=/);
+    await expect(page.getByTestId('production-origin-banner')).toBeVisible();
+    await expect(page.getByTestId('production-origin-banner')).not.toContainText('无法识别');
+    await expect(page.getByTestId('production-apply-backfill')).toBeEnabled();
+
+    // R2 P1-3: sdrop=16 报错后折叠供给面板仍保持报错/无合计/禁用回填与复制，再展开仍显示 16
+    await page.locator('#production-supply-toggle').click();
+    await page.locator('#production-supply-body input[type="checkbox"]').first().check();
+    await page.getByTestId('sdrop-fill-gap').click();
+    const sdrop = page.getByTestId('production-supply-sdrop');
+    await sdrop.click();
+    await sdrop.press('ControlOrMeta+a');
+    await sdrop.pressSequentially('16');
+    await expect(page.getByTestId('sdrop-error')).toBeVisible();
+    await expect(page.getByTestId('production-total')).toHaveCount(0);
+    await expect(page.getByTestId('production-apply-backfill')).toBeDisabled();
+    await page.locator('#production-supply-toggle').click();
+    await expect(page.locator('[role="alert"]')).toBeVisible();
+    await expect(page.getByTestId('production-total')).toHaveCount(0);
+    await expect(page.getByTestId('production-apply-backfill')).toBeDisabled();
+    await page.locator('#production-supply-toggle').click();
+    await expect(page.getByTestId('production-supply-sdrop')).toHaveValue('16');
+    await expect(page.getByTestId('sdrop-error')).toBeVisible();
+
+    // R2 P1-4: 生产页 fb=235:1,109:0 全选第二行逐键输入 12.5 全程不折叠不失焦，最终报价 55 人
+    await page.goto(`${BASE_PROD_URL}&fb=235:1,109:0`);
+    const p1 = page.getByTestId('frontline-period-1');
+    await expect(p1).toBeVisible();
+    await p1.click();
+    await p1.press('ControlOrMeta+a');
+    await p1.pressSequentially('12.5');
+    await expect(p1).toBeFocused();
+    await expect(p1).toHaveValue('12.5');
+    await expect(page).toHaveURL(/fb=235(%3A|:)1(%2C|,)109(%3A|:)12\.5/);
+    await expect(page.getByTestId('production-total')).toContainText('55');
+  });
 });

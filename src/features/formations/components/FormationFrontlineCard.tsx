@@ -2,7 +2,7 @@
  * 阵容推荐 · 帝王时代前线拍建筑外算（另计）折叠卡（issue 2636）。
  * 纯开环外算：绝不扣主稳态余军、绝不改补齐时长、绝不挤占 200/210 人口上限。
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { CivFormationRoute, FormationCatalog } from '../../../domain/civFormations';
 import { constructionLink, constructionShapeUnlockChain } from '../../../domain/construction';
@@ -44,6 +44,7 @@ export interface FormationFrontlineCardProps {
   readonly rawInvalidPeriods?: Readonly<Record<number, string>>;
   readonly prodHref?: string;
   readonly disabled?: boolean;
+  readonly onErrorChange?: (hasError: boolean) => void;
   readonly onChange: (rows: readonly FrontlineBuildingRow[], detinets: boolean) => void;
   readonly onNavigateTool: (href: string, domId: string) => void;
 }
@@ -62,6 +63,7 @@ export function FormationFrontlineCard({
   rawInvalidPeriods,
   prodHref,
   disabled = false,
+  onErrorChange,
   onChange,
   onNavigateTool,
 }: FormationFrontlineCardProps) {
@@ -109,6 +111,12 @@ export function FormationFrontlineCard({
     Object.keys(periodErrors).length > 0 ||
     rows.some((r) => !isValidFrontlinePeriod(r.periodMin)),
   );
+  useEffect(() => {
+    onErrorChange?.(hasAnyError);
+  }, [hasAnyError, onErrorChange]);
+  useEffect(() => () => {
+    onErrorChange?.(false);
+  }, [onErrorChange]);
   const badge = hasAnyError ? '待修正' : rows.length > 0 ? `${rows.length} 行另计` : '未启用';
 
   const commit = (nextRows: readonly FrontlineBuildingRow[], nextDet = detinets) => {

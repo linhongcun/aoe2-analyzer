@@ -1,7 +1,7 @@
 /**
  * 撒克逊 Tech 1465 资源点木转石持续供给与物理隔离累计凑石速查卡（issue 2636）。
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { frontlineBuildingUnitCost } from '../../domain/frontlineBuildings';
 import type { ProductionConfig, ProductionContext } from '../../domain/productionCatalog';
@@ -16,6 +16,12 @@ import {
 import { Icon } from '../../shared/ui/Icon';
 import { SupplyOriginOnlyBadge } from '../../shared/ui/supply';
 
+export interface SaxonsDropOffDraftState {
+  readonly draft: string | null;
+  readonly error: string | null;
+  readonly pendingCommit: string | null;
+}
+
 export interface SaxonsDropOffCardProps {
   readonly ctx: ProductionContext;
   readonly config: ProductionConfig;
@@ -24,8 +30,8 @@ export interface SaxonsDropOffCardProps {
   readonly errorText?: string;
   readonly ledger?: ProductionSupplyLedger;
   readonly fromFormationOrigin?: boolean;
-  readonly navResetToken?: number;
-  readonly onDraftErrorChange?: (error: string | null) => void;
+  readonly draftState: SaxonsDropOffDraftState;
+  readonly onDraftStateChange: (next: SaxonsDropOffDraftState) => void;
   readonly onPatchCiv: (part: Partial<ProductionCivSupplyConfig>) => void;
 }
 
@@ -40,8 +46,8 @@ export function SaxonsDropOffCard({
   errorText,
   ledger,
   fromFormationOrigin = false,
-  navResetToken = 0,
-  onDraftErrorChange,
+  draftState,
+  onDraftStateChange,
   onPatchCiv,
 }: SaxonsDropOffCardProps) {
   const cs = readCivSupplyData()?.saxonsDropOff;
@@ -50,38 +56,10 @@ export function SaxonsDropOffCard({
   const [cumError, setCumError] = useState<string | null>(null);
   const [linkedIdx, setLinkedIdx] = useState<number | null>(null);
   const [zeroedNote, setZeroedNote] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [synced, setSynced] = useState({ rawRate, navResetToken });
-  const [pendingCommit, setPendingCommit] = useState<string | null>(null);
-
-  if (synced.navResetToken !== navResetToken) {
-    setSynced({ rawRate, navResetToken });
-    setPendingCommit(null);
-    setDraft(null);
-    setLocalError(null);
-  } else if (synced.rawRate !== rawRate) {
-    const isSelfCommit = pendingCommit !== null && pendingCommit === rawRate;
-    setSynced({ rawRate, navResetToken });
-    if (isSelfCommit) {
-      setPendingCommit(null);
-    } else {
-      setPendingCommit(null);
-      setDraft(null);
-      setLocalError(null);
-    }
-  }
-
-  useEffect(() => {
-    onDraftErrorChange?.(localError);
-  }, [localError, onDraftErrorChange]);
-
-  useEffect(() => () => {
-    onDraftErrorChange?.(null);
-  }, [onDraftErrorChange]);
 
   if (!cs) return null;
 
+  const { draft, error: localError } = draftState;
   const displayRaw = draft !== null ? draft : (rawRate === '' ? '0' : rawRate);
   const isInvalid = invalid || Boolean(localError);
   const displayError = localError ?? errorText ?? '请填 0–15 座/分，每次调整 0.5 座/分。';
@@ -102,37 +80,31 @@ export function SaxonsDropOffCard({
   const updateRate = (next: number) => {
     const clamped = clampRate(next);
     const nextStr = clamped === 0 ? '0' : formatSaxonsDropOffRate(clamped);
-    setPendingCommit(nextStr);
-    setDraft(null);
-    setLocalError(null);
+    onDraftStateChange({ draft: null, error: null, pendingCommit: nextStr });
     setZeroedNote(clamped === 0 && activeRate > 0);
     onPatchCiv({ saxonsDropOffRate: clamped === 0 ? undefined : nextStr });
   };
 
   const restoreLastValid = () => {
-    setDraft(null);
-    setLocalError(null);
+    onDraftStateChange({ draft: null, error: null, pendingCommit: invalid ? '0' : null });
     if (invalid) {
-      setPendingCommit('0');
       onPatchCiv({ saxonsDropOffRate: undefined });
     }
   };
 
   const handleRateInput = (val: string) => {
     setZeroedNote(false);
-    setDraft(val);
     if (val.trim() === '') {
-      setLocalError('请填 0–15 座/分，每次调整 0.5 座/分。');
+      onDraftStateChange({ draft: val, error: '请填 0–15 座/分，每次调整 0.5 座/分。', pendingCommit: null });
       return;
     }
     const parsed = parseSaxonsDropOffRate(val);
     if (parsed === null) {
-      setLocalError('请填 0–15 座/分，每次调整 0.5 座/分。');
+      onDraftStateChange({ draft: val, error: '请填 0–15 座/分，每次调整 0.5 座/分。', pendingCommit: null });
       return;
     }
-    setLocalError(null);
     const nextStr = parsed === 0 ? '0' : formatSaxonsDropOffRate(parsed);
-    setPendingCommit(nextStr);
+    onDraftStateChange({ draft: val, error: null, pendingCommit: nextStr });
     onPatchCiv({ saxonsDropOffRate: parsed === 0 ? undefined : nextStr });
   };
 

@@ -421,10 +421,29 @@ describe('前线拍防御建筑与撒克逊 1469/1465 经济模型 (issue 2636)'
     expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
       ...baseFm, prevFb: [{ buildingId: 99999, periodMin: 1 }], sentFb: [{ buildingId: 99999, periodMin: 1 }],
     })}`).kind).toBe('invalid');
-    // duplicate buildingId in prevFb
-    expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
-      ...baseFm, prevFb: [{ buildingId: 235, periodMin: 1 }, { buildingId: 235, periodMin: 2 }], sentFb: [{ buildingId: 235, periodMin: 1 }, { buildingId: 235, periodMin: 2 }],
-    })}`).kind).toBe('invalid');
+    // R2 P1-2: 合法同建筑分行（235:1,235:1.5）完整通过解码、真值核验与回填判定（仅推荐预设去重）
+    const sameBldgRows = [{ buildingId: 235, periodMin: 1 }, { buildingId: 235, periodMin: 1.5 }];
+    const sameBldgFm = decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({
+      ...baseFm, prevFb: sameBldgRows, sentFb: sameBldgRows,
+    })}`);
+    expect(sameBldgFm.kind).toBe('parsed');
+    if (sameBldgFm.kind === 'parsed') {
+      const verSame = verifyFormationProductionOrigin(ctx, sameBldgFm.origin, { findFormationRoute, resolveFormationPick } as never);
+      expect(verSame.ok).toBe(true);
+      if (verSame.ok) {
+        const cfg: ProductionConfig = {
+          civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [315],
+          rows: [{ unit: 2706, building: 82, count: '2' }, { unit: 331, building: 82, count: '1' }],
+          frontline: sameBldgRows,
+        };
+        const fq = quoteFrontlineSpend(ctx, cfg)!;
+        const back = evaluateProductionBackfill({
+          ctx, originState: { kind: 'verified', rawFm: sameBldgFm.rawFm, verified: verSame.verified },
+          currentConfig: cfg, currentResult: calculateProduction(ctx, cfg, { frontline: fq }), linkErrors: [], hasInvalidDraft: false,
+        });
+        expect(back.canApply).toBe(true);
+      }
+    }
     // unpaired sentStc deleted while prevStc kept
     expect(decodeFormationProductionOrigin(`?fm=${encodeFormationProductionOrigin({ ...baseFm, prevStc: 4 })}`).kind).toBe('invalid');
     // unpaired prevFb / sentFb

@@ -64,7 +64,13 @@ export function FrontlineBuildingsSection({
   const addBtnRef = useRef<HTMLButtonElement>(null);
   const [pendingCommitKey, setPendingCommitKey] = useState<string | null>(null);
 
-  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<number, boolean>>(() => {
+    const init: Record<number, boolean> = {};
+    if (rawInvalidPeriods) {
+      for (const k of Object.keys(rawInvalidPeriods)) init[Number(k)] = true;
+    }
+    return init;
+  });
   const [periodDrafts, setPeriodDrafts] = useState<Record<number, string>>({});
   const [periodErrors, setPeriodErrors] = useState<Record<number, string>>({});
   const [clearedNote, setClearedNote] = useState(false);
@@ -75,6 +81,11 @@ export function FrontlineBuildingsSection({
     setPendingCommitKey(null);
     setPeriodDrafts({});
     setPeriodErrors({});
+    if (rawInvalidPeriods) {
+      const nextExp: Record<number, boolean> = {};
+      for (const k of Object.keys(rawInvalidPeriods)) nextExp[Number(k)] = true;
+      setExpanded((prev) => ({ ...prev, ...nextExp }));
+    }
   } else if (synced.rowsKey !== rowsKey) {
     const isSelfCommit = pendingCommitKey !== null && pendingCommitKey === rowsKey;
     setSynced({ rowsKey, navResetToken });
@@ -82,6 +93,11 @@ export function FrontlineBuildingsSection({
     if (!isSelfCommit) {
       setPeriodDrafts({});
       setPeriodErrors({});
+      if (rawInvalidPeriods) {
+        const nextExp: Record<number, boolean> = {};
+        for (const k of Object.keys(rawInvalidPeriods)) nextExp[Number(k)] = true;
+        setExpanded((prev) => ({ ...prev, ...nextExp }));
+      }
     }
   }
 
@@ -153,6 +169,7 @@ export function FrontlineBuildingsSection({
   };
 
   const handlePeriodInput = (idx: number, raw: string) => {
+    setExpanded((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
     setPeriodDrafts((prev) => ({ ...prev, [idx]: raw }));
     const parsed = parseFrontlinePeriodText(raw);
     if (parsed === null) {
@@ -326,6 +343,7 @@ export function FrontlineBuildingsSection({
                           value={draftVal}
                           aria-invalid={Boolean(err) || undefined}
                           aria-describedby={err ? errId : undefined}
+                          onFocus={() => setExpanded((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }))}
                           onChange={(e) => handlePeriodInput(idx, e.target.value)}
                         />
                         <button

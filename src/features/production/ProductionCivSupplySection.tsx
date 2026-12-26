@@ -17,7 +17,7 @@ import {
 import { RES_ZH } from '../../domain/ratings';
 import { SUPPLY_COUNT_ERRORS } from './productionSupplyCopy';
 import { GeorgianChurchAuraCard, GurjaraMillCard, WeiTuntianCard } from './ProductionCivSupplyExtraCards';
-import { SaxonsDropOffCard } from './SaxonsDropOffCard';
+import { SaxonsDropOffCard, type SaxonsDropOffDraftState } from './SaxonsDropOffCard';
 
 const formatCoef = (value: number) => String(Number(value.toFixed(3)));
 
@@ -32,8 +32,8 @@ export function ProductionCivSupplySection({
   mode,
   syncedTechs = new Set<number>(),
   fromFormationOrigin = false,
-  navResetToken = 0,
-  onSdropDraftErrorChange,
+  sdropDraftState,
+  onSdropDraftStateChange,
 }: {
   ctx: ProductionContext;
   config: ProductionConfig;
@@ -45,8 +45,8 @@ export function ProductionCivSupplySection({
   mode: 'legacy' | 'army';
   syncedTechs?: ReadonlySet<number>;
   fromFormationOrigin?: boolean;
-  navResetToken?: number;
-  onSdropDraftErrorChange?: (error: string | null) => void;
+  sdropDraftState?: SaxonsDropOffDraftState;
+  onSdropDraftStateChange?: (next: SaxonsDropOffDraftState) => void;
 }) {
   const cs = readCivSupplyData();
   if (!cs) return null;
@@ -286,8 +286,8 @@ export function ProductionCivSupplySection({
         errorText={validation.fieldErrors.saxonsDropOffRate}
         ledger={ledger}
         fromFormationOrigin={fromFormationOrigin}
-        navResetToken={navResetToken}
-        onDraftErrorChange={onSdropDraftErrorChange}
+        draftState={sdropDraftState ?? { draft: null, error: null, pendingCommit: null }}
+        onDraftStateChange={onSdropDraftStateChange ?? (() => {})}
         onPatchCiv={patchCiv}
       />
     );

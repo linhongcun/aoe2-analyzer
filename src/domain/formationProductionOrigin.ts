@@ -212,8 +212,7 @@ const isFrontlineRows = (v: unknown): v is FrontlineBuildingRow[] =>
     FRONTLINE_DEFENSE_BUILDING_ID_SET.has(row.buildingId) &&
     typeof row.periodMin === 'number' &&
     isValidFrontlinePeriod(row.periodMin),
-  ) &&
-  new Set(v.map((row) => row.buildingId)).size === v.length;
+  );
 
 /** 第一层严格语法解析。rawFm 保持 URL 中的原始编码值，供逐字节透传。 */
 export function decodeFormationProductionOrigin(search: string): FormationProductionOriginDecode {

@@ -48,8 +48,10 @@ export function FormationSteadyWorkspace({
   relicBlocked = false,
   supplyPanelOpen = false,
   hasBackfillRelicSource = false,
+  frontlineBlocked = false,
   onToggleSupplyPanel,
   onSupplyDraftErrorChange,
+  onFrontlineErrorChange,
   onOpenSteadyDetails,
   onNavigateTool,
   onSwitchAlternative,
@@ -77,8 +79,10 @@ export function FormationSteadyWorkspace({
   readonly relicBlocked?: boolean;
   readonly supplyPanelOpen?: boolean;
   readonly hasBackfillRelicSource?: boolean;
+  readonly frontlineBlocked?: boolean;
   readonly onToggleSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onOpenSteadyDetails: () => void;
   readonly onNavigateTool: (href: string, domId: string) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
@@ -312,6 +316,7 @@ export function FormationSteadyWorkspace({
         toolsDisabled={disabled}
         relic={relic}
         relicBlocked={false}
+        frontlineBlocked={frontlineBlocked}
         hasBackfillRelicSource={hasBackfillRelicSource}
         onToggleOpen={onToggleSupplyPanel}
         onUpdateSteady={onUpdateSteady}
@@ -337,6 +342,7 @@ export function FormationSteadyWorkspace({
           rawInvalidPeriods={values.rawInvalidPeriods}
           prodHref={batch?.production.href}
           disabled={inputsDisabled}
+          onErrorChange={onFrontlineErrorChange}
           onChange={(frontline, frontlineDetinets) => onUpdateSteady({ frontline, frontlineDetinets })}
           onNavigateTool={onNavigateTool}
         />

@@ -222,15 +222,28 @@ function ProductionBody({
   const navigationType = useNavigationType();
   const [supplyExpanded, setSupplyExpanded] = useAutoExpandSupply(config.supply?.enabled === true, location.search, navigationType);
   const [noticeClear, setNoticeClear] = useState({ search: '', cleared: false });
-  const [sdropDraftState, setSdropDraftState] = useState<{ token: number; error: string | null }>({ token: navResetToken, error: null });
+  const rawSdropRate = config.supply?.civSpecific?.saxonsDropOffRate ?? '0';
+  const [sdropDraftState, setSdropDraftState] = useState<{ token: number; rawRate: string; draft: string | null; error: string | null; pendingCommit: string | null }>({
+    token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null,
+  });
+  if (sdropDraftState.token !== navResetToken || config.civ !== 'Saxons' || config.supply?.enabled !== true) {
+    if (sdropDraftState.draft !== null || sdropDraftState.error !== null || sdropDraftState.token !== navResetToken || sdropDraftState.rawRate !== rawSdropRate) {
+      setSdropDraftState({ token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null });
+    }
+  } else if (sdropDraftState.rawRate !== rawSdropRate) {
+    const isSelfCommit = sdropDraftState.pendingCommit !== null && sdropDraftState.pendingCommit === rawSdropRate;
+    setSdropDraftState(isSelfCommit
+      ? { ...sdropDraftState, rawRate: rawSdropRate, pendingCommit: null }
+      : { token: navResetToken, rawRate: rawSdropRate, draft: null, error: null, pendingCommit: null });
+  }
   const [flDraftState, setFlDraftState] = useState<{ token: number; errors: Record<number, string> }>({ token: navResetToken, errors: {} });
-  const handleSdropDraftError = useCallback((error: string | null) => {
-    setSdropDraftState((prev) => (prev.token === navResetToken && prev.error === error ? prev : { token: navResetToken, error }));
-  }, [navResetToken]);
+  const handleSdropDraftStateChange = useCallback((next: { draft: string | null; error: string | null; pendingCommit: string | null }) => {
+    setSdropDraftState({ token: navResetToken, rawRate: rawSdropRate, ...next });
+  }, [navResetToken, rawSdropRate]);
   const handleFlDraftErrors = useCallback((errs: Record<number, string>) => {
     setFlDraftState((prev) => (prev.token === navResetToken && JSON.stringify(prev.errors) === JSON.stringify(errs) ? prev : { token: navResetToken, errors: errs }));
   }, [navResetToken]);
-  const activeSdropDraftError = sdropDraftState.token === navResetToken ? sdropDraftState.error : null;
+  const activeSdropDraftError = sdropDraftState.token === navResetToken && config.civ === 'Saxons' && config.supply?.enabled === true ? sdropDraftState.error : null;
   const activeFlDraftErrors = useMemo(() => (flDraftState.token === navResetToken ? flDraftState.errors : {}), [flDraftState, navResetToken]);
   const noticeCleared = noticeClear.search === location.search && noticeClear.cleared;
   const relic = useRelicIncomeData(supplyExpanded || config.supply?.enabled === true);
@@ -508,15 +521,29 @@ function ProductionBody({
           />
           <ProductionSupplyPanel
             ctx={ctx} config={config} ledger={ledgerVisible} relic={relic} expanded={supplyExpanded}
-            onExpandedChange={setSupplyExpanded} onSupply={actions.updateSupply} mode="legacy" relicRetryHandlers={relicRetryHandlers}
+            onExpandedChange={setSupplyExpanded}
+            onSupply={(next, action) => {
+              if (action?.kind === 'supply-reset-all' || next?.enabled !== true) {
+                setSdropDraftState({ token: navResetToken, rawRate: '0', draft: null, error: null, pendingCommit: null });
+              }
+              actions.updateSupply(next, action);
+            }}
+            mode="legacy" relicRetryHandlers={relicRetryHandlers}
             fromFormationOrigin={originState.kind === 'verified'}
+            extraHasError={Boolean(activeSdropDraftError)}
             extraSection={
               <ProductionCivSupplySection
                 ctx={ctx} config={config} selected={selected} ledger={ledgerVisible} netLedgerUnknown={Boolean(relicSurfaceState)}
-                onSupply={actions.updateSupply} onToggleCivTech={actions.toggleTechWithSupply} mode="legacy"
+                onSupply={(next, action) => {
+                  if (action?.kind === 'supply-reset-all' || next?.enabled !== true) {
+                    setSdropDraftState({ token: navResetToken, rawRate: '0', draft: null, error: null, pendingCommit: null });
+                  }
+                  actions.updateSupply(next, action);
+                }}
+                onToggleCivTech={actions.toggleTechWithSupply} mode="legacy"
                 fromFormationOrigin={originState.kind === 'verified'}
-                navResetToken={navResetToken}
-                onSdropDraftErrorChange={handleSdropDraftError}
+                sdropDraftState={sdropDraftState}
+                onSdropDraftStateChange={handleSdropDraftStateChange}
               />
             }
           />

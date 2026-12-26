@@ -124,7 +124,6 @@ export function verifyFormationProductionOrigin(
   for (const [label, rows] of [['prevFb', origin.prevFb], ['sentFb', origin.sentFb]] as const) {
     if (!rows) continue;
     if (rows.length === 0 || rows.length > FRONTLINE_MAX_ROWS) return { ok: false, reason: `${label}-length` };
-    if (new Set(rows.map((r) => r.buildingId)).size !== rows.length) return { ok: false, reason: `${label}-duplicate` };
     for (const row of rows) {
       if (!isFrontlineBuildingAvailableAtAge(ctx, origin.civ, 4, row.buildingId)) return { ok: false, reason: `${label}-illegal-bldg:${row.buildingId}` };
       if (!isValidFrontlinePeriod(row.periodMin)) return { ok: false, reason: `${label}-invalid-period` };
