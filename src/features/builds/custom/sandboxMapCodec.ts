@@ -80,28 +80,33 @@ export function resolveSandboxMapRequest(sp: URLSearchParams, options: { readonl
     }
     if (rawSize !== null && !isMapMatchSize(rawSize)) {
       const fallback1v1 = resolveSandboxMapCapability(rawMap, '1v1', options);
-      const cta = fallback1v1.kind === 'full_plan' ? '改用 1v1 生成方案' : fallback1v1.kind === 'single_match_trial' ? '改用 1v1 单局试算' : '改用 1v1 算至首民';
+      const cta = fallback1v1.kind === 'full_plan' ? '改用 1v1 生成方案' : fallback1v1.kind === 'forest_choke_trial' ? (fallback1v1.supportsTierChoice ? '改用 1v1 林道试算' : '改用 1v1 中位试算') : '改用 1v1 算至首民';
       return failMap(baseCap, null, 'invalid_size', '地图条件不相容', `不支持的对局人数「${rawSize}」。仅支持 1v1、2v2、3v3、4v4；当前沙盘可按 1v1 推演或改用通用标准陆图。`, {
-        requestLabelZh: `原请求 · ${baseCap.mapNameZh} ${rawSize}`, canConvertTo1v1: true, convertTargetMapId: rawMap, convertCtaLabelZh: cta, convertDropsTier: rawMap === 'black-forest',
+        requestLabelZh: `原请求 · ${baseCap.mapNameZh} ${rawSize}`, canConvertTo1v1: true, convertTargetMapId: rawMap, convertCtaLabelZh: cta, convertDropsTier: rawMap === 'black-forest' && !fallback1v1.supportsTierChoice,
       });
     }
 
     const hasLegacyGenSignal = sp.get('v') === '1' || SANDBOX_CUSTOM_TARGET_KEYS.some((k) => sp.has(k));
     if ((rawMap === 'black-forest' || rawMap === 'nomad') && hasLegacyGenSignal && !sp.has('trial') && (rawSize === null || rawSize === '1v1')) {
       const bfMissing = rawMap === 'black-forest' && rawSize === null;
-      return failMap(
-        baseCap,
-        rawSize === '1v1' ? '1v1' : getDefaultMatchSizeForMap(rawMap),
-        'legacy_trial_link',
-        '这是旧版分享链接',
-        bfMissing ? '旧版会改用通用标准陆图；且未写人数（默认 4v4 仅查资料）。已保留可辨条件，请重新选择计算方式。' : '旧版会改用通用标准陆图。已保留可辨条件，请重新选择计算方式。',
-        {
-          requestLabelZh: bfMissing ? '原请求 · 黑森林（未写人数）' : `原请求 · ${baseCap.mapNameZh} 1v1`,
-          canConvertTo1v1: true, convertTargetMapId: rawMap,
-          convertCtaLabelZh: rawMap === 'black-forest' ? '选择 1v1 单局试算' : '选择 1v1 首民试算', convertDropsTier: rawMap === 'black-forest',
-        },
-        rawSize === null,
-      );
+      const bf1v1Cap = rawMap === 'black-forest' ? resolveSandboxMapCapability('black-forest', '1v1', options) : null;
+      const canBfColdOpen = Boolean(rawMap === 'black-forest' && rawSize === '1v1' && bf1v1Cap?.supportsTierChoice && !sp.has('v'));
+      if (!canBfColdOpen) {
+        const bfCta = bf1v1Cap?.supportsTierChoice ? '选择 1v1 林道试算' : '选择 1v1 中位试算';
+        return failMap(
+          baseCap,
+          rawSize === '1v1' ? '1v1' : getDefaultMatchSizeForMap(rawMap),
+          'legacy_trial_link',
+          '这是旧版分享链接',
+          bfMissing ? '旧版会改用通用标准陆图；且未写人数（默认 4v4 仅查资料）。已保留可辨条件，请重新选择计算方式。' : '旧版会改用通用标准陆图。已保留可辨条件，请重新选择计算方式。',
+          {
+            requestLabelZh: bfMissing ? '原请求 · 黑森林（未写人数）' : `原请求 · ${baseCap.mapNameZh} 1v1`,
+            canConvertTo1v1: true, convertTargetMapId: rawMap,
+            convertCtaLabelZh: rawMap === 'black-forest' ? bfCta : '选择 1v1 首民试算', convertDropsTier: Boolean(rawMap === 'black-forest' && !bf1v1Cap?.supportsTierChoice),
+          },
+          rawSize === null,
+        );
+      }
     }
 
     const effectiveSize: MapMatchSize = rawSize ? (rawSize as MapMatchSize) : getDefaultMatchSizeForMap(rawMap);
@@ -125,17 +130,35 @@ export function resolveSandboxMapRequest(sp: URLSearchParams, options: { readonl
         requestLabelZh: `原请求 · ${sizedCap.mapNameZh} 1v1（trial=${rawTrial ?? ''}）`,
       });
     }
+    if (rawMap === 'black-forest' && !sizedCap.canSolveDirectly) {
+      return failMap(
+        sizedCap, '1v1', 'incompatible_map_params', '暂无同版录像',
+        '暂无同版录像，无法进行林道试算。',
+        { requestLabelZh: '原请求 · 黑森林 1v1' },
+      );
+    }
     if (rawMap === 'black-forest' && rawTier !== null && rawTier !== 'typical') {
       const isMinMax = rawTier === 'min' || rawTier === 'max';
-      return failMap(
-        sizedCap, '1v1', isMinMax ? 'bf_tier_not_supported' : 'incompatible_map_params',
-        isMinMax ? '没有近远档试算' : '地图条件不相容',
-        isMinMax ? '黑森林 1v1 只有一局观测，可改用单局中位值。' : '链接中的布局档位无效。请改用黑森林单局中位值或通用标准陆图。',
-        {
-          requestLabelZh: isMinMax ? `原请求 · 黑森林 1v1 · ${BUILD_MAP_TIER_LABELS[rawTier]}` : `原请求 · 黑森林 1v1（tier=${rawTier}）`,
-          rawSize: '1v1', canConvertTo1v1: true, convertTargetMapId: 'black-forest', convertCtaLabelZh: '改用单局值试算', convertDropsTier: true, canUseBfSingleValue: true,
-        },
-      );
+      if (!isMinMax) {
+        return failMap(
+          sizedCap, '1v1', 'incompatible_map_params', '地图条件不相容',
+          '链接中的布局档位无效。请改用典型档或重新选图。',
+          {
+            requestLabelZh: `原请求 · 黑森林 1v1（tier=${rawTier}）`,
+            rawSize: '1v1', canConvertTo1v1: true, convertTargetMapId: 'black-forest', convertCtaLabelZh: '改用典型档试算', convertDropsTier: true, canUseBfSingleValue: true,
+          },
+        );
+      }
+      if (!sizedCap.supportsTierChoice) {
+        return failMap(
+          sizedCap, '1v1', 'bf_tier_not_supported', '当前档位不可用',
+          `未满 30 局，无法按${BUILD_MAP_TIER_LABELS[rawTier]}档试算。`,
+          {
+            requestLabelZh: `原请求 · 黑森林 1v1 · ${BUILD_MAP_TIER_LABELS[rawTier]}`,
+            rawSize: '1v1', canConvertTo1v1: true, convertTargetMapId: 'black-forest', convertCtaLabelZh: '改用样本中位试算', convertDropsTier: true, canUseBfSingleValue: true,
+          },
+        );
+      }
     }
     if (rawMap === 'nomad' && sp.has('herd')) {
       return failMap(sizedCap, '1v1', 'incompatible_map_params', '地图条件不相容', '标准游牧不适用 8 羊 / 7 牛牲畜档位。可清除牲畜参数后恢复标准游牧 1v1，或改用通用标准陆图。', {
@@ -155,7 +178,7 @@ export function resolveSandboxMapRequest(sp: URLSearchParams, options: { readonl
     }
 
     return {
-      mapId: sizedCap.mapId, matchSize: '1v1', tier: rawMap === 'black-forest' ? 'typical' : (parseTierOrNull(rawTier) ?? 'typical'),
+      mapId: sizedCap.mapId, matchSize: '1v1', tier: rawMap === 'black-forest' && !sizedCap.supportsTierChoice ? 'typical' : (parseTierOrNull(rawTier) ?? 'typical'),
       trialKind: sizedCap.trialKind, capability: sizedCap, openingEffectiveMapId: sizedCap.mapId, origin: explicitOrigin, error: null, versionFallback: false,
     };
   }

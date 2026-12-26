@@ -259,7 +259,10 @@ describe('运行时加载器、URL 守卫、assert 校验与竞态缓存韧性',
       expect(safeTimelineSourceUrl(bad), bad).toBeNull();
     }
     const realUrls = Object.values(versionsData.versions).map((e) => e.officialUrl).filter((u): u is string => typeof u === 'string');
-    expect(realUrls).toHaveLength(49);
+    expect(realUrls).toHaveLength(50);
+    expect(versionsData.versions['158894']?.resolvedVersion).toBe('169123');
+    expect(versionsData.versions['158894']?.date).toBe(versionsData.versions['169123']?.date);
+    expect(versionsData.versions['158894']?.officialUrl).toBe(versionsData.versions['169123']?.officialUrl);
     for (const u of realUrls) expect(safeOfficialPatchUrl(u)).toBe(u);
     for (const bad of [
       '', 'http://www.ageofempires.com/news/x/', 'https://ageofempires.com/news/x/', 'https://WWW.AGEOFEMPIRES.COM/news/x/',

@@ -58,13 +58,14 @@ export default function CustomBuildLoader({
     setAttempt((n) => n + 1);
   };
 
+  const isBfInitial = initialMapModelId === 'black-forest';
   if (failed)
     return (
       <div className="cbo-load-error ds-inset ds-row ds-tone-bad" role="alert" data-sandbox-replay-state="error">
         <Icon name="triangle-alert" />
-        <span>自定义开局规划器加载失败，请检查网络后重试。</span>
+        <span>{isBfInitial ? '黑森林 1v1 资料加载失败。' : '自定义开局规划器加载失败，请检查网络后重试。'}</span>
         <button type="button" onClick={retry}>
-          重试
+          {isBfInitial ? '重新加载' : '重试'}
         </button>
       </div>
     );
@@ -84,7 +85,7 @@ export default function CustomBuildLoader({
     }
     return (
       <p className="note" role="status" data-sandbox-replay-state="loading">
-        正在加载自由推演规划器…
+        {isBfInitial ? '正在加载黑森林 1v1 资料…' : '正在加载自由推演规划器…'}
       </p>
     );
   }

@@ -1,3 +1,5 @@
+import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import type { DistanceTier } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
 
 export function SandboxPlannerStatus({
@@ -5,6 +7,8 @@ export function SandboxPlannerStatus({
   notices,
   solveError,
   isTrial,
+  isBfTierRetry = false,
+  requestedTier = 'typical',
   isSolving,
   statusMessage,
   onRetry,
@@ -14,11 +18,14 @@ export function SandboxPlannerStatus({
   readonly notices: readonly string[];
   readonly solveError: string | null;
   readonly isTrial: boolean;
+  readonly isBfTierRetry?: boolean;
+  readonly requestedTier?: DistanceTier;
   readonly isSolving: boolean;
   readonly statusMessage: string | null;
   readonly onRetry: () => void;
   readonly onEdit: () => void;
 }) {
+  const tierName = BUILD_MAP_TIER_LABELS[requestedTier];
   return (
     <>
       {invalidHorizon && !solveError && (
@@ -40,14 +47,14 @@ export function SandboxPlannerStatus({
         <div className="cbo-banner is-alert ds-row" role="alert" data-testid="cbo-solve-error">
           <Icon name="triangle-alert" />
           <div>
-            <strong>{isTrial ? '试算失败' : '方案生成失败'}</strong>
-            <p className="note">{solveError}</p>
+            <strong>{isBfTierRetry ? `${tierName}档试算失败` : isTrial ? '试算失败' : '方案生成失败'}</strong>
+            <p className="note">{isBfTierRetry ? `${tierName}档试算失败，请重试或修改配置。` : solveError}</p>
             <div className="cbo-banner-actions ds-row-wrap">
               <button type="button" onClick={onRetry} disabled={isSolving}>
-                重试
+                {isBfTierRetry ? '重新试算' : '重试'}
               </button>
               <button type="button" id="cbo-solve-error-edit" onClick={onEdit}>
-                返回修改
+                {isBfTierRetry ? '修改配置' : '返回修改'}
               </button>
             </div>
           </div>

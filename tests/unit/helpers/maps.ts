@@ -137,6 +137,7 @@ export function makeBf1v1Fixture(mode: 'stateA' | 'stateB' | 'stateC'): MapPhysi
     { routeId: 'solo_to_relic_nearest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic', labelZh: '单人位至最近圣物', metric: mk(qSummary(18, 21, 26, 31, 35), qSummary(19, 22, 28, 34, 39), '己方城镇中心边缘', '最近圣物') },
     { routeId: 'solo_to_relic_farthest', fromRole: 'solo', toRole: 'relic', relationKind: 'relic', endpointKind: 'relic', labelZh: '单人位至最远圣物', metric: mk(qSummary(60, 68, 78, 88, 96), qSummary(66, 76, 90, 104, 118), '己方城镇中心边缘', '最远圣物') },
   ];
+  base.distances = clearAllDistances('夹具未测距离');
   base.distances.siteGoldFromTcTiles = mk(qSummary(6, 7, 8, 9, 11), qSummary(6.2, 7.2, 8.3, 9.4, 11.5), '己方城镇中心边缘', '主金矿簇边缘');
   const { allyFlankPocketConnectedRatio: _c, ...cpBase } = structuredClone(bf4.chokepointProfile!);
   void _c;

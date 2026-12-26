@@ -3,7 +3,9 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { Core } from '../../../data';
 import type { Res } from '../../../domain/buildSim';
 import type { CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { formatBfTierLabelZh, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatNomadClockSec, NOMAD_TIER_LABELS, type NomadFirstVillagerTrialResult } from '../../../domain/nomadTrial';
+import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import type { Trees } from '../../../domain/types';
 import { cleanBuildingName } from '../../../domain/unitOrder';
@@ -111,6 +113,8 @@ export function SteadyStateCard({
   const steady = preview.mode === 'plan' && preview.ok ? preview.steady : null;
   const isNomadPreview = preview.mode === 'nomad_trial' && preview.ok;
   const isBfTrial = !hasMapRequestError && draft.mapId === 'black-forest';
+  const bfCal = isBfTrial ? (getSandboxEconomyMapModel('black-forest') ? resolveMapCalibrationSummary(getSandboxEconomyMapModel('black-forest')!) : resolveMapCalibrationLightSummary('black-forest', '1v1')) : null;
+  const bfTierZh = bfCal ? formatBfTierLabelZh(draft.tier, bfCal.canUseMultiSeedTiers) : '样本中位';
   const start = useMemo(() => resolveSandboxStartState(draft.civ, hasMapRequestError ? null : draft.mapId, core, trees, draft.opening, draft.tier), [draft.civ, draft.mapId, hasMapRequestError, core, trees, draft.opening, draft.tier]);
   const opening = start.resolved;
   const openingBlocked =
@@ -224,7 +228,7 @@ export function SteadyStateCard({
     : isNomadPreview
       ? hasResult ? '重新算至首民' : '算至首名新训村民'
       : isBfTrial
-        ? hasResult ? '重新生成单局试算' : '生成单局样本试算'
+        ? hasResult ? '重新生成林道试算' : '生成林道试算'
         : hasResult ? '重新生成方案' : '生成开局方案';
 
   const handleFlowToggle = () => {
@@ -261,10 +265,10 @@ export function SteadyStateCard({
         <Icon name="flag" className="ic cbo-time-flag" />
         <div className="cbo-time-meta">
           {timeTone === 'ready' && !isNomadPreview && !dirty && <span className="cbo-time-owner">上次已生成方案</span>}
-          <span>{isNomadPreview ? '首名新训村民完成' : isBfTrial ? `单局样本试算 · ${targetZh}时代` : `预计到达${targetZh}时代`}</span>
+          <span>{isNomadPreview ? '首名新训村民完成' : isBfTrial ? `林道试算 · ${targetZh}时代` : `预计到达${targetZh}时代`}</span>
           <strong className="num nw">{timeLabel}</strong>
           {timeTone === 'ready' && !isNomadPreview && !dirty && ageRange && <small className="num nw">误差带 {ageRange}</small>}
-          {isBfTrial && <small>单局样本试算 · 1 局观测</small>}
+          {isBfTrial && bfCal && <small>非排位 · <span className="num nw">{bfCal.sampleMatchCount} 局</span> · {bfTierZh}</small>}
         </div>
         {headlineLine && !isNomadPreview && (
           <span className="cbo-time-production nw">

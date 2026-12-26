@@ -1,8 +1,16 @@
 /** 沙盘方案页头：浅色单卡、四格核心 KPI、唯一主卡点入口与默认折叠的方案核对详情。 */
 import { useEffect, useRef, useState } from 'react';
 import type { Core } from '../../../data';
-import { BLACK_FOREST_1V1_SAMPLE_MATCH_ID } from '../../../domain/blackForestTrial';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import {
+  formatBfStatsLineZh,
+  formatBfTierLabelZh,
+  formatMapSampleSourceZh,
+  formatRevealBreakdownZh,
+  resolveMapCalibrationSummary,
+} from '../../../domain/mapCalibrationSummary';
+import type { DistanceTier } from '../../../domain/mapModelTypes';
+import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import type { BuildTimeline, TimelineSeriesSample } from '../../../domain/buildSim';
 import { findTimelineSeriesSampleAt, isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
@@ -53,6 +61,9 @@ export interface SandboxPlanHeaderProps {
   readonly herdShortLabelZh: string | null;
   readonly isBfTrial: boolean;
   readonly isDefaultPreview?: boolean;
+  readonly requestedTier?: DistanceTier;
+  readonly onSelectResultTier?: (tier: DistanceTier) => void;
+  readonly isSolving?: boolean;
   readonly solverError: boolean;
   readonly isDirty: boolean;
   readonly wasInfeasible: boolean;
@@ -130,7 +141,8 @@ function firstBatchSummary(
 export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
   const {
     resultGeneration, targetReachedInWindow, draft, result, timeline, v, core, resultHeadingText, targetZh,
-    walkLabel, houseLabel, overrideCount, mapModel, herdShortLabelZh, isBfTrial, isDefaultPreview = false, solverError, isDirty,
+    walkLabel, houseLabel, overrideCount, mapModel, herdShortLabelZh, isBfTrial, isDefaultPreview = false,
+    requestedTier, onSelectResultTier, isSolving = false, solverError, isDirty,
     wasInfeasible, blocked, shareCopied, shareDescribed, shareStatus, shareStatusProps, shareManualLink,
     textCopied, textStatus, textStatusProps, textManual, originBanner, originHref, milestones, activeSec,
     timing, startScouts, targetSample, targetSteady, buildingCostSummary,
@@ -182,8 +194,11 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
     requestAnimationFrame(() => copyTextBtnRef.current?.focus({ preventScroll: true }));
   };
 
+  const bfCal = isBfTrial && mapModel ? resolveMapCalibrationSummary(mapModel) : null;
+  const bfSnapshotTierLabel = bfCal ? formatBfTierLabelZh(draft.tier, bfCal.canUseMultiSeedTiers) : BUILD_MAP_TIER_LABELS[draft.tier];
+  const bfRequestedTier = requestedTier ?? draft.tier;
   const hasHeadFeedback = Boolean(shareStatus || shareManualLink || textStatus || textManual);
-  const feasibleLabel = isBfTrial ? '单局样本下的开局估算' : '实算可行';
+  const feasibleLabel = isBfTrial ? '林道开局估算' : '实算可行';
   const statusLabel = isFeasible ? feasibleLabel : result.status === 'no_legal_action' ? '没有可行的第一步' : '未通过可行性门槛 · 仅供排查';
   const statusNode = solverError ? (
     <span className="cbo-status is-bad">生成失败</span>
@@ -275,7 +290,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
               {statusNode}
               {(isBfTrial || overrideCount > 0) && (
                 <span className="cbo-basis-badge ds-field-label" data-testid="cbo-calc-basis">
-                  {isBfTrial ? '黑森林 1v1 · 单局样本试算' : `含手动微调（${overrideCount} 项）`}
+                  {isBfTrial ? `黑森林 1v1 · ${bfSnapshotTierLabel}` : `含手动微调（${overrideCount} 项）`}
                 </span>
               )}
               {!isBfTrial && (
@@ -330,9 +345,34 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
           </div>
         )}
 
-        {isBfTrial && (
-          <div className="sbx-bf-sample-strip" data-testid="sbx-bf-sample-strip">
-            单局中位 · 非排位 · 探索视野（对局 <span className="num nw">{BLACK_FOREST_1V1_SAMPLE_MATCH_ID}</span>）· 两个方向只算一局
+        {isBfTrial && bfCal && (
+          <div className="sbx-bf-sample-strip" data-testid="sbx-bf-sample-strip" aria-busy={isSolving || undefined}>
+            <span>
+              {formatMapSampleSourceZh(bfCal)} · {formatRevealBreakdownZh(bfCal)} · {formatBfStatsLineZh(mapModel?.chokepointProfile, draft.tier)}
+            </span>
+            {bfCal.canUseMultiSeedTiers && onSelectResultTier && (
+              <div className="sbx-seg is-compact" role="radiogroup" aria-label="布局档位" onKeyDown={radioKeyboard}>
+                {(['min', 'typical', 'max'] as const).map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    role="radio"
+                    aria-checked={bfRequestedTier === tier}
+                    tabIndex={bfRequestedTier === tier ? 0 : -1}
+                    className={bfRequestedTier === tier ? 'is-on' : undefined}
+                    data-testid={`sbx-result-tier-${tier}`}
+                    onClick={() => onSelectResultTier(tier)}
+                  >
+                    {BUILD_MAP_TIER_LABELS[tier]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {isSolving && bfRequestedTier !== draft.tier && (
+              <span className="note" role="status" aria-live="polite" data-testid="sbx-bf-tier-busy">
+                正在按{BUILD_MAP_TIER_LABELS[bfRequestedTier]}档重新试算…
+              </span>
+            )}
           </div>
         )}
 

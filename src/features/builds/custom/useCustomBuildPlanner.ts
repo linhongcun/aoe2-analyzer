@@ -4,6 +4,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
 import { civByEn, type Core } from '../../../data';
 import { getLoadedMapModel, getMapModelsVersion, loadMapModel, subscribeMapModels } from '../../../data/mapModelsLoader';
 import { resolveOpeningState, type CustomBuildOverrides, type CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
+import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
 import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
 import type { Trees } from '../../../domain/types';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
@@ -529,6 +530,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
 
   const updateDraft = useCallback((mutate: (draft: CustomBuildDraft) => CustomBuildDraft, opts: UpdateDraftOptions = {}) => { dispatchMapAwareIntent(mutate, opts); }, [dispatchMapAwareIntent]);
   const generate = useCallback(() => { editingPlanRef.current = false; clearRestoredReading(); solve(draftRef.current, { isDefaultPreview: false, skipUrlWrite: false }); }, [solve, clearRestoredReading]);
+  const selectResultTier = useCallback((tier: CustomBuildDraft['tier']) => {
+    if (draftRef.current.mapId !== 'black-forest' || draftRef.current.tier === tier) return;
+    if (!resolveSandboxMapCapability('black-forest', '1v1').supportsTierChoice) return;
+    updateDraft((d) => ({ ...d, tier }), { intent: 'resultTweak', autosolve: true });
+  }, [updateDraft]);
   const updateOverrides = useCallback((patch: Partial<CustomBuildOverrides>, message?: string) => {
     if (isCurrentDirty()) return;
     updateDraft((d) => {
@@ -577,6 +583,6 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
     draft, notices, mapRequestError, clearMapRequestError, openingDecodeError, clearOpeningDecodeError, setOpeningDraftErrors, externalSyncSeq, syncMapInUrl,
     cancelPendingMapSwitch, hasPendingOrFailedMapSwitch, isMapSwitching, autoPreviewPhase, autoPreviewError, cancelAutoPreviewToManual, retryAutoPreview,
     initialEditingPlan, restoredEditingPlan, setEditingPlanRefValue, restoredReadingState, restoredReadingSeq, saveReadingSnapshot, persistHistory, statusMessage, isSolving, solveError, retrySolve,
-    replayState, bundle, preview, isDirty, shareQuery, updateDraft, generate, updateOverrides, resetOverrides, setStep, setTimelineSetting,
+    replayState, bundle, preview, isDirty, shareQuery, updateDraft, generate, selectResultTier, updateOverrides, resetOverrides, setStep, setTimelineSetting,
   };
 }

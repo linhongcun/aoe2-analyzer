@@ -48,30 +48,40 @@ describe('沙盘四图 16 档编解码：7 级优先级、防预支补给、防�
     expect(bfLegacy.mapRequestError?.headlineZh).toBe('这是旧版分享链接');
     expect(bfLegacy.mapRequestError?.requestLabelZh).toBe('原请求 · 黑森林（未写人数）');
     expect(bfLegacy.mapRequestError?.detailZh).toContain('4v4');
-    expect(bfLegacy.mapRequestError?.convertCtaLabelZh).toBe('选择 1v1 单局试算');
+    expect(bfLegacy.mapRequestError?.convertCtaLabelZh).toBe('选择 1v1 林道试算');
     expect(bfLegacy.hasPlanKeys).toBe(false);
 
     // 2. 冷开 ?map=black-forest（无 v=1 与目标键）命中 team_size_reference_only (4v4)
     const bfCold = decodeCustomBuildQuery(new URLSearchParams('map=black-forest'), rulesFor);
     expect(bfCold.mapRequestError?.kind).toBe('team_size_reference_only');
     expect(bfCold.mapRequestError?.requestLabelZh).toBe('原请求 · 黑森林（未写人数）');
-    expect(bfCold.mapRequestError?.convertCtaLabelZh).toBe('改用 1v1 单局试算');
+    expect(bfCold.mapRequestError?.convertCtaLabelZh).toBe('改用 1v1 林道试算');
 
-    // 3. ?map=black-forest&size=1v1&tier=typical 正常接收且编码省略 tier
+    // 3. ?map=black-forest&size=1v1&tier=typical 满校准正常接收且生成链接显式保留 tier 与 trial
     const bfTyp = decodeCustomBuildQuery(new URLSearchParams('map=black-forest&size=1v1&tier=typical'), rulesFor);
     expect(bfTyp.mapRequestError).toBeNull();
     expect(bfTyp.draft.mapId).toBe('black-forest');
     const bfEncoded = encodeCustomBuildQuery(bfTyp.draft, { generated: true });
     expect(bfEncoded).toContain('map=black-forest');
     expect(bfEncoded).toContain('size=1v1');
+    expect(bfEncoded).toContain('tier=typical');
     expect(bfEncoded).toContain('trial=bf_1v1');
-    expect(bfEncoded).not.toContain('tier=');
 
-    // 4. 黑森林 1v1 显式 min/max 命中 bf_tier_not_supported
+    // 4. 满校准下黑森林 1v1 min/max 放行且三档 × 羊牛 6 组唯一；小样本夹具触发 bf_tier_not_supported
     const bfMax = decodeCustomBuildQuery(new URLSearchParams('map=black-forest&size=1v1&tier=max'), rulesFor);
-    expect(bfMax.mapRequestError?.kind).toBe('bf_tier_not_supported');
-    expect(bfMax.mapRequestError?.headlineZh).toBe('没有近远档试算');
-    expect(bfMax.mapRequestError?.convertCtaLabelZh).toBe('改用单局值试算');
+    expect(bfMax.mapRequestError).toBeNull();
+    expect(bfMax.draft.tier).toBe('max');
+    const bfKeys = new Set<string>();
+    for (const tier of ['min', 'typical', 'max'] as const) {
+      for (const herd of ['sheep', 'cow'] as const) {
+        const d = { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), civ: 'Franks', mapId: 'black-forest', tier, herd };
+        const q = encodeCustomBuildQuery(d, { generated: true });
+        const dec = decodeCustomBuildQuery(new URLSearchParams(q), rulesFor);
+        expect([dec.mapRequestError, dec.draft.tier, dec.draft.herd]).toEqual([null, tier, herd]);
+        bfKeys.add(encodeCustomBuildQuery(d, { generated: false }));
+      }
+    }
+    expect(bfKeys.size).toBe(6);
 
     // 5. 冷开 trial 不匹配 -> incompatible_map_params
     for (const qs of ['map=arabia&trial=nomad_1v1', 'trial=bf_1v1', 'map=black-forest&size=1v1&trial=nomad_1v1']) {
@@ -126,15 +136,15 @@ describe('沙盘四图 16 档编解码：7 级优先级、防预支补给、防�
     ]);
     expect(encodeCustomBuildQuery(dArena.draft, { generated: true })).toBe(qArena);
 
-    // 3. 黑森林 1v1 + cow（写 size=1v1 & trial=bf_1v1，不写 tier）
+    // 3. 黑森林 1v1 + cow（显式写 size=1v1 & tier=typical & herd=cow & trial=bf_1v1）
     const bf = { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), civ: 'Franks', mapId: 'black-forest', tier: 'typical' as const, herd: 'cow' as const };
     const qBf = encodeCustomBuildQuery(bf, { generated: true });
     expect(qBf).toContain('map=black-forest&size=1v1');
-    expect(qBf).toContain('trial=bf_1v1');
+    expect(qBf).toContain('tier=typical');
     expect(qBf).toContain('herd=cow');
-    expect(qBf).not.toContain('tier=');
+    expect(qBf).toContain('trial=bf_1v1');
     const dBf = decodeCustomBuildQuery(new URLSearchParams(qBf), rulesFor);
-    expect([dBf.mapRequestError, dBf.hasPlanKeys, dBf.draft.mapId, dBf.draft.herd]).toEqual([null, true, 'black-forest', 'cow']);
+    expect([dBf.mapRequestError, dBf.hasPlanKeys, dBf.draft.mapId, dBf.draft.tier, dBf.draft.herd]).toEqual([null, true, 'black-forest', 'typical', 'cow']);
     expect(encodeCustomBuildQuery(dBf.draft, { generated: true })).toBe(qBf);
 
     // 4. 游牧 1v1 min（写 size=1v1 & tier=min & trial=nomad_1v1 & sv=1 & sp=nomad，不写 herd）
@@ -189,7 +199,7 @@ describe('沙盘四图 16 档编解码：7 级优先级、防预支补给、防�
       ['map=arena&size=5v5', 'invalid_size'],
       ['v=1&map=black-forest&civ=Franks', 'legacy_trial_link'],
       ['map=arena&size=2v2', 'team_size_reference_only'],
-      ['map=black-forest&size=1v1&tier=max', 'bf_tier_not_supported'],
+      ['map=black-forest&size=1v1&tier=bad', 'incompatible_map_params'],
       ['map=arena&tier=bad', 'incompatible_map_params'],
     ];
     for (const [qs, expectedKind] of cases) {

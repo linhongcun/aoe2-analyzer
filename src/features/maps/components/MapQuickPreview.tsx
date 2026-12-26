@@ -111,12 +111,20 @@ export function MapQuickPreview({
           calibration.state === 'small_sample' ? (
             <p className="map-preview-limit is-warn" role="note">
               {item.id === 'black-forest' && activeSize === '1v1'
-                ? '小样本 · 仅 1 局，未满 30 局。非排位，探索视野。两个方向仍算同一局，不能代表常态。'
+                ? calibration.isFlagOffWithEnoughSamples
+                  ? '样本尚未完成校准，暂不开放三档试算。'
+                  : '未满 30 局，沙盘仅按样本中位值试算。'
                 : '小样本 · 未满 30 局。只列最小、中位与最大值。'}
             </p>
           ) : calibration.state === 'rms_only' ? (
             <p className="map-preview-limit" role="note">
-              暂无同版录像。仅展示基础开局和脚本约束。
+              {item.id === 'black-forest' && activeSize === '1v1'
+                ? '黑森林 1v1 暂无同版录像，仅展示开局与脚本约束，暂不提供林道测距和沙盘试算。'
+                : '暂无同版录像。仅展示基础开局和脚本约束。'}
+            </p>
+          ) : calibration.evidenceIntegrity === 'unverified' && item.id === 'black-forest' && activeSize === '1v1' ? (
+            <p className="map-preview-limit is-warn" role="note">
+              样本来源或视野构成待核实，暂不提供三档试算。
             </p>
           ) : null
         ) : (

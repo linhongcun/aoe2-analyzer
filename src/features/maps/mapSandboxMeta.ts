@@ -1,5 +1,5 @@
 /** 地图目录卡片、速览与详情共享的沙盘去向能力与逐字文案解析（单向消费纯领域 sandboxMapCapability 与 mapDetailHref）。 */
-import type { MapCalibrationState } from '../../domain/mapCalibrationSummary';
+import { formatBfTierLabelZh, type MapCalibrationState } from '../../domain/mapCalibrationSummary';
 import type { DistanceTier, MapHerdPresetId, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../domain/mapModelTypes';
 import {
   mapDetailSandboxCtaLabelZh,
@@ -73,14 +73,26 @@ export function resolveMapSandboxGuidance(args: {
     };
   }
 
-  if (cap.kind === 'single_match_trial') {
+  if (cap.kind === 'forest_choke_trial') {
     const href = buildMapSandboxHref(mapId, { size, seed, role, route, herd });
-    const herdNote = herd === 'cow' ? '（7 牛）' : '';
+    const herdNote = herd === 'cow' ? '　起始牲畜 7 牛' : '';
+    const tierLabel = formatBfTierLabelZh(seed, cap.supportsTierChoice);
+    if (cap.supportsTierChoice) {
+      return {
+        cardLabel: '1v1 林道试算',
+        heading: '1v1 林道试算',
+        description: `按 ${tierLabel} 的林道和资源站距试算，可在沙盘切换三档。${herdNote}`,
+        actionLabel: mapDetailSandboxCtaLabelZh(cap) ?? '带入沙盘',
+        href,
+        isCrossSizeSwitch: false,
+        capabilityKind: cap.kind,
+      };
+    }
     return {
-      cardLabel: '1v1 单局试算',
-      heading: '1v1 单局试算',
-      description: `基于 1 局实测样本按林道可走站距做单局参照试算${herdNote}，不提供近远档切换。`,
-      actionLabel: mapDetailSandboxCtaLabelZh(cap) ?? '带入 1v1 单局试算',
+      cardLabel: '1v1 中位试算',
+      heading: '1v1 中位试算',
+      description: `未满 30 局，沙盘仅按样本中位值试算。${herdNote}`,
+      actionLabel: mapDetailSandboxCtaLabelZh(cap) ?? '带入沙盘（中位）',
       href,
       isCrossSizeSwitch: false,
       capabilityKind: cap.kind,
@@ -128,8 +140,10 @@ export function resolveMapSandboxGuidance(args: {
     const targetSummary =
       target1v1.kind === 'full_plan'
         ? '按 1v1 生成开局方案'
-        : target1v1.kind === 'single_match_trial'
-          ? '按 1v1 单局样本（单局中位）试算'
+        : target1v1.kind === 'forest_choke_trial'
+          ? target1v1.supportsTierChoice
+            ? '按 1v1 林道试算'
+            : '按 1v1 中位试算'
           : '按标准游牧 1v1 算至首名新训村民';
     return {
       cardLabel: '本档仅查资料 · 可改用 1v1',

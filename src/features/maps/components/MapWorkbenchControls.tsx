@@ -39,12 +39,16 @@ export function MapWorkbenchControls({ capabilities, calibration, state, actions
   const seedOptions = isSmallSample ? SMALL_SAMPLE_SEED_OPTIONS : CALIBRATED_SEED_OPTIONS;
 
   const physicalNote = isRmsOnly
-    ? '暂无同版录像。仅展示基础开局和脚本约束。'
-    : isSmallSample
-      ? capabilities.isForestChoke && calibration.sampleMatchCount === 1
-        ? '小样本 · 仅 1 局，未满 30 局。非排位，探索视野。两个方向仍算同一局，不能代表常态。'
-        : `小样本 · 未满 30 局（当前 ${formatMapInt(calibration.sampleMatchCount)} 局）。只列最小、中位与最大值。`
-      : '';
+    ? capabilities.isForestChoke && state.size === '1v1'
+      ? '0 局实测 · 仅脚本约束'
+      : '暂无同版录像。仅展示基础开局和脚本约束。'
+    : calibration.isFlagOffWithEnoughSamples && capabilities.isForestChoke
+      ? '样本尚未完成校准，暂不开放三档试算。'
+      : isSmallSample
+        ? capabilities.isForestChoke && state.size === '1v1'
+          ? '地图展示样本最小、中位和最大值。'
+          : `小样本 · 未满 30 局（当前 ${formatMapInt(calibration.sampleMatchCount)} 局）。只列最小、中位与最大值。`
+        : '';
 
   return (
     <div className="map-wb-controls ds-card ds-stack-md" data-testid="map-wb-controls">

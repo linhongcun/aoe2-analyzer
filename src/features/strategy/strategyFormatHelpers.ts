@@ -1,5 +1,5 @@
 /** 战略模块二期共享格式化与校准文案辅助（issue 2645，含 R2 P2-2 严格判空）。 */
-import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import { formatMapSampleSourceZh, formatRevealBreakdownZh, resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import { isSingleUnrankedExploredChokeSample } from '../../domain/strategyBlackForestChoke';
 import { resolveHighlightEvidence } from '../../domain/strategyEvidence';
@@ -41,19 +41,27 @@ export function buildCalibrationMeta(
   }
   const cal = resolveMapCalibrationSummary(model);
   const warnings: string[] = [];
+  const revealPart = formatRevealBreakdownZh(cal).replace(/\u3000/g, ' / ');
   if (cal.state === 'small_sample') {
     warnings.push(`小样本 · 仅 ${cal.sampleMatchCount} 局，未满 30 局。`);
   }
   if (model.mapId === 'black-forest' && isSingleUnrankedExploredChokeSample(cal, model)) {
     warnings.push('非排位，探索视野，不能代表常态。');
+  } else if (cal.evidenceIntegrity === 'unranked_standard_2p') {
+    warnings.push(`来源：${formatMapSampleSourceZh(cal)}（${revealPart}）。`);
   }
   const sizeLabel = size === '1v1' ? '单挑' : size;
   const countPart = cal.observedCount !== null
     ? `${cal.sampleMatchCount} 局 · ${cal.observedCount} 个样本位`
     : `${cal.sampleMatchCount} 局`;
+  const sourcePart = cal.evidenceIntegrity === 'unranked_standard_2p'
+    ? `非排位标准 2 人局 · ${revealPart}`
+    : cal.evidenceIntegrity === 'ranked'
+      ? '排位录像'
+      : '来源待核实';
   const statePrefix = cal.state === 'small_sample' ? '小样本 · ' : '';
   return {
-    metaLine: `${statePrefix}${sizeLabel} · ${countPart} · ${extraSuffix}`,
+    metaLine: `${statePrefix}${sizeLabel} · ${countPart} · ${sourcePart} · ${extraSuffix}`,
     warningLines: warnings,
   };
 }

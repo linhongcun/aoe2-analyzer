@@ -56,11 +56,13 @@ class TestTimelineVersions1930(unittest.TestCase):
         dates = [r['date'] for r in doc['releases']]
         self.assertEqual(dates, sorted(dates))
         de_keys = [k for k in keys if tvs.DE_VERSION_RE.fullmatch(k)]
-        self.assertEqual((len(de_keys), sum(1 for k in de_keys if doc['versions'][k]['officialUrl'] is not None)), (44, 43))
+        self.assertEqual((len(de_keys), sum(1 for k in de_keys if doc['versions'][k]['officialUrl'] is not None)), (44, 44))
         for ver in ('5.8', '5.7', '5.5', '5.4', '5.3', '5.2'):
             e = doc['versions'][ver]
             self.assertEqual((len(e['date']), tvs.validate_official_url(e['officialUrl'])), (10, None))
-        for ver in ('158894', '4.8b'):
+        self.assertEqual((doc['versions']['158894']['resolvedVersion'], doc['versions']['158894']['date'], doc['versions']['158894']['officialUrl']),
+                         ('169123', doc['versions']['169123']['date'], doc['versions']['169123']['officialUrl']))
+        for ver in ('4.8b',):
             self.assertEqual((doc['versions'][ver]['date'], doc['versions'][ver]['officialUrl']), (None, None))
         for ver in ('4.8', '1.0', '1.0b', '1.0c'):
             self.assertIsNotNone(doc['versions'][ver]['date'])
@@ -109,10 +111,12 @@ class TestTimelineVersions1930(unittest.TestCase):
                 ('rel_regress', lambda d: d['releases'][5].__setitem__('date', '2014-01'), ('单调',)),
                 ('bad_cal', lambda d: d['versions']['188329'].__setitem__('date', '2025-02-30'), ('日历',)),
                 ('alias_no_note', lambda d: d['versions']['151401'].pop('note'), ('note',)),
+                ('alias_158894_no_note', lambda d: d['versions']['158894'].pop('note'), ('note',)),
+                ('alias_158894_url_mismatch', lambda d: d['versions']['158894'].__setitem__('officialUrl', 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/'), ('officialUrl', '169123')),
                 ('alias_url_mismatch', lambda d: d['versions']['151401'].__setitem__('officialUrl', 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/'), ('officialUrl', '153015')),
                 ('alias_self', lambda d: d['versions']['151401'].__setitem__('resolvedVersion', '151401'), ('自指',)),
                 ('alias_chain', lambda d: d['versions']['39606'].__setitem__('resolvedVersion', '36909'), ('链式',)),
-                ('no_official_forged', lambda d: d['versions']['158894'].__setitem__('officialUrl', 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-158894/'), ('158894', '伪造')),
+                ('no_official_forged', lambda d: d['versions']['4.8b'].__setitem__('officialUrl', 'https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-48/'), ('4.8b', '伪造')),
                 ('meta_gen', lambda d: d['meta'].__setitem__('generatedBy', 'scripts/timeline_versions_sync.py'), ('generatedBy',)),
                 ('schema_bool', lambda d: d['meta'].__setitem__('schemaVersion', True), ('schemaVersion',)),
             ]

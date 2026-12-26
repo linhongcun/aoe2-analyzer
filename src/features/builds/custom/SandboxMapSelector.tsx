@@ -5,6 +5,14 @@ import { useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { preloadMapModel } from '../../../data/mapModelsLoader';
 import { BUILD_MAP_TIER_LABELS, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
+import {
+  formatBfStatsLineZh,
+  formatBfTierLabelZh,
+  formatMapSampleSourceZh,
+  formatRevealBreakdownZh,
+  resolveMapCalibrationLightSummary,
+  resolveMapCalibrationSummary,
+} from '../../../domain/mapCalibrationSummary';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { NOMAD_TIER_LABELS } from '../../../domain/nomadTrialTypes';
@@ -16,7 +24,7 @@ import { buildSandboxReturnMapHref, formatOriginBannerZh } from './sandboxMapCod
 import { SandboxOriginBanner } from './sandboxUiParts';
 
 const TIERS: readonly DistanceTier[] = ['min', 'typical', 'max'];
-const CAP_KIND_LABEL = { full_plan: '完整开局方案', single_match_trial: '单局样本试算', nomad_first_vil_trial: '首民条件试算' } as const;
+const CAP_KIND_LABEL = { full_plan: '完整开局方案', forest_choke_trial: '林道试算', nomad_first_vil_trial: '首民条件试算' } as const;
 
 export interface SandboxMapSelectorProps {
   readonly draft: CustomBuildDraft;
@@ -53,6 +61,9 @@ export function SandboxMapSelector({
   const mapDetailHref = !hasError ? buildSandboxReturnMapHref({ origin: null, mapId: draft.mapId, matchSize: draft.mapId ? '1v1' : null, tier: draft.tier, herd: draft.herd }) : null;
   const originBannerText = !hasError ? formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId) : null;
   const originReturnHref = !hasError && draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
+  const isBfSelected = !hasError && draft.mapId === 'black-forest';
+  const bfCal = isBfSelected ? (ecoModel ? resolveMapCalibrationSummary(ecoModel) : resolveMapCalibrationLightSummary('black-forest', '1v1')) : null;
+  const bfStatsLine = isBfSelected ? formatBfStatsLineZh(ecoModel?.chokepointProfile, draft.tier) : null;
   const isWarnErr = mapRequestError?.kind === 'team_size_reference_only' || mapRequestError?.kind === 'unmodeled_catalog';
 
   return (
@@ -61,7 +72,9 @@ export function SandboxMapSelector({
         <h4>地图</h4>
         {!hasError && draft.mapId && (
           <span className="sbx-map-cap-pill nw" data-testid="sbx-map-cap-badge">
-            {mapCapabilityBadgeLabelZh(capability)}
+            {capability.kind === 'forest_choke_trial'
+              ? `${capability.supportsTierChoice ? '林道试算' : '样本中位'}`
+              : mapCapabilityBadgeLabelZh(capability)}
             {capability.sampleMatchCount > 0 && <> · <span className="num nw">{capability.sampleMatchCount} 局</span></>}
           </span>
         )}
@@ -93,8 +106,11 @@ export function SandboxMapSelector({
         <div className="sbx-map-meta-box" data-testid="sbx-map-active-meta">
           <div className="sbx-map-meta-top">
             <span className="sbx-map-meta-name">
-              <strong>{capability.mapNameZh}</strong> <span className="num nw">1v1</span> · {CAP_KIND_LABEL[capability.kind as keyof typeof CAP_KIND_LABEL] ?? '首民条件试算'}
-              {capability.sampleMatchCount > 0 && <> · 独立 <span className="num nw">{capability.sampleMatchCount} 局</span></>}
+              <strong>{capability.mapNameZh}</strong> <span className="num nw">1v1</span> ·{' '}
+              {isBfSelected && bfCal
+                ? formatBfTierLabelZh(draft.tier, bfCal.canUseMultiSeedTiers)
+                : (CAP_KIND_LABEL[capability.kind as keyof typeof CAP_KIND_LABEL] ?? '首民条件试算')}
+              {!isBfSelected && capability.sampleMatchCount > 0 && <> · 独立 <span className="num nw">{capability.sampleMatchCount} 局</span></>}
             </span>
             {mapDetailHref && (
               <Link className="bo-map-model-link nw" data-testid="sbx-map-detail-link" to={mapDetailHref}>查看地图资料<Icon name="arrow-right" /></Link>
@@ -128,7 +144,20 @@ export function SandboxMapSelector({
             )}
           </div>
 
-          {capability.kind === 'single_match_trial' && <p className="sbx-map-caveat" data-testid="sbx-bf-pre-notice">非排位 · 探索视野。同一局的观测取中位值，不能还原某一家的完整出生点。</p>}
+          {capability.kind === 'forest_choke_trial' && bfCal && (
+            <p className="sbx-map-caveat" data-testid="sbx-bf-pre-notice">
+              {formatMapSampleSourceZh(bfCal)} · {formatRevealBreakdownZh(bfCal)}
+              {bfStatsLine && <> · {bfStatsLine}</>}
+              {capability.waterEvidence.kind === 'assumed_available'
+                ? '。样本中有家池，试算假设水域可用。实际开局请先侦察。'
+                : capability.waterEvidence.kind === 'unverified_in_sample'
+                  ? `。${capability.waterEvidence.reasonZh}`
+                  : ''}
+            </p>
+          )}
+          {capability.kind === 'reference_only' && draft.mapId === 'black-forest' && (
+            <p className="sbx-map-caveat" data-testid="sbx-bf-pre-notice">暂无同版录像，无法进行林道试算。</p>
+          )}
           {capability.kind === 'nomad_first_vil_trial' && <p className="sbx-map-caveat" data-testid="sbx-nomad-pre-notice"><span className="num nw">3 名</span>散民均能到达同一落城点，到齐同建，期间不采集。</p>}
         </div>
       )}

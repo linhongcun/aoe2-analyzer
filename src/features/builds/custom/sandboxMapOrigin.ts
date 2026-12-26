@@ -15,7 +15,7 @@ import {
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../../domain/mapSpatial';
-import { getCatalogMapMeta, type SandboxMapCapability, type SandboxMapOrigin, type SandboxTrialKind } from '../../../domain/sandboxMapCapability';
+import { getCatalogMapMeta, resolveSandboxMapCapability, type SandboxMapCapability, type SandboxMapOrigin, type SandboxTrialKind } from '../../../domain/sandboxMapCapability';
 import { setIfNotDefault } from '../../../shared/utils/queryCodec';
 
 export const SANDBOX_MAP_QUERY_KEYS = Object.freeze([
@@ -174,8 +174,13 @@ export function encodeSandboxMapParams(
     setIfNotDefault(sp, 'tier', tier, 'typical');
     if (getMapModelIndex(mapId, '1v1')?.hasHerdChoice && herd === 'cow') sp.set('herd', 'cow');
   } else if (mapId === 'black-forest') {
+    const bfCap = resolveSandboxMapCapability('black-forest', '1v1');
     sp.set('map', 'black-forest');
     sp.set('size', '1v1');
+    if (bfCap.supportsTierChoice) {
+      if (generated) sp.set('tier', tier);
+      else setIfNotDefault(sp, 'tier', tier, 'typical');
+    }
     if (getMapModelIndex('black-forest', '1v1')?.hasHerdChoice && herd === 'cow') sp.set('herd', 'cow');
     if (generated) sp.set('trial', 'bf_1v1');
   } else if (mapId === 'nomad') {

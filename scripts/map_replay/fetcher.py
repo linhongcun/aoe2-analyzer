@@ -22,6 +22,7 @@ from .catalog import MAP_SPECS, SIZE_SPECS
 SEARCH_URL = "https://aoe2viewer.com/api/replay-search"
 REPLAY_URL_TMPL = "https://api.ageofempires.com/api/GameStats/AgeII/GetMatchReplay/?matchId={match_id}&profileId={profile_id}"
 USER_AGENT = "aoe2-analyzer-map-replay/1.0"
+SIZE_PRESET_BY_SIZE: dict[str, str] = {"1v1": "tiny", "2v2": "medium", "3v3": "normal", "4v4": "large"}
 
 
 @dataclass(frozen=True)
@@ -73,72 +74,97 @@ def search_replays(
     rating_bands: Sequence[str],
     max_candidates: int = 400,
     timeout_sec: int = 20,
+    *,
+    allow_explored: bool = False,
 ) -> list[ReplayCandidate]:
-    """Query aoe2viewer.com/api/replay-search across leaderboards and explicit rating bands."""
+    """Query aoe2viewer.com/api/replay-search across leaderboards, rating bands, and reveal modes."""
     map_spec = MAP_SPECS[map_id]
     size_spec = SIZE_SPECS[match_size]
+    size_preset = SIZE_PRESET_BY_SIZE[match_size]
     ctx = make_ssl_context()
     seen_match_ids: set[str] = set()
     candidates: list[ReplayCandidate] = []
+    effective_allow_explored = allow_explored or map_spec.default_allow_explored
 
     for lb in leaderboards:
-        for band in (("any",) if lb == "unranked" else rating_bands):
-            if len(candidates) >= max_candidates:
-                return candidates
-            payload = {"map": map_spec.aoe2viewer_map, "leaderboard": lb, "ratingRange": band}
-            req = urllib.request.Request(
-                SEARCH_URL,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
-                method="POST",
-            )
-            raw = _urlopen_retry(req, ctx, timeout_sec)
-            if not raw:
-                continue
-            try:
-                data = json.loads(raw.decode("utf-8"))
-            except json.JSONDecodeError:
-                continue
-            matches = data.get("data", {}).get("matches") if isinstance(data, dict) and isinstance(data.get("data"), dict) else None
-            if not isinstance(matches, list):
-                continue
-            for m in matches:
+        bands = rating_bands
+        reveal_modes: tuple[str, ...] = ("normal", "explored") if effective_allow_explored else ("normal",)
+        if lb != "unranked":
+            reveal_modes = ("",)
+        for band in bands:
+            for reveal in reveal_modes:
                 if len(candidates) >= max_candidates:
                     return candidates
-                if not isinstance(m, dict):
-                    continue
-                mid_raw = m.get("matchId") or m.get("id")
-                if mid_raw is None:
-                    continue
-                mid = str(mid_raw)
-                if not mid.isdigit() or mid in seen_match_ids:
-                    continue
-                members = m.get("members") or []
-                max_players = int(m.get("maxPlayers") or len(members) or 0)
-                if max_players != size_spec.player_count and len(members) != size_spec.player_count:
-                    continue
-                pids: list[str] = []
-                sel_pid = m.get("selectedProfileId")
-                if sel_pid is not None and str(sel_pid).isdigit():
-                    pids.append(str(sel_pid))
-                for mem in members:
-                    if isinstance(mem, dict) and mem.get("replayAvailable"):
-                        pid = mem.get("profileId")
-                        if pid is not None and str(pid).isdigit() and str(pid) not in pids:
-                            pids.append(str(pid))
-                if not pids:
-                    continue
-                seen_match_ids.add(mid)
-                candidates.append(
-                    ReplayCandidate(
-                        match_id=mid,
-                        profile_ids=tuple(pids),
-                        leaderboard=lb,
-                        rating_band=band,
-                        played_at=_format_played_at(m.get("startTime")),
-                        max_players=size_spec.player_count,
+                payload: dict[str, Any] = {"map": map_spec.aoe2viewer_map, "leaderboard": lb, "ratingRange": band}
+                if lb == "unranked":
+                    payload.update(
+                        {
+                            "mapSize": size_preset,
+                            "gameMode": "random_map",
+                            "population": 200,
+                            "allowCheats": False,
+                            "fullTechTree": False,
+                            "aiPlayer": "false",
+                            "resources": "standard",
+                            "startingAge": "standard",
+                            "endingAge": "standard",
+                            "victory": "standard",
+                            "revealMap": reveal,
+                        }
                     )
+                req = urllib.request.Request(
+                    SEARCH_URL,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+                    method="POST",
                 )
+                raw = _urlopen_retry(req, ctx, timeout_sec)
+                if not raw:
+                    continue
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                except json.JSONDecodeError:
+                    continue
+                matches = data.get("data", {}).get("matches") if isinstance(data, dict) and isinstance(data.get("data"), dict) else None
+                if not isinstance(matches, list):
+                    continue
+                for m in matches:
+                    if len(candidates) >= max_candidates:
+                        return candidates
+                    if not isinstance(m, dict):
+                        continue
+                    mid_raw = m.get("matchId") or m.get("id")
+                    if mid_raw is None:
+                        continue
+                    mid = str(mid_raw)
+                    if not mid.isdigit() or mid in seen_match_ids:
+                        continue
+                    members = m.get("members") or []
+                    max_players = int(m.get("maxPlayers") or len(members) or 0)
+                    if max_players != size_spec.player_count and len(members) != size_spec.player_count:
+                        continue
+                    pids: list[str] = []
+                    sel_pid = m.get("selectedProfileId")
+                    if sel_pid is not None and str(sel_pid).isdigit():
+                        pids.append(str(sel_pid))
+                    for mem in members:
+                        if isinstance(mem, dict) and mem.get("replayAvailable"):
+                            pid = mem.get("profileId")
+                            if pid is not None and str(pid).isdigit() and str(pid) not in pids:
+                                pids.append(str(pid))
+                    if not pids:
+                        continue
+                    seen_match_ids.add(mid)
+                    candidates.append(
+                        ReplayCandidate(
+                            match_id=mid,
+                            profile_ids=tuple(pids),
+                            leaderboard=lb,
+                            rating_band=band,
+                            played_at=_format_played_at(m.get("startTime")),
+                            max_players=size_spec.player_count,
+                        )
+                    )
     return candidates
 
 

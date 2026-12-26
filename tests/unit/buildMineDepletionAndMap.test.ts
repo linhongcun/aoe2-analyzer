@@ -79,7 +79,7 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
     });
     expect(getSandboxMapPhysicalModel('nomad')).toBeNull();
     expect(formatMapEnvLabel('nomad', 'min')).toBe('标准游牧 1v1 · 近档');
-    expect(formatMapEnvLabel('black-forest', 'max')).toBe('黑森林 1v1 · 单局样本');
+    expect(formatMapEnvLabel('black-forest', 'max')).toBe('黑森林 1v1 · 偏远');
     const nomadGoalCheck = validateCustomBuildGoal(ctx, makeGoal({ mapContext: { mapId: 'nomad', tier: 'typical' } }));
     expect(nomadGoalCheck.ok).toBe(false);
     if (!nomadGoalCheck.ok) {

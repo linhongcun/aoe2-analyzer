@@ -22,7 +22,7 @@ declare module 'virtual:map-models-index' {
   const index: {
     readonly b: number;
     readonly r: readonly string[];
-    readonly m: Readonly<Record<string, readonly [number, number, number, number, number, string, readonly (readonly [number, number, number, number, Readonly<Record<string, readonly number[]>>, (readonly [number, number, number] | 0)?, { readonly p?: readonly [number, number]; readonly g?: number; readonly b?: number; readonly w?: number }?] | null)[]]>>;
+    readonly m: Readonly<Record<string, readonly [number, number, number, number, number, string, readonly (readonly [number, number, number, number, Readonly<Record<string, readonly number[]>>, (readonly [number, number, number] | 0)?, { readonly p?: readonly [number, number]; readonly g?: number; readonly b?: number; readonly w?: number; readonly l?: number; readonly v?: readonly [number, number] }?] | null)[]]>>;
   };
   export default index;
 }

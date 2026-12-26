@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
 import { getLoadedMapModel, loadMapModel } from '../../data/mapModelsLoader';
+import { formatRevealBreakdownZh, resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import {
   buildStrategyHref,
@@ -516,6 +517,17 @@ export default function StrategyPage({
     return out;
   }, [statusNote, parsed]);
 
+  const sourceSummaryLine = useMemo(() => {
+    const model = deps?.model ?? null;
+    if (!model) return '数值源自固定游戏数据 DE Update 188329 与对应地图物理切片。';
+    const cal = resolveMapCalibrationSummary(model);
+    if (cal.evidenceIntegrity === 'unranked_standard_2p') {
+      return `数值源自固定游戏数据 DE Update 188329 与官方非排位标准 2 人局录像物理切片（${formatRevealBreakdownZh(cal).replace(/\u3000/g, ' / ')}）。`;
+    }
+    if (cal.evidenceIntegrity === 'ranked') return '数值源自固定游戏数据 DE Update 188329 与官方排位录像物理切片。';
+    return '数值源自固定游戏数据 DE Update 188329 与对应地图物理切片（录像来源待核实）。';
+  }, [deps]);
+
   const mapOptions = useMemo(() => STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })), []);
   const topicOptions = useMemo(() => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle })), [mapContent.topics]);
 
@@ -577,6 +589,7 @@ export default function StrategyPage({
       columns={topicContent.columns}
       highlights={topicContent.highlights}
       boundaries={topicContent.boundaries}
+      sourceSummaryLine={sourceSummaryLine}
     />
     </StrategyDraftContext.Provider>
   );

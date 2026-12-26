@@ -8,6 +8,7 @@ import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
 import type { DistanceMetric, DistanceTier, EnclosedKind, MapHerdPresetId, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
 import { hasMapHerdChoice } from './mapHerdPresets';
+import { resolveEffectiveForestTier, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from './mapCalibrationSummary';
 import { lookupMapModelSync } from './mapSpatial';
 
 export type BuildMapEnvKind = 'generic' | 'modeled' | 'unmodeled_known' | 'unknown';
@@ -176,13 +177,14 @@ export interface ResolvedMapSiteDistances {
   readonly missingWalkableKeys: readonly SiteDistanceKey[];
 }
 
-/** 解析分资源站距及口径：forest_choke 强制仅读 walkableCompanion.range.typical，绝不回退直线下界或二次乘绕行率。 */
+/** 解析分资源站距及口径：forest_choke 强制仅读 walkableCompanion.range[effectiveTier]，绝不回退直线下界或二次乘绕行率。 */
 export function resolveMapSiteDistancesWithBasis(
   model: MapPhysicalModel | null,
   tier: DistanceTier = 'typical',
 ): ResolvedMapSiteDistances {
   if (!model) return { distances: undefined, basis: 'straight_line_lower_bound', missingWalkableKeys: [] };
   const isForestChoke = model.topology.enclosedKind === 'forest_choke';
+  const effectiveTier = isForestChoke ? resolveEffectiveForestTier(model, tier) : tier;
   const d = model.distances;
   const pairs: readonly (readonly [SiteDistanceKey, DistanceMetric])[] = [
     ['wood', d.siteWoodFromTcTiles],
@@ -196,15 +198,15 @@ export function resolveMapSiteDistancesWithBasis(
   let hasAny = false;
   for (const [key, metric] of pairs) {
     if (isForestChoke) {
-      const walkable = metric.status === 'known' ? metric.walkableCompanion?.range.typical : undefined;
+      const walkable = metric.status === 'known' ? metric.walkableCompanion?.range[effectiveTier] : undefined;
       if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
         out[key] = walkable;
         hasAny = true;
       } else {
         missingWalkableKeys.push(key);
       }
-    } else if (metric.status === 'known' && Number.isFinite(metric.range[tier])) {
-      out[key] = metric.range[tier];
+    } else if (metric.status === 'known' && Number.isFinite(metric.range[effectiveTier])) {
+      out[key] = metric.range[effectiveTier];
       hasAny = true;
     }
   }
@@ -283,7 +285,9 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
   if (!model) return null;
   const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const hasPresetWall = model.startingAssets?.initialPresetWall === true;
-  const effectiveTier: DistanceTier = isForestChoke ? 'typical' : tier;
+  const effectiveTier: DistanceTier = isForestChoke ? resolveEffectiveForestTier(model, tier) : tier;
+  const bfCal = isForestChoke ? resolveMapCalibrationSummary(model) : null;
+  const bfTierZh = bfCal?.canUseMultiSeedTiers ? BUILD_MAP_TIER_LABELS[effectiveTier] : '样本中位';
   const scriptBase = model.rmsAnchor.scriptFile.split('/').pop() ?? model.rmsAnchor.scriptFile;
 
   // 1. TC 至副金：forest_choke 仅读 walkableCompanion，缺失严格置 null 不滑入脚本半径
@@ -292,11 +296,11 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
   let secondarySourceLabelZh: string | null = null;
   const secMeasured = model.distances.secondaryGoldFromTcTiles;
   if (isForestChoke) {
-    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range.typical : undefined;
+    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range[effectiveTier] : undefined;
     if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
       secondaryGoldFromTcTiles = walkable;
       secondarySourceBasis = 'walkable_path_bfs';
-      secondarySourceLabelZh = '黑森林 1v1 单局可走距离（walkableCompanion）';
+      secondarySourceLabelZh = `黑森林 1v1 · ${bfTierZh}副金可走距离`;
     }
   } else if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[effectiveTier])) {
     secondaryGoldFromTcTiles = secMeasured.range[effectiveTier];
@@ -317,11 +321,11 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
   let relocateSourceLabelZh: string | null = null;
   const relocMeasured = model.distances.mainGoldToSecondaryGoldTiles;
   if (isForestChoke) {
-    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range.typical : undefined;
+    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range[effectiveTier] : undefined;
     if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
       mainGoldToSecondaryGoldTiles = walkable;
       relocateSourceBasis = 'walkable_path_bfs';
-      relocateSourceLabelZh = '黑森林 1v1 主金至副金可走距离（walkableCompanion）';
+      relocateSourceLabelZh = `黑森林 1v1 · ${bfTierZh}主金至副金可走距离`;
     }
   } else if (relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[effectiveTier])) {
     mainGoldToSecondaryGoldTiles = relocMeasured.range[effectiveTier];
@@ -426,7 +430,12 @@ export function isWaterDependentBuildOrder(order: Pick<BuildOrder, 'steps'>): bo
 
 export function formatMapEnvLabel(mapId: string | null, tier: DistanceTier = 'typical'): string {
   if (!mapId) return '通用标准陆图';
-  if (mapId === 'black-forest') return '黑森林 1v1 · 单局样本';
+  if (mapId === 'black-forest') {
+    const model = lookupMapModelSync('black-forest', '1v1');
+    const cal = model ? resolveMapCalibrationSummary(model) : resolveMapCalibrationLightSummary('black-forest', '1v1');
+    const tierZh = cal?.canUseMultiSeedTiers ? BUILD_MAP_TIER_LABELS[tier] : '样本中位';
+    return `黑森林 1v1 · ${tierZh}`;
+  }
   if (mapId === 'nomad') {
     const nomadTier = tier === 'min' ? '近档' : tier === 'max' ? '远档' : '中档';
     return `标准游牧 1v1 · ${nomadTier}`;
