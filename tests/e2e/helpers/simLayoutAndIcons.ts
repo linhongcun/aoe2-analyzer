@@ -290,7 +290,11 @@ export async function assertAllStatIconConsumersAndCostBaseline(page: Page) {
   await measureTableStatIcons(page, '#sim .simtab', 'building sim jurchens castle regen');
 
   for (const q of ['/duel?a=569.Franks.4.f&b=359.Japanese.4.f&m=1', '/duel?a=1103.Britons.2..&b=125.Franks.4.f&m=1']) {
-    await openRoute(page, q, '#duel .duel-stats');
+    await openRoute(page, q, '#duel-compare-edit-a');
+    if ((await page.locator('#duel-compare-edit-a').getAttribute('aria-expanded')) === 'false') {
+      await page.locator('#duel-compare-edit-a').click();
+    }
+    await expect(page.locator('#duel .duel-stats').first()).toBeVisible();
     const duelCheck = await page.evaluate(() => {
       const issues: string[] = [];
       for (const dt of document.querySelectorAll<HTMLElement>('#duel .duel-stats dt')) {
@@ -317,7 +321,10 @@ export async function assertAllStatIconConsumersAndCostBaseline(page: Page) {
     });
     expect(duelCheck, `duel stats ${q}`).toEqual([]);
   }
-  await openRoute(page, '/duel?a=38.Sicilians.4.f&b=359.Japanese.4.f&m=1', '#duel-a .duel-tech > summary');
+  await openRoute(page, '/duel?a=38.Sicilians.4.f&b=359.Japanese.4.f&m=1', '#duel-compare-edit-a');
+  if ((await page.locator('#duel-compare-edit-a').getAttribute('aria-expanded')) === 'false') {
+    await page.locator('#duel-compare-edit-a').click();
+  }
   await page.locator('#duel-a .duel-tech > summary').click();
   await measureTableStatIcons(page, '#duel-a .simtab', 'duel-a expanded simtab');
 

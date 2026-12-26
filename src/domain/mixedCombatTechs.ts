@@ -49,13 +49,13 @@ const pushUnique = (arr: number[], v: number) => {
 };
 
 /**
- * 保留全部候选字段（含 garrisonBuildingIndices，不做全局硬编码 ID 剔除），
- * 便于后续 issue 2616 / issue 2619 仅改本单源谓词即可全站生效。
+ * 保留全部候选字段（含 garrisonBuildingIndices，不做全局硬编码 ID 剔除）；
+ * issue 2616 单源收紧：仅因纯文本驻军关联而不具备野战/建筑数值、弹道、机制或费用效果的科技（如 489/315/461）不自动预选。
  */
 export const isPresetSelectableMixedTech = (t: MixedTechOption): boolean =>
   Boolean(
     t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial ||
-    t.buildingNumeric || t.buildingBallistics || t.buildingGarrison || t.buildingSpecial || t.garrisonBuildingIndices?.length,
+    t.buildingNumeric || t.buildingBallistics || t.buildingGarrison || t.buildingSpecial,
   );
 
 /** 收集野战兵种行在指定文明/时代下可用的全部混编科技候选（就地写入或新建 candidates）。 */

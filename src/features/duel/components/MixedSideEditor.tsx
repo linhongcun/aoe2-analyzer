@@ -25,6 +25,7 @@ import {
 } from '../logic/mixedDuel';
 import { buildMixedRowMoveFeedback, computeMixedRowRoleTags, detectMixedAuraFrontlineHint, isMixedAnalyticFallback, sideHasFieldRowIssue } from '../logic/mixedFormationView';
 import type { MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
+import { buildRowTechCountView, type MixedSideTechCountView } from '../logic/mixedTechCounts';
 import type { MixedTrainingTransfer } from '../logic/mixedTrainingTransfer';
 import { MixedBuildingsSection } from './MixedBuildingsSection';
 import { MixedRowCard } from './MixedRowCard';
@@ -66,12 +67,12 @@ export function formatMixedTechEffectText(opt: MixedTechOption): ReactNode {
 
 export function MixedSideEditor({
   side, input, view, core, ctx, units, formatUnitLabel, transfer, focusField,
-  receiptCtx, techAnalysis, techObjectHint, modeMemory, pending = false, onChange,
+  receiptCtx, techAnalysis, techCountView, techObjectHint, modeMemory, pending = false, onChange,
 }: {
   side: 'a' | 'b'; input: MixedSideInput; view: MixedSideView; core: Core; ctx: SimContext;
   units?: { u: Unit }[]; formatUnitLabel?: (unit: Unit) => string; transfer: MixedTrainingTransfer;
   focusField: (id: string) => void; receiptCtx?: MixedTechReceiptContext; techAnalysis?: MixedTechIssueAnalysis;
-  techObjectHint?: string | null; modeMemory?: DuelModeMemory; pending?: boolean;
+  techCountView?: MixedSideTechCountView | null; techObjectHint?: string | null; modeMemory?: DuelModeMemory; pending?: boolean;
   onChange: (next: MixedSideInput, announcement?: string, opts?: { preserveSeed?: boolean }) => void;
 }) {
   const prefix = `mix-${side}`;
@@ -118,8 +119,12 @@ export function MixedSideEditor({
           .map((t) => String(t.t.id));
     onChange({ ...nextWithAge, techs: selected }, `${label}已应用${scope === 'none' ? '无科技' : scope === 'full' ? '帝王时代满科技' : '当前时代科技'}预设`);
   };
-  const numeric = input.techs.filter((id) => view.techs.some((o) => String(o.t.id) === id && Boolean(o.numeric || o.buildingNumeric))).length;
   const entityCounts = view.entityCounts ?? computeMixedSideEntityTotal(view.total ?? 0, input.buildings);
+  const techSummaryText = techCountView
+    ? techCountView.editorSummaryText
+    : input.techs.length === 0
+      ? '已选 0 项（无科技）'
+      : `已选 ${new Set(input.techs.filter(Boolean)).size} 项`;
   const hasBuildings = (input.buildings?.length ?? 0) > 0;
   const jumpToBuildingTech = (buildingIndex: number, hasMurderHoles: boolean) => {
     const firstMatch = view.techs.find((o) => o.buildingIndices?.includes(buildingIndex));
@@ -198,6 +203,7 @@ export function MixedSideEditor({
             qtyIssueText={i === 0 && firstQtyMeta ? mixedQtyIssueText(side.toUpperCase() as 'A' | 'B', firstQtyMeta.issue ?? null, row.qty) : null}
             hasSideErrors={!!view.errors.length} hasUnitError={!!errors(`unit-${i}`).length} hasQtyError={!!errors(`qty-${i}`).length}
             unitErrorNode={fieldErrors(`unit-${i}`)} qtyErrorNode={fieldErrors(`qty-${i}`)} rowRoleTag={rowRoleTags[i] ?? null}
+            rowTechCountView={techCountView ? buildRowTechCountView(techCountView, i) : null}
             auraHint={detectMixedAuraFrontlineHint(view, side, i, isAnalyticFallback)}
             onMove={(delta) => move(i, delta)}
             onMoveTo={(target, unitName) => moveTo(i, target, unitName)}
@@ -251,7 +257,9 @@ export function MixedSideEditor({
         {techAnalysis && <MixedTechIssuePanel side={side} input={input} core={core} analysis={techAnalysis} objectHint={techObjectHint} onChange={onChange} />}
         <details className="mix-techs">
           <summary id={`${prefix}-tech-summary`} tabIndex={-1}>
-            <span>自选科技</span><span className="num nw">（数值科技 {numeric} 项）</span><Icon name="chevron-down" className="ic mix-techs-chevron" />
+            <span>自选科技</span>
+            <span className="mix-techs-count" data-t={`${prefix}-tech-count`}>{techSummaryText}</span>
+            <Icon name="chevron-down" className="ic mix-techs-chevron" />
           </summary>
           <p className="note mix-techs-intro">本方常驻团队加成已自动计入；下方仅按需勾选共用科技，修改上下文不会自动替换单位或删除科技。</p>
           <div id={`${prefix}-techs`} tabIndex={-1} className="mix-checklist" aria-label={`${label}共用科技`}>

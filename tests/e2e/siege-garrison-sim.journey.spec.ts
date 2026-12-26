@@ -577,7 +577,8 @@ test('tool form surfaces, step badges & healing 26->25 conditional alert across 
   await expectStepBadges(page, ['1', '2', '3'], 'relic steps');
   await expectEditableFormFields(page, '.relic-settings :is(#relic-civ, #relic-count, #relic-minutes, #relic-target, #relic-atheism)', 'relic fields');
   expect(await page.locator('#relic-atheism').evaluate((el) => getComputedStyle(el).paddingRight)).toBe('36px');
-  await openRoute(page, '/duel', '#duel .duel-pickers .cp-trigger', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await openRoute(page, '/duel', '#duel-compare-edit-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  await page.locator('#duel-compare-edit-a').click();
   expect(await page.locator('#duel .duel-pickers .cp-trigger').evaluateAll((els) => els.slice(0, 4).map((el) => getComputedStyle(el).fontSize))).toEqual(['15px', '15px', '15px', '15px']);
 
   await openRoute(page, '/market', '#market-civ-a', { viewport: { width: 1280, height: 900 }, theme: 'light' });

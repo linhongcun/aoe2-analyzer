@@ -24,16 +24,14 @@ import { DuelAnalysisLinks } from './DuelAnalysisLinks';
 import { DuelAuditHandoffGroup } from './DuelAuditHandoffGroup';
 import { GroupFallbackOutcomeHeader } from './DuelFallbackOutcomeHeader';
 import { DuelFinalLosses } from './DuelFinalLosses';
-import { DuelMechLedger } from './DuelMechLedger';
+import { computeDuelRiskAnchor, DuelMechanicsBox, jumpToDuelMechBox } from './DuelMechanicsBox';
 import { DuelOutcomeHeader, FinalMetric } from './DuelOutcomeHeader';
 import { DuelRadarPanel } from './DuelRadarPanel';
 import { DuelKeyTimePills, DuelReplaySlot, DuelResultLower, useReplaySeek } from './DuelSharedParts';
 import ShareImage from './DuelShareImage';
 import { GroupTimeline } from './DuelTimeline';
 import { BudgetSummary, TradeRow } from './DuelTradeAndBudget';
-import { DuelUnmodeledNotes } from './DuelUnmodeledNotes';
-import { FriendlyFireResultBox } from './FriendlyFireResultBox';
-import { DuelMechNotes } from './IgnoreArmorNotes';
+import { DuelMechNotes, hasDuelMechNotes } from './IgnoreArmorNotes';
 import { DisengagedNotice } from './KiteSummaryCard';
 import '../duel-extras.css';
 import '../duel-result.css';
@@ -90,12 +88,17 @@ export function Group({
     ? [[shareDurationLabel(s.status, 'sim2d'), `${formatGameSeconds(s.duration)} 游戏秒`], ['A 存活', formatShareGroupAlive(s.a.total.alive, s.a.total.dismountedAlive)], ['B 存活', formatShareGroupAlive(s.b.total.alive, s.b.total.dismountedAlive)]]
     : [[shareDurationLabel(fbGroup!.status, shareMode), `${formatGameSeconds(fbGroup!.duration)} 游戏秒`], ['A 存活', fbGroup!.aAlive], ['B 存活', fbGroup!.bAlive]];
 
+  const entriesGroup = unmodeledEntries(A, B, na, nb);
+  const riskAnchorLabel = computeDuelRiskAnchor({ entries: entriesGroup, engineKind: outcome.engineKind, activeSim2dMechs: sim?.activeSim2dMechs, friendlyFireOnAllies, hasModeledSplash });
+  const hasGroupStaticNotes = hasDuelMechNotes(A, B);
+
   return (
     <div id="duel-res" className="posbox" ref={resultElRef}>
       {s ? (
         <DuelOutcomeHeader
           title={duelOutcomeTitle(s.status, s.winner, (s.winner === 'a' ? A : B).u.zh)} model="2D 逐单位仿真" tone={summary.winner} neutral={s.status !== 'win'}
           headingRef={headingRef} onBackToConfig={onBackToConfig}
+          riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox}
           durationText={<>含接近 <span className="num nw">{formatGameSeconds(s.duration)} 游戏秒</span></>}
           primaryMetric={
             s.status === 'win' && winnerTotals ? (
@@ -107,7 +110,7 @@ export function Group({
           secondaryMetrics={<DuelKeyTimePills firstFireAt={s.keyTimes.firstFireAt} meleeContactAt={s.keyTimes.meleeContactAt} />}
         />
       ) : (
-        <GroupFallbackOutcomeHeader g={fbGroup!} A={A} B={B} na={na} nb={nb} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} />
+        <GroupFallbackOutcomeHeader g={fbGroup!} A={A} B={B} na={na} nb={nb} model={outcome.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照'} tone={summary.winner} headingRef={headingRef} onBackToConfig={onBackToConfig} riskAnchorLabel={riskAnchorLabel} onJumpToMechBox={jumpToDuelMechBox} />
       )}
       <DuelReplaySlot
         outcome={outcome} unitById={unitById} envView={envView} friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash}
@@ -116,29 +119,7 @@ export function Group({
         editLabel={outcome.fallbackNotice?.kind === 'over-unit-cap' ? fallbackEditLabelOf(mode, na, nb, outcome.fallbackNotice.limit ?? 120) : undefined}
         capCompare={outcome.capCompare} onApplyCapPatch={onApplyCapPatch}
       />
-      {radar && onRequestRadarScan && (
-        <DuelRadarPanel
-          mode={mode}
-          engineKind={outcome.engineKind}
-          summary={s}
-          bldgSideCount={0}
-          radar={radar}
-          onRequestScan={onRequestRadarScan}
-        />
-      )}
-      <DuelMechLedger
-        group entries={unmodeledEntries(A, B, na, nb)} engineKind={outcome.engineKind}
-        activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry} simSummary={s}
-      />
-      <DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />
       {isDisengaged && (s || fbGroup?.contact.kite) && <DisengagedNotice aName={A.u.zh} aRng={A.F.rng} bName={B.u.zh} bRng={B.F.rng} disengagedAt={disengagedAt} />}
-      <DuelUnmodeledNotes
-        group entries={unmodeledEntries(A, B, na, nb)}
-        vgSides={vgSidesOf(A, B, s ? (simVgSec?.[0] ?? 0) : fbGroup!.contact.a[0]!.meleeUnitSeconds, s ? (simVgSec?.[1] ?? 0) : fbGroup!.contact.b[0]!.meleeUnitSeconds)}
-        engineKind={outcome.engineKind} activeSim2dMechs={sim?.activeSim2dMechs} specialTelemetry={s?.specialTelemetry}
-        simSummary={s} fallbackLimit={outcome.fallbackNotice?.limit} fallbackReason={outcome.fallbackNotice?.reason}
-      />
-      {s && <FriendlyFireResultBox engineKind="sim2d" friendlyFireOnAllies={friendlyFireOnAllies} hasModeledSplash={hasModeledSplash} result={buildSingleFriendlyFireResultView(s, A, B)} onRestore={onRestoreFriendlyFire} />}
       {sim ? (
         <Sim2dGroupSummary
           summary={sim.summary} kiteSummary={sim.kiteSummary} opening={sim.opening}
@@ -186,6 +167,37 @@ export function Group({
               <DuelFinalLosses
                 summary={s} vm={sim!.viewModel} onSeekTime={seekTime} budgetMode={budgetMode}
                 budgetNode={<BudgetSummary A={A} B={B} na={na} nb={nb} bud={bud} budgetMode={budgetMode} vils={vils} mins={mins} />}
+              />
+            )}
+          </>
+        }
+        between={
+          <>
+            <DuelMechanicsBox
+              group
+              entries={entriesGroup}
+              vgSides={vgSidesOf(A, B, s ? (simVgSec?.[0] ?? 0) : fbGroup!.contact.a[0]!.meleeUnitSeconds, s ? (simVgSec?.[1] ?? 0) : fbGroup!.contact.b[0]!.meleeUnitSeconds)}
+              engineKind={outcome.engineKind}
+              activeSim2dMechs={sim?.activeSim2dMechs}
+              specialTelemetry={s?.specialTelemetry}
+              simSummary={s}
+              fallbackLimit={outcome.fallbackNotice?.limit}
+              fallbackReason={outcome.fallbackNotice?.reason}
+              friendlyFireOnAllies={friendlyFireOnAllies}
+              hasModeledSplash={hasModeledSplash}
+              friendlyFireResult={s ? buildSingleFriendlyFireResultView(s, A, B) : null}
+              onRestoreFriendlyFire={onRestoreFriendlyFire}
+              hasStaticNotes={hasGroupStaticNotes}
+              staticNotes={<DuelMechNotes a={A} b={B} group na={na} nb={nb} engineKind={outcome.engineKind} friendlyFireOnAllies={friendlyFireOnAllies} />}
+            />
+            {radar && onRequestRadarScan && (
+              <DuelRadarPanel
+                mode={mode}
+                engineKind={outcome.engineKind}
+                summary={s}
+                bldgSideCount={0}
+                radar={radar}
+                onRequestScan={onRequestRadarScan}
               />
             )}
           </>

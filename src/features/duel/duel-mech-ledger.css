@@ -262,3 +262,145 @@
     margin-left: auto;
   }
 }
+
+/* issue 2616：统一「机制核算与边界」三层透明底容器样式。 */
+#duel .duel-mech-box {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+#duel .duel-mech-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+#duel .duel-mech-box-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+#duel .duel-mech-box-title:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+#duel .duel-mech-box-sub {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#duel .duel-mech-risk-zone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-warn);
+  border-left: 4px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  min-width: 0;
+}
+#duel .duel-mech-risk-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+}
+#duel .duel-mech-risk-head .ic { width: 16px; height: 16px; flex: none; color: var(--color-warn); }
+#duel .duel-mech-risk-zone .pk-unmodeled,
+#duel .duel-mech-risk-zone .pk-callout,
+#duel .duel-mech-risk-zone .duel-mech-ff-off {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#duel .duel-mech-layer2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#duel .duel-mech-ff-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+}
+#duel .duel-mech-ff-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+#duel .duel-mech-ff-lead .ic { width: 14px; height: 14px; flex: none; color: var(--color-warn); }
+#duel .duel-mech-details { border-top: 1px solid var(--color-line); }
+#duel .duel-mech-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  color: var(--color-link);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+#duel .duel-mech-summary::-webkit-details-marker { display: none; }
+#duel .duel-mech-summary:hover { text-decoration: underline; }
+#duel .duel-mech-chevron { width: 16px; height: 16px; flex: none; }
+#duel .duel-mech-details[open] .duel-mech-chevron { transform: rotate(180deg); }
+#duel .duel-mech-less,
+#duel .duel-mech-details[open] .duel-mech-more { display: none; }
+#duel .duel-mech-details[open] .duel-mech-less { display: inline; }
+#duel .duel-mech-rules-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+#duel .duel-risk-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-pill);
+  background: var(--color-warn-soft);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#duel .duel-risk-anchor .ic { width: 13px; height: 13px; flex: none; color: var(--color-warn); }
+#duel .duel-risk-anchor:hover { background: var(--color-surface); }
+#duel .duel-risk-anchor:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (max-width: 480px) {
+  #duel .duel-ledger-table td:nth-child(3)::before,
+  #duel .duel-ledger-table td:nth-child(4)::before {
+    content: attr(data-label) "：";
+    color: var(--color-muted);
+    font-weight: 400;
+  }
+}
