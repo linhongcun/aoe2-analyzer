@@ -156,3 +156,57 @@ test('R1 regressions: invalid HP draft round-trip, unified header/panel civ swit
   await expect(page.getByTestId('healing-max-hp')).toContainText('30 HP');
   await expect(page.getByTestId('healing-seconds')).toContainText('145');
 });
+
+test('R2 P1: row inspect-unit healing obeys current firepower age across age changes and preserves same-age herbal', async ({ page }) => {
+  // 1. 裸开 #/garrison -> 城镇中心勾选草药 (25s) -> 切火力选封建 (age=2) -> 点村民行「测此单位回血」
+  await page.goto('./#/garrison');
+  await expect(page.getByTestId('healing-seconds')).toContainText('150');
+  await page.getByRole('checkbox', { name: /草药/ }).check();
+  await expect(page.getByTestId('healing-seconds')).toContainText('25');
+
+  // 同代 (age=3) 切火力再按行回血仍保留草药 (25s)
+  await page.locator('#garrison-mode-firepower').click();
+  await expect(page.getByTestId('garrison-preview')).toBeVisible();
+  await page.getByTestId('garrison-inspect-heal-0').click();
+  await expect(page.getByTestId('healing-seconds')).toContainText('25');
+  await expect.poll(() => new URL(page.url()).hash).toContain('age=3');
+  expect(new URL(page.url()).hash).toContain('htechs=441');
+
+  // 跨代 (age=3 -> age=2)：切火力选封建，按行回血保持 age=2 且清草药 (150s)，刷新不变，再回火力仍为 age=2
+  await page.locator('#garrison-mode-firepower').click();
+  await page.locator('#garrison-age').click();
+  await page.getByRole('option', { name: /封建时代/ }).click();
+  await expect.poll(() => new URL(page.url()).hash).toContain('age=2');
+  await page.getByTestId('garrison-inspect-heal-0').click();
+  await expect.poll(() => new URL(page.url()).hash).toContain('age=2');
+  expect(new URL(page.url()).hash).not.toContain('htechs=441');
+  await expect(page.locator('#healing-current-hp')).toHaveValue('10');
+  await expect(page.locator('#healing-target-hp')).toHaveValue('25');
+  await expect(page.getByTestId('healing-seconds')).toContainText('150');
+
+  await page.reload();
+  await expect(page.getByTestId('healing-seconds')).toContainText('150');
+  expect(new URL(page.url()).hash).toContain('age=2');
+  expect(new URL(page.url()).hash).not.toContain('htechs=441');
+
+  await page.locator('#garrison-mode-firepower').click();
+  await expect(page.getByTestId('garrison-preview')).toBeVisible();
+  expect(new URL(page.url()).hash).toContain('age=2');
+
+  // 2. 城堡 age=3 含草药 -> 切火力添加村民并改帝王 (age=4) -> 按行回血保持 age=4 且清草药 (75s)
+  await openRoute(page, '/building/82?tab=garrison&gmode=heal&hv=1&civ=Britons&age=3&u=83&entry=enter&htechs=441&current=10&target=25', '[data-testid="healing-seconds"]', {
+    viewport: { width: 1280, height: 900 },
+  });
+  await expect(page.getByTestId('healing-seconds')).toContainText('12.5');
+  await page.locator('#garrison-mode-firepower').click();
+  await page.locator('#garrison-age').click();
+  await page.getByRole('option', { name: /帝王时代/ }).click();
+  await expect.poll(() => new URL(page.url()).hash).toContain('age=4');
+  await page.getByRole('button', { name: /添加驻军单位/ }).click();
+  await page.locator('#garrison-unit-0').click();
+  await page.getByRole('option', { name: /村民.*Villager/ }).first().click();
+  await page.getByTestId('garrison-inspect-heal-0').click();
+  await expect.poll(() => new URL(page.url()).hash).toContain('age=4');
+  expect(new URL(page.url()).hash).not.toContain('htechs=441');
+  await expect(page.getByTestId('healing-seconds')).toContainText('75');
+});

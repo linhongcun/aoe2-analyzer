@@ -140,17 +140,29 @@ export default function BuildingGarrisonWorkspace({
       if (!next.get('civ') && civ) next.set('civ', civ);
       next.set('u', String(unitId));
       next.set('entry', entry);
-      if (prevHeal && prevHeal.hv && prevHeal.current !== '' && prevHeal.target !== '' && prevHeal.u === unitId && prevHeal.civ === next.get('civ')) {
-        setHandoffHealDraft(prevHeal);
-        next.set('age', String(prevHeal.age));
-        next.set('htechs', prevHeal.htechs.join(','));
+      const effCiv = next.get('civ') ?? civ ?? '';
+      const rawAgeStr = next.get('age');
+      const effAge = rawAgeStr && /^[1-4]$/.test(rawAgeStr) ? Number(rawAgeStr) : (prevHeal?.civ === effCiv ? prevHeal.age : 3);
+      next.set('age', String(effAge));
+      if (prevHeal && prevHeal.hv && prevHeal.current !== '' && prevHeal.target !== '' && prevHeal.u === unitId && prevHeal.civ === effCiv) {
+        // R2 P1（issue 2626）：以火力页当前时代为准；同代保留科技，跨时代清空自选科技并重算免费科技。
+        const sameAge = prevHeal.age === effAge;
+        const keptTechs = sameAge ? [...prevHeal.htechs] : [];
+        setHandoffHealDraft({
+          civ: effCiv,
+          age: effAge,
+          u: unitId,
+          entry,
+          htechs: keptTechs,
+          current: prevHeal.current,
+          target: prevHeal.target,
+          hv: true,
+        });
+        next.set('htechs', keptTechs.join(','));
         next.set('current', prevHeal.current);
         next.set('target', prevHeal.target);
       } else {
         // 首次从火力单行切入时设为默认 1 → 最大生命（target 留空交由子面板按真实 maxHp 补齐并写回完整 URL）
-        const effCiv = next.get('civ') ?? civ ?? '';
-        const effAge = Number(next.get('age') ?? 3);
-        next.set('age', String(effAge));
         next.delete('hv');
         next.delete('htechs');
         next.delete('current');
