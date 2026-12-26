@@ -65,7 +65,7 @@ export default function FormationsPage() {
   const proj = useFormationsProjection(location.search, isSupplyOpenForScope);
   const {
     isDefaultExample, isFunView, isInvalidMode, funViewKind, funCategory, funCategoryInvalid,
-    allFunEntries, activeFunRoute, funPreview, sameTopicStandardRoute, rawNParam,
+    allFunEntries, activeFunRoute, funPreview, funPreviewPending, sameTopicStandardRoute, rawNParam,
     ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, canonicalSearch, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
     activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv,
@@ -299,12 +299,17 @@ export default function FormationsPage() {
     (nextAge: FormationAge, replace = false) => {
       if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid) return;
       batchControls.clearTotalDraft();
+      // P1-4：从趣味模式的坏时代恢复到帝王时保留 mode=fun；切封建/城堡则走常规时代。
+      if (ageInvalid && activeCivEn && nextAge === 4 && new URLSearchParams(location.search).get('mode') === 'fun') {
+        navigate(`/formations${buildFormationsSearch({ civ: activeCivEn, mode: 'fun' })}`, { replace, state: stripFocusRouteState(location.state) });
+        return;
+      }
       const remembered = activeCivEn ? (lastFormalTierByCivRef.current[activeCivEn] ?? lastFormalTierRef.current) : null;
       const target = activeCivEn && allRoutes ? resolveTierSwitch(allRoutes, nextAge, remembered, catalog) : { routeId: undefined, pick: undefined, minTotal: 1 };
       const nextSearch = commitSwitchWithTotal({ civ: activeCivEn || undefined, age: nextAge, ...target, replace, state: stripFocusRouteState(location.state) });
       if (activeCivEn && !replace) beginAgeViewport(nextAge, nextSearch);
     },
-    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, catalog, commitSwitchWithTotal, effectiveAge, location.state, routeInvalid],
+    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, catalog, commitSwitchWithTotal, effectiveAge, location.search, location.state, navigate, routeInvalid],
   );
 
   const handlePickCiv = useCallback(
@@ -446,8 +451,8 @@ export default function FormationsPage() {
     [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, funShareParams, isFunView, steadyQuery, trialPopQuery],
   );
   const copyDisabled = isFunView
-    ? Boolean(funViewKind === 'detail' && (!funPreview || !funDraftValid || routeInvalid))
-    : Boolean(!activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
+    ? Boolean(funViewKind === 'detail' && (!funPreview || funPreviewPending || !funDraftValid || routeInvalid))
+    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
   const copyDisabledHint = isFunView ? '请先输入合法的野战人数后再复制链接' : isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
   return (
@@ -499,6 +504,7 @@ export default function FormationsPage() {
             routeInvalid={routeInvalid}
             allCivRoutes={allRoutes ?? []}
             preview={funPreview}
+            previewPending={funPreviewPending}
             sameTopicRoute={sameTopicStandardRoute}
             rawNParam={rawNParam}
             onRetry={handleRetry}

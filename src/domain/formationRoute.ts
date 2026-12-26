@@ -180,7 +180,8 @@ export function parseFormationsQuery(
     if (age.kind === 'invalid') return { kind: 'invalid-age', age, ...retiredCanon };
     if (mode.kind === 'invalid') return { kind: 'invalid-mode', mode, ...retiredCanon };
     if (mode.kind === 'fun') {
-      const nextSearch = canonicalizeFunSearch(cleanedSearch, undefined, undefined, funCategory);
+      // P2-1：非法的 funCategory 保留在 URL 中以稳定展示筛选恢复提示，直至用户主动选择有效筛选或清除。
+      const nextSearch = funCategoryInvalid ? cleanedSearch : canonicalizeFunSearch(cleanedSearch, undefined, undefined, funCategory);
       return { kind: 'fun-collection', funCategory, funCategoryInvalid, needsCanonicalize: stripped || nextSearch !== cleanedSearch, canonicalSearch: nextSearch };
     }
     const hasSteadyKey = FORMATION_STEADY_QUERY_KEYS.some((k) => params.has(k));

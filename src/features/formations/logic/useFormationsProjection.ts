@@ -47,8 +47,10 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   const activeCivEn = rawQueryState.kind === 'civ' ? rawQueryState.civ : isDefaultExample ? DEFAULT_FORMATIONS_CIV : '';
   const activeCiv = activeCivEn ? civByEn(activeCivEn) : undefined;
   const baseNeedsCanonicalize = Boolean(rawQueryState.needsCanonicalize);
-  // 步骤 2 硬错（invalid-civ / invalid-age / invalid-mode）严守零加载！
-  const shouldLoad = !isInvalidMode && (isFunCollectionQuery || Boolean(activeCivEn && activeCiv && !baseNeedsCanonicalize && !ageInvalid));
+  const rawCivFunConflict = rawQueryState.kind === 'civ' && rawQueryState.mode.kind === 'fun' && rawQueryState.route.kind === 'explicit';
+  // P1-4：ageInvalid 严守硬错零加载，绝不分流趣味未收录或静默剥掉坏 age；
+  // P2-2：显式路线冲突链接即使伴随退役键也先加载 formationsData，便于步骤 3/4 合并为单次 REPLACE。
+  const shouldLoad = !isInvalidMode && !ageInvalid && (isFunCollectionQuery || Boolean(activeCivEn && activeCiv && (!baseNeedsCanonicalize || rawCivFunConflict)));
 
   const { core: coreRes, trees: treesRes, retry: retryCoreTrees } = useCoreTrees(shouldLoad);
   const { data: formationsData, pending: formationsPending, error: formationsError, retry: retryFormationsMod } = useLazyResource(civFormationsCache, loadCivFormations, shouldLoad);
@@ -84,7 +86,7 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   const explicitIsStandard = Boolean(explicitAnyRoute && explicitAnyRoute.style !== 'fun');
   const routeInvalid = Boolean(formationsData && queryState.kind === 'civ' && (queryState.route.kind === 'invalid' || (explicitRouteId !== undefined && explicitAnyRoute === null)));
   const isCivFunRequested = queryState.kind === 'civ' && queryState.mode.kind === 'fun';
-  const isFunView = !isInvalidMode && (isFunCollectionQuery || explicitIsFun || (isCivFunRequested && !explicitIsStandard));
+  const isFunView = !isInvalidMode && !ageInvalid && (isFunCollectionQuery || explicitIsFun || (isCivFunRequested && !explicitIsStandard));
   const funViewKind: 'collection' | 'uncollected' | 'detail' = isFunCollectionQuery
     ? 'collection'
     : funRoutesForCiv.length === 0 && !explicitIsFun
@@ -98,16 +100,20 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
   const funCategoryInvalid =
     queryState.kind === 'fun-collection' || queryState.kind === 'civ' ? queryState.funCategoryInvalid : false;
 
-  // 步骤 4：按最终目标视图单次 REPLACE 规范化（不提前剥离显式常规冲突参数！）
-  let needsCanonicalize = baseNeedsCanonicalize;
+  // 步骤 4：按最终目标视图单次 REPLACE 规范化（不提前剥离显式常规冲突参数；ageInvalid 严禁规范化剥除！）
+  let needsCanonicalize = ageInvalid ? false : baseNeedsCanonicalize;
   let canonicalSearch = rawQueryState.canonicalSearch;
-  if (formationsData && queryState.kind === 'civ' && !routeInvalid) {
+  if (rawCivFunConflict && !formationsData && !ageInvalid && !isInvalidMode) {
+    // 等待 formationsData 就绪后再合并退役键与 mode=fun 为单次 REPLACE（P2-2）
+    needsCanonicalize = false;
+  }
+  if (!ageInvalid && formationsData && queryState.kind === 'civ' && !routeInvalid) {
     if (isFunView && (queryState.mode.kind !== 'fun' || isStandardKeyLeakedIntoFun(search))) {
-      const targetSearch = canonicalizeFunSearch(search, activeCivEn, activeFunRoute?.id, funViewKind === 'uncollected' ? funCategory : undefined);
+      const targetSearch = canonicalizeFunSearch(search, activeCivEn, activeFunRoute?.id, funViewKind === 'uncollected' && !funCategoryInvalid ? funCategory : undefined);
       if (targetSearch !== search) { needsCanonicalize = true; canonicalSearch = targetSearch; }
     } else if (!isFunView && queryState.mode.kind === 'fun') {
-      const targetSearch = stripFunQueryKeys(search);
-      if (targetSearch !== search) { needsCanonicalize = true; canonicalSearch = targetSearch; }
+      const cleaned = stripFunQueryKeys(rawQueryState.canonicalSearch ?? search);
+      if (cleaned !== search) { needsCanonicalize = true; canonicalSearch = cleaned; }
     }
   }
 
@@ -135,6 +141,8 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
     if (!funDuelMod || !activeFunRoute) return null;
     const min = (activeFunRoute.funFieldRows ?? activeFunRoute.units.core).length;
     const p = funDuelMod.parseFunFieldCountDraft(rawNParam, min);
+    // P1-2：> 200 草稿（overMax）也透传给 projectFunFormation 生成准确 scalePlan（仅限缩编，绝不提交原草稿）
+    if (p.overMax) return p.value;
     return p.valid ? p.value : null;
   }, [activeFunRoute, funDuelMod, rawNParam]);
   const funProjectionKey = activeFunRoute && catalog && funDuelMod ? `${activeCivEn}|${activeFunRoute.id}|${requestedFunN ?? 'default'}` : '';
@@ -153,7 +161,11 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
     return () => { live = false; };
   }, [activeCivEn, activeFunRoute, catalog, funAttempt, funDuelMod, funProjectionKey, needsFunDuelLoad, requestedFunN]);
 
-  const funPreview = funProjection.key === funProjectionKey ? funProjection.preview : null;
+  // P1-1：同文明同路线重算期间保留上一个 preview，避免卸载详情卡导致逐键输入打断与失焦；同时标 pending 禁用旧 PK 链接。
+  const funPreviewExact = funProjection.key === funProjectionKey ? funProjection.preview : null;
+  const funRoutePrefix = activeFunRoute ? `${activeCivEn}|${activeFunRoute.id}|` : '';
+  const funPreview = funPreviewExact ?? (funRoutePrefix && funProjection.key.startsWith(funRoutePrefix) ? funProjection.preview : null);
+  const funPreviewPending = Boolean(needsFunDuelLoad && funProjectionKey && !funPreviewExact && funPreview);
   const funProjectionError = Boolean(funDuelError || (funProjectionKey && funProjection.key === funProjectionKey && funProjection.error));
 
   const pickQuery = useMemo(() => (queryState.kind === 'civ' ? queryState.pick : { kind: 'default' as const }), [queryState]);
@@ -260,7 +272,7 @@ export function useFormationsProjection(search: string, supplyPanelOpen: boolean
 
   return {
     queryState, isDefaultExample, isFunView, isInvalidMode, funViewKind, funCategory, funCategoryInvalid,
-    allFunEntries, activeFunRoute, funPreview, funProjectionError, funTopicRoute, sameTopicStandardRoute, rawNParam,
+    allFunEntries, activeFunRoute, funPreview, funPreviewPending, funProjectionError, funTopicRoute, sameTopicStandardRoute, rawNParam,
     ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, canonicalSearch, formationsData, formationsPending, formationsError,
     catalog, allRoutes, explicitRouteId, routeInvalid, effectiveAge, ageRoutes, formalRoutes, candidateRoutes, activeRoute,
     candidateOnly, pickInvalid, canonicalPick, batchQuery, queueQuery, steadyQuery, trialPopQuery, batchKey, queueKey, steadyKey, activeBundle, displayedBundle,

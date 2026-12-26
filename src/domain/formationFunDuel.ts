@@ -56,6 +56,16 @@ export interface FunDuelBuildingDetail {
   readonly garrison: readonly FunDuelBuildingGarrisonDetail[];
 }
 
+export interface FunScalePlan {
+  readonly beforeTotal: number;
+  readonly afterTotal: number;
+  readonly beforeFromRecommended: boolean;
+  readonly beforeRows: readonly ScaledFunFieldRow[];
+  readonly afterRows: readonly ScaledFunFieldRow[];
+  readonly afterEntityTotal: number;
+  readonly duelHref: string;
+}
+
 export interface FunFormationPreview {
   readonly civ: string;
   readonly route: CivFormationRoute;
@@ -81,6 +91,8 @@ export interface FunFormationPreview {
   readonly scaledTo2dFieldTotal: number;
   readonly scaledTo2dRows: readonly ScaledFunFieldRow[];
   readonly scaledTo2dDuelHref: string;
+  /** 单源缩编方案：一次生成缩编前后行、实体合计与最终 PK href（issue 2635 R1 P1-2）。 */
+  readonly scalePlan: FunScalePlan;
 }
 
 /** 将趣味路线建筑规范转换为混编 URL 编码结构（普通驻军省 entry，圣物 285 留 deposit）。 */
@@ -151,7 +163,8 @@ export async function projectFunFormation(
   const entityCounts = computeMixedSideEntityTotal(targetFieldTotal, mixedBuildings);
   const fixedEntityCount = entityCounts.buildingCount + entityCounts.combatGarrisonCount;
   const max2dFieldTotal = Math.max(minFieldTotal, FUN_SIM2D_CAP - fixedEntityCount);
-  const scaledTo2dFieldTotal = Math.min(targetFieldTotal, max2dFieldTotal);
+  // P1-2：无论 requestedFieldTotal 是否 > 200（rejected 时回落为推荐数），合法缩编目标一律按 max2dFieldTotal 生成（如高丽 108，波希米亚 120）
+  const scaledTo2dFieldTotal = max2dFieldTotal;
   const scaledTo2dRows = scaleFunFieldRows(baseRows, scaledTo2dFieldTotal);
 
   const buildings: FunDuelBuildingDetail[] = (route.duelBuildings ?? []).map((slot, slotIndex) => {
@@ -237,6 +250,18 @@ export async function projectFunFormation(
     rows: scaledTo2dRows.map((r) => ({ uid: r.uid, qty: r.qty })),
     buildings: mixedBuildings,
   });
+  const over200Draft = requestedFieldTotal != null && requestedFieldTotal > maxFieldTotal;
+  const scalePlan: FunScalePlan = {
+    beforeTotal: over200Draft ? baseFieldTotal : targetFieldTotal,
+    afterTotal: scaledTo2dFieldTotal,
+    beforeFromRecommended: over200Draft,
+    beforeRows: over200Draft
+      ? baseRows.map((r) => ({ uid: r.uid, baseQty: r.qty, qty: r.qty, baseRatioPct: Math.round((r.qty / baseFieldTotal) * 1000) / 10 }))
+      : fieldRows,
+    afterRows: scaledTo2dRows,
+    afterEntityTotal: scaledTo2dFieldTotal + fixedEntityCount,
+    duelHref: scaledTo2dDuelHref,
+  };
 
   return {
     civ,
@@ -263,5 +288,6 @@ export async function projectFunFormation(
     scaledTo2dFieldTotal,
     scaledTo2dRows,
     scaledTo2dDuelHref,
+    scalePlan,
   };
 }

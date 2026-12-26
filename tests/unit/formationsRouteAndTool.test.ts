@@ -454,4 +454,41 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
       expect(reEncoded, civ).toBe(q.toString());
     }
   });
+
+  it('issue 2635 R1 fixes: single-source scalePlan, hard invalid age on fun URLs, and funCategory typo preservation', async () => {
+    // P1-2：高丽 201 / 109 与波希米亚 200 的 scalePlan 前后行与编码后的 ma.rows 严格一致
+    const krRoute = findFormationRoute('Koreans', 'koreans-fun-fire-lancer-keep')!;
+    const kr201 = await projectFunFormation('Koreans', krRoute, CORE_CATALOG, 201);
+    expect(kr201.scalePlan.beforeFromRecommended).toBe(true);
+    expect(kr201.scalePlan.beforeTotal).toBe(25);
+    expect(kr201.scalePlan.beforeRows.map((r) => r.qty)).toEqual([25]);
+    expect(kr201.scalePlan.afterTotal).toBe(108);
+    expect(kr201.scalePlan.afterEntityTotal).toBe(120);
+    expect(decodeMixedDuel(new URL(`https://test.local${kr201.scalePlan.duelHref}`).searchParams).input.a.rows).toEqual([{ uid: '1903', qty: '108' }]);
+
+    const kr109 = await projectFunFormation('Koreans', krRoute, CORE_CATALOG, 109);
+    expect(kr109.scalePlan.beforeFromRecommended).toBe(false);
+    expect(kr109.scalePlan.beforeTotal).toBe(109);
+    expect(kr109.scalePlan.beforeRows.map((r) => r.qty)).toEqual([109]);
+    expect(kr109.scalePlan.afterTotal).toBe(108);
+    expect(decodeMixedDuel(new URL(`https://test.local${kr109.scalePlan.duelHref}`).searchParams).input.a.rows).toEqual([{ uid: '1903', qty: '108' }]);
+
+    const bhRoute = findFormationRoute('Bohemians', 'bohemians-fun-hussite-fortress')!;
+    const bh200 = await projectFunFormation('Bohemians', bhRoute, CORE_CATALOG, 200);
+    expect(bh200.scalePlan.beforeTotal).toBe(200);
+    expect(bh200.scalePlan.beforeRows.map((r) => r.qty)).toEqual([67, 111, 22]);
+    expect(bh200.scalePlan.afterTotal).toBe(120);
+    expect(bh200.scalePlan.afterEntityTotal).toBe(120);
+    const bhDecoded = decodeMixedDuel(new URL(`https://test.local${bh200.scalePlan.duelHref}`).searchParams).input.a.rows;
+    expect(bhDecoded).toEqual(bh200.scalePlan.afterRows.map((r) => ({ uid: String(r.uid), qty: String(r.qty) })));
+
+    // P1-4：坏 age 在趣味 URL 下保持 invalid（不得被静默剥除或误路由为未收录）
+    expect(parseFormationsQuery('?civ=Koreans&mode=fun&age=bogus', civs)).toMatchObject({ kind: 'civ', civ: 'Koreans', mode: { kind: 'fun' }, age: { kind: 'invalid' } });
+    expect(parseFormationsQuery('?civ=Koreans&mode=fun&age=4&age=3', civs)).toMatchObject({ kind: 'civ', civ: 'Koreans', mode: { kind: 'fun' }, age: { kind: 'invalid' } });
+
+    // P2-1：funCategory=typo 保留在规范 URL 中以展示筛选恢复提示
+    expect(parseFormationsQuery('?mode=fun&funCategory=typo', civs)).toMatchObject({
+      kind: 'fun-collection', funCategory: 'all', funCategoryInvalid: true, needsCanonicalize: false, canonicalSearch: '?mode=fun&funCategory=typo',
+    });
+  });
 });

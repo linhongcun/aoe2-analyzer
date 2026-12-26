@@ -7,7 +7,6 @@ import {
   FUN_MAX_FIELD_INPUT,
   FUN_SIM2D_CAP,
   parseFunFieldCountDraft,
-  scaleFunFieldRows,
 } from '../../../domain/formationFunScale';
 import { formationAnchor } from '../../../domain/formationRoute';
 import { BuildingIcon, UnitIcon } from '../../../shared/ui/art';
@@ -29,6 +28,7 @@ interface FormationFunDetailCardProps {
   readonly civ: string;
   readonly civZh: string;
   readonly preview: FunFormationPreview;
+  readonly previewPending?: boolean;
   readonly catalog: FormationCatalog;
   readonly sameTopicRoute?: CivFormationRoute;
   readonly rawNParam: string | null;
@@ -41,6 +41,7 @@ export function FormationFunDetailCard({
   civ,
   civZh,
   preview,
+  previewPending = false,
   catalog,
   sameTopicRoute,
   rawNParam,
@@ -50,21 +51,37 @@ export function FormationFunDetailCard({
   const navigate = useNavigate();
   const countInputRef = useRef<HTMLInputElement>(null);
   const scaleBtnRef = useRef<HTMLButtonElement>(null);
-  const syncKey = `${preview.route.id}|${rawNParam ?? ''}|${preview.targetFieldTotal}`;
-  const [draftState, setDraftState] = useState<{ readonly key: string; readonly value: string }>(() => ({
-    key: syncKey,
+  const routeKey = `${civ}|${preview.route.id}`;
+  const urlSyncKey = `${routeKey}|${rawNParam ?? ''}`;
+  // P1-1 / P1-3：按 routeKey + editing + dirtyInvalid 维持输入草稿稳定，
+  // 防止逐键输入或失焦（如输入 0 后 Tab+Enter、输入 201 后点缩编预览）丢失本地草稿。
+  const [editing, setEditing] = useState(false);
+  const [draftState, setDraftState] = useState<{
+    readonly routeKey: string;
+    readonly urlSyncKey: string;
+    readonly value: string;
+    readonly dirtyInvalid: boolean;
+  }>(() => ({
+    routeKey,
+    urlSyncKey,
     value: rawNParam ?? String(preview.targetFieldTotal),
+    dirtyInvalid: false,
   }));
-  const draft = draftState.key === syncKey ? draftState.value : (rawNParam ?? String(preview.targetFieldTotal));
-  const setDraft = (value: string) => setDraftState({ key: syncKey, value });
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const sameRoute = draftState.routeKey === routeKey;
+  const keepLocal = sameRoute && (editing || (draftState.dirtyInvalid && draftState.urlSyncKey === urlSyncKey));
+  const draft = keepLocal ? draftState.value : (rawNParam ?? String(preview.targetFieldTotal));
+  const setDraft = (value: string, dirtyInvalid: boolean, nextUrlSyncKey = urlSyncKey) =>
+    setDraftState({ routeKey, urlSyncKey: nextUrlSyncKey, value, dirtyInvalid });
+  const [previewState, setPreviewState] = useState<{ readonly syncKey: string; readonly open: boolean }>({ syncKey: '', open: false });
+  const previewOpen = previewState.syncKey === urlSyncKey && previewState.open;
+  const setPreviewOpen = (open: boolean) => setPreviewState({ syncKey: urlSyncKey, open });
 
   useEffect(() => {
     if (!previewOpen) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         ev.preventDefault();
-        setPreviewOpen(false);
+        setPreviewState({ syncKey: '', open: false });
         scaleBtnRef.current?.focus();
       }
     };
@@ -76,16 +93,21 @@ export function FormationFunDetailCard({
   const draftIsEmpty = draft.trim() === '';
   const draftInvalid = draftIsEmpty || !parsed.valid;
   const draftOverMax = !draftIsEmpty && parsed.overMax;
-  const canOpenScalePreview = draftOverMax || preview.overSim2dCap;
+  const canOpenScalePreview = draftOverMax || (!draftInvalid && preview.overSim2dCap);
+  const showScalePreview = previewOpen && canOpenScalePreview && !previewPending;
+  const actionBlocked = draftInvalid || previewPending;
 
   useEffect(() => {
     onDraftValidityChange?.(!draftInvalid);
   }, [draftInvalid, onDraftValidityChange]);
 
   const commitDraft = (nextRaw: string) => {
-    setDraft(nextRaw);
     const check = parseFunFieldCountDraft(nextRaw, preview.minFieldTotal);
-    if (nextRaw.trim() !== '' && check.valid && check.value !== null) {
+    const isValidDraft = nextRaw.trim() !== '' && check.valid && check.value !== null;
+    setDraft(nextRaw, !isValidDraft);
+    const nextCanPreview = check.overMax || (isValidDraft && check.value + preview.fixedEntityCount > FUN_SIM2D_CAP);
+    if (!nextCanPreview) setPreviewOpen(false);
+    if (isValidDraft) {
       onCommitFieldCount(check.value === preview.baseFieldTotal ? null : check.value);
     }
   };
@@ -93,22 +115,25 @@ export function FormationFunDetailCard({
   const stepBy = (delta: number) => {
     const base = parsed.valid && parsed.value !== null ? parsed.value : preview.targetFieldTotal;
     const next = Math.max(preview.minFieldTotal, Math.min(FUN_MAX_FIELD_INPUT, base + delta));
-    setDraft(String(next));
+    setDraft(String(next), false);
     setPreviewOpen(false);
     onCommitFieldCount(next === preview.baseFieldTotal ? null : next);
   };
 
   const handleReset = () => {
     setPreviewOpen(false);
-    setDraft(String(preview.baseFieldTotal));
+    setDraft(String(preview.baseFieldTotal), false, `${routeKey}|`);
     onCommitFieldCount(null);
     requestAnimationFrame(() => countInputRef.current?.focus());
   };
 
   const catLabel = preview.route.funCategory ? FUN_CATEGORY_META[preview.route.funCategory].label : '趣味玩法';
   const headingId = formationAnchor(preview.route.id);
-  const scaledRows = scaleFunFieldRows(preview.baseRows, preview.max2dFieldTotal);
-  const scaledEntityTotal = preview.max2dFieldTotal + preview.fixedEntityCount;
+  const { scalePlan } = preview;
+  const previewBeforeFromRecommended = draftOverMax || scalePlan.beforeFromRecommended;
+  const previewBeforeRows = previewBeforeFromRecommended
+    ? preview.baseRows.map((r) => ({ uid: r.uid, baseQty: r.qty, qty: r.qty, baseRatioPct: Math.round((r.qty / preview.baseFieldTotal) * 1000) / 10 }))
+    : scalePlan.beforeRows;
   const errorHintId = draftInvalid ? 'fm-fun-count-error' : undefined;
   const describedBy = ['fm-fun-count-hint', errorHintId].filter(Boolean).join(' ');
 
@@ -226,6 +251,8 @@ export function FormationFunDetailCard({
                 aria-invalid={draftInvalid ? 'true' : undefined}
                 aria-describedby={describedBy}
                 value={draft}
+                onFocus={() => setEditing(true)}
+                onBlur={() => setEditing(false)}
                 onChange={(e) => commitDraft(e.target.value)}
               />
               <button
@@ -292,27 +319,42 @@ export function FormationFunDetailCard({
                     type="button"
                     className="fm-fun-action-btn is-primary"
                     data-testid="fm-fun-scale-preview-btn"
-                    disabled={draftInvalid && !draftOverMax}
-                    onClick={() => setPreviewOpen((o) => !o)}
+                    disabled={previewPending || (draftInvalid && !draftOverMax)}
+                    onClick={() => setPreviewOpen(!previewOpen)}
                   >
                     {preview.hasBuildings
-                      ? `按比例缩野战至 ≤${preview.max2dFieldTotal} 名（保 2D 阵地仿真）`
+                      ? `按比例缩野战至 ≤${scalePlan.afterTotal} 名（保 2D 阵地仿真）`
                       : `按比例缩至 ≤120 看 2D`}
                   </button>
                   {!draftOverMax && !draftInvalid && (
-                    <Link to={preview.duelHref} className="fm-fun-action-btn" data-testid="fm-fun-duel-analytic-link">
-                      {preview.hasBuildings
-                        ? '按原规模进快速解析（不模拟建筑）'
-                        : `按原规模进快速解析（${preview.targetFieldTotal} 名）`}
-                    </Link>
+                    previewPending ? (
+                      <button type="button" className="fm-fun-action-btn" data-testid="fm-fun-duel-analytic-link" disabled>
+                        正在更新配置…
+                      </button>
+                    ) : (
+                      <Link to={preview.duelHref} className="fm-fun-action-btn" data-testid="fm-fun-duel-analytic-link">
+                        {preview.hasBuildings
+                          ? '按原规模进快速解析（不模拟建筑）'
+                          : `按原规模进快速解析（${preview.targetFieldTotal} 名）`}
+                      </Link>
+                    )
                   )}
                 </>
+              ) : actionBlocked ? (
+                <button
+                  type="button"
+                  className="fm-fun-action-btn is-primary"
+                  data-testid="fm-fun-duel-link"
+                  disabled
+                >
+                  <Icon name="swords" />
+                  <span>{previewPending ? '正在更新阵地配置…' : '一键带阵地进单位 PK（仅带我方）'}</span>
+                </button>
               ) : (
                 <Link
                   to={preview.duelHref}
                   className="fm-fun-action-btn is-primary"
                   data-testid="fm-fun-duel-link"
-                  aria-disabled={draftInvalid || undefined}
                 >
                   <Icon name="swords" />
                   <span>一键带阵地进单位 PK（仅带我方）</span>
@@ -320,21 +362,24 @@ export function FormationFunDetailCard({
               )}
             </div>
 
-            {previewOpen && canOpenScalePreview && (
+            {showScalePreview && (
               <div className="fm-fun-preview-box" data-testid="fm-fun-scale-preview-panel">
-                <strong>缩编预览（野战缩至 <span className="num nw">{preview.max2dFieldTotal} 名</span>）</strong>
+                <strong>
+                  缩编预览（{previewBeforeFromRecommended ? '当前草稿超上限，按推荐比例' : `由 ${scalePlan.beforeTotal} 名`}缩至 <span className="num nw">{scalePlan.afterTotal} 名</span>）
+                </strong>
                 <div className="fm-fun-row-list">
-                  {scaledRows.map((row) => {
-                    const zh = catalog.core.unitById[row.uid]?.zh ?? `单位 ${row.uid}`;
+                  {previewBeforeRows.map((beforeRow, idx) => {
+                    const afterRow = scalePlan.afterRows[idx]!;
+                    const zh = catalog.core.unitById[beforeRow.uid]?.zh ?? `单位 ${beforeRow.uid}`;
                     return (
-                      <p key={row.uid} className="fm-fun-meta">
-                        {zh}：<span className="num nw">原 {row.baseQty} 名，缩至 {row.qty} 名</span>（原占比 <span className="num nw">{row.baseRatioPct}%</span>）
+                      <p key={beforeRow.uid} className="fm-fun-meta" data-testid={`fm-fun-scale-row-${beforeRow.uid}`}>
+                        {zh}：<span className="num nw">{previewBeforeFromRecommended ? '推荐 ' : '当前 '}{beforeRow.qty} 名，缩至 {afterRow.qty} 名</span>（原占比 <span className="num nw">{beforeRow.baseRatioPct}%</span>）
                       </p>
                     );
                   })}
                 </div>
                 <p className="fm-fun-meta">
-                  保留全部固定建筑与驻军（<span className="num nw">{preview.fixedEntityCount} 个</span>），缩后总实体 <span className="num nw">{scaledEntityTotal} / {FUN_SIM2D_CAP}</span>。
+                  保留全部固定建筑与驻军（<span className="num nw">{preview.fixedEntityCount} 个</span>），缩后总实体 <span className="num nw">{scalePlan.afterEntityTotal} / {FUN_SIM2D_CAP}</span>。
                 </p>
                 <p className="fm-fun-meta">仅本次带入缩编后的数量，不修改当前阵容。</p>
                 <div className="fm-fun-preview-actions">
@@ -343,7 +388,14 @@ export function FormationFunDetailCard({
                     className="fm-fun-action-btn is-primary"
                     style={{ width: 'auto' }}
                     data-testid="fm-fun-scale-confirm"
-                    onClick={() => navigate(preview.scaledTo2dDuelHref)}
+                    onClick={() => {
+                      // P1-3：确认点击前二次核验当前草稿（仅合法 > 120 或 > 200 允许有效缩编）
+                      const check = parseFunFieldCountDraft(draft, preview.minFieldTotal);
+                      const validConfirm = !previewPending && (check.overMax || (draft.trim() !== '' && check.valid && check.value !== null && check.value + preview.fixedEntityCount > FUN_SIM2D_CAP));
+                      if (!validConfirm) { setPreviewOpen(false); return; }
+                      setPreviewOpen(false);
+                      navigate(scalePlan.duelHref);
+                    }}
                   >
                     确认缩编并进 PK
                   </button>

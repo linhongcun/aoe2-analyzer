@@ -21,6 +21,7 @@ interface FormationFunSectionProps {
   readonly routeInvalid: boolean;
   readonly allCivRoutes: readonly CivFormationRoute[];
   readonly preview: FunFormationPreview | null;
+  readonly previewPending?: boolean;
   readonly sameTopicRoute?: CivFormationRoute;
   readonly rawNParam: string | null;
   readonly onRetry: () => void;
@@ -36,7 +37,7 @@ interface FormationFunSectionProps {
 export function FormationFunSection(props: FormationFunSectionProps) {
   const {
     viewKind, activeCivEn, activeCivZh, funEntries, catalog, activeFilter, filterInvalid,
-    loading, error, retrying, routeInvalid, allCivRoutes, preview, sameTopicRoute, rawNParam,
+    loading, error, retrying, routeInvalid, allCivRoutes, preview, previewPending = false, sameTopicRoute, rawNParam,
     onRetry, onSelectFilter, onSelectCard, onCommitFieldCount, onDraftValidityChange,
     onSelectRecoveryRoute, onRecoverAge,
   } = props;
@@ -72,6 +73,11 @@ export function FormationFunSection(props: FormationFunSectionProps) {
     );
   }
 
+  // P2-1：显式路线失配必须优先于未收录空态，避免 ?civ=Franks&mode=fun&route=nonsense 吞掉错误恢复提示。
+  if (routeInvalid) {
+    return <InvalidRouteState civZh={activeCivZh} routes={allCivRoutes} onSelectRoute={onSelectRecoveryRoute} onSelectAge={onRecoverAge} />;
+  }
+
   if (viewKind === 'uncollected') {
     return (
       <div className="fm-fun-section" data-testid="fm-fun-uncollected-view">
@@ -96,10 +102,6 @@ export function FormationFunSection(props: FormationFunSectionProps) {
     );
   }
 
-  if (routeInvalid) {
-    return <InvalidRouteState civZh={activeCivZh} routes={allCivRoutes} onSelectRoute={onSelectRecoveryRoute} onSelectAge={onRecoverAge} />;
-  }
-
   if (!catalog || !preview) {
     return <LoadingFormationState civZh={activeCivZh} ageLabel="趣味版" retrying={retrying} />;
   }
@@ -110,6 +112,7 @@ export function FormationFunSection(props: FormationFunSectionProps) {
         civ={activeCivEn}
         civZh={activeCivZh}
         preview={preview}
+        previewPending={previewPending}
         catalog={catalog}
         sameTopicRoute={sameTopicRoute}
         rawNParam={rawNParam}

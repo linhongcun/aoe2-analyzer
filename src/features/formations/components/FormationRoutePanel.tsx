@@ -120,6 +120,7 @@ export function FormationRoutePanel({
             disabled={controlsDisabled || isPreviewing}
             steadyConclusion={!isMobile ? conclusionNode : null}
             funTopicHref={funTopicRoute ? `/formations?civ=${encodeURIComponent(civ)}&mode=fun&route=${encodeURIComponent(funTopicRoute.id)}` : undefined}
+            funTopicRouteId={funTopicRoute?.id}
             funTopicTitle={funTopicRoute?.title}
             onOpenAltModal={() => setAltModalOpen(true)}
             onOpenCandidate={onOpenCandidate}
