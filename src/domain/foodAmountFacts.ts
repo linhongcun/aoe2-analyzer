@@ -298,6 +298,48 @@ export function evaluateGenericFarmFood(ctx: { core: Core; trees: Trees }, age: 
   return evaluateFarmFood(ctx, '', age);
 }
 
+/**
+ * issue 2614：按显式已研究科技集合计算单块农田可采食物量（复用单一真源 farmModelFacts）。
+ * 不依赖时代门控推断科技是否已点，供经济科技收益稳态补种省木公式使用。
+ */
+export function evaluateFarmFoodForKnown(
+  ctx: { core: Core; trees: Trees },
+  civ: string,
+  knownTechIds: ReadonlySet<number>,
+  facts: FarmFoodModel = farmModelFacts(),
+): { status: FarmFoodStatus; value: number | null; pendingReason: string | null } {
+  let value = facts.baseResource36;
+  let pendingReason = facts.problem;
+  let dependencyMultiplier = 1;
+
+  if (civ === CHINESE) {
+    if (!facts.chinese) pendingReason ??= '中国团队农田链数据形状不符';
+    else {
+      dependencyMultiplier = facts.chinese.upgradeMultiplier;
+      if (value != null) value = q6(value * facts.chinese.baseMultiplier);
+    }
+  } else if (civ === SICILIANS) {
+    if (facts.sicilianUpgradeMultiplier == null) pendingReason ??= '西西里农田升级倍率缺失或形状不符';
+    else dependencyMultiplier = facts.sicilianUpgradeMultiplier;
+  } else if (civ && hasUnknownResource69Effect(civ)) {
+    pendingReason ??= '存在未登记的农田依赖倍率效果';
+  }
+
+  for (const key of FARM_FOOD_TECH_IDS) {
+    const techId = Number(key) as 14 | 13 | 12;
+    const node = civ ? techNode(ctx.trees, civ, techId) : null;
+    const tech = ctx.core.techById[techId];
+    const available = civ ? Boolean(node && node[4] === 1 && tech?.civs.includes(civ)) : true;
+    if (!available || !knownTechIds.has(techId)) continue;
+    const add = facts.techAdds[key] ?? 0;
+    if (value != null) value = q6(value + add * dependencyMultiplier);
+  }
+
+  if (civ === MAYANS) pendingReason ??= '资源持续更久，耗尽前实收待核';
+  if (!facts.valid || pendingReason) value = null;
+  return { status: value == null ? 'pending' : 'known', value, pendingReason };
+}
+
 function rowsOf(source: FoodEcoSlice, civ: string): { tech?: unknown; name?: unknown; effects?: unknown }[] {
   const rows = source.civEco?.[civ];
   return Array.isArray(rows) ? rows.filter((x) => x && typeof x === 'object') : [];

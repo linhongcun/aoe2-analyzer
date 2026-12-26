@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { computeEcoPayoffTarget, grandTrunkRoadHref, type EconomyContext } from '../../../../domain/dashboardEconomyPayoff';
+import { computeEcoPayoffTarget, customPayoffHref, grandTrunkRoadHref, type EconomyContext } from '../../../../domain/dashboardEconomyPayoff';
 import { UNSUPPORTED_PAYOFF_TARGETS } from '../../../../domain/dashboardEconomyTypes';
-import { PAYOFF_TARGETS } from '../../../../domain/ecoPayoff';
+import { PAYOFF_CAMP_TARGETS } from '../../../../domain/ecoPayoff';
 import { RES_ZH } from '../../../../domain/ratings';
 import { TechIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { DashboardSegmented } from '../../components/DashboardPrimitives';
 import { useDashboardEntryState } from '../../components/useDashboardFocus';
-import { CivChipLink, EconomyCard, EconomyRankedCard, EconomyRankingList, EconomySection, joinWarnings, Num } from './economyShared';
+import { CivChipLink, EconomyCard, EconomyRankedCard, EconomyRankingList, EconomySection, Num } from './economyShared';
 
 export default function EconomySectionB({
   ctx,
@@ -31,11 +31,12 @@ export default function EconomySectionB({
   const grandTrunk = ctx.core.techById[506];
   const ranked = direction === 'fast' ? result.fastestRanked : result.slowestRanked;
   const collapsed = direction === 'fast' ? result.fastestCollapsed : result.slowestCollapsed;
-  const rankTitle = direction === 'fast' ? '回本最快' : '回本最慢';
+  const rankTitle = direction === 'fast' ? '回本最快（精确排行）' : '回本最慢（精确排行）';
   const buckets = [
-    ['免费获得', result.freeRows.length],
-    ['可算回本', result.finiteRows.length],
-    ['收益未算全', result.incompleteRows.length],
+    ['可精确排行', result.finiteRows.length],
+    ['估算参考', result.estimatedRows.length],
+    ['暂不估算', result.blockedRows.length],
+    ['自动免费', result.freeRows.length],
     ['不能研究', result.unavailableRows.length],
   ] as const;
 
@@ -44,14 +45,14 @@ export default function EconomySectionB({
       id="dash-econ-payoff"
       kicker="B · ECO PAYBACK"
       title="经济科技回本排行"
-      desc={<>统一按科技解锁时代、<Num>10 名</Num>村民采集对应资源、单程 <Num>3 格</Num>、观察 <Num>10 分钟</Num>测算；全部 <Num>56 国</Num>按四类状态分开列清。</>}
+      desc={<>统一按科技解锁时代、<Num>10 名</Num>村民采集对应资源、木金石单程 <Num>3 格</Num>、农田单程 <Num>1 格</Num>、观察 <Num>10 分钟</Num>测算；全部 <Num>56 国</Num>按五类状态分开列清。</>}
     >
       <div className="econ-payoff-controls ds-wrap">
         <DashboardSegmented<number>
           label="目标科技"
           value={target}
           onChange={(v) => onFilterChange(v, direction)}
-          options={PAYOFF_TARGETS.map((id) => ({ value: id, label: ctx.core.techById[id]?.zh ?? String(id) }))}
+          options={PAYOFF_CAMP_TARGETS.map((id) => ({ value: id, label: ctx.core.techById[id]?.zh ?? String(id) }))}
           className="econ-tech-segmented"
         />
         <DashboardSegmented<'fast' | 'slow'>
@@ -67,7 +68,7 @@ export default function EconomySectionB({
           title={result.techZh}
           note={<>{RES_ZH[result.resource]}经济 · 前置 {result.prereqs.length ? result.prereqs.map((id) => ctx.core.techById[id]?.zh).join(' + ') : '无'}</>}
         >
-          <div className="econ-bucket-counts ds-wrap">
+          <div className="econ-bucket-counts ds-wrap" data-testid="econ-payoff-bucket-counts">
             {buckets.map(([label, count]) => <span key={label}>{label} <Num>{count}</Num></span>)}
           </div>
         </EconomyCard>
@@ -75,13 +76,13 @@ export default function EconomySectionB({
       <div className={`econ-payoff-layout ds-grid-2${expanded ? ' econ-rank-layout-expanded' : ''}`}>
         <EconomyRankedCard
           title={rankTitle}
-          note="大量常规并列文明默认折叠为 1 行，展开可查看全部。"
+          note="仅可精确计算的文明参与快慢排行；大量常规并列默认折叠为 1 行。"
           expanded={expanded}
           onCollapse={() => setExpanded(false)}
           rankTitle={rankTitle}
           count={ranked.length}
           unit="文明"
-          conditions={[result.techZh, '10 名村民', '单程 3 格']}
+          conditions={[result.techZh, '10 名村民', '木金石 3 格', '农田 1 格']}
           twoColumn
           boardId="economy-payoff"
         >
@@ -101,23 +102,50 @@ export default function EconomySectionB({
           />
         </EconomyRankedCard>
         <div className="econ-bucket-column ds-grid">
-          <EconomyCard className="econ-good-card" title="免费获得" note={result.freeRows.length ? '文明加成或科技树直接获得，不需要计算回本。' : '当前科技没有免费获得文明。'}>
+          <EconomyCard
+            className="econ-warning-card"
+            title="估算参考（不入精确排行）"
+            note="存在有界未计入机制，仅提供同条件估算时钟供对照，不占精确名次。"
+          >
+            <div data-testid="econ-payoff-estimated">
+              {result.estimatedRows.length ? (
+                result.estimatedRows.map((r) => (
+                  <div key={r.civ} className="econ-est-item">
+                    <div className="econ-est-head">
+                      <span className="econ-est-civ">{r.civZh}</span>
+                      <strong className="num nw">{r.clock}</strong>
+                      <Link to={r.href}>回本验算</Link>
+                    </div>
+                    <p className="econ-est-tags">{r.omissions.map((o) => o.shortTag).join('；')}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="econ-empty ds-text2-sm">当前科技没有估算参考文明。</p>
+              )}
+            </div>
+          </EconomyCard>
+          <EconomyCard className="econ-warning-card" title="暂不估算" note="模型假设不成立，保留可核实分项并说明具体阻断原因。">
+            <div data-testid="econ-payoff-blocked">
+              {result.blockedRows.length ? (
+                result.blockedRows.map((r) => (
+                  <div key={r.civ} className="econ-warning-item">
+                    <div className="econ-est-head">
+                      <span className="econ-est-civ">{r.civZh}</span>
+                      <Link to={r.href}>查看分项</Link>
+                    </div>
+                    <p>{r.reasons.join('；')}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="econ-empty ds-text2-sm">当前科技没有暂不估算文明。</p>
+              )}
+            </div>
+          </EconomyCard>
+          <EconomyCard className="econ-good-card" title="自动免费" note={result.freeRows.length ? '文明加成或科技树直接获得，不需要计算回本。' : '当前科技没有免费获得文明。'}>
             {result.freeRows.length > 0 && (
               <div className="econ-chip-list ds-wrap">
                 {result.freeRows.map((r) => <Link key={r.civ} className="econ-civ-chip" to={r.href}>{r.civZh}</Link>)}
               </div>
-            )}
-          </EconomyCard>
-          <EconomyCard className="econ-warning-card" title="收益未算全" note="保留收益工具的原始提醒，不为了排序补造缺失数据。">
-            {result.incompleteRows.length ? (
-              result.incompleteRows.map((r) => (
-                <div key={r.civ} className="econ-warning-item">
-                  <Link to={r.href}>{r.civZh}</Link>
-                  <p>{joinWarnings(r.warnings)}</p>
-                </div>
-              ))
-            ) : (
-              <p className="econ-empty ds-text2-sm">当前科技没有收益未算全文明。</p>
             )}
           </EconomyCard>
           <EconomyCard title="不能研究" note="不能研究的文明只提供科技树链接，不生成回本链接。">
@@ -134,7 +162,7 @@ export default function EconomySectionB({
       <div className="econ-subhead">
         <h3><Icon name="info" /><span className="econ-heading-text">以下科技不参与通用回本排序</span></h3>
       </div>
-      <div className="econ-boundary-grid ds-grid-2">
+      <div className="econ-boundary-grid ds-grid-2" data-testid="econ-payoff-boundary">
         {UNSUPPORTED_PAYOFF_TARGETS.map((item) => {
           const bTech = ctx.core.techById[item.id]!;
           return (
@@ -144,9 +172,13 @@ export default function EconomySectionB({
             </EconomyCard>
           );
         })}
+        <EconomyCard title="推车与农田系列自定义测算" note="已开放于经济科技收益工具（含城镇中心占用与稳态补种省木）。">
+          <p>按你的实际农夫、伐木工人数与农田步距，在收益工具中测算独轮推车、手推车、马轭、重犁与轮作。</p>
+          <Link to={customPayoffHref()}>自定义测算推车与农田科技</Link>
+        </EconomyCard>
         {grandTrunk && (
           <EconomyCard icon={<TechIcon t={grandTrunk} />} title={grandTrunk.zh} note="单文明特殊科技，不进入 7 项通用榜。">
-            <p>仅印度斯坦可用，影响村民采金与圣物等金流口径；按 <Num>10 名</Num>采金村民、单程 <Num>3 格</Num>单独测算，不用通用回本假设横比。</p>
+            <p>仅印度斯坦可用，影响村民采金与圣物等金流口径；按 <Num>10 名</Num>采金村民、木金石单程 <Num>3 格</Num>、农田 <Num>1 格</Num>单独测算。</p>
             <Link to={grandTrunkRoadHref(grandTrunk)}>单独测算大干道</Link>
           </EconomyCard>
         )}

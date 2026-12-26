@@ -85,6 +85,12 @@
 .econ-warning-item { display: grid; gap: 3px; padding: 7px 0; border-top: 1px solid var(--color-border); }
 .econ-warning-item:first-of-type { border-top: 0; padding-top: 0; }
 .econ-warning-item p { margin: 0; color: var(--color-warn); font-size: var(--fs-xs); line-height: 1.5; }
+.econ-est-item { display: grid; gap: 3px; padding: 7px 0; border-top: 1px solid var(--color-border); }
+.econ-est-item:first-of-type { border-top: 0; padding-top: 0; }
+.econ-est-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; font-size: var(--fs-sm); }
+.econ-est-civ { font-weight: 650; color: var(--color-text); }
+.econ-est-head > strong { color: var(--color-text); }
+.econ-est-tags { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.45; }
 .econ-mini-list { display: grid; gap: 7px; }
 .econ-mini-row, .econ-lithuania-tier { display: grid; gap: 3px; background: var(--color-surface-2); border-radius: 4px; padding: 9px 10px; color: var(--color-text); }
 .econ-mini-row span { color: var(--color-accent); font-weight: 650; font-size: var(--fs-sm); }

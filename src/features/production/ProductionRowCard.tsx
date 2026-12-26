@@ -31,6 +31,15 @@ export interface ProductionRowState {
   countInvalid: boolean;
 }
 
+/** issue 2614：为非离散预设但合法的实数距离动态补入 <option> 并去重排序。 */
+export function buildDistanceOptions(presets: readonly number[], current: number): number[] {
+  const list = [...presets];
+  if (Number.isFinite(current) && current >= 0 && current <= 10 && !list.includes(current)) {
+    list.push(current);
+  }
+  return [...new Set(list)].sort((a, b) => a - b);
+}
+
 export function ProductionSettingsCard({
   config,
   onContextChange,
@@ -64,7 +73,7 @@ export function ProductionSettingsCard({
         <label key={label as string}>
           {label as string}
           <select aria-label={label as string} value={val as number} onChange={(e) => (onChange as (n: number) => void)(Number(e.target.value))}>
-            {(opts as number[]).map((d) => <option key={d} value={d}>{d} 格</option>)}
+            {buildDistanceOptions(opts as number[], val as number).map((d) => <option key={d} value={d}>{d} 格</option>)}
           </select>
         </label>
       ))}

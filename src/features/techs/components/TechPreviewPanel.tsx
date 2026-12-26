@@ -154,7 +154,10 @@ export default function TechPreviewPanel({
                 </label>
               ))}
               {tools.payoff.ready && tools.payoff.href ? (
-                <Link className="ec-tool-link" to={tools.payoff.href} onClick={(e) => onOpenTool(String(tech.id), tools.payoff.href!, e)}>经济科技收益</Link>
+                <>
+                  {tools.payoff.workerHint && <p className="ec-preview-muted"><NumWrappedText text={tools.payoff.workerHint} /></p>}
+                  <Link className="ec-tool-link" to={tools.payoff.href} onClick={(e) => onOpenTool(String(tech.id), tools.payoff.href!, e)}>经济科技收益</Link>
+                </>
               ) : <p className="ec-preview-muted">{tools.payoff.note}</p>}
             </div>
           </>

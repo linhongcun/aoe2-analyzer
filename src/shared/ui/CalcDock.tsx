@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { measureCalcDockJumpNeeded } from './calcDockGeometry';
 import { Icon, type IconName } from './Icon';
 import { useCalcDockVisibility } from './useCalcDockVisibility';
@@ -50,6 +50,7 @@ export function CalcDock({
   alignId,
   criticalSelector,
   returnAction,
+  summary,
   note,
 }: {
   actions: CalcDockAction[];
@@ -60,6 +61,8 @@ export function CalcDock({
   criticalSelector?: string;
   /** 与「看结果」共用同一可见性口径的窄屏返回动作。 */
   returnAction?: CalcDockAction;
+  /** 窄屏底栏独占顶行的简洁结果摘要（宽屏自动隐藏）。 */
+  summary?: ReactNode;
   note?: string;
 }) {
   const [bottomBar, setBottomBar] = useState<HTMLElement | null>(null);
@@ -123,6 +126,11 @@ export function CalcDock({
       onPointerCancelCapture={onPointerCancelCapture}
       onClickCapture={onClickCapture}
     >
+      {summary && (
+        <div className="calc-dock-summary" data-testid="calc-dock-summary">
+          {summary}
+        </div>
+      )}
       {note && (
         <p className="calc-dock-note" {...SHARE_STATUS_PROPS}>
           {note}
