@@ -501,10 +501,7 @@ test('home tool card previews keep fold geometry, #2227 order, single-line metri
 
   await openRoute(page, '/sandbox', '#builds', { viewport: { width: 1280, height: 900 } });
   await expect(page.locator('#builds')).toContainText('生成开局方案');
-  await openRoute(page, '/formations', 'main', { viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('main')).toContainText('先选一个文明');
-  await page.locator('#formations-civ-picker').click();
-  await page.getByRole('option', { name: /法兰克/ }).click();
+  await openRoute(page, '/formations', '[data-testid="fm-default-example-banner"]', { viewport: { width: 1280, height: 900 } });
   await expect(page.getByTestId('fm-roster-qty-569')).toContainText('44 只');
   await expect(page.getByTestId('fm-roster-qty-6')).toContainText('44 只');
   await openRoute(page, '/production', 'main', { viewport: { width: 1280, height: 900 } });

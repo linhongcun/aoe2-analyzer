@@ -20,6 +20,7 @@ import { scaleFormationDuelRows, type FormationDuelScaledRow } from './formation
 import { buildFormalLineupOptions, evaluateImperialGoldTiers, type FormalLineupOption, type ImperialGoldTiersProjection } from './formationGoldTiers';
 import { CUMAN_MERCENARY_KIPCHAK_ID, TREBUCHET_UNIT_ID } from './gameIds';
 import { encodeMixedDuelPendingB, mixedDataVersion } from './mixedDuelParams';
+import { computeEraMixedCombatTechIds } from './mixedCombatTechs';
 import { MIXED_RULE, mixedFighterError } from './mixedFight';
 import { calculateProduction, encodeProduction, freeProductionTechs, productionTechs, type ProductionConfig } from './production';
 import { baseStats, makeSimContext } from './simulator';
@@ -100,7 +101,18 @@ export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: F
     }
     for (const tid of batch.activeCostTechIds) if (eligibleSet.has(tid)) duelEligibleCostIds.push(tid);
   }
-  const aTechIds = [...new Set(duelEligibleCostIds)].sort((a, b) => a - b);
+  const aTechIds =
+    aFieldRows.length > 0
+      ? computeEraMixedCombatTechIds({
+          ctx: simCtx,
+          units: catalog.core.units,
+          unitById: catalog.core.unitById,
+          civ: batch.civ,
+          age: batch.age,
+          unitIds: aFieldRows.map((r) => r.unitId),
+          extraTechIds: duelEligibleCostIds,
+        })
+      : [];
 
   const batchPrefix = isManualBatch ? '手动本批' : '';
   const countText = trebuchetExcluded ? `带入野战单位 ${aFieldTotal} 名` : `实编 ${aFieldTotal} 名`;

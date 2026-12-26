@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useLastRouteTransition } from '../../shared/utils/navigationEntry';
 import { useRouteScrollContext } from '../../shared/utils/routeScrollOwner';
-import type { CivFormationRoute, FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
+import type { FormalLineupOption, ImperialGoldTierId } from '../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { SameCivSteadyAlternative } from '../../domain/formationSteadyAnalysis';
@@ -10,10 +10,14 @@ import { buildFormationsSearch, formationAnchor, type FormationsSearchParams } f
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { FormationCopyLink } from './components/FormationCopyLink';
+import { FormationDefaultBanner } from './components/FormationDefaultBanner';
 import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
-import { batchToSearchParams, buildDisplayedFormationShareParams, sanitizeSteadyValuesForLineupSwitch, steadyToSearchParams } from './logic/formationQueryParams';
+import {
+  batchToSearchParams, buildDisplayedFormationShareParams, resolveTierSwitch,
+  sanitizeSteadyValuesForLineupSwitch, steadyToSearchParams, stripBackfillReceiptState, stripFocusRouteState,
+} from './logic/formationQueryParams';
 import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
 import { useFormationAgeViewport } from './logic/useFormationAgeViewport';
 import { useFormationGoldSlider } from './logic/useFormationGoldSlider';
@@ -27,24 +31,6 @@ import './formations-details.css';
 import './formations-steady.css';
 
 const AGE_FULL_ZH = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
-function stripStateKeys(state: unknown, keys: readonly string[]): unknown {
-  if (!state || typeof state !== 'object') return state;
-  const obj = state as Record<string, unknown>;
-  if (!keys.some((k) => k in obj)) return state;
-  const rest = { ...obj };
-  for (const k of keys) delete rest[k];
-  return Object.keys(rest).length > 0 ? rest : null;
-}
-const stripFocusRouteState = (state: unknown) => stripStateKeys(state, ['focusFormationRoute', 'focusUnlockTechId']);
-const stripBackfillReceiptState = (state: unknown) => stripStateKeys(state, ['formationBackfillReceipt']);
-
-function resolveTierSwitch(routes: readonly CivFormationRoute[], age: FormationAge, rememberedTier: ImperialGoldTierId | null, catalog: ReturnType<typeof useFormationsProjection>['catalog']) {
-  if (age === 4 && rememberedTier) {
-    const target = findFirstImperialTierTarget(routes, rememberedTier, catalog);
-    if (target) return { routeId: target.routeId, pick: target.pick || undefined, minTotal: target.minTotal };
-  }
-  return { routeId: undefined, pick: undefined, minTotal: minTotalForRouteLineup(routes.find((r) => r.age === age && r.candidate !== true), '', catalog) };
-}
 
 export default function FormationsPage() {
   const location = useLocation();
@@ -72,7 +58,7 @@ export default function FormationsPage() {
   );
   const proj = useFormationsProjection(location.search, isSupplyOpenForScope);
   const {
-    queryState, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
+    queryState, isDefaultExample, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
     activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv, steadyQuery,
     supplyScopeKey,
@@ -523,7 +509,7 @@ export default function FormationsPage() {
             <button type="button" className="fm-help-toggle" data-testid="fm-help-toggle" aria-expanded={helpOpen} aria-controls="fm-help-panel" onClick={() => setHelpOpen((o) => !o)}>
               <Icon name="circle-help" /><span>怎么用</span>
             </button>
-            {queryState.kind !== 'empty' && Boolean(activeCiv) && <FormationCopyLink key={location.search} shareParams={shareParams} disabled={copyDisabled} disabledHint={copyDisabledHint} />}
+            {Boolean(activeCiv) && <FormationCopyLink key={location.search} shareParams={shareParams} disabled={copyDisabled} disabledHint={copyDisabledHint} />}
           </div>
         }
       />
@@ -539,6 +525,16 @@ export default function FormationsPage() {
           activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
           isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
           onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
+        />
+      )}
+
+      {isDefaultExample && activeCiv && catalog && effectiveDisplayedBundle && !effectiveDisplayedBundle.batch.evaluation.linkError && !effectiveDisplayedBundle.batch.evaluation.inPlaceError && !effectiveProjectionPending && (
+        <FormationDefaultBanner
+          civZh={activeCiv.zh}
+          age={effectiveAge}
+          evaluation={effectiveDisplayedBundle.batch.evaluation}
+          catalog={catalog}
+          steadyQuery={steadyQuery}
         />
       )}
 

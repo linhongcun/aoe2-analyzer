@@ -304,14 +304,16 @@ const serializeMixedSide = (side: MixedSideInput): MixedSideInput => {
   };
 };
 
+export const serializeMixedSideJson = (side: MixedSideInput): string => JSON.stringify(serializeMixedSide(side));
+
 export const encodeMixedDuel = (input: MixedDuelInput, options?: EncodeMixedDuelOptions): URLSearchParams => {
   const base: Record<string, string> = {
     m: 'mix',
     rule: input.rule,
     data: input.data,
-    ma: JSON.stringify(serializeMixedSide(input.a)),
+    ma: serializeMixedSideJson(input.a),
   };
-  if (!options?.omitB) base.mb = JSON.stringify(serializeMixedSide(input.b));
+  if (!options?.omitB) base.mb = serializeMixedSideJson(input.b);
   const out = new URLSearchParams(base);
   if (typeof input.seed === 'number' && Number.isSafeInteger(input.seed) && input.seed >= 1 && input.seed <= MIXED_SEED_MAX && input.seed !== MIXED_DEFAULT_SEED) {
     out.set('seed', String(input.seed));
@@ -334,7 +336,19 @@ export const encodeMixedDuel = (input: MixedDuelInput, options?: EncodeMixedDuel
 export const encodeMixedDuelPendingB = (input: Omit<MixedDuelInput, 'b'>): URLSearchParams =>
   encodeMixedDuel({ ...input, b: emptyMixedSide() }, { omitB: true });
 
+function fnv1a32Hex(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 export function mixedDataVersion(sources: { patch?: { build: number }; sources?: Record<string, { commit: string; sha256?: string }> }): string {
-  const pins = Object.entries(sources.sources ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([n, p]) => `${n}:${p.sha256 ?? p.commit}`);
-  return `DE-${sources.patch?.build ?? 'unknown'}|${pins.join('|')}`;
+  const build = sources.patch?.build ?? 'unknown';
+  const pins = Object.entries(sources.sources ?? {})
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([n, p]) => `${n}:${p.sha256 ?? p.commit}`);
+  return pins.length > 0 ? `DE-${build}-${fnv1a32Hex(pins.join('|'))}` : `DE-${build}`;
 }

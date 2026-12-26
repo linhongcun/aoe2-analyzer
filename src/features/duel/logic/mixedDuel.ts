@@ -1,57 +1,34 @@
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
-import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { isKiteEligible } from '../../../domain/contactKite';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { DUEL_DEFAULT_SEED, DUEL_SEED_MAX } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
-import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
-import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
-import { keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
 import { unitRelicBonus } from '../../../domain/effects';
 import type { GeneralGarrisonContext } from '../../../domain/garrisonGeneral';
-import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
+import {
+  collectFieldMixedTechOptions,
+  isPresetSelectableMixedTech,
+  selectEraMixedCombatTechIds,
+  type MixedTechOption,
+} from '../../../domain/mixedCombatTechs';
 import { MIXED_MAX_BUILDINGS_PER_SIDE, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { mixedFighterError, type MixedFighter } from '../../../domain/mixedFight';
 import { prereqChain } from '../../../domain/prereq';
-import { isModeledPassThroughTech, isModeledRangedSplashTech, isStandardRangedBlastLevel } from '../../../domain/rangedAoe';
+import { isStandardRangedBlastLevel } from '../../../domain/rangedAoe';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
-import { civStatus, simTechs, type SimContext } from '../../../domain/simulator';
-import type { Tech, Unit } from '../../../domain/types';
+import { civStatus, type SimContext } from '../../../domain/simulator';
+import type { Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
-import { applicablePopSpaceTechs } from '../../../domain/unitPopulation';
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 import { computeMixedSideEntityTotal, resolveMixedBuildingSlot, type MixedResolvedBuildingSlot, type MixedSideEntityCounts } from './mixedBuildings';
 import { mergeBuildingTechCandidates } from './mixedBuildingsSanitize';
 
+export { isPresetSelectableMixedTech, type MixedTechOption };
+
 export interface MixedFieldError { field: string; message: string }
-export interface MixedTechOption {
-  t: Tech;
-  numeric: boolean;
-  ballistics?: boolean;
-  trample?: boolean;
-  rangedSplash?: boolean;
-  passThrough?: boolean;
-  splashRows?: number[];
-  passThroughRows?: number[];
-  unmodeledRows?: number[];
-  unmodeled?: boolean;
-  cost: boolean;
-  partial?: boolean;
-  /** 纯人口空间效果及独立命中行；不复用 rows 的混编命中集合。 */
-  popSpace?: boolean;
-  popSpaceRows?: number[];
-  rows: number[];
-  chargeOnlyRows?: number[];
-  buildingIndices?: number[];
-  garrisonBuildingIndices?: number[];
-  buildingNumeric?: boolean;
-  buildingBallistics?: boolean;
-  buildingGarrison?: boolean;
-  buildingSpecial?: boolean;
-}
 export interface MixedRowView { unit?: Unit; owner?: Unit; resolved?: Resolved }
 export interface MixedSideView {
   errors: MixedFieldError[];
@@ -63,12 +40,6 @@ export interface MixedSideView {
   entityCounts?: MixedSideEntityCounts;
 }
 export const positiveId = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw) ? +raw : null);
-
-export const isPresetSelectableMixedTech = (t: MixedTechOption): boolean =>
-  Boolean(
-    t.numeric || t.ballistics || t.trample || t.rangedSplash || t.passThrough || t.unmodeled || t.cost || t.partial ||
-    t.buildingNumeric || t.buildingBallistics || t.buildingGarrison || t.buildingSpecial || t.garrisonBuildingIndices?.length,
-  );
 
 export function mixedSideRelicMatchedUnits(civ: string, rows: readonly MixedRowView[]): string[] {
   const seen = new Set<string>();
@@ -112,8 +83,6 @@ export function canRecoverSingleDuelSide(ctx: SimContext, core: Core, input: Mix
   return true;
 }
 
-const pushUnique = (arr: number[], v: number) => { if (!arr.includes(v)) arr.push(v); };
-
 export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideInput, side: 'a' | 'b'): MixedSideView {
   const errors: MixedFieldError[] = [];
   const fail = (field: string, message: string) => errors.push({ field: `mix-${side}-${field}`, message: `${side.toUpperCase()} 方${message}` });
@@ -146,47 +115,8 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
   const total = input.rows.length === 0 ? 0 : input.rows.every((r) => positiveId(r.qty) !== null) ? input.rows.reduce((s, r) => s + +r.qty, 0) : null;
   if (input.rows.length > 0 && total !== null && (!Number.isSafeInteger(total) || total < 1 || total > 200)) fail('rows', '合计须为 1–200 个单位');
 
-  const candidates = new Map<number, MixedTechOption>();
   const status = civ ? civStatus(ctx.trees, input.civ) : {};
-  const ensureOpt = (t: Tech, rowIndex: number): MixedTechOption => {
-    let opt = candidates.get(t.id);
-    if (!opt) { opt = { t, numeric: false, cost: false, rows: [rowIndex] }; candidates.set(t.id, opt); }
-    else pushUnique(opt.rows, rowIndex);
-    return opt;
-  };
-  rows.forEach(({ unit: u, owner }, i) => {
-    if (!u || !owner || isDuelExcludedUnit(u.id) || !civ || !owner.civs.includes(input.civ)) return;
-    const avail = simTechs(ctx, u, input.civ);
-    const unmodeledIds = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
-    for (const { t, ef, chargeOnly } of avail) {
-      if ((ef === null && !keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls)) || !status['t' + t.id]) continue;
-      const opt = ensureOpt(t, i);
-      const trample = isModeledMeleeTrampleTech(u, t);
-      const rangedSplash = isModeledRangedSplashTech(u, t);
-      const passThrough = isModeledPassThroughTech(u, t, input.civ);
-      const rawUnmodeled = unmodeledIds.has(t.id);
-      if (ef) opt.numeric = true;
-      if (t.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(u.id) === 'normal') opt.ballistics = true;
-      if (trample) opt.trample = true;
-      if (rangedSplash) { opt.rangedSplash = true; pushUnique((opt.splashRows ??= []), i); }
-      if (passThrough) { opt.passThrough = true; pushUnique((opt.passThroughRows ??= []), i); }
-      if (rawUnmodeled) opt.unmodeled = true;
-      if (rawUnmodeled && !trample && !rangedSplash && !passThrough) pushUnique((opt.unmodeledRows ??= []), i);
-      if (chargeOnly) pushUnique((opt.chargeOnlyRows ??= []), i);
-    }
-    for (const { tech, supported, partial } of applicableTrainingTechs(ctx, owner, input.civ, age ?? 4)) {
-      if (!status['t' + tech.id]) continue;
-      const opt = ensureOpt(tech, i);
-      if (supported && !partial) opt.cost = true;
-      if (partial) opt.partial = true;
-    }
-    for (const { tech } of applicablePopSpaceTechs(ctx, u, input.civ, age ?? 4)) {
-      if (!status['t' + tech.id]) continue;
-      const opt = ensureOpt(tech, i);
-      opt.popSpace = true;
-      pushUnique((opt.popSpaceRows ??= []), i);
-    }
-  });
+  const candidates = collectFieldMixedTechOptions({ ctx, civ: input.civ, age, rows, status });
 
   const gctx: GeneralGarrisonContext = { core, trees: ctx.trees };
   const murderHolesByBldg = mergeBuildingTechCandidates({ simCtx: ctx, gctx, input, civValid: Boolean(civ), age, status, candidates });
@@ -239,7 +169,7 @@ export function resolveActiveMixedPreset(input: MixedSideInput, view: MixedSideV
   if (!view.rows.some((r) => Boolean(r.unit)) && !view.buildings?.some((b) => b.available)) return null;
   const selected = new Set(input.techs);
   if (selected.size !== input.techs.length) return null;
-  const expectedIds = new Set(view.techs.filter((t) => isPresetSelectableMixedTech(t) && militaryTechAge(input.civ, t.t.id, t.t.age) <= validAge).map((t) => String(t.t.id)));
+  const expectedIds = new Set(selectEraMixedCombatTechIds(view.techs, input.civ, validAge).map(String));
   if (expectedIds.size === 0) return selected.size === 0 ? 'none' : null;
   if (selected.size === 0) return 'none';
   return selected.size === expectedIds.size && [...expectedIds].every((id) => selected.has(id)) ? (validAge === 4 ? 'full' : 'current') : null;

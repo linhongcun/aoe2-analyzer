@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { isLegacyMixedRule, LEGACY_MIXED_RULE_LABELS, MIXED_RULE_LABEL } from '../../../domain/mixedFight';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
+import { Icon } from '../../../shared/ui/Icon';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { MixedFieldError } from '../logic/mixedDuel';
@@ -11,6 +12,9 @@ export type MixedNotice = { kind: 'status' | 'error'; text: string };
 
 export function MixedBanners({
   bPending = false,
+  canQuickPickB = false,
+  bBannerTriggerRef,
+  onOpenPickB,
   legacy,
   dataMismatch,
   dataVersion,
@@ -29,6 +33,9 @@ export function MixedBanners({
   onFocusField,
 }: {
   bPending?: boolean;
+  canQuickPickB?: boolean;
+  bBannerTriggerRef?: RefObject<HTMLButtonElement>;
+  onOpenPickB?: () => void;
   legacy: boolean;
   dataMismatch: boolean;
   dataVersion: string;
@@ -66,10 +73,22 @@ export function MixedBanners({
           </button>
         </section>
       )}
-      {bPending && ready && !protocolErrors.length && !legacy && !dataMismatch && !viewError && (
-        <p className="mix-info" role="status" data-testid="mix-b-pending-banner">
-          A 方已带入。请在 B 方选择文明并添加兵种，也可配置防御建筑。
-        </p>
+      {bPending && canQuickPickB && (
+        <div className="mix-info mix-b-pending-banner" role="status" data-testid="mix-b-pending-banner">
+          <p>A 方已带入。可选推荐阵容或手动配置 B 方。</p>
+          {onOpenPickB && (
+            <button
+              ref={bBannerTriggerRef}
+              type="button"
+              className="mix-quick-load-btn"
+              data-testid="mix-b-pending-load-trigger"
+              onClick={onOpenPickB}
+            >
+              <Icon name="scale" className="ic" />
+              <span>从推荐阵容选 B 方对手（保留当前 A 方）</span>
+            </button>
+          )}
+        </div>
       )}
       {notice && (
         <p role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'mix-error' : 'mix-info'}>
@@ -102,7 +121,7 @@ export function MixedBanners({
             <p className="mix-pin">链接：{input.data}</p>
             <p className="mix-pin">当前：{dataVersion}</p>
           </details>
-          <button type="button" onClick={onConfirmDataVersion}>
+          <button type="button" disabled={!ready} onClick={onConfirmDataVersion}>
             确认使用当前数据重新校验
           </button>
         </section>

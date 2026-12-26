@@ -85,12 +85,6 @@ function RecoveryRouteList({
   );
 }
 
-export const EmptyFormationState = ({ onPickCiv }: { readonly onPickCiv: (civEn: string) => void }) => (
-  <StateCardShell variant="empty" role="status" testId="formations-empty" titleId="formations-empty-title" icon={<Icon name="shield" />} title="先选一个文明" lead="选择我方文明，查看帝王时代的推荐阵容和训练总费。">
-    <PickerBox onPickCiv={onPickCiv} />
-  </StateCardShell>
-);
-
 export const InvalidCivState = ({ onPickCiv }: { readonly onPickCiv: (civEn: string) => void }) => (
   <StateCardShell variant="alert" role="alert" testId="formations-invalid-civ" title="无法识别文明" lead="请重新选择我方文明，再查看配兵建议。">
     <PickerBox onPickCiv={onPickCiv} />

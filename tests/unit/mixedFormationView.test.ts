@@ -14,7 +14,14 @@ import { runSim2d } from '../../src/domain/sim2d/engine';
 import { checkSim2dEligibility } from '../../src/domain/sim2d/eligibility';
 import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { buildDuelBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
-import { loadMixedSteadyEngine, listFormalImperialOptions, computeMixedSteadyPairPreview } from '../../src/features/duel/logic/mixedSteadyLoad';
+import {
+  buildSingleBASnapshot,
+  computeMixedSingleBPreview,
+  computeMixedSteadyPairPreview,
+  listFormalAgeOptions,
+  listFormalImperialOptions,
+  loadMixedSteadyEngine,
+} from '../../src/features/duel/logic/mixedSteadyLoad';
 import { isPresetSelectableMixedTech, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { militaryTechAge } from '../../src/domain/availabilityAge';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
@@ -181,6 +188,8 @@ describe('mixed formation view helpers', () => {
     expect(css).toContain('#duel .mix-deploy-list');
     const mixedCss = readFileSync('src/features/duel/mixed-duel.css', 'utf8');
     expect(duelCssOnly(null, mixedCss)).toBe(true);
+    const presetsCss = readFileSync('src/features/duel/mixed-presets.css', 'utf8');
+    expect(duelCssOnly(null, presetsCss)).toBe(true);
   });
 
   it('loads Tupi vs Britons co-scaled (120 vs 87) and Persians vs Wu unscaled (106 vs 66, 17 vs 8 techs)', async () => {
@@ -287,4 +296,88 @@ describe('mixed formation view helpers', () => {
     }
     expect(matches).toBe(861);
   }, 240_000);
+
+  it('validates single-B formal age coverage (56/57/210) and 4-tier engine fallback matrix (issue 2615)', async () => {
+    const trees = await loadTrees();
+    const engine = await loadMixedSteadyEngine();
+    const ctx = makeSimContext(CORE.techs, trees);
+    const counts = { 2: 0, 3: 0, 4: 0 };
+    for (const c of civFormationContent) {
+      for (const age of [2, 3, 4] as const) {
+        const opts = listFormalAgeOptions(c.civ, age, CORE, engine.civFormations);
+        for (const o of opts) expect(o.route.candidate).not.toBe(true);
+        const routeIds = new Set(opts.map((o) => o.routeId));
+        counts[age] += routeIds.size;
+      }
+    }
+    expect(counts).toEqual({ 2: 56, 3: 57, 4: 210 });
+
+    const brit113 = listFormalImperialOptions('Britons', CORE, engine.civFormations).find((o) => o.routeId === 'britons-imperial-arbalester-halberdier')!;
+    const byz130 = listFormalImperialOptions('Byzantines', CORE, engine.civFormations).find((o) => o.routeId === 'byzantines-halberdier-skirmisher-zero-gold')!;
+
+    const makeSnap = (inputA: { civ: string; age: string; techs: string[]; rows: { uid: string; qty: string }[]; buildings?: { bid: string; pos: 'front' | 'middle' | 'rear'; garrison?: { uid: string; qty: string }[] }[] }) => {
+      const vA = resolveMixedSide(ctx, CORE, inputA, 'a');
+      return buildSingleBASnapshot(CORE, ctx, inputA, vA);
+    };
+
+    const pureBldgA = makeSnap({ civ: 'Franks', age: '4', techs: [], rows: [], buildings: [{ bid: '82', pos: 'front' }] });
+    expect([pureBldgA.aIsPureBuilding, pureBldgA.aHasBuildings, pureBldgA.fieldPopMilli, pureBldgA.matchPopAllowed]).toEqual([true, true, 0, false]);
+
+    const pure113 = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pureBldgA, bCiv: 'Britons', bCivZh: '不列颠', bAge: 4, bOption: brit113, scaleMode: 'steady', paceMinutes: 3, closeFarmReseed: false });
+    expect(pure113).toMatchObject({ ok: true, bTotal: 113, fallbackTier: 'sim2d', staticFallbackBlocked: false, overHardCap: false });
+
+    const pure130 = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pureBldgA, bCiv: 'Byzantines', bCivZh: '拜占庭', bAge: 4, bOption: byz130, scaleMode: 'steady', paceMinutes: 3, closeFarmReseed: false });
+    expect(pure130).toMatchObject({ ok: true, bTotal: 130, fallbackTier: 'static-fallback', staticFallbackBlocked: true });
+    if (pure130.ok) {
+      expect(pure130.fallbackNotice).toContain('请更换不超过 120 名的搭配，或先为 A 方添加野战兵');
+      expect(pure130.fallbackNotice).not.toContain('改用同人口');
+    }
+
+    const mixedA = makeSnap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '5' }], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '6', qty: '2' }] }] });
+    const mixed113 = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: mixedA, bCiv: 'Britons', bCivZh: '不列颠', bAge: 4, bOption: brit113, scaleMode: 'steady', paceMinutes: 3, closeFarmReseed: false });
+    expect(mixed113).toMatchObject({ ok: true, bTotal: 113, fallbackTier: 'sim2d', staticFallbackBlocked: false });
+
+    const mixed130 = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: mixedA, bCiv: 'Byzantines', bCivZh: '拜占庭', bAge: 4, bOption: byz130, scaleMode: 'steady', paceMinutes: 3, closeFarmReseed: false });
+    expect(mixed130).toMatchObject({ ok: true, bTotal: 130, fallbackTier: 'analytic-mixed', staticFallbackBlocked: false });
+    if (mixed130.ok) expect(mixed130.fallbackNotice).toContain('快速解析仅计野战兵，不计防御建筑与驻军');
+
+    // 黑暗时代 A 标记与纯建筑 A 封建/城堡默认 10/24 人口回落
+    const darkA = makeSnap({ civ: 'Franks', age: '1', techs: [], rows: [{ uid: '74', qty: '5' }] });
+    expect(darkA.isDarkAge).toBe(true);
+    const frFeudal = listFormalAgeOptions('Franks', 2, CORE, engine.civFormations)[0]!;
+    const pureBldgFeudal = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pureBldgA, bCiv: 'Franks', bCivZh: '法兰克', bAge: 2, bOption: frFeudal, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false });
+    expect(pureBldgFeudal).toMatchObject({ ok: true, budgetPop: 10 });
+    if (pureBldgFeudal.ok) expect(pureBldgFeudal.budgetNotice).toContain('默认 10 人口');
+
+    // issue 2615 R1 P1-2: 全量 56 国 688 次正式搭配预览按 uid 查真实兵种中文名（含无分隔符标题与剔除巨投路线）
+    const pop30A = makeSnap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '30' }] });
+    let previewCount = 0;
+    let trebPreviewCount = 0;
+    let byzFeudalNames: string[] = [];
+    for (const c of civFormationContent) {
+      for (const age of [2, 3, 4] as const) {
+        const opts = listFormalAgeOptions(c.civ, age, CORE, engine.civFormations);
+        const modes = age === 4 ? (['steady', 'match-pop'] as const) : (['match-pop'] as const);
+        for (const opt of opts) {
+          for (const scaleMode of modes) {
+            const res = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pop30A, bCiv: c.civ, bCivZh: c.civ, bAge: age, bOption: opt, scaleMode, paceMinutes: 3, closeFarmReseed: false });
+            expect(res.ok, `${c.civ}/${opt.key}/${scaleMode}`).toBe(true);
+            if (!res.ok) continue;
+            previewCount += 1;
+            expect(res.bUnitRows.map((r) => [String(r.uid), String(r.qty)])).toEqual(res.bSide.rows.map((r) => [r.uid, r.qty]));
+            for (const row of res.bUnitRows) {
+              expect(row.unitZh, `${c.civ}/${opt.key}/${scaleMode} uid=${row.uid}`).toBe(CORE.unitById[row.uid]?.zh);
+              expect(row.unitZh).not.toMatch(/^单位 \d+$/);
+              expect(row.uid).not.toBe(331);
+            }
+            if (res.trebExcluded) trebPreviewCount += 1;
+            if (c.civ === 'Byzantines' && age === 2) byzFeudalNames = res.bUnitRows.map((r) => r.unitZh);
+          }
+        }
+      }
+    }
+    expect(previewCount).toBe(688);
+    expect(trebPreviewCount).toBeGreaterThan(0);
+    expect(byzFeudalNames).toEqual(['掷矛手', '长矛兵']);
+  });
 });

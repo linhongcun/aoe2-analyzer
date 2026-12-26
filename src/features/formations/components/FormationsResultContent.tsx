@@ -10,7 +10,6 @@ import type { RememberEntityFn } from './FormationLineupCard';
 import { FormationRoutePanel } from './FormationRoutePanel';
 import {
   CandidateOnlyState,
-  EmptyFormationState,
   ErrorFormationState,
   InvalidAgeState,
   InvalidCivState,
@@ -65,7 +64,6 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
     isRetrying, handleRetry, displayedBundle,
   } = proj;
 
-  if (queryState.kind === 'empty') return <EmptyFormationState onPickCiv={onPickCiv} />;
   if (queryState.kind === 'invalid-civ') return <InvalidCivState onPickCiv={onPickCiv} />;
   if (ageInvalid) return <InvalidAgeState onSelectAge={onRecoverAge} />;
   if (!activeCiv) return <InvalidCivState onPickCiv={onPickCiv} />;
