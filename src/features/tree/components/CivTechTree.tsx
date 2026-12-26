@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
@@ -12,8 +12,10 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useSticky } from '../../../shared/utils/sticky';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { AGE_BANDS, HD, jumpScrollLeft, layoutTree, TH } from '../logic/layout';
+import { buildTreeCellLabels } from '../logic/shortLabel';
 import '../tree.css';
 import { JumpToBuilding, type JumpTarget } from './JumpToBuilding';
+import { TreeBuildingMedia, TreeCellMedia, useTreeMedia, type MediaStatus } from './TreeNodeMedia';
 import { TreeNodePreviewCard } from './TreeNodePreviewCard';
 import { DiffLists, Legend } from './treeSections';
 import { UnavailableSummary } from './UnavailableSummary';
@@ -46,14 +48,53 @@ function TreeCanvas({
   onRestoreCompare: (nextCmp: string) => void;
 }) {
   const location = useLocation();
-  const get = (k: TreeEntityKind, id: number) => (k === 'u' ? core.unitById[id] : k === 'b' ? core.buildingById[id] : core.techById[id]);
+  const descBaseId = useId();
+  const naDescId = `${descBaseId}-na`;
+  const dupDescId = (hint: string | null) => {
+    if (!hint) return '';
+    const match = /\d+/.exec(hint);
+    return match ? `${descBaseId}-dup-${match[0]}` : '';
+  };
+  const get = useCallback(
+    (k: TreeEntityKind, id: number) => (k === 'u' ? core.unitById[id] : k === 'b' ? core.buildingById[id] : core.techById[id]),
+    [core],
+  );
   const blocks = trees.t[civ.en];
-  const L = layoutTree(trees, civ.en, cmp, (k, id) => !!get(k, id));
+  const L = useMemo(() => layoutTree(trees, civ.en, cmp, (k, id) => !!get(k, id)), [trees, civ.en, cmp, get]);
+  const cellCountByBid = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const c of L.cells) map.set(c.bid, (map.get(c.bid) ?? 0) + 1);
+    return map;
+  }, [L.cells]);
+  const cellLabels = useMemo(
+    () =>
+      buildTreeCellLabels(
+        L.cells.map((c) => ({ triggerKey: c.triggerKey, bid: c.bid, row: c.row, col: c.col, zh: get(c.k, c.id)!.zh })),
+      ),
+    [L.cells, get],
+  );
+  const duplicateRanks = useMemo(() => {
+    const ranks = new Set<string>();
+    for (const label of cellLabels.values()) {
+      const m = label.duplicateHint ? /\d+/.exec(label.duplicateHint) : null;
+      if (m) ranks.add(m[0]);
+    }
+    return [...ranks].sort();
+  }, [cellLabels]);
+  const frameRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const gen = useRef(0);
   const [located, setLocated] = useState<number | null>(null);
   const [status, setStatus] = useState('');
   const [scrollState, setScrollState] = useState({ atStart: true, atEnd: false, canScrollX: false });
+  const [buildingStatuses, setBuildingStatuses] = useState<Readonly<Record<number, MediaStatus>>>({});
+  const [cellStatuses, setCellStatuses] = useState<Readonly<Record<string, MediaStatus>>>({});
+  const handleBuildingStatus = useCallback((bid: number, next: MediaStatus) => {
+    setBuildingStatuses((prev) => (prev[bid] === next ? prev : { ...prev, [bid]: next }));
+  }, []);
+  const handleCellStatus = useCallback((key: string, next: MediaStatus) => {
+    setCellStatuses((prev) => (prev[key] === next ? prev : { ...prev, [key]: next }));
+  }, []);
   const targets: JumpTarget[] = L.buildings.flatMap((b) => {
     const row = trees.b[b.bid];
     return row ? [{ bid: b.bid, name: row[0], kind: treeNodeIdentity('b', b.bid, null)?.label }] : [];
@@ -68,6 +109,14 @@ function TreeCanvas({
     disabled: summaryOwnsRestore,
     onRestoreCompare,
     onSuppressPreviewFocus: preview.suppressNextFocus,
+  });
+  const media = useTreeMedia({
+    buildings: L.buildings,
+    cellCountByBid,
+    frameRef,
+    scrollerRef,
+    search: location.search,
+    hash: location.hash,
   });
   const modelFor = (kind: TreeEntityKind, entity: TreePreviewEntity, trigger: TreePreviewTrigger) =>
     buildTreePreviewModel({ kind, id: entity.id, entity, trigger, mainCiv: { en: civ.en, zh: civ.zh }, cmpCiv: cmpCiv ? { en: cmpCiv.en, zh: cmpCiv.zh } : null });
@@ -103,7 +152,10 @@ function TreeCanvas({
     const col = L.buildings.find((b) => b.bid === bid);
     const name = trees.b[bid]?.[0];
     if (!scroller || !col || !name) return;
-    scroller.scrollTo({ left: jumpScrollLeft(col.x, scroller.scrollWidth - scroller.clientWidth, col.w, scroller.clientWidth), behavior: scrollBehavior() });
+    const behavior = scrollBehavior();
+    const dest = jumpScrollLeft(col.x, scroller.scrollWidth - scroller.clientWidth, col.w, scroller.clientWidth);
+    media.prepareJump(bid, dest, behavior === 'auto');
+    scroller.scrollTo({ left: dest, behavior });
     const next = ++gen.current;
     setLocated(bid);
     setStatus(`已定位：${name}`);
@@ -192,7 +244,15 @@ function TreeCanvas({
           </div>
         </div>
       )}
-      <div className={`civ-tt-frame${scrollState.canScrollX ? ' can-scroll-x' : ''}${scrollState.atStart ? ' is-start' : ''}${scrollState.atEnd ? ' is-end' : ''}`}>
+      <div
+        ref={frameRef}
+        className={`civ-tt-frame${scrollState.canScrollX ? ' can-scroll-x' : ''}${scrollState.atStart ? ' is-start' : ''}${scrollState.atEnd ? ' is-end' : ''}`}
+        onFocusCapture={() => media.activate()}
+      >
+        <span id={naDescId} className="sr-only">不可用</span>
+        {duplicateRanks.map((rank) => (
+          <span key={rank} id={`${descBaseId}-dup-${rank}`} className="sr-only">同名第 {rank} 项</span>
+        ))}
         <div
           className="tscroll"
           ref={scrollerRef}
@@ -210,7 +270,11 @@ function TreeCanvas({
             {AGE_BANDS.map(([n, r, h], i) => (
               <div key={n} className={`tband b${i}`} style={{ top: HD + r * TH, height: h * TH, width: L.W }}>
                 <span className="tband-age ds-row ds-field-label">
-                  <AgeImg age={i + 1} className="tband-age-icon" draggable={false} />
+                  {media.ageActivated ? (
+                    <AgeImg age={i + 1} className="tband-age-icon" draggable={false} />
+                  ) : (
+                    <span className="tband-age-icon" aria-hidden="true" />
+                  )}
                   <span aria-hidden="true">{n.replace(/时代$/, '')}</span>
                 </span>
               </div>
@@ -224,10 +288,12 @@ function TreeCanvas({
               const key = `header:${b.bid}`;
               const model = catalog ? modelFor('b', catalog, { trigger: 'header' }) : null;
               const meta: TreePreviewTriggerMeta | null = model ? { key, triggerKind: 'header', entityKind: 'b', id: b.bid, model } : null;
+              const active = media.activeBids.has(b.bid);
+              const bStatus = buildingStatuses[b.bid] ?? 'pending';
               return (
                 <Link
                   key={b.bid}
-                  className={`tbld${identB ? ' has-kind' : ''}${located === b.bid ? ' t-jump' : ''}`}
+                  className={`tbld${identB ? ' has-kind' : ''}${located === b.bid ? ' t-jump' : ''}${bStatus === 'ready' ? ' is-media-ready' : bStatus === 'error' ? ' is-media-error' : ' is-media-pending'}`}
                   data-bid={b.bid}
                   style={{ left: b.x, width: b.w }}
                   to={model?.detailTo ?? `/building/${b.bid}?civ=${civ.en}`}
@@ -235,7 +301,12 @@ function TreeCanvas({
                   {...(meta ? preview.bindTrigger(meta) : {})}
                   onClick={(e) => onTriggerClick(meta ? key : null, e, { nodeKey: key, triggerKind: 'header', bid: b.bid, row: null, col: null, entityKind: 'b', entityId: b.bid, destinationPath: destinationPathname(model?.detailTo ?? `/building/${b.bid}`) })}
                 >
-                  <img src={img(`buildings/${B[2]}.webp`)} alt="" />
+                  <BuildingHeaderMediaSlot
+                    bid={b.bid}
+                    src={active ? img(`buildings/${B[2]}.webp`) : null}
+                    priority={media.priorityFor(b.bid)}
+                    onStatus={handleBuildingStatus}
+                  />
                   <span className="tbld-name">{B[0]}</span>
                   {identB ? <span className={`tbld-kind is-${identB.group === 'unique' ? 'uq' : 'rg'}`}>{identB.label}</span> : null}
                 </Link>
@@ -245,18 +316,41 @@ function TreeCanvas({
               const o = get(c.k, c.id)!;
               const ident = treeNodeIdentity(c.k, c.id, c.k === 'b' ? null : o.type);
               const model = modelFor(c.k, o, { trigger: 'cell', mainAvail: c.avail, cmpAvail: c.cmpAvail });
-              const cls = ['tcell', c.k === 'u' && ident ? 'unit-identity' : '', c.avail ? '' : 'na', ident?.group === 'unique' ? 'uq' : '', ident?.group === 'regional' ? 'rg' : '', c.diff].filter(Boolean).join(' ');
+              const label = cellLabels.get(c.triggerKey) ?? { compact: o.zh, lines: [o.zh], text: o.zh, duplicateHint: null };
+              const active = media.activeBids.has(c.bid);
+              const cStatus = cellStatuses[c.triggerKey] ?? 'pending';
+              const clearOverFade = cStatus !== 'ready' && media.isCellFullyVisible(c.x);
+              const cls = [
+                'tcell',
+                c.k === 'u' && ident ? 'unit-identity' : '',
+                c.avail ? '' : 'na',
+                ident?.group === 'unique' ? 'uq' : '',
+                ident?.group === 'regional' ? 'rg' : '',
+                c.diff,
+                cStatus === 'ready' ? 'is-media-ready' : cStatus === 'error' ? 'is-media-error' : 'is-media-pending',
+                clearOverFade ? 'is-label-clear' : '',
+              ].filter(Boolean).join(' ');
+              const triggerProps = preview.bindTrigger({ key: c.triggerKey, triggerKind: 'cell', entityKind: c.k, id: c.id, model });
+              const describedBy = [triggerProps['aria-describedby'], !c.avail ? naDescId : '', dupDescId(label.duplicateHint)].filter(Boolean).join(' ') || undefined;
               return (
                 <Link
                   key={c.triggerKey}
                   className={cls}
                   to={model.detailTo}
                   style={{ left: c.x, top: c.y }}
-                  aria-label={`${o.zh}，${model.typeLabel}`}
-                  {...preview.bindTrigger({ key: c.triggerKey, triggerKind: 'cell', entityKind: c.k, id: c.id, model })}
+                  aria-label={c.avail ? `${o.zh}，${model.typeLabel}` : `${o.zh}，不可用，${model.typeLabel}`}
+                  {...triggerProps}
+                  aria-describedby={describedBy}
                   onClick={(e) => onTriggerClick(c.triggerKey, e, { nodeKey: c.triggerKey, triggerKind: 'cell', bid: c.bid, row: c.row, col: c.col, entityKind: c.k, entityId: c.id, destinationPath: destinationPathname(model.detailTo) })}
                 >
-                  <img src={img(`${DIR[c.k][1]}/${o.pic}.webp`)} alt="" loading="lazy" />
+                  <CellMediaSlot
+                    nodeKey={c.triggerKey}
+                    src={active ? img(`${DIR[c.k][1]}/${o.pic}.webp`) : null}
+                    priority={media.priorityFor(c.bid)}
+                    lines={label.lines}
+                    unavailable={!c.avail}
+                    onStatus={handleCellStatus}
+                  />
                 </Link>
               );
             })}
@@ -271,6 +365,40 @@ function TreeCanvas({
         : null}
     </>
   );
+}
+
+function BuildingHeaderMediaSlot({
+  bid,
+  src,
+  priority,
+  onStatus,
+}: {
+  bid: number;
+  src: string | null;
+  priority: 'high' | 'low';
+  onStatus: (bid: number, status: MediaStatus) => void;
+}) {
+  const onStatusChange = useCallback((status: MediaStatus) => onStatus(bid, status), [bid, onStatus]);
+  return <TreeBuildingMedia src={src} priority={priority} onStatusChange={onStatusChange} />;
+}
+
+function CellMediaSlot({
+  nodeKey,
+  src,
+  priority,
+  lines,
+  unavailable,
+  onStatus,
+}: {
+  nodeKey: string;
+  src: string | null;
+  priority: 'high' | 'low';
+  lines: readonly string[];
+  unavailable: boolean;
+  onStatus: (key: string, status: MediaStatus) => void;
+}) {
+  const onStatusChange = useCallback((status: MediaStatus) => onStatus(nodeKey, status), [nodeKey, onStatus]);
+  return <TreeCellMedia src={src} priority={priority} lines={lines} unavailable={unavailable} onStatusChange={onStatusChange} />;
 }
 
 function Placeholder({ text, alert, onRetry }: { text: string; alert?: boolean; onRetry?: () => void }) {
@@ -404,6 +532,7 @@ export default function CivTechTree({
         <Placeholder text="暂无该文明的科技树数据" />
       ) : (
         <TreeCanvas
+          key={civ.en}
           trees={trees.data!}
           core={core.data!}
           civ={civ}

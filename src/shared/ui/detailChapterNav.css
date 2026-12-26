@@ -242,3 +242,9 @@ nav.detail-chapters .dc-civ .cp-panel :is(button, a, input):focus-visible {
   nav.detail-chapters .dc-civ { flex: 0 1 auto; max-width: 48%; }
   nav.detail-chapters .dc-civ-label { display: none; }
 }
+
+/* issue 2617：仅在窄屏（<=480px）收紧文明详情五章节间距与水平内边距，保持 44px 热区与 57px 栏高且全显零裁切。 */
+@media (max-width: 480px) {
+  nav.detail-chapters.civ-chapters .dc-track { gap: 0 var(--space-1); }
+  nav.detail-chapters.civ-chapters .dc-track > :is(a, button) { padding: 0 var(--space-2); }
+}
