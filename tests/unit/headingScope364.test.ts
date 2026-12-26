@@ -47,7 +47,6 @@ describe('Duel presentation consumer closure, relic retry AST & local CSS scope'
         'src/features/buildings/components/BuildingSimulator.tsx',
         'src/features/duel/components/DuelSelection.tsx',
         'src/features/units/components/CounterCombatBasis.tsx',
-        'src/shared/ui/sim/Simulator.tsx',
       ],
       'src/shared/ui/RealCost.tsx': ['src/features/duel/components/DuelSelection.tsx', 'src/features/units/components/unitDetailParts.tsx'],
     };
@@ -206,6 +205,7 @@ describe('Duel presentation consumer closure, relic retry AST & local CSS scope'
 
   it('local CSS requires actual range evidence and every selector stays below #duel', () => {
     expect(duelCssOnly(null, localCss)).toBe(true);
+    expect(duelCssOnly(null, readFileSync('src/features/duel/duel-audit-links.css', 'utf8'))).toBe(true);
     expect(duelCssOnly(localCss, '@media (width < 600px) { #duel .duel-side-title { margin: 0 } }')).toBe(true);
     for (const addition of [
       'body { display: none }',

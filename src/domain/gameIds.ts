@@ -21,3 +21,5 @@ export const NON_PRICING_RESOURCE_IDS = [203] as const;
 export const NON_PRICING_RESOURCE_SET: ReadonlySet<number> = new Set(NON_PRICING_RESOURCE_IDS);
 
 export const isAgeTech = (id: number): boolean => (AGE_TECH_IDS as readonly number[]).includes(id);
+
+export const isDuelExcludedUnit = (uid: number): boolean => uid === CUMAN_MERCENARY_KIPCHAK_ID;

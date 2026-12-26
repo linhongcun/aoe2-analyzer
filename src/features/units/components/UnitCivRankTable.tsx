@@ -1,4 +1,4 @@
-import { Fragment, type MouseEvent } from 'react';
+import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { formatBdrSigned } from '../../../domain/damageCore';
 import { AGE_ZH } from '../../../domain/ratings';
@@ -20,12 +20,6 @@ interface UnitCivRankTableProps {
   data: UnitCivRankResult; rows: readonly UnitCivRankRow[]; narrow: boolean; sortCol: RankSortCol; sortDir: SortDir;
   selected: readonly string[]; allowSelect?: boolean; initialExpansion?: RankExpansion | null;
   onSort: (col: RankSortCol) => void; onToggleSelect: (civ: string) => void;
-}
-
-function handleSimLinkClick(event: MouseEvent<HTMLAnchorElement>) {
-  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-    document.getElementById('unit-sim')?.scrollIntoView({ block: 'start' });
-  }
 }
 
 function CivTags({ row, narrow, panelId, triggers, activeKey, onToggle }: {
@@ -166,7 +160,7 @@ export function UnitCivRankTable({ data, rows, narrow: requestedNarrow, sortCol,
                           ))}
                         </dl>
                         <UnitCivRankDetailMech row={row} />
-                        <Link className="ud-btn ucr-dl-sim" to={buildCivRankSimHref(data.unitId, row, data.age)} onClick={handleSimLinkClick}>
+                        <Link className="ud-btn ucr-dl-sim" to={buildCivRankSimHref(data.unitId, row, data.age)}>
                           <Icon name="flask-conical" /><span>在模拟器打开{ageLabel}满科技</span>
                         </Link>
                       </div>
@@ -216,7 +210,7 @@ export function UnitCivRankTable({ data, rows, narrow: requestedNarrow, sortCol,
                     <td key={meta.col} className={sortCol === meta.col ? 'ucr-num-cell is-sorted' : 'ucr-num-cell'}><MetricCellContent data={data} row={row} col={meta.col} /></td>
                   ))}
                   <td className="ucr-action-cell">
-                    <Link className="ucr-sim-btn" to={buildCivRankSimHref(data.unitId, row, data.age)} aria-label={`在模拟器打开${row.civZh}${ageLabel}满科技`} title={`在模拟器打开${row.civZh}${ageLabel}满科技`} onClick={handleSimLinkClick}>
+                    <Link className="ucr-sim-btn" to={buildCivRankSimHref(data.unitId, row, data.age)} aria-label={`在模拟器打开${row.civZh}${ageLabel}满科技`} title={`在模拟器打开${row.civZh}${ageLabel}满科技`}>
                       <Icon name="flask-conical" />
                     </Link>
                   </td>

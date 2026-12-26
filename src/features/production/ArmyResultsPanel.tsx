@@ -1,9 +1,15 @@
+import { useMemo } from 'react';
 import { hasDecimalCost, type evaluateArmyCost } from '../../domain/armyCost';
 import type { ArmyCostConfig } from '../../domain/armyCostConfig';
+import type { ProductionContext } from '../../domain/production';
+import { buildArmyCostDuelHandoff, mixedDataVersion } from '../../domain/productionToDuel';
 import { RES_ZH } from '../../domain/ratings';
+import { makeSimContext } from '../../domain/simulator';
 import type { Cost } from '../../domain/types';
 import { Icon } from '../../shared/ui/Icon';
+import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { ArmyLedger } from './ArmyLedger';
+import { ProductionDuelHandoffBar } from './ProductionDuelHandoffBar';
 
 const RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 
@@ -21,10 +27,12 @@ function ResourceGrid({ cost, primary = false }: { cost: Cost; primary?: boolean
 }
 
 export function ArmyResultsPanel({
+  context,
   config,
   result,
   onRemoveResearch,
 }: {
+  context: ProductionContext | null;
   config: ArmyCostConfig;
   result: ReturnType<typeof evaluateArmyCost> | null;
   onRemoveResearch: (key: string) => void;
@@ -33,6 +41,21 @@ export function ArmyResultsPanel({
   const estimatedLines = result?.hasValue ? result.training.lines.filter((l) => l.status === 'ok' && l.estimatedTechs.length > 0) : [];
   const estimatedCount = estimatedLines.length;
   const estimatedTechNames = [...new Set(estimatedLines.flatMap((l) => l.estimatedTechs))];
+  const duelHandoff = useMemo(() => {
+    if (!context || !result || result.blocked.length > 0 || config.rows.length === 0) return null;
+    const simCtx = makeSimContext(context.core.techs, context.trees);
+    const parsedAge = /^[1-4]$/.test(config.age) ? Number(config.age) : null;
+    return buildArmyCostDuelHandoff({
+      ctx: simCtx,
+      unitById: context.core.unitById,
+      techById: context.core.techById,
+      civ: config.civ,
+      age: parsedAge,
+      lines: result.training.lines,
+      ledger: result.ledger,
+      dataVersion: mixedDataVersion(DATA_SOURCES),
+    });
+  }, [context, config.civ, config.age, config.rows.length, result]);
   return (
     <div className="army-results">
       <section className="army-card ds-panel">
@@ -103,6 +126,7 @@ export function ArmyResultsPanel({
           <Icon name="info" />
           <span>共享研究只计一次；不同兵种线的升级与独立护甲研究分别计费。</span>
         </p>
+        {duelHandoff && <ProductionDuelHandoffBar handoff={duelHandoff} testId="army-cost-duel-handoff" />}
       </section>
       <section className="army-card ds-panel">
         <h2>研究账本</h2>

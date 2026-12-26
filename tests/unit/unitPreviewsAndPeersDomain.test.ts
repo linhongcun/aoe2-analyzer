@@ -62,13 +62,12 @@ import { upgradeComparison } from '../../src/domain/upgradeComparison';
 import { switchSideForm } from '../../src/features/duel/logic/duelSide';
 import {
   buildCivSwitchTarget,
-  buildCloseSimTarget,
   buildCoreBaseTarget,
   buildCoreSyncTarget,
-  buildOpenSimPresetTarget,
   computeTechToggleOutcome,
   splitTechsForTargetAge,
 } from '../../src/features/units/unitCoreRoute';
+import { buildUnitDetailToolLinks } from '../../src/features/units/unitDetailToolLinks';
 
 let core: Core;
 let trees: Trees;
@@ -161,15 +160,38 @@ describe('Unit core preview, portrait radar/DPS & core routes (#1941)', () => {
     const baseTarget = buildCoreBaseTarget(loc, 'Franks', false);
     const syncTarget = buildCoreSyncTarget(loc, 569, 'Franks', 4, fullIds);
     const civTarget = buildCivSwitchTarget(loc, ctx, pal, pal, 'Britons', core.techById);
-    const presetTarget = buildOpenSimPresetTarget(loc, 569, 'Franks', 4, fullIds);
-    const closeTarget = buildCloseSimTarget({ pathname: '/unit/569', search: '?tab=sim&civ=Franks', hash: '' }, null);
-    expect([baseTarget.pathname, syncTarget.pathname, civTarget.search, presetTarget.search, closeTarget.search]).toEqual([
+    expect([baseTarget.pathname, syncTarget.pathname, civTarget.search]).toEqual([
       '/unit/569',
       expect.stringContaining('/unit/569'),
       expect.stringContaining('civ=Britons'),
-      expect.stringContaining('tab=sim'),
-      expect.not.stringContaining('tab=sim'),
     ]);
+    // unitDetailToolLinks 全分支含 P1-2 显式自选空集（绝不偷补 .f/.c）
+    const baseTool = { u: pal, owner: pal, cannotTrain: false, invalidCombatProjection: false, natAge: 4, activeAge: 4 };
+    expect(buildUnitDetailToolLinks({ ...baseTool, effectiveCiv: 'Franks', effectiveMode: 'civ-bonus', activeSelIds: [], isExplicitEmptyCustom: true })).toMatchObject({
+      simHref: '/simulator?u=569&civ=Franks&age=4&techs=',
+      duelHref: '/duel?a=569.Franks.4.&m=1',
+    });
+    expect(buildUnitDetailToolLinks({ ...baseTool, effectiveCiv: 'Franks', effectiveMode: 'civ-bonus', activeSelIds: [], isExplicitEmptyCustom: false })).toMatchObject({
+      simHref: '/simulator?u=569&civ=Franks&age=4&techs=',
+      duelHref: '/duel?a=569.Franks.4.f&m=1',
+    });
+    expect(buildUnitDetailToolLinks({ ...baseTool, effectiveCiv: null, effectiveMode: 'base', activeSelIds: [], isExplicitEmptyCustom: false })).toMatchObject({
+      simHref: '/simulator?u=569',
+      duelHref: '/duel?a=569.Franks.4.f&m=1',
+      defaultCiv: { en: 'Franks', zh: '法兰克' },
+    });
+    expect(buildUnitDetailToolLinks({ ...baseTool, u: core.unitById[1260]!, owner: core.unitById[1260]!, effectiveCiv: 'Cumans', effectiveMode: 'base', activeSelIds: [], isExplicitEmptyCustom: false })).toMatchObject({
+      duelHref: null,
+      duelDisabledReason: '免费召唤单位不支持单位 PK',
+    });
+    expect(buildUnitDetailToolLinks({ ...baseTool, u: core.unitById[125]!, owner: core.unitById[125]!, effectiveCiv: 'Franks', effectiveMode: 'base', activeSelIds: [], isExplicitEmptyCustom: false })).toMatchObject({
+      duelHref: null,
+      duelDisabledReason: '无普通攻击，无法进入单位 PK',
+    });
+    expect(buildUnitDetailToolLinks({ ...baseTool, effectiveCiv: null, cannotTrain: true, effectiveMode: 'base', activeSelIds: [], isExplicitEmptyCustom: false })).toMatchObject({
+      simHref: '/simulator?u=569',
+      duelHref: null,
+    });
     const split = splitTechsForTargetAge('Franks', fullIds, 3, core.techById);
     expect([split.kept.length < fullIds.length, split.message.length > 0]).toEqual([true, true]);
     const toggled = computeTechToggleOutcome('Franks', fullIds[0]!, new Set(fullIds), 4, fullIds.map((id) => core.techById[id]!), core.techById);

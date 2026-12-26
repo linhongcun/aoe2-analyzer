@@ -15,15 +15,26 @@ import {
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pickers & short viewport popover', async ({ page }) => {
-  // 1. Default unselected state keeps lightweight prompt with zero opp param
-  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  // 1. Default unselected state lands on Stats tab; 1 click opens Audit tab above the fold with zero opp param
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215', '#simw-tab-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('#simw-panel-stats')).toBeVisible();
+  await expect(page.locator('#simw-panel-audit')).toBeHidden();
+  await expect(page.locator('#simw-panel-audit')).toBeEmpty();
+  await page.locator('[data-t="simw-tab-audit"]').click();
+  await expect(page).toHaveURL(/tab=audit/);
+  await expect(page.locator('#simw-panel-stats')).toBeHidden();
+  await expect(page.locator('#simw-panel-stats')).toBeEmpty();
+  await expect(page.locator('[data-t="simw-audit-self"]')).toBeVisible();
   const audit = page.locator('#sim-tech-audit');
   await expect(audit).toContainText('选一名对手');
   await expect(page).not.toHaveURL(/opp=/);
 
-  // 2. Select Franks Paladin preset -> 75 & 77 in 0-HTK trap bucket, 602 in non-HTK bucket
+  // 2. Select Franks Paladin preset -> 75 & 77 in 0-HTK trap bucket, 602 in non-HTK bucket; footer passes opp to duel
   await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
   await expect(page).toHaveURL(/opp=569\.Franks\.4\.f/);
+  await expect(page.locator('[data-t="simw-tab-opp-badge"]')).toBeVisible();
+  await expect(page.locator('[data-t="simw-goto-duel"]')).toHaveAttribute('href', /b=569\.Franks\.4\.39-67-68-75-80-81-82/);
+  await expect(page.locator('[data-t="simw-duel-pair-note"]')).toBeVisible();
   await expect(audit.locator('[data-tech-id="75"]')).toHaveAttribute('data-bucket', 'trap');
   await expect(audit.locator('[data-tech-id="77"]')).toHaveAttribute('data-bucket', 'trap');
   await expect(audit.locator('[data-tech-id="602"]')).toHaveAttribute('data-bucket', 'other');
@@ -89,10 +100,41 @@ test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pic
   expect(maxH).toBeGreaterThanOrEqual(220);
   await page.keyboard.press('Escape');
 
-  // 7. Clear opponent omits opp from URL & returns focus to select tab
+  // 7. Clear opponent omits opp from URL, removes b= from footer duel link & returns focus to select tab
   await audit.getByRole('button', { name: '清除对手' }).click();
   await expect(page).not.toHaveURL(/opp=/);
+  await expect(page.locator('[data-t="simw-goto-duel"]')).not.toHaveAttribute('href', /b=/);
   await expect(audit.getByRole('button', { name: '本时代' })).toBeFocused();
+
+  // 8. N=30 persists across tab switch & keyboard navigation works cleanly
+  await audit.getByRole('button', { name: '本时代' }).click();
+  await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
+  await nInput.fill('30');
+  await nInput.press('Enter');
+  await expect(nInput).toHaveValue('30');
+  await page.locator('[data-t="simw-tab-stats"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/tab=stats/);
+  await page.keyboard.press('ArrowRight');
+  await expect(page).toHaveURL(/tab=audit/);
+  await expect(audit.locator('#sta-base-n')).toHaveValue('30');
+  await page.keyboard.press('Home');
+  await expect(page.locator('[data-t="simw-tab-stats"]')).toBeFocused();
+  await expect(page).toHaveURL(/tab=stats/);
+  await page.keyboard.press('End');
+  await expect(page.locator('[data-t="simw-tab-audit"]')).toBeFocused();
+  await expect(page).toHaveURL(/tab=audit/);
+
+  // 9. Switching opponent clears stale auditEntryNotice while switching tabs preserves it (issue 2619 P2-1)
+  await openRoute(page, '/duel?a=359.Britons.4.67-68-74-76-215&b=569.Lithuanians.4.f&m=n&na=10&nb=10&rb=2', '[data-t="duel-audit-a"]', { viewport: { width: 1280, height: 900 } });
+  await page.locator('[data-t="duel-audit-a"]').click();
+  await expect(audit).toContainText('对手 2 件圣物未带入');
+  await page.locator('[data-t="simw-tab-stats"]').click();
+  await page.locator('[data-t="simw-tab-audit"]').click();
+  await expect(audit).toContainText('对手 2 件圣物未带入');
+  await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
+  await expect(page).toHaveURL(/opp=569\.Franks\.4\.f/);
+  await expect(audit).not.toContainText('对手 2 件圣物未带入');
 });
 
 test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp coexistence, 3 widths x 2 themes & axe', async ({ page }) => {
@@ -118,11 +160,11 @@ test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp co
   await expect(page).toHaveURL(/relics=2/);
   await expect(page).toHaveURL(/opp=38\.Persians\.3\./);
 
-  // Multi-width x light/dark visual & accessibility hygiene
-  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  // Multi-width x light/dark visual & accessibility hygiene (includes 1440)
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 1440, height: 900 } });
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
-    for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
       await page.setViewportSize(vp);
       await nextFrames(page, 2);
       await expectNoHorizontalOverflow(page, `sim-audit ${theme}@${vp.width}`);
@@ -174,7 +216,6 @@ test('simulator tech audit R1 regressions: conscription, 909->910, explicit tech
     }, expectClearBtn);
     expect(info, label).not.toBeNull();
     if (info && 'missingClear' in info) throw new Error(`${label}: missing clear button`);
-    expect(info!.scrollY, `${label} scrollY`).toBeGreaterThan(200);
     expect(info!.top, `${label} below sticky bars`).toBeGreaterThanOrEqual(info!.safeTop - 1);
     expect(info!.bottom, `${label} inside viewport`).toBeLessThanOrEqual(info!.vh);
     expect(info!.headingHit, `${label} heading center hit`).toBe(true);
@@ -272,17 +313,27 @@ test('simulator tech audit R1 regressions: conscription, 909->910, explicit tech
   await expect(audit.locator('[data-t="sta-summary"]')).toContainText('攻击 18');
   await expect(audit.locator('[data-tech-id="75"]')).toHaveAttribute('data-bucket', 'trap');
 
-  // Invalid opponent stays in URL when toggling own tech, then clears cleanly on 清除无效对手
-  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=4.Franks.3.67-68', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
-  await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
-  await page.locator('#sim-tech-75').check();
-  await expect(page).toHaveURL(/techs=67,68,74,75,76,215/);
-  await expect(page).toHaveURL(/opp=4\.Franks\.3\.67-68/);
-  await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
-  await audit.getByRole('button', { name: '清除无效对手' }).click();
-  await expect(page).not.toHaveURL(/opp=/);
+  // Invalid opponent stays in URL when switching to Stats and toggling own tech, then clears cleanly on 清除无效对手
+  for (const errQuery of ['opp=4.Franks.3.67-68', 'opp=', 'opp=569.Franks.4.f&opp=38.Franks.3.c']) {
+    await openRoute(page, `/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&${errQuery}`, '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+    await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
+    await page.locator('[data-t="simw-tab-stats"]').click();
+    await page.locator('#sim-tech-75').check();
+    await expect(page).toHaveURL(/techs=67,68,74,75,76,215/);
+    await expect(page).toHaveURL(/tab=stats/);
+    expect(page.url()).toContain(errQuery);
+    await page.locator('[data-t="simw-tab-audit"]').click();
+    await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
+    await audit.getByRole('button', { name: '清除无效对手' }).click();
+    await expect(page).not.toHaveURL(/opp=/);
+  }
   await audit.getByRole('button', { name: '自选' }).click();
   await expect(audit.locator('[data-t="sta-explicit-techs"]')).toHaveCount(0);
+
+  // Degraded opponent (1260 free summon) omits b= and warns clearly
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=1260.Cumans.4.', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-t="simw-duel-opp-degraded"]')).toContainText('免费召唤单位');
+  await expect(page.locator('[data-t="simw-goto-duel"]')).not.toHaveAttribute('href', /b=/);
 
   // R2 P1-1: Narrow-screen share & dashboard jumps clear sticky .simw-result-bar; real click on 清除对手 works
   await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 360, height: 800 } });

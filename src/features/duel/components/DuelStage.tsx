@@ -386,6 +386,7 @@ export function DuelStage({
       ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne
           ctx={ctx} A={resolvedBundle.meta.A} B={resolvedBundle.meta.B} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
+          kite={resolvedBundle.meta.kite}
           showPendingOverlay={runState.showPendingOverlay} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry} batch={batch} resultElRef={setResEl} headingRef={resHeadingRef} onBackToConfig={focusConfigControls}
         />
@@ -394,6 +395,7 @@ export function DuelStage({
           ctx={ctx} A={resolvedBundle.meta.A} B={resolvedBundle.meta.B} na={resolvedBundle.meta.na} nb={resolvedBundle.meta.nb}
           mode={resolvedBundle.meta.mode} bud={resolvedBundle.meta.bud} budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
           vils={resolvedBundle.meta.vils} mins={resolvedBundle.meta.mins} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
+          kite={resolvedBundle.meta.kite}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies} onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry} batch={batch} radar={radar as unknown as DuelRadarController<unknown>} onRequestRadarScan={handleRequestRadarScan}

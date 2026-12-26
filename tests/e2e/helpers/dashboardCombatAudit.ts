@@ -35,10 +35,10 @@ export async function summarizeCombatBreakpointLinks(bp: Locator) {
 }
 
 export async function verifyCombatBreakpointAuditRoundTrip(page: Page, bp: Locator) {
-  // Top CTA opens #/simulator focused on audit section inside viewport
+  // Top CTA opens #/simulator?tab=audit focused on audit section inside viewport
   const cta = bp.getByRole('link', { name: '去科技模拟器体检任意对位' });
   await cta.click();
-  await expect(page).toHaveURL(/#\/simulator$/);
+  await expect(page).toHaveURL(/#\/simulator\?tab=audit$/);
   await expect(page.locator('#sim-tech-audit')).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(250);
   const pos = await page.evaluate(() => {
@@ -46,10 +46,9 @@ export async function verifyCombatBreakpointAuditRoundTrip(page: Page, bp: Locat
     const header = document.querySelector('header.topbar');
     if (!h) return null;
     const r = h.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, vh: window.innerHeight, hb: header ? header.getBoundingClientRect().bottom : 0, scrollY: window.scrollY };
+    return { top: r.top, bottom: r.bottom, vh: window.innerHeight, hb: header ? header.getBoundingClientRect().bottom : 0 };
   });
   expect(pos).not.toBeNull();
-  expect(pos!.scrollY).toBeGreaterThan(200);
   expect(pos!.top).toBeGreaterThanOrEqual(pos!.hb - 1);
   expect(pos!.bottom).toBeLessThanOrEqual(pos!.vh);
   await page.goBack();

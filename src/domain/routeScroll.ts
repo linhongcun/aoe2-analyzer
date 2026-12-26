@@ -2,6 +2,7 @@
 import { clamp } from './shared/formatNumbers';
 import { normalizeFullRoute } from './portalNavigation';
 import { parseUnitPath } from './simRoute';
+import { parseSimWorkbenchQuery, resolveSimulatorLandingTab } from './simWorkbenchCodec';
 import { readTreeSummaryMemory } from './treeSummaryNavigation';
 import { hasUnitRankTechParam } from './unitRankQueryParam';
 
@@ -122,7 +123,7 @@ const TOOL_PATHS: Readonly<Record<string, string>> = {
 
 const TECH_TABS = new Set(['research', 'cost', 'population', 'affects', 'notes', 'links', 'civs', 'history']);
 const BUILDING_TABS = new Set(['sim', 'garrison', 'prod', 'tech', 'civs', 'history']);
-const UNIT_TABS = new Set(['sim', 'rel', 'history']);
+const UNIT_TABS = new Set(['rel', 'history']);
 const CIV_TABS = new Set(['ov', 'data', 'tech', 'techtree', 'history']);
 
 function normalizePathname(raw: string): string {
@@ -233,11 +234,9 @@ export function detectExplicitScrollTarget(
   }
 
   if (navigationType !== 'POP' && norm === '/simulator') {
-    const record = state && typeof state === 'object' && !Array.isArray(state) ? (state as Record<string, unknown>) : null;
-    if (record?.focusAudit === true) {
-      return { kind: 'state-focus', value: 'sim-tech-audit' };
-    }
-    if (params.has('opp')) {
+    const parsedSim = parseSimWorkbenchQuery(search);
+    const landing = resolveSimulatorLandingTab(parsedSim, state);
+    if (landing.targetsAuditFocus && (landing.source === 'focus-audit' || navigationType === 'PUSH')) {
       return { kind: 'state-focus', value: 'sim-tech-audit' };
     }
   }

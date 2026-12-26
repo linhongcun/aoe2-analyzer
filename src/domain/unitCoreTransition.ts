@@ -249,8 +249,7 @@ export function buildUnitTargetTransition(input: {
   params.delete('civ');
   params.delete('preset');
   params.delete('relics');
-  const inSim = params.get('tab') === 'sim',
-    targetIsSingleCiv = Boolean(targetUnit.formOrigin) || targetOwner.civs.length === 1;
+  const targetIsSingleCiv = Boolean(targetUnit.formOrigin) || targetOwner.civs.length === 1;
 
   if (currentCiv && !targetOwner.civs.includes(currentCiv)) {
     return { pathname: `/unit/${targetUnit.id}`, search: formatSearch(params), notice: `${civZhOf(currentCiv)}无法训练${targetUnit.zh}，已切至基础属性。` };
@@ -262,7 +261,7 @@ export function buildUnitTargetTransition(input: {
   }
   if (currentMode === 'full-tech') {
     const nextFullIds = simCtx ? resolveUnitCoreFullTechIds(simCtx, targetUnit, targetOwner, nextCiv) : [];
-    if (simCtx && !nextFullIds.length && !inSim) params.set('preset', 'full');
+    if (simCtx && !nextFullIds.length) params.set('preset', 'full');
     return { pathname: unitPath(targetUnit.id, nextCiv, 4, nextFullIds), search: formatSearch(params), notice: null };
   }
   const nextAgeFallback = Math.max(unitCoreNaturalAge(nextCiv, targetOwner), Math.min(4, Math.floor(currentAge)));

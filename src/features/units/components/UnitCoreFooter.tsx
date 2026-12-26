@@ -83,7 +83,7 @@ function Notice({ preview }: { preview: UnitCorePreviewResult }) {
   return null;
 }
 
-export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: UnitCorePreviewResult; multiCiv: boolean; onOpenSim: () => void }) {
+export function UnitCoreFooter({ preview, simHref }: { preview: UnitCorePreviewResult; simHref: string }) {
   const { sources } = preview;
   const textGroups = [
     { cls: 'is-civ', title: '文明被动', items: sources.civPassives },
@@ -136,15 +136,10 @@ export function UnitCoreFooter({ preview, multiCiv, onOpenSim }: { preview: Unit
         </section>
       )}
       <div className="ud-core-footer-end ds-row-between">
-        <p>
-          {preview.mode === 'custom' ? '当前已选配置与下方完整科技模拟器实时同步；累计研究费、跨文明满科技对照与圣物调节见下方。'
-            : preview.mode === 'civ-bonus' ? '造价卡维持目录与文明被动基准；累计研究费、跨文明满科技对照与圣物调节见下方模拟器。'
-            : multiCiv ? '已同步顶部文明上下文；造价卡维持目录与文明被动基准，累计研究费与完整对照请前往下方模拟器。'
-            : '仅计入实际改变属性或造价的科技，不含弹道学/征招等无面板数值科技；造价卡维持目录与文明被动基准。'}
-        </p>
-        <button type="button" className="ud-btn ud-core-open-sim" data-t="unit-core-open-sim" onClick={onOpenSim}>
-          在下方科技模拟器展开完整分析<Icon name="arrow-right" />
-        </button>
+        <p>带入当前方案，查研究费、跨文明对照与对手科技体检。</p>
+        <Link className="ud-btn ud-core-open-sim" data-t="unit-core-open-sim" to={simHref}>
+          前往科技模拟器<Icon name="arrow-right" />
+        </Link>
       </div>
     </div>
   );

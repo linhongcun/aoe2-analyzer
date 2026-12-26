@@ -319,7 +319,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   <p className="note">可选强化默认不勾选；形态必需由系统补入，并说明原因。</p>
                 </section>
               </div>
-              <ArmyResultsPanel config={config} result={result} onRemoveResearch={(key) => update({ ...config, done: config.done.filter((k) => k !== key), targets: config.targets.filter((k) => k !== key) })} />
+              <ArmyResultsPanel context={context} config={config} result={result} onRemoveResearch={(key) => update({ ...config, done: config.done.filter((k) => k !== key), targets: config.targets.filter((k) => k !== key) })} />
             </div>
           )}
         </>
