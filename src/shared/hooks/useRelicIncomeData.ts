@@ -37,6 +37,23 @@ function isValidRelicSnapshot(value: unknown): value is RelicIncomeData {
       return m && Array.isArray(m.resources) && ['mul', 'set'].includes(m.operation) && Number.isFinite(m.value) && m.value >= 0;
     }) &&
     Array.isArray(d.lithuanians?.thresholds) &&
+    (d.carriers === undefined ||
+      (['monk', 'missionary', 'warriorPriest'] as const).every((key) => {
+        const c = d.carriers?.[key];
+        return (
+          c &&
+          Number.isSafeInteger(c.emptyId) &&
+          Number.isSafeInteger(c.carryingId) &&
+          Number.isFinite(c.emptySpeed) &&
+          c.emptySpeed > 0 &&
+          Number.isFinite(c.carryingSpeed) &&
+          c.carryingSpeed > 0 &&
+          c.effectiveTrainingBuildingByCiv &&
+          typeof c.effectiveTrainingBuildingByCiv === 'object' &&
+          Object.keys(c.effectiveTrainingBuildingByCiv).length > 0 &&
+          Array.isArray(c.carryingSpeedEffects)
+        );
+      })) &&
     d.audit &&
     Number.isSafeInteger(d.audit.unitTaskCount),
   );

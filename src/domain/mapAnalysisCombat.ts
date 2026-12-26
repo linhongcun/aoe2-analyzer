@@ -5,7 +5,7 @@ import { BUILDING_EFFECTS, buildingSimTechs, simulateBuilding } from './building
 import {
   addRangeScalar, calculateTravelTime, divideRange, getSimCtx, isValidAge, isValidTileRange,
   MAP_GAME_SPEED_STANDARD, normalizeEngineCiv, positiveCostOnly, uniqueSortedIds,
-} from './mapAnalysisTravel';
+} from './mapTravelCore';
 import type { BreachLedgerInput, BreachLedgerResult, DefenderWallCaveat, MapAnalysisContext, RangeCoverageInput, RangeCoverageResult } from './mapAnalysisTypes';
 import type { TileRange } from './mapModelTypes';
 import {

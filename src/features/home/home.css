@@ -83,6 +83,7 @@
 #home .home-preview.is-sandbox .home-pv-body { min-height: 40px; margin-top: 8px; }
 #home .home-preview.is-duel .home-pv-body { min-height: 36px; margin-top: 8px; }
 #home .home-preview.is-formations .home-pv-body,
+#home .home-preview.is-strategy .home-pv-body,
 #home .home-preview.is-production .home-pv-body { min-height: 30px; margin-top: 4px; }
 #home .home-pv-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; gap: 6px; }
 #home .home-pv-sandbox { gap: 5px; }
@@ -117,6 +118,8 @@
 #home .home-pv-unit { display: inline-flex; align-items: center; gap: 3px; min-width: 0; white-space: nowrap; }
 #home .home-pv-unit-name { color: var(--color-text); font-size: var(--fs-xs); font-weight: 600; }
 #home .home-pv-unit-count { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; }
+#home .home-pv-strategy { justify-content: flex-start; gap: 6px; }
+#home .home-pv-topic { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; white-space: nowrap; }
 #home .home-pv-production { gap: 6px; }
 #home .home-pv-production .home-pv-slot.is-res { width: 22px; height: 22px; }
 #home .home-pv-res { display: inline-flex; align-items: center; gap: 3px; flex: none; white-space: nowrap; }
@@ -145,13 +148,24 @@
 #home .home-community-sec { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); }
 #home .home-community-pri { border: 1px solid var(--color-selected); background: var(--color-selected); color: var(--color-on-selected); }
 #home .home-community-pri .ic { width: 16px; height: 16px; }
+@media (min-width: 1100px) {
+  #home .home-quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #home .home-quick-card { display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px; grid-template-areas: 'icon copy arrow' 'preview preview preview'; align-items: center; column-gap: 10px; row-gap: 6px; padding: 10px 9px; }
+  #home .home-quick-card .home-task-ic { grid-area: icon; }
+  #home .home-quick-card .home-task-copy { grid-area: copy; }
+  #home .home-quick-card .home-task-arrow { grid-area: arrow; }
+  #home .home-quick-card .home-preview { grid-area: preview; display: flex; flex-direction: row; align-items: center; gap: 6px; flex: none; padding-left: 0; border-left: 0; border-top: 1px solid var(--color-line); padding-top: 6px; }
+  #home .home-quick-card .home-pv-body { margin-top: 0; min-height: 28px; }
+  #home .home-quick-card .home-pv-production { gap: 3px; }
+}
 @media (max-width: 1199px) and (min-width: 1100px) {
-  #home .home-task-card, #home .home-quick-card { padding-inline: 16px; }
+  #home .home-task-card { padding-inline: 16px; }
 }
 @media (max-width: 1020px) and (min-width: 901px) {
   #home .home-hero h1 { font-size: 46px; }
 }
 @media (max-width: 1099px) and (min-width: 901px) {
+  #home .home-quick-card[data-k='production'] { grid-column: 1 / -1; }
   #home .home-wiki-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #home .home-task-desc-part { display: inline; }
   #home .home-task-card, #home .home-quick-card { display: grid; grid-template-columns: 52px minmax(0, 1fr) 22px; grid-template-areas: 'icon copy arrow' 'preview preview preview'; align-items: center; padding: 16px; column-gap: 12px; row-gap: 16px; }
@@ -165,6 +179,7 @@
   #home .home-preview.is-sandbox .home-pv-body,
   #home .home-preview.is-duel .home-pv-body,
   #home .home-preview.is-formations .home-pv-body,
+  #home .home-preview.is-strategy .home-pv-body,
   #home .home-preview.is-production .home-pv-body { min-height: 32px; margin-top: 0; }
   #home .home-pv-row { justify-content: flex-start; gap: 6px; }
   #home .home-pv-sandbox .home-pv-slot, #home .home-pv-duel .home-pv-slot { width: 28px; height: 28px; }
@@ -192,6 +207,7 @@
   #home .home-preview.is-sandbox .home-pv-body,
   #home .home-preview.is-duel .home-pv-body,
   #home .home-preview.is-formations .home-pv-body,
+  #home .home-preview.is-strategy .home-pv-body,
   #home .home-preview.is-production .home-pv-body { min-height: 32px; height: 32px; margin-top: 0; }
   #home .home-pv-row { justify-content: flex-start; gap: 6px; }
   #home .home-pv-sandbox { gap: 6px; }

@@ -30,7 +30,7 @@ export const SECTION_GROUPS = [
     key: 'combat',
     title: '战斗模拟',
     desc: '单位对战、阵容推荐、满科属性、拆建筑与驻军回血。',
-    order: ['duel', 'formations', 'simulator', 'siege', 'garrison-healing'],
+    order: ['duel', 'formations', 'strategy', 'simulator', 'siege', 'garrison-healing'],
   },
   {
     key: 'economy',
@@ -64,7 +64,7 @@ export const SEARCH_QUICK_KEYS = ['sandbox', 'duel', 'formations', 'production',
 export const LAZY_COMPONENTS = [
   'CivList', 'CivDetail', 'BonusDetail', 'BonusList', 'UnitList', 'UnitDetail', 'TechList', 'TechDetail',
   'Dashboard', 'BuildingList', 'BuildingDetail', 'Duel', 'Siege', 'Production', 'EcoPayoff',
-  'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations',
+  'Market', 'Construction', 'GarrisonHealing', 'RelicIncome', 'AboutData', 'SimulatorWorkbench', 'BuildOrderList', 'Maps', 'Formations', 'Strategy',
 ] as const;
 export type LazyComponentId = (typeof LAZY_COMPONENTS)[number];
 export type ComponentId = 'Home' | LazyComponentId;
@@ -205,7 +205,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     label: '沙盘', en: 'Sandbox', icon: 'compass',
     desc: '', match: /^\/sandbox$/,
     aliases: ['builds', 'buildorder', 'build-orders', 'buildorders', 'build-order'],
-    searchAliases: ['开局流程', '开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '推演', '自由推演', '新手', '快攻'],
+    searchAliases: ['开局流程', '推演'],
     searchPy: { py: 'shapan', pyi: 'sp' }, component: 'BuildOrderList',
     metaTitle: '沙盘',
     metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：按文明、地图与目标自由推演开局流程与经济曲线。',
@@ -242,6 +242,15 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     searchAliases: ['趣味玩法', '趣味阵容'],
     component: 'Formations',
     metaTitle: '阵容推荐', metaDescription: '按文明查看配兵建议、核心短板和测算入口。',
+  },
+  {
+    key: 'strategy', path: '/strategy', kind: 'page', lane: 'tool', group: 'combat', primaryNav: true,
+    label: '战略', en: 'Strategy', icon: 'flag',
+    match: /^\/strategy\/?$/,
+    aliases: ['strategies', 'tactics'],
+    component: 'Strategy',
+    metaTitle: '战略',
+    metaDescription: '按图推演资源争夺、前置拍堡与破墙攻防（DE 188329）。',
   },
   {
     key: 'siege', path: '/siege', kind: 'page', lane: 'tool', group: 'combat',
@@ -288,7 +297,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   },
   {
     key: 'home', path: '/', kind: 'page', component: 'Home', entry: 'none',
-    entryReason: '首页本身，不放进首页卡片或工具导航',
+    entryReason: '首页',
     metaTitle: '帝国时代 II 分析器', metaDescription: '查看决定版文明、单位、科技与沙盘推演，比较单位对战和文明加成。',
   },
   {
@@ -298,29 +307,29 @@ const ACTIVE_PAGES: readonly PageDef[] = [
 ];
 
 const REDIRECT_TUPLES: readonly RedirectTuple[] = [
-  ['compare', '/compare', '/', '文明对比已下线，旧书签回到首页'],
-  ['tree', '/tree', '/civs', '科技树已并入文明详情，不带文明的旧地址转向 /civs'],
-  ['dlc', '/dlc', '/civs', 'DLC 目录已下线，旧地址转向文明列表'],
-  ['builds-redirect', '/builds', '/sandbox', '开局流程已升格为沙盘，旧地址透传全部查询参数重定向至 /sandbox', true],
-  ['list-redirect', '/list', '/civs', '旧路径 /list，跳到文明列表'],
-  ['garrison-redirect', '/garrison', '/garrison-healing', '旧路径 /garrison，跳到驻军回血'],
-  ['garrison-general-redirect', '/garrison-general', '/garrison-healing', '旧路径 /garrison-general，跳到驻军回血'],
+  ['compare', '/compare', '/', '已下线'],
+  ['tree', '/tree', '/civs', '旧路径转向'],
+  ['dlc', '/dlc', '/civs', '已下线'],
+  ['builds-redirect', '/builds', '/sandbox', '旧路径转向', true],
+  ['list-redirect', '/list', '/civs', '旧路径转向'],
+  ['garrison-redirect', '/garrison', '/garrison-healing', '旧路径转向'],
+  ['garrison-general-redirect', '/garrison-general', '/garrison-healing', '旧路径转向'],
 ];
 
 const DASH_REDIRECTS: readonly PageDef[] = [
-  dashRedirect('dashboard-redirect', '/dashboard', '旧版 1v1 数据看板单跳无损重定向至对应独立看板'),
-  dashRedirect('insights-redirect', '/insights', '旧别名 /insights 单跳重定向至对应独立看板'),
-  dashRedirect('highlights-redirect', '/highlights', '旧别名 /highlights 单跳重定向至对应独立看板'),
-  dashRedirect('strategy-dashboard-redirect', '/strategy-dashboard', '旧别名 /strategy-dashboard 单跳重定向至对应独立看板'),
+  dashRedirect('dashboard-redirect', '/dashboard', '旧看板重定向'),
+  dashRedirect('insights-redirect', '/insights', '旧看板重定向'),
+  dashRedirect('highlights-redirect', '/highlights', '旧看板重定向'),
+  dashRedirect('strategy-dashboard-redirect', '/strategy-dashboard', '旧看板重定向'),
 ];
 
 const DETAIL_PAGES: readonly PageDef[] = [
-  detail('civ-detail', '/civ/:en', 'CivDetail', '文明详情，入口在文明列表'),
-  detail('civ-bonus', '/civ/:en/bonus/:idx', 'BonusDetail', '单条加成，入口在文明详情'),
-  detail('unit-detail', '/unit/*', 'UnitDetail', '单位详情，入口在单位列表'),
-  detail('tech-detail', '/tech/:id', 'TechDetail', '科技详情，入口在科技列表'),
-  { key: 'tree-civ', path: '/tree/:civ', kind: 'redirect', redirectCivTree: true, entry: 'none', entryReason: '科技树已并入文明详情，旧地址转向 /civ/:civ?tab=techtree' },
-  detail('building-detail', '/building/:id', 'BuildingDetail', '建筑详情，入口在建筑列表'),
+  detail('civ-detail', '/civ/:en', 'CivDetail', '详情页入口在列表'),
+  detail('civ-bonus', '/civ/:en/bonus/:idx', 'BonusDetail', '详情页入口在文明'),
+  detail('unit-detail', '/unit/*', 'UnitDetail', '详情页入口在列表'),
+  detail('tech-detail', '/tech/:id', 'TechDetail', '详情页入口在列表'),
+  { key: 'tree-civ', path: '/tree/:civ', kind: 'redirect', redirectCivTree: true, entry: 'none', entryReason: '旧路径转向' },
+  detail('building-detail', '/building/:id', 'BuildingDetail', '详情页入口在列表'),
 ];
 
 export const PAGES: readonly PageDef[] = [...ACTIVE_PAGES, ...DASH_REDIRECTS, ...REDIRECT_TUPLES.map(redirect), ...DETAIL_PAGES];

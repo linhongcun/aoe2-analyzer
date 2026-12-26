@@ -27,6 +27,7 @@ const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
     gold: true,
   },
   formations: { desc: '选择我方文明，查看配兵建议。', mobileDesc: '按我方文明查看配兵建议', gold: true },
+  strategy: { desc: '选地图，算圣物收益与拍堡耗时。', mobileDesc: '按地图算圣物收益与拍堡耗时', gold: true },
   production: { desc: '估算持续生产所需村民和费用。', mobileDesc: '估算持续生产所需村民和费用' },
 };
 
@@ -72,7 +73,7 @@ function HomeContent() {
         <h1 id="site-title">
           帝国时代 II <span className="home-title-accent">分析器</span>
         </h1>
-        <p className="home-lede">查文明与兵种，推演开局、对战与配兵。</p>
+        <p className="home-lede">查文明、单位与地图，推演开局、对战、配兵与战略。</p>
         <button
           type="button"
           className="home-search-bar"

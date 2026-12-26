@@ -430,7 +430,7 @@ test('home tool card previews keep fold geometry, #2227 order, single-line metri
         const order = await page.locator('#home .home-mobile-task, #home .home-wiki-card, #home .home-quick-card, #home [data-testid="home-catalog"]').evaluateAll((els) =>
           els.map((el) => el.getAttribute('data-k') ?? el.getAttribute('data-testid') ?? 'wiki'),
         );
-        expect(order, label).toEqual(['sandbox', 'duel', 'formations', 'wiki', 'production', 'home-catalog']);
+        expect(order, label).toEqual(['sandbox', 'duel', 'formations', 'strategy', 'wiki', 'production', 'home-catalog']);
       }
 
       const wrappedMetrics = await page.locator('#home .home-preview .num.nw').evaluateAll((els) =>

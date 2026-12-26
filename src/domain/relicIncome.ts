@@ -26,6 +26,40 @@ interface RelicModifier {
   effectId: number;
   techId: number | null;
 }
+export interface RelicCarryingSpeedEffect {
+  techId: number;
+  effectId: number;
+  targetUnitId: number;
+  targetClassId: number;
+  type: number;
+  multiplier: number;
+  displayMultiplier: number;
+}
+export interface RelicCarrierSpec {
+  emptyId: number;
+  carryingId: number;
+  civ: string | null;
+  cost: Record<RelicResource, number>;
+  trainTime: number;
+  hp: number;
+  meleeArmor: number;
+  pierceArmor: number;
+  attack: number;
+  range: number;
+  emptySpeed: number;
+  carryingSpeed: number;
+  canConvert: boolean;
+  canHeal: boolean;
+  canAttackEmpty: boolean;
+  canAttackCarrying: boolean;
+  canHealCarrying: boolean;
+  affectingTechIds: number[];
+  carryingSpeedEffects: RelicCarryingSpeedEffect[];
+  rawTrainLocationIds: number[];
+  effectiveTrainingBuildingByCiv: Record<string, number>;
+}
+export const RELIC_CARRIER_KEYS = ['monk', 'missionary', 'warriorPriest'] as const;
+export type RelicCarrierKey = (typeof RELIC_CARRIER_KEYS)[number];
 export interface RelicIncomeData {
   meta: {
     patch: string;
@@ -47,6 +81,8 @@ export interface RelicIncomeData {
     units: { id: number; zh: string; en: string }[];
     extraRawTargets: { id: number; zh: string; en: string }[];
   };
+  carriers?: Record<RelicCarrierKey, RelicCarrierSpec>;
+  carryingSpeedEffectAudit?: { effectId: number; index: number; name: string; command: { Type: number; A: number; B: number; C: number; D: number }; techIds: number[] }[];
   audit: { unitTaskCount: number; headerTaskCount: number; resourceCommands: unknown[]; resourceTaskReferences: unknown[] };
 }
 export const newRelicIncomeConfig = (): RelicIncomeConfig => ({
@@ -117,6 +153,37 @@ export function validRelicIncomeData(value: unknown): value is RelicIncomeData {
       (u) => u && Number.isSafeInteger(u.id) && typeof u.zh === 'string' && typeof u.en === 'string',
     ) &&
     d.lithuanians.thresholds.every((t) => Number.isFinite(t.count) && t.tech?.id >= 0 && t.effect?.id >= 0) &&
+    (d.carriers === undefined ||
+      RELIC_CARRIER_KEYS.every((key) => {
+        const c = d.carriers?.[key];
+        return (
+          c &&
+          Number.isSafeInteger(c.emptyId) &&
+          Number.isSafeInteger(c.carryingId) &&
+          (c.civ === null || typeof c.civ === 'string') &&
+          RELIC_RESOURCES.every((r) => Number.isFinite(c.cost?.[r]) && c.cost[r] >= 0) &&
+          Number.isFinite(c.trainTime) &&
+          c.trainTime >= 0 &&
+          Number.isFinite(c.hp) &&
+          c.hp > 0 &&
+          Number.isFinite(c.emptySpeed) &&
+          c.emptySpeed > 0 &&
+          Number.isFinite(c.carryingSpeed) &&
+          c.carryingSpeed > 0 &&
+          typeof c.canConvert === 'boolean' &&
+          typeof c.canHeal === 'boolean' &&
+          typeof c.canAttackEmpty === 'boolean' &&
+          typeof c.canAttackCarrying === 'boolean' &&
+          typeof c.canHealCarrying === 'boolean' &&
+          Array.isArray(c.affectingTechIds) &&
+          Array.isArray(c.carryingSpeedEffects) &&
+          Array.isArray(c.rawTrainLocationIds) &&
+          c.effectiveTrainingBuildingByCiv &&
+          typeof c.effectiveTrainingBuildingByCiv === 'object' &&
+          Object.keys(c.effectiveTrainingBuildingByCiv).length > 0 &&
+          Object.values(c.effectiveTrainingBuildingByCiv).every((id) => Number.isSafeInteger(id) && id > 0)
+        );
+      })) &&
     d.audit &&
     Number.isSafeInteger(d.audit.unitTaskCount) &&
     Number.isSafeInteger(d.audit.headerTaskCount) &&

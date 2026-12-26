@@ -169,12 +169,12 @@ describe('effective counter damage (#168) & reverseCounters core (#1053 / #1478)
       'maps',
       'bonuses',
     ]);
-    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 3, 24]);
+    expect([SEARCH_QUICK_KEYS.length, QUICK_TOOL_KEYS.length, LAZY_COMPONENTS.length]).toEqual([6, 2, 25]);
     expect(buildCivRankSimHref(5, { civ: 'Hindustanis', simTechIds: [211, 212, 219, 507] }, 4)).toBe('/simulator?u=5&civ=Hindustanis&age=4&techs=211,212,219,507');
     expect(TECH_AVAILABILITY.techAvailable.consumer).toBe('tests/unit/availabilityAgeDomain.test.ts');
     const pageMeta = JSON.parse(readFileSync('data/game/page-metadata.json', 'utf8')) as Record<string, unknown>;
     const searchPy = JSON.parse(readFileSync('data/game/search-py.json', 'utf8')) as Record<string, unknown>;
-    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([855, 387]);
+    expect([Object.keys(pageMeta).length, Object.keys(searchPy).length]).toEqual([856, 388]);
     expect(pageMeta['/compare']).toBeUndefined();
     expect(searchPy['文明对比']).toBeUndefined();
     for (const p of retired) expect(pageMeta[p]).toBeUndefined();

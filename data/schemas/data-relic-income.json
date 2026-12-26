@@ -187,6 +187,31 @@
       "required": ["techs", "effects", "helper"],
       "additionalProperties": false
     },
+    "carriers": {
+      "type": "object",
+      "properties": {
+        "monk": {"$ref": "#/$defs/carrier"},
+        "missionary": {"$ref": "#/$defs/carrier"},
+        "warriorPriest": {"$ref": "#/$defs/carrier"}
+      },
+      "required": ["monk", "missionary", "warriorPriest"],
+      "additionalProperties": false
+    },
+    "carryingSpeedEffectAudit": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "effectId": {"type": "integer"},
+          "index": {"type": "integer"},
+          "name": {"type": "string"},
+          "command": {"$ref": "#/$defs/command"},
+          "techIds": {"type": "array", "items": {"type": "integer"}}
+        },
+        "required": ["effectId", "index", "name", "command", "techIds"],
+        "additionalProperties": false
+      }
+    },
     "audit": {
       "type": "object",
       "properties": {
@@ -273,7 +298,7 @@
       "additionalProperties": false
     }
   },
-  "required": ["meta", "resourceIds", "baseRates", "civs", "modifiers", "lithuanians", "armenianChain", "audit"],
+  "required": ["meta", "resourceIds", "baseRates", "civs", "modifiers", "lithuanians", "armenianChain", "carriers", "carryingSpeedEffectAudit", "audit"],
   "additionalProperties": false,
   "$defs": {
     "command": {
@@ -470,6 +495,50 @@
         "en": {"type": "string"}
       },
       "required": ["id", "zh", "en"],
+      "additionalProperties": false
+    },
+    "carrier": {
+      "type": "object",
+      "properties": {
+        "emptyId": {"type": "integer"}, "carryingId": {"type": "integer"},
+        "civ": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "cost": {
+          "type": "object",
+          "properties": {"Food": {"type": "number"}, "Wood": {"type": "number"}, "Gold": {"type": "number"}, "Stone": {"type": "number"}},
+          "required": ["Food", "Wood", "Gold", "Stone"], "additionalProperties": false
+        },
+        "trainTime": {"type": "number"}, "hp": {"type": "number"},
+        "meleeArmor": {"type": "integer"}, "pierceArmor": {"type": "integer"},
+        "attack": {"type": "integer"}, "range": {"type": "number"},
+        "emptySpeed": {"type": "number"}, "carryingSpeed": {"type": "number"},
+        "canConvert": {"type": "boolean"}, "canHeal": {"type": "boolean"},
+        "canAttackEmpty": {"type": "boolean"}, "canAttackCarrying": {"type": "boolean"}, "canHealCarrying": {"type": "boolean"},
+        "affectingTechIds": {"type": "array", "items": {"type": "integer"}},
+        "carryingSpeedEffects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "techId": {"type": "integer"}, "effectId": {"type": "integer"},
+              "targetUnitId": {"type": "integer"}, "targetClassId": {"type": "integer"},
+              "type": {"type": "integer"}, "multiplier": {"type": "number"}, "displayMultiplier": {"type": "number"}
+            },
+            "required": ["techId", "effectId", "targetUnitId", "targetClassId", "type", "multiplier", "displayMultiplier"],
+            "additionalProperties": false
+          }
+        },
+        "rawTrainLocationIds": {"type": "array", "items": {"type": "integer"}},
+        "effectiveTrainingBuildingByCiv": {
+          "type": "object", "additionalProperties": {"type": "integer"},
+          "propertyNames": {"type": "string", "minLength": 1}
+        }
+      },
+      "required": [
+        "emptyId", "carryingId", "civ", "cost", "trainTime", "hp", "meleeArmor", "pierceArmor",
+        "attack", "range", "emptySpeed", "carryingSpeed", "canConvert", "canHeal",
+        "canAttackEmpty", "canAttackCarrying", "canHealCarrying", "affectingTechIds",
+        "carryingSpeedEffects", "rawTrainLocationIds", "effectiveTrainingBuildingByCiv"
+      ],
       "additionalProperties": false
     }
   }

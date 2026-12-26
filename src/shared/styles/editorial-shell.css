@@ -70,6 +70,7 @@ header.topbar.editorial-topbar :is(a, button):focus-visible, footer.editorial-fo
   header.topbar.editorial-topbar .tools-panel { left: 16px; right: 16px; }
 }
 @media (max-width: 1020px) and (min-width: 901px) {
+  header.topbar.editorial-topbar .topbar-ver { display: none; }
   header.topbar.editorial-topbar .topbar-inner { gap: 6px; padding-inline: 12px; }
   header.topbar.editorial-topbar .topbar-controls { gap: 5px; }
   header.topbar.editorial-topbar .searchbtn { width: 44px; padding: 0; }

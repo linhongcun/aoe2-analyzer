@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/content-map-strategies.json",
+  "title": "AoE2 map strategies content",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "maps"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "maps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/mapStrategy" }
+    }
+  },
+  "$defs": {
+    "mapId": { "type": "string", "enum": ["arena", "arabia", "black-forest", "nomad"] },
+    "topicSlug": {
+      "type": "string",
+      "enum": ["relics", "castle-drop", "hill-control", "feudal-pressure", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
+    },
+    "matchSize": { "type": "string", "enum": ["1v1", "2v2", "3v3", "4v4"] },
+    "ageNum": { "type": "integer", "enum": [1, 2, 3, 4] },
+    "positiveInt": { "type": "integer", "minimum": 1 },
+    "nonEmptyIdList": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/positiveInt" }, "uniqueItems": true },
+    "columnKey": { "type": "string", "enum": ["A", "B", "C"] },
+    "evidenceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "sourceLabel"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["civ-bonus", "team-bonus", "unit", "building", "tech", "effect"] },
+        "sourceLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unitIds": { "$ref": "#/$defs/nonEmptyIdList" },
+        "buildingIds": { "$ref": "#/$defs/nonEmptyIdList" },
+        "techIds": { "$ref": "#/$defs/nonEmptyIdList" },
+        "effectIds": { "$ref": "#/$defs/nonEmptyIdList" },
+        "minAge": { "$ref": "#/$defs/ageNum" }
+      }
+    },
+    "civHighlight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["civ", "column", "summary", "condition", "evidenceRef", "participates"],
+      "properties": {
+        "civ": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "column": { "$ref": "#/$defs/columnKey" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "condition": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "evidenceRef": { "$ref": "#/$defs/evidenceRef" },
+        "participates": { "type": "string", "enum": ["calculated", "reference-only", "unverified"] },
+        "uncalculatedReason": { "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "if": { "properties": { "participates": { "enum": ["reference-only", "unverified"] } } },
+      "then": {
+        "required": ["uncalculatedReason"],
+        "properties": { "uncalculatedReason": { "type": "string", "minLength": 1, "maxLength": 120 } }
+      }
+    },
+    "columnMeta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "title", "subtitle", "representativeCivs"],
+      "properties": {
+        "key": { "$ref": "#/$defs/columnKey" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "subtitle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "exactCivSet": { "type": "array", "minItems": 1, "maxItems": 56, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 } },
+        "representativeCivs": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 40 } }
+      }
+    },
+    "toolLinkPreset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "label"],
+      "properties": {
+        "tool": { "type": "string", "enum": ["maps", "sandbox", "duel", "formations", "construction", "siege", "production"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "note": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "presetKey": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+      }
+    },
+    "topic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "title", "shortTitle", "searchTitle", "searchSub", "defaultCiv", "defaultOpp", "supportedAges", "defaultAge", "columns", "highlights", "boundaries", "toolLinks"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/topicSlug" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "shortTitle": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "searchTitle": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "searchSub": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "defaultCiv": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "defaultOpp": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "supportedAges": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "$ref": "#/$defs/ageNum" } },
+        "defaultAge": { "$ref": "#/$defs/ageNum" },
+        "columns": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/columnMeta" } },
+        "highlights": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/civHighlight" } },
+        "boundaries": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 160 } },
+        "methodologyNotes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 180 } },
+        "toolLinks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/toolLinkPreset" } }
+      }
+    },
+    "mapStrategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mapId", "title", "cardSummary", "defaultSize", "defaultTopic", "topics"],
+      "properties": {
+        "mapId": { "$ref": "#/$defs/mapId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "cardSummary": { "type": "string", "minLength": 1, "maxLength": 90 },
+        "defaultSize": { "$ref": "#/$defs/matchSize" },
+        "defaultTopic": { "$ref": "#/$defs/topicSlug" },
+        "topics": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/topic" } }
+      }
+    }
+  }
+}

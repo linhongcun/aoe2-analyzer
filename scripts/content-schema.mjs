@@ -46,10 +46,156 @@ export function validateDocument(file, data) {
 
 const FORMATIONS_FILE = 'data/content/civ-formations.json';
 const FORMATION_PLAYBOOKS_FILE = 'data/content/civ-formation-playbooks.json';
+const MAP_STRATEGIES_FILE = 'data/content/map-strategies.json';
 const FUN_DEFENSE_BUILDING_IDS = new Set([79, 234, 235, 82, 109, 236, 1665, 1251, 1806]);
 const FUN_RELIC_ID = 285;
 const FUN_FORTIFIED_CHURCH_ID = 1806;
 const FUN_NON_CANONICAL_GARRISON_IDS = new Set([1255]);
+
+const MAP_TOPIC_PAIRS = {
+  arena: ['relics', 'castle-drop'],
+  arabia: ['hill-control', 'feudal-pressure'],
+  'black-forest': ['chokepoint', 'tree-cut'],
+  nomad: ['dock-boom', 'close-neighbor'],
+};
+
+function collectAuditedEffectIds(relicIncome) {
+  const ids = new Set();
+  if (!relicIncome) return ids;
+  for (const mod of Object.values(relicIncome.modifiers ?? {})) {
+    if (typeof mod?.effectId === 'number') ids.add(mod.effectId);
+  }
+  for (const t of relicIncome.lithuanians?.thresholds ?? []) {
+    if (typeof t?.effect?.id === 'number') ids.add(t.effect.id);
+  }
+  for (const e of relicIncome.armenianChain?.effects ?? []) {
+    if (typeof e?.id === 'number') ids.add(e.id);
+  }
+  for (const row of relicIncome.carryingSpeedEffectAudit ?? []) {
+    if (typeof row?.effectId === 'number') ids.add(row.effectId);
+  }
+  for (const row of relicIncome.audit?.resourceCommands ?? []) {
+    if (typeof row?.effectId === 'number') ids.add(row.effectId);
+  }
+  return ids;
+}
+
+/** Cross-file invariants for map strategies content (issue 2644). */
+export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModels, civs, units, buildings, techs, trees, effects, relicIncome }) {
+  const problems = [];
+  const add = (code, message, path = '') => problems.push(problem(MAP_STRATEGIES_FILE, 'strategy', `${code}: ${message}`, path));
+  const civSet = new Set(civs.map((c) => c.en));
+  const catalogIds = new Set((mapCatalog?.maps ?? []).map((m) => m.id));
+  const modelKeySet = new Set((mapModels?.maps ?? []).map((m) => `${m.mapId}:${m.matchSize}`));
+  const unitsById = new Map(units.map((u) => [u.id, u]));
+  const buildingsById = new Map(buildings.map((b) => [b.id, b]));
+  const techsById = new Map(techs.map((t) => [t.id, t]));
+  const auditedEffects = collectAuditedEffectIds(relicIncome);
+  if (effects?.techs) {
+    for (const entry of Object.values(effects.techs)) {
+      if (typeof entry?.id === 'number') auditedEffects.add(entry.id);
+    }
+  }
+  const checkText = (path, text) => {
+    if (typeof text !== 'string' || !text.trim()) {
+      add('blank-text', '说明文本不能为空白', path);
+      return;
+    }
+    const bare = findBareIdToken(text);
+    if (bare) add('bare-entity-id', `说明文本禁止包含裸编号「${bare}」`, path);
+  };
+  const seenMaps = new Set();
+  for (const [mi, mapEntry] of (strategies?.maps ?? []).entries()) {
+    const mp = `/maps/${mi}`;
+    if (seenMaps.has(mapEntry.mapId)) add('duplicate-map', `地图重复登记：${mapEntry.mapId}`, `${mp}/mapId`);
+    seenMaps.add(mapEntry.mapId);
+    if (!catalogIds.has(mapEntry.mapId)) add('unknown-map', `mapCatalog 中不存在地图：${mapEntry.mapId}`, `${mp}/mapId`);
+    if (!modelKeySet.has(`${mapEntry.mapId}:${mapEntry.defaultSize}`)) {
+      add('missing-physical-slice', `mapModels 中不存在物理切片：${mapEntry.mapId}:${mapEntry.defaultSize}`, `${mp}/defaultSize`);
+    }
+    checkText(`${mp}/title`, mapEntry.title);
+    checkText(`${mp}/cardSummary`, mapEntry.cardSummary);
+    const expectedTopics = MAP_TOPIC_PAIRS[mapEntry.mapId];
+    if (!expectedTopics) {
+      add('invalid-map-pair', `未登记地图-专题配对表：${mapEntry.mapId}`, `${mp}/mapId`);
+    }
+    const topicSlugs = (mapEntry.topics ?? []).map((t) => t.slug);
+    if (new Set(topicSlugs).size !== topicSlugs.length) add('duplicate-topic', `同地图专题重复：${mapEntry.mapId}`, `${mp}/topics`);
+    if (expectedTopics && (topicSlugs.length !== expectedTopics.length || expectedTopics.some((slug) => !topicSlugs.includes(slug)))) {
+      add('topic-pair-mismatch', `${mapEntry.mapId} 专题配对须为 ${expectedTopics.join('/')}`, `${mp}/topics`);
+    }
+    if (!topicSlugs.includes(mapEntry.defaultTopic)) add('default-topic-missing', `defaultTopic 不在 topics 中：${mapEntry.defaultTopic}`, `${mp}/defaultTopic`);
+
+    for (const [ti, topic] of (mapEntry.topics ?? []).entries()) {
+      const tp = `${mp}/topics/${ti}`;
+      for (const k of ['title', 'shortTitle', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
+      if (!civSet.has(topic.defaultCiv)) add('unknown-civ', `defaultCiv 不存在：${topic.defaultCiv}`, `${tp}/defaultCiv`);
+      if (!civSet.has(topic.defaultOpp)) add('unknown-civ', `defaultOpp 不存在：${topic.defaultOpp}`, `${tp}/defaultOpp`);
+      if (!topic.supportedAges.includes(topic.defaultAge)) add('default-age-missing', `defaultAge 不在 supportedAges 中：${topic.defaultAge}`, `${tp}/defaultAge`);
+      const colKeys = topic.columns.map((c) => c.key);
+      if (colKeys.join(',') !== 'A,B,C') add('column-order', `columns 键序必须为 A,B,C，实际 ${colKeys.join(',')}`, `${tp}/columns`);
+      const byCol = { A: new Set(), B: new Set(), C: new Set() };
+      const seenPair = new Set();
+      for (const [hi, h] of topic.highlights.entries()) {
+        const hp = `${tp}/highlights/${hi}`;
+        if (!civSet.has(h.civ)) add('unknown-civ', `文明不存在：${h.civ}`, `${hp}/civ`);
+        const pair = `${h.civ}:${h.column}`;
+        if (seenPair.has(pair)) add('duplicate-highlight', `同专题文明栏位重复：${pair}`, hp);
+        seenPair.add(pair);
+        byCol[h.column]?.add(h.civ);
+        checkText(`${hp}/summary`, h.summary);
+        checkText(`${hp}/condition`, h.condition);
+        checkText(`${hp}/evidenceRef/sourceLabel`, h.evidenceRef.sourceLabel);
+        if (h.uncalculatedReason !== undefined) checkText(`${hp}/uncalculatedReason`, h.uncalculatedReason);
+        for (const uid of h.evidenceRef.unitIds ?? []) {
+          const u = unitsById.get(uid);
+          if (!u) add('unknown-unit', `未知单位 ${uid}`, `${hp}/evidenceRef/unitIds`);
+          else if (!u.civs.includes(h.civ)) add('wrong-civ-unit', `单位 ${uid} 不属于 ${h.civ}`, `${hp}/evidenceRef/unitIds`);
+          else if (!treeHasLitNode(trees?.t?.[h.civ], 'u', uid)) add('unlit-unit', `单位 ${uid} 未在 ${h.civ} 科技树点亮`, `${hp}/evidenceRef/unitIds`);
+        }
+        for (const bid of h.evidenceRef.buildingIds ?? []) {
+          const b = buildingsById.get(bid);
+          if (!b) add('unknown-building', `未知建筑 ${bid}`, `${hp}/evidenceRef/buildingIds`);
+          else if (!b.civs.includes(h.civ)) add('wrong-civ-building', `建筑 ${bid} 不属于 ${h.civ}`, `${hp}/evidenceRef/buildingIds`);
+        }
+        for (const tid of h.evidenceRef.techIds ?? []) {
+          const t = techsById.get(tid);
+          if (!t) add('unknown-tech', `未知科技 ${tid}`, `${hp}/evidenceRef/techIds`);
+          else if (!t.civs.includes(h.civ)) add('wrong-civ-tech', `科技 ${tid} 不属于 ${h.civ}`, `${hp}/evidenceRef/techIds`);
+          else if (!treeHasLitNode(trees?.t?.[h.civ], 't', tid)) add('unlit-tech', `科技 ${tid} 未在 ${h.civ} 科技树点亮`, `${hp}/evidenceRef/techIds`);
+        }
+        for (const eid of h.evidenceRef.effectIds ?? []) {
+          if (!auditedEffects.has(eid)) add('unknown-effect', `未审计效果 ID ${eid}`, `${hp}/evidenceRef/effectIds`);
+        }
+      }
+      for (const [ci, col] of topic.columns.entries()) {
+        const cp = `${tp}/columns/${ci}`;
+        checkText(`${cp}/title`, col.title);
+        checkText(`${cp}/subtitle`, col.subtitle);
+        for (const rep of col.representativeCivs) {
+          if (!civSet.has(rep)) add('unknown-rep-civ', `代表文明不存在：${rep}`, `${cp}/representativeCivs`);
+          else if (!byCol[col.key]?.has(rep)) add('missing-rep-highlight', `代表文明 ${rep} 缺失 ${col.key} 栏 highlight`, `${cp}/representativeCivs`);
+        }
+        if (col.exactCivSet) {
+          const expectedSet = new Set(col.exactCivSet);
+          const actualSet = byCol[col.key] ?? new Set();
+          const missing = [...expectedSet].filter((c) => !actualSet.has(c));
+          const extra = [...actualSet].filter((c) => !expectedSet.has(c));
+          if (missing.length || extra.length) {
+            add('exact-civ-set-mismatch', `${col.key} 栏文明集合不匹配（缺：${missing.join(',') || '无'}；多：${extra.join(',') || '无'}）`, `${cp}/exactCivSet`);
+          }
+        }
+      }
+      topic.boundaries.forEach((txt, bi) => checkText(`${tp}/boundaries/${bi}`, txt));
+      (topic.methodologyNotes ?? []).forEach((txt, ni) => checkText(`${tp}/methodologyNotes/${ni}`, txt));
+      topic.toolLinks.forEach((lnk, li) => {
+        checkText(`${tp}/toolLinks/${li}/label`, lnk.label);
+        if (lnk.note !== undefined) checkText(`${tp}/toolLinks/${li}/note`, lnk.note);
+      });
+    }
+  }
+  return problems;
+}
 
 function treeHasLitNode(blocks, kind, id) {
   return (blocks ?? []).some((block) => (block[3] ?? []).some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
@@ -270,6 +416,11 @@ export function checkDirectory(root = process.cwd()) {
   let trees;
   let formationPlaybooks;
   let armyResearch;
+  let mapStrategies;
+  let mapCatalog;
+  let mapModels;
+  let effects;
+  let relicIncome;
   const visit = (path, file, symbolicLink = false) => {
     files.push(file);
     if (symbolicLink) {
@@ -287,6 +438,7 @@ export function checkDirectory(root = process.cwd()) {
     problems.push(...validation.problems);
     if (!validation.valid) return;
     if (file === FORMATIONS_FILE) formationContent = data;
+    if (file === MAP_STRATEGIES_FILE) mapStrategies = data;
     if (file === 'data/game/civs.json') civs = data;
     if (file === 'data/game/units.json') units = data;
     if (file === 'data/game/buildings.json') buildings = data;
@@ -294,6 +446,10 @@ export function checkDirectory(root = process.cwd()) {
     if (file === 'data/game/trees.json') trees = data;
     if (file === FORMATION_PLAYBOOKS_FILE) formationPlaybooks = data;
     if (file === 'data/game/army_research.json') armyResearch = data;
+    if (file === 'data/game/mapCatalog.json') mapCatalog = data;
+    if (file === 'data/game/mapModels.json') mapModels = data;
+    if (file === 'data/game/effects.json') effects = data;
+    if (file === 'data/game/relic_income.json') relicIncome = data;
   };
   const walk = (directory) => {
     if (!existsSync(directory)) return;
@@ -310,7 +466,13 @@ export function checkDirectory(root = process.cwd()) {
       ...formationSkeletonProblems({ formations: formationContent, civs, units, buildings, techs, trees, playbooks: formationPlaybooks, armyResearch }),
     );
   }
+  if (mapStrategies && mapCatalog && mapModels && civs && units && buildings && techs && trees && effects && relicIncome) {
+    problems.push(
+      ...mapStrategiesSkeletonProblems({ strategies: mapStrategies, mapCatalog, mapModels, civs, units, buildings, techs, trees, effects, relicIncome }),
+    );
+  }
   if (!files.includes(FORMATIONS_FILE)) problems.push(problem(FORMATIONS_FILE, 'coverage', '缺少首批阵容发布文件'));
+  if (!files.includes(MAP_STRATEGIES_FILE)) problems.push(problem(MAP_STRATEGIES_FILE, 'coverage', '缺少地图战略发布文件'));
   if (!files.length) problems.push(problem('data/content + data/game', 'coverage', '未发现任何 JSON 输入'));
   return { files: files.sort(), problems };
 }
