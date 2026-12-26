@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { civByEn, loadTrees, treesCache } from '../../../data';
 import { GARRISON_HOST_IDS as garrisonHosts } from '../../../data/garrisonHosts';
@@ -80,8 +80,9 @@ export default function BuildingDetail() {
   const singleOwnerEn = uniqueCivs.length === 1 ? (uniqueCivs[0] ?? null) : null;
   const singleOwnerZh = singleOwnerEn ? (civByEn(singleOwnerEn)?.zh ?? singleOwnerEn) : null;
   const unavailableCiv = !civ && requestedCiv ? requestedCiv : null;
+  const healCivChangeRef = useRef<((nextCiv: string) => boolean) | null>(null);
 
-  const ctrl = useBuildingDetailController({ core, trees, b, host, tab, civ, unavailableCiv, singleOwnerEn, singleOwnerZh, condition, activateHistory });
+  const ctrl = useBuildingDetailController({ core, trees, b, host, tab, civ, unavailableCiv, singleOwnerEn, singleOwnerZh, condition, activateHistory, healCivChangeRef });
   const healingState = useBuildingHealingLink({ core, trees, buildingId: b?.id ?? null, civ, age: condition?.age ?? b?.age ?? 1, selectedTechIds: condition?.selectedTechIds ?? [] });
 
   useEffect(() => { if (healingState.status === 'ready') retryPendingBuildingFocus('building-healing-entry'); }, [healingState.status]);
@@ -312,7 +313,7 @@ export default function BuildingDetail() {
             {surface === 'garrison' && (
               <div className="bd-workspace ds-surface" id="building-garrison" role="region" aria-label="驻军预览" tabIndex={-1}>
                 <Suspense fallback={<Loading />}>
-                  <BuildingGarrisonWorkspace b={b} civ={civ} unavailableCivZh={unavailableCiv?.zh ?? null} />
+                  <BuildingGarrisonWorkspace b={b} civ={civ} unavailableCivZh={unavailableCiv?.zh ?? null} healCivChangeRef={healCivChangeRef} />
                 </Suspense>
               </div>
             )}

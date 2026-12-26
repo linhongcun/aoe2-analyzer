@@ -5,7 +5,7 @@
  * - 维护同建筑双视角内存草稿表（往返不丢 htechs=441）
  * - 懒加载 GeneralGarrisonPreview 与 BuildingGarrisonHealing，保持 BuildingDetail- 分包纯净
  */
-import { lazy, Suspense, useCallback, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { GarrisonEntry } from '../../../domain/garrisonGeneral';
 import { hasGarrisonHealing } from '../../../domain/garrisonHealingData';
@@ -35,10 +35,12 @@ export default function BuildingGarrisonWorkspace({
   b,
   civ,
   unavailableCivZh,
+  healCivChangeRef,
 }: {
   readonly b: Building;
   readonly civ: string | null;
   readonly unavailableCivZh: string | null;
+  readonly healCivChangeRef: MutableRefObject<((nextCiv: string) => boolean) | null>;
 }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -99,6 +101,9 @@ export default function BuildingGarrisonWorkspace({
     const curAge = next.get('age');
     if (
       saved &&
+      saved.hv &&
+      saved.current !== '' &&
+      saved.target !== '' &&
       (!curCiv || saved.civ === curCiv) &&
       (!curAge || String(saved.age) === curAge)
     ) {
@@ -135,20 +140,24 @@ export default function BuildingGarrisonWorkspace({
       if (!next.get('civ') && civ) next.set('civ', civ);
       next.set('u', String(unitId));
       next.set('entry', entry);
-      if (prevHeal && prevHeal.u === unitId && prevHeal.civ === next.get('civ')) {
+      if (prevHeal && prevHeal.hv && prevHeal.current !== '' && prevHeal.target !== '' && prevHeal.u === unitId && prevHeal.civ === next.get('civ')) {
         setHandoffHealDraft(prevHeal);
+        next.set('age', String(prevHeal.age));
         next.set('htechs', prevHeal.htechs.join(','));
         next.set('current', prevHeal.current);
         next.set('target', prevHeal.target);
       } else {
-        // 首次从火力单行切入时设为默认 1 → 最大生命（target 留空交由子面板按真实 maxHp 补齐）
+        // 首次从火力单行切入时设为默认 1 → 最大生命（target 留空交由子面板按真实 maxHp 补齐并写回完整 URL）
+        const effCiv = next.get('civ') ?? civ ?? '';
+        const effAge = Number(next.get('age') ?? 3);
+        next.set('age', String(effAge));
         next.delete('hv');
         next.delete('htechs');
         next.delete('current');
         next.delete('target');
         const nextDraft: HealingDraftSnapshot = {
-          civ: next.get('civ') ?? civ ?? '',
-          age: Number(next.get('age') ?? 3),
+          civ: effCiv,
+          age: effAge,
           u: unitId,
           entry,
           htechs: [],
@@ -156,7 +165,6 @@ export default function BuildingGarrisonWorkspace({
           target: '',
           hv: false,
         };
-        healingDraftByBuildingRef.current.set(b.id, nextDraft);
         setHandoffHealDraft(nextDraft);
       }
       setParams(next, { replace: true });
@@ -227,6 +235,7 @@ export default function BuildingGarrisonWorkspace({
             initialDraft={initialDraft}
             onDraftChange={handleHealingDraftChange}
             onSwitchToFirepower={switchToFirepower}
+            healCivChangeRef={healCivChangeRef}
           />
         ) : civ ? (
           <GeneralGarrisonPreview b={b} onInspectUnitHealing={handleInspectUnitHealing} />

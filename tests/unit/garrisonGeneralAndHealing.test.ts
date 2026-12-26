@@ -289,6 +289,13 @@ describe('驻军治疗：速率、草药、交接、字段报错、波希米亚 
       expect(r.kind, `zero-handoff:${bid}`).toBe('handoff');
       expect(r.to, `zero-handoff:${bid}`).toBe(`/building/${bid}?tab=garrison&gmode=heal&civ=${civ}`);
     }
+    // 正速率宿主三键短链（82/109）解析为 1→上限 完整可回读 URL（issue 2626）
+    const shortCastle = resolveLegacyGarrisonHealingRedirect('?from=building&b=82&civ=Britons', ctx);
+    expect(shortCastle.kind).toBe('handoff');
+    expect(shortCastle.to).toBe('/building/82?tab=garrison&gmode=heal&hv=1&civ=Britons&age=3&u=83&entry=enter&htechs=&current=1&target=25');
+    const shortTc = resolveLegacyGarrisonHealingRedirect('?from=building&b=109&civ=Britons', ctx);
+    expect(shortTc.kind).toBe('handoff');
+    expect(shortTc.to).toBe('/building/109?tab=garrison&gmode=heal&hv=1&civ=Britons&age=3&u=83&entry=enter&htechs=&current=1&target=25');
     // 非法短链或非宿主拒收
     expect(resolveLegacyGarrisonHealingRedirect('?from=building&b=99999&civ=Britons', ctx).kind).toBe('invalid');
     // 建筑详情端忽略共享 techs / gtechs / profile 键，仅隔离校验 htechs

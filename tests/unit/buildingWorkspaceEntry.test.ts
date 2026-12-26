@@ -73,16 +73,16 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
   it('校验三态工作区文案、不可建改选文明、展开态区域语义及未知文明回退未选态', () => {
     const selectedCastle = renderBuildingRoute('/building/82?civ=Franks');
     expect(selectedCastle).toContain('在本页模拟，沿用已选文明、时代与科技。返回概览时保留调整。');
-    expect(selectedCastle).toContain('也可单独配置驻军预览。');
+    expect(selectedCastle).toContain('也可查看驻军火力与单目标回血。');
 
     const unselectedCastle = renderBuildingRoute('/building/82');
     expect(unselectedCastle).toContain('可在模拟面板中选择文明。');
-    expect(unselectedCastle).toContain('预览驻军需先在上方选择能建城堡的文明。');
+    expect(unselectedCastle).toContain('也可查看驻军火力与单目标回血。');
     expect(unselectedCastle).toContain('未指定文明');
 
     const unavailableStable = renderBuildingRoute('/building/101?civ=Aztecs');
     expect(unavailableStable).toContain('<strong class="bd-workspace-warn">阿兹特克无法建造马厩。</strong>可在模拟面板中改选能建造它的文明。');
-    expect(unavailableStable).toContain('预览驻军需先在上方选择能建马厩的文明。');
+    expect(unavailableStable).toContain('也可查看驻军火力与单目标回血。');
     expect(unavailableStable).toContain('改选文明');
 
     const unknownCastle = renderBuildingRoute('/building/82?civ=Fake');
@@ -95,7 +95,7 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
     expect(simCastle).toContain('id="building-sim" role="region" aria-label="建筑科技模拟" tabindex="-1"');
 
     const garrisonCastle = renderBuildingRoute('/building/82?civ=Franks&tab=garrison');
-    expect(garrisonCastle).toContain('正在预览驻军配置。');
+    expect(garrisonCastle).toContain('正在配置驻军火力与单目标回血。');
     expect(garrisonCastle).toContain('id="building-garrison" role="region" aria-label="驻军预览" tabindex="-1"');
     expect(garrisonCastle).toContain('data-t="workspace-return"');
     expect(garrisonCastle).toContain('data-testid="building-workspace-sim"');

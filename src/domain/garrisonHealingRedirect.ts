@@ -7,6 +7,7 @@ import { civByEn } from '../data';
 import {
   isHealingCandidateEntryLegal,
   readHealingConfig,
+  resolveBuildingHealingHandoff,
   type HealingContext,
 } from './garrisonHealing';
 import { GARRISON_HEALING_DATA } from './garrisonHealingData';
@@ -65,6 +66,14 @@ export function resolveLegacyGarrisonHealingRedirect(rawSearch: string, ctx: Hea
         const building = ctx.core.buildingById[bid];
         if (building && HOST_ID_SET.has(bid) && building.civs.includes(civ)) {
           const civZh = civByEn(civ)?.zh ?? civ;
+          const resolved = resolveBuildingHealingHandoff(trimmed, ctx);
+          if (resolved.kind === 'resolved') {
+            return {
+              kind: 'handoff',
+              to: `/building/${bid}?${resolved.canonicalParams.toString()}`,
+              notice: `已沿用${building.zh}和${civZh}，其余使用默认条件。`,
+            };
+          }
           const next = new URLSearchParams({ tab: 'garrison', gmode: 'heal', civ });
           return {
             kind: 'handoff',

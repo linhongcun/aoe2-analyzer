@@ -82,22 +82,30 @@ export function MarketComparison({
               data-testid={`market-summary-${index}`}
             >
               <div className="market-summary-head">
-                <h3 id={`market-summary-${index}`} className="calc-dock-target" tabIndex={-1}>
-                  {merged ? 'A、B 相同' : `方案 ${letter}`}
-                </h3>
-                <div className="market-pills">
-                  {(merged || active === index) && (
-                    <span className="market-editing-pill">{merged ? `正在编辑 ${letter}` : '编辑中'}</span>
-                  )}
-                  {status !== '全部成交' && (
-                    <span
-                      className={`market-status-pill is-${status === '待修正' ? 'bad' : status === '未添加交易' ? 'neutral' : 'warn'}`}
-                      data-testid={`market-status-pill-${index}`}
-                    >
-                      {status}
-                    </span>
-                  )}
+                <div className="market-summary-title-group">
+                  <h3 id={`market-summary-${index}`} className="calc-dock-target" tabIndex={-1}>
+                    {merged ? 'A、B 相同' : `方案 ${letter}`}
+                  </h3>
+                  <div className="market-pills">
+                    {(merged || active === index) && (
+                      <span className="market-editing-pill">{merged ? `正在编辑 ${letter}` : '编辑中'}</span>
+                    )}
+                    {status !== '全部成交' && (
+                      <span
+                        className={`market-status-pill is-${status === '待修正' ? 'bad' : status === '未添加交易' ? 'neutral' : 'warn'}`}
+                        data-testid={`market-status-pill-${index}`}
+                      >
+                        {status}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {!invalid && (
+                  <p className="market-head-balance">
+                    <span className="market-head-balance-label">期末余金</span>
+                    <strong className="num nw" data-testid={`market-gold-balance-${index}`}>{marketNum(result.stock.Gold)} 金</strong>
+                  </p>
+                )}
               </div>
               <p className="market-civ-line">
                 {civByEn(plan.civ)?.zh ?? '文明无效'} · 有效费率 <strong className="num nw">{marketNum(Math.round(result.fee * 100))}%</strong> ·{' '}
@@ -153,10 +161,6 @@ export function MarketComparison({
                     </div>
                   )}
                   <dl className="market-totals">
-                    <div className="market-gold-balance">
-                      <dt>期末余金</dt>
-                      <dd><span className="num nw" data-testid={`market-gold-balance-${index}`}>{marketNum(result.stock.Gold)} 金</span></dd>
-                    </div>
                     <div><dt>累计获金</dt><dd><span className="num nw">{marketNum(result.received)}</span></dd></div>
                     <div><dt>累计花金</dt><dd><span className="num nw">{marketNum(result.spent)}</span></dd></div>
                     {STOCK_RESOURCES.map((resource) => (

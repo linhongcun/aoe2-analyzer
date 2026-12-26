@@ -1,5 +1,5 @@
 /** 建筑详情顶层条件切换、施工/核对回焦与历史回程快照控制器（零静态导入 garrisonGeneral / garrisonHealing）。 */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { civByEn, type Core } from '../../data';
 import { buildBuildingConditionPatch, resolveBuildingCondition, type BuildingConditionResolved } from '../../domain/buildingConditionState';
@@ -38,8 +38,9 @@ export function useBuildingDetailController(input: {
   readonly singleOwnerZh: string | null;
   readonly condition: BuildingConditionResolved | null;
   readonly activateHistory: () => void;
+  readonly healCivChangeRef: MutableRefObject<((nextCiv: string) => boolean) | null>;
 }) {
-  const { core, trees, b, host, tab, civ, unavailableCiv, singleOwnerEn, singleOwnerZh, condition, activateHistory } = input;
+  const { core, trees, b, host, tab, civ, unavailableCiv, singleOwnerEn, singleOwnerZh, condition, activateHistory, healCivChangeRef } = input;
   const loc = useLocation();
   const nav = useNavigate();
   const params = new URLSearchParams(loc.search);
@@ -204,6 +205,12 @@ export function useBuildingDetailController(input: {
       return;
     }
     const nextCivZh = civByEn(en)?.zh ?? en;
+    if (view.surface === 'garrison' && healCivChangeRef.current?.(en)) {
+      pendingFullOnCivRef.current = false;
+      setUnlockNotice(null);
+      setLiveStatus(`已选择${nextCivZh}。`);
+      return;
+    }
     const wantFull = pendingFullOnCivRef.current || condition.profile === 'full';
     pendingFullOnCivRef.current = false;
     if (wantFull) {

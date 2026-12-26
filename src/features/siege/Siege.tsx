@@ -570,12 +570,7 @@ function SiegeTool({ core, trees }: { core: Core; trees: Trees }) {
             { to: `/building/${b.id}`, label: `查看${b.zh}详情` },
             {
               to: hasGarrisonHealing(b.id)
-                ? (() => {
-                    const q = new URLSearchParams({ tab: 'garrison', gmode: 'heal' });
-                    if (config.dciv && b.civs.includes(config.dciv)) q.set('civ', config.dciv);
-                    if (config.bage) q.set('age', String(config.bage));
-                    return `/building/${b.id}?${q.toString()}`;
-                  })()
+                ? `/building/${b.id}?tab=garrison&gmode=heal${config.dciv && b.civs.includes(config.dciv) ? `&civ=${encodeURIComponent(config.dciv)}` : ''}${config.bage ? `&age=${config.bage}` : ''}`
                 : '/building/82?tab=garrison&gmode=heal',
               label: '建筑驻军回血',
               spanFull: true,

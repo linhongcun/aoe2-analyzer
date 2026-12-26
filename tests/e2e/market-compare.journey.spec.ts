@@ -22,6 +22,39 @@ test('market default comparison, narrow result-first, upward jump, critical uniq
   });
   expect(order.sideTop).toBeLessThan(order.editTop);
 
+  // P1-4: 390×844 浅深双主题首屏同时清晰对比 A/B 两案（费率、成交与余金均严格位于底栏上方）
+  for (const theme of ['light', 'dark'] as const) {
+    await openRoute(page, '/market', '[data-testid="market-saving-summary"]', { viewport: { width: 390, height: 844 }, theme, waitFonts: true });
+    await page.waitForTimeout(200);
+    const bounds = await page.evaluate(() => {
+      const dock = document.querySelector('.tool-head-dock-fixed')?.getBoundingClientRect();
+      const dockTop = dock && dock.height > 0 ? dock.top : 844;
+      const rectBottom = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().bottom ?? Infinity;
+      return {
+        dockTop,
+        savingBottom: rectBottom('[data-testid="market-saving-summary"]'),
+        aFeeBottom: rectBottom('[data-testid="market-summary-0"] .market-civ-line'),
+        aProgBottom: rectBottom('[data-testid="market-progress-0"]'),
+        aGoldBottom: rectBottom('[data-testid="market-gold-balance-0"]'),
+        bFeeBottom: rectBottom('[data-testid="market-summary-1"] .market-civ-line'),
+        bProgBottom: rectBottom('[data-testid="market-progress-1"]'),
+        bGoldBottom: rectBottom('[data-testid="market-gold-balance-1"]'),
+        bCardBottom: rectBottom('[data-testid="market-summary-1"]'),
+      };
+    });
+    expect(bounds.dockTop, `${theme} dock visible`).toBeGreaterThan(700);
+    expect(bounds.savingBottom, `${theme} saving`).toBeLessThan(bounds.dockTop);
+    expect(bounds.aFeeBottom, `${theme} A fee`).toBeLessThan(bounds.dockTop);
+    expect(bounds.aProgBottom, `${theme} A prog`).toBeLessThan(bounds.dockTop);
+    expect(bounds.aGoldBottom, `${theme} A gold`).toBeLessThan(bounds.dockTop);
+    expect(bounds.bFeeBottom, `${theme} B fee`).toBeLessThan(bounds.dockTop);
+    expect(bounds.bProgBottom, `${theme} B prog`).toBeLessThan(bounds.dockTop);
+    expect(bounds.bGoldBottom, `${theme} B gold`).toBeLessThan(bounds.dockTop);
+    expect(bounds.bCardBottom, `${theme} B card`).toBeLessThan(bounds.dockTop);
+    await expectNoHorizontalOverflow(page, `market-first-screen-390-${theme}`);
+  }
+  await openRoute(page, '/market', '[data-testid="market-saving-summary"]', { viewport: { width: 390, height: 844 }, theme: 'light' });
+
   // 追加区位于全部主卡明细入口之后，且不含 data-market-critical
   const nextAfterSummaries = await page.evaluate(() => {
     const details = [...document.querySelectorAll('.market-detail-link')];
@@ -78,6 +111,18 @@ test('market partial failure stop box, merge-edit single-step undo & 360/390 dua
   // 单案（B 案）完成时仅保留 1 份追加试算，位于主卡之后
   await expect(page.locator('.market-next-compare-wrap')).toHaveCount(1);
   await expect(page.locator('.market-next-compare-wrap h3')).toContainText('方案 B 已全部成交');
+
+  // P2-1: 1280 宽下 A 第 2 单改买 2 组后用 A 覆盖 B，合并卡进度与中断框分占不同网格行、零重叠
+  await page.getByRole('button', { name: '用 A 覆盖 B', exact: true }).click();
+  await expect(page.locator('.market-summary.is-merged')).toHaveCount(1);
+  const overlap = await page.evaluate(() => {
+    const prog = document.querySelector('.market-summary.is-merged .market-progress')?.getBoundingClientRect();
+    const stop = document.querySelector('.market-summary.is-merged .market-stop')?.getBoundingClientRect();
+    if (!prog || !stop) return null;
+    return { progBottom: prog.bottom, stopTop: stop.top };
+  });
+  expect(overlap).not.toBeNull();
+  expect(overlap!.progBottom).toBeLessThanOrEqual(overlap!.stopTop + 0.5);
 
   // 恢复默认后手动把 A 案勾选行会 -> 合并单卡 + 唯一追加区 + 「撤销本次修改」
   await page.getByRole('button', { name: '重置两案' }).click();

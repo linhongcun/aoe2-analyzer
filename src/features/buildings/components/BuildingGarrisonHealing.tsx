@@ -3,7 +3,7 @@
  * 锁定当前 b.id，使用独立 htechs 键（与建筑 techs / 火力 gtechs 完全隔离），
  * 跨楼不适用检查直接读取原始 URL civ/age（不被 profile=full 或归一化覆盖）。
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { useCore, useTrees } from '../../../data/hooks';
@@ -16,6 +16,7 @@ import {
   calculateGarrisonHealing,
   freeHealingTechs,
   getHealingCandidates,
+  isHealingCandidateEntryLegal,
   maxHealingHp,
   readBuildingHealingParams,
   writeBuildingHealingParams,
@@ -78,6 +79,18 @@ function buildDefaultHealingConfig(ctx: HealingContext, b: Building, civ: string
   };
 }
 
+function normalizeSearch(search: string): string {
+  const s = search.startsWith('?') ? search.slice(1) : search;
+  return new URLSearchParams(s).toString();
+}
+
+function isSnapshotPersistable(ctx: HealingContext, c: HealingConfig): boolean {
+  const res = calculateGarrisonHealing(ctx, c);
+  if (res.status === 'invalid') return false;
+  if (res.status === 'ineligible' && c.entry !== 'deposit') return false;
+  return getHealingCandidates(ctx, c).length > 0 && isHealingCandidateEntryLegal(ctx, c);
+}
+
 function mergeHealingSearch(prev: URLSearchParams, c: HealingConfig): URLSearchParams {
   const next = writeBuildingHealingParams(c);
   for (const key of SHARED_PASSTHROUGH_KEYS) {
@@ -87,30 +100,17 @@ function mergeHealingSearch(prev: URLSearchParams, c: HealingConfig): URLSearchP
   return next;
 }
 
-export default function BuildingGarrisonHealing({
-  b,
-  initialDraft,
-  onDraftChange,
-  onSwitchToFirepower,
-}: {
+export default function BuildingGarrisonHealing(props: {
   readonly b: Building;
   readonly initialDraft: HealingDraftSnapshot | null;
   readonly onDraftChange: (draft: HealingDraftSnapshot | null) => void;
   readonly onSwitchToFirepower: () => void;
+  readonly healCivChangeRef: MutableRefObject<((nextCiv: string) => boolean) | null>;
 }) {
   const core = useCore();
   const trees = useTrees();
   if (!core || !trees) return <Loading />;
-  return (
-    <ReadyBuildingHealing
-      key={b.id}
-      b={b}
-      ctx={{ core, trees }}
-      initialDraft={initialDraft}
-      onDraftChange={onDraftChange}
-      onSwitchToFirepower={onSwitchToFirepower}
-    />
-  );
+  return <ReadyBuildingHealing key={props.b.id} {...props} ctx={{ core, trees }} />;
 }
 
 function ReadyBuildingHealing({
@@ -119,12 +119,14 @@ function ReadyBuildingHealing({
   initialDraft,
   onDraftChange,
   onSwitchToFirepower,
+  healCivChangeRef,
 }: {
   readonly b: Building;
   readonly ctx: HealingContext;
   readonly initialDraft: HealingDraftSnapshot | null;
   readonly onDraftChange: (draft: HealingDraftSnapshot | null) => void;
   readonly onSwitchToFirepower: () => void;
+  readonly healCivChangeRef: MutableRefObject<((nextCiv: string) => boolean) | null>;
 }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -168,18 +170,23 @@ function ReadyBuildingHealing({
   }, [decoded, civValid, rawCiv, rawAge, b, ctx, initialDraft]);
 
   const [config, setConfig] = useState<HealingConfig>(initialConfig);
-  const [observedSearch, setObservedSearch] = useState(location.search);
+  const currentNormSearch = normalizeSearch(location.search);
+  const [observedSearch, setObservedSearch] = useState(currentNormSearch);
   const [autoChangeNotice, setAutoChangeNotice] = useState('');
 
-  if (observedSearch !== location.search) {
-    setObservedSearch(location.search);
+  if (observedSearch !== currentNormSearch) {
+    setObservedSearch(currentNormSearch);
     setConfig(decoded ? decoded.config : initialConfig);
     setAutoChangeNotice('');
   }
 
   const locked = Boolean(decoded && decoded.errors.length > 0);
+  const syncedHandoffRef = useRef<string | null>(null);
+
+  // P1-1：仅持久化已通过校验的有效快照，错误草稿不污染往返 URL 或锁死输入。
   useEffect(() => {
     if (locked || !civValid || ageTooLow || zeroRate) return;
+    if (!isSnapshotPersistable(ctx, config)) return;
     onDraftChange({
       civ: config.civ,
       age: config.age,
@@ -190,13 +197,80 @@ function ReadyBuildingHealing({
       target: config.targetHp,
       hv: true,
     });
-  }, [locked, civValid, ageTooLow, zeroRate, config, onDraftChange]);
+  }, [locked, civValid, ageTooLow, zeroRate, ctx, config, onDraftChange]);
+
+  // P1-3：从火力列表「测此单位回血」带入时，立即将解析好的完整 hv=1 条件写回 URL 以便刷新重读。
+  useEffect(() => {
+    if (hasExplicitHv || locked || !civValid || ageTooLow || zeroRate) return;
+    if (!initialDraft || initialDraft.hv || initialDraft.target !== '') return;
+    if (!isSnapshotPersistable(ctx, initialConfig)) return;
+    const key = `${b.id}:${initialDraft.civ}:${initialDraft.age}:${initialDraft.u}:${initialDraft.entry}`;
+    if (syncedHandoffRef.current === key) return;
+    syncedHandoffRef.current = key;
+    const nextParams = mergeHealingSearch(params, initialConfig);
+    setObservedSearch(nextParams.toString());
+    setParams(nextParams, { replace: true });
+  }, [hasExplicitHv, locked, civValid, ageTooLow, zeroRate, initialDraft, ctx, initialConfig, b.id, params, setParams]);
 
   const share = useShareLink({
     stateKey: JSON.stringify([b.id, config]),
     successMessage: '回血方案链接已复制。',
     failureMessage: '自动复制失败，请手动复制下方链接。',
   });
+
+  const commitConfig = useCallback(
+    (next: HealingConfig, notice = '', stripProfile = false) => {
+      if (locked) return;
+      setAutoChangeNotice(notice);
+      setConfig(next);
+      share.reset();
+      if (isSnapshotPersistable(ctx, next)) {
+        const nextParams = mergeHealingSearch(params, next);
+        if (stripProfile) nextParams.delete('profile');
+        setObservedSearch(nextParams.toString());
+        setParams(nextParams, { replace: true });
+      }
+    },
+    [locked, ctx, params, setParams, share],
+  );
+
+  const changeContext = useCallback(
+    (patch: Partial<HealingConfig>, fromHeader = false) => {
+      if (locked) return false;
+      let next: HealingConfig = { ...config, ...patch, buildingId: b.id, techs: [] };
+      const notes: string[] = [];
+      if (config.techs.length > 0) notes.push('已清空自选科技');
+      const effMin = getGarrisonBuildingAge(b, next.civ, ctx.trees);
+      if (next.age < effMin) next = { ...next, age: effMin };
+      const units = getHealingCandidates(ctx, next);
+      const picked = units.find((u) => u.id === next.unitId) ?? units.find((u) => u.id === VILLAGER_UNIT_ID) ?? units[0];
+      if (picked) {
+        const choices = healingCandidateEntries(picked);
+        const nextEntry = choices.includes(next.entry) ? next.entry : (choices[0] ?? 'enter');
+        if (picked.id !== next.unitId) notes.push(`对象已切换为${picked.zh}`);
+        if (nextEntry !== next.entry) notes.push(`方式已切换为${HEALING_ENTRY_LABEL[nextEntry]}`);
+        next = { ...next, unitId: picked.id, entry: nextEntry };
+      }
+      commitConfig(next, notes.length ? `${notes.join('，')}。` : '', fromHeader && params.get('profile') === 'full');
+      return true;
+    },
+    [locked, config, b, ctx, commitConfig, params],
+  );
+
+  // P1-2：建筑顶部文明选择器与回血面板文明选择器复用同一主动换文明处理。
+  useEffect(() => {
+    if (zeroRate || !civValid || ageTooLow || locked) {
+      healCivChangeRef.current = null;
+      return;
+    }
+    healCivChangeRef.current = (nextCiv: string) => {
+      if (!nextCiv || !b.civs.includes(nextCiv)) return false;
+      return changeContext({ civ: nextCiv }, true);
+    };
+    return () => {
+      healCivChangeRef.current = null;
+    };
+  }, [zeroRate, civValid, ageTooLow, locked, b.civs, changeContext, healCivChangeRef]);
 
   // 分支 A：零治疗速率宿主（无论是否已选文明，均先给出零速率提示 + 13 快捷入口）。
   if (zeroRate) {
@@ -344,46 +418,18 @@ function ReadyBuildingHealing({
   const baseUri = typeof document === 'undefined' ? 'https://example.invalid/' : document.baseURI;
   const shareUrl = sharePageUrl(`/building/${b.id}`, writeBuildingHealingParams(config).toString(), baseUri);
 
-  const commitConfig = (next: HealingConfig, notice = '') => {
-    if (locked) return;
-    setAutoChangeNotice(notice);
-    setConfig(next);
-    share.reset();
-    const nextRes = calculateGarrisonHealing(ctx, next);
-    const nextCands = getHealingCandidates(ctx, next);
-    if (nextCands.length > 0 && nextRes.status !== 'invalid' && !(nextRes.status === 'ineligible' && next.entry !== 'deposit')) {
-      setParams(mergeHealingSearch(params, next), { replace: true });
-    }
-  };
-
-  const changeContext = (patch: Partial<HealingConfig>) => {
-    let next: HealingConfig = { ...config, ...patch, buildingId: b.id, techs: [] };
-    const notes: string[] = [];
-    if (config.techs.length > 0) notes.push('已清空自选科技');
-    const effMin = getGarrisonBuildingAge(b, next.civ, ctx.trees);
-    if (next.age < effMin) next = { ...next, age: effMin };
-    const units = getHealingCandidates(ctx, next);
-    const picked = units.find((u) => u.id === next.unitId) ?? units.find((u) => u.id === VILLAGER_UNIT_ID) ?? units[0];
-    if (picked) {
-      const choices = healingCandidateEntries(picked);
-      const nextEntry = choices.includes(next.entry) ? next.entry : (choices[0] ?? 'enter');
-      if (picked.id !== next.unitId) notes.push(`对象已切换为${picked.zh}`);
-      if (nextEntry !== next.entry) notes.push(`方式已切换为${HEALING_ENTRY_LABEL[nextEntry]}`);
-      next = { ...next, unitId: picked.id, entry: nextEntry };
-    }
-    commitConfig(next, notes.length ? `${notes.join('，')}。` : '');
-  };
-
   const handleReset = () => {
     const effCiv = civValid && rawCiv ? rawCiv : (b.civs[0] ?? DEFAULT_HEALING_CONFIG.civ);
     const effMin = getGarrisonBuildingAge(b, effCiv, ctx.trees);
     const effAge = rawAge !== null ? Math.max(rawAge, effMin) : Math.max(effMin, 3);
     const next = buildDefaultHealingConfig(ctx, b, effCiv, effAge);
+    const nextParams = mergeHealingSearch(params, next);
     setAutoChangeNotice('');
     setConfig(next);
+    setObservedSearch(nextParams.toString());
     share.reset();
     onDraftChange(null);
-    setParams(mergeHealingSearch(params, next), { replace: true });
+    setParams(nextParams, { replace: true });
   };
 
   return (
