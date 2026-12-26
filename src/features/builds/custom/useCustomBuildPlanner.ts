@@ -174,7 +174,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         setBundle(nextBundle);
         setIsSolving(false);
         if (nomadResult.status !== 'blocked') writeUrl(solveInput, nomadResult.status === 'completed', { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
-        if (options.message) setStatusMessage(options.message);
+        setStatusMessage(options.message ?? '');
         if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
         return;
       }
@@ -204,10 +204,11 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       if (draftRef.current.step !== solveInput.step) commitDraft({ ...copyDraft(draftRef.current), step: solveInput.step });
       setIsSolving(false);
       writeUrl(solveInput, true, { replace: options.replace ?? true, preserveLocationState: options.preserveLocationState });
-      if (options.message) setStatusMessage(options.message);
+      setStatusMessage(options.message ?? '');
       if (options.focus !== false) requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus());
     } catch {
       setIsSolving(false);
+      setStatusMessage('');
       setSolveError('方案生成失败。已保留配置，请重试或返回修改。');
       if (options.focus !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="cbo-solve-error"] button')?.focus());
     }
@@ -292,15 +293,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
         draftRef.current = reconciled.draft;
         setDraft(reconciled.draft);
-        if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
+        const civNotice = reconciled.notices.join(' ');
+        setStatusMessage(civNotice);
         const resolvedNext = resolveOpeningState({ config: reconciled.draft.opening, civ: reconciled.draft.civ, effectiveMapId: reconciled.draft.mapId, core, tier: reconciled.draft.tier });
         if (bundleRef.current?.kind === 'plan' && bundleRef.current.trialKind === null && !mapRequestErrorRef.current && !openingDraftErrorsRef.current && !openingDecodeErrorRef.current && resolvedNext.playability.kind === 'playable') {
           markInitialSolveDone();
-          executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
+          executeSolve(reconciled.draft, { focus: false, message: civNotice || undefined, replace: true, preserveLocationState: location.state });
         }
         return;
       }
       markInitialSolveDone();
+      setStatusMessage('');
       openingDraftErrorsRef.current = false;
       setExternalSyncSeq((v) => v + 1);
       const decoded = parse(current);
@@ -335,7 +338,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
       if (message) setStatusMessage(message);
       if (bundleRef.current && ((herdChanged && bundleRef.current.kind === 'plan' && bundleRef.current.trialKind === null) || Boolean(options.autosolve))) {
-        solve(reconciled.draft, { focus: false, debounceMs: options.debounceMs });
+        solve(reconciled.draft, { focus: false, message: message || undefined, debounceMs: options.debounceMs });
       }
     },
     [ctx, commitDraft, solve],

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useEntityCatalogController } from '../../src/shared/hooks/useEntityCatalogController';
+import { BuildingIcon, CivIcon, TechIcon, UnitIcon } from '../../src/shared/ui/art';
 import { CalculatorPageShell } from '../../src/shared/ui/CalculatorPageShell';
 import { AnchorJumpNav, ExpandableRankCard, SectionFrame, SliceStateGuard } from '../../src/shared/ui/DashboardSectionShell';
 import { EntityCatalogPage } from '../../src/shared/ui/EntityCatalogPage';
@@ -207,5 +208,71 @@ describe('DashboardSectionShell 四原语', () => {
     expect(readFileSync('src/features/civs/components/CivDetail.tsx', 'utf8')).toContain('<span lang="en">{c.en}</span>');
     expect(readFileSync('src/features/units/components/UnitHeroSummary.tsx', 'utf8')).toContain('className="ud-en" lang="en"');
     expect(readFileSync('src/features/buildings/components/BuildingHeroSummary.tsx', 'utf8')).toContain('className="bd-en" lang="en"');
+  });
+});
+
+describe('art.tsx 四类图标默认 lazy 与受控 eager 加载策略（issue 2618）', () => {
+  it('默认保持 lazy 与固有正方形宽高，传入 eager 与 fetchPriority 时输出 eager/sync/fetchpriority', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const civ = { en: 'Franks' };
+    const unit = { pic: 'knight' } as Parameters<typeof UnitIcon>[0]['u'];
+    const tech = { pic: 'bloodlines' };
+    const building = { pic: 101 };
+    try {
+      const lazyTree = renderInRouter(
+        createElement(
+          'div',
+          null,
+          createElement(CivIcon, { c: civ }),
+          createElement(UnitIcon, { u: unit }),
+          createElement(TechIcon, { t: tech }),
+          createElement(BuildingIcon, { b: building }),
+        ),
+        '/',
+      );
+      const lazyImgs = lazyTree.root.findAllByType('img');
+      expect(lazyImgs.map((el) => [el.props.loading, el.props.width, el.props.height, el.props.decoding, el.props.fetchpriority])).toEqual([
+        ['lazy', 96, 96, undefined, undefined],
+        ['lazy', 128, 128, 'async', undefined],
+        ['lazy', 128, 128, undefined, undefined],
+        ['lazy', 128, 128, undefined, undefined],
+      ]);
+
+      act(() =>
+        lazyTree.update(
+          createElement(
+            MemoryRouter,
+            { initialEntries: ['/'] },
+            createElement(
+              'div',
+              null,
+              createElement(CivIcon, { c: civ, eager: true, fetchPriority: 'high' }),
+              createElement(UnitIcon, { u: unit, eager: true, fetchPriority: 'high' }),
+              createElement(TechIcon, { t: tech, eager: true, fetchPriority: 'high' }),
+              createElement(BuildingIcon, { b: building, eager: true, fetchPriority: 'high' }),
+            ),
+          ),
+        ),
+      );
+      const eagerImgs = lazyTree.root.findAllByType('img');
+      expect(eagerImgs.map((el) => [el.props.loading, el.props.width, el.props.height, el.props.decoding, el.props.fetchpriority])).toEqual([
+        ['eager', 96, 96, undefined, 'high'],
+        ['eager', 128, 128, 'sync', 'high'],
+        ['eager', 128, 128, undefined, 'high'],
+        ['eager', 128, 128, undefined, 'high'],
+      ]);
+      expect(errSpy.mock.calls.flat().join(' ')).not.toMatch(/fetchPriority/i);
+    } finally {
+      errSpy.mockRestore();
+    }
+
+    const civPickerSrc = readFileSync('src/shared/ui/CivPicker.tsx', 'utf8');
+    expect((civPickerSrc.match(/eager\b/g) ?? []).length).toBe(1);
+    const unitPickerSrc = readFileSync('src/shared/ui/UnitPicker.tsx', 'utf8');
+    expect((unitPickerSrc.match(/eager\b/g) ?? []).length).toBe(1);
+    expect(readFileSync('src/features/simulator/components/SimResultExtras.tsx', 'utf8')).not.toMatch(/\beager\b/);
+    for (const file of ['SimTechAuditPicker.tsx', 'SimTechAuditRow.tsx', 'SimTechAuditSection.tsx']) {
+      expect(readFileSync(`src/features/simulator/components/${file}`, 'utf8'), file).not.toMatch(/\beager\b/);
+    }
   });
 });

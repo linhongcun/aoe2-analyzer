@@ -8,6 +8,7 @@ import { mapCatalogToSearchItems } from '../../src/domain/mapSearchMeta';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../src/domain/productionMode';
 import { TYPE_ZH } from '../../src/domain/ratings';
 import { withSearchPy, type SearchItem } from '../../src/domain/search';
+import { cleanBuildingName } from '../../src/domain/unitOrder';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { ALL } from '../../src/shared/nav/sections';
 
@@ -44,22 +45,23 @@ export function buildFullSearchIndex(): SearchItem[] {
       pyi: c.pyi,
     }),
   );
-  collapse(CORE.units, CORE.fam).forEach(({ u, elite }) =>
+  collapse(CORE.units, CORE.fam).forEach(({ u, elite }) => {
+    const site = cleanBuildingName(u.bz);
     items.push({
       kind: 'unit',
       id: String(u.id),
       zh: u.zh,
       en: u.en,
       href: `/unit/${u.id}`,
-      sub: elite ? `${u.bz} · 含精锐` : u.bz,
+      sub: elite ? `${site} · 含精锐` : site,
       alt: elite ? [elite.zh, elite.en.toLowerCase()] : undefined,
       aliases: UNIT_ALIASES[u.id],
       keywords: [...new Set([...u.armc, ...(elite?.armc ?? [])].map(([name]) => name).filter((name) => !/^类别\d+$/.test(name)))],
       py: u.py,
       pyi: u.pyi,
       altPy: elite ? [{ py: elite.py, pyi: elite.pyi }] : undefined,
-    }),
-  );
+    });
+  });
   CORE.techs.forEach((t) =>
     items.push({
       kind: 'tech',

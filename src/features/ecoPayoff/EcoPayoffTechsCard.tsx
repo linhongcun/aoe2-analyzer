@@ -87,7 +87,7 @@ export function EcoPayoffTechsCard({
                               disabled={isFree}
                               onChange={() => onToggleTech(t.id)}
                             />
-                            <TechIcon t={t} />
+                            <TechIcon t={t} eager />
                             <span className="eco-check-name">{t.zh}</span>
                           </label>
                           {isPayoffCivTechId(t.id) && <span className="ds-muted-xs">{t.bz.replace(/\n/g, '')}独特科技</span>}

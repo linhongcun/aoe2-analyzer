@@ -584,9 +584,14 @@ describe('Platform, qtyStepper & AgePicker options', () => {
       stepQuantity('2', 1, bounds), stepQuantity('10', 1, bounds),
       buildAgeOptions([2, 3, 4]).map((o) => o.age),
       existsSync('public/img/atmosphere'), existsSync('src/shared/utils/atmosphereArt.ts'),
+      /cleanBuildingName\(u\.bz\)/.test(readFileSync('src/features/search/hooks.ts', 'utf8')),
+      /cleanBuildingName\(u\.bz\)/.test(readFileSync('src/features/units/components/UnitDetail.tsx', 'utf8')),
+      /cleanBuildingName\(unit\.bz\)/.test(readFileSync('src/features/units/components/UnitCatalogResults.tsx', 'utf8')),
+      /cleanBuildingName\(activeUnit\.bz\)/.test(readFileSync('src/features/units/components/UnitPreviewPanel.tsx', 'utf8')),
+      /cleanBuildingName\(unit\.bz\)/.test(readFileSync('src/domain/dashboardEconomyUnits.ts', 'utf8')),
     ]).toEqual([
       true, false, expect.stringContaining('K'), expect.stringContaining('K'),
-      3.5, null, false, true, '3', '10', [2, 3, 4], false, false,
+      3.5, null, false, true, '3', '10', [2, 3, 4], false, false, true, true, true, true, true,
     ]);
   });
 });

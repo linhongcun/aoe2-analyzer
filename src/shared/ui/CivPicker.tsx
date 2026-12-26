@@ -387,7 +387,7 @@ export function CivPicker({
         }}
       >
         {cur && selectedPrefix ? <span className="cp-lab">{selectedPrefix}</span> : null}
-        {cur ? <CivIcon c={cur} /> : null}
+        {cur ? <CivIcon c={cur} eager /> : null}
         <span className="cp-name">
           {cur ? cur.zh : (emptyText ?? none)}
           {cur && !compactTrigger && <small> {cur.en}</small>}

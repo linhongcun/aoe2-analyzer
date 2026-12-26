@@ -6,6 +6,7 @@ import { civNote, dupIdsIn } from '../../../domain/dupNames';
 import { formatHp } from '../../../domain/hpFormat';
 import { AGE_ZH } from '../../../domain/ratings';
 import type { Unit } from '../../../domain/types';
+import { cleanBuildingName } from '../../../domain/unitOrder';
 import { trainingSites } from '../../../domain/unitTrainingSites';
 import { CostView, UnitIcon, img } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -19,7 +20,7 @@ function TrainingLabel({ unit, civ, core }: { unit: Unit; civ: string; core: Cor
   const available = trainingSites(unit, civ);
   const { primary, conditional, exceptions } = available?.kind === 'available' ? available : {};
   const prefix = exceptions?.length ? '通常：' : !civ && !conditional && primary?.civ ? `${civByEn(primary.civ)?.zh ?? primary.civ}：` : '';
-  const name = primary ? (core.buildingById[primary.building]?.zh ?? '资料待核') : unit.bz || '—';
+  const name = primary ? (core.buildingById[primary.building]?.zh ?? '资料待核') : cleanBuildingName(unit.bz) || '—';
   const tech = conditional && core.techById[conditional.tech];
   const note = exceptions?.[0]
     ? `${exceptions.map(({ civ: owner }) => (owner ? (civByEn(owner)?.zh ?? owner) : '')).join('、')}：${core.buildingById[exceptions[0].building]?.zh ?? '资料待核'}`
