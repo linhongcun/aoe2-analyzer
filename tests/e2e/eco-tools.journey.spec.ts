@@ -202,3 +202,48 @@ test('工具页页尾统一：9 页单一相关工具地标、模拟器双场景
   await expect(conSrc).toHaveAttribute('target', '_blank');
   await expect(conSrc).toHaveAttribute('aria-label', '公开多人施工规则（算法依据，外链）');
 });
+
+test('eco-payoff & construction eager above-the-fold icons stay bounded while dropdown options stay lazy (issue 2618)', async ({ page }) => {
+  await openRoute(page, '/eco-payoff', '[data-testid="eco-lead"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const ecoStats = await page.evaluate(() => {
+    const eagerImgs = [...document.querySelectorAll<HTMLImageElement>('img.uico[loading="eager"], img.ico[loading="eager"]')];
+    const leadIcon = document.querySelector<HTMLImageElement>('.eco-identity-main img.uico');
+    return {
+      eagerCount: eagerImgs.length,
+      allSquare: eagerImgs.every((img) => Number(img.getAttribute('width')) > 0 && img.getAttribute('width') === img.getAttribute('height')),
+      leadLoading: leadIcon?.getAttribute('loading'),
+      leadPriority: leadIcon?.getAttribute('fetchpriority'),
+      triggerLoading: document.querySelector<HTMLImageElement>('#eco-civ img.ico')?.getAttribute('loading'),
+    };
+  });
+  expect(ecoStats.eagerCount).toBeGreaterThan(0);
+  expect(ecoStats.eagerCount).toBeLessThanOrEqual(14);
+  expect(ecoStats.allSquare).toBe(true);
+  expect(ecoStats.leadLoading).toBe('eager');
+  expect(ecoStats.leadPriority).toBe('high');
+  expect(ecoStats.triggerLoading).toBe('eager');
+  await page.locator('#eco-civ').click();
+  await expect(page.locator('.cp-opt img.ico').first()).toHaveAttribute('loading', 'lazy');
+  await page.keyboard.press('Escape');
+
+  await openRoute(page, '/construction', '#construction-result-title', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const conStats = await page.evaluate(() => {
+    const eagerImgs = [...document.querySelectorAll<HTMLImageElement>('img.uico[loading="eager"], img.ico[loading="eager"]')];
+    const leadIcon = document.querySelector<HTMLImageElement>('.con-identity-main img.uico');
+    return {
+      eagerCount: eagerImgs.length,
+      allSquare: eagerImgs.every((img) => Number(img.getAttribute('width')) > 0 && img.getAttribute('width') === img.getAttribute('height')),
+      leadLoading: leadIcon?.getAttribute('loading'),
+      leadPriority: leadIcon?.getAttribute('fetchpriority'),
+      triggerLoading: document.querySelector<HTMLImageElement>('#construction-civ img.ico')?.getAttribute('loading'),
+    };
+  });
+  expect(conStats.eagerCount).toBeGreaterThan(0);
+  expect(conStats.eagerCount).toBeLessThanOrEqual(9);
+  expect(conStats.allSquare).toBe(true);
+  expect(conStats.leadLoading).toBe('eager');
+  expect(conStats.leadPriority).toBe('high');
+  expect(conStats.triggerLoading).toBe('eager');
+  await page.locator('#construction-civ').click();
+  await expect(page.locator('.cp-opt img.ico').first()).toHaveAttribute('loading', 'lazy');
+});

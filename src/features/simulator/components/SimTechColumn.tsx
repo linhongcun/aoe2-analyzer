@@ -131,7 +131,7 @@ export function SimTechColumn({ state, groupsModel, teamBonuses, summaryBar, onT
 
                       <div className="simw-tech-identity">
                         <Link className="simw-tech-link" to={`/tech/${tech.id}`} onClick={(e) => onBeforeDetailLink?.(e.currentTarget)}>
-                          <TechIcon t={tech} />
+                          <TechIcon t={tech} eager />
                           <span className="simw-tech-name">{tech.zh}</span>
                         </Link>
                         {effAgeShort && <span className="simw-age-tag nw">{effAgeShort}</span>}

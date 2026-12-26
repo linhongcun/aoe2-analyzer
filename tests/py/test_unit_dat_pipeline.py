@@ -502,6 +502,18 @@ class UnitDatPipelineTests(unittest.TestCase):
                 for forbidden in ('onHitParams', 'damagedTargetParams', 'lowHpTransformDetail', 'deathHealDetail', 'rangedChargeProjectile'):
                     self.assertNotIn(forbidden, u['form'])
 
+    def test_unit_building_names_have_no_whitespace(self):
+        # issue 2618: units_build.main must strip <br> plus trailing whitespace like techs_build/buildings_build.
+        src = inspect.getsource(units_build.main)
+        self.assertIn("re.sub(r'<br>\\s*', '', z.get(str(b['name_string_id']), b['name']))", src)
+        self.assertNotIn("z.get(str(b['name_string_id']), b['name']).replace('<br>', '')", src)
+        dirty = [(u['id'], u['bz']) for u in self.units if re.search(r'\s', u.get('bz', ''))]
+        self.assertEqual(dirty, [])
+        self.assertEqual(self.by_id[280]['bz'], '攻城武器厂')
+        self.assertEqual(self.by_id[1811]['bz'], '强化教堂')
+        self.assertEqual(self.by_id[83]['bz'], '城镇中心')
+        self.assertEqual(self.by_id[4]['bz'], '靶场')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -9,6 +9,7 @@ import { allCivBonuses } from '../../domain/civBonus';
 import { TYPE_ZH } from '../../domain/ratings';
 import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
+import { cleanBuildingName } from '../../domain/unitOrder';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { useLazyResource } from '../../shared/utils/useCoreTrees';
 
@@ -125,14 +126,15 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
     const fams = core ? collapse(core.units, core.fam) : [];
     const dup = dupIdsIn(fams.map((x) => x.u));
     if (core)
-      fams.forEach(({ u, elite }) =>
+      fams.forEach(({ u, elite }) => {
+        const site = cleanBuildingName(u.bz);
         items.push({
           kind: 'unit',
           id: String(u.id),
           zh: u.zh,
           en: u.en,
           href: `/unit/${u.id}`,
-          sub: elite ? `${u.bz} · 含精锐` : u.bz,
+          sub: elite ? `${site} · 含精锐` : site,
           img: `units/${u.pic}.webp`,
           alt: elite ? [elite.zh, elite.en.toLowerCase()] : undefined,
           aliases: UNIT_ALIASES[u.id],
@@ -141,8 +143,8 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
           pyi: u.pyi,
           altPy: elite ? [{ py: elite.py, pyi: elite.pyi }] : undefined,
           civNote: dup.has(u.id) ? civNote(u, (en) => civByEn(en)?.zh) : undefined,
-        }),
-      );
+        });
+      });
     core?.techs.forEach((t) =>
       items.push({
         kind: 'tech',

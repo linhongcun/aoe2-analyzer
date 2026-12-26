@@ -307,3 +307,35 @@ test('simulator tech audit R1 regressions: conscription, 909->910, explicit tech
   await expect(page.locator('#sim-tech-audit')).toBeVisible();
   await assertHeadingInView('dashboard top CTA 390', false);
 });
+
+test('simulator eager above-the-fold icons stay bounded while dropdown options & lower panels stay lazy (issue 2618)', async ({ page }) => {
+  await openRoute(page, '/simulator?u=38&civ=Franks&age=3', '[data-t="simw-live-card"]', { viewport: { width: 1280, height: 900 }, theme: 'light' });
+  const simStats = await page.evaluate(() => {
+    const eagerImgs = [...document.querySelectorAll<HTMLImageElement>('img.uico[loading="eager"], img.ico[loading="eager"]')];
+    const leadIcon = document.querySelector<HTMLImageElement>('.simw-live-who img.uico');
+    const lowerEager = [...document.querySelectorAll<HTMLImageElement>('#sim-full-result img.uico[loading="eager"], #sim-tech-audit img.uico[loading="eager"], #sim-tech-audit img.ico[loading="eager"]')];
+    return {
+      eagerCount: eagerImgs.length,
+      allSquare: eagerImgs.every((img) => Number(img.getAttribute('width')) > 0 && img.getAttribute('width') === img.getAttribute('height')),
+      leadLoading: leadIcon?.getAttribute('loading'),
+      leadDecoding: leadIcon?.getAttribute('decoding'),
+      leadPriority: leadIcon?.getAttribute('fetchpriority'),
+      lowerEagerCount: lowerEager.length,
+    };
+  });
+  expect(simStats.eagerCount).toBeGreaterThan(0);
+  expect(simStats.eagerCount).toBeLessThanOrEqual(19);
+  expect(simStats.allSquare).toBe(true);
+  expect(simStats.leadLoading).toBe('eager');
+  expect(simStats.leadDecoding).toBe('sync');
+  expect(simStats.leadPriority).toBe('high');
+  expect(simStats.lowerEagerCount).toBe(0);
+
+  await page.locator('.simw-tech-row input[type="checkbox"]').first().check();
+  await expect(page.locator('.simw-tech-row input[type="checkbox"]').first()).toBeChecked();
+
+  const unitTrigger = page.locator('.unitpick .cp-trigger').first();
+  await expect(unitTrigger.locator('img.uico')).toHaveAttribute('loading', 'eager');
+  await unitTrigger.click();
+  await expect(page.locator('.up-opt img.uico').first()).toHaveAttribute('loading', 'lazy');
+});

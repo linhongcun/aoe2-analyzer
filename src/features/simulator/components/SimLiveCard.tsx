@@ -131,7 +131,7 @@ export function SimLiveCard({ unit, civ, age, base, cur, dps, selectedCount, sum
       <div className="simw-live-card ds-panel">
         <div className="simw-live-head">
           <div className="simw-live-who">
-            <UnitIcon u={unit} />
+            <UnitIcon u={unit} eager fetchPriority="high" />
             <div className="simw-live-who-copy">
               <strong className="simw-live-unit">{unit.zh}</strong>
               <span className="simw-live-sub">

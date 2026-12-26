@@ -9,14 +9,42 @@ import { Icon, type IconName } from './Icon';
 
 export const img = (p: string) => `${import.meta.env.BASE_URL}img/${p}`;
 
-export const CivIcon = ({ c, alt }: { c: Pick<Civ, 'en'>; alt?: string }) => (
-  <img className="ico" src={img(`civs/${c.en.toLowerCase()}.webp`)} alt={alt ?? c.en} loading="lazy" />
+type FetchPriority = 'high' | 'low' | 'auto';
+const imgPriorityAttr = (fetchPriority?: FetchPriority): Record<string, string> => (fetchPriority ? { fetchpriority: fetchPriority } : {});
+
+export const CivIcon = ({ c, alt, eager = false, fetchPriority }: { c: Pick<Civ, 'en'>; alt?: string; eager?: boolean; fetchPriority?: FetchPriority }) => (
+  <img
+    className="ico"
+    src={img(`civs/${c.en.toLowerCase()}.webp`)}
+    alt={alt ?? c.en}
+    width={96}
+    height={96}
+    loading={eager ? 'eager' : 'lazy'}
+    {...imgPriorityAttr(fetchPriority)}
+  />
 );
-export const UnitIcon = ({ u, big }: { u: Unit; big?: boolean }) => (
-  <img className={big ? 'uico big' : 'uico'} src={img(`units/${u.pic}.webp`)} alt="" loading="lazy" decoding="async" />
+export const UnitIcon = ({ u, big, eager = false, fetchPriority }: { u: Unit; big?: boolean; eager?: boolean; fetchPriority?: FetchPriority }) => (
+  <img
+    className={big ? 'uico big' : 'uico'}
+    src={img(`units/${u.pic}.webp`)}
+    alt=""
+    width={128}
+    height={128}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding={eager ? 'sync' : 'async'}
+    {...imgPriorityAttr(fetchPriority)}
+  />
 );
-export const TechIcon = ({ t, big }: { t: Pick<Tech, 'pic'>; big?: boolean }) => (
-  <img className={big ? 'uico big' : 'uico'} src={img(`techs/${t.pic}.webp`)} alt="" loading="lazy" />
+export const TechIcon = ({ t, big, eager = false, fetchPriority }: { t: Pick<Tech, 'pic'>; big?: boolean; eager?: boolean; fetchPriority?: FetchPriority }) => (
+  <img
+    className={big ? 'uico big' : 'uico'}
+    src={img(`techs/${t.pic}.webp`)}
+    alt=""
+    width={128}
+    height={128}
+    loading={eager ? 'eager' : 'lazy'}
+    {...imgPriorityAttr(fetchPriority)}
+  />
 );
 /** 单位链接；传入 elite 时表示“普通+精锐”合并条目，名称后带「精锐」小标 */
 export const UnitLink = ({ u, elite, civ, civLabel }: { u: Unit; elite?: Unit; civ?: string; civLabel?: string }) => (
@@ -179,8 +207,16 @@ export function TechReleaseBadge({ t, large = false }: { t: Pick<Tech, 'dlc' | '
   return large ? <DlcBadgeL i={t.dlc} /> : <DlcBadge i={t.dlc} />;
 }
 
-export const BuildingIcon = ({ b, big }: { b: Pick<Building, 'pic'>; big?: boolean }) => (
-  <img className={big ? 'uico big' : 'uico'} src={img(`buildings/${b.pic}.webp`)} alt="" loading="lazy" />
+export const BuildingIcon = ({ b, big, eager = false, fetchPriority }: { b: Pick<Building, 'pic'>; big?: boolean; eager?: boolean; fetchPriority?: FetchPriority }) => (
+  <img
+    className={big ? 'uico big' : 'uico'}
+    src={img(`buildings/${b.pic}.webp`)}
+    alt=""
+    width={128}
+    height={128}
+    loading={eager ? 'eager' : 'lazy'}
+    {...imgPriorityAttr(fetchPriority)}
+  />
 );
 export const BuildingLink = ({ b }: { b: Building }) => (
   <Link className="ulink bl" to={`/building/${b.id}`}>

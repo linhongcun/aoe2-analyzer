@@ -22,6 +22,7 @@ import { calculateGarrisonHealing, DEFAULT_HEALING_CONFIG } from '../../src/doma
 import { formatHp } from '../../src/domain/hpFormat';
 import { calculateProduction, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import { search, type SearchItem } from '../../src/domain/search';
+import { buildFullSearchIndex } from './searchTestIndex';
 import { makeSimContext, simulate, type SimContext } from '../../src/domain/simulator';
 import { emptyTrainTotal, evaluateTrainTotal } from '../../src/domain/trainTotal';
 import type { Trees } from '../../src/domain/types';
@@ -213,6 +214,16 @@ describe('Unit display formatting, special civ/unit regressions & P0 guards', ()
       for (const [cls] of [...(u.atks ?? []), ...(u.armc ?? [])]) {
         expect(cls, `u=${u.id}`).not.toMatch(/^类别\d+$/);
       }
+      expect(u.bz, `u=${u.id} bz`).not.toMatch(/\s/);
     }
+    expect(cleanBuildingName('攻城\n武器厂')).toBe('攻城武器厂');
+    expect(cleanBuildingName('靶场\n')).toBe('靶场');
+    const fullIdx = buildFullSearchIndex();
+    const unitSub = (id: number) => fullIdx.find((x) => x.kind === 'unit' && x.id === String(id))?.sub;
+    expect(unitSub(280)).toBe('攻城武器厂');
+    expect(unitSub(1811)).toBe('强化教堂');
+    expect(unitSub(83)).toBe('城镇中心');
+    expect(unitSub(4)).toBe('靶场');
+    expect(unitSub(1010)).toBe('靶场 · 含精锐');
   });
 });

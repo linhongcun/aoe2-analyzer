@@ -12,6 +12,7 @@ import { unitPath } from './simRoute';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import type { Tech, Unit } from './types';
 import { unitCost } from './unitCost';
+import { cleanBuildingName } from './unitOrder';
 import { trainingAtBuilding } from './unitTrainingSites';
 
 export type { EconomyContext };
@@ -119,7 +120,7 @@ export function computeFoodFreeUnits(ctx: EconomyContext): FoodFreeUnitLine[] {
       return {
         unit,
         elite: entry.elite ?? null,
-        buildingName: ctx.core.buildingById[unit.b]?.zh ?? unit.bz.replace(/\s+/g, ' '),
+        buildingName: ctx.core.buildingById[unit.b]?.zh ?? cleanBuildingName(unit.bz),
         weaponFormIds: [unit.form?.id, entry.elite?.form?.id].filter((id): id is number => typeof id === 'number'),
         civCount: unit.civs.length,
         civEns: unit.civs,
