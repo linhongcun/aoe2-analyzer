@@ -48,6 +48,8 @@ export function FormationSteadyWorkspace({
   relicBlocked = false,
   supplyPanelOpen = false,
   hasBackfillRelicSource = false,
+  detailsOpen = false,
+  detailsBodyId,
   frontlineBlocked = false,
   onToggleSupplyPanel,
   onSupplyDraftErrorChange,
@@ -79,6 +81,8 @@ export function FormationSteadyWorkspace({
   readonly relicBlocked?: boolean;
   readonly supplyPanelOpen?: boolean;
   readonly hasBackfillRelicSource?: boolean;
+  readonly detailsOpen?: boolean;
+  readonly detailsBodyId?: string;
   readonly frontlineBlocked?: boolean;
   readonly onToggleSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
@@ -159,6 +163,8 @@ export function FormationSteadyWorkspace({
           relic={relic}
           relicBlocked
           hasBackfillRelicSource={hasBackfillRelicSource}
+          detailsOpen={detailsOpen}
+          detailsBodyId={detailsBodyId}
           onToggleOpen={onToggleSupplyPanel}
           onUpdateSteady={onUpdateSteady}
           onSupplyDraftErrorChange={onSupplyDraftErrorChange}
@@ -318,6 +324,8 @@ export function FormationSteadyWorkspace({
         relicBlocked={false}
         frontlineBlocked={frontlineBlocked}
         hasBackfillRelicSource={hasBackfillRelicSource}
+        detailsOpen={detailsOpen}
+        detailsBodyId={detailsBodyId}
         onToggleOpen={onToggleSupplyPanel}
         onUpdateSteady={onUpdateSteady}
         onSupplyDraftErrorChange={onSupplyDraftErrorChange}

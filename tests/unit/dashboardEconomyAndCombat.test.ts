@@ -79,8 +79,8 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
     expect(PAYOFF_TARGETS).toEqual([202, 203, 221, 55, 182, 278, 279, 213, 249, 14, 13, 12]);
     expect(UNSUPPORTED_PAYOFF_TARGETS.map((x) => x.id)).toEqual([14, 13, 213, 249]);
     const campTargets = [202, 203, 221, 55, 182, 278, 279] as const;
-    const expectedComplete = [46, 46, 30, 44, 35, 46, 28];
-    const expectedEstimated = [8, 8, 5, 10, 6, 7, 6];
+    const expectedComplete = [50, 50, 31, 49, 39, 50, 32];
+    const expectedEstimated = [4, 4, 4, 5, 2, 3, 2];
     const expectedBlocked = [1, 1, 0, 1, 1, 2, 2];
     campTargets.forEach((t, i) => {
       const res = computeEcoPayoffTarget(ctx, t);
@@ -92,10 +92,10 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
       ]);
     });
     expect(computeEcoPayoffTarget(ctx, 55).slowestRanked[0]!.item).toMatchObject({ civ: 'Turks', clock: '7:44' });
-    expect(computeEcoPayoffTarget(ctx, 55).estimatedRows.find((r) => r.civ === 'Malians')).toMatchObject({ clock: '7:19' });
+    expect(computeEcoPayoffTarget(ctx, 55).finiteRows.find((r) => r.civ === 'Malians')).toMatchObject({ clock: '7:19' });
     expect(computeEcoPayoffTarget(ctx, 202).fastestRanked[0]!.item).toMatchObject({ civ: 'Vietnamese', clock: '2:36' });
     const doubleAxe = computeEcoPayoffTarget(ctx, 202);
-    expect([doubleAxe.freeRows.length, doubleAxe.finiteRows.length, doubleAxe.estimatedRows.length, doubleAxe.blockedRows.length, doubleAxe.unavailableRows.length]).toEqual([1, 46, 8, 1, 0]);
+    expect([doubleAxe.freeRows.length, doubleAxe.finiteRows.length, doubleAxe.estimatedRows.length, doubleAxe.blockedRows.length, doubleAxe.unavailableRows.length]).toEqual([1, 50, 4, 1, 0]);
     expect(doubleAxe.fastestRanked[0]!.item.balance).toBeCloseTo(156.84, 2);
     expect(doubleAxe.slowestCollapsed.baselineGroup).toMatchObject({ count: 36 });
     expect(doubleAxe.slowestCollapsed.baselineGroup?.representative.item.balance).toBeCloseTo(281.27, 2);

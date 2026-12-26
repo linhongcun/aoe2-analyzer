@@ -104,7 +104,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     }
     let addedCarry = false, addedSpd = false;
     for (const e of activeEffects) {
-      if (e.kind === 'attr' && e.target === 'class:4' && e.attr === 'carry' && e.op === 'add' && (e.v ?? 0) > 0 && !addedCarry) {
+      if (e.kind === 'attr' && e.target === 'class:4' && e.attr === 'carry' && e.op === 'add' && (e.v ?? 0) > 0 && !addedCarry && !gModel.applied.some((a) => a.label.includes('携带量'))) {
         addedCarry = true; f2 += Math.min(1.5, (e.v ?? 0) * 0.48); addF(`村民资源携带量 +${e.v}`);
       }
       if (e.kind === 'attr' && e.target === 'class:4' && e.attr === 'speed' && e.op === 'mul' && (e.v ?? 1) > 1.05 && !addedSpd && !gModel.applied.some((a) => a.label.includes('移速'))) {
@@ -117,9 +117,9 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       }
     }
     const resIds = new Set<number>(activeEffects.filter((e): e is EcoEffectLike & { res: number } => e.kind === 'res' && typeof e.res === 'number').map((e) => e.res));
-    if (resIds.has(299)) { f2 += 0.55; addF('食物采集额外收益'); }
+    if (resIds.has(299) && !gModel.applied.some((a) => a.label.includes('食物交存'))) { f2 += 0.55; addF('食物采集额外收益'); }
     if (!isNone && resIds.has(276)) {
-      f2 += 0.65;
+      if (!gModel.applied.some((a) => a.label.includes('采金交存'))) f2 += 0.65;
       addF(`村民存放黄金额外 +${Math.round(activeEffects.find((e) => e.kind === 'res' && e.res === 276 && typeof e.v === 'number')?.v ?? 10)}%`);
     }
     if (resIds.has(215)) { f2 += 0.5; addF('采果额外存放食物加成'); }

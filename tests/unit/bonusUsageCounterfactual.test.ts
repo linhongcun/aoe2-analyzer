@@ -143,12 +143,17 @@ describe('issue 2623 新增工具类别真实引擎双向反事实对账', () =>
     }
     expect([hasTool('Sicilians-1', 'formations', true), hasTool('Sicilians-1', 'sim', false)]).toEqual([true, true]);
 
-    // Khitans-0 负例：牧场稳态未闭环，不预支 formations
+    // Khitans-0 正向部分闭环（issue 2627）：储量闭环已接入 formations（110/1035）与 sandboxFree（四时代阶梯），产食速率仍未闭环
     const khPr = calculateProduction(prodCtx, { civ: 'Khitans', age: 4, techs: [], walk: 4, farm: 1, rows: [{ unit: 83, building: 109, count: '1' }] });
     expect(khPr.errors).toEqual([]);
     const khReseed = estimateImperialFarmReseed({ ctx: prodCtx, civ: 'Khitans', productionResult: khPr, villagers: 50, pvMilli: 1000, popPoolMilli: 200_000, foodTask: 'farm' });
     const khPasture = (E as { civSupply?: { khitanPasture?: { steadyRateClosed?: boolean } } }).civSupply?.khitanPasture;
-    expect([khPasture?.steadyRateClosed, khReseed.kind, bonusUsage(byId('Khitans-0'))]).toEqual([false, 'unmodeled-khitans', []]);
+    expect(khPasture?.steadyRateClosed).toBe(false);
+    expect(khReseed.kind).toBe('ok');
+    if (khReseed.kind === 'ok') {
+      expect([khReseed.isPasture, khReseed.farmWoodCost, khReseed.foodPerFarm]).toEqual([true, 110, 1035]);
+    }
+    expect([hasTool('Khitans-0', 'formations', true, true), hasTool('Khitans-0', 'sandboxFree', true, true), hasTool('Khitans-0', 'sim', false)]).toEqual([true, true, true]);
   });
 
   it('earlyAge：双向核对 7 个预期加成与 13 条映射存在且真实提前解锁（含 Khitans-3/474）', () => {
@@ -284,13 +289,13 @@ describe('issue 2623 新增工具类别真实引擎双向反事实对账', () =>
     expect([sarM.errors, briM.errors, sarM.fee, briM.fee, hasTool('Saracens-0', 'market', true)]).toEqual([[], [], 0.05, 0.3, true]);
   });
 
-  it('sandboxFree：全部 6 条正行直接调用 planCustomBuild，先验 feasible 且未回退 Generic 再对比同文明去效果差值', () => {
+  it('sandboxFree：全部 7 条正行直接调用 planCustomBuild，先验 feasible 且未回退 Generic 再对比同文明去效果差值', () => {
     const expectedSandboxFree = Object.entries(EXTRA_USAGE)
       .filter(([, rows]) => rows.some((r) => r.tool === 'sandboxFree' && r.on))
       .map(([id]) => id)
       .sort();
-    expect(expectedSandboxFree).toEqual(['Byzantines-3', 'Cumans-0', 'Franks-3', 'Koreans-0', 'Poles-2', 'Turks-2']);
-    for (const id of expectedSandboxFree) expect(hasTool(id, 'sandboxFree', true), id).toBe(true);
+    expect(expectedSandboxFree).toEqual(['Byzantines-3', 'Cumans-0', 'Franks-3', 'Khitans-0', 'Koreans-0', 'Poles-2', 'Turks-2']);
+    for (const id of expectedSandboxFree) expect(hasTool(id, 'sandboxFree', true, id === 'Khitans-0'), id).toBe(true);
 
     const planWithEco = (civ: string, goal: Parameters<typeof planCustomBuild>[1], ecoData: EcoData = E) => {
       const res = planCustomBuild({ ...plannerCtx, eco: ecoData }, goal);

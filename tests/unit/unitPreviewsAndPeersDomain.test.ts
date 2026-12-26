@@ -11,6 +11,8 @@ import { buildFamilies } from '../../src/domain/family';
 import { formatProductionNumber, ratePerMinute } from '../../src/domain/formatTime';
 import { CUMAN_MERCENARY_KIPCHAK_ID } from '../../src/domain/gameIds';
 import { calculateProduction } from '../../src/domain/production';
+import { evaluateTrainTotal } from '../../src/domain/trainTotal';
+import { decodeTrainTotal } from '../../src/features/production/trainTotalCodec';
 import { makeSimContext, simulate, type SimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
 import { entryMatchesCiv, formatAutoStatDelta, formatAutoStatValue, unitAgeChanges } from '../../src/domain/unitAgeChanges';
@@ -243,5 +245,48 @@ describe('Unit sustained preview & peer comparisons (#1811 / #1881)', () => {
     expect(buildPeerManualDuelHref(peers!.columns[0]!, 'Franks')).toContain('/duel?');
     expect(buildPeerMetricRows(peers!.archetype, 'melee', peers!.columns, false).length).toBeGreaterThan(0);
     expect(safeAtks(pal)).toBeDefined();
+  });
+
+  it('issue 2627: 单兵持续预览继承手选生产科技，trainTotalHref 严守不含 213/249', () => {
+    const vil = core.unitById[83]!;
+    const mk = (selectedTechIds: readonly number[]) =>
+      computeUnitSustainedPreview({
+        u: vil, core, trees, context: { en: 'Franks', zh: '法兰克' }, canTrain: true,
+        isAlternateForm: false, routeAge: 4, selectedTechIds,
+      });
+
+    const pNone = mk([]);
+    const pWb = mk([213]);
+    const pBoth = mk([213, 249]);
+    const pLoom = mk([22]);
+    expect([pNone?.kind === 'ready' && pNone.total, pWb?.kind === 'ready' && pWb.total, pBoth?.kind === 'ready' && pBoth.total]).toEqual([5, 5, 4]);
+    expect(pLoom?.kind === 'ready' && [pLoom.total, pLoom.hasUnapplicableSelection, pLoom.inheritedTechIds]).toEqual([5, true, []]);
+    if (pBoth?.kind === 'ready') {
+      expect(pBoth.productionHref).toContain('techs=213%2C249');
+      expect(pBoth.trainTotalHref).not.toContain('213');
+      expect(pBoth.trainTotalHref).not.toContain('249');
+      const ttDecoded = decodeTrainTotal(pBoth.trainTotalHref.split('?')[1]!);
+      expect(evaluateTrainTotal({ core, trees }, ttDecoded.config).invalidTechIds).toEqual([]);
+      expect(pBoth.resources.reduce((s, r) => s + r.villagers, 0)).toBeCloseTo(3.98, 2);
+    }
+
+    // 16 项减价/加速/解锁代表样本与火枪手化学去重
+    const checkCivUnit = (uid: number, civ: string, zh: string, age: number, sel: number[]) =>
+      computeUnitSustainedPreview({ u: core.unitById[uid]!, core, trees, context: { en: civ, zh }, canTrain: true, isAlternateForm: false, routeAge: age, selectedTechIds: sel });
+    const perBase = checkCivUnit(4, 'Persians', '波斯', 4, []);
+    const perKam = checkCivUnit(4, 'Persians', '波斯', 4, [488]);
+    expect([perBase?.kind === 'ready' && perBase.total, perKam?.kind === 'ready' && perKam.total]).toEqual([8, 5]);
+    const polBase = checkCivUnit(38, 'Poles', '波兰', 4, []);
+    const polSzl = checkCivUnit(38, 'Poles', '波兰', 4, [782]);
+    expect([polBase?.kind === 'ready' && polBase.total, polSzl?.kind === 'ready' && polSzl.total]).toEqual([14, 9]);
+    const malBase = checkCivUnit(473, 'Malay', '马来', 4, []);
+    const malLev = checkCivUnit(473, 'Malay', '马来', 4, [625]);
+    expect([malBase?.kind === 'ready' && malBase.total, malLev?.kind === 'ready' && malLev.total]).toEqual([10, 8]);
+    const hcChem = checkCivUnit(5, 'Franks', '法兰克', 4, [47]);
+    expect(hcChem?.kind === 'ready' && [hcChem.total, hcChem.unlockTechId, hcChem.inheritedTechIds]).toEqual([8, 47, []]);
+
+    // 未选文明通用态保留显式 techs=
+    const genKnight = computeUnitSustainedPreview({ u: core.unitById[38]!, core, trees, canTrain: true, isAlternateForm: false, routeAge: 3 });
+    expect(genKnight?.kind === 'ready' && [genKnight.mode, genKnight.productionHref.includes('techs=')]).toEqual(['generic', true]);
   });
 });

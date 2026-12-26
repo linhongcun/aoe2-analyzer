@@ -80,7 +80,7 @@ function armyCostLine(b: CivBonusEnt): BonusUsageLine | null {
 const gatherCache = new Map<string, ReturnType<typeof gatherModel>['applied']>();
 const gatherLines = (b: CivBonusEnt) => {
   let a = gatherCache.get(b.civ);
-  if (!a) gatherCache.set(b.civ, (a = gatherModel(4, b.civ).applied));
+  if (!a) gatherCache.set(b.civ, (a = gatherModel(4, b.civ, { farmTiles: 1 }).applied));
   return typeof b.idx === 'number' && gatherBonusIdx(b.civ).includes(b.idx) ? a.filter((l) => l.source === b.zh) : [];
 };
 
@@ -100,11 +100,7 @@ const mkRepairOff = (): BonusUsageLine => ({ tool: 'repair', name: USAGE_TOOL_ZH
 const DIRECT_USAGE_IDS = new Set(['Poles-0', 'Poles-2', 'Gurjaras-0', 'Gurjaras-1', 'Mapuche-1', 'Chinese-2', 'Sicilians-4']);
 
 function baseUsage(b: CivBonusEnt): BonusUsageLine[] {
-  if (b.id === 'Khmer-1')
-    return [
-      ...usageLines(b as CivBonusEnt & { idx: number }),
-      { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '免回仓与农田供给未计入采集模型，仍按原通用采集速度计算' },
-    ];
+  if (b.id === 'Khmer-1') return usageLines(b as CivBonusEnt & { idx: number });
   if (b.id === 'Khmer-0') return [mkSim(BONUS_SIM_SLICE.khmer0Line.on, BONUS_SIM_SLICE.khmer0Line.note)];
   if (b.id === 'Bengalis-0' || b.id === 'Wei-0')
     return [
@@ -112,7 +108,13 @@ function baseUsage(b: CivBonusEnt): BonusUsageLine[] {
       { tool: 'gather', name: USAGE_TOOL_ZH.gather, on: false, note: '赠送村民未计入采集模型；单个村民的采集速度不变' },
     ];
   if (DIRECT_USAGE_IDS.has(b.id)) return usageLines(b as CivBonusEnt & { idx: number });
-  if (b.id === 'Mayans-1') return [mkSim(BONUS_SIM_SLICE.mayans1Line.on, BONUS_SIM_SLICE.mayans1Line.note)];
+  if (b.id === 'Mayans-1') {
+    const g = gatherLines(b);
+    return [
+      mkSim(BONUS_SIM_SLICE.mayans1Line.on, BONUS_SIM_SLICE.mayans1Line.note),
+      ...(g.length ? [{ tool: 'gather' as const, name: USAGE_TOOL_ZH.gather, on: true, note: `采集速度已计入（${g.map((l) => l.label).join('、')}）` }] : []),
+    ];
+  }
   if (b.team) return b.src === 'eco' ? teamUsageLines(b) : b.src === 'text' && /repair/i.test(b.en) ? [mkRepairOff()] : [];
   if (typeof b.idx !== 'number') return [];
   const nb = b as CivBonusEnt & { idx: number };

@@ -215,16 +215,18 @@ function collectByproductEdges(config: ProductionConfig, supply: ProductionSuppl
 function rateForTask(mods: Mods, task: VillagerTask, config: ProductionConfig, extraWorkMul = 1): { ratePerSecond: number; workRate: number } {
   const base = eco.villager.tasks[task];
   if (!base) return { ratePerSecond: 0, workRate: 0 };
-  const workRate = base.workRate * (mods.work[task] ?? 1) * (mods.work.villager ?? 1) * (mods.productivity[task] ?? 1) * extraWorkMul;
-  const carry = base.carry * (mods.carryMul[task] ?? 1) * (mods.carryMul.villager ?? 1) + (mods.carryAdd[task] ?? 0) + (mods.carryAdd.villager ?? 0);
   const walkTiles = task === 'farm' || task === 'berries' || task === 'sheep' ? config.farm : config.walk;
-  const khmerFarm = config.civ === 'Khmer' && task === 'farm' && Boolean(eco.khmerFarm?.farms?.[0]?.workRate);
+  // issue 2627：高棉农田免回仓仅在 farmTiles > 0 时生效；0 格时保持通用 31.80/min 防 −5% 倒挂。
+  const khmerFarmActive = config.civ === 'Khmer' && task === 'farm' && walkTiles > 0 && Boolean(eco.khmerFarm?.farms?.[0]?.workRate);
+  const taskWorkMul = config.civ === 'Khmer' && task === 'farm' && !khmerFarmActive ? 1 : (mods.work[task] ?? 1);
+  const workRate = base.workRate * taskWorkMul * (mods.work.villager ?? 1) * (mods.productivity[task] ?? 1) * extraWorkMul;
+  const carry = base.carry * (mods.carryMul[task] ?? 1) * (mods.carryMul.villager ?? 1) + (mods.carryAdd[task] ?? 0) + (mods.carryAdd.villager ?? 0);
   const average = effectiveGatherRate({
     workRate,
     carry,
     speed: eco.villager.speed * mods.speed,
     walkTiles,
-    noReturnWalk: khmerFarm,
+    noReturnWalk: khmerFarmActive,
   });
   const deposit =
     task === 'gold'
@@ -303,7 +305,7 @@ export function productionSupplyGather(
   if (extraGtr) appliedLabels.push('大干道采金与圣物黄金加成已计入');
   if (config.civ === 'Aztecs') add(config.civ, 1, ['class:4:carry'], '阿兹特克村民携带量已计入');
   if (config.civ === 'Danes') add(config.civ, 0, ['res:299'], '丹麦村民与渔船食物交存加成已计入');
-  if (config.civ === 'Khmer' && supply.foodTask === 'farm' && eco.khmerFarm) add(config.civ, 1, ['task:farm:workRate'], '高棉农田免回仓连续估算已计入');
+  if (config.civ === 'Khmer' && foodTask === 'farm' && config.farm > 0 && eco.khmerFarm) add(config.civ, 1, ['task:farm:workRate'], '高棉农田免回仓连续估算已计入');
   if (config.civ === 'Malians') add(config.civ, 1, ['res:276'], '马里采金交存加成已计入');
   if (config.civ === 'Mayans')
     add(

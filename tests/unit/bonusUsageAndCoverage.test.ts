@@ -146,7 +146,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
 
   it('三档/103 已编码/五类仅文本子态、281 条双入口 SSR 审计与数字 .num.nw 包裹', () => {
     expect([ALL.length, ALL.filter((b) => bonusLevel(b) === 'all').length, ALL.filter((b) => bonusLevel(b) === 'part').length, ALL.filter((b) => bonusLevel(b) === 'none').length]).toEqual([
-      281, 199, 41, 41,
+      281, 200, 41, 40,
     ]);
     const encoded = ALL.filter((b) => b.encoded);
     const uProps = encoded.filter(isUnitProp);
@@ -161,7 +161,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
       const u = bonusUsage(b).length > 0;
       if (u) sub.usage++; else if (m > 0 && r) sub.both++; else if (m > 0) sub.mention++; else if (r) sub.raw++; else sub.none++;
     }
-    expect(sub).toEqual({ none: 4, mention: 11, raw: 4, both: 6, usage: 16 });
+    expect(sub).toEqual({ none: 4, mention: 10, raw: 4, both: 6, usage: 16 });
 
     expect(Object.keys(USAGE_TOOL_ZH)).toHaveLength(18);
     for (const [k, label] of Object.entries(USAGE_TOOL_ZH)) {

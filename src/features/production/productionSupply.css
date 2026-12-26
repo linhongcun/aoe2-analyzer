@@ -38,6 +38,14 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
 .supply-civ-note-box .note, .supply-load-error p, .supply-note-list { margin: 0; }
 
 .feitoria-rates-grid, .papermoney-tiers, .pasture-facts-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pasture-storage-wrap { display: grid; gap: var(--space-2); container-type: inline-size; }
+.pasture-storage-title { margin: 0; font-weight: 600; }
+.pasture-storage-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
+.pasture-storage-cell { gap: 2px; }
+.pasture-storage-cell small { font-size: var(--fs-xs); }
+@container (max-width: 418px) {
+  .pasture-storage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .supply-fact-card { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding: var(--space-2) var(--space-3); }
 .supply-fact-label { gap: var(--space-1); }
 .supply-fact-label .si { width: 18px; height: 18px; flex-shrink: 0; }

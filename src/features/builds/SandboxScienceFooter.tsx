@@ -82,7 +82,7 @@ export function SandboxScienceFooter() {
         <p>
           <strong>文明差异：</strong>
           高棉农田直接入库，外圈也不用回仓。仍计田内走动、工作率降低 <span className="num nw">5%</span> 和每块田{' '}
-          <span className="num nw">0.40 食/秒</span>的供给上限。高棉不会为外圈农田自动补磨坊。波兰大庄园能扩首圈，农田即时收获未计入。契丹牧场按通用农田近似。撒克逊人建成资源点的赠资 <span className="num nw">+35 食</span>、<span className="num nw">+10 石</span> 未计入沙盘。吴建成军事建筑或码头的赠资 <span className="num nw">+55 食</span> 未计入沙盘。
+          <span className="num nw">0.40 食/秒</span>的供给上限。高棉不会为外圈农田自动补磨坊。波兰大庄园能扩首圈，农田即时收获未计入。契丹开启维护木耗时，稳态补种按各时代研究齐全的牧场储量计算。排产建造步骤与产食速率暂按通用农田代理，双牧民实收待客户端实测。撒克逊人建成资源点的赠资 <span className="num nw">+35 食</span>、<span className="num nw">+10 石</span> 未计入沙盘。吴建成军事建筑或码头的赠资 <span className="num nw">+55 食</span> 未计入沙盘。
         </p>
         <p>
           <strong>模拟边界：</strong>

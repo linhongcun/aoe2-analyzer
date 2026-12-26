@@ -10,17 +10,10 @@ import './real-cost.css';
 const ORDER: GatherRes[] = ['Food', 'Wood', 'Gold', 'Stone'];
 
 const UNCOUNTED_REASON: Record<string, string> = {
-  Bohemians: '需研究科技，未建模',
-  Danes: '存放食物，未建模',
   Khitans: '按农田算，未建模',
-  Mayans: '资源多持续 15%，不是采集变快，暂不计入',
-  Malians: '存放黄金加成，未建模',
   Poles: '石矿工兼产黄金，未建模',
-  Portuguese: '采果兼产木材，未建模',
   Shu: '伐木兼产食物，未建模',
-  Sicilians: '农田升级，未建模',
-  Khmer: '免磨坊存放食物，未建模',
-  Aztecs: '携带量加成，未建模',
+  Khmer: '农田步距为 0 格，未套用免回仓',
 };
 
 const UNCOUNTED_REASON_BY_LABEL: Record<string, string> = { 波兰庄园农田加成: '大庄园替代磨坊，未建模' };

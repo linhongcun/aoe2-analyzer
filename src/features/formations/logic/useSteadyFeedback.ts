@@ -21,13 +21,29 @@ function isRecoverableFocus(el: Element | null): boolean {
   return Boolean(tid && TRANSIENT_FOCUS_TEST_IDS.has(tid));
 }
 
-function focusElementSafely(targetEl: HTMLElement) {
+export function focusElementSafely(targetEl: HTMLElement) {
   targetEl.focus({ preventScroll: true });
-  const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const topbarRect = document.querySelector('header.topbar')?.getBoundingClientRect();
+  const topbarBottom = topbarRect && topbarRect.bottom > 0 && topbarRect.top <= 0 ? topbarRect.bottom : 0;
   const rect = targetEl.getBoundingClientRect();
   if (rect.top < topbarBottom + 16 || rect.bottom > window.innerHeight - 16) {
     window.scrollBy(0, rect.top - (topbarBottom + 16));
   }
+}
+
+let lastSteadyDetailsTrigger: HTMLElement | null = null;
+export function rememberSteadyDetailsTrigger(el: HTMLElement | null) {
+  lastSteadyDetailsTrigger = el;
+}
+export function consumeSteadyDetailsTrigger(fallbackEl?: HTMLElement | null): HTMLElement | null {
+  const el = lastSteadyDetailsTrigger;
+  lastSteadyDetailsTrigger = null;
+  if (el) {
+    if (el.isConnected && !el.hasAttribute('disabled')) return el;
+    const fallback = document.querySelector<HTMLElement>('[data-testid="fm-steady-reseed-toggle"]');
+    if (fallback && !fallback.hasAttribute('disabled')) return fallback;
+  }
+  return fallbackEl && fallbackEl.isConnected && !fallbackEl.hasAttribute('disabled') ? fallbackEl : null;
 }
 
 export function useSteadyFeedback(options: {
@@ -78,6 +94,11 @@ export function useSteadyFeedback(options: {
     });
     const autoLabel = ev.hasExplicitTotal ? `手动 ${fmtPopValue(ev.total)} 人口` : '自动';
     const armyPop = fmtPopMilli(steady.heroPopMilli + steady.remainingPopMilli);
+    if (steady.farmReseed.kind === 'ok' && steady.farmReseed.isPasture) {
+      const reseedCount = steady.farmReseedClosed ? steady.reseedVillagersApplied : steady.farmReseed.villagers;
+      const reseedTag = steady.farmReseedClosed ? '已计入' : '另计';
+      return `${fmtInt(steady.villagers)} 名村民，余军 ${armyPop} 人口，补种伐木工 ${fmtInt(reseedCount)} 名${reseedTag}`;
+    }
     return `${modeLabel}，${autoLabel}，稳态余军 ${armyPop} 人口。`;
   }, [activeBundle, paceMinutes, pendingAnnounceSearch, projectionPending, search]);
 

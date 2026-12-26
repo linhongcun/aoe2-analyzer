@@ -217,23 +217,42 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   if (config.techs.some((id) => !availableTechs.has(id))) errors.push('方案含当前文明或时代不可用的科技，请清除不可用科技。');
   const supplyConfig = config.supply?.enabled === true ? config.supply : undefined;
   if (supplyConfig) errors.push(...validateProductionSupply(ctx, config, supplyConfig).errors);
-  const gatherOpts = { techIds: sel, availableTechIds: litTreeIds(ctx.trees, config.civ, 't') };
-  const gather = gatherModel(config.age, config.civ, { ...gatherOpts, walkTiles: config.walk, farmTiles: config.farm, includeCivEcoTechs: true });
-  applied.push(...gather.applied.map((x) => x.label));
+  const gatherOpts = { techIds: sel, availableTechIds: litTreeIds(ctx.trees, config.civ, 't'), farmTiles: config.farm };
+  const gather = gatherModel(config.age, config.civ, { ...gatherOpts, walkTiles: config.walk, includeCivEcoTechs: true });
   const effectiveSupplyConfig =
     supplyConfig && config.civ === 'Hindustanis' && config.age >= 3 && sel.has(506) && supplyConfig.grandTrunkRoad !== true
       ? { ...supplyConfig, grandTrunkRoad: true as const }
       : supplyConfig;
   const supplyGather = effectiveSupplyConfig ? productionSupplyGather({ ...config, supply: effectiveSupplyConfig }, sel) : null;
-  if (supplyGather) applied.push(...supplyGather.appliedLabels);
+  const khmerNonFarmSupply = Boolean(supplyGather && effectiveSupplyConfig && config.civ === 'Khmer' && effectiveSupplyConfig.foodTask !== 'farm');
+  if (supplyGather) {
+    for (const item of gather.applied) {
+      if (item.source && supplyGather.handledBonusTexts.has(item.source)) continue;
+      if (khmerNonFarmSupply && item.label.includes('农田免回仓')) continue;
+      applied.push(item.label);
+    }
+    applied.push(...supplyGather.appliedLabels);
+  } else {
+    applied.push(...gather.applied.map((x) => x.label));
+  }
   // .dat 还有存放收益等资源指令，不能只扫描旧真实费用支持的属性号而静默漏掉；同源项按 DAT 归属合并为一条。
   const civ = civByEn(config.civ);
-  const appliedSources = new Set(gather.applied.map((x) => x.source));
-  for (const text of supplyGather?.handledBonusTexts ?? []) appliedSources.add(text);
-  const unsupportedGather = gatherUnsupportedSources(config.age, config.civ, gatherOpts).filter(
-    (source) => !supplyGather?.handledUnsupportedKeys.has(source.key),
+  const appliedSources = new Set(
+    supplyGather
+      ? gather.applied
+          .filter((x) => !(khmerNonFarmSupply && x.label.includes('农田免回仓')))
+          .map((x) => x.source)
+      : gather.applied.map((x) => x.source),
   );
-  warnings.push(...mergeProductionEcoWarnings(unsupportedGather, civ?.bon ?? [], appliedSources, DAT.civs[config.civ]?.bonus ?? []));
+  for (const text of supplyGather?.handledBonusTexts ?? []) appliedSources.add(text);
+  const unsupportedGather = gatherUnsupportedSources(config.age, config.civ, gatherOpts).filter((source) => {
+    if (supplyGather?.handledUnsupportedKeys.has(source.key)) return false;
+    if (khmerNonFarmSupply && source.key === 'task:farm:workRate') return false;
+    return true;
+  });
+  const khmerFarmBonusText = khmerNonFarmSupply ? civ?.bon[1] : undefined;
+  const warningsCivBon = khmerFarmBonusText ? (civ?.bon ?? []).filter((t) => t !== khmerFarmBonusText) : (civ?.bon ?? []);
+  warnings.push(...mergeProductionEcoWarnings(unsupportedGather, warningsCivBon, appliedSources, DAT.civs[config.civ]?.bonus ?? []));
   if (civ && isEconomicBonusText(civ.tb)) warnings.push(`${civ.tb}：本文明团队经济机制未计入。`);
   const selectedTechs = selectedTechEffects(ctx, sel, config.civ);
   const selectedTechNames = new Set([...sel].map((id) => ctx.core.techById[id]?.en).filter((en): en is string => !!en));

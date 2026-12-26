@@ -7,6 +7,7 @@ import { EXPANDABLE_CAMP_TASKS, computeTaskTotalRatePerMin, type ExpandableCampT
 import { calculateProduction, productionTechs, type ProductionConfig } from '../production';
 import { applyEffects, baseMods } from '../buildSimEffects';
 import { hasUniqueMayanTree } from '../buildSimCivRules';
+import { khitanPastureFoodForAge, readKhitanPastureSpec } from '../khitanPasture';
 import { resolveCivBuildingPop } from '../buildSimMechanisms';
 import { ECO } from '../../data/eco';
 import type { EcoData, Res, Stock } from '../buildSim';
@@ -256,7 +257,17 @@ export function computeSteadyState(ctx: CustomBuildPlannerContext, goal: Normali
   }
   const model = farmCapacityModel(ctx, goal);
   const farmCap = model.capacityFor(allTechs);
-  if (goal.maintenance.includeFarmReseed && training.food > 0) farm.wood = (training.food / Math.max(1, farmCap)) * farmWood;
+  if (goal.maintenance.includeFarmReseed && training.food > 0) {
+    if (goal.civ === 'Khitans') {
+      const pastureSpec = readKhitanPastureSpec(eco);
+      const pastureCap = khitanPastureFoodForAge(goal.targetAge, eco);
+      if (pastureSpec && pastureCap !== null && pastureCap > 0) {
+        farm.wood = (training.food / pastureCap) * pastureSpec.woodCost;
+      }
+    } else {
+      farm.wood = (training.food / Math.max(1, farmCap)) * farmWood;
+    }
+  }
   const total = zero();
   addStock(total, training);
   addStock(total, house);

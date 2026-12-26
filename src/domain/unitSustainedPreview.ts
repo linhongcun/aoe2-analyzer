@@ -10,9 +10,12 @@ import {
   PRODUCTION_RES,
   calculateProduction,
   encodeProduction,
+  freeProductionTechs,
   productionBuildings,
+  productionTechs,
   type ProductionConfig,
 } from './production';
+import { isCivSupplyTech } from './productionCivSupply';
 import { AGE_ZH } from './ratings';
 import { RES_TASK, gatherModel, type GatherRes } from './realCost';
 import { unitTrainCount } from './trainBatch';
@@ -39,6 +42,7 @@ export interface UnitSustainedPreviewInput {
   readonly canTrain: boolean;
   readonly isAlternateForm: boolean;
   readonly routeAge?: number;
+  readonly selectedTechIds?: readonly number[];
 }
 export interface UnitSustainedPreviewLoading {
   readonly kind: 'loading';
@@ -58,6 +62,9 @@ export interface UnitSustainedPreviewReady {
   readonly buildingName: string;
   readonly unlockTechId: number | null;
   readonly unlockTechName: string | null;
+  readonly inheritedTechIds: readonly number[];
+  readonly inheritedTechNames: readonly string[];
+  readonly hasUnapplicableSelection: boolean;
   readonly resources: readonly UnitSustainedPreviewResource[];
   readonly total: number;
   readonly trainCount: number;
@@ -99,7 +106,16 @@ function buildProductionAndTrainTotal(
   civ: string,
   age: number,
   preferred: number,
-): { buildingId: number; unlockTechId: number | null; config: ProductionConfig; productionHref: string; trainTotalHref: string } | null {
+  selectedTechIds: readonly number[] = [],
+): {
+  buildingId: number;
+  unlockTechId: number | null;
+  inheritedIds: number[];
+  hasUnapplicableSelection: boolean;
+  config: ProductionConfig;
+  productionHref: string;
+  trainTotalHref: string;
+} | null {
   let buildingId: number | null = preferred;
   if (trees) {
     const candTech = resolveRequiredUnlockTech(u, preferred) ?? (u.b !== preferred ? resolveRequiredUnlockTech(u, u.b) : undefined);
@@ -116,27 +132,52 @@ function buildProductionAndTrainTotal(
   }
   if (buildingId === null) return null;
   const unlockTechId = resolveRequiredUnlockTech(u, buildingId) ?? null;
-  const techs = unlockTechId !== null ? [unlockTechId] : [];
+  const unlockOnlyTechs = unlockTechId !== null ? [unlockTechId] : [];
+  const inheritedIds: number[] = [];
+  let hasUnapplicableSelection = false;
+  if (trees && selectedTechIds.length > 0) {
+    const allowedSet = new Set(
+      productionTechs({ core, trees }, { civ, age })
+        .filter((t) => !isCivSupplyTech(t.id, civ))
+        .map((t) => t.id),
+    );
+    const freeSet = freeProductionTechs({ core, trees }, { civ, age });
+    const seen = new Set<number>();
+    let anyNonUnlockSelected = false;
+    for (const id of selectedTechIds) {
+      if (id === unlockTechId || seen.has(id)) continue;
+      seen.add(id);
+      anyNonUnlockSelected = true;
+      if (allowedSet.has(id) && !freeSet.has(id)) inheritedIds.push(id);
+    }
+    inheritedIds.sort((a, b) => a - b);
+    if (anyNonUnlockSelected && inheritedIds.length === 0) hasUnapplicableSelection = true;
+  }
+  // 1) 持续生产（预览 + productionHref）：合并有效过滤后的手选生产科技与必需解锁，稳定升序去重
+  const productionTechList = [...new Set([...unlockOnlyTechs, ...inheritedIds])].sort((a, b) => a - b);
   const config: ProductionConfig = {
     civ,
     age,
-    techs,
+    techs: productionTechList,
     walk: DEFAULT_PRODUCTION.walk,
     farm: DEFAULT_PRODUCTION.farm,
     rows: [{ unit: u.id, building: buildingId, count: DEFAULT_PRODUCTION_COUNT }],
   };
+  // 2) 训练总价（trainTotalHref）：严格沿用原 unlockOnlyTechs，绝不带入 213/249 或非训练总价科技
   return {
     buildingId,
     unlockTechId,
+    inheritedIds,
+    hasUnapplicableSelection,
     config,
     productionHref: `/production?${encodeProduction(config)}`,
-    trainTotalHref: `/production?${encodeTrainTotal({ civ, age, ageRaw: null, techs, rows: [{ unit: u.id, qty: '' }] })}`,
+    trainTotalHref: `/production?${encodeTrainTotal({ civ, age, ageRaw: null, techs: unlockOnlyTechs, rows: [{ unit: u.id, qty: '' }] })}`,
   };
 }
 
 /** 计算单位详情右栏「1 座主建筑不停出兵所需村民」摘要。 */
 export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): UnitSustainedPreviewResult | null {
-  const { u, core, trees, treesPending = false, context, canTrain, isAlternateForm, routeAge } = input;
+  const { u, core, trees, treesPending = false, context, canTrain, isAlternateForm, routeAge, selectedTechIds = [] } = input;
   if (isAlternateForm || (context && !canTrain) || u.id === CUMAN_MERCENARY_KIPCHAK_ID) return null;
   const ecoUnit = eco.units[u.id];
   if (!ecoUnit || regularCostTotal(ecoUnit.cost) <= 0) return null;
@@ -154,7 +195,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       return buildingName ? { kind: 'loading', buildingId: preferred, buildingName, productionHref: '/production' } : null;
     }
     const age = clampAge(trainingUnitAge(effectiveCiv, u.id, u.age), routeAge);
-    const resolved = buildProductionAndTrainTotal(u, core, trees, effectiveCiv, age, preferred);
+    const resolved = buildProductionAndTrainTotal(u, core, trees, effectiveCiv, age, preferred, context && canTrain ? selectedTechIds : []);
     if (!resolved) return null;
     const result = calculateProduction({ core, trees }, resolved.config);
     const line = !result.errors.length ? result.lines[0] : undefined;
@@ -171,6 +212,7 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       }));
     const buildingName = resolveBuildingName(core, resolved.buildingId, u.bz);
     if (!resources.length || !(result.total > 0) || !buildingName) return null;
+    const inheritedTechNames = resolved.inheritedIds.map((id) => core.techById[id]?.zh).filter((name): name is string => Boolean(name));
     return {
       kind: 'ready',
       mode: 'civ',
@@ -183,6 +225,9 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       buildingName,
       unlockTechId: resolved.unlockTechId,
       unlockTechName: resolved.unlockTechId !== null ? (core.techById[resolved.unlockTechId]?.zh ?? null) : null,
+      inheritedTechIds: resolved.inheritedIds,
+      inheritedTechNames,
+      hasUnapplicableSelection: resolved.hasUnapplicableSelection,
       resources,
       total: result.total,
       trainCount: line.trainCount,
@@ -238,6 +283,9 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     buildingName,
     unlockTechId: null,
     unlockTechName: null,
+    inheritedTechIds: [],
+    inheritedTechNames: [],
+    hasUnapplicableSelection: false,
     resources,
     total,
     trainCount,

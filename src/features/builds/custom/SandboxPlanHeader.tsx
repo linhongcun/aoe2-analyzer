@@ -8,6 +8,7 @@ import { findTimelineSeriesSampleAt, isTimelineCombatUnit } from '../../../domai
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { khitanSandboxSummaryNote } from '../../../domain/khitanPasture';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { Icon } from '../../../shared/ui/Icon';
 import { mmss, rangeText, RES_ZH, summaryParts, type Bottleneck, type TimelineView } from '../timelineModel';
@@ -222,6 +223,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
       ].filter((x): x is string => Boolean(x))
     : [];
 
+  const khitanNote = draft.civ === 'Khitans' ? khitanSandboxSummaryNote(draft.targetAge, draft.maintenance) : null;
   return (
     <>
       <header className={`cbo-result-head sbx-plan-head${hasHeadFeedback ? ' has-feedback' : ''}${isBfTrial ? ' has-trial' : ''}`}>
@@ -295,6 +297,27 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             </>
           )}
         </div>
+
+        {khitanNote && (
+          <div className="sbx-khitan-note" data-testid="sbx-khitan-pasture-note">
+            <div className="sbx-khitan-note-body">
+              <strong>{khitanNote.title}</strong>
+              <p>
+                {khitanNote.detailMetrics ? (
+                  <>
+                    稳态补种木耗已按 <span className="num nw">DE 188329</span> 牧场实数计入。{' '}
+                    {khitanNote.detailMetrics.ageLabel}时代按 <span className="num nw">{khitanNote.detailMetrics.woodCost} 木</span> /{' '}
+                    <span className="num nw">{khitanNote.detailMetrics.food} 食</span>，每 <span className="num nw">100 食</span>需{' '}
+                    <span className="num nw">{khitanNote.detailMetrics.per100} 木</span>。
+                  </>
+                ) : (
+                  khitanNote.primary
+                )}
+              </p>
+              <p className="sbx-khitan-note-proxy">{khitanNote.proxy}</p>
+            </div>
+          </div>
+        )}
 
         {hasHeadFeedback && (
           <div className="cbo-head-share-feedback" data-testid="cbo-head-share-feedback">

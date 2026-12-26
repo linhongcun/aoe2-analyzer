@@ -193,6 +193,7 @@ const CIV_EFFECTS_FILES = new Set([
   'src/domain/georgianEconomy.ts',
   'src/domain/gurjaraEconomy.ts',
   'src/domain/jurchenEconomy.ts',
+  'src/domain/khitanPasture.ts',
   'src/domain/khmerEconomy.ts',
   'src/domain/khmerPrerequisiteSource.ts',
   'src/domain/khmerSource.ts',

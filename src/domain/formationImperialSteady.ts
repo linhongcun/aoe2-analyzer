@@ -388,6 +388,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const canModelReseed =
     !isKhitanPastureUnclosed(civ) &&
     farmEval.status === 'known' && farmEval.value > 0 &&
+    farmWoodCost > 0 &&
     income.Wood > 0 && Number.isFinite(income.Wood);
   const foodTask = effectiveSupply?.enabled === true ? effectiveSupply.foodTask : 'farm';
   const summary: SteadyProbeSummary = {

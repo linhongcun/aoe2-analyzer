@@ -363,25 +363,56 @@ export default function EconomyPhysicalSection({
               </ol>
             </div>
 
-            {farmExpanded && (
-              <div className="econ-phys-excluded" data-testid="econ-phys-khitans-row">
-                <div className="econ-phys-excluded-head">
-                  <CivIcon c={{ en: 'Khitans' }} />
-                  <strong>{farmState.data.khitansExcluded.civZh}</strong>
-                  <span className="econ-phys-tag is-warn">牧场未建模，不参排</span>
-                </div>
-                <p>{farmState.data.khitansExcluded.reasonZh}</p>
-                <Link
-                  to={farmState.data.khitansExcluded.sandboxHref}
-                  className="econ-phys-link"
-                  data-dash-return-key="econ-farm-rings:Khitans"
-                  aria-label="去沙盘复算 契丹（多圈农田实效榜）"
-                >
-                  去沙盘复算
-                  <Icon name="arrow-right" />
-                </Link>
-              </div>
-            )}
+            {farmExpanded && (() => {
+              const ex = farmState.data.khitansExcluded;
+              const p = ex.pastureRef;
+              return (
+                <section className="econ-phys-excluded is-pasture-ref" data-testid="econ-phys-khitans-row" aria-label="契丹牧场独立参考">
+                  <div className="econ-phys-excluded-head">
+                    <CivIcon c={{ en: 'Khitans' }} alt="" />
+                    <strong>{ex.civZh}</strong>
+                    <span className="econ-phys-tag is-warn">牧场独立参考 · 不入农田榜</span>
+                  </div>
+                  {p && (
+                    <dl className="econ-phys-pasture-grid">
+                      <div>
+                        <dt>城堡时代 · 已研究畜牧业</dt>
+                        <dd>
+                          <strong className="num nw">{p.woodCost} 木 / {p.castleFood.toLocaleString('en-US')} 食</strong>
+                          <small><span className="num nw">{p.woodPer100Food.toFixed(2)} 木/100 食</span>，重犁农田 <span className="num nw">{p.heavyPlowWoodPer100Food.toFixed(2)} 木/100 食</span></small>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>占地与工位</dt>
+                        <dd>
+                          <strong className="num nw">{p.footprintTiles}×{p.footprintTiles} 格 · 最多 {p.maxWorkers} 人</strong>
+                          <small>两人共用时人均 <span className="num nw">{p.tilesPerWorker} 格</span>，农田人均 <span className="num nw">9 格</span></small>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>交存位置</dt>
+                        <dd>
+                          <strong>牧场中心</strong>
+                          <small>就近交存，不因外圈离城镇中心或磨坊更远而减速。</small>
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                  <div className="econ-phys-excluded-foot">
+                    <p>{ex.reasonZh}</p>
+                    <Link
+                      to={ex.sandboxHref}
+                      className="econ-phys-link"
+                      data-dash-return-key="econ-farm-rings:Khitans"
+                      aria-label="去沙盘复算契丹牧场补种木耗"
+                    >
+                      去沙盘复算
+                      <Icon name="arrow-right" />
+                    </Link>
+                  </div>
+                </section>
+              );
+            })()}
 
             {farmState.data.ranked.length > farmCollapsedCount && (
               <button
