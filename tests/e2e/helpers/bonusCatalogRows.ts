@@ -215,8 +215,8 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
         await expect(page.locator('#blist > section')).toHaveCount(expectedGroups);
       };
 
-      await checkFilter('全部', /有计入/, 238, 56);
-      await checkFilter('全部', /仅文本/, 43, 33);
+      await checkFilter('全部', /有计入/, 239, 56);
+      await checkFilter('全部', /仅文本/, 42, 32);
       await lvGroup.getByRole('radio', { name: '全部', exact: true }).click();
       await checkFilter('建筑', null, 85, 48);
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);

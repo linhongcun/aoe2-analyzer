@@ -136,12 +136,12 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
     }
   });
 
-  it('分类覆盖面、src=text 计数 18 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
+  it('分类覆盖面、src=text 计数 19 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
     expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 120, 29, 0]);
     const countedText = ECO.filter((b) => b.src === 'text' && bonusUsage(b).some((l) => l.on === true)).map((b) => b.id);
     expect(countedText).toEqual([
       'Armenians-1', 'Armenians-2', 'Bohemians-4', 'Britons-0', 'Burgundians-2', 'Celts-0', 'Cumans-3', 'Franks-0', 'Incas-0',
-      'Jurchens-2', 'Khmer-0', 'Koreans-0', 'Koreans-3', 'Mongols-0', 'Persians-2', 'Portuguese-2', 'Spanish-4', 'Turks-0',
+      'Jurchens-2', 'Khitans-0', 'Khmer-0', 'Koreans-0', 'Koreans-3', 'Mongols-0', 'Persians-2', 'Portuguese-2', 'Spanish-4', 'Turks-0',
     ]);
     for (const id of ['Britons-0', 'Franks-0', 'Mongols-0', 'Incas-0']) {
       expect(BONUS_SIM_SLICE.simLines[id]?.on, `slice:${id}`).toBe(true);
@@ -219,7 +219,7 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
       const idx = b.idx as number;
       expect([b.id, line(b, 'cost').some((l) => l.on === true)]).toEqual([b.id, bonusDiscountCounted(b.civ, idx, core.units)]);
       const text = civs.find((c) => c.en === b.civ)!.bon[idx];
-      expect([b.id, line(b, 'gather').some((l) => l.on === true)]).toEqual([b.id, gatherModel(4, b.civ).applied.some((a) => a.source === text)]);
+      expect([b.id, line(b, 'gather').some((l) => l.on === true)]).toEqual([b.id, gatherModel(4, b.civ, { farmTiles: 1 }).applied.some((a) => a.source === text)]);
     }
     const datWithEco = NON_TEAM.filter((b) => b.src === 'dat' && simSupport(b.civ) && techsOf(b).length > 0 &&
       (E.civEco[b.civ] ?? []).some((r) => r.source !== 'team' && techsOf(b).includes((r as { tech?: number }).tech ?? NaN)));
@@ -390,7 +390,19 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
   it('23 条科技树汇总加成零「未逐条核对」、与去效果重跑一致（10 已计入 / 13 未计入）', () => {
     const GENERIC = '本条属于科技树汇总效果，未逐条核对是否计入';
     expect(NON_TEAM.filter((b) => bonusUsage(b).some((l) => l.on === null && l.note.includes(GENERIC)))).toEqual([]);
-    expect([byId('Khitans-0').src, bonusUsage(byId('Khitans-0')), (E as { civSupply?: { khitanPasture?: { steadyRateClosed?: boolean } } }).civSupply?.khitanPasture?.steadyRateClosed]).toEqual(['text', [], false]);
+    expect([
+      byId('Khitans-0').src,
+      bonusUsage(byId('Khitans-0')).map((l) => [l.tool, l.on, Boolean(l.partial)]),
+      (E as { civSupply?: { khitanPasture?: { steadyRateClosed?: boolean } } }).civSupply?.khitanPasture?.steadyRateClosed,
+    ]).toEqual([
+      'text',
+      [
+        ['formations', true, true],
+        ['sandboxFree', true, true],
+        ['sim', false, false],
+      ],
+      false,
+    ]);
     let onCount = 0;
     let offCount = 0;
     for (const [id, spec] of Object.entries(TREE23)) {
@@ -451,7 +463,8 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       ['Byzantines-3', 'sandboxFree', true, false], ['Teutons-4', 'garrisonHeal', true, false], ['Teutons-4', 'garrison', true, false],
       ['Cumans-0', 'sandboxFree', true, false], ['Cumans-0', 'sim', false, false], ['Goths-4', 'formations', true, false], ['Goths-4', 'sim', false, false],
       ['Chinese-team', 'formations', true, false], ['Sicilians-1', 'formations', true, false], ['Gurjaras-1', 'supply', true, false],
-      ['Mapuche-1', 'production', true, false], ['Khitans-3', 'earlyAge', true, false], ['Khmer-1', 'supply', true, false],
+      ['Mapuche-1', 'production', true, false], ['Khitans-0', 'formations', true, true], ['Khitans-0', 'sandboxFree', true, true], ['Khitans-0', 'sim', false, false],
+      ['Khitans-3', 'earlyAge', true, false], ['Khmer-1', 'supply', true, false],
       ['Koreans-0', 'sandboxFree', true, false], ['Turks-2', 'sandboxFree', true, false], ['Saracens-0', 'market', true, false],
     ];
     const actualExtra = Object.entries(EXTRA_USAGE).flatMap(([id, arr]) => arr.map((e) => [id, e.tool, e.on, Boolean(e.partial)] as const));

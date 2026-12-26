@@ -20,6 +20,9 @@ import {
   type CustomBuildGoal,
   type CustomBuildPlannerContext,
 } from '../../src/domain/customBuildPlanner';
+import { filterSandboxProductionWarnings } from '../../src/domain/customBuildPlanner/sandboxProductionWarnings';
+import { calculateProduction } from '../../src/domain/production';
+import { khitanPastureWoodPer100Food } from '../../src/domain/khitanPasture';
 import { evaluateFarmFood } from '../../src/domain/foodAmountFacts';
 import { runNomadFirstVillagerTrial } from '../../src/domain/nomadTrial';
 import { resolveOpeningState } from '../../src/domain/sandboxStartConfig';
@@ -446,4 +449,51 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       spy.mockRestore();
     }
   }, 30_000);
+
+  it('issue 2627: 契丹四时代牧场稳态补种木耗、维护关归零、畸形不退 60/175 与高棉 farm=1 零误报', () => {
+    expect(khitanPastureWoodPer100Food(1, ECO)).toBeCloseTo(31.8841, 3);
+    expect(khitanPastureWoodPer100Food(2, ECO)).toBeCloseTo(23.913, 3);
+    expect(khitanPastureWoodPer100Food(3, ECO)).toBeCloseTo(15.942, 3);
+    expect(khitanPastureWoodPer100Food(4, ECO)).toBeCloseTo(10.628, 3);
+
+    const castleGoal = (maint: boolean) => ({
+      ...normGoal({
+        schemaVersion: 1, civ: 'Khitans', targetAge: 3,
+        milestoneBuildings: [{ buildingId: 109, count: 2 }],
+        steadyProduction: [{ unitId: 83, buildingId: 109, count: 3 }],
+        maintenance: { includeHouses: maint, includeFarmReseed: maint },
+      }),
+    });
+    const stCastleOn = computeSteadyState(ctx, castleGoal(true), ECO);
+    const stCastleOff = computeSteadyState(ctx, castleGoal(false), ECO);
+    // 3 TC 造村民 360 食/分 -> 城堡 360 * 110 / 690 = 57.3913 木/分
+    expect(stCastleOn.farmReseedMaintenancePerMin.wood).toBeCloseTo(57.39, 2);
+    expect(stCastleOff.farmReseedMaintenancePerMin.wood).toBe(0);
+
+    const impGoal = normGoal({
+      schemaVersion: 1, civ: 'Khitans', targetAge: 4,
+      milestoneBuildings: [{ buildingId: 109, count: 2 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 3 }],
+      maintenance: { includeHouses: true, includeFarmReseed: true },
+    });
+    expect(computeSteadyState(ctx, impGoal, ECO).farmReseedMaintenancePerMin.wood).toBeCloseTo(38.26, 2);
+
+    // 畸形数据 fail-closed 不暗退 60/175
+    const badEco = {
+      ...ECO,
+      civSupply: {
+        ...(ECO as unknown as { civSupply: Record<string, unknown> }).civSupply,
+        khitanPasture: {
+          ...((ECO as unknown as { civSupply: { khitanPasture: Record<string, unknown> } }).civSupply.khitanPasture),
+          ageFood: [345, 460, 690, 1036],
+        },
+      },
+    } as unknown as EcoData;
+    expect(computeSteadyState(ctx, castleGoal(true), badEco).farmReseedMaintenancePerMin.wood).toBe(0);
+
+    // 高棉 farm=1 告警过滤器与 calculateProduction 一致（零误报）
+    const pCfg = { civ: 'Khmer', age: 4, techs: [], walk: 3, farm: 1, rows: [{ unit: 83, building: 109, count: '1' }] };
+    const prodRes = calculateProduction(ctx, pCfg);
+    expect(filterSandboxProductionWarnings(ctx, pCfg, prodRes.warnings, ECO).join()).not.toContain('农民不需要磨坊');
+  });
 });

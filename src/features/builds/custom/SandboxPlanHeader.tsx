@@ -8,6 +8,7 @@ import { findTimelineSeriesSampleAt, isTimelineCombatUnit } from '../../../domai
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { khitanSandboxSummaryNote } from '../../../domain/khitanPasture';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { Icon } from '../../../shared/ui/Icon';
 import { mmss, rangeText, RES_ZH, summaryParts, type Bottleneck, type TimelineView } from '../timelineModel';
@@ -222,6 +223,7 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
       ].filter((x): x is string => Boolean(x))
     : [];
 
+  const khitanNote = draft.civ === 'Khitans' ? khitanSandboxSummaryNote(draft.targetAge, draft.maintenance) : null;
   return (
     <>
       <header className={`cbo-result-head sbx-plan-head${hasHeadFeedback ? ' has-feedback' : ''}${isBfTrial ? ' has-trial' : ''}`}>
@@ -295,6 +297,19 @@ export function SandboxPlanHeader(props: SandboxPlanHeaderProps) {
             </>
           )}
         </div>
+
+        {khitanNote && (
+          <div className="sbx-khitan-note" data-testid="sbx-khitan-pasture-note">
+            <div className="sbx-khitan-note-body">
+              <strong>{khitanNote.title}</strong>
+              <p>
+                {khitanNote.primary}
+                {khitanNote.detail ? <> {khitanNote.detail}</> : null}
+              </p>
+              <p className="sbx-khitan-note-proxy">{khitanNote.proxy}</p>
+            </div>
+          </div>
+        )}
 
         {hasHeadFeedback && (
           <div className="cbo-head-share-feedback" data-testid="cbo-head-share-feedback">

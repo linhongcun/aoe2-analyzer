@@ -458,7 +458,7 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
         'periodSeconds': 100,
     }
 
-    # 7. 契丹牧场（1889/1897/1891/1892）：仅导出可核实原始元数据，steadyRateClosed 恒为 False
+    # 7. 契丹牧场（1889/1897/1890/1891/1892/1899/1900）：导出可核实原始元数据与储量阶梯（issue 2627），steadyRateClosed 恒为 False
     khi_id = dat_civ.get('Khitans')
     if khi_id is None:
         raise ValueError('未找到契丹文明 ID')
@@ -466,9 +466,17 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
     if t1008['Civ'] != khi_id:
         raise ValueError('Tech 1008 牧场启用科技归属校验失败：%r' % (t1008,))
     _unique_cmd(eff(d, t1008['EffectID']), lambda c: c['Type'] == 2 and c['A'] == 1889 and c['B'] == 1, '牧场启用命令(Tech 1008)')
-    for uid in (1889, 1897, 1891, 1892):
+    for uid in (1889, 1897, 1890, 1891, 1892, 1899, 1900):
         if not (0 <= uid < len(U) and U[uid]):
             raise ValueError('契丹牧场相关单位 %d 缺失' % uid)
+    for uid in (1889, 1897):
+        if U[uid].get('OutlineSizeX') != 2.0 or U[uid].get('OutlineSizeY') != 2.0:
+            raise ValueError('契丹牧场单位 %d 占地半宽非 2.0：%r' % (uid, (U[uid].get('OutlineSizeX'), U[uid].get('OutlineSizeY'))))
+    if U[1890].get('Name') != 'Pasture Annex' or U[1890].get('Bld') != 1 or U[1890].get('OutlineSizeX') != 0.5 or U[1890].get('OutlineSizeY') != 0.5:
+        raise ValueError('契丹牧场附属建筑 1890 校验失败：%r' % (U[1890],))
+    footprint_tiles = _require_pos_int(U[1889]['OutlineSizeX'] * 2, '契丹牧场 1889 footprintTiles')
+    if footprint_tiles != 4:
+        raise ValueError('契丹牧场占地应为 4 格，实际 %d' % footprint_tiles)
     for uid in (1891, 1892):
         htasks = d.get('Tasks', {}).get(str(uid))
         if not isinstance(htasks, list):
@@ -477,13 +485,37 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
         has_animals = all(any(t.get('Action') == 110 and t.get('Unit') == aid for t in htasks) for aid in (1899, 1900))
         if not (has_pasture_gather and has_animals):
             raise ValueError('契丹牧工 %d 缺少对牧场 1897(action 5) 或专用动物 1899/1900(action 110) 的任务' % uid)
+    khi_res = d['Civs'][khi_id]['Resources']
+    base_food = _require_pos_num(khi_res[288], '契丹资源 288 牧场基础储量')
+    base_animals = _require_pos_int(khi_res[289], '契丹资源 289 牧场初始动物数')
+    if base_food % base_animals != 0:
+        raise ValueError('契丹牧场基础食物 %r 不能被初始动物数 %d 整除' % (base_food, base_animals))
+    base_food_int = _require_pos_int(base_food, '契丹资源 288 牧场基础储量')
+    food_per_animal = _require_pos_int(base_food_int / base_animals, '契丹牧场单只动物食物')
     upgrade_techs = [1014, 1013, 1012]
-    for tid in upgrade_techs:
-        if T[tid]['Civ'] != khi_id:
-            raise ValueError('契丹牧场升级科技 %d 归属校验失败：%r' % (tid, T[tid]))
+    expected_ages = [2, 3, 4]
+    upgrade_steps = []
+    age_food = [base_food_int]
+    age_animals = [base_animals]
+    for tid, exp_age in zip(upgrade_techs, expected_ages):
+        t_row = T[tid]
+        if t_row['Civ'] != khi_id:
+            raise ValueError('契丹牧场升级科技 %d 归属校验失败：%r' % (tid, t_row))
+        if age_of(tid) != exp_age:
+            raise ValueError('契丹牧场升级科技 %d 时代校验失败：期望 %d 实际 %r' % (tid, exp_age, age_of(tid)))
+        t_cmds = eff(d, t_row['EffectID'])
+        add_food_cmd = _unique_cmd(t_cmds, lambda c: c['Type'] == 1 and c['A'] == 288 and c['B'] == 1 and c['C'] == 69, '牧场升级 %d res:288' % tid)
+        add_anim_cmd = _unique_cmd(t_cmds, lambda c: c['Type'] == 1 and c['A'] == 289 and c['B'] == 1 and c['C'] == -1, '牧场升级 %d res:289' % tid)
+        add_food = _require_pos_int(add_food_cmd['D'], '牧场升级 %d addFood' % tid)
+        add_animals = _require_pos_int(add_anim_cmd['D'], '牧场升级 %d addAnimals' % tid)
+        if add_food != add_animals * food_per_animal:
+            raise ValueError('牧场升级 %d 增量不自洽：%d != %d * %d' % (tid, add_food, add_animals, food_per_animal))
+        upgrade_steps.append({'tech': tid, 'age': exp_age, 'addFood': add_food, 'addAnimals': add_animals})
+        age_food.append(age_food[-1] + add_food)
+        age_animals.append(age_animals[-1] + add_animals)
     pasture_cost = cost(U[1889]['Cost'])
-    if not pasture_cost:
-        raise ValueError('契丹牧场 1889 造价为空')
+    if not pasture_cost or _require_pos_num(pasture_cost.get('Wood'), '契丹牧场 1889 木耗') <= 0:
+        raise ValueError('契丹牧场 1889 造价为空或缺少正木耗')
     build_time = _require_pos_int(U[1889]['TrainTime'], '契丹牧场 1889 建造时间')
     # 固定 .dat 中 U[1897]['Garrison'] 为 0，单牧场最多 2 人同时工作来自官方牧场建筑说明
     garrison_cap = U[1897].get('Garrison') or 0
@@ -500,10 +532,18 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
         'civ': 'Khitans',
         'building': 1889,
         'completedUnit': 1897,
+        'annexBuilding': 1890,
+        'footprintTiles': footprint_tiles,
         'enableTech': 1008,
         'cost': pasture_cost,
         'buildTime': build_time,
         'maxWorkers': max_workers,
+        'baseFood': base_food_int,
+        'baseAnimals': base_animals,
+        'foodPerAnimal': food_per_animal,
+        'ageFood': age_food,
+        'ageAnimals': age_animals,
+        'upgradeSteps': upgrade_steps,
         'herders': {'female': herder_rec(1891), 'male': herder_rec(1892)},
         'upgradeTechs': upgrade_techs,
         'steadyRateClosed': False,
@@ -633,8 +673,51 @@ def validate_civ_supply(block):
     _require_pos_num(tt.get('res287'), 'civSupply.tuntian.res287')
     _require_pos_int(tt.get('periodSeconds'), 'civSupply.tuntian.periodSeconds')
     kp = block['khitanPasture']
-    if kp.get('civ') != 'Khitans' or kp.get('building') != 1889 or kp.get('completedUnit') != 1897 or kp.get('steadyRateClosed') is not False:
+    if (
+        kp.get('civ') != 'Khitans'
+        or kp.get('building') != 1889
+        or kp.get('completedUnit') != 1897
+        or kp.get('annexBuilding') != 1890
+        or kp.get('footprintTiles') != 4
+        or kp.get('maxWorkers') != 2
+        or kp.get('steadyRateClosed') is not False
+    ):
         raise ValueError('civSupply.khitanPasture 非法：%r' % (kp,))
+    _require_pos_num((kp.get('cost') or {}).get('Wood'), 'civSupply.khitanPasture.cost.Wood')
+    _require_pos_int(kp.get('buildTime'), 'civSupply.khitanPasture.buildTime')
+    base_food = _require_pos_int(kp.get('baseFood'), 'civSupply.khitanPasture.baseFood')
+    base_animals = _require_pos_int(kp.get('baseAnimals'), 'civSupply.khitanPasture.baseAnimals')
+    food_per_animal = _require_pos_int(kp.get('foodPerAnimal'), 'civSupply.khitanPasture.foodPerAnimal')
+    if base_food != base_animals * food_per_animal:
+        raise ValueError('civSupply.khitanPasture 基础储量不自洽：%r' % (kp,))
+    age_food = kp.get('ageFood')
+    age_animals = kp.get('ageAnimals')
+    if not isinstance(age_food, list) or len(age_food) != 4 or not isinstance(age_animals, list) or len(age_animals) != 4:
+        raise ValueError('civSupply.khitanPasture ageFood/ageAnimals 长度必须为 4：%r' % (kp,))
+    age_food_ints = [_require_pos_int(x, 'civSupply.khitanPasture.ageFood') for x in age_food]
+    age_anim_ints = [_require_pos_int(x, 'civSupply.khitanPasture.ageAnimals') for x in age_animals]
+    if age_food_ints[0] != base_food or age_anim_ints[0] != base_animals:
+        raise ValueError('civSupply.khitanPasture 首项必须等于 baseFood/baseAnimals：%r' % (kp,))
+    for idx in range(4):
+        if age_food_ints[idx] != age_anim_ints[idx] * food_per_animal:
+            raise ValueError('civSupply.khitanPasture 第 %d 时代食物与动物数不自洽：%r' % (idx, kp))
+    steps = kp.get('upgradeSteps')
+    if not isinstance(steps, list) or len(steps) != 3:
+        raise ValueError('civSupply.khitanPasture upgradeSteps 长度必须为 3：%r' % (kp,))
+    if [s.get('tech') for s in steps] != [1014, 1013, 1012] or [s.get('age') for s in steps] != [2, 3, 4]:
+        raise ValueError('civSupply.khitanPasture upgradeSteps 科技/时代序列非法：%r' % (steps,))
+    if kp.get('upgradeTechs') != [1014, 1013, 1012]:
+        raise ValueError('civSupply.khitanPasture upgradeTechs 非法：%r' % (kp.get('upgradeTechs'),))
+    acc_food, acc_anim = base_food, base_animals
+    for idx, step in enumerate(steps, start=1):
+        add_food = _require_pos_int(step.get('addFood'), 'civSupply.khitanPasture.upgradeSteps.addFood')
+        add_anim = _require_pos_int(step.get('addAnimals'), 'civSupply.khitanPasture.upgradeSteps.addAnimals')
+        if add_food != add_anim * food_per_animal:
+            raise ValueError('civSupply.khitanPasture upgradeStep %d 增量不自洽：%r' % (idx, step))
+        acc_food += add_food
+        acc_anim += add_anim
+        if age_food_ints[idx] != acc_food or age_anim_ints[idx] != acc_anim:
+            raise ValueError('civSupply.khitanPasture upgradeStep %d 累积值与 ageFood/ageAnimals 不符：%r' % (idx, step))
     for sex in ('female', 'male'):
         h = (kp.get('herders') or {}).get(sex) or {}
         _require_pos_num(h.get('workRate'), 'civSupply.khitanPasture.herders.%s.workRate' % sex)
@@ -714,10 +797,17 @@ def main():
     def baseline(rid):
         vals = resvals(rid)
         return next(iter(vals)) if len(vals) == 1 else None
+    dat_civ = {c['Name']: k for k, c in enumerate(d['Civs'])}
+    khi_id = dat_civ.get('Khitans')
+    if khi_id is None:
+        raise ValueError('未找到契丹文明 ID（导出 pastureAnimalsResource289 必需）')
+    khi_res = d['Civs'][khi_id].get('Resources') or []
     out['resourceBaseline'] = {
         'farmFoodResource36': baseline(36), 'farmFoodDependencyResource69': baseline(69), 'fishTrapFoodResource88': baseline(88),
+        'pastureFoodResource288': baseline(288),
+        'pastureAnimalsResource289': _require_pos_int(khi_res[289] if len(khi_res) > 289 else None, '契丹资源 289'),
         'consistentNonGaiaCivs': len(regular),
-        'consistent': {'36': len(resvals(36)) == 1, '69': len(resvals(69)) == 1, '88': len(resvals(88)) == 1},
+        'consistent': {'36': len(resvals(36)) == 1, '69': len(resvals(69)) == 1, '88': len(resvals(88)) == 1, '288': len(resvals(288)) == 1},
     }
     def storage_evidence(uid):
         rows = []
@@ -727,7 +817,13 @@ def main():
                 rows = units[uid].get('ResourceStorages') or []
                 break
         return [{'unitId': uid, 'resourceType': x[0], 'amount': x[1], 'flag': x[2]} for x in rows]
-    out['resourceStorageEvidence'] = {'farm': storage_evidence(50), 'fishTrap': storage_evidence(199)}
+    pasture_animals_ev = [storage_evidence(1899)[0], storage_evidence(1900)[0]]
+    out['resourceStorageEvidence'] = {
+        'farm': storage_evidence(50),
+        'fishTrap': storage_evidence(199),
+        'pasture': storage_evidence(1897),
+        'pastureAnimals': pasture_animals_ev,
+    }
     out['fishingShip'] = task_rec(13) | {'trainTime': U[13]['TrainTime'], 'cost': cost(U[13]['Cost'])}
     fishing_tasks = d['Tasks']['13']
     # Deep-sea fish (class 5) and fish trap (unit 199, ResOut 0) gather tasks (action 5); retain normalized multipliers from pinned .dat.
@@ -748,7 +844,6 @@ def main():
         if i in AGE_TECHS: a = max(a, {101: 2, 102: 3, 103: 4}[i])
         memo[i] = a; return a
     # 通用经济科技
-    dat_civ = {c['Name']: k for k, c in enumerate(d['Civs'])}
     civ_en = {k: c['en'] for c in civs for k in [dat_civ.get(c['en'], dat_civ.get({v: kk for kk, v in CIV_DAT.items()}.get(c['en'])))] if k is not None}
     bldg_en = {b['id']: b['en'] for b in blds}
     out['ecoTechs'] = {}

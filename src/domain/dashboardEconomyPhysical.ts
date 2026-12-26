@@ -15,6 +15,7 @@ import { buildCivCampPhysicsSnapshot } from './customBuildPlanner/planCampExpans
 import { farmCapacityModel, freeEcoTechIds } from './customBuildPlanner/steadyState';
 import { validateCustomBuildGoal } from './customBuildPlanner/validateGoal';
 import type { EconomyContext } from './dashboardEconomyTypes';
+import { readKhitanPastureSpec } from './khitanPasture';
 import { productionTechAge } from './productionTechAge';
 
 export const FARM_SCALE_OPTIONS = [12, 24, 36, 48] as const;
@@ -129,6 +130,16 @@ export interface FarmRingsLeaderboardResult {
     readonly civZh: string;
     readonly sandboxHref: string;
     readonly reasonZh: string;
+    readonly pastureRef?: {
+      readonly woodCost: number;
+      readonly castleFood: number;
+      readonly woodPer100Food: number;
+      readonly heavyPlowWoodPer100Food: number;
+      readonly footprintTiles: number;
+      readonly maxWorkers: number;
+      readonly tilesPerWorker: number;
+      readonly annexBuilding: number;
+    };
   };
 }
 
@@ -207,7 +218,7 @@ function buildFarmNoteZh(civ: string, withHandcart: boolean, hasFreeHandcart: bo
   if (civ === 'Burgundians') parts.push('马轭只计一次。');
   if (civ === 'Mayans') parts.push('已按 1.15 倍农田储量折算补种。');
   if (civ === 'Khmer' && withHandcart) parts.push('农田毛产 +0.0%。净食微升仅来自补种伐木效率提升，非整局科技总收益。');
-  if (civ === 'Poles') parts.push('已计大庄园首圈，建田即时 8% 收获未计入。');
+  if (civ === 'Poles') parts.push('已计大庄园首圈，建田即时 10% 收获未计入。');
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
@@ -294,6 +305,10 @@ export function computeFarmRingsLeaderboard(ctx: EconomyContext, farmCount: Farm
   }));
 
   const khitanTechs = resolveLegalTechs(ctx, 'Khitans', [202, 203, 213, ...(withHandcart ? [HANDCART_TECH_ID] : [])]);
+  const khitanSpec = readKhitanPastureSpec(eco);
+  const castleFood = khitanSpec ? khitanSpec.ageFood[2] : null;
+  const castleWoodPer100 = khitanSpec && castleFood ? (khitanSpec.woodCost / castleFood) * 100 : null;
+  const heavyPlowWoodPer100 = (60 / 375) * 100;
   return {
     farmCount,
     withHandcart,
@@ -304,7 +319,21 @@ export function computeFarmRingsLeaderboard(ctx: EconomyContext, farmCount: Farm
       civ: 'Khitans',
       civZh: khitansZh,
       sandboxHref: buildSandboxReplayHref('Khitans', khitanTechs),
-      reasonZh: '契丹使用牧场而非农田。按无科技农田估算会严重高估补种木耗，暂不参与正式排名。',
+      reasonZh: '双牧民稳态产食速率待客户端实测。农田榜只排 55 国，契丹不计名次。',
+      ...(khitanSpec && castleFood !== null && castleWoodPer100 !== null
+        ? {
+            pastureRef: {
+              woodCost: khitanSpec.woodCost,
+              castleFood,
+              woodPer100Food: castleWoodPer100,
+              heavyPlowWoodPer100Food: heavyPlowWoodPer100,
+              footprintTiles: khitanSpec.footprintTiles,
+              maxWorkers: khitanSpec.maxWorkers,
+              tilesPerWorker: (khitanSpec.footprintTiles * khitanSpec.footprintTiles) / khitanSpec.maxWorkers,
+              annexBuilding: khitanSpec.annexBuilding,
+            },
+          }
+        : {}),
     },
   };
 }

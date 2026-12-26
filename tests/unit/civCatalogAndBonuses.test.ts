@@ -94,7 +94,7 @@ describe('Civ bonuses: level classification, techFx simulation parity & float fo
     const all = allCivBonuses(civs);
     const counts = { all: 0, part: 0, none: 0 };
     for (const b of all) counts[bonusLevel(b)] += 1;
-    expect([all.length, counts, bonusLevel(bonusById('Romans', 0))]).toEqual([281, { all: 199, part: 39, none: 43 }, 'part']);
+    expect([all.length, counts, bonusLevel(bonusById('Romans', 0))]).toEqual([281, { all: 200, part: 39, none: 42 }, 'part']);
 
     const techFxBonuses = all.filter((b) => b.techFx.length > 0);
     expect(techFxBonuses.map((b) => b.id).sort()).toEqual(['Aztecs-3', 'Bohemians-3', 'Incas-3', 'Khitans-1', 'Romans-1', 'Varangians-1']);
@@ -470,7 +470,7 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
         },
         { all: 0, part: 0, none: 0 },
       );
-    expect([all.length, countLevels(all)]).toEqual([281, { all: 199, part: 39, none: 43 }]);
+    expect([all.length, countLevels(all)]).toEqual([281, { all: 200, part: 39, none: 42 }]);
     expect([team.length, countLevels(team)]).toEqual([56, { all: 27, part: 10, none: 19 }]);
     expect(bonusLevel(all.find((b) => b.id === 'Aztecs-team')!)).toBe('part');
     expect(bonusLevel(all.find((b) => b.id === 'Armenians-3')!)).toBe('none');

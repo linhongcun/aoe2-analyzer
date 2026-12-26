@@ -30,6 +30,18 @@ function focusElementSafely(targetEl: HTMLElement) {
   }
 }
 
+let lastSteadyDetailsTrigger: HTMLElement | null = null;
+export function rememberSteadyDetailsTrigger(el: HTMLElement | null) {
+  lastSteadyDetailsTrigger = el;
+}
+export function consumeSteadyDetailsTrigger(): HTMLElement | null {
+  const el = lastSteadyDetailsTrigger;
+  lastSteadyDetailsTrigger = null;
+  if (el && el.isConnected && !el.hasAttribute('disabled')) return el;
+  const fallback = document.querySelector<HTMLElement>('[data-testid="fm-steady-reseed-toggle"]');
+  return fallback && !fallback.hasAttribute('disabled') ? fallback : null;
+}
+
 export function useSteadyFeedback(options: {
   readonly search: string;
   readonly activeBundle: ProjectedFormationBundle | null;
@@ -78,6 +90,11 @@ export function useSteadyFeedback(options: {
     });
     const autoLabel = ev.hasExplicitTotal ? `手动 ${fmtPopValue(ev.total)} 人口` : '自动';
     const armyPop = fmtPopMilli(steady.heroPopMilli + steady.remainingPopMilli);
+    if (steady.farmReseed.kind === 'ok' && steady.farmReseed.isPasture) {
+      const reseedCount = steady.farmReseedClosed ? steady.reseedVillagersApplied : steady.farmReseed.villagers;
+      const reseedTag = steady.farmReseedClosed ? '已计入' : '另计';
+      return `${fmtInt(steady.villagers)} 名村民，余军 ${armyPop} 人口，补种伐木工 ${fmtInt(reseedCount)} 名${reseedTag}`;
+    }
     return `${modeLabel}，${autoLabel}，稳态余军 ${armyPop} 人口。`;
   }, [activeBundle, paceMinutes, pendingAnnounceSearch, projectionPending, search]);
 

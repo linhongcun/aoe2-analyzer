@@ -33,7 +33,8 @@ test('economy section 07: sub-tab switch, legacy URLs, 8/5 slice, Khitans exclud
   await expandBtn.focus();
   await page.keyboard.press('Enter');
   await expect(farmBoard.locator('.econ-phys-row')).toHaveCount(55);
-  await expect(page.getByTestId('econ-phys-khitans-row')).toContainText('牧场未建模，不参排');
+  await expect(page.getByTestId('econ-phys-khitans-row')).toContainText('牧场独立参考 · 不入农田榜');
+  await expect(page.getByTestId('econ-phys-khitans-row')).toContainText('110 木 / 690 食');
   await expect(page.getByTestId('econ-phys-farm-row-Khmer')).toContainText('+0.0%');
 
   // Jump to sandbox from Khmer row and POP back restores expanded state + sub=physical + conditions

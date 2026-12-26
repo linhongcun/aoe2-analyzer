@@ -153,7 +153,7 @@ export function collectEcoUnmodeled(
     [civEn === 'Mayans' && [...resIds].some((id) => MAYAN_LONGEVITY_RES.has(id)), '资源持续时间 +15%（储量延长与采集速率修正成对出现，未压入单标量）'],
     [hasVineyards && hasFlemish, '勃艮第葡萄园农田持续产金及弗拉芒革命一次性全村民转化未折算为单标量'],
     [hasVineyards && !hasFlemish, '勃艮第葡萄园农田持续产金未折算为单标量'],
-    [civEn === 'Poles', '大庄园周围农田立即结算 8% 食物爆发曲线未折算为单标量'],
+    [civEn === 'Poles', '大庄园周围农田立即结算 10% 食物爆发曲线未折算为单标量'],
     [civEn === 'Gurjaras' || resIds.has(254), '磨坊驻扎羊/牛持续产食与开局 2 果丛未折算为单标量'],
     [resIds.has(267), '采浆果同时附带木材收益未压入单标量'],
     [resIds.has(502), '伐木同时附带食物收益未压入单标量'],

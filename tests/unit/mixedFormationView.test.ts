@@ -387,7 +387,7 @@ describe('mixed formation view helpers', () => {
     const engine = await loadMixedSteadyEngine();
     const ctx = makeSimContext(CORE.techs, trees);
     expect(resolveDynamicReseedAvailability(engine, CORE, trees, 'Mayans')).toMatchObject({ applicable: true, mayanDatNote: true });
-    expect(resolveDynamicReseedAvailability(engine, CORE, trees, 'Khitans')).toMatchObject({ applicable: false });
+    expect(resolveDynamicReseedAvailability(engine, CORE, trees, 'Khitans')).toMatchObject({ applicable: true });
 
     const gOpt = listFormalImperialOptions('Goths', CORE, engine.civFormations).find((o) => o.routeId === 'goths-huskarl-halberdier')!;
     const mOpt = listFormalImperialOptions('Mayans', CORE, engine.civFormations).find((o) => o.routeId === 'mayans-plumed-archer-halberdier')!;
@@ -403,7 +403,7 @@ describe('mixed formation view helpers', () => {
       bCiv: 'Mayans', bCivZh: '玛雅', bOption: mOpt,
       paceMinutes: 3, closeFarmReseed: true,
     });
-    expect(pairOpen.ok && [pairOpen.a.popCap, pairOpen.aOrigTotal, pairOpen.bOrigTotal]).toEqual([210, 118, 104]);
-    expect(pairClosed.ok && [pairClosed.a.popCap, pairClosed.aOrigTotal, pairClosed.bOrigTotal]).toEqual([210, 112, 102]);
+    expect(pairOpen.ok && [pairOpen.a.popCap, pairOpen.aOrigTotal, pairOpen.bOrigTotal]).toEqual([210, 118, 103]);
+    expect(pairClosed.ok && [pairClosed.a.popCap, pairClosed.aOrigTotal, pairClosed.bOrigTotal]).toEqual([210, 112, 101]);
   });
 });

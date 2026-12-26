@@ -276,7 +276,7 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     }
 
     expect(formalCount).toBe(287);
-    expect(warnCount).toBe(82);
+    expect(warnCount).toBe(80);
     expect(lowGoldWarnCount).toBe(0);
     expect(noAltCount).toBe(0);
     expect(spainTriggered).toBe(true);
@@ -356,7 +356,79 @@ describe('issue 2584: steady route codec, supply builder & pressure warnings', (
     expect(clamped.splitVillagerPop).toBe(180);
 
     expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Mayans')).toEqual({ applicable: true, reason: null, mayanDatNote: true });
-    expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Khitans')).toEqual({ applicable: false, reason: '牧场取代农田，暂不估算农田补种木耗。', mayanDatNote: false });
+    expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Khitans')).toEqual({ applicable: true, reason: null, mayanDatNote: false });
+    const origKhitanPasture = ECO.civSupply?.khitanPasture;
+    try {
+      if (ECO.civSupply && origKhitanPasture) {
+        (ECO.civSupply as { khitanPasture: typeof origKhitanPasture }).khitanPasture = {
+          ...origKhitanPasture,
+          ageFood: [345, 460, 690, 1036],
+        };
+      }
+      expect(resolveImperialFarmReseedAvailability(FORMATION_CATALOG, 'Khitans')).toEqual({
+        applicable: false,
+        reason: '缺少牧场储量数据，暂未估算补种木耗。',
+        mayanDatNote: false,
+      });
+    } finally {
+      if (ECO.civSupply && origKhitanPasture) {
+        (ECO.civSupply as { khitanPasture: typeof origKhitanPasture }).khitanPasture = origKhitanPasture;
+      }
+    }
+    const khiRoutes = civFormationContent.find((e) => e.civ === 'Khitans')!.routes.filter((r) => r.age === 4 && r.candidate !== true);
+    const khiLineups = khiRoutes.flatMap((route) =>
+      (route.units.choices?.length ? route.units.choices : [[]]).map((choice) => ({
+        id: `${route.id}:${choice.join('+')}`,
+        units: [...route.units.core, ...choice],
+      })),
+    );
+    expect(khiLineups).toHaveLength(6);
+    for (const lineup of khiLineups) {
+      const results = ([4.5, 3, 2] as const).map((paceMinutes) =>
+        solveFormationImperialSteady({
+          ctx: FORMATION_CATALOG, civ: 'Khitans', refillUnitIds: lineup.units, closeFarmReseed: true,
+          steady: { ...defaultFormationSteadyValues(false), paceMinutes },
+        }),
+      );
+      for (const r of results) {
+        expect(r.ok && r.status === 'ok' && r.farmReseed.kind === 'ok' && r.farmReseed.isPasture, `${lineup.id}`).toBe(true);
+        if (r.ok && r.farmReseed.kind === 'ok') {
+          expect(r.villagerPopMilli + r.armyPopUsedMilli + r.unspentPopMilli).toBe(200_000);
+          expect(r.farmReseed.farmWoodCost).toBe(110);
+          expect(r.farmReseed.foodPerFarm).toBe(1035);
+          if (r.actualRebuildMinutes !== null && r.theoreticalRebuildMinutes !== null && r.rows.every((row) => row.maxQty === null)) {
+            expect(Math.abs(r.actualRebuildMinutes / r.theoreticalRebuildMinutes - 1)).toBeLessThanOrEqual(0.25);
+          }
+        }
+      }
+      const [r45, r3, r2] = results;
+      if (r45?.ok && r3?.ok && r2?.ok) {
+        const sumB = (res: typeof r3) => res.rows.reduce((s, row) => s + (row.paused ? 0 : row.count), 0);
+        expect(r2.villagerPopMilli).toBeGreaterThanOrEqual(r3.villagerPopMilli);
+        expect(r3.villagerPopMilli).toBeGreaterThanOrEqual(r45.villagerPopMilli);
+        expect(sumB(r2)).toBeGreaterThanOrEqual(sumB(r3));
+        expect(sumB(r3)).toBeGreaterThanOrEqual(sumB(r45));
+        expect(r2.actualRebuildMinutes!).toBeLessThanOrEqual(r3.actualRebuildMinutes! + 1e-9);
+        expect(r3.actualRebuildMinutes!).toBeLessThanOrEqual(r45.actualRebuildMinutes! + 1e-9);
+      }
+    }
+    const khiBenchmarks = [
+      [[1923, 1372], 3, 117, 7, 124, 76_000, 196.94],
+      [[1923, 441], 3, 109, 10, 119, 81_000, 282.60],
+      [[1922, 1907], 2, 138, 5, 143, 57_000, 141.35],
+      [[358, 6], 3, 83, 5, 88, 112_000, 133.00],
+    ] as const;
+    for (const [units, paceMinutes, baseV, resV, totalV, remMilli, woodPerMin] of khiBenchmarks) {
+      const r = solveFormationImperialSteady({
+        ctx: FORMATION_CATALOG, civ: 'Khitans', refillUnitIds: units, closeFarmReseed: true,
+        steady: { ...defaultFormationSteadyValues(false), paceMinutes },
+      });
+      expect(r.ok && r.status === 'ok' && r.farmReseed.kind === 'ok', `${units}-${paceMinutes}`).toBe(true);
+      if (r.ok && r.farmReseed.kind === 'ok') {
+        expect([r.baseVillagers, r.reseedVillagersApplied, r.villagers, r.remainingPopMilli]).toEqual([baseV, resV, totalV, remMilli]);
+        expect(r.farmReseed.woodPerMin).toBeCloseTo(woodPerMin, 2);
+      }
+    }
     const origMayans = ECO.civEco.Mayans;
     try {
       const badZero = origMayans!.map((e) => ({ ...e, effects: e.effects.map((fx) => (fx.kind === 'res' && fx.res === 190 ? { ...fx, v: 0 } : fx)) }));

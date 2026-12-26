@@ -19,6 +19,7 @@ import {
 } from '../../../shared/ui/supply';
 import { fmtInt } from '../logic/formationQueryParams';
 import type { FormationSteadyControlPatch } from '../logic/useFormationsBatchControls';
+import { rememberSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
 
 const RES_SHORT_ZH: Readonly<Record<GatherRes, string>> = { Food: '食', Wood: '木', Gold: '金', Stone: '石' };
 const NON_ELIGIBLE_TUNTIAN_CLASSES = new Set([16, 20, 25]); // 船、攻城、僧侣
@@ -70,6 +71,8 @@ export function FormationSteadySupplyPanel({
   relic,
   relicBlocked,
   hasBackfillRelicSource,
+  detailsOpen = false,
+  detailsBodyId,
   productionHref,
   onToggleOpen,
   onUpdateSteady,
@@ -88,6 +91,8 @@ export function FormationSteadySupplyPanel({
   readonly relic: RelicIncomeLoadState;
   readonly relicBlocked: boolean;
   readonly hasBackfillRelicSource: boolean;
+  readonly detailsOpen?: boolean;
+  readonly detailsBodyId?: string;
   readonly productionHref?: string;
   readonly onToggleOpen: () => void;
   readonly onUpdateSteady: (patch: FormationSteadyControlPatch) => void;
@@ -108,22 +113,28 @@ export function FormationSteadySupplyPanel({
 
   const reseed = steady?.farmReseed;
   const reseedKind = reseed?.kind;
+  const isPastureCiv = civ === 'Khitans';
   const reseedDisabledByCiv =
-    civ === 'Khitans' || reseedKind === 'unmodeled-khitans' || reseedKind === 'unmodeled-pending';
+    reseedKind === 'unmodeled-khitans' || reseedKind === 'unmodeled-pending';
   const mayanNote =
     reseed?.kind === 'ok' && reseed.mayanDatNote
       ? `按 .dat 资源持续 ×1.15（${fmtFoodPerFarm(reseed.foodPerFarm)} 粮/田）折算，客户端末次交粮取整未实测。`
       : '';
+  const fmtWood2 = (v: number) => v.toFixed(2);
   const reseedHint =
-    civ === 'Khitans' || reseedKind === 'unmodeled-khitans'
-      ? '牧场取代农田，暂不估算农田补种木耗。'
+    reseedKind === 'unmodeled-khitans'
+      ? '缺少牧场储量数据，暂未估算补种木耗。'
       : reseedKind === 'unmodeled-pending'
         ? '持久农田实收待核，暂不估算补种木耗。'
         : steady?.farmReseedClosed && reseedKind === 'zero-food'
           ? '无需农田供粮，补种为 0。'
-          : steady?.farmReseedClosed && reseed?.kind === 'ok'
-            ? `其中含补种伐木工 ${fmtInt(steady.reseedVillagersApplied)} 名，已计入总人数。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}${mayanNote}`
-            : mayanNote || (steady && reseedKind === 'unavailable' ? '暂无法估算补种木耗。' : null);
+          : isPastureCiv && steady && reseed?.kind === 'ok' && reseed.isPasture
+            ? steady.farmReseedClosed
+              ? `已计入 ${fmtWood2(reseed.woodPerMin)} 木/分 · 含 ${fmtInt(steady.reseedVillagersApplied)} 名伐木工。按 DE 188329 实数 ${fmtInt(reseed.farmWoodCost)} 木 / ${fmtInt(reseed.foodPerFarm)} 食（畜牧季移 ${fmtInt(reseed.pastureAnimals ?? 9)} 只）计入补种木耗。产食村民人数暂以农田速率代理，双牧民实收待实测。`
+              : `补种另计 ${fmtWood2(reseed.woodPerMin)} 木/分 · 另需 ${fmtInt(reseed.villagers)} 名伐木工。按 DE 188329 实数 ${fmtInt(reseed.farmWoodCost)} 木 / ${fmtInt(reseed.foodPerFarm)} 食（畜牧季移 ${fmtInt(reseed.pastureAnimals ?? 9)} 只）估算补种木耗，尚未计入。产食村民人数暂以农田速率代理，双牧民实收待实测。`
+            : steady?.farmReseedClosed && reseed?.kind === 'ok'
+              ? `其中含补种伐木工 ${fmtInt(steady.reseedVillagersApplied)} 名，已计入总人数。${reseed.polishNote ? '未计入大庄园即时收获。' : ''}${mayanNote}`
+              : mayanNote || (steady && reseedKind === 'unavailable' ? '暂无法估算补种木耗。' : null);
 
   const chips = buildSupplyChips(civ, values);
   const nonDefault = hasNonDefaultSteadySupply(civ, values);
@@ -143,7 +154,7 @@ export function FormationSteadySupplyPanel({
           onClick={() => onUpdateSteady({ closeFarmReseed: !values.closeFarmReseed })}
         >
           <span className="fm-reseed-copy">
-            <strong>计入农田补种木耗闭环</strong>
+            <strong>{isPastureCiv ? '计入牧场补种木耗闭环' : '计入农田补种木耗闭环'}</strong>
             {reseedHint && <span className="fm-reseed-hint">{reseedHint}</span>}
           </span>
           <span className={`fm-switch-track${values.closeFarmReseed ? ' is-on' : ''}`} aria-hidden="true">
@@ -155,7 +166,12 @@ export function FormationSteadySupplyPanel({
             type="button"
             className="fm-inline-btn fm-reseed-detail-link"
             data-testid="fm-steady-reseed-details-link"
-            onClick={onOpenSteadyDetails}
+            aria-expanded={detailsOpen}
+            aria-controls={detailsBodyId}
+            onClick={(e) => {
+              rememberSteadyDetailsTrigger(e.currentTarget);
+              onOpenSteadyDetails();
+            }}
           >
             查看明细
           </button>

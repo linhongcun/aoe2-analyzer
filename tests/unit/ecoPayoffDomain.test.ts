@@ -143,13 +143,13 @@ describe('经济科技收益引擎、三态精度模型与农田步距契约 (is
     const allCivEn = civs.map((c) => c.en);
     expect(allCivEn).toHaveLength(56);
     const expectedBuckets: Record<number, { complete: number; estimated: number; blocked: number; free: number; unavailable: number }> = {
-      202: { complete: 46, estimated: 8, blocked: 1, free: 1, unavailable: 0 },
-      203: { complete: 46, estimated: 8, blocked: 1, free: 1, unavailable: 0 },
-      221: { complete: 30, estimated: 5, blocked: 0, free: 1, unavailable: 20 },
-      55: { complete: 44, estimated: 10, blocked: 1, free: 1, unavailable: 0 },
-      182: { complete: 35, estimated: 6, blocked: 1, free: 1, unavailable: 13 },
-      278: { complete: 46, estimated: 7, blocked: 2, free: 1, unavailable: 0 },
-      279: { complete: 28, estimated: 6, blocked: 2, free: 1, unavailable: 19 },
+      202: { complete: 50, estimated: 4, blocked: 1, free: 1, unavailable: 0 },
+      203: { complete: 50, estimated: 4, blocked: 1, free: 1, unavailable: 0 },
+      221: { complete: 31, estimated: 4, blocked: 0, free: 1, unavailable: 20 },
+      55: { complete: 49, estimated: 5, blocked: 1, free: 1, unavailable: 0 },
+      182: { complete: 39, estimated: 2, blocked: 1, free: 1, unavailable: 13 },
+      278: { complete: 50, estimated: 3, blocked: 2, free: 1, unavailable: 0 },
+      279: { complete: 32, estimated: 2, blocked: 2, free: 1, unavailable: 19 },
     };
     const resMap: Record<number, 'Wood' | 'Gold' | 'Stone'> = { 202: 'Wood', 203: 'Wood', 221: 'Wood', 55: 'Gold', 182: 'Gold', 278: 'Stone', 279: 'Stone' };
     for (const id of PAYOFF_CAMP_TARGETS) {
@@ -168,31 +168,30 @@ describe('经济科技收益引擎、三态精度模型与农田步距契约 (is
       expect(got, `t${id}`).toEqual(expectedBuckets[id]);
     }
 
-    // 精确样例：马里采金时间不变、高棉双刃斧 farm=1 估算偏慢 vs farm=0/0.25 方向未定
+    // 精确样例：马里采金已计入 complete（7:19）、高棉 farm=1 已计入 complete（4:31），farm=0 保留方向未定
     const mali55 = run({ civ: 'Malians', age: 2, target: 55, workers: workersOf('Gold', '10') });
-    expect([mali55.precision, fmtClock(mali55.balance!), mali55.omissions[0]?.direction]).toEqual(['estimated', '7:19', 'unchanged']);
-    expect(buildEcoDockSummary(mali55)).toBe('估算 · 约 7:19');
+    expect([mali55.precision, fmtClock(mali55.balance!), mali55.omissions.length]).toEqual(['complete', '7:19', 0]);
+    expect(buildEcoDockSummary(mali55)).toBe('精确 · 约 7:19');
 
     for (const food of ['0', '15'] as const) {
-      for (const [ft, expDir] of [[0, 'undetermined'], [0.25, 'undetermined'], [1, 'slower'], [10, 'slower']] as const) {
+      for (const [ft, expPrec, expOmit] of [[0, 'estimated', true], [0.25, 'complete', false], [1, 'complete', false], [10, 'complete', false]] as const) {
         const r = run({ civ: 'Khmer', age: 2, target: 202, workers: { Food: food, Wood: '10', Gold: '0', Stone: '0' }, farmTiles: ft });
-        expect([r.precision, r.omissions.some((o) => o.key === 'khmer:farm'), r.omissions.find((o) => o.key === 'khmer:farm')?.direction], `khmer 202 f${food} t${ft}`).toEqual([
-          'estimated', true, expDir,
-        ]);
+        expect([r.precision, r.omissions.some((o) => o.key === 'khmer:farm')], `khmer 202 f${food} t${ft}`).toEqual([expPrec, expOmit]);
+        if (ft === 0) expect(r.omissions.find((o) => o.key === 'khmer:farm')?.direction).toBe('undetermined');
       }
     }
-    // 高棉 14/12 有农夫 -> 双影响文案 + undetermined；零农夫 farm=1 -> 仅说食物费用折算可能偏高、不说回本偏慢（R2 P2-1）
+    // 高棉 14/12 有农夫 farm=1 -> approx:farm-reseed 守 estimated；零农夫 farm=1 -> complete；farm=0 保留双影响文案
     for (const [target, known, age] of [[14, [], 2], [12, [14, 13], 4]] as const) {
       const active = run({ civ: 'Khmer', age, target, known: [...known], workers: workersOf('Food', '15'), farmTiles: 1 });
+      const active0 = run({ civ: 'Khmer', age, target, known: [...known], workers: workersOf('Food', '15'), farmTiles: 0 });
       const zeroF = run({ civ: 'Khmer', age, target, known: [...known], workers: workersOf('Food', '0'), farmTiles: 1 });
-      expect([active.precision, active.omissions.find((o) => o.key === 'khmer:farm')?.direction]).toEqual(['estimated', 'undetermined']);
-      expect(active.omissions.find((o) => o.key === 'khmer:farm')?.detail).toContain('旧田寿命');
-      expect([zeroF.precision, zeroF.balance]).toEqual(['estimated', null]);
-      expect(zeroF.omissions.find((o) => o.key === 'khmer:farm')?.detail).not.toContain('回本偏慢');
+      expect([active.precision, active.omissions.some((o) => o.key === 'khmer:farm')]).toEqual(['estimated', false]);
+      expect([active0.precision, active0.omissions.find((o) => o.key === 'khmer:farm')?.direction]).toEqual(['estimated', 'undetermined']);
+      expect(active0.omissions.find((o) => o.key === 'khmer:farm')?.detail).toContain('旧田寿命');
+      expect([zeroF.precision, zeroF.balance, zeroF.omissions.some((o) => o.key === 'khmer:farm')]).toEqual(['estimated', null, false]);
     }
     const khmer13Zero = run({ civ: 'Khmer', age: 3, target: 13, known: [14], workers: workersOf('Food', '0'), farmTiles: 1 });
-    expect([khmer13Zero.precision, khmer13Zero.balance]).toEqual(['estimated', null]);
-    expect(khmer13Zero.omissions.find((o) => o.key === 'khmer:farm')?.detail).not.toContain('回本偏慢');
+    expect([khmer13Zero.precision, khmer13Zero.balance, khmer13Zero.omissions.some((o) => o.key === 'khmer:farm')]).toEqual(['estimated', null, false]);
 
     // B4 高棉农夫测 213/249/13 阻断 vs 玛雅推车不误拦
     for (const [target, known, age] of [[213, [], 2], [249, [213], 3], [13, [14], 3]] as const) {

@@ -123,7 +123,8 @@ describe('Production core math, civ bonuses, fail-closed tech filters & localiza
     const perV = eco.civEco.Persians!.find((r) => r.tech === 409)!.effects.find((e) => e.target === 'unit:141')!.v!;
     expect(run({ civ: 'Persians' }).lines[0]!.seconds).toBeCloseTo(eco.units['83']!.trainTime / perV, 8);
     const az = run({ civ: 'Aztecs', rows: [{ unit: 74, building: 12, count: '1' }] });
-    expect(az.warnings.some((w) => w.includes('携带'))).toBe(true);
+    expect(az.applied.some((a) => a.includes('携带量 +3'))).toBe(true);
+    expect(az.warnings.some((w) => w.includes('携带'))).toBe(false);
     const gothBase = run({ civ: 'Goths', age: 4, rows: [{ unit: 74, building: 12, count: '1' }] });
     const gothFast = run({ civ: 'Goths', age: 4, techs: [315, 457], rows: [{ unit: 74, building: 12, count: '1' }] });
     expect(gothFast.lines[0]!.seconds).toBeCloseTo(gothBase.lines[0]!.seconds / 1.33 / 2, 6);

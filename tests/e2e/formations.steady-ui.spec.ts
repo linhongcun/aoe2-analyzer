@@ -118,16 +118,26 @@ test('坏链 n 展开恢复、默认示例展开具体化、同模式改 sv 不�
   await expect(page.getByTestId('fm-duel-over-200-note')).not.toHaveAttribute('role', 'alert');
   expect(await page.locator('[role="alert"]').count()).toBe(1);
 
-  // 5. 玛雅 ×1.15 农田补种解除禁用 + 契丹禁用
+  // 5. 玛雅 ×1.15 农田补种解除禁用 + 契丹牧场补种闭环（issue 2627）
   await openHash('/formations?civ=Mayans&age=4&route=mayans-plumed-archer-halberdier', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
   await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeEnabled();
   await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('632.5 粮/田');
   await page.getByTestId('fm-steady-reseed-toggle').click();
   await expect(page).toHaveURL(/reseed=1/);
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('98');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('99');
   await openHash('/formations?civ=Khitans&age=4', { ready: '[data-testid="fm-steady-reseed-toggle"]', viewport: DESKTOP, theme: 'light' });
-  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeDisabled();
-  await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('牧场取代农田');
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toBeEnabled();
+  await expect(page.getByTestId('fm-steady-reseed-toggle')).toContainText('计入牧场补种木耗闭环');
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('133');
+  await page.getByTestId('fm-steady-reseed-toggle').click();
+  await expect(page).toHaveURL(/reseed=1/);
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('124');
+  await page.getByTestId('fm-steady-reseed-details-link').click();
+  await expect(page.getByTestId('fm-details-steady-reseed')).toContainText('110 木 / 1,035 食');
+  await expect(page.locator('#fm-details-steady')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-details-body')).toBeHidden();
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeFocused();
 
   // 6. R2 P2-1: 图皮默认主 156 实体 + 试算 n=150（225 实体），双预览唯一 ID 与隔离 Escape
   await openHash('/formations?civ=Tupi&age=4&route=tupi-blackwood-halberdier&n=150', { ready: '[data-testid="fm-trial-duel-scale-200"]', viewport: MOBILE_360, theme: 'light' });

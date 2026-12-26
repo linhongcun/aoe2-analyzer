@@ -8,6 +8,7 @@ import type { BatchFormationActionsDescription } from '../logic/formationActions
 import { renderProtectedCopy } from '../logic/formationCopyText';
 import { fmtInt, fmtPopMilli, fmtPopValue, fmtVal } from '../logic/formationQueryParams';
 import { formationEntityDomId } from '../logic/useFormationsReturn';
+import { consumeSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
 import type { RememberEntityFn } from './FormationLineupCard';
 
 const AGE_FULL = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
@@ -148,7 +149,15 @@ export function FormationDetailsDrawer({
   return (
     <>
       <div className="fm-card-footer ds-row-wrap-between" data-testid="fm-card-footer">
-        <button type="button" id={toggleId} className="fm-details-toggle" data-testid="fm-details-toggle" aria-expanded={detailsOpen} aria-controls={bodyId} onClick={() => onDetailsOpenChange(!detailsOpen)}>
+        <button type="button" id={toggleId} className="fm-details-toggle" data-testid="fm-details-toggle" aria-expanded={detailsOpen} aria-controls={bodyId} onClick={() => {
+          if (detailsOpen) {
+            onDetailsOpenChange(false);
+            const ret = consumeSteadyDetailsTrigger();
+            if (ret) requestAnimationFrame(() => ret.focus({ preventScroll: true }));
+          } else {
+            onDetailsOpenChange(true);
+          }
+        }}>
           <Icon name="book-open" className="ic fm-details-book-ico" />
           <span>配兵依据与费用明细</span>
           <Icon name="chevron-down" className="ic fm-details-chevron" />
@@ -192,7 +201,20 @@ export function FormationDetailsDrawer({
         </div>
       </div>
 
-      <section id={bodyId} className="fm-details-body" hidden={!detailsOpen} data-testid="fm-details-body" aria-label="配兵依据与费用明细">
+      <section
+        id={bodyId}
+        className="fm-details-body"
+        hidden={!detailsOpen}
+        data-testid="fm-details-body"
+        aria-label="配兵依据与费用明细"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && detailsOpen) {
+            e.stopPropagation();
+            onDetailsOpenChange(false);
+            requestAnimationFrame(() => consumeSteadyDetailsTrigger()?.focus({ preventScroll: true }));
+          }
+        }}
+      >
         <div className="fm-details-col ds-stack-lg ds-min-0">
           {steadyDetail && (
             <div id="fm-details-steady" tabIndex={-1} className="fm-details-block" data-testid="fm-details-steady">
@@ -239,9 +261,32 @@ export function FormationDetailsDrawer({
                 </div>
                 {steadyDetail.farmReseed.kind === 'ok' && (
                   <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed">
-                    <span>{steadyDetail.farmReseedClosed ? '补种伐木工（已计入总人数）' : '补种另计'}</span>
                     <span>
-                      {steadyDetail.farmReseedClosed ? (
+                      {steadyDetail.farmReseed.isPasture
+                        ? steadyDetail.farmReseedClosed
+                          ? '牧场补种 · 已计入总人数'
+                          : '牧场补种 · 另计'
+                        : steadyDetail.farmReseedClosed
+                          ? '补种伐木工（已计入总人数）'
+                          : '补种另计'}
+                    </span>
+                    <span>
+                      {steadyDetail.farmReseed.isPasture ? (
+                        <>
+                          补种用木 <span className="num nw">{steadyDetail.farmReseed.woodPerMin.toFixed(2)} 木/分</span>。
+                          {steadyDetail.farmReseedClosed ? (
+                            <>
+                              直产 <span className="num nw">{fmtInt(steadyDetail.baseVillagers)} 名</span> + 补种 <span className="num nw">{fmtInt(steadyDetail.reseedVillagersApplied)} 名</span> = <span className="num nw">{fmtInt(steadyDetail.villagers)} 名</span>村民。
+                            </>
+                          ) : (
+                            <>
+                              需约 <span className="num nw">{fmtVal(steadyDetail.farmReseed.villagersExact)} 名伐木工</span>，取整为 <span className="num nw">{fmtInt(steadyDetail.farmReseed.villagers)} 名</span>。
+                            </>
+                          )}
+                          按 DE 188329 实数 <span className="num nw">{fmtInt(steadyDetail.farmReseed.farmWoodCost)} 木 / {fmtInt(steadyDetail.farmReseed.foodPerFarm)} 食</span>（畜牧季移 <span className="num nw">{fmtInt(steadyDetail.farmReseed.pastureAnimals ?? 9)} 只</span>）。
+                          产食村民人数暂以农田速率代理，双牧民实收待实测。只计补种木耗，不含建造时间和住房。
+                        </>
+                      ) : steadyDetail.farmReseedClosed ? (
                         <>
                           直产 <span className="num nw">{fmtInt(steadyDetail.baseVillagers)} 名</span> + 补种 <span className="num nw">{fmtInt(steadyDetail.reseedVillagersApplied)} 名</span> = 总计 <span className="num nw">{fmtInt(steadyDetail.villagers)} 名</span>。
                           仅估补种木耗，不含播种耗时与住房建造。{steadyDetail.farmReseed.polishNote ? '未计入大庄园即时收获。' : ''}
@@ -258,7 +303,7 @@ export function FormationDetailsDrawer({
                   </div>
                 )}
                 {steadyDetail.farmReseed.kind === 'unmodeled-khitans' && (
-                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>牧场取代农田，暂不估算农田补种木耗。</span></div>
+                  <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>缺少牧场储量数据，暂未估算补种木耗。</span></div>
                 )}
                 {steadyDetail.farmReseed.kind === 'unmodeled-pending' && (
                   <div className="fm-summary-row is-stacked" data-testid="fm-details-steady-reseed"><span>补种另计</span><span>持久农田实收待核，暂不估算补种木耗。</span></div>

@@ -34,6 +34,25 @@ export function readCivSupplyData(): CivSupplyData | null {
   return cachedValidated;
 }
 
+function isValidKhitanPasture(kp: CivSupplyData['khitanPasture'] | undefined): boolean {
+  if (!kp || kp.civ !== 'Khitans' || kp.building !== 1889 || kp.completedUnit !== 1897 || kp.annexBuilding !== 1890 || kp.footprintTiles !== 4 || kp.maxWorkers !== 2 || kp.steadyRateClosed !== false) return false;
+  const { baseFood: bf, baseAnimals: ba, foodPerAnimal: fpa, ageFood: af, ageAnimals: aa, upgradeSteps: us, upgradeTechs: ut } = kp;
+  if (!isPos(kp.cost?.Wood) || !isPosInt(kp.buildTime) || !isPosInt(bf) || !isPosInt(ba) || !isPosInt(fpa) || bf !== ba * fpa) return false;
+  if (!isPos(kp.herders?.female?.workRate) || !isPos(kp.herders?.male?.workRate)) return false;
+  if (!Array.isArray(af) || !Array.isArray(aa) || af.length !== 4 || aa.length !== 4 || af[0] !== bf || aa[0] !== ba) return false;
+  if (!af.every((f, i) => isPosInt(f) && isPosInt(aa[i]) && f === aa[i]! * fpa)) return false;
+  if (!Array.isArray(us) || !Array.isArray(ut) || us.length !== 3 || ut.length !== 3) return false;
+  let accF = bf;
+  let accA = ba;
+  return us.every((s, i) => {
+    const tech = [1014, 1013, 1012][i];
+    if (ut[i] !== tech || !s || s.tech !== tech || s.age !== i + 2 || !isPosInt(s.addFood) || !isPosInt(s.addAnimals) || s.addFood !== s.addAnimals * fpa) return false;
+    accF += s.addFood;
+    accA += s.addAnimals;
+    return af[i + 1] === accF && aa[i + 1] === accA;
+  });
+}
+
 function validateCivSupplyShape(cs: CivSupplyData | undefined): CivSupplyData | null {
   if (!cs) return null;
   const { feitoria, vineyards, paperMoney, fortifiedChurch, gurjaraMill, tuntian, khitanPasture } = cs;
@@ -94,15 +113,7 @@ function validateCivSupplyShape(cs: CivSupplyData | undefined): CivSupplyData | 
     return null;
   if (!tuntian || tuntian.civ !== 'Wei' || tuntian.tech !== 1061 || tuntian.age !== 3 || !isPos(tuntian.res287) || !isPosInt(tuntian.periodSeconds))
     return null;
-  if (
-    !khitanPasture ||
-    khitanPasture.civ !== 'Khitans' ||
-    khitanPasture.building !== 1889 ||
-    khitanPasture.steadyRateClosed !== false ||
-    !isPos(khitanPasture.herders.female.workRate) ||
-    !isPos(khitanPasture.herders.male.workRate)
-  )
-    return null;
+  if (!isValidKhitanPasture(khitanPasture)) return null;
   return cs;
 }
 

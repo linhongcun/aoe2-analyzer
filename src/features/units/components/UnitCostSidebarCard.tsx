@@ -22,13 +22,14 @@ interface UnitCostSidebarCardProps {
   readonly context: Civ | undefined; readonly canTrain: boolean; readonly core: Core;
   readonly trees: Trees | null; readonly treesPending: boolean; readonly toolLinks: UnitDetailToolLinksResult;
   readonly setCiv: (en: string) => void; readonly siegeEntry: UnitSiegeEntry | null;
+  readonly selectedTechIds?: readonly number[];
 }
 
 export function UnitCostSidebarCard({
   u, owner, alternate, isE, formHref, discount, displayAge, routeAge, buildingLabel,
-  context, canTrain, core, trees, treesPending, toolLinks, setCiv, siegeEntry,
+  context, canTrain, core, trees, treesPending, toolLinks, setCiv, siegeEntry, selectedTechIds,
 }: UnitCostSidebarCardProps) {
-  const sustainedPreview = computeUnitSustainedPreview({ u, core, trees, treesPending, context, canTrain, isAlternateForm: Boolean(alternate), routeAge });
+  const sustainedPreview = computeUnitSustainedPreview({ u, core, trees, treesPending, context, canTrain, isAlternateForm: Boolean(alternate), routeAge, selectedTechIds });
   const garrisonCiv = !alternate && context && canTrain ? context.en : '';
   const garrisonSummary = useMemo(() => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null), [core, trees, u.id, garrisonCiv]);
   const firstGarrisonHost = garrisonSummary?.kind === 'hosts' ? garrisonSummary.rows.find((row) => Boolean(row.href)) : undefined;

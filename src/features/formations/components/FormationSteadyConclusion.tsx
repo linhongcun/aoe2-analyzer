@@ -9,15 +9,18 @@ import {
   formatSteadyModeBadge,
   formatSteadyReseedNotice,
 } from '../logic/formationQueryParams';
+import { rememberSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
 
 interface FormationSteadyConclusionProps {
   readonly steady: FormationImperialSteadySuccess;
   readonly steadyValues: FormationSteadyQueryValues;
   readonly variant: 'desktop' | 'mobile';
+  readonly detailsOpen?: boolean;
+  readonly detailsBodyId?: string;
   readonly onOpenSteadyDetails?: () => void;
 }
 
-export function FormationSteadyConclusion({ steady, steadyValues, variant, onOpenSteadyDetails }: FormationSteadyConclusionProps) {
+export function FormationSteadyConclusion({ steady, steadyValues, variant, detailsOpen = false, detailsBodyId, onOpenSteadyDetails }: FormationSteadyConclusionProps) {
   const modeBadge = formatSteadyModeBadge(steadyValues);
   const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
   const usedMilli = steady.heroPopMilli + steady.armyPopUsedMilli;
@@ -131,7 +134,18 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, onOpe
                 <p className="fm-sc-reseed-detail">
                   {reseedNotice.detail}
                   {steady.farmReseedClosed && steady.farmReseed.kind === 'ok' && onOpenSteadyDetails && (
-                    <button type="button" className="fm-inline-btn fm-sc-detail-link" onClick={onOpenSteadyDetails}>查看明细</button>
+                    <button
+                      type="button"
+                      className="fm-inline-btn fm-sc-detail-link"
+                      aria-expanded={detailsOpen}
+                      aria-controls={detailsBodyId}
+                      onClick={(e) => {
+                        rememberSteadyDetailsTrigger(e.currentTarget);
+                        onOpenSteadyDetails();
+                      }}
+                    >
+                      查看明细
+                    </button>
                   )}
                 </p>
               )}

@@ -437,8 +437,8 @@ export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConf
   if (targetCategory === 'farm' && workerCounts.Food > 0) activeResources.add('Wood');
 
   const gatherSources = [
-    ...gatherUnsupportedSources(config.age, config.civ, { techIds: known, availableTechIds }),
-    ...gatherUnsupportedSources(config.age, config.civ, { techIds: afterKnown, availableTechIds }),
+    ...gatherUnsupportedSources(config.age, config.civ, { techIds: known, availableTechIds, farmTiles }),
+    ...gatherUnsupportedSources(config.age, config.civ, { techIds: afterKnown, availableTechIds, farmTiles }),
   ].filter((x) => isEcoPayoffGatherWarningRelevant(x.key, activeResources, farmTiles));
 
   const beforeFarmFood = targetCategory === 'farm' ? evaluateFarmFoodForKnown(ctx, config.civ, known) : null;

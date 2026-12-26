@@ -213,7 +213,7 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
       sharedCache.has('3:125'), sharedCache.has('4:125'),
       evaluateDefenseAxis(ctx, simCtx, 2, 'full').Sicilians!.score,
       evaluateEconomyAxis(ctx, 2, 'none').Vikings!.score,
-    ]).toEqual(['locked', pinnedLand.a3_full.civs.Turks!.axes.monk.score, pinnedLand.a4_full.civs.Turks!.axes.monk.score, true, true, 8.7, 6.2]);
+    ]).toEqual(['locked', pinnedLand.a3_full.civs.Turks!.axes.monk.score, pinnedLand.a4_full.civs.Turks!.axes.monk.score, true, true, 8.7, 6.3]);
     const directA2None = evaluateCivs(ctx, { age: 2, goldState: 'none', theater: 'land' }, { civList: ['Turks', 'Cumans'] });
     expect([directA2None.civs.Turks!.scores, directA2None.civs.Turks!.deltas]).toEqual([pinnedLand.a2_none.civs.Turks!.scores, pinnedLand.a2_none.civs.Turks!.deltas]);
   });

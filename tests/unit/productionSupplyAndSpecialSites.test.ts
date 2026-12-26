@@ -43,6 +43,7 @@ import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT, trainingAtBuilding, 
 import { encodeArmyCost } from '../../src/features/production/armyCostCodec';
 import { armySupplyHref, decodeArmySupply, emptyArmySupply, encodeArmySupply } from '../../src/features/production/armySupplyCodec';
 import { resolveArmySupplyReturnTarget } from '../../src/features/production/ProductionModeNav';
+import { villagerCivNotes } from '../../src/features/production/productionSupplyCopy';
 import { mergeSyncedSupply } from '../../src/features/production/useArmySupplyCivSync';
 
 let ctx: ProductionContext;
@@ -239,5 +240,55 @@ describe('Army supply handoff, Fortified Church 56-civ tree audit & Mapuche Sett
     const setCon = run({ civ: MAPUCHE_CIV, age: 4, techs: [315], rows: [{ unit: 6, building: SETTLEMENT, count: '1' }] });
     expect(setCon.lines[0]!.seconds).toBeCloseTo(setBase.lines[0]!.seconds, 8);
     expect(run({ civ: 'Franks', age: 4, rows: [{ unit: 6, building: SETTLEMENT, count: '1' }] }).errors.length).toBeGreaterThan(0);
+  });
+
+  it('issue 2627: 高棉 8 组农田/羊 × farm=0/1 × sup=0/1 同源矩阵与玛雅供给文案', () => {
+    const baseCfg = (civ: string, farm: number, supply?: ProductionSupplyConfig): ProductionConfig => ({
+      civ,
+      age: 4,
+      techs: [],
+      walk: 3,
+      farm,
+      rows: [{ unit: 83, building: 109, count: '1' }],
+      ...(supply ? { supply } : {}),
+    });
+    const mkSup = (foodTask: 'farm' | 'sheep'): ProductionSupplyConfig => ({ ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, foodTask });
+    const ctxLocal: ProductionContext = { core: ctx.core, trees: ctx.trees };
+
+    // 高棉 farm=1 农田：sup=0 与 sup=1 均 30.21，无重复 applied，无未计入告警
+    const k1f0 = calculateProduction(ctxLocal, baseCfg('Khmer', 1));
+    const k1f1 = calculateProduction(ctxLocal, baseCfg('Khmer', 1, mkSup('farm')));
+    expect(k1f0.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(30.21, 2);
+    expect(k1f1.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(30.21, 2);
+    expect(k1f1.applied.filter((s) => s.includes('高棉农田免回仓'))).toHaveLength(1);
+    expect(k1f0.warnings.join()).not.toContain('免磨坊');
+    expect(k1f1.warnings.join()).not.toContain('免磨坊');
+
+    // 高棉 farm=0 农田：sup=0 与 sup=1 均 31.80，保留边界提示，文案不含 0.95
+    const k0f0 = calculateProduction(ctxLocal, baseCfg('Khmer', 0));
+    const k0f1 = calculateProduction(ctxLocal, baseCfg('Khmer', 0, mkSup('farm')));
+    expect(k0f0.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(31.8, 2);
+    expect(k0f1.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(31.8, 2);
+    expect(k0f0.warnings.join()).toContain('农民不需要磨坊');
+    expect(k0f1.warnings.join()).toContain('农民不需要磨坊');
+    expect(villagerCivNotes(baseCfg('Khmer', 0, mkSup('farm')), mkSup('farm')).join()).not.toContain('0.95');
+    expect(villagerCivNotes(baseCfg('Khmer', 1, mkSup('farm')), mkSup('farm')).join()).toContain('0.95');
+
+    // 高棉切羊（sup=1）：farm=1 18.291 / farm=0 19.80，不标已计入也不残留高棉农田告警
+    const k1s = calculateProduction(ctxLocal, baseCfg('Khmer', 1, mkSup('sheep')));
+    const k0s = calculateProduction(ctxLocal, baseCfg('Khmer', 0, mkSup('sheep')));
+    expect(k1s.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(18.291, 3);
+    expect(k0s.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(19.8, 2);
+    expect(k1s.applied.join()).not.toContain('农田免回仓');
+    expect(k0s.applied.join()).not.toContain('农田免回仓');
+    expect(k0s.warnings.join()).not.toContain('农民不需要磨坊');
+    expect(villagerCivNotes(baseCfg('Khmer', 1, mkSup('sheep')), mkSup('sheep')).join()).not.toContain('农田免回仓');
+
+    // 玛雅 farm=1 农田：sup=0 === sup=1 === 26.37，文案同步
+    const m0 = calculateProduction(ctxLocal, baseCfg('Mayans', 1));
+    const m1 = calculateProduction(ctxLocal, baseCfg('Mayans', 1, mkSup('farm')));
+    expect(m0.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(26.37, 2);
+    expect(m1.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(26.37, 2);
+    expect(villagerCivNotes(baseCfg('Mayans', 1, mkSup('farm')), mkSup('farm')).join()).toContain('选择农田时与基础方案采用相同的采集速率');
   });
 });

@@ -121,11 +121,19 @@ export function formatBuildingSummary(rows: readonly FormationImperialSteadyRow[
 
 export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess): { primary: string; detail: string | null } | null {
   const reseed = steady.farmReseed;
+  const fmtWoodPerMin = (v: number) => v.toFixed(2);
   if (steady.farmReseedClosed) {
     if (reseed.kind === 'zero-food') {
       return { primary: '已计入农田补种木耗闭环。', detail: '无需农田供粮，补种为 0。' };
     }
     if (reseed.kind === 'ok') {
+      if (reseed.isPasture) {
+        const animals = reseed.pastureAnimals ?? 9;
+        return {
+          primary: `牧场补种 ${fmtWoodPerMin(reseed.woodPerMin)} 木/分 · ${fmtInt(reseed.farmWoodCost)} 木 / ${fmtInt(reseed.foodPerFarm)} 食`,
+          detail: `牧场补种 · 已计入总人数。直产 ${fmtInt(steady.baseVillagers)} 名 + 补种 ${fmtInt(steady.reseedVillagersApplied)} 名 = ${fmtInt(steady.villagers)} 名村民（畜牧季移 ${fmtInt(animals)} 只）。产食村民人数暂以农田速率代理，双牧民实收待实测。`,
+        };
+      }
       const mayanNote = reseed.mayanDatNote
         ? `按 .dat 资源持续 ×1.15（${fmtVal(reseed.foodPerFarm)} 粮/田）折算，客户端末次交粮取整未实测。`
         : '';
@@ -136,8 +144,14 @@ export function formatSteadyReseedNotice(steady: FormationImperialSteadySuccess)
     }
   }
   if (reseed.kind === 'zero-food') return null;
+  if (reseed.kind === 'ok' && reseed.isPasture) {
+    return {
+      primary: `牧场补种 ${fmtWoodPerMin(reseed.woodPerMin)} 木/分 · ${fmtInt(reseed.farmWoodCost)} 木 / ${fmtInt(reseed.foodPerFarm)} 食`,
+      detail: `牧场补种 · 另计。补种另需 ${fmtInt(reseed.villagers)} 名伐木工，未计入总人数。产食村民人数暂以农田速率代理，双牧民实收待实测。`,
+    };
+  }
   const primary = '与持续生产一致，不含农田补种。';
-  if (reseed.kind === 'unmodeled-khitans') return { primary, detail: '牧场取代农田，暂不估算农田补种木耗。' };
+  if (reseed.kind === 'unmodeled-khitans') return { primary, detail: '缺少牧场储量数据，暂未估算补种木耗。' };
   if (reseed.kind === 'unmodeled-pending') return { primary, detail: '持久农田实收待核，暂不估算补种木耗。' };
   if (reseed.kind === 'unavailable') return { primary, detail: '暂无法估算补种木耗。' };
   const extraPopMilli = Math.max(0, reseed.referenceVillagerPopMilli - steady.villagerPopMilli);

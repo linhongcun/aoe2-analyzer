@@ -3,6 +3,7 @@ import { ECO } from '../data/eco';
 import { DAT } from './datEffects';
 import { evaluateFarmFood, FARM_BUILDING_ID } from './foodAmountFacts';
 import { FORMATION_STEADY_POP_CAP_MILLI } from './formationSteadyRoute';
+import { khitanPastureFoodForAge, readKhitanPastureSpec } from './khitanPasture';
 import type { ProductionContext, ProductionResult } from './production';
 import type { ProductionSupplyConfig } from './productionSupplyTypes';
 
@@ -18,6 +19,8 @@ export type FormationFarmReseedEstimate =
       readonly referenceArmyPopMilli: number;
       readonly polishNote: boolean;
       readonly mayanDatNote: boolean;
+      readonly isPasture: boolean;
+      readonly pastureAnimals?: number;
     }
   | { readonly kind: 'zero-food' }
   | { readonly kind: 'unmodeled-khitans' }
@@ -25,7 +28,7 @@ export type FormationFarmReseedEstimate =
   | { readonly kind: 'unavailable' };
 
 export type ImperialFarmFoodResolution =
-  | { readonly status: 'known'; readonly value: number; readonly mayanDatEstimated: boolean }
+  | { readonly status: 'known'; readonly value: number; readonly mayanDatEstimated: boolean; readonly isPasture: boolean }
   | { readonly status: 'pending' };
 
 export interface ImperialFarmReseedAvailability {
@@ -57,11 +60,14 @@ export function resolveImperialSteadyMaxSplit(civ: string): number {
 }
 
 export function isKhitanPastureUnclosed(civ: string): boolean {
-  const pasture = ECO.civSupply?.khitanPasture;
-  return Boolean(pasture && pasture.civ === civ && pasture.steadyRateClosed === false);
+  return civ === 'Khitans' && readKhitanPastureSpec(ECO) === null;
 }
 
 export function imperialFarmWoodCost(ctx: ProductionContext, civ: string): number {
+  if (civ === 'Khitans') {
+    const spec = readKhitanPastureSpec(ECO);
+    return spec ? spec.woodCost : 0;
+  }
   let cost = ctx.core.buildingById[FARM_BUILDING_ID]?.cost.Wood ?? 60;
   for (const entry of DAT.civs[civ]?.bonus ?? []) {
     if (entry.age > 4) continue;
@@ -82,9 +88,13 @@ export function imperialFarmWoodCost(ctx: ProductionContext, civ: string): numbe
  * 严禁修改共享 foodAmountFacts.ts；异常倍率/缺失/重复严格退回 pending。
  */
 export function resolveImperialFarmFood(ctx: ProductionContext, civ: string): ImperialFarmFoodResolution {
+  if (civ === 'Khitans') {
+    const food = khitanPastureFoodForAge(4, ECO);
+    return food !== null && food > 0 ? { status: 'known', value: food, mayanDatEstimated: false, isPasture: true } : { status: 'pending' };
+  }
   const farm = evaluateFarmFood(ctx, civ, 4);
   if (farm.status === 'known' && farm.value !== null && farm.value > 0) {
-    return { status: 'known', value: farm.value, mayanDatEstimated: false };
+    return { status: 'known', value: farm.value, mayanDatEstimated: false, isPasture: false };
   }
   if (
     civ === 'Mayans' &&
@@ -110,6 +120,7 @@ export function resolveImperialFarmFood(ctx: ProductionContext, civ: string): Im
           status: 'known',
           value: Math.round(nominal * mul * 1e6) / 1e6,
           mayanDatEstimated: true,
+          isPasture: false,
         };
       }
     }
@@ -117,13 +128,13 @@ export function resolveImperialFarmFood(ctx: ProductionContext, civ: string): Im
   return { status: 'pending' };
 }
 
-/** 供稳态面板与混编载入弹窗共用的农田补种可用性判定（issue 2621）。 */
+/** 供稳态面板与混编载入弹窗共用的农田/牧场补种可用性判定（issue 2621 / issue 2627）。 */
 export function resolveImperialFarmReseedAvailability(
   ctx: ProductionContext,
   civ: string,
 ): ImperialFarmReseedAvailability {
   if (isKhitanPastureUnclosed(civ)) {
-    return { applicable: false, reason: '牧场取代农田，暂不估算农田补种木耗。', mayanDatNote: false };
+    return { applicable: false, reason: '缺少牧场储量数据，暂未估算补种木耗。', mayanDatNote: false };
   }
   const farm = resolveImperialFarmFood(ctx, civ);
   if (farm.status === 'known') {
@@ -161,6 +172,8 @@ export function estimateImperialFarmReseed({
   const woodIncome = wood?.income ?? 0;
   if (!(woodIncome > 0) || !Number.isFinite(woodIncome)) return { kind: 'unavailable' };
   const farmWoodCost = imperialFarmWoodCost(ctx, civ);
+  if (!(farmWoodCost > 0)) return { kind: 'unavailable' };
+  const pastureSpec = farm.isPasture ? readKhitanPastureSpec(ECO) : null;
   const woodPerMin = (farmFoodPerMin * farmWoodCost) / farm.value;
   const villagersExact = woodPerMin / woodIncome;
   const reseedVillagers = Math.max(0, Math.ceil(villagersExact - EPS));
@@ -176,5 +189,7 @@ export function estimateImperialFarmReseed({
     referenceArmyPopMilli: Math.max(0, popPoolMilli - referenceVillagerPopMilli),
     polishNote: civ === 'Poles',
     mayanDatNote: farm.mayanDatEstimated,
+    isPasture: farm.isPasture,
+    ...(pastureSpec ? { pastureAnimals: pastureSpec.ageAnimals[3] } : {}),
   };
 }

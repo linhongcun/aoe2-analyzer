@@ -232,8 +232,7 @@ export function canonicalMixedSidesSig(input: Pick<MixedDuelInput, 'a' | 'b'>, d
  * 调真实域函数 resolveImperialFarmReseedAvailability 决定（issue 2621）。
  */
 export function isReseedApplicableForCiv(civ: string): { applicable: boolean; reason: string | null } {
-  if (civ === 'Khitans') return { applicable: false, reason: '牧场取代农田，暂不估算农田补种木耗。' };
-  return { applicable: true, reason: null };
+  return civ ? { applicable: true, reason: null } : { applicable: false, reason: null };
 }
 
 export function resolveDynamicReseedAvailability(

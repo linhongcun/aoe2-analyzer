@@ -242,7 +242,7 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
       ALL_BONUSES.filter((b) => bonusLevel(b) === 'none').length,
       ALL_BONUSES.filter((b) => b.zh.includes('城堡')).length,
       ALL_BONUSES.filter((b) => b.zh.includes('城堡') && bonusLevel(b) === 'none').length,
-    ]).toEqual([56, 281, 238, 199, 39, 43, 47, 7]);
+    ]).toEqual([56, 281, 239, 200, 39, 42, 47, 7]);
 
     const palHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/civ/Franks/bonus/2' }, createElement(BonusBodyContent, { b: bonusById('Franks-2'), core: CORE, head: false })));
     expect(palHtml).toContain('data-usage="simulator" data-on="true"');

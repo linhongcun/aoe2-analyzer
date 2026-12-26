@@ -99,14 +99,28 @@ interface CivSupplyKhitanPastureHerder {
   carry: number;
   speed: number;
 }
+interface CivSupplyKhitanPastureUpgradeStep {
+  tech: number;
+  age: number;
+  addFood: number;
+  addAnimals: number;
+}
 interface CivSupplyKhitanPasture {
   civ: 'Khitans';
   building: number;
   completedUnit: number;
+  annexBuilding: number;
+  footprintTiles: number;
   enableTech: number;
   cost: Partial<Record<CivSupplyResourceKey, number>>;
   buildTime: number;
   maxWorkers: number;
+  baseFood: number;
+  baseAnimals: number;
+  foodPerAnimal: number;
+  ageFood: readonly [number, number, number, number];
+  ageAnimals: readonly [number, number, number, number];
+  upgradeSteps: readonly CivSupplyKhitanPastureUpgradeStep[];
   herders: {
     female: CivSupplyKhitanPastureHerder;
     male: CivSupplyKhitanPastureHerder;
