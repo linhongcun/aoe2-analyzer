@@ -52,6 +52,7 @@ ALLOWED_VERSION_FIELDS = frozenset({'date', 'officialUrl', 'resolvedVersion', 'n
 
 # 显式 PUP / 上游笔误白名单映射：保持分片原文版本号不变，透明指向正式公告
 VERSION_ALIAS_MAP: dict[str, tuple[str, str]] = {
+    '158894': ('169123', '2025-12 Thalassocracy 2 赛事海战重做预览暂定构建号，正式发布对应 169123（远程战船护甲类 60 于 158041 预埋 .dat，官网 2026-01-28 海战专题公告详述）'),
     '151401': ('153015', '公开测试预览（PUP）构建号，正式发布对应 153015'),
     '47725': ('44725', '上游整理页版本号笔误，正式发布对应 44725'),
     '36909': ('36906', '上游整理页版本号笔误，正式发布对应 36906'),
@@ -59,7 +60,7 @@ VERSION_ALIAS_MAP: dict[str, tuple[str, str]] = {
 }
 
 # 经实证无独立 ageofempires.com 官方发布公告的版本（禁止伪造链接）
-NO_OFFICIAL_PAGE_VERSIONS: frozenset[str] = frozenset({'158894', '4.8', '4.8b', '1.0', '1.0b', '1.0c'})
+NO_OFFICIAL_PAGE_VERSIONS: frozenset[str] = frozenset({'4.8', '4.8b', '1.0', '1.0b', '1.0c'})
 
 # HD 5.2–5.8 官方规范 slug 锁定（防止 WP 搜索被 AoE3/AoE4/AoM 或 Open Beta 误抢占）
 HD_OFFICIAL_SLUGS: dict[str, str] = {

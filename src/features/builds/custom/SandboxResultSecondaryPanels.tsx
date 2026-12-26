@@ -11,7 +11,7 @@ import type { MapPhysicalModel } from '../../../domain/mapModel';
 import type { SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import { BuildMineDepletionCard } from '../BuildMineDepletionCard';
 import { HarassmentReceiptStrip } from '../HarassmentReceiptStrip';
-import { BlackForestTrialPanel } from './BlackForestTrialPanel';
+import { BlackForestTrialPanelSlot } from './BlackForestTrialPanelSlot';
 import type { CustomBuildDraft } from './customBuildCodec';
 import { CustomBuildOverrides } from './CustomBuildOverrides';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
@@ -119,7 +119,7 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
       )}
 
       {isBfTrial && mapModel && blackForestChoke && (
-        <BlackForestTrialPanel model={mapModel} choke={blackForestChoke} deerCount={draft.deer} civZh={civZh} />
+        <BlackForestTrialPanelSlot model={mapModel} choke={blackForestChoke} deerCount={draft.deer} civZh={civZh} tier={draft.tier} />
       )}
       {mineReport && <BuildMineDepletionCard report={mineReport} tier={draft.tier} allowExtrapolation />}
       <ResultAdvancedNodes result={result} timeline={timeline} core={core} />

@@ -211,6 +211,7 @@ def analyze_batch(
             leaderboards_used,
             rating_bands,
             max_candidates=max_candidates,
+            allow_explored=effective_allow_explored,
         )
         total_candidates = len(candidates)
         for cand in candidates:

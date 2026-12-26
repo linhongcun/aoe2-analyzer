@@ -121,7 +121,7 @@ export function computeNextSolveBundle(params: {
     if (baselineCache.size >= 8) baselineCache.delete(baselineCache.keys().next().value!);
     baselineCache.set(baseKey, baseline);
   }
-  const isBfTrial = cap.kind === 'single_match_trial';
+  const isBfTrial = cap.kind === 'forest_choke_trial';
   const isDefaultPreview = Boolean(opts.isDefaultPreview && !isBfTrial && result.status === 'feasible');
   const recommendations = recommendationsFromResult(baseline);
   if (isDefaultPreview && isStrictEmptySandboxSearch(new URLSearchParams(curSearch))) {
@@ -137,7 +137,7 @@ export function computeNextSolveBundle(params: {
       result,
       baseline,
       recommendations,
-      blackForestChoke: isBfTrial ? evaluateBlackForestChoke(getSandboxEconomyMapModel('black-forest'), solveInput.civ, ECO) : null,
+      blackForestChoke: isBfTrial ? evaluateBlackForestChoke(getSandboxEconomyMapModel('black-forest'), solveInput.civ, ECO, solveInput.tier) : null,
     },
     nomadWriteGenerated: null,
   };

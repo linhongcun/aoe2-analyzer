@@ -1,11 +1,19 @@
 /**
- * 黑森林 1v1 单局样本试算专属面板：
- * 1) 「单人步行参照」（可走距离 / 直线下界 / 单人步行耗时 / 隘口连通示意；缺失或不通严禁报时）；
- * 2) 「单家经济 · 资源站距（可走距离）」（6 格可走站距与 2 头野猪 / 家池 / 推鹿边界说明）。
+ * 黑森林 1v1 林道试算专属面板（issue 2629）：
+ * 1) 「单人步行参照」（可走距离 / 直线下界 / 单人步行耗时 / 隘口与侧道统计；缺失或不通严禁报时）；
+ * 2) 「资源站距 · 可走距离」（6 格可走站距与真实家池出现率、野猪与推鹿边界说明）。
  */
 import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import { extractMapGoldRelocateDistances, extractMapSiteDistances } from '../../../domain/buildMapEnv';
-import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
+import {
+  formatBfTierLabelZh,
+  formatMapSampleSourceZh,
+  formatRevealBreakdownZh,
+  isValidHomePondRatio,
+  resolveMapCalibrationSummary,
+} from '../../../domain/mapCalibrationSummary';
+import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
+import { resolveSandboxWaterEvidence } from '../../../domain/sandboxMapCapability';
 import { Icon } from '../../../shared/ui/Icon';
 
 const fmt2 = (val: number | null | undefined) =>
@@ -13,19 +21,34 @@ const fmt2 = (val: number | null | undefined) =>
 
 const fmtSec2 = (val: number) => (Math.round(val * 100 + 1e-9) / 100).toFixed(2);
 
+const fmtRatioZh = (r: { readonly count: number; readonly total: number; readonly ratio?: number } | null | undefined): string => {
+  if (!isValidHomePondRatio(r)) return '未确认';
+  const pct = (r.ratio !== undefined ? r.ratio * 100 : (r.count / r.total) * 100).toFixed(1);
+  return `${pct}%（${r.count}/${r.total}）`;
+};
+
 export function BlackForestTrialPanel({
   model,
   choke,
   deerCount,
   civZh,
+  tier = 'typical',
 }: {
   readonly model: MapPhysicalModel;
   readonly choke: BlackForestChokeStatus;
   readonly deerCount: 0 | 1 | 2 | 3;
   readonly civZh: string;
+  readonly tier?: DistanceTier;
 }) {
-  const sites = extractMapSiteDistances(model, 'typical');
-  const goldReloc = extractMapGoldRelocateDistances(model, 'typical');
+  const cal = resolveMapCalibrationSummary(model);
+  const effectiveTier: DistanceTier = cal.canUseMultiSeedTiers ? tier : 'typical';
+  const tierLabelZh = formatBfTierLabelZh(effectiveTier, cal.canUseMultiSeedTiers);
+  const sites = extractMapSiteDistances(model, effectiveTier);
+  const goldReloc = extractMapGoldRelocateDistances(model, effectiveTier);
+  const waterEvidence = resolveSandboxWaterEvidence(model);
+  const cp = model.chokepointProfile;
+  const sideRatioText = fmtRatioZh(cp?.extraChannelOccurrenceRatio);
+  const pondRatioText = fmtRatioZh(cp?.homePondPresenceRatio);
 
   const siteCells = [
     { key: 'wood', label: '木材', tiles: sites?.wood ?? null },
@@ -41,6 +64,13 @@ export function BlackForestTrialPanel({
     },
   ];
 
+  const pondNote =
+    waterEvidence.kind === 'assumed_available'
+      ? '样本中有家池，试算假设水域可用。实际开局请先侦察。'
+      : waterEvidence.kind === 'unverified_in_sample' && waterEvidence.observedCount === 0
+        ? '样本中未观察到家池。'
+        : '家池记录不完整，无法确认水域。';
+
   return (
     <div className="sbx-bf-panel" data-testid="bf-trial-panel">
       {/* 1. 单人步行参照（林道连通/缺失独立隔离） */}
@@ -52,7 +82,7 @@ export function BlackForestTrialPanel({
           </h4>
           {choke.kind === 'ok' ? (
             <span className="bo-map-pill nw">
-              单通道 · 隘口 <span className="num nw">{choke.mainChokeWidthTiles} 格</span>
+              通道 <span className="num nw">{choke.channelCount} 条</span> · 隘口 <span className="num nw">{choke.mainChokeWidthTiles} 格</span>
             </span>
           ) : (
             <span className="bo-map-pill is-warn nw" data-testid="bf-choke-no-time-badge">
@@ -95,6 +125,9 @@ export function BlackForestTrialPanel({
               按{civZh}黑暗村民移速 <span className="num nw">{choke.villagerSpeedTilesPerSec} 格/秒</span> 计，绕行约{' '}
               <span className="num nw">×{choke.detourRatio.toFixed(3)}</span>。{choke.assumptionZh}
             </p>
+            <p className="sbx-bf-note">
+              {formatMapSampleSourceZh(cal)} · {formatRevealBreakdownZh(cal)} · 侧道占比 <span className="num nw">{sideRatioText}</span> · 按前线对统计
+            </p>
           </>
         ) : (
           <div className="sbx-bf-choke-blocked" data-testid="bf-choke-blocked">
@@ -111,7 +144,7 @@ export function BlackForestTrialPanel({
             <Icon name="tree-deciduous" />
             <span>资源站距 · 可走距离</span>
           </h4>
-          <span className="bo-map-pill nw">单局中位（walkableCompanion）</span>
+          <span className="bo-map-pill nw">{tierLabelZh}</span>
         </div>
 
         <dl className="sbx-bf-sites-grid">
@@ -125,7 +158,7 @@ export function BlackForestTrialPanel({
         </dl>
 
         <p className="sbx-bf-note">
-          计入常规 <span className="num nw">2 头</span>野猪。未计外圈猎物，本局两家均未观察到家池。
+          家池出现率 <span className="num nw">{pondRatioText}</span> · 按出生位统计。{pondNote} 计入常规 <span className="num nw">2 头</span>野猪，未计外圈猎物。
           {deerCount > 0 && (
             <>
               {' '}
@@ -137,3 +170,5 @@ export function BlackForestTrialPanel({
     </div>
   );
 }
+
+export default BlackForestTrialPanel;

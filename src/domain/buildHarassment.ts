@@ -5,6 +5,8 @@
  */
 import type { SiteDistances } from './buildSimPhysics';
 import type { Stock } from './buildSim';
+import { resolveEffectiveForestTier, resolveMapCalibrationSummary } from './mapCalibrationSummary';
+import { BUILD_MAP_TIER_LABELS } from './buildMapEnv';
 import type { DistanceTier, MapPhysicalModel } from './mapModelTypes';
 import {
   HARASSMENT_BOUNDS,
@@ -146,7 +148,8 @@ export function extractMapGoldRelocateDefaults(
   if (!model) return undefined;
   const isForestChoke = model.topology?.enclosedKind === 'forest_choke';
   const hasPresetWall = model.startingAssets?.initialPresetWall === true;
-  const effectiveTier: DistanceTier = isForestChoke ? 'typical' : tier;
+  const effectiveTier: DistanceTier = isForestChoke ? resolveEffectiveForestTier(model, tier) : tier;
+  const bfTierZh = isForestChoke && resolveMapCalibrationSummary(model).canUseMultiSeedTiers ? BUILD_MAP_TIER_LABELS[effectiveTier] : '样本中位';
   const rawScript = model.rmsAnchor?.scriptFile || `${model.name} RMS`;
   const scriptBase = rawScript.split('/').pop() ?? rawScript;
 
@@ -160,10 +163,10 @@ export function extractMapGoldRelocateDefaults(
   let sourceLabelZh = `${scriptBase} 副金脚本最小半径（非实走距）`;
   const secMeasured = model.distances?.secondaryGoldFromTcTiles;
   if (isForestChoke) {
-    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range.typical : undefined;
+    const walkable = secMeasured?.status === 'known' ? secMeasured.walkableCompanion?.range[effectiveTier] : undefined;
     if (typeof walkable !== 'number' || !Number.isFinite(walkable) || walkable < 0) return undefined;
     secondaryGoldToTcTiles = round2(walkable);
-    sourceLabelZh = '黑森林 1v1 单局可走距离（walkableCompanion）';
+    sourceLabelZh = `黑森林 1v1 · ${bfTierZh}副金可走距离`;
   } else if (secMeasured?.status === 'known' && Number.isFinite(secMeasured.range[effectiveTier])) {
     secondaryGoldToTcTiles = round2(secMeasured.range[effectiveTier]);
     sourceLabelZh = `${model.name} ${model.matchSize} 录像实测直线下界`;
@@ -180,10 +183,10 @@ export function extractMapGoldRelocateDefaults(
   let relocateWalkTiles: number | null = null;
   let relocateSourceLabelZh: string | null = null;
   if (isForestChoke) {
-    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range.typical : undefined;
+    const walkable = relocMeasured?.status === 'known' ? relocMeasured.walkableCompanion?.range[effectiveTier] : undefined;
     if (typeof walkable === 'number' && Number.isFinite(walkable) && walkable >= 0) {
       relocateWalkTiles = round2(walkable);
-      relocateSourceLabelZh = '黑森林 1v1 主金至副金可走距离（walkableCompanion）';
+      relocateSourceLabelZh = `黑森林 1v1 · ${bfTierZh}主金至副金可走距离`;
     }
   } else if (relocMeasured?.status === 'known' && Number.isFinite(relocMeasured.range[effectiveTier])) {
     relocateWalkTiles = round2(relocMeasured.range[effectiveTier]);

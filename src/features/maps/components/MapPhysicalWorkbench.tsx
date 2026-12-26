@@ -162,7 +162,10 @@ export default function MapPhysicalWorkbench({
     else if ((capabilities.viewMode === 'closed_team' || capabilities.viewMode === 'open_team') && activeSpatialCard) setFeatured(activeSpatialCard.primaryRoute.metric, activeSpatialCard.primaryRoute.labelZh);
     else if (capabilities.viewMode === 'forest_choke' && activeForestCard) {
       setFeatured(activeForestCard.primaryRoute.metric, activeForestCard.primaryRoute.labelZh);
-      if (activeForestCard.isDirectFrontChoke && model.chokepointProfile) featuredChokeWidth = model.chokepointProfile.mainChokeWidthTiles.p50;
+      if (activeForestCard.isDirectFrontChoke && model.chokepointProfile) {
+        const qKey = activeState.seed === 'min' ? 'p10' : activeState.seed === 'max' ? 'p90' : 'p50';
+        featuredChokeWidth = model.chokepointProfile.mainChokeWidthTiles[qKey];
+      }
     } else if (capabilities.viewMode === 'nomad') {
       setFeatured(model.spatialRoutes?.find((r) => r.routeId === 'solo_to_nearest_enemy_tc_drop')?.metric, '落城后己方城镇中心至最近敌方城镇中心', '己方落城城镇中心边缘', '最近敌方城镇中心边缘');
     }
@@ -203,13 +206,24 @@ export default function MapPhysicalWorkbench({
         <h2 id="map-wb-title" className="sr-only">{workbenchTitle}</h2>
         <div className="map-reading-meta" data-testid="map-wb-reading-meta">
           <MapCalibrationBadge summary={calibration} onJumpToProvenance={calibration.state === 'rms_only' ? undefined : handleJumpToProvenance} />
-          <span className="map-script-meta nw" data-testid="map-wb-script-meta">
+          <span className="map-script-meta" data-testid="map-wb-script-meta">
             <span>
               {calibration.state !== 'calibrated' && <>DE <span className="num nw">{calibration.dataBuild}</span> </>}
               <span className="nw">{calibration.scriptFile}</span> <span className="num nw">{model.rmsAnchor.scriptVersion}</span>
             </span>
           </span>
         </div>
+        {capabilities.isForestChoke && model.matchSize === '1v1' && calibration.state !== 'rms_only' && (
+          <p className="note map-wb-header-sub" data-testid="map-wb-header-sub">
+            {calibration.canUseMultiSeedTiers
+              ? '切换距离档位，对照林道步距和隘口宽度。各项分位独立统计，不代表同一张地图。'
+              : calibration.isFlagOffWithEnoughSamples
+                ? '样本尚未完成校准，暂不开放三档试算。'
+                : calibration.evidenceIntegrity === 'unverified'
+                  ? '样本来源或视野构成待核实，暂不提供三档试算。'
+                  : '地图展示样本最小、中位和最大值。'}
+          </p>
+        )}
       </header>
       <div className="map-wb-body-flow">
         {capabilities.viewMode === 'nomad' ? (

@@ -73,7 +73,7 @@ describe('地图物理模型 Schema v2、四规模查表隔离与 46 团战路�
       resolveSandboxMapCapability('arabia', '1v1').kind,
       resolveSandboxMapCapability('black-forest', '1v1').kind,
       resolveSandboxMapCapability('nomad', '1v1').kind,
-    ]).toEqual(['full_plan', 'full_plan', 'single_match_trial', 'nomad_first_vil_trial']);
+    ]).toEqual(['full_plan', 'full_plan', 'forest_choke_trial', 'nomad_first_vil_trial']);
     expect(new Set(MAP_CATALOG.maps.map((m) => m.id)).has('arena')).toBe(true);
   });
 
@@ -199,8 +199,9 @@ describe('按图懒加载录像清单与 83 图编辑 provenance 契约', () => 
       const slice = manifest.sizes[size]!;
       expect(slice.entries, `${mapId}:${size}`).toHaveLength(slice.sampleMatchCount);
       expect(new Set(slice.entries.map((e) => e.matchId)).size, `${mapId}:${size}`).toBe(slice.sampleMatchCount);
-      if (mapId !== 'black-forest' || size !== '1v1') {
-        expect(slice.sampleMatchCount >= 30 && slice.isMultiSeedCalibrated, `${mapId}:${size}`).toBe(true);
+      expect(slice.sampleMatchCount >= 30 && slice.isMultiSeedCalibrated, `${mapId}:${size}`).toBe(true);
+      if (mapId === 'black-forest' && size === '1v1') {
+        expect(slice.sampleMatchCount >= 32, 'black-forest:1v1').toBe(true);
       }
       for (const e of slice.entries) expect([e.build, /^[0-9a-f]{64}$/.test(e.replaySha256)]).toEqual([188329, true]);
     }

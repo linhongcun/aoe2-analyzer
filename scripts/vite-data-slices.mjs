@@ -11,6 +11,17 @@ import { build as esbuild } from 'esbuild';
 const MULTI_SEED_MIN_MATCHES = 30;
 const DEFAULT_DATA_BUILD = 188329;
 const ROLE_BITS = { solo: 1, flank: 2, pocket: 4 };
+const LB_BITS = { rm_1v1: 1, rm_team: 2, unranked: 4 };
+const CORE_BF_SITE_KEYS = [
+  'siteWoodFromTcTiles',
+  'secondWoodFromTcTiles',
+  'siteBerriesFromTcTiles',
+  'siteBoarFromTcTiles',
+  'siteGoldFromTcTiles',
+  'secondaryGoldFromTcTiles',
+  'mainGoldToSecondaryGoldTiles',
+  'siteStoneFromTcTiles',
+];
 const ROLE_LIST = ['solo', 'flank', 'pocket'];
 const MATCH_SIZES = ['1v1', '2v2', '3v3', '4v4'];
 const ENCLOSED_KINDS = ['open', 'mixed_wall_forest', 'full_wall', 'forest_choke', 'water_separated'];
@@ -21,9 +32,52 @@ const V_BONUS_SIM_SLICE = 'virtual:bonus-sim-slice';
 const V_MAP_MODELS_INDEX = 'virtual:map-models-index';
 const V_MAP_MODEL_PREFIX = 'virtual:map-model/';
 
+function isPositiveFinite(v) {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0;
+}
+
+function isValidPondRatio(pond) {
+  return Boolean(
+    pond &&
+      Number.isInteger(pond.count) &&
+      Number.isInteger(pond.total) &&
+      pond.total >= 1 &&
+      pond.count >= 0 &&
+      pond.count <= pond.total &&
+      (typeof pond.ratio !== 'number' || Math.abs(pond.ratio - pond.count / pond.total) <= 0.005),
+  );
+}
+
+function hasVerifiedBfWalkableMedian(model) {
+  for (const route of model.spatialRoutes ?? []) {
+    if (route.routeId === 'solo_to_enemy_choke' && route.metric?.status === 'known' && isPositiveFinite(route.metric.walkableCompanion?.range?.typical)) {
+      return true;
+    }
+  }
+  const distances = model.distances ?? {};
+  for (const key of CORE_BF_SITE_KEYS) {
+    const metric = distances[key];
+    if (metric?.status === 'known' && isPositiveFinite(metric.walkableCompanion?.range?.typical)) return true;
+  }
+  return false;
+}
+
+function computeLeaderboardMask(manifestSummary) {
+  const sources = manifestSummary?.leaderboardSources;
+  if (!Array.isArray(sources) || sources.length === 0) return 0;
+  let mask = 0;
+  for (const src of sources) {
+    const bit = LB_BITS[src];
+    if (!bit) return 0;
+    mask |= bit;
+  }
+  return mask;
+}
+
 function summarizeModelCalibration(model) {
   const stats = [];
   let manifestBuild = null;
+  let manifestSummary = null;
   let hasWalkable = false;
 
   const ingestMetric = (metric) => {
@@ -33,6 +87,7 @@ function summarizeModelCalibration(model) {
     if (!s) return;
     const matchCount = s.sampleMatchCount ?? s.matchIds.length;
     stats.push({ matchCount, calibrated: s.isMultiSeedCalibrated === true && matchCount >= MULTI_SEED_MIN_MATCHES });
+    if (manifestSummary === null && s.manifestSummary) manifestSummary = s.manifestSummary;
     if (manifestBuild === null && s.manifestSummary?.build) manifestBuild = s.manifestSummary.build;
   };
 
@@ -68,12 +123,14 @@ function summarizeModelCalibration(model) {
   const isCal = sampleMatchCount >= MULTI_SEED_MIN_MATCHES && hasAnyCalibrated;
   const state = isCal ? 'calibrated' : sampleMatchCount > 0 ? 'small_sample' : 'rms_only';
   const base = model.rmsAnchor.scriptFile.split('/').pop()?.trim();
+  const effectiveWalkable = model.mapId === 'black-forest' && model.matchSize === '1v1' ? hasVerifiedBfWalkableMedian(model) : hasWalkable;
   return {
     state,
     sampleMatchCount,
     dataBuild: manifestBuild ?? DEFAULT_DATA_BUILD,
     scriptFile: base || `${model.en}.rms`,
-    hasWalkable,
+    hasWalkable: effectiveWalkable,
+    manifestSummary,
   };
 }
 
@@ -137,13 +194,26 @@ export function buildCompactMapModelsIndex(root = process.cwd()) {
     const sec = model.distances.secondaryGoldFromTcTiles;
     const secRange = sec?.status === 'known' ? [sec.range.min, sec.range.typical, sec.range.max] : 0;
     const pond = model.chokepointProfile?.homePondPresenceRatio;
+    const reveal = model.chokepointProfile?.revealMapBreakdown;
     const grid = model.nomadProfile?.actualGridDimensionTiles;
     const flags = cal.hasWalkable ? 1 : 0;
+    const lbMask = computeLeaderboardMask(cal.manifestSummary);
+    const defaultLbMask = model.matchSize === '1v1' ? LB_BITS.rm_1v1 : LB_BITS.rm_team;
     const extra = {};
-    if (pond) extra.p = [pond.count, pond.total];
+    if (isValidPondRatio(pond)) extra.p = [pond.count, pond.total];
     if (typeof grid === 'number') extra.g = grid;
     if (cal.dataBuild !== DEFAULT_DATA_BUILD) extra.b = cal.dataBuild;
     if (flags) extra.w = 1;
+    if (lbMask !== defaultLbMask) extra.l = lbMask;
+    if (
+      reveal &&
+      Number.isInteger(reveal.normalMatchCount) &&
+      reveal.normalMatchCount >= 0 &&
+      Number.isInteger(reveal.exploredMatchCount) &&
+      reveal.exploredMatchCount >= 0
+    ) {
+      extra.v = [reveal.normalMatchCount, reveal.exploredMatchCount];
+    }
     const tuple = [CAL_CODES[cal.state], cal.sampleMatchCount, rolesMask, defRoleIdx, routesByRole, secRange];
     if (Object.keys(extra).length > 0) tuple.push(extra);
     else if (secRange === 0) tuple.pop();

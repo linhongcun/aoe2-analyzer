@@ -113,8 +113,8 @@ test('83-map catalog, model tags, type filter, Black Forest workbench & invalid 
   await expect(page.getByTestId('map-unmodeled-size-notice')).toHaveCount(0);
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', /#\/sandbox\?map=black-forest&size=1v1/);
   await openRoute(page, '/maps?map=black-forest&size=1v1', '[data-testid="map-physical-workbench"]');
-  await expect(page.getByTestId('map-unmodeled-size-notice')).toHaveCount(0);
-  await expect(page.locator('#map-details')).toContainText('1 局');
+  const bfBadge = page.getByTestId('map-wb-calibration-badge');
+  await expect(bfBadge).toHaveAttribute('data-cal-state', 'calibrated'); await expect(bfBadge).toContainText(/非排位标准 2 人局录像.*已校准/);
 
   // Invalid map fail-closed (missing / unknown / conflict) & return to catalog
   for (const [query, expectedMsg] of [
@@ -407,16 +407,16 @@ test('Modeled opening redraws without stale state across continuous map and size
   await expect(page.getByTestId('map-sandbox-link')).toHaveAttribute('href', '#/sandbox?map=arena&src_map=arena&src_size=3v3&src_role=pocket');
 
   await page.evaluate(() => { window.location.hash = '/maps?map=black-forest&size=4v4'; });
-  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，仅用 1 局样本的林道中位值试算，无近远档。');
+  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，可按偏近、典型或偏远的可走距离试算开局。');
   await expect(opening).toContainText('树海分隔，林间隘口需自行封堵');
   await expect(opening).not.toContainText('城门朝向中场');
   const sizeGroup = page.getByTestId('map-physical-workbench').getByRole('group', { name: '对局规模' });
   const bf1 = sizeGroup.getByRole('button', { name: /1v1/ });
   await bf1.click();
-  await expect(scope).toHaveText('1v1 沙盘仅用 1 局样本的林道中位值试算，无近远档。');
+  await expect(scope).toHaveText('1v1 沙盘可按偏近、典型或偏远的可走距离试算开局。');
   await expect(bf1).toBeFocused();
   await sizeGroup.getByRole('button', { name: /4v4/ }).click();
-  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，仅用 1 局样本的林道中位值试算，无近远档。');
+  await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，可按偏近、典型或偏远的可走距离试算开局。');
 
   await page.evaluate(() => { window.location.hash = '/maps?map=nomad&size=4v4'; });
   await expect(scope).toHaveText('4v4 仅查资料，试算需改用 1v1，从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。');

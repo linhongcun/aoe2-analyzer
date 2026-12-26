@@ -117,8 +117,15 @@ export function buildDomainMapSandboxHref(
       if (state.seed !== DEFAULT_SEED) sp.set('tier', state.seed);
       if (state.herd === 'cow') sp.set('herd', 'cow');
     } else if (mapId === 'black-forest') {
+      const bf1v1Cap = resolveSandboxMapCapability('black-forest', '1v1');
+      if (!isConvert && bf1v1Cap.supportsTierChoice) {
+        sp.set('trial', 'bf_1v1');
+        sp.set('tier', state.seed);
+      }
       if (state.herd === 'cow') sp.set('herd', 'cow');
-      if (!isConvert && state.seed !== DEFAULT_SEED) { sp.set('src_map', 'black-forest'); sp.set('src_size', '1v1'); sp.set('src_seed', state.seed); }
+      if (!isConvert && !bf1v1Cap.supportsTierChoice && state.seed !== DEFAULT_SEED) {
+        sp.set('src_map', 'black-forest'); sp.set('src_size', '1v1'); sp.set('src_seed', state.seed);
+      }
     } else if (mapId === 'nomad' && state.seed !== DEFAULT_SEED) {
       sp.set('tier', state.seed);
     }
@@ -155,7 +162,7 @@ export function buildReturnToMapDetailHref(input: {
   const spec: CanonicalMapDetailParamsInput | null = origin?.mapId
     ? { mapId: origin.mapId, size: origin.matchSize, role: origin.role ?? null, route: origin.route ?? null, seed: origin.seed ?? null, herd: origin.herd ?? null }
     : current?.mapId
-      ? { mapId: current.mapId, size: current.matchSize, seed: current.mapId === 'black-forest' && current.matchSize === '1v1' ? null : (current.tier ?? null), herd: current.mapId === 'nomad' ? null : (current.herd ?? null) }
+      ? { mapId: current.mapId, size: current.matchSize, seed: current.tier ?? null, herd: current.mapId === 'nomad' ? null : (current.herd ?? null) }
       : null;
   const params = spec ? serializeCanonicalMapDetailParams(spec) : null;
   return params ? `/maps?${params.toString()}` : null;

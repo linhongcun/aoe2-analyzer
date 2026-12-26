@@ -72,13 +72,15 @@ interface MapBaseOpeningGridProps {
 
 const Nw = ({ children }: { readonly children: ReactNode }) => <span className="nw">{children}</span>;
 
-function openingScopeSuffix(model: MapPhysicalModel): ReactNode {
-  if (model.mapId === 'black-forest')
-    return (
-      <>
-        仅用 <Nw>1 局样本</Nw>的林道中位值试算，无近远档。
-      </>
-    );
+function openingScopeSuffix(model: MapPhysicalModel, calibrationState: MapCalibrationState): ReactNode {
+  if (model.mapId === 'black-forest') {
+    if (calibrationState === 'calibrated') {
+      return '可按偏近、典型或偏远的可走距离试算开局。';
+    }
+    return calibrationState === 'rms_only'
+      ? '暂无同版录像，暂不提供林道试算。'
+      : '未满 30 局，沙盘仅按样本中位值试算。';
+  }
   if (model.mapId === 'nomad') return '从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。';
   return '支持完整开局方案，可结合文明看差异。';
 }
@@ -95,11 +97,11 @@ export function MapBaseOpeningGrid({ model, role, route, seed, herd, calibration
   const scopeText: ReactNode = canUseSandbox ? (
     model.matchSize === '1v1' ? (
       <>
-        <Nw>1v1</Nw> 沙盘{openingScopeSuffix(model)}
+        <Nw>1v1</Nw> 沙盘{openingScopeSuffix(model, calibrationState)}
       </>
     ) : (
       <>
-        <Nw>{model.matchSize}</Nw> 仅查资料，试算需改用 <Nw>1v1</Nw>，{openingScopeSuffix(model)}
+        <Nw>{model.matchSize}</Nw> 仅查资料，试算需改用 <Nw>1v1</Nw>，{openingScopeSuffix(model, calibrationState)}
       </>
     )
   ) : (

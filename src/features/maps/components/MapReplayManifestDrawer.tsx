@@ -79,32 +79,35 @@ export function MapReplayManifestDrawer({ mapId, matchSize, calibration, loadMan
   const safePage = Math.min(totalPages, Math.max(1, page));
   const startIdx = (safePage - 1) * pageSize;
   const pageEntries = entries.slice(startIdx, startIdx + pageSize);
+  const isUnranked = calibration.evidenceIntegrity === 'unranked_standard_2p';
   const summaryText = calibration.sampleMatchCount > 0
-    ? `展开查看全部 ${formatMapInt(calibration.sampleMatchCount)} 局官方录像溯源清单（${matchSize} · 每页 ${formatMapInt(pageSize)} 条）`
-    : `查看官方录像溯源清单（${matchSize} · 0 局实测）`;
+    ? isUnranked
+      ? `查看 ${formatMapInt(calibration.sampleMatchCount)} 局非排位录像清单（${matchSize} · 每页 ${formatMapInt(pageSize)} 条）`
+      : `展开查看全部 ${formatMapInt(calibration.sampleMatchCount)} 局官方录像溯源清单（${matchSize} · 每页 ${formatMapInt(pageSize)} 条）`
+    : `查看录像溯源清单（${matchSize} · 0 局实测）`;
 
   return (
     <details className="map-manifest-drawer ds-surface" data-testid="map-replay-manifest-details" open={open} onToggle={(e) => handleToggle(e.currentTarget.open)}>
       <summary className="map-manifest-summary"><span className="map-manifest-summary-text">{summaryText}</span></summary>
       <div className="map-manifest-body ds-stack-md">
         {!manifestMapId || calibration.sampleMatchCount === 0 ? (
-          <p className="note map-manifest-empty" data-testid="map-manifest-empty">当前规模暂无可供按需加载的官方录像溯源清单（0 局实测或沿用小样本内嵌参照）。</p>
+          <p className="note map-manifest-empty" data-testid="map-manifest-empty">暂无可核实的录像明细。</p>
         ) : status === 'loading' ? (
-          <p className="note map-manifest-status" role="status" data-testid="map-manifest-loading"><Icon name="clock" className="ic map-wb-inline-ic" /><span>正在按需加载 {matchSize} 官方录像溯源清单…</span></p>
+          <p className="note map-manifest-status" role="status" data-testid="map-manifest-loading"><Icon name="clock" className="ic map-wb-inline-ic" /><span>正在加载录像清单…</span></p>
         ) : status === 'error' ? (
           <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
             <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
-            <span>{errorText ?? '加载官方录像溯源清单失败。'}</span>
+            <span>{errorText ?? '录像清单加载失败，请重试。'}</span>
             <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={() => triggerLoad(true)}><Icon name="refresh-cw" className="ic map-wb-inline-ic" /><span>重新加载</span></button>
           </div>
         ) : status === 'ready' && (!slice || !entries.length) ? (
-          <p className="note map-manifest-empty" data-testid="map-manifest-empty">{slice?.noteZh ?? `当前 ${matchSize} 规模暂无符合标准设置的 DE ${calibration.dataBuild} 官方录像样本。`}</p>
+          <p className="note map-manifest-empty" data-testid="map-manifest-empty">{slice?.noteZh ?? '暂无可核实的录像明细。'}</p>
         ) : status === 'ready' && slice ? (
           <>
             <div className="map-manifest-meta ds-row-wrap-between" data-testid="map-manifest-meta">
               <span className="note">
                 榜单：{slice.leaderboardSources.map((lb) => LEADERBOARD_ZH[lb] ?? lb).join(' / ')} · 分段：{slice.ratingBands.join(' / ')}
-                {slice.revealMapBreakdown.exploredMatchCount > 0 && <> · 视野：常规 <span className="num nw">{slice.revealMapBreakdown.normalMatchCount} 局</span> / 探索 <span className="num nw">{slice.revealMapBreakdown.exploredMatchCount} 局</span></>}
+                <> · 视野：常规 <span className="num nw">{slice.revealMapBreakdown.normalMatchCount} 局</span> / 探索 <span className="num nw">{slice.revealMapBreakdown.exploredMatchCount} 局</span></>
               </span>
               <span className="map-wb-pill map-wb-pill-good nw">共 <span className="num nw">{formatMapInt(entries.length)} 局</span></span>
             </div>
@@ -119,7 +122,7 @@ export function MapReplayManifestDrawer({ mapId, matchSize, calibration, loadMan
                     <div className="map-manifest-card-sub">
                       <span>
                         {LEADERBOARD_ZH[entry.leaderboard]} · <span className="num nw">{entry.ratingBand}</span>
-                        {slice.revealMapBreakdown.exploredMatchCount > 0 && <> · <span className="nw">{entry.revealMap === 'explored' ? '探索视野' : '常规视野'}</span></>} · <span className="num nw">{entry.playedAt}</span>
+                        <> · <span className="nw">{entry.revealMap === 'explored' ? '探索视野' : '常规视野'}</span></> · <span className="num nw">{entry.playedAt}</span>
                       </span>
                       <code className="map-manifest-sha">{entry.replaySha256.slice(0, 12)}</code>
                     </div>
@@ -137,7 +140,7 @@ export function MapReplayManifestDrawer({ mapId, matchSize, calibration, loadMan
                     {pageEntries.map((entry, idx) => (
                       <tr key={entry.matchId} data-manifest-match-id={entry.matchId}>
                         <td><span className="num nw">{startIdx + idx + 1}. {entry.matchId}</span><span className="map-manifest-date num nw">{entry.playedAt}</span></td>
-                        <td><span>{LEADERBOARD_ZH[entry.leaderboard]}</span><span className="map-manifest-band num nw">{entry.ratingBand}{slice.revealMapBreakdown.exploredMatchCount > 0 ? ` · ${entry.revealMap === 'explored' ? '探索' : '常规'}` : ''}</span></td>
+                        <td><span>{LEADERBOARD_ZH[entry.leaderboard]}</span><span className="map-manifest-band num nw">{entry.ratingBand} · {entry.revealMap === 'explored' ? '探索' : '常规'}</span></td>
                         <td><span className="map-wb-pill map-wb-pill-good nw">DE {entry.build} · {entry.actualGridDim}×{entry.actualGridDim} · 无 mod</span></td>
                         <td><code className="map-manifest-sha">{entry.replaySha256.slice(0, 12)}</code></td>
                         <td><MetricAtoms entry={entry} /></td>

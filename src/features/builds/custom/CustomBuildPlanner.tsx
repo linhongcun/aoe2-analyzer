@@ -3,6 +3,7 @@ import type { Core } from '../../../data';
 import type { Trees } from '../../../domain/types';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import { extractMapSiteDistances, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
+import { resolveEffectiveForestTier } from '../../../domain/mapCalibrationSummary';
 import type { GoalValidationError, StartOverrideField } from '../../../domain/customBuildPlanner';
 import { resolveSandboxMapCapability, shouldAutoStripWaterGoals } from '../../../domain/sandboxMapCapability';
 import { buildSnapshotDataLookup, type DatCivLike } from '../../../domain/sandboxSnapshotLookup';
@@ -22,7 +23,7 @@ import '../strategy/sandboxMapStrategy.css';
 import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
-import { NomadTrialResultCard } from './NomadTrialResultCard';
+import { NomadTrialResultCardSlot } from './NomadTrialResultCardSlot';
 import { SandboxAutoPreviewShell } from './SandboxAutoPreviewShell';
 import type { ConfigRevealSection } from './SandboxCounterfactualTab';
 import { SandboxMapSelector } from './SandboxMapSelector';
@@ -50,7 +51,7 @@ function focusGoalAnchor(anchor: NonNullable<GoalValidationError['focusAnchor']>
   return true;
 }
 
-/** 自由推演规划器编排：文明/四图/五档开局、起点到目标摘要与完整方案/黑森林单局/游牧首民三路结果分发。 */
+/** 自由推演规划器编排：文明/四图/五档开局、起点到目标摘要与完整方案/黑森林林道试算/游牧首民三路结果分发。 */
 export default function CustomBuildPlanner({ core, trees, datCivs, environment, initialAutoPreviewCancelled = false }: {
   core: Core; trees: Trees; datCivs?: Readonly<Record<string, DatCivLike>>; environment?: ReactNode; initialAutoPreviewCancelled?: boolean;
 }) {
@@ -101,12 +102,12 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
   const catalog = useMemo(() => createCustomBuildCatalog({ core, trees }, draft.civ, draft.targetAge, { hasWater: !shouldAutoStripWaterGoals(capability) }), [core, trees, draft.civ, draft.targetAge, capability]);
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const ecoMapModel = useMemo(() => getSandboxEconomyMapModel(draft.mapId), [draft.mapId]);
-  const effectiveTier = ecoMapModel?.topology.enclosedKind === 'forest_choke' ? 'typical' : draft.tier;
+  const effectiveTier = ecoMapModel?.topology.enclosedKind === 'forest_choke' ? resolveEffectiveForestTier(ecoMapModel, draft.tier) : draft.tier;
   const siteDistances = useMemo(() => extractMapSiteDistances(ecoMapModel, effectiveTier), [ecoMapModel, effectiveTier]);
   const mapGoldDefaults = useMemo(() => extractMapGoldRelocateDefaults(ecoMapModel, effectiveTier), [ecoMapModel, effectiveTier]);
 
   const isNomadTrial = planner.mapRequestError === null && capability.kind === 'nomad_first_vil_trial';
-  const isBfTrial = planner.mapRequestError === null && capability.kind === 'single_match_trial';
+  const isBfTrial = planner.mapRequestError === null && capability.kind === 'forest_choke_trial';
   const effectiveInvalidHorizon = isNomadTrial ? false : hasInvalidHorizon;
   const bfValidationError = planner.preview.mode === 'plan' && !planner.preview.ok
     ? (planner.preview.structuredErrors.find((e) => e.code === 'black_forest_unverified_water' || e.code === 'black_forest_unreachable_resource') ?? null) : null;
@@ -266,7 +267,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     : startFlow.hasDraftErrors || hasOpeningDecodeError || opening.playability.kind === 'map_conflict' ? '开局待修正'
     : effectiveInvalidHorizon ? '观察终点有误'
     : !planner.preview.ok ? '待修正' : null;
-  const ctaLabelZh = isNomadTrial ? '算至首名新训村民' : isBfTrial ? '生成单局样本试算' : '生成开局方案';
+  const ctaLabelZh = isNomadTrial ? '算至首名新训村民' : isBfTrial ? '生成林道试算' : '生成开局方案';
   const hasHigherAlert = Boolean(planner.solveError) || effectiveInvalidHorizon;
   const hasMapAlert = planner.mapRequestError !== null && planner.mapRequestError.kind !== 'team_size_reference_only' && planner.mapRequestError.kind !== 'unmodeled_catalog';
   const hasStartAlert = hasMapAlert || startFlow.hasDraftErrors || (planner.openingDecodeError !== null && planner.openingDecodeError.code !== 'map_conflict') || opening.playability.kind === 'map_conflict';
@@ -286,7 +287,9 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     >
       <SandboxPlannerStatus
         invalidHorizon={effectiveInvalidHorizon} notices={planner.notices} solveError={planner.solveError}
-        isTrial={capability.kind === 'single_match_trial' || capability.kind === 'nomad_first_vil_trial'}
+        isTrial={capability.kind === 'forest_choke_trial' || capability.kind === 'nomad_first_vil_trial'}
+        isBfTierRetry={Boolean(isBfTrial && bundle?.kind === 'plan' && bundle.draft.tier !== draft.tier)}
+        requestedTier={draft.tier}
         isSolving={planner.isSolving} statusMessage={planner.statusMessage} onRetry={planner.retrySolve} onEdit={editGoal}
       />
       {isAutoPreviewPending ? (
@@ -302,6 +305,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
         <CustomBuildResult
           draft={bundle.draft} resultGeneration={bundle.resultGeneration} result={bundle.result} baseline={bundle.baseline}
           recommendations={bundle.recommendations} trialKind={bundle.trialKind} isDefaultPreview={bundle.isDefaultPreview} blackForestChoke={bundle.blackForestChoke}
+          requestedTier={draft.tier} onSelectResultTier={planner.selectResultTier}
           shareQuery={planner.shareQuery} core={core} ctx={ctx} snapshotLookup={snapshotLookup}
           hasInvalidHorizon={effectiveInvalidHorizon} hasOpeningBlocked={openingBlocked} suppressAlert={hasHigherAlert || hasStartAlert}
           isDirty={planner.isDirty} isSolving={planner.isSolving} isMapSwitching={planner.isMapSwitching} solverError={Boolean(planner.solveError)} previewOk={planner.preview.ok}
@@ -337,7 +341,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
                 onHorizonInvalidChange={setHasInvalidHorizon}
               />
               {bundle?.kind === 'nomad_trial' && (
-                <NomadTrialResultCard
+                <NomadTrialResultCardSlot
                   draft={bundle.draft} result={bundle.nomadResult} shareQuery={planner.shareQuery} isDirty={planner.isDirty}
                   isSolving={planner.isSolving} solverError={Boolean(planner.solveError)} previewOk={planner.preview.ok && !openingBlocked}
                   suppressAlert={hasHigherAlert || hasStartAlert} onGenerate={handleGenerate} onEditStart={editStart}

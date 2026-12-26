@@ -6,6 +6,7 @@ import { buildingAge, litTreeIds } from '../availabilityAge';
 import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../buildSimNotes';
 import { khitanSandboxSummaryNote } from '../khitanPasture';
 import { FISHING_SHIP_UNIT_ID, isSandboxEconomyMapModel, mapNominalMineCaps, parseDistanceTier, WATER_BUILDING_IDS } from '../buildMapEnv';
+import { resolveEffectiveForestTier } from '../mapCalibrationSummary';
 import { validateBlackForestTrialGoal } from '../blackForestTrial';
 import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId, resolveLivestockUnitFood, resolveMapHerdPreset } from '../mapHerdPresets';
 import type { MapHerdPresetId, MapPhysicalModel } from '../mapModelTypes';
@@ -111,7 +112,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       if (parsedTier.invalid) {
         errors.push(err('invalid_sim_params', 'mapContext.tier', `地图布局档位「${String(goal.mapContext.tier)}」无效。`));
       }
-      const effectiveTier = isForestChoke ? 'typical' : parsedTier.tier;
+      const effectiveTier = isForestChoke ? resolveEffectiveForestTier(model, parsedTier.tier) : parsedTier.tier;
       const derivedCaps = mapNominalMineCaps(model) ?? { gold: null, stone: null };
       mapContext = {
         mapId: model.mapId,
@@ -121,7 +122,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
         mineCaps: goal.mapContext.mineCaps ?? derivedCaps,
       };
       if (isForestChoke) {
-        const bfErrors = validateBlackForestTrialGoal(ctx, goal, model, eco);
+        const bfErrors = validateBlackForestTrialGoal(ctx, goal, model, eco, effectiveTier);
         errors.push(...bfErrors);
       }
     }

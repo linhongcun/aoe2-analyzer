@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Core } from '../../../data';
 import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import type { CustomBuildOverrides as Overrides, CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
+import type { DistanceTier } from '../../../domain/mapModelTypes';
 import type { SandboxSnapshotLookup, SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import type { SandboxReadingSnapshot } from '../../../domain/sandboxTimelineContract';
 import type { TimelineChartPrefs } from '../TimelineChart';
@@ -18,6 +19,8 @@ export interface CustomBuildResultProps {
   readonly trialKind?: 'bf_1v1' | null;
   readonly isDefaultPreview?: boolean;
   readonly blackForestChoke?: BlackForestChokeStatus | null;
+  readonly requestedTier?: DistanceTier;
+  readonly onSelectResultTier?: (tier: DistanceTier) => void;
   readonly shareQuery: string;
   readonly core: Core;
   readonly ctx: PlannerContext;

@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { BUILD_MAP_TIER_LABELS } from '../../../domain/buildMapEnv';
+import { formatBfTierLabelZh, formatMapSampleSourceZh, formatRevealBreakdownZh, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { findTimelineSeriesSampleAt, type BuildTimeline } from '../../../domain/buildSim';
 import type { TimelineSeriesTrace } from '../../../domain/buildSimTimelineSeries';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
@@ -61,12 +62,16 @@ export function useSandboxOpeningText({
           : '等资源用时最多'
         : summaryParts(top, targetZh).reason
       : '';
+    const bfCal = isBfTrial && mapModel ? resolveMapCalibrationSummary(mapModel) : null;
+    const bfMapLabel = bfCal
+      ? `黑森林 1v1 林道试算 · ${formatBfTierLabelZh(draft.tier, bfCal.canUseMultiSeedTiers)}\n${formatMapSampleSourceZh(bfCal)}\n${formatRevealBreakdownZh(bfCal)}`
+      : '黑森林 1v1 林道试算';
     return serializeOpeningPlan({
       civZh: civByEn(draft.civ)?.zh ?? '通用文明',
       targetZh,
       openingTitle,
       resultStatus,
-      mapLabel: isBfTrial ? '黑森林 1v1 单局样本试算 · 单局中位' : mapModel ? `${mapModel.name} · ${BUILD_MAP_TIER_LABELS[draft.tier]}` : '通用地图',
+      mapLabel: isBfTrial ? bfMapLabel : mapModel ? `${mapModel.name} · ${BUILD_MAP_TIER_LABELS[draft.tier]}` : '通用地图',
       clickAgeAtSec: clickAt !== null && isWithinEffectiveWindow(clickAt, effectiveEndSec) ? clickAt : null,
       reachAgeAtSec: reachAt !== null && isWithinEffectiveWindow(reachAt, effectiveEndSec) ? reachAt : null,
       firstUnitAtSec: hasMilitaryLine ? firstCombatUnitAt : null,

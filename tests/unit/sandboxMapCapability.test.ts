@@ -60,20 +60,20 @@ describe('四图 16 档沙盘能力矩阵、79 未建模图、水域双谓词与
         expect(mapDetailSandboxCtaLabelZh(cap)).toBe('带入 1v1 开局方案');
       } else if (model.mapId === 'black-forest') {
         expect(cap).toMatchObject({
-          kind: 'single_match_trial',
+          kind: 'forest_choke_trial',
           trialKind: 'bf_1v1',
           canSolveDirectly: true,
           gatedByReleaseHold: false,
-          supportsTierChoice: false,
+          supportsTierChoice: true,
           supportsHerdChoice: true,
           supportsFullStrategy: false,
           supportsUnitDuelPk: false,
-          waterEvidence: { kind: 'unverified_in_sample', observedCount: 0, totalSpawns: 2 },
-          sampleMatchCount: 1,
-          isMultiSeedCalibrated: false,
+          waterEvidence: { kind: 'assumed_available' },
+          isMultiSeedCalibrated: true,
           convertibleTo1v1: null,
         });
-        expect(mapDetailSandboxCtaLabelZh(cap)).toBe('带入 1v1 单局试算');
+        expect(cap.sampleMatchCount).toBeGreaterThanOrEqual(32);
+        expect(mapDetailSandboxCtaLabelZh(cap)).toBe('带入沙盘');
       } else if (model.mapId === 'nomad') {
         expect(cap).toMatchObject({
           kind: 'nomad_first_vil_trial',
@@ -140,7 +140,7 @@ describe('四图 16 档沙盘能力矩阵、79 未建模图、水域双谓词与
       [null, null, false, true],
       ['arabia', '1v1', true, false],
       ['arena', '1v1', true, false],
-      ['black-forest', '1v1', false, false],
+      ['black-forest', '1v1', false, true],
       ['nomad', '1v1', false, false],
       ['arena', '4v4', false, false],
       ['islands', '1v1', false, false],
@@ -161,10 +161,10 @@ describe('四图 16 档沙盘能力矩阵、79 未建模图、水域双谓词与
       '/sandbox?map=arena&tier=min',
     );
     expect(buildDomainMapSandboxHref('black-forest', { size: '1v1', seed: 'typical', herd: 'cow' })).toBe(
-      '/sandbox?map=black-forest&size=1v1&herd=cow',
+      '/sandbox?map=black-forest&size=1v1&trial=bf_1v1&tier=typical&herd=cow',
     );
     expect(buildDomainMapSandboxHref('black-forest', { size: '1v1', seed: 'max', herd: 'sheep' })).toBe(
-      '/sandbox?map=black-forest&size=1v1&src_map=black-forest&src_size=1v1&src_seed=max',
+      '/sandbox?map=black-forest&size=1v1&trial=bf_1v1&tier=max',
     );
     expect(buildDomainMapSandboxHref('nomad', { size: '1v1', seed: 'min', role: 'pocket', herd: 'cow' })).toBe(
       '/sandbox?map=nomad&size=1v1&tier=min',

@@ -43,54 +43,68 @@ describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 18
     expect(supportsMapHerdChoice('nomad')).toBe(false);
   });
 
-  it('DE 188329 solo_to_enemy_choke 正例：69.01 可走 / 63.79 直线 / 5 格单通道，法兰克 86.2625s 与柏柏尔 82.1548s', () => {
+  it('DE 188329 solo_to_enemy_choke 三档正例：动态核对实模可走/直线/单调性与法兰克/柏柏尔移速', () => {
     expect(resolveDarkAgeVillagerSpeed('Franks', ECO)).toBeCloseTo(0.8, 6);
     expect(resolveDarkAgeVillagerSpeed('Berbers', ECO)).toBeCloseTo(0.84, 6);
 
-    const franksChoke = evaluateBlackForestChoke(bf1v1, 'Franks', ECO);
-    expect(franksChoke.kind).toBe('ok');
-    if (franksChoke.kind === 'ok') {
-      expect(franksChoke.walkableTiles).toBeCloseTo(69.01, 2);
-      expect(franksChoke.straightLowerBoundTiles).toBeCloseTo(63.79, 2);
-      expect(franksChoke.detourRatio).toBeCloseTo(69.01 / 63.79, 3);
-      expect(franksChoke.mainChokeWidthTiles).toBe(5);
-      expect(franksChoke.channelCount).toBe(1);
-      expect(franksChoke.villagerSpeedTilesPerSec).toBeCloseTo(0.8, 6);
-      expect(franksChoke.singleVillagerWalkSec).toBeCloseTo(86.2625, 4);
-      expect(franksChoke.assumptionZh).toContain('林道连通');
-    }
+    const route = bf1v1.spatialRoutes!.find((r) => r.routeId === 'solo_to_enemy_choke')!;
+    expect(route.metric.status).toBe('known');
+    const wk = route.metric.status === 'known' ? route.metric.walkableCompanion!.range : null;
+    const st = route.metric.status === 'known' ? route.metric.range : null;
+    expect(wk && st).toBeTruthy();
 
-    const berbersChoke = evaluateBlackForestChoke(bf1v1, 'Berbers', ECO);
+    const walkSecs: number[] = [];
+    for (const tier of ['min', 'typical', 'max'] as const) {
+      const franksChoke = evaluateBlackForestChoke(bf1v1, 'Franks', ECO, tier);
+      expect(franksChoke.kind, tier).toBe('ok');
+      if (franksChoke.kind === 'ok') {
+        expect(franksChoke.tier).toBe(tier);
+        expect(franksChoke.canUseMultiSeedTiers).toBe(true);
+        expect(franksChoke.walkableTiles).toBeCloseTo(wk![tier], 2);
+        expect(franksChoke.straightLowerBoundTiles).toBeCloseTo(st![tier], 2);
+        expect(franksChoke.detourRatio).toBeCloseTo(wk![tier] / st![tier], 3);
+        expect(franksChoke.villagerSpeedTilesPerSec).toBeCloseTo(0.8, 6);
+        expect(franksChoke.singleVillagerWalkSec).toBeCloseTo(wk![tier] / 0.8, 4);
+        expect(franksChoke.assumptionZh).toContain('林道连通');
+        walkSecs.push(franksChoke.singleVillagerWalkSec);
+      }
+    }
+    expect(walkSecs[0]! <= walkSecs[1]! && walkSecs[1]! <= walkSecs[2]!).toBe(true);
+
+    const berbersChoke = evaluateBlackForestChoke(bf1v1, 'Berbers', ECO, 'typical');
     expect(berbersChoke.kind).toBe('ok');
     if (berbersChoke.kind === 'ok') {
       expect(berbersChoke.villagerSpeedTilesPerSec).toBeCloseTo(0.84, 6);
-      expect(berbersChoke.singleVillagerWalkSec).toBeCloseTo(69.01 / 0.84, 4);
-      expect(berbersChoke.singleVillagerWalkSec).toBeCloseTo(82.1548, 3);
+      expect(berbersChoke.singleVillagerWalkSec).toBeCloseTo(wk!.typical / 0.84, 4);
     }
   });
 
-  it('可走站距严格取 walkableCompanion 零二次绕行，转矿不误标石墙外且零 RMS 回落', () => {
-    const siteDistances = extractMapSiteDistances(bf1v1, 'typical');
-    expect(siteDistances).toEqual({
-      wood: 12.05,
-      berries: 8,
-      gold: 8.64,
-      stone: 11.1,
-      boar: 15.4,
-    });
-    const withBasis = resolveMapSiteDistancesWithBasis(bf1v1, 'typical');
-    expect(withBasis.basis).toBe('walkable_path_bfs');
-    expect(withBasis.distances).toEqual(siteDistances);
+  it('可走站距严格取 walkableCompanion[tier] 零二次绕行，转矿不误标石墙外且零 RMS 回落', () => {
+    const d = bf1v1.distances;
+    for (const tier of ['min', 'typical', 'max'] as const) {
+      const expected = {
+        wood: d.siteWoodFromTcTiles.status === 'known' ? d.siteWoodFromTcTiles.walkableCompanion!.range[tier] : undefined,
+        berries: d.siteBerriesFromTcTiles.status === 'known' ? d.siteBerriesFromTcTiles.walkableCompanion!.range[tier] : undefined,
+        gold: d.siteGoldFromTcTiles.status === 'known' ? d.siteGoldFromTcTiles.walkableCompanion!.range[tier] : undefined,
+        stone: d.siteStoneFromTcTiles.status === 'known' ? d.siteStoneFromTcTiles.walkableCompanion!.range[tier] : undefined,
+        boar: d.siteBoarFromTcTiles.status === 'known' ? d.siteBoarFromTcTiles.walkableCompanion!.range[tier] : undefined,
+      };
+      const withBasis = resolveMapSiteDistancesWithBasis(bf1v1, tier);
+      expect(withBasis.basis).toBe('walkable_path_bfs');
+      expect(withBasis.distances).toEqual(expected);
+      expect(extractMapSiteDistances(bf1v1, tier)).toEqual(expected);
 
-    const goldReloc = extractMapGoldRelocateDistances(bf1v1, 'typical');
-    expect(goldReloc).not.toBeNull();
-    expect(goldReloc).toMatchObject({
-      secondarySourceBasis: 'walkable_path_bfs',
-      relocateSourceBasis: 'walkable_path_bfs',
-      secondaryGoldFromTcTiles: 12.52,
-      mainGoldToSecondaryGoldTiles: 21.78,
-      thirdGoldIsOutsideWall: false,
-    });
+      const goldReloc = extractMapGoldRelocateDistances(bf1v1, tier);
+      const secGold = d.secondaryGoldFromTcTiles;
+      const mgToSec = d.mainGoldToSecondaryGoldTiles;
+      expect(goldReloc).toMatchObject({
+        secondarySourceBasis: 'walkable_path_bfs',
+        relocateSourceBasis: 'walkable_path_bfs',
+        secondaryGoldFromTcTiles: secGold?.status === 'known' ? secGold.walkableCompanion!.range[tier] : null,
+        mainGoldToSecondaryGoldTiles: mgToSec?.status === 'known' ? mgToSec.walkableCompanion!.range[tier] : null,
+        thirdGoldIsOutsideWall: false,
+      });
+    }
 
     const defaults = extractMapGoldRelocateDefaults(bf1v1, 'typical');
     expect(defaults).toBeDefined();
@@ -111,11 +125,13 @@ describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 18
       delete noWalk.distances.mainGoldToSecondaryGoldTiles.walkableCompanion;
     }
 
+    const origStraight = bf1v1.spatialRoutes?.find((r) => r.routeId === 'solo_to_enemy_choke')?.metric;
+    const expectedStraight = origStraight?.status === 'known' ? origStraight.range.typical : 0;
     const res = evaluateBlackForestChoke(noWalk, 'Franks', ECO);
     expect(res.kind).toBe('missing_corridor');
     if (res.kind !== 'ok') {
       expect(res.singleVillagerWalkSec).toBeNull();
-      expect(res.straightLowerBoundTiles).toBeCloseTo(63.79, 2);
+      expect(res.straightLowerBoundTiles).toBeCloseTo(expectedStraight, 2);
       expect(res.headlineZh).toBe('缺少可走林道记录');
       expect(res.badgeZh).toBe('暂不报时');
       expect(res.detailZh).toContain('直线下界');
@@ -176,22 +192,34 @@ describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 18
     expect(stoneErrs.some((e) => e.code === 'black_forest_unreachable_resource' && e.headlineZh === '所需石矿不可达')).toBe(true);
   });
 
-  it('反例夹具 4：船坞 45 / 渔船 13 目标在黑森林不静默删除，返回 black_forest_unverified_water 含 focusAnchor', () => {
+  it('反例夹具 4：家池为 0 或缺失时阻断船坞/渔船目标（不补 0/2），实模有家池时放行', () => {
+    const pondCount = bf1v1.chokepointProfile?.homePondPresenceRatio?.count ?? 0;
+    if (pondCount > 0) {
+      const realDock = validateCustomBuildGoal(ctx, makeBfGoal({ targetAge: 2, milestoneBuildings: [{ buildingId: 45, count: 1 }] }));
+      expect(realDock.ok).toBe(true);
+    }
+
+    const zeroPond: MapPhysicalModel = structuredClone(bf1v1);
+    zeroPond.chokepointProfile = { ...zeroPond.chokepointProfile!, homePondPresenceRatio: { count: 0, total: 64, ratio: 0 } };
     const dockChecked = validateCustomBuildGoal(
-      ctx,
+      { ...ctx, mapModelOverride: zeroPond },
       makeBfGoal({ targetAge: 2, milestoneBuildings: [{ buildingId: 45, count: 1 }] }),
     );
     expect(dockChecked.ok).toBe(false);
     if (!dockChecked.ok) {
       const err = dockChecked.errors.find((e) => e.code === 'black_forest_unverified_water');
       expect(err).toBeDefined();
-      expect(err!.headlineZh).toBe('缺少可用水域依据');
-      expect(err!.messageZh).toContain('本局两家均未观察到家池');
+      expect(err!.headlineZh).toBe('水域条件未确认');
+      expect(err!.messageZh).toContain('样本中未观察到家池');
       expect(err!.focusAnchor).toEqual({ section: 'buildings', rowIndex: 0, entityId: 45 });
     }
 
+    const missingPond: MapPhysicalModel = structuredClone(bf1v1);
+    const { homePondPresenceRatio: _omitPond, ...restChoke } = missingPond.chokepointProfile!;
+    void _omitPond;
+    missingPond.chokepointProfile = restChoke as unknown as MapPhysicalModel['chokepointProfile'];
     const fishChecked = validateCustomBuildGoal(
-      ctx,
+      { ...ctx, mapModelOverride: missingPond },
       makeBfGoal({
         targetAge: 2,
         steadyProduction: [
@@ -204,6 +232,8 @@ describe('黑森林 1v1 林道约束、可走站距与夹具注入反例（DE 18
     if (!fishChecked.ok) {
       const err = fishChecked.errors.find((e) => e.code === 'black_forest_unverified_water');
       expect(err).toBeDefined();
+      expect(err!.headlineZh).toBe('水域条件未确认');
+      expect(err!.messageZh).toContain('家池记录不完整');
       expect(err!.focusAnchor).toEqual({ section: 'production', rowIndex: 1, entityId: 13 });
     }
   });

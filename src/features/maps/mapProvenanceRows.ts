@@ -42,17 +42,21 @@ export function buildProvenanceSummaryCards(model: MapPhysicalModel, calibration
   const isForestChoke = model.topology.enclosedKind === 'forest_choke';
   const tierLabels = getQuantileTierLabels(calibration.state);
   const reveal = model.chokepointProfile?.revealMapBreakdown;
-  const hasRevealMix = Boolean(reveal && reveal.exploredMatchCount > 0);
+  const isUnrankedBf = isForestChoke && calibration.evidenceIntegrity === 'unranked_standard_2p';
+  const hasRevealMix = Boolean(reveal && (isUnrankedBf || reveal.exploredMatchCount > 0));
   const sampleAtoms =
     calibration.sampleMatchCount > 0
       ? [
           `${formatMapInt(calibration.sampleMatchCount)} 局`,
           ...(calibration.observedCount !== null ? [`${formatMapInt(calibration.observedCount)} 观测位`] : []),
-          ...(hasRevealMix && reveal ? [`常规 ${formatMapInt(reveal.normalMatchCount)} · 探索 ${formatMapInt(reveal.exploredMatchCount)}`] : []),
+          ...(hasRevealMix && reveal ? [`常规视野 ${formatMapInt(reveal.normalMatchCount)} 局`, `探索视野 ${formatMapInt(reveal.exploredMatchCount)} 局`] : []),
         ]
       : ['0 局实测'];
-  const sampleNote =
-    calibration.state === 'calibrated'
+  const sampleNote = isUnrankedBf
+    ? calibration.canUseMultiSeedTiers
+      ? '非排位标准 2 人局，按独立对局计数。'
+      : `非排位标准 2 人局，按独立对局计数。${calibration.isFlagOffWithEnoughSamples ? '尚未校准' : '未满 30 局校准门槛'}`
+    : calibration.state === 'calibrated'
       ? `已达 30+ 局多局校准门槛（${model.matchSize}${hasRevealMix && reveal ? ` · 含 ${reveal.exploredMatchCount} 局探索视野` : ''}）`
       : calibration.state === 'small_sample'
         ? `未满 30 局校准门槛（${model.matchSize}${hasRevealMix && reveal ? ` · 常规 ${reveal.normalMatchCount} / 探索 ${reveal.exploredMatchCount}` : ''}）`

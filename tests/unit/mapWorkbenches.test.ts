@@ -295,7 +295,7 @@ describe('四张建模地图唯一开局条件与资源账本去重', () => {
     }[] = [
       { mapId: 'arabia', resourceTitle: '三分区开放资源账本', villagerLabel: '村民', physicalBoundary: '开放地形的距离、高地与开阔度仅描述地图条件，不作策略推演。', tc: '1 座', villagers: '3 名', scout: '1 名', wall: '无预置墙门', qualifier: '开放地形', scopeSuffix: '支持完整开局方案，可结合文明看差异。' },
       { mapId: 'arena', resourceTitle: '三分区资源账本', villagerLabel: '村民', physicalBoundary: null, tc: '1 座', villagers: '3 名', scout: '1 名', wall: '预建石墙与城门', qualifier: '城门朝向中场', scopeSuffix: '支持完整开局方案，可结合文明看差异。' },
-      { mapId: 'black-forest', resourceTitle: '黑森林三分区资源账本', villagerLabel: '村民', physicalBoundary: '林道、隘口与绕行距离仅描述地形，不含行军耗时，不作策略推演。', tc: '1 座', villagers: '3 名', scout: '1 名', wall: '无预建墙门', qualifier: '树海分隔，林间隘口需自行封堵', scopeSuffix: '仅用 1 局样本的林道中位值试算，无近远档。' },
+      { mapId: 'black-forest', resourceTitle: '黑森林三分区资源账本', villagerLabel: '村民', physicalBoundary: '林道、隘口与绕行距离仅描述地形，不含行军耗时，不作策略推演。', tc: '1 座', villagers: '3 名', scout: '1 名', wall: '无预建墙门', qualifier: '树海分隔，林间隘口需自行封堵', scopeSuffix: '可按偏近、典型或偏远的可走距离试算开局。' },
       { mapId: 'nomad', resourceTitle: '全岛海陆离散资源账本', villagerLabel: '散民', physicalBoundary: '仅统计标准游牧环海陆岛的地形与资源，不含陆地游牧或水上游牧，不作策略推演。', tc: '0 座', villagers: '3 名', scout: '0 名', wall: '无预置墙门', qualifier: '随机分散', scopeSuffix: '从散民汇合、建城算到首名新训村民，外环可捕鱼，但试算不含后续经济、船坞或渔船。' },
     ];
     const relicCounts: Readonly<Record<MapMatchSize, number>> = { '1v1': 5, '2v2': 7, '3v3': 8, '4v4': 9 };
@@ -360,7 +360,7 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
     expect([calA.state, calB.state, calC.state, calC.scriptFile, resolveQuantileBand(qs, 'min', 'calibrated'), resolveQuantileBand(qs, 'min', 'small_sample'), resolveQuantileBand(qs, 'max', 'small_sample'), getQuantileTierLabels('small_sample').spanPrefix]).toEqual([
       'calibrated', 'small_sample', 'rms_only', 'Black_Forest.rms', { value: 1, lo: 1, hi: 2 }, { value: 0, lo: 0, hi: 4 }, { value: 4, lo: 0, hi: 4 }, '最小–最大',
     ]);
-    expect(buildProvenanceSummaryCards(mB, calB).map((c) => `${c.atoms.join(' ')} ${c.note}`).join(' ')).toContain('常规 5');
+    expect(buildProvenanceSummaryCards(mB, calB).map((c) => `${c.atoms.join(' ')} ${c.note}`).join(' ')).toContain('常规视野 5 局');
     for (const [fx, cal] of [[mA, calA], [mB, calB], [mC, calC]] as const) {
       expect(buildProvenanceBasisRows(fx, fx.teamLayout.defaultRole, cal).map((r) => `${r.label}:${r.basis}:${r.note}`).join('\n')).not.toMatch(/预置石墙|己方城门|隔墙净距/);
     }
@@ -378,8 +378,8 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
     const renderEntry = (size: MapMatchSize) => htmlText(renderInRouter(createElement(MapSandboxCard, {
       mapId: 'black-forest', mapName: '黑森林', size, seed: 'typical', herd: 'sheep', calibrationState: resolveMapCalibrationSummary(getMapPhysicalModel('black-forest', size)!).state,
     })));
-    expect(renderEntry('1v1')).toContain('带入 1v1 单局试算');
-    expect(renderEntry('4v4')).toContain('改用 1v1 单局试算');
+    expect(renderEntry('1v1')).toContain('带入沙盘');
+    expect(renderEntry('4v4')).toContain('改用 1v1 林道试算');
 
     const bySize: Record<MapMatchSize, MapPhysicalModel> = { '1v1': mA, '2v2': getMapPhysicalModel('black-forest', '2v2')!, '3v3': getMapPhysicalModel('black-forest', '3v3')!, '4v4': getMapPhysicalModel('black-forest', '4v4')! };
     let totalCards = 0;
@@ -408,8 +408,8 @@ describe('黑森林工作台：1v1 三诚实态、全 25 路段 0 叠字与沙�
       isSandboxSupportedMapId('black-forest'), getSandboxMapPhysicalModel('black-forest'), isSandboxFullPlanMapModel(bf1),
       isSandboxEconomyMapModel(bf1), getSandboxEconomyMapModel('black-forest')?.mapId ?? null, formatMapEnvLabel('black-forest'),
       mapHasWater('black-forest'), supportsMapHerdChoice('black-forest'), MODELED_BUILD_MAPS.map((m) => m.mapId),
-    ]).toEqual([false, null, false, true, 'black-forest', '黑森林 1v1 · 单局样本', true, true, ['arena', 'arabia']]);
-    expect(resolveSandboxMapCapability('black-forest', '1v1')).toMatchObject({ kind: 'single_match_trial', trialKind: 'bf_1v1', canSolveDirectly: true, supportsTierChoice: false, supportsHerdChoice: true, supportsFullStrategy: false });
+    ]).toEqual([false, null, false, true, 'black-forest', '黑森林 1v1 · 典型', true, true, ['arena', 'arabia']]);
+    expect(resolveSandboxMapCapability('black-forest', '1v1')).toMatchObject({ kind: 'forest_choke_trial', trialKind: 'bf_1v1', canSolveDirectly: true, supportsTierChoice: true, supportsHerdChoice: true, supportsFullStrategy: false });
     expect(resolveBuildMapEnv('black-forest', 'max')).toMatchObject({ kind: 'unmodeled_known', mapId: null });
     const rulesFor = rulesForCustomBuild(CORE_CATALOG);
     const decAb = decodeCustomBuildQuery(new URLSearchParams('mode=ab&map=black-forest&b_map=black-forest&b_tier=max'), rulesFor);

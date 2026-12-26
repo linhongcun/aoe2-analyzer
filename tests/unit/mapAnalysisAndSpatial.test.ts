@@ -484,6 +484,8 @@ describe('mapModels 16 档懒加载与轻量索引护栏（issue 2624）', () =>
         expect(idx.enclosedKind).toBe(model.topology.enclosedKind);
         expect([...idx.availableRoles]).toEqual([...model.teamLayout.availableRoles]);
         expect(idx.defaultRole).toBe(model.teamLayout.defaultRole);
+        expect(idx.leaderboardSources).toEqual(cal.leaderboardSources);
+        expect(idx.revealMapBreakdown).toEqual(cal.revealMapBreakdown);
       }
     }
   });
