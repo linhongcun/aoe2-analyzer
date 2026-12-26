@@ -261,3 +261,18 @@
   .econ-phys-note { grid-area: note; }
   .econ-phys-link { padding-left: 0; }
 }
+.econ-trade-table-wrap { overflow-x: auto; border-radius: var(--radius-card); }
+.econ-trade-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.econ-trade-table th, .econ-trade-table td { padding: 12px 14px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; }
+.econ-trade-table thead th { background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.econ-trade-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.econ-trade-table tbody th { font-weight: 600; white-space: nowrap; }
+.econ-trade-kind { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; vertical-align: middle; }
+.econ-trade-caveat { margin: 4px 0 0; line-height: 1.45; }
+.econ-trade-cards { display: none; }
+.econ-trade-card { display: grid; gap: 8px; padding: 14px; }
+.econ-trade-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+@media (max-width: 820px) {
+  .econ-trade-table-wrap { display: none; }
+  .econ-trade-cards { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

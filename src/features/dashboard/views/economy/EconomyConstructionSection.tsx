@@ -67,7 +67,7 @@ export default function EconomyConstructionSection({
   return (
     <EconomySection
       id="dash-econ-construction"
-      kicker="C2 · CONSTRUCTION"
+      kicker="CONSTRUCTION"
       title="建城速度、省石与建筑血量"
       desc="建造耗时、省石料和建筑生命值三项分开对比；就算施工工期数据未加载，省石与血量表仍可正常查看。"
     >
@@ -134,7 +134,7 @@ export default function EconomyConstructionSection({
         </div>
       )}
       <div className="econ-building-grid ds-grid-2">
-        <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；模拟器链接均按 1v1 不含队友加成。</>}>
+        <EconomyCard title="石料减免" note={<>建筑石料折扣独立展示并标明达峰时代；西西里初始石料 <Num>+100 石</Num> 属开局资源，不在本榜混排；模拟器链接默认不含队友加成。</>}>
           <div className="econ-mini-list">
             {stoneRows.map((r) => (
               <Link key={`${r.civ}-${r.buildingId}-${r.age}`} to={r.simHref} className="econ-mini-row">

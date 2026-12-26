@@ -63,7 +63,7 @@ test('mobile calc-dock jump threshold, landing focus ring & desktop static basel
   expect(await page.locator('.tool-head-actions').evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
   expect(parseFloat(await page.evaluate(() => getComputedStyle(document.body).paddingBottom))).toBeLessThan(100);
 
-  await openRoute(page, '/dashboard', '#dashboard-title', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, '/dashboards/civ-model', '#dashboard-title', { viewport: { width: 390, height: 844 } });
   expect(await page.locator('.dash-head-util').evaluate((el) => getComputedStyle(el).position)).not.toBe('fixed');
   expect(parseFloat(await page.evaluate(() => getComputedStyle(document.body).paddingBottom))).toBeLessThan(100);
 });

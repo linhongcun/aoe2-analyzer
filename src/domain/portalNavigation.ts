@@ -73,6 +73,24 @@ export function clampScrollTarget(savedY: number, maxScrollY: number, anchorTopB
   return clamp(Math.round(anchored), 0, Math.max(0, maxScrollY));
 }
 
+/** 从同文档锚点或带 <base> 前缀的绝对 href 提取 HashRouter 路由（保留内部 ?query 与第二个 #anchor，issue 2643）。 */
+export function extractSameDocHashRoute(rawHref: string | null, currentHref: string): string | null {
+  if (!rawHref) return null;
+  if (rawHref.startsWith('#/')) return rawHref.slice(1);
+  const hashIdx = rawHref.indexOf('#');
+  if (hashIdx < 0) return null;
+  const route = rawHref.slice(hashIdx + 1);
+  if (!route.startsWith('/')) return null;
+  try {
+    const resolved = new URL(rawHref, currentHref);
+    const current = new URL(currentHref);
+    if (resolved.origin !== current.origin || resolved.pathname !== current.pathname || resolved.search !== current.search) return null;
+    return route;
+  } catch {
+    return null;
+  }
+}
+
 export function resolveDesktopFocusSelector(pathname: string): readonly string[] {
   const placement = navPlacement(pathname);
   const brand = 'header.topbar a.brand';

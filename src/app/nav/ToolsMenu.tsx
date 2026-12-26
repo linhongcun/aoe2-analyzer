@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { extractSameDocHashRoute } from '../../domain/portalNavigation';
 import { getDesktopToolGroups, getDrawerMoreGroups } from '../../shared/nav/sections';
 import { moveRovingFocus } from '../../shared/ui/focusTrap';
 import { Icon } from '../../shared/ui/Icon';
@@ -44,7 +45,19 @@ export function ToolsMenu({
       <div className="tools" ref={ref}>
         <div ref={panel} id="tools-menu" className="tools-panel" onKeyDown={move}>
           {drawerGroups.map(({ group, sections, open: groupOpen }) => (
-            <details key={group.key} className="tools-group" open={groupOpen}>
+            <details
+              key={group.key}
+              className="tools-group"
+              open={groupOpen}
+              onToggle={(event) => {
+                const el = event.currentTarget;
+                if (el.open) {
+                  el.scrollIntoView({ block: 'nearest' });
+                } else if (el.contains(document.activeElement) && document.activeElement !== el.querySelector('summary')) {
+                  el.querySelector<HTMLElement>('summary')?.focus();
+                }
+              }}
+            >
               <summary className="tools-group-title" id={`tools-${group.key}`}>
                 <span>
                   <span className="tools-group-name">{group.title}</span>
@@ -119,16 +132,16 @@ export function ToolsMenu({
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
           if (!anchor) return;
+          const targetPath = extractSameDocHashRoute(anchor.getAttribute('href'), window.location.href);
+          if (!targetPath) return;
           event.preventDefault();
-          const rawHref = anchor.getAttribute('href') ?? '';
-          const targetPath = rawHref.startsWith('#/') ? rawHref.slice(1) : rawHref;
           setOpenAt(null);
-          if (targetPath && targetPath !== path) onNavigateForward?.(targetPath);
+          if (targetPath !== path) onNavigateForward?.(targetPath);
           else trigger.current?.focus();
         }}
       >
         {desktopGroups.map(({ group, sections }) => (
-          <section key={group.key} className="tools-group" aria-labelledby={`tools-${group.key}`}>
+          <section key={group.key} className="tools-group" data-group={group.key} aria-labelledby={`tools-${group.key}`}>
             <p className="tools-group-title" id={`tools-${group.key}`}>
               <span className="tools-group-name">{group.title}</span>
               <span className="tools-group-badge num nw">{sections.length}</span>

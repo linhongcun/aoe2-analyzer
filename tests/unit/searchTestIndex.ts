@@ -8,22 +8,26 @@ import { mapCatalogToSearchItems } from '../../src/domain/mapSearchMeta';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../src/domain/productionMode';
 import { TYPE_ZH } from '../../src/domain/ratings';
 import { withSearchPy, type SearchItem } from '../../src/domain/search';
-import { SEARCH_SUB_TASKS } from '../../src/domain/searchSubTasks';
+import { PAGE_SEARCH_EXTRAS, SEARCH_SUB_TASKS } from '../../src/domain/searchSubTasks';
 import { cleanBuildingName } from '../../src/domain/unitOrder';
 import { PAGES } from '../../src/shared/nav/pageRegistry';
 import { ALL } from '../../src/shared/nav/sections';
 
 export function buildFullSearchIndex(): SearchItem[] {
-  const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
-    kind: 'page',
-    id: s.key,
-    zh: s.label,
-    en: s.en,
-    href: s.path,
-    sub: s.key === 'simulator' ? '勾选科技，查看单位属性变化与累计研究费用。' : (s.searchSub ?? s.desc),
-    aliases: s.searchAliases ? [...s.searchAliases] : undefined,
-    badge: s.lane === 'wiki' ? '百科' : '工具',
-  }));
+  const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => {
+    const extra = PAGE_SEARCH_EXTRAS[s.key];
+    const mergedAliases = [...(s.searchAliases ?? []), ...(extra?.aliases ?? [])];
+    return {
+      kind: 'page',
+      id: s.key,
+      zh: s.label,
+      en: s.en,
+      href: s.path,
+      sub: extra?.sub ?? s.searchSub ?? s.desc,
+      aliases: mergedAliases.length ? mergedAliases : undefined,
+      badge: s.group === 'dashboard' ? '看板' : s.lane === 'wiki' ? '百科' : '工具',
+    };
+  });
   const searchEntries: SearchItem[] = PAGES.filter((page) => page.searchEntry).map((page) => ({
     kind: 'page',
     id: page.key,

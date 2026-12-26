@@ -213,10 +213,11 @@ function HomeContent() {
               </div>
               <ul className="home-tool-list" data-cols={group.sections.length <= 4 ? '1' : '2'}>
                 {group.sections.map((section) => (
-                  <li key={section.key}>
+                  <li key={section.key} className={section.isModel ? 'is-model-entry' : undefined}>
                     <Link className="home-card" to={section.path}>
                       <Icon name={section.icon} className="ic home-tool-icon" />
                       <span>{section.label}</span>
+                      {section.isModel && <span className="nav-model-badge" aria-hidden="true">模型</span>}
                     </Link>
                   </li>
                 ))}

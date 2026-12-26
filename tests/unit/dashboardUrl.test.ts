@@ -1,163 +1,86 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DASHBOARD_RESERVED_LABELS,
-  DASHBOARD_VIEW_KEYS,
-  DASHBOARD_VIEW_PARAMS,
-  dashboardAnchorTarget,
-  dashboardAnchorView,
-  dashboardTabSearch,
-  normalizeDashboardParams,
-  resolveDashboardQuery,
-  updateDashboardViewSearch,
-  type DashboardViewMeta,
+  boardAnchorTarget,
+  dashboardLocationIsCurrent,
+  dashboardPageKey,
+  dashboardSlugFromPath,
+  defaultBoardSubTab,
+  isDashboardPathname,
+  normalizeBoardParams,
+  resolveBoardQuery,
+  updateBoardSearch,
 } from '../../src/domain/dashboardUrl';
 
-const VIEWS: readonly DashboardViewMeta[] = DASHBOARD_VIEW_KEYS.map((key) => ({
-  key,
-  label: DASHBOARD_RESERVED_LABELS[key],
-  shortDesc: key,
-  ownedParams: DASHBOARD_VIEW_PARAMS[key],
-}));
-
-describe('dashboardUrl whitelist, sub-tabs and canonical serialization (issue 2622)', () => {
-  it('uses windows as the omitted default and serializes non-default tabs and sub-tabs', () => {
-    expect(resolveDashboardQuery('', VIEWS)).toMatchObject({ tab: 'windows', theater: 'land', search: '', needsReplace: false, invalidNotice: false });
-    expect(dashboardTabSearch('windows')).toBe('');
-    expect(dashboardTabSearch('ceilings')).toBe('?tab=ceilings');
-    expect(dashboardTabSearch('economy', 'resources')).toBe('?tab=economy');
-    expect(dashboardTabSearch('economy', 'physical')).toBe('?tab=economy&sub=physical');
-    expect(dashboardTabSearch('combat', 'team-bonuses')).toBe('?tab=combat&sub=team-bonuses');
-    expect(dashboardTabSearch('ceilings', 'dominance')).toBe('?tab=ceilings&sub=dominance');
+describe('dashboardUrl atomic 9-board protocol (issue 2643)', () => {
+  it('recognizes all 9 dashboard paths and derives page keys', () => {
+    for (const slug of [
+      'ceilings', 'early-unlocks', 'team-bonuses', 'breakpoints', 'mechanisms', 'gathering', 'gold-and-cost', 'eco-benchmarks', 'civ-model',
+    ] as const) {
+      expect(isDashboardPathname(`/dashboards/${slug}`)).toBe(true);
+      expect(dashboardSlugFromPath(`/dashboards/${slug}/`)).toBe(slug);
+      expect(dashboardPageKey(`/dashboards/${slug}`)).toBe(`tool:dashboards/${slug}`);
+    }
+    expect(isDashboardPathname('/dashboard')).toBe(false);
+    expect(dashboardSlugFromPath('/dashboards/unknown')).toBeNull();
+    expect(defaultBoardSubTab('gold-and-cost')).toBe('relic');
+    expect(defaultBoardSubTab('gathering')).toBe('physical');
+    expect(defaultBoardSubTab('eco-benchmarks')).toBe('payoff');
+    expect(defaultBoardSubTab('civ-model')).toBe('windows');
   });
 
-  it('cleans an explicit default tab/sub and keeps valid land windows params', () => {
-    expect(resolveDashboardQuery('?tab=windows&span=24&scope=all', VIEWS)).toMatchObject({
-      tab: 'windows', theater: 'land', search: '?span=24&scope=all', needsReplace: true, invalidNotice: false,
+  it('omits defaults and preserves valid params and matching anchors', () => {
+    expect(resolveBoardQuery('gathering', '?farms=24&hc=1', '#dash-econ-farm')).toMatchObject({
+      slug: 'gathering', sub: 'physical', search: '?farms=24&hc=1', anchorId: 'dash-econ-farm', needsReplace: false, invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=economy&sub=resources&age=3', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'resources', search: '?tab=economy&age=3', needsReplace: true, invalidNotice: false,
+    expect(resolveBoardQuery('gathering', '?sub=physical&farms=36&hc=0')).toMatchObject({
+      slug: 'gathering', sub: 'physical', search: '', needsReplace: true, invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=windows&sub=resources', VIEWS)).toMatchObject({
-      tab: 'windows', search: '', needsReplace: true, invalidNotice: true, invalidKeys: ['sub'],
+    expect(resolveBoardQuery('gold-and-cost', '?sub=relic', '#dash-econ-trade')).toMatchObject({
+      slug: 'gold-and-cost', sub: 'relic', search: '', anchorId: 'dash-econ-trade', needsReplace: true, invalidNotice: false,
     });
-  });
-
-  it('normalizes legacy single valid ?view= silently and rejects invalid/repeated view', () => {
-    expect(resolveDashboardQuery('?view=combat', VIEWS)).toMatchObject({
-      tab: 'combat', sub: 'breakpoints', search: '?tab=combat', needsReplace: true, invalidNotice: false,
-    });
-    expect(resolveDashboardQuery('?view=bogus', VIEWS)).toMatchObject({
-      tab: 'windows', search: '', needsReplace: true, invalidNotice: true,
-    });
-    expect(resolveDashboardQuery('?view=combat&view=economy', VIEWS)).toMatchObject({
-      tab: 'windows', search: '', needsReplace: true, invalidNotice: true,
+    expect(resolveBoardQuery('team-bonuses', '?use=trade&scope=team-trade&water=1&limited=1&q=西班牙')).toMatchObject({
+      slug: 'team-bonuses', search: '?use=trade&scope=team-trade&q=%E8%A5%BF%E7%8F%AD%E7%89%99&water=1&limited=1', invalidNotice: false,
     });
   });
 
-  it('keeps old naval links and drops cross-view/conflicting windows parameters', () => {
-    expect(resolveDashboardQuery('?theater=naval&age=4', VIEWS)).toMatchObject({
-      tab: 'windows', theater: 'naval', search: '?theater=naval', needsReplace: true, invalidNotice: false,
+  it('rejects legacy tab/view/focus query params and incompatible anchors on new boards', () => {
+    expect(resolveBoardQuery('gathering', '?tab=economy&farms=24')).toMatchObject({
+      slug: 'gathering', sub: 'physical', search: '?farms=24', invalidNotice: true, invalidKeys: ['tab'],
     });
-    const result = resolveDashboardQuery('?theater=naval&age=3&span=24&sort=drop', VIEWS);
-    expect([result.tab, result.search, result.invalidNotice, result.needsReplace]).toEqual(['windows', '?theater=naval&age=3', true, true]);
-  });
-
-  it('drops duplicated keys and invalid tabs/subs without guessing', () => {
-    const dup = resolveDashboardQuery('?tab=nogold&age=3&age=4&sort=noneAvg', VIEWS);
-    expect([dup.search, dup.invalidNotice]).toEqual(['?tab=nogold&sort=noneAvg', true]);
-    expect(resolveDashboardQuery('?tab=bogus&age=3', VIEWS)).toMatchObject({ tab: 'windows', search: '', invalidNotice: true, fallbackTab: 'bogus' });
-    expect(resolveDashboardQuery('?tab=nogold&tab=nogold', VIEWS)).toMatchObject({ tab: 'windows', search: '', invalidNotice: true });
-    expect(resolveDashboardQuery('?tab=economy&sub=bogus&farms=24', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'resources', search: '?tab=economy', invalidNotice: true,
+    expect(resolveBoardQuery('gold-and-cost', '?focus=dash-econ-a2')).toMatchObject({
+      slug: 'gold-and-cost', sub: 'relic', search: '', invalidNotice: true, invalidKeys: ['focus'],
     });
-    expect(resolveDashboardQuery('?tab=economy&sub=&farms=24', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'resources', search: '?tab=economy', invalidNotice: true,
-    });
-    expect(resolveDashboardQuery('?tab=economy&sub=physical&sub=physical&farms=24', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'resources', search: '?tab=economy', invalidNotice: true,
-    });
-  });
-
-  it('auto-infers sub-tab from exclusive legacy params and prunes cross-sub mixing by earliest section', () => {
-    expect(resolveDashboardQuery('?tab=economy&farms=24&hc=1', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'physical', search: '?tab=economy&sub=physical&farms=24&hc=1', needsReplace: true, invalidNotice: false,
-    });
-    expect(resolveDashboardQuery('?tab=economy&farms=36&hc=0', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'physical', search: '?tab=economy&sub=physical', needsReplace: true, invalidNotice: false,
-    });
-    expect(resolveDashboardQuery('?tab=economy&farms=99&hc=1', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'physical', search: '?tab=economy&sub=physical&hc=1', invalidNotice: true, invalidKeys: ['farms'],
-    });
-    expect(resolveDashboardQuery('?tab=economy&tech=203&farms=24', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'payoff', search: '?tab=economy&sub=payoff&tech=203', invalidNotice: true, invalidKeys: ['farms'],
-    });
-    expect(resolveDashboardQuery('?tab=economy&farm=2', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'payoff', search: '?tab=economy&sub=payoff', invalidNotice: true, invalidKeys: ['farm'],
-    });
-    expect(resolveDashboardQuery('?tab=combat&use=vision', VIEWS)).toMatchObject({
-      tab: 'combat', sub: 'team-bonuses', search: '?tab=combat&sub=team-bonuses&use=vision', needsReplace: true, invalidNotice: false,
-    });
-    expect(resolveDashboardQuery('?tab=ceilings&da=3&metric=hp', VIEWS)).toMatchObject({
-      tab: 'ceilings', sub: 'dominance', search: '?tab=ceilings&sub=dominance&da=3&metric=hp', needsReplace: true, invalidNotice: false,
-    });
-    expect(resolveDashboardQuery('?tab=ceilings&dc=building&metric=dps&civ=NotACiv', VIEWS)).toMatchObject({
-      tab: 'ceilings', sub: 'dominance', search: '?tab=ceilings&sub=dominance&dc=building', invalidNotice: true,
+    const crossAnchor = resolveBoardQuery('gathering', '?sub=physical', '#dash-econ-payoff');
+    expect(crossAnchor).toMatchObject({ slug: 'gathering', sub: 'physical', invalidNotice: true, needsReplace: true });
+    expect(crossAnchor.anchorId).toBeUndefined();
+    const navalConflict = resolveBoardQuery('civ-model', '?theater=naval', '#dash-polarization');
+    expect(navalConflict).toMatchObject({ slug: 'civ-model', sub: 'windows', theater: 'naval', invalidNotice: true, needsReplace: true });
+    expect(navalConflict.anchorId).toBeUndefined();
+    for (const landQuery of ['?span=24', '?scope=all'] as const) {
+      const landVsNaval = resolveBoardQuery('civ-model', landQuery, '#dash-naval');
+      expect(landVsNaval, landQuery).toMatchObject({
+        slug: 'civ-model',
+        sub: 'windows',
+        theater: 'land',
+        search: landQuery,
+        invalidNotice: true,
+        needsReplace: true,
+      });
+      expect(landVsNaval.anchorId, landQuery).toBeUndefined();
+    }
+    expect(resolveBoardQuery('civ-model', '', '#dash-naval')).toMatchObject({
+      slug: 'civ-model', sub: 'windows', theater: 'naval', search: '?theater=naval', anchorId: 'dash-naval', needsReplace: true,
     });
   });
 
-  it('validates pure value normalization separately from route sub-tab pruning', () => {
-    expect(normalizeDashboardParams('ceilings', '?dc=bogus&metric=food').invalidKeys).toEqual(['dc', 'metric']);
-    expect(normalizeDashboardParams('early', '?age=all&kind=tech').params).toEqual({ kind: 'tech' });
-    expect(normalizeDashboardParams('economy', '?age=3&cost=single&tech=202&order=slow&knight=villagers&res=Gold').params).toEqual({
-      age: '3', cost: 'single', order: 'slow', knight: 'villagers', res: 'Gold',
-    });
-    expect(normalizeDashboardParams('combat', '?age=0&effect=crossed&armor=all&use=vision&q=水图&water=1&limited=1').params).toEqual({
-      effect: 'crossed', armor: 'all', use: 'vision', q: '水图', water: '1', limited: '1',
-    });
-    expect(normalizeDashboardParams('combat', '?q=&water=0').invalidKeys).toEqual(['q', 'water']);
-    expect(normalizeDashboardParams('combat', { q: 'x'.repeat(81) }).invalidKeys).toEqual(['q']);
-  });
-
-  it('maps legacy and sub-block anchors and prevents conflicting anchors from stealing explicit choice', () => {
-    expect(dashboardAnchorView('#dash-scissors')).toBe('nogold');
-    expect(resolveDashboardQuery('?theater=naval', VIEWS, '#dash-scissors')).toMatchObject({
-      tab: 'nogold', search: '?tab=nogold', anchorId: 'dash-scissors', invalidNotice: true, needsReplace: true,
-    });
-    expect(dashboardAnchorTarget('#dash-econ-farm')).toEqual({ tab: 'economy', sub: 'physical', anchorId: 'dash-econ-farm' });
-    expect(dashboardAnchorTarget('#dash-econ-woodline')).toEqual({ tab: 'economy', sub: 'physical', anchorId: 'dash-econ-woodline' });
-    expect(dashboardAnchorTarget('#dash-econ-a2')).toEqual({ tab: 'economy', sub: 'resources', anchorId: 'dash-econ-a2' });
-    expect(dashboardAnchorTarget('#dash-econ-passive-gold')).toEqual({ tab: 'economy', sub: 'relic', anchorId: 'dash-econ-passive-gold' });
-    expect(dashboardAnchorTarget('#dash-econ-three-relics')).toEqual({ tab: 'economy', sub: 'relic', anchorId: 'dash-econ-three-relics' });
-    expect(dashboardAnchorTarget('#dash-combat-counters')).toEqual({ tab: 'combat', sub: 'mechanisms', anchorId: 'dash-combat-counters' });
-    expect(dashboardAnchorTarget('#dash-combat-negative-armor')).toEqual({ tab: 'combat', sub: 'mechanisms', anchorId: 'dash-combat-negative-armor' });
-    expect(dashboardAnchorTarget('#dash-combat-special')).toEqual({ tab: 'combat', sub: 'mechanisms', anchorId: 'dash-combat-special' });
-    expect(dashboardAnchorTarget('#thresholds-range')).toEqual({ tab: 'ceilings', sub: 'range', anchorId: 'thresholds-range' });
-    expect(dashboardAnchorTarget('#thresholds-dominance')).toEqual({ tab: 'ceilings', sub: 'dominance', anchorId: 'thresholds-dominance' });
-
-    expect(resolveDashboardQuery('?tab=economy', VIEWS, '#dash-econ-woodline')).toMatchObject({
-      tab: 'economy', sub: 'physical', search: '?tab=economy&sub=physical', anchorId: 'dash-econ-woodline', invalidNotice: false,
-    });
-    const conflict = resolveDashboardQuery('?tab=economy&sub=physical', VIEWS, '#dash-econ-payoff');
-    expect(conflict.sub).toBe('physical');
-    expect(conflict.anchorId).toBeUndefined();
-  });
-
-  it('preserves active sub-tab and omits restored defaults in updateDashboardViewSearch', () => {
-    const nogold = VIEWS.find((item) => item.key === 'nogold')!;
-    expect(updateDashboardViewSearch(nogold, '?tab=nogold&age=3&sort=noneAvg', { sort: 'drop' })).toBe('?tab=nogold&age=3');
-    expect(updateDashboardViewSearch(nogold, '?tab=nogold&age=3', { age: undefined, sort: 'noneMilPeak' })).toBe('?tab=nogold&sort=noneMilPeak');
-    const econ = VIEWS.find((item) => item.key === 'economy')!;
-    expect(updateDashboardViewSearch(econ, '?tab=economy&sub=physical&farms=24&hc=1', { farms: '36' })).toBe('?tab=economy&sub=physical&hc=1');
-    expect(updateDashboardViewSearch(econ, '?tab=economy&farms=24&hc=1', { farms: '36' })).toBe('?tab=economy&sub=physical&hc=1');
-    expect(updateDashboardViewSearch(econ, '?tab=economy&sub=physical&farms=24', { farms: '36' })).toBe('?tab=economy&sub=physical');
-  });
-
-  it('handles duplicate hc and wrong-tab farms/hc cleanly', () => {
-    expect(resolveDashboardQuery('?tab=economy&farms=12&hc=0&hc=1', VIEWS)).toMatchObject({
-      tab: 'economy', sub: 'physical', search: '?tab=economy&sub=physical&farms=12', invalidNotice: true, invalidKeys: ['hc'],
-    });
-    expect(resolveDashboardQuery('?tab=combat&farms=24&hc=1', VIEWS)).toMatchObject({
-      tab: 'combat', sub: 'breakpoints', search: '?tab=combat', invalidNotice: true, invalidKeys: ['farms', 'hc'],
-    });
+  it('normalizes params and updates board search cleanly', () => {
+    expect(normalizeBoardParams('ceilings', '?dc=bogus&metric=food').invalidKeys).toEqual(['dc', 'metric']);
+    expect(normalizeBoardParams('team-bonuses', { q: 'x'.repeat(81) }).invalidKeys).toEqual(['q']);
+    expect(normalizeBoardParams('team-bonuses', '?scope=all&use=all').params).toEqual({});
+    expect(updateBoardSearch('gathering', '?farms=24&hc=1', { farms: '36' })).toBe('?hc=1');
+    expect(updateBoardSearch('civ-model', '?sub=nogold&age=3&sort=noneAvg', { sort: 'drop' })).toBe('?sub=nogold&age=3');
+    expect(boardAnchorTarget('#dash-econ-trade')).toEqual({ slug: 'gold-and-cost', sub: 'relic', anchorId: 'dash-econ-trade' });
+    expect(dashboardLocationIsCurrent({ pathname: '/dashboards/gathering', search: '?farms=24', hash: '#dash-econ-farm' }, '#/dashboards/gathering?farms=24#dash-econ-farm')).toBe(true);
+    expect(dashboardLocationIsCurrent({ pathname: '/dashboard', search: '', hash: '' }, '#/dashboard')).toBe(false);
   });
 });

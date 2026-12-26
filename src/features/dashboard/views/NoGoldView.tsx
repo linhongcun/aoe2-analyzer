@@ -1,7 +1,7 @@
 import { useCivEvaluation } from '../../../data/civEvaluation';
 import type { EvalAge } from '../../../domain/civEvaluationTypes';
 import type { ScissorsSortKey } from '../../../domain/dashboardWindows';
-import type { DashboardViewProps } from '../dashboardRegistry';
+import type { DashboardViewProps } from '../boardMeta';
 import ScissorsSection from './ScissorsSection';
 import NoGoldEcoShiftSection from './NoGoldEcoShiftSection';
 

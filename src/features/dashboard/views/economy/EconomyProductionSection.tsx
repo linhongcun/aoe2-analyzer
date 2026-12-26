@@ -114,7 +114,7 @@ export default function EconomyProductionSection({
   return (
     <EconomySection
       id="dash-econ-production"
-      kicker="C1 · PRODUCTION"
+      kicker="PRODUCTION"
       title="双建筑不停产爆兵对比"
       desc="固定 2 座生产建筑，分别看谁出兵最快、谁用最少村民就能供得起不停产，点链接可去生产计算器复算。"
     >

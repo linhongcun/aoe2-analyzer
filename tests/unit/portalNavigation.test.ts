@@ -133,8 +133,8 @@ describe('portalNavigation 纯逻辑', () => {
     const drawer = [...WIKI_MENU_SECTIONS, ...DRAWER_QUICK_SECTIONS, ...getDrawerMoreGroups().flatMap((entry) => entry.sections)];
     expect(keysOf(drawer)).toEqual(keysOf(active));
     expect(new Set(drawer.map((section) => section.key)).size).toBe(drawer.length);
-    expect(getDesktopToolGroups().map((entry) => entry.sections.length)).toEqual([3, 5, 1]);
-    expect(getDrawerMoreGroups().map((entry) => entry.sections.length)).toEqual([2, 4]);
+    expect(getDesktopToolGroups().map((entry) => entry.sections.length)).toEqual([3, 5, 9]);
+    expect(getDrawerMoreGroups().map((entry) => entry.sections.length)).toEqual([2, 3, 9]);
   });
 });
 
@@ -158,10 +158,13 @@ describe('routeScroll 纯领域决策与条目标识', () => {
     expect(routePageIdentity('/building/82', '?tab=tech')).toEqual({ pageKey: 'detail:building:82', isRedirect: false });
     expect(routePageIdentity('/formations', '?civ=Britons&age=3')).toEqual({ pageKey: 'tool:formations:britons', isRedirect: false });
     expect(routePageIdentity('/formations', '')).toEqual({ pageKey: 'tool:formations:empty', isRedirect: false });
-    for (const tool of ['sandbox', 'dashboard', 'simulator', 'duel', 'siege', 'production', 'relic-income', 'construction', 'garrison-healing', 'eco-payoff', 'market']) {
+    for (const tool of ['sandbox', 'simulator', 'duel', 'siege', 'production', 'relic-income', 'construction', 'garrison-healing', 'eco-payoff', 'market']) {
       expect(routePageIdentity(`/${tool}`)).toEqual({ pageKey: `tool:${tool}`, isRedirect: false });
     }
-    for (const redir of ['/compare', '/tree', '/tree/Franks', '/dlc', '/builds', '/list', '/garrison', '/garrison-general']) {
+    for (const slug of ['ceilings', 'early-unlocks', 'team-bonuses', 'breakpoints', 'mechanisms', 'gathering', 'gold-and-cost', 'eco-benchmarks', 'civ-model']) {
+      expect(routePageIdentity(`/dashboards/${slug}`)).toEqual({ pageKey: `tool:dashboards/${slug}`, isRedirect: false });
+    }
+    for (const redir of ['/compare', '/tree', '/tree/Franks', '/dlc', '/builds', '/list', '/garrison', '/garrison-general', '/dashboard', '/insights', '/highlights', '/strategy-dashboard']) {
       expect(routePageIdentity(redir).isRedirect).toBe(true);
     }
     expect(routePageIdentity('/missing/page')).toEqual({ pageKey: 'not-found:/missing/page', isRedirect: false });

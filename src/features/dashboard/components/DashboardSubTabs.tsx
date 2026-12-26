@@ -1,6 +1,6 @@
-/** Shared secondary sub-tab navigation and mutually exclusive tabpanel container (issue 2622). */
+/** Shared secondary sub-tab navigation and mutually exclusive tabpanel container (issue 2643). */
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import type { DashboardSubTabDef, DashboardViewKey } from '../../../domain/dashboardUrl';
+import type { DashboardSlug, DashboardSubTabDef } from '../../../domain/dashboardUrl';
 import { ensureDashboardElementUnobscured } from './useDashboardFocus';
 
 export function DashboardSubTabs({
@@ -11,7 +11,7 @@ export function DashboardSubTabs({
   onSelect,
   children,
 }: {
-  readonly groupKey: DashboardViewKey;
+  readonly groupKey: DashboardSlug;
   readonly ariaLabel: string;
   readonly items: readonly DashboardSubTabDef[];
   readonly activeSub: string;
@@ -66,7 +66,6 @@ export function DashboardSubTabs({
               onClick={() => onSelect(item.key)}
               onKeyDown={(e) => onKeyDown(e, idx)}
             >
-              <span className="num nw">{item.index}</span>
               <span className="dash-sub-tab-title">{item.title}</span>
             </button>
           );

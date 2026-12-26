@@ -13,7 +13,7 @@ import '../shared/styles/editorial-shell.css';
 import { Icon } from '../shared/ui/Icon';
 import { Loading } from '../shared/ui/widgets';
 import { DATA_SOURCES, REPO, versionLabel } from '../shared/utils/dataInfo';
-import { resolveDesktopFocusSelector } from '../domain/portalNavigation';
+import { extractSameDocHashRoute, resolveDesktopFocusSelector } from '../domain/portalNavigation';
 import { lockBodyScroll } from '../shared/utils/bodyScrollLock';
 import { RouteScrollMainRegisterContext } from '../shared/utils/routeScrollOwner';
 import { usePortalNavigationCoordinator } from './navigation/usePortalNavigationCoordinator';
@@ -198,11 +198,11 @@ export function Layout({ children }: { children: ReactNode }) {
   const handleNavClickCapture = (event: ReactMouseEvent<HTMLElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-    const href = anchor?.getAttribute('href');
-    if (!menu || !href?.startsWith('#/')) return;
+    const targetPath = extractSameDocHashRoute(anchor?.getAttribute('href') ?? null, window.location.href);
+    if (!menu || !targetPath) return;
     event.preventDefault();
     closeDrawer('navigate');
-    navigateForward(href.slice(1));
+    navigateForward(targetPath);
   };
 
   const PaletteBody = palette.state.status === 'ready' ? palette.state.Component : null;

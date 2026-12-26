@@ -111,7 +111,7 @@ export default function PolarizationSection({
       headClassName="dash-topic-head"
       kicker="02"
       title="帝王全能与偏科 · 有金"
-      desc="分开看最没短板、各项最接近与强弱最悬殊的文明：各项分数接近不代表综合一定强。"
+      desc="分开看最没短板、各项最接近与强弱最悬殊的文明：各项分数接近不代表综合一定强。团战分工各有所长，本项仅反映 1v1 无贸易覆盖面。"
     >
       {state.error || computed.err ? (
         <DashboardSliceError sliceLabel="帝王陆战" incomplete={Boolean(computed.err)} detail={computed.err} onRetry={() => { markRetryFocus(); state.retry(); }} />

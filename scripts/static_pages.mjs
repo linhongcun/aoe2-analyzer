@@ -47,7 +47,11 @@ for (const [key, meta] of Object.entries(pages)) {
   const route = meta.route ?? key;
   // 无默认参数的页面保留原始查询，重复参数和损坏编码交由各页严格校验，不能在进入路由前洗成正常链接。
   // 静态开局页仍合并其默认 bo；不使用重定向，保留实体页的 HTTP 200 与 head。
-  const boot = `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
+  // 仅对 9 个 /dashboards/* 文档补全已知看板章节锚（#dash- / #thresholds-），根页及非看板页保持原有早退（issue 2643）。
+  const isDashDoc = key.startsWith('/dashboards/');
+  const boot = isDashDoc
+    ? `(()=>{const h=location.hash;const isDashAnchor=/^#(?:dash-|thresholds-)/i.test(h);if(h&&!isDashAnchor)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search+(isDashAnchor?h:''));})();`
+    : `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
   const head = `${depth ? `<base href="${base}">` : ''}\n<meta name="description" content="${escape(meta.description)}">\n<link rel="canonical" href="${escape(url)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(meta.description)}">\n<meta property="og:url" content="${escape(url)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
   const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
   const dir = path.join('dist', rel);
@@ -70,6 +74,23 @@ for (const [key, meta] of Object.entries(pages)) {
   const route = meta.route ?? key;
   const boot = `(()=>{if(location.hash)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search);})();`;
   const head = `${depth ? `<base href="${base}">` : ''}\n<meta name="robots" content="noindex">\n<meta name="description" content="${escape(meta.description)}">\n<link rel="canonical" href="${escape(canonicalUrl)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(meta.description)}">\n<meta property="og:url" content="${escape(canonicalUrl)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
+  const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
+  const dir = path.join('dist', legacyRel);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'index.html'), html);
+  legacyCount += 1;
+}
+// issue 2643：保留旧看板兼容页 dist/dashboard/（HTTP 200、noindex、canonical 指向 /dashboards/civ-model/，不入 sitemap.xml）。
+const dashModelMeta = pages['/dashboards/civ-model'];
+if (dashModelMeta) {
+  const legacyRel = 'dashboard/';
+  const canonicalUrl = new URL('dashboards/civ-model/', site).href;
+  const siteName = '帝国时代 II 分析器';
+  const title = dashModelMeta.title === siteName ? siteName : `${dashModelMeta.title} | ${siteName}`;
+  const image = new URL(`og/${imageKey('/dashboards/civ-model', dashModelMeta)}.png`, site).href;
+  const route = '/dashboard';
+  const boot = `(()=>{const h=location.hash;const isDashAnchor=/^#(?:dash-|thresholds-)/i.test(h);if(h&&!isDashAnchor)return;const route=${JSON.stringify(route)};const [p,q]=route.split('?');let search=location.search;if(q){const params=new URLSearchParams(q);new URLSearchParams(location.search).forEach((v,k)=>{if(k==='bo')params.set(k,v);else params.append(k,v);});search=params.size?'?'+params:'';}history.replaceState(null,'',location.pathname+location.search+'#'+p+search+(isDashAnchor?h:''));})();`;
+  const head = `<base href="../">\n<meta name="robots" content="noindex">\n<meta name="description" content="${escape(dashModelMeta.description)}">\n<link rel="canonical" href="${escape(canonicalUrl)}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${escape(title)}">\n<meta property="og:description" content="${escape(dashModelMeta.description)}">\n<meta property="og:url" content="${escape(canonicalUrl)}">\n<meta property="og:image" content="${escape(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<script>${boot}</script>\n`;
   const html = template.replace(/<title>[^<]*<\/title>/, `<title>${escape(title)}</title>`).replace('<head>', '<head>\n' + head);
   const dir = path.join('dist', legacyRel);
   mkdirSync(dir, { recursive: true });

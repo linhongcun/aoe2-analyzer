@@ -158,8 +158,8 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
   const attacker = card.after.attacker;
   const defender = card.after.defender;
   const links = [
-    { to: card.duelBefore1v1Href, label: '变化前 PK', key: 'before-1v1' },
-    { to: card.duel1v1Href, label: '变化后 PK', primary: true, key: 'after-1v1' },
+    { to: card.duelBefore1v1Href, label: '变化前单位单挑 PK', ariaLabel: `${card.title} 变化前单位单挑 PK`, key: 'before-1v1' },
+    { to: card.duel1v1Href, label: '变化后单位单挑 PK', ariaLabel: `${card.title} 变化后单位单挑 PK`, primary: true, key: 'after-1v1' },
     { to: card.duel5v5Href, label: '5v5', numericLabel: true, key: '5v5' },
     { to: card.duelBudgetHref, label: '资源 1000', key: 'budget' },
     {
@@ -244,7 +244,7 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
 
       <div className="combat-actions combat-bp-actions" aria-label={vm.actionsAriaLabel}>
         {links.map((l) => (
-          <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to} state={l.state}>
+          <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to} state={l.state} aria-label={l.ariaLabel}>
             {l.key === 'budget' || l.numericLabel ? <span className="num nw">{l.label}</span> : l.label}
           </Link>
         ))}
@@ -283,7 +283,7 @@ export function CombatBreakpointsSection({
       titleId="combat-breakpoints-title"
       className="dash-topic combat-topic"
       headClassName="dash-topic-head"
-      kicker="01 BREAKPOINTS"
+      kicker="BREAKPOINTS"
       title="关键升级少打几下"
       desc={
         <>

@@ -6,7 +6,7 @@ import { expect, expectAxeClean, expectNoHorizontalOverflow, openRoute, test } f
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 test('dashboard economy 02: five buckets sum to 56, estimated round-trip matches & boundary CTA works', async ({ page }) => {
-  await openRoute(page, '/dashboard?tab=economy&tech=55', '#dash-econ-payoff', { viewport: { width: 1280, height: 900 } });
+  await openRoute(page, '/dashboards/eco-benchmarks?tech=55', '#dash-econ-payoff', { viewport: { width: 1280, height: 900 } });
   const section = page.locator('#dash-econ-payoff');
   const counts = await section.getByTestId('econ-payoff-bucket-counts').innerText();
   const nums = [...counts.matchAll(/(\d+)/g)].map((m) => Number(m[1]));
@@ -23,7 +23,7 @@ test('dashboard economy 02: five buckets sum to 56, estimated round-trip matches
   await expect(page.getByTestId('eco-balance')).toContainText('7:19');
 
   // 边界卡直达自定义测算推车与农田科技
-  await openRoute(page, '/dashboard?tab=economy&tech=279', '#dash-econ-payoff', { viewport: { width: 390, height: 844 } });
+  await openRoute(page, '/dashboards/eco-benchmarks?tech=279', '#dash-econ-payoff', { viewport: { width: 390, height: 844 } });
   await expect(section.getByTestId('econ-payoff-blocked')).toContainText('波兰');
   await expect(section.getByTestId('econ-payoff-blocked')).toContainText('魏');
   const customLink = section.getByTestId('econ-payoff-boundary').getByRole('link', { name: '自定义测算推车与农田科技' });

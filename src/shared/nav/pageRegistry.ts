@@ -20,6 +20,11 @@ export interface SectionSubgroupDef {
   readonly keys: readonly string[];
 }
 
+export const DASHBOARD_SLUGS = [
+  'ceilings', 'early-unlocks', 'team-bonuses', 'breakpoints', 'mechanisms', 'gathering', 'gold-and-cost', 'eco-benchmarks', 'civ-model',
+] as const;
+export type DashboardSlug = (typeof DASHBOARD_SLUGS)[number];
+
 export const SECTION_GROUPS = [
   {
     key: 'combat',
@@ -38,10 +43,16 @@ export const SECTION_GROUPS = [
     ] as readonly SectionSubgroupDef[],
   },
   {
+    key: 'dashboard',
+    title: '数据看板',
+    desc: '8 张客观实算与资料看板，另附 1 项 1v1 无贸易模型参考。',
+    order: DASHBOARD_SLUGS.map((slug) => `dash-${slug}`),
+  },
+  {
     key: 'reference',
-    title: '资料与数据',
-    desc: '看 1v1 数据，查文明、单位、建筑、科技、地图与加成。',
-    order: ['dashboard', 'civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
+    title: '资料百科',
+    desc: '查文明、单位、建筑、科技、地图与加成。',
+    order: ['civs', 'units', 'buildings', 'techs', 'maps', 'bonuses'],
   },
 ] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number]['key'];
@@ -78,9 +89,9 @@ export interface PageDef {
   status?: 'planned';
   hideNav?: boolean;
   primaryNav?: true;
+  isModel?: true;
   searchEntry?: true;
   searchSub?: string;
-  homeCoreDesc?: string;
   aliases?: readonly string[];
   searchAliases?: readonly string[];
   searchPy?: { py: string; pyi: string };
@@ -115,19 +126,49 @@ const detail = (key: string, path: string, component: ComponentId, entryReason: 
   entryReason,
 });
 
+interface DashBoardInput {
+  path: string;
+  label: string;
+  icon: IconName;
+  metaTitle: string;
+  metaDescription: string;
+  isModel?: true;
+}
+
+const dashBoard = (d: DashBoardInput): PageDef => ({
+  ...d,
+  key: `dash-${d.path.slice('/dashboards/'.length)}`,
+  kind: 'page',
+  lane: 'tool',
+  group: 'dashboard',
+  en: '',
+  desc: d.metaDescription,
+  match: new RegExp(`^${d.path}/?$`),
+  component: 'Dashboard',
+});
+
+const dashRedirect = (key: string, path: string, entryReason: string): PageDef => ({
+  key,
+  path,
+  kind: 'redirect',
+  component: 'Dashboard',
+  entry: 'none',
+  entryReason,
+});
+
 const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'civs', path: '/civs', kind: 'page', lane: 'wiki', group: 'reference',
     label: '文明', en: 'Civilizations', icon: 'shield',
     desc: `${catalogCountPrefix('civs')}个文明的定位、加成、特色单位与科技`,
-    homeCoreDesc: '查文明加成、特色单位和科技', match: /^\/(?:civs|civ\/[^/]+(?:\/bonus\/[^/]+)?)$/, component: 'CivList',
+    match: /^\/(?:civs|civ\/[^/]+(?:\/bonus\/[^/]+)?)$/, component: 'CivList',
     metaTitle: '文明百科', metaDescription: '查看全部文明的定位、加成、特色单位、科技与科技树。',
   },
   {
     key: 'units', path: '/units', kind: 'page', lane: 'wiki', group: 'reference',
     label: '单位', en: 'Units', icon: 'users',
     desc: `${unitCountDescription()}的属性、克制与升级路线`,
-    homeCoreDesc: '查属性、克制和升级路线', match: /^\/units?(\/.*)?$/, component: 'UnitList',
+    match: /^\/units?(\/.*)?$/, component: 'UnitList',
     metaTitle: '单位百科', metaDescription: '查询单位属性、费用、克制关系与升级路线。',
   },
   {
@@ -162,46 +203,42 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'sandbox', path: '/sandbox', kind: 'page', lane: 'tool', group: 'economy', primaryNav: true,
     label: '沙盘', en: 'Sandbox', icon: 'compass',
-    desc: '选好文明与地图，按 DE 188329 固定数据自由推演开局流程与经济曲线',
-    searchSub: '核心 3 项自由推演开局与经济曲线', match: /^\/sandbox$/,
+    desc: '', match: /^\/sandbox$/,
     aliases: ['builds', 'buildorder', 'build-orders', 'buildorders', 'build-order'],
     searchAliases: ['开局流程', '开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '推演', '自由推演', '新手', '快攻'],
     searchPy: { py: 'shapan', pyi: 'sp' }, component: 'BuildOrderList',
     metaTitle: '沙盘',
     metaDescription: '基于 DE 188329 固定数据的 1v1 经济与开局沙盘：按文明、地图与目标自由推演开局流程与经济曲线。',
   },
-  {
-    key: 'dashboard', path: '/dashboard', kind: 'page', lane: 'tool', group: 'reference',
-    label: '1v1 数据看板', en: '1v1 Dashboard', icon: 'chart-scatter',
-    desc: '对照 2 项模型评分，查阅 4 项客观实算与资料专题。',
-    match: /^\/dashboard\/?$/, aliases: ['insights', 'highlights', 'strategy-dashboard'],
-    searchAliases: ['数据看板', '策略看板', '策略数据看板', '看板', '数据洞察', 'dashboard', 'insights', 'highlights'],
-    component: 'Dashboard', metaTitle: '1v1 数据看板',
-    metaDescription: '面向《帝国时代 II：决定版》1v1 玩家的 6 专题数据看板：速查各时代强势文明、后期缺金垃圾兵、满科射程与单项第一、提前解锁清单、经济爆兵与实战冷知识。所有分值仅供备战对照，不代表实战胜率。',
-  },
+  dashBoard({ path: '/dashboards/ceilings', label: '满科之最', icon: 'trophy', metaTitle: '满科之最', metaDescription: '比较同一时代的满科技射程和单项属性（DE 188329 固定统计）。' }),
+  dashBoard({ path: '/dashboards/early-unlocks', label: '提前解锁', icon: 'chevrons-up', metaTitle: '提前解锁', metaDescription: '按解锁时代和类型，查哪些文明比多数文明更早使用单位、建筑或科技（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/team-bonuses', label: '团队加成', icon: 'users', metaTitle: '全文明团队加成', metaDescription: '查阅全 56 国团队加成的用途分类、适用场景、水图与时代限制（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/breakpoints', label: '升级断点', icon: 'swords', metaTitle: '关键升级断点', metaDescription: '查升级前后需要出手几次，再去单位单挑 PK 验算（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/mechanisms', label: '克制与机制', icon: 'shield-half', metaTitle: '高倍克制与特殊机制', metaDescription: '查高倍克制倍率、负护甲及站内已建模的特殊伤害机制（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/gathering', label: '采集与农田', icon: 'wheat', metaTitle: '采集与农田实效', metaDescription: '查多圈农田净食、林线退 2 格实效与 200 人口采集对比（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/gold-and-cost', label: '造价与金流', icon: 'store', metaTitle: '造价折扣与多元金流', metaDescription: '查圣物产金、按人口非贸易金源、团战商路机制与无粮免金折扣（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/eco-benchmarks', label: '回本与爆兵', icon: 'factory', metaTitle: '科技回本与爆兵基建', metaDescription: '固定标杆横排：经济科技回本、双建筑爆兵、建城速度与建筑血量（DE 188329）。' }),
+  dashBoard({ path: '/dashboards/civ-model', label: '时代与缺金模型', icon: 'chart-scatter', isModel: true, metaTitle: '时代与缺金模型（1v1 参考）', metaDescription: '1v1 无贸易启发式模型：比较各时代强势能力与后期缺金表现，不代表实战胜率。' }),
   {
     key: 'simulator', path: '/simulator', kind: 'page', lane: 'tool', group: 'combat',
     label: '科技模拟器', en: 'Simulator', icon: 'flask-conical',
-    desc: '打开即可勾选科技，查看单位属性变化与累计研究费用', searchAliases: ['研究费用'],
+    desc: '',
     match: /^\/simulator$/, component: 'SimulatorWorkbench',
     metaTitle: '科技模拟器', metaDescription: '计算文明与科技作用后的单位属性和投入费用。',
   },
   {
     key: 'duel', path: '/duel', kind: 'page', lane: 'tool', group: 'combat', primaryNav: true,
     label: '单位 PK', en: 'Unit Duel', icon: 'swords',
-    desc: '两个单位（含科技与文明加成）对战：击杀次数、用时、群战与等资源',
+    desc: '',
     match: /^\/duel$/, component: 'Duel',
     metaTitle: '单位 PK', metaDescription: '设置单位、文明、科技和数量，比较击杀时间与模拟结果。',
   },
   {
     key: 'formations', path: '/formations', kind: 'page', lane: 'tool', group: 'combat', primaryNav: true,
     label: '阵容推荐', en: 'Formations', icon: 'users',
-    desc: '按文明查看配兵建议、核心短板和测算入口',
-    homeCoreDesc: '按文明查配兵建议和阵容短板',
-    searchSub: '按文明查看配兵建议、核心短板和测算入口',
+    desc: '',
     match: /^\/formations\/?$/,
     aliases: ['civ-formations', 'formation', 'comp', 'comps'],
-    searchAliases: ['推荐阵容', '配兵', 'formations'],
     component: 'Formations',
     metaTitle: '阵容推荐', metaDescription: '按文明查看配兵建议、核心短板和测算入口。',
   },
@@ -214,44 +251,38 @@ const ACTIVE_PAGES: readonly PageDef[] = [
   {
     key: 'production', path: '/production', kind: 'page', lane: 'tool', group: 'economy',
     label: '生产与费用', en: 'Production', icon: 'factory',
-    desc: '计算持续生产、训练总价、跨文明训练对照与阵容新增费用',
-    searchSub: '查看生产供给、训练费用和跨文明训练对照。', homeCoreDesc: '算持续生产开销和训练总价',
+    desc: '',
     match: /^\/production$/, component: 'Production',
     metaTitle: '生产与费用', metaDescription: '按文明与时代计算持续生产、训练总价、跨文明训练对照，以及多兵种新增训练与研究费用。',
   },
   {
     key: 'relic-income', path: '/relic-income', kind: 'page', lane: 'secondary', group: 'economy',
     label: '圣物收益', en: 'Relic Income', icon: 'sparkles',
-    desc: '固定收入：按已生效圣物数与时长，分开估算金币和食物', match: /^\/relic-income$/,
-    searchAliases: ['圣物收入', '遗物收益', 'relic income'], component: 'RelicIncome',
+    desc: '', match: /^\/relic-income$/, component: 'RelicIncome',
     metaTitle: '圣物收益', metaDescription: '按 1v1 已生效圣物数量和固定期间，分别核对黄金、食物速率与本方加成来源。',
   },
   {
     key: 'construction', path: '/construction', kind: 'page', lane: 'secondary', group: 'economy',
     label: '多人施工', en: 'Construction', icon: 'castle',
-    desc: '比较施工人数、完工时间、村民工时与停采估算', match: /^\/construction$/,
-    searchAliases: ['建造', '拍城堡', '建造时间', '施工时间', '盖建筑', 'construction'], component: 'Construction',
+    desc: '', match: /^\/construction$/, component: 'Construction',
     metaTitle: '多人施工', metaDescription: '比较建筑施工人数、理论完工时间、村民工时和显式采集条件下的停采估算。',
   },
   {
     key: 'garrison-healing', path: '/garrison-healing', kind: 'page', lane: 'secondary', group: 'combat',
     label: '驻军回血', en: 'Garrison Healing', icon: 'heart-pulse',
-    desc: '核对治疗资格、草药效果与单目标理论恢复时间', match: /^\/garrison-healing$/,
-    searchAliases: ['回血', '治疗', '草药', '驻扎回血', '驻军治疗', 'garrison healing'], component: 'GarrisonHealing',
+    desc: '', match: /^\/garrison-healing$/, component: 'GarrisonHealing',
     metaTitle: '驻军回血', metaDescription: '核对驻留与治疗资格，按草药和单位生命科技估算单目标理论恢复时间。',
   },
   {
     key: 'eco-payoff', path: '/eco-payoff', kind: 'page', lane: 'secondary', group: 'economy',
     label: '经济科技收益', en: 'Economic Technology Payoff', icon: 'trending-up',
-    desc: '按人数与距离比较营地、推车、农田和文明独特科技的收益', match: /^\/eco-payoff$/,
-    searchAliases: ['经济回本', '科技回本', '采集回本', '伐木回本', '回本', 'jjhb', 'eco payoff'], component: 'EcoPayoff',
+    desc: '', match: /^\/eco-payoff$/, component: 'EcoPayoff',
     metaTitle: '经济科技收益', metaDescription: '比较研究费用、采集增量与平衡时间，查看城镇中心占用和补种省木。',
   },
   {
     key: 'market', path: '/market', kind: 'page', lane: 'secondary', group: 'economy',
     label: '市场买卖', en: 'Market', icon: 'store',
-    desc: '即时换资源：逐笔估算市场买卖报价、库存预算与方案收支', match: /^\/market$/,
-    searchAliases: ['市场', '买卖', '换资源', '市场价格', '市场预算', 'market'], component: 'Market',
+    desc: '', match: /^\/market$/, component: 'Market',
     metaTitle: '市场买卖预算', metaDescription: '按文明、库存、行情和交易顺序估算逐笔买卖报价，比较两份方案的资源收支。',
   },
   {
@@ -275,6 +306,13 @@ const REDIRECT_TUPLES: readonly RedirectTuple[] = [
   ['garrison-general-redirect', '/garrison-general', '/garrison-healing', '旧路径 /garrison-general，跳到驻军回血'],
 ];
 
+const DASH_REDIRECTS: readonly PageDef[] = [
+  dashRedirect('dashboard-redirect', '/dashboard', '旧版 1v1 数据看板单跳无损重定向至对应独立看板'),
+  dashRedirect('insights-redirect', '/insights', '旧别名 /insights 单跳重定向至对应独立看板'),
+  dashRedirect('highlights-redirect', '/highlights', '旧别名 /highlights 单跳重定向至对应独立看板'),
+  dashRedirect('strategy-dashboard-redirect', '/strategy-dashboard', '旧别名 /strategy-dashboard 单跳重定向至对应独立看板'),
+];
+
 const DETAIL_PAGES: readonly PageDef[] = [
   detail('civ-detail', '/civ/:en', 'CivDetail', '文明详情，入口在文明列表'),
   detail('civ-bonus', '/civ/:en/bonus/:idx', 'BonusDetail', '单条加成，入口在文明详情'),
@@ -284,7 +322,7 @@ const DETAIL_PAGES: readonly PageDef[] = [
   detail('building-detail', '/building/:id', 'BuildingDetail', '建筑详情，入口在建筑列表'),
 ];
 
-export const PAGES: readonly PageDef[] = [...ACTIVE_PAGES, ...REDIRECT_TUPLES.map(redirect), ...DETAIL_PAGES];
+export const PAGES: readonly PageDef[] = [...ACTIVE_PAGES, ...DASH_REDIRECTS, ...REDIRECT_TUPLES.map(redirect), ...DETAIL_PAGES];
 
 /** 有首页或导航位置，或显式 entry: 'none' 并写了原因。允许清单里的已知缺口另计。 */
 export function hasEntryPlacement(page: PageDef): boolean {

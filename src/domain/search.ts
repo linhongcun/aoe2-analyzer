@@ -152,6 +152,21 @@ function bonusMatchesBonusListQuery(it: SearchItem, trimmed: string): boolean {
   return Boolean(civEn && civEn.toLowerCase().includes(ql));
 }
 
+function dedupeDashboardPages(rankedPrimary: RankedItem[]): RankedItem[] {
+  const anchoredParents = new Set<string>();
+  for (const x of rankedPrimary) {
+    if (x.it.kind !== 'page' || !x.it.href.startsWith('/dashboards/')) continue;
+    const hashAt = x.it.href.indexOf('#');
+    if (hashAt > 0) anchoredParents.add(x.it.href.slice(0, hashAt));
+  }
+  if (anchoredParents.size === 0) return rankedPrimary;
+  return rankedPrimary.filter((x) => {
+    if (x.it.kind !== 'page' || !x.it.href.startsWith('/dashboards/')) return true;
+    if (x.it.href.includes('#') || x.s >= TIER.exact) return true;
+    return !anchoredParents.has(x.it.href);
+  });
+}
+
 export function searchGrouped(
   items: SearchItem[],
   raw: string,
@@ -170,7 +185,7 @@ export function searchGrouped(
     )
     .map(([s, it]) => ({ s, it: withSiegeRamHref(it, q) }));
 
-  const rankedPrimary = ranked.filter((x) => x.it.kind !== 'bonus');
+  const rankedPrimary = dedupeDashboardPages(ranked.filter((x) => x.it.kind !== 'bonus'));
   const rankedBonuses = ranked.filter((x) => x.it.kind === 'bonus');
   const totalPages = rankedPrimary.filter((x) => x.it.kind === 'page').length;
   const totalEntities = rankedPrimary.length - totalPages;

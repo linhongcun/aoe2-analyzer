@@ -61,7 +61,7 @@ function NegativeArmorExplorer({ catalog, mode, onModeChange }: { catalog: Negat
     <div className="combat-subsection" id="dash-combat-negative-armor">
       <div className="combat-subhead">
         <div>
-          <h3>2B 自带负护甲的单位</h3>
+          <h3>自带负护甲的单位</h3>
           <p>负护甲让对应类别加伤或近战主攻击产生「咬伤」。提供严格近战口径与全类别口径双切。</p>
         </div>
         <div className="dash-segmented" role="group" aria-label="负护甲口径">
@@ -105,7 +105,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
     <div className="combat-subsection" id="dash-combat-special">
       <div className="combat-subhead">
         <div>
-          <h3>2C 特殊战斗机制与工具边界</h3>
+          <h3>特殊战斗机制与工具边界</h3>
           <p>左栏是 PK 已按共享伤害核心建模的机制，右栏是仍需人工注意的工具尚未完全模拟的边界。</p>
         </div>
       </div>
@@ -244,7 +244,7 @@ export function CombatMechanismsSection({
       titleId="combat-mechanisms-title"
       className="dash-topic combat-topic"
       headClassName="dash-topic-head"
-      kicker="02 MECHANISMS"
+      kicker="MECHANISMS"
       title="高倍克制、负护甲与特殊机制"
       desc="整理只看面板攻防容易看走眼的实战机制：高倍克制加伤、负护甲易伤、无视护甲与特殊减伤，并标明单挑工具已算与未算全的边界。"
     >

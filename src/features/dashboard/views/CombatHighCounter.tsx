@@ -30,7 +30,7 @@ export function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }
     <div ref={wrapRef} className="combat-subsection" id="dash-combat-counters" data-dash-rank-scope data-rank-expanded={expanded ? 'true' : undefined}>
       <div className="combat-subhead">
         <div>
-          <h3>2A 高倍克制排行</h3>
+          <h3>高倍克制排行</h3>
           <p>非建筑、树木、船只与掠食动物类别中，类别加伤达到基础攻击 <span className="num nw">2.0×</span> 及以上的规范化条目；默认合并升级线，展开后逐形态核对。</p>
         </div>
         <button
@@ -43,7 +43,7 @@ export function HighCounterExplorer({ catalog }: { catalog: HighCounterCatalog }
         </button>
       </div>
       {expanded && (
-        <DashboardRankBar title="2A 高倍克制排行" count={catalog.entryCount} unit="条" conditions={['逐形态', '加伤至少为基础攻的 2 倍']} onCollapse={() => setExpanded(false)} />
+        <DashboardRankBar title="高倍克制排行" count={catalog.entryCount} unit="条" conditions={['逐形态', '加伤至少为基础攻的 2 倍']} onCollapse={() => setExpanded(false)} />
       )}
       <div className="combat-table-wrap ds-surface" data-dash-sticky-table>
         <table className="combat-table">

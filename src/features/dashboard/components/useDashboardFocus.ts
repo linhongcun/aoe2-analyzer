@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { dashboardPageKey, isDashboardPathname } from '../../../domain/dashboardUrl';
 import { useClaimRouteScroll, useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 
 const visible = (el: HTMLElement) => el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0;
@@ -124,6 +125,10 @@ export function useDashboardEntryState<T>(key: string, initialValue: T): readonl
 interface ReturnSnapshot { readonly key: string; readonly sectionId: string; readonly href: string; readonly scrollY: number; }
 const returnSnapshots = new Map<string, ReturnSnapshot>();
 
+export function hasDashboardReturnSnapshot(entryId: string): boolean {
+  return returnSnapshots.has(entryId);
+}
+
 function routeFromHref(rawHref: string): string | null {
   const idx = rawHref.indexOf('#');
   const route = idx >= 0 ? rawHref.slice(idx + 1) : rawHref;
@@ -148,6 +153,7 @@ export function dashboardReturnKeyForAnchor(anchor: HTMLAnchorElement): string {
 const primaryClick = (e: MouseEvent<HTMLElement>) => !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 export function useDashboardReturnCapture() {
+  const { pathname } = useLocation();
   const { currentEntryId, reserveOwner } = useRouteScrollContext();
   return useCallback(
     (event: MouseEvent<HTMLElement>) => {
@@ -155,20 +161,23 @@ export function useDashboardReturnCapture() {
       const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
       if (!anchor || anchor.target === '_blank') return;
       const href = routeFromHref(anchor.getAttribute('href') ?? '');
-      if (!href || href === '/dashboard' || href.startsWith('/dashboard?')) return;
+      if (!href) return;
+      const destPath = (href.split(/[?#]/)[0] ?? '').replace(/\/+$/, '') || '/';
+      const curPath = pathname.replace(/\/+$/, '') || '/';
+      if (destPath === curPath) return;
       returnSnapshots.set(currentEntryId, { key: dashboardReturnKeyForAnchor(anchor), sectionId: sectionIdOf(anchor), href, scrollY: window.scrollY });
       reserveOwner({
         ownerId: 'dashboard-return',
         mode: 'return-pop',
         sourceEntryId: currentEntryId,
-        sourcePageKey: 'tool:dashboard',
+        sourcePageKey: dashboardPageKey(pathname),
       });
       if (returnSnapshots.size > 60) {
         const first = returnSnapshots.keys().next().value;
         if (first) returnSnapshots.delete(first);
       }
     },
-    [currentEntryId, reserveOwner],
+    [currentEntryId, pathname, reserveOwner],
   );
 }
 
@@ -192,15 +201,16 @@ function bindUserCancel(cancel: () => void): () => void {
   };
 }
 
-export function useDashboardReturnRestore(activeViewKey: string): string | null {
+export function useDashboardReturnRestore(activeSlug: string): string | null {
   const location = useLocation();
   const { transitionSeq, currentEntryId, isTrueHistoryPop, isTransitionCancelled, subscribeTransitionCancel, completeOwnerScroll } = useRouteScrollContext();
   const [notice, setNotice] = useState<{ key: string; message: string } | null>(null);
-  const hasPendingSnap = isTrueHistoryPop && location.pathname === '/dashboard' && returnSnapshots.has(currentEntryId);
+  const onBoard = isDashboardPathname(location.pathname);
+  const hasPendingSnap = isTrueHistoryPop && onBoard && returnSnapshots.has(currentEntryId);
   useClaimRouteScroll(hasPendingSnap, 'dashboard-return');
 
   useLayoutEffect(() => {
-    if (!isTrueHistoryPop || location.pathname !== '/dashboard') return;
+    if (!isTrueHistoryPop || !onBoard) return;
     const snap = returnSnapshots.get(currentEntryId);
     if (!snap) return;
     if (isTransitionCancelled(transitionSeq)) {
@@ -244,7 +254,7 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
       const loading = Boolean(document.querySelector('#dashboard .dash-skeleton[aria-busy="true"], #dashboard .econ-loading[aria-busy="true"]'));
       if ((!loading && Date.now() - startedAt >= 500) || Date.now() - startedAt >= 6000) {
         finish();
-        const fallback = document.getElementById(snap.sectionId)?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? document.getElementById(`dash-tab-${activeViewKey}`);
+        const fallback = document.getElementById(snap.sectionId)?.querySelector<HTMLElement>('h1, h2, h3, [tabindex="-1"]') ?? document.getElementById('dashboard-title');
         if (fallback) {
           focusHeadingTarget(fallback);
           setNotice({ key: currentEntryId, message: '原条目已不在当前结果中，已回到本区标题。' });
@@ -255,7 +265,7 @@ export function useDashboardReturnRestore(activeViewKey: string): string | null 
     };
     frame = window.requestAnimationFrame(attempt);
     return finish;
-  }, [activeViewKey, completeOwnerScroll, currentEntryId, isTransitionCancelled, isTrueHistoryPop, location.pathname, subscribeTransitionCancel, transitionSeq]);
+  }, [activeSlug, completeOwnerScroll, currentEntryId, isTransitionCancelled, isTrueHistoryPop, onBoard, subscribeTransitionCancel, transitionSeq]);
 
   return notice?.key === currentEntryId ? notice.message : null;
 }

@@ -11,7 +11,7 @@ import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
 import { cleanBuildingName } from '../../domain/unitOrder';
 import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionModeLabels';
-import { SEARCH_SUB_TASKS } from '../../domain/searchSubTasks';
+import { PAGE_SEARCH_EXTRAS, SEARCH_SUB_TASKS } from '../../domain/searchSubTasks';
 import { useLazyResource } from '../../shared/utils/useCoreTrees';
 
 export { TECH_AKA } from '../../data/aliases';
@@ -91,16 +91,20 @@ export function useSearchIndex(needEntities: boolean): SearchIndexResult {
   const core = coreRes.data;
   const mapCatalog = mapRes.data;
   const items = useMemo(() => {
-    const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => ({
-      kind: 'page',
-      id: s.key,
-      zh: s.label,
-      en: s.en,
-      href: s.path,
-      sub: s.key === 'simulator' ? '勾选科技，查看单位属性变化与累计研究费用。' : (s.searchSub ?? s.desc),
-      aliases: s.searchAliases ? [...s.searchAliases] : undefined,
-      badge: s.lane === 'wiki' ? '百科' : '工具',
-    }));
+    const items: SearchItem[] = ALL.filter((s) => !s.status).map((s) => {
+      const extra = PAGE_SEARCH_EXTRAS[s.key];
+      const mergedAliases = [...(s.searchAliases ?? []), ...(extra?.aliases ?? [])];
+      return {
+        kind: 'page',
+        id: s.key,
+        zh: s.label,
+        en: s.en,
+        href: s.path,
+        sub: extra?.sub ?? s.searchSub ?? s.desc,
+        aliases: mergedAliases.length ? mergedAliases : undefined,
+        badge: s.group === 'dashboard' ? '看板' : s.lane === 'wiki' ? '百科' : '工具',
+      };
+    });
     const searchEntries = PAGES.filter((page) => page.searchEntry).map((page) => ({
       kind: 'page' as const,
       id: page.key,

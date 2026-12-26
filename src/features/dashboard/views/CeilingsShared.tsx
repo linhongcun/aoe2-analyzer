@@ -70,7 +70,7 @@ export function buildCeilingsItemActions(item: {
     { href: item.detailHref, label: unit ? '单位详情' : '建筑详情' },
   ];
   if (item.duelHref && item.opponentCivZh) {
-    actions.push({ href: item.duelHref, label: `1v1 单挑 PK（vs ${item.opponentCivZh}）`, title: `1v1 单挑 PK（${item.primaryCivZh} 对 ${item.opponentCivZh}）`, icon: 'swords' });
+    actions.push({ href: item.duelHref, label: `单位单挑 PK（vs ${item.opponentCivZh}）`, title: `单位单挑 PK（${item.primaryCivZh} 对 ${item.opponentCivZh}）`, icon: 'swords' });
   }
   return actions;
 }

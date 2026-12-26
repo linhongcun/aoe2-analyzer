@@ -125,7 +125,7 @@
 #home .home-catalog-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: var(--space-4); }
 #home .home-catalog-head h2 { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: 20px; font-weight: 800; }
 #home .home-catalog-total { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 600; }
-#home .home-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+#home .home-catalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
 #home .home-group { display: flex; flex-direction: column; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); box-shadow: var(--shadow-1); }
 #home .home-group-head { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; padding-inline: 8px; }
 #home .home-group-title { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: 16px; font-weight: 700; }
@@ -133,6 +133,7 @@
 #home .home-tool-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
 #home .home-tool-list[data-cols='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px; }
 #home .home-tool-list li { display: flex; min-width: 0; }
+#home .home-tool-list li.is-model-entry { grid-column: 1 / -1; }
 #home .home-card { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px; border-radius: var(--radius-md); color: var(--color-text); font-size: 14px; font-weight: 500; text-decoration: none; }
 #home .home-card:hover { background: var(--color-surface-2); color: var(--color-accent); }
 #home .home-tool-icon { width: 16px; height: 16px; flex: none; color: var(--color-accent); }
@@ -242,7 +243,7 @@
 }
 @media (max-width: 374px) {
   #home.home-page { padding-inline: 12px; }
-  #home .home-mobile-task, #home .home-quick-card, #home .home-wiki-card { padding: 12px; }
+  #home .home-mobile-task, #home .home-quick-card, #home .home-wiki-card, #home .home-group { padding: 12px; }
   #home .home-mobile-task, #home .home-quick-card { column-gap: 12px; }
   #home .home-preview { column-gap: 12px; }
 }
