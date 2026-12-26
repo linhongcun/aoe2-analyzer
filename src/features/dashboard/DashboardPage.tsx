@@ -9,7 +9,7 @@ import {
   updateDashboardViewSearch,
   type DashboardViewKey,
 } from '../../domain/dashboardUrl';
-import { sharePageUrl } from '../../domain/sharePage';
+import { sharePageUrl } from '../../domain/shareUrl';
 import { SECTION_GROUPS } from '../../shared/nav/pageRegistry';
 import { SliceStateGuard } from '../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../shared/ui/Icon';

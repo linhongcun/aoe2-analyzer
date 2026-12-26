@@ -1,7 +1,7 @@
 import { UNIT_ALIASES } from '../data/aliases';
 import { dlcMatch } from './dlc';
 import { collapse, type Families, type FamilyEntry } from './family';
-import { norm, pyMatch } from './search';
+import { norm, pyMatch } from './searchText';
 import type { Unit } from './types';
 import { unitRoles, type UnitRole } from './unitRoles';
 

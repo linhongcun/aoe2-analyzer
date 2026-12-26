@@ -1,13 +1,7 @@
 import { inspectRawQueryForLegacyFm } from './formationProductionOrigin';
+import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from './productionModeLabels';
 
-export const PRODUCTION_MODE_LABELS = {
-  legacy: '持续生产',
-  total: '训练总价',
-  compare: '跨文明训练对照',
-  army: '阵容新增费用',
-} as const;
-
-export const TRAIN_COMPARE_ENTRY = '/production?mode=train-compare&v=1&unit=38&age=3&n=10';
+export { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY };
 
 /** Dispatch before the permissive legacy decoder; its URL contract stays unchanged. */
 export function productionMode(search: string): {

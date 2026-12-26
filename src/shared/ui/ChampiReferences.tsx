@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { civByEn, type Core } from '../../data';
 import { champiPresets } from '../../domain/champiCounters';
 import { AGE_ZH } from '../../domain/ratings';
-import { sharePageUrl } from '../../domain/sharePage';
+import { sharePageUrl } from '../../domain/shareUrl';
 import type { Trees } from '../../domain/types';
 import { DATA_SOURCES } from '../utils/dataInfo';
 import { CivIcon, UnitIcon } from './art';

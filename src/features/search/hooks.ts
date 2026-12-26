@@ -10,7 +10,7 @@ import { TYPE_ZH } from '../../domain/ratings';
 import { TECH_AKA, UNIT_ALIASES } from '../../data/aliases';
 import { civNote, dupIdsIn } from '../../domain/dupNames';
 import { cleanBuildingName } from '../../domain/unitOrder';
-import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
+import { PRODUCTION_MODE_LABELS, TRAIN_COMPARE_ENTRY } from '../../domain/productionModeLabels';
 import { SEARCH_SUB_TASKS } from '../../domain/searchSubTasks';
 import { useLazyResource } from '../../shared/utils/useCoreTrees';
 

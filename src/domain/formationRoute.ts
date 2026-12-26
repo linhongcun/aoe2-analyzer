@@ -1,4 +1,5 @@
 import { catalogCivByRouteEn } from './civRoute';
+export { resolveLegacyCivFormationRedirect, type LegacyFormationRedirect } from './civFormationLegacyRedirect';
 import {
   appendBatchSearchParams, BATCH_QUERY_KEYS, parseBatchParams, parseQueueParam,
   type FormationBatchQuery, type FormationBatchSearchParams, type FormationQueueQuery,
@@ -18,7 +19,6 @@ export const RETIRED_FORMATION_QUERY_KEYS = [
 
 const RETIRED_KEY_SET: ReadonlySet<string> = new Set<string>(RETIRED_FORMATION_QUERY_KEYS);
 
-export type LegacyFormationRedirect = { readonly to: string; readonly focusRouteId?: string };
 export type FormationsRouteQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly routeId: string } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' };
 export type FormationAgeQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly age: 2 | 3 | 4 } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' | 'unknown' };
 export type FormationPickQuery = { readonly kind: 'default' } | { readonly kind: 'explicit'; readonly raw: string } | { readonly kind: 'invalid'; readonly reason: 'blank' | 'duplicate' };
@@ -64,18 +64,6 @@ export function buildFormationsSearch(params: FormationsSearchParams): string {
 
 export const buildFormationsShareUrl = (baseUri: string, params: FormationsSearchParams): string =>
   `${new URL('./', baseUri).toString()}#/formations${buildFormationsSearch(params)}`;
-
-/** 将文明详情页上的历史阵容锚点或 tab=formations 单向映射为独立工具路由。 */
-export function resolveLegacyCivFormationRedirect(civEn: string, search: string, hash: string): LegacyFormationRedirect | null {
-  if (hash.startsWith('#formation-')) {
-    const routeId = parseFormationAnchorId(hash) ?? '';
-    const to = `/formations${buildFormationsSearch({ civ: civEn, route: routeId })}`;
-    return routeId ? { to, focusRouteId: routeId } : { to };
-  }
-  if (hash === '#formations') return { to: `/formations${buildFormationsSearch({ civ: civEn })}` };
-  if (new URLSearchParams(search).get('tab') === 'formations' && (!hash || hash === '#')) return { to: `/formations${buildFormationsSearch({ civ: civEn })}` };
-  return null;
-}
 
 /** 按原始 URLSearchParams 条目顺序剥离全部 17 个退役键，完整保留合法 8 键的重复键与顺序。 */
 export function stripRetiredFormationQueryKeys(search: string): { readonly params: URLSearchParams; readonly search: string; readonly stripped: boolean } {

@@ -3,11 +3,12 @@
  * 纯领域模块：100% CORE-free，供 #/builds 冷加载入口、自定义规划校验与时间线共享。
  */
 import { MAP_CATALOG } from '../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel, MAP_MODELS } from '../data/mapModels';
+import { getIndexedMapAvailableSizes, getMapModelIndex, MODELED_BUILD_MAP_IDS } from '../data/mapModelsIndex';
 import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
 import type { DistanceMetric, DistanceTier, EnclosedKind, MapHerdPresetId, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
 import { hasMapHerdChoice } from './mapHerdPresets';
+import { lookupMapModelSync } from './mapSpatial';
 
 export type BuildMapEnvKind = 'generic' | 'modeled' | 'unmodeled_known' | 'unknown';
 
@@ -76,14 +77,14 @@ export function isSandboxSupportedMapId(mapId: string | null | undefined): boole
 export function getSandboxFullPlanMapModel(mapId: string | null | undefined): MapPhysicalModel | null {
   const trimmed = mapId?.trim() ?? '';
   if (!trimmed) return null;
-  const model = getMapPhysicalModel(trimmed, '1v1');
+  const model = lookupMapModelSync(trimmed, '1v1');
   return isSandboxFullPlanMapModel(model) ? model : null;
 }
 
 export function getSandboxEconomyMapModel(mapId: string | null | undefined): MapPhysicalModel | null {
   const trimmed = mapId?.trim() ?? '';
   if (!trimmed) return null;
-  const model = getMapPhysicalModel(trimmed, '1v1');
+  const model = lookupMapModelSync(trimmed, '1v1');
   return isSandboxEconomyMapModel(model) ? model : null;
 }
 
@@ -92,7 +93,13 @@ export function getSandboxMapPhysicalModel(mapId: string | null | undefined): Ma
   return getSandboxFullPlanMapModel(mapId);
 }
 
-export const MODELED_BUILD_MAPS: readonly MapPhysicalModel[] = Object.freeze(MAP_MODELS.filter(isSandboxSupportedMapModel));
+/** 完整方案建模地图顺序摘要（零完整模型 JSON，issue 2624）。 */
+export const MODELED_BUILD_MAPS: readonly { readonly mapId: string }[] = Object.freeze(
+  MODELED_BUILD_MAP_IDS.map((mapId) => Object.freeze({ mapId })),
+);
+export function getModeledBuildMaps(): readonly MapPhysicalModel[] {
+  return MODELED_BUILD_MAP_IDS.map((id) => lookupMapModelSync(id, '1v1')).filter((m): m is MapPhysicalModel => Boolean(m));
+}
 
 export function parseDistanceTier(raw: string | null | undefined): { tier: DistanceTier; invalid: boolean } {
   if (raw === null || raw === undefined || raw === '') return { tier: 'typical', invalid: false };
@@ -116,7 +123,7 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
       shouldCleanUrl: rawTier !== null && rawTier !== undefined && rawTier !== '',
     };
   }
-  const model = getMapPhysicalModel(trimmed);
+  const model = lookupMapModelSync(trimmed, '1v1');
   if (isSandboxSupportedMapModel(model)) {
     return {
       kind: 'modeled',
@@ -131,9 +138,10 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
   }
   const catalogMap = MAP_CATALOG.maps.find((m) => m.id === trimmed);
   if (catalogMap) {
-    const existingModel = getMapPhysicalModel(trimmed, '1v1');
-    const hasPhysicalModel = Boolean(existingModel) || getMapAvailableMatchSizes(trimmed).length > 0;
-    const isZeroTcNomad = existingModel?.startingAssets.townCenterCount === 0;
+    const existingModel = lookupMapModelSync(trimmed, '1v1');
+    const idx = getMapModelIndex(trimmed, '1v1');
+    const hasPhysicalModel = Boolean(existingModel) || getIndexedMapAvailableSizes(trimmed).length > 0;
+    const isZeroTcNomad = existingModel ? existingModel.startingAssets.townCenterCount === 0 : idx?.townCenterCount === 0;
     const notice = isZeroTcNomad
       ? `「${catalogMap.name}」为 0-TC 散民开局，暂不适用标准 TC 沙盘模型，已安全回退为「通用标准陆图」为您模拟。`
       : hasPhysicalModel
@@ -352,7 +360,7 @@ export function buildPureMapModelHref(mapId: string | null | undefined, tier?: D
   if (!id) return '/maps';
   const sp = new URLSearchParams({ map: id });
   if (tier && tier !== 'typical') sp.set('seed', tier);
-  if (herd === 'cow' && hasMapHerdChoice(getMapPhysicalModel(id))) sp.set('herd', 'cow');
+  if (herd === 'cow' && (getMapModelIndex(id, '1v1')?.hasHerdChoice || hasMapHerdChoice(lookupMapModelSync(id, '1v1')))) sp.set('herd', 'cow');
   return `/maps?${sp.toString()}`;
 }
 

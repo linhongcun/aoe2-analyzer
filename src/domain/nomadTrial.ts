@@ -3,7 +3,7 @@
  * 严格承接唯一初态 ResolvedOpeningState、成对逆乘子门控与同源 SimCashflowEvent 账本。
  */
 import { ECO } from '../data/eco';
-import { getMapPhysicalModel } from '../data/mapModels';
+import { lookupMapModelSync } from './mapSpatial';
 import { resolveDarkAgeVillagerSpeed } from './blackForestTrial';
 import type { EcoData, EffectRow, Stock } from './buildSim';
 import { hasUniqueMayanTree } from './buildSimCivRules';
@@ -108,7 +108,7 @@ export function createNomadModelProvider(options: NomadProviderFactoryOptions = 
           canManualStockFill: false,
         };
       }
-      const model = options.modelOverride !== undefined ? options.modelOverride : (getMapPhysicalModel('nomad', '1v1') ?? null);
+      const model = options.modelOverride !== undefined ? options.modelOverride : (lookupMapModelSync('nomad', '1v1') ?? null);
       const walkTiles = model?.nomadProfile?.villagerSpreadTiles?.walkToTcMax?.[NOMAD_WALK_TIER_QUANTILE_KEY[tier]];
       if (typeof walkTiles !== 'number' || !Number.isFinite(walkTiles) || walkTiles <= 0) {
         return {
@@ -211,7 +211,7 @@ export function runNomadFirstVillagerTrial(input: {
   const civ = opening.civ;
   const targetAge = input.targetAge ?? 3;
   const preservedGoalNoteZh = `本次只算到首名新训村民。${AGE_SHORT_ZH[targetAge] ?? '城堡'}时代与持续生产目标保留在草稿中。`;
-  const model = input.modelOverride !== undefined ? input.modelOverride : (getMapPhysicalModel('nomad', '1v1') ?? null);
+  const model = input.modelOverride !== undefined ? input.modelOverride : (lookupMapModelSync('nomad', '1v1') ?? null);
   const replayReference = buildReplayReference(model);
   const tcCost = cloneStock(opening.firstTcEffectiveCost);
   const startStock = cloneStock(opening.stock);

@@ -3,10 +3,10 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { civs } from '../data';
 import { clearChunkReloadMarker } from '../domain/chunkRecovery';
 import { catalogCivByRouteEn } from '../domain/civRoute';
+import PageMeta from '../features/share/PageMeta';
 import { getCurrentHashPath, getSafeSessionStorage } from '../shared/utils/chunkRecoveryBrowser';
 import { PAGE_REGISTRY, type RegisteredPage } from './pageRegistry';
 
-const PageMeta = lazy(() => import('../features/share/PageMeta'));
 const NotFound = lazy(() => import('../shared/ui/NotFound'));
 
 /** 当前路由的页面与元数据分包均提交后，清理已完成的自动重载标记（Issue 1278）。 */
@@ -35,10 +35,8 @@ function RegisteredRoute({ page }: { page: RegisteredPage }) {
   return (
     <>
       <Page />
-      <Suspense fallback={null}>
-        <PageMeta pattern={page.path} />
-        <ChunkRecoveryClearer />
-      </Suspense>
+      <PageMeta pattern={page.path} />
+      <ChunkRecoveryClearer />
     </>
   );
 }

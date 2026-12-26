@@ -48,11 +48,11 @@ const dropKey = <T extends string>(prev: Partial<Record<T, string>>, field: T): 
 };
 
 export function useSandboxStartFlow({
-  draft, opening, updateDraft, syncMapInUrl, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq,
+  draft, opening, updateDraft, clearMapRequestError, clearOpeningDecodeError, externalSyncSeq,
 }: {
   readonly draft: CustomBuildDraft;
   readonly opening: ResolvedOpeningState;
-  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number }) => void;
+  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
   readonly syncMapInUrl?: (mapId: string | null) => void;
   readonly clearMapRequestError?: () => void;
   readonly clearOpeningDecodeError: () => void;
@@ -81,10 +81,9 @@ export function useSandboxStartFlow({
       localApply?.();
       clearOpeningDecodeError();
       if (nextMapId !== undefined) clearMapRequestError?.();
-      updateDraft(mutate, { message });
-      if (nextMapId !== undefined) syncMapInUrl?.(nextMapId);
+      updateDraft(mutate, { message, syncUrl: nextMapId !== undefined });
     },
-    [clearOpeningDecodeError, clearMapRequestError, updateDraft, syncMapInUrl],
+    [clearOpeningDecodeError, clearMapRequestError, updateDraft],
   );
 
   const commitFieldValue = useCallback((field: StartOverrideField, value: number, localApply?: () => void) => {

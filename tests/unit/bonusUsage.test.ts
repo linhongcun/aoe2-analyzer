@@ -11,7 +11,11 @@ import { CONSTRUCTION_DATA as constructionJson } from '../../src/data/constructi
 import { civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { armenianContext, ARMENIAN_RESEARCH_IDS } from '../../src/domain/armenianEconomy';
+import { CIV_MECHANISMS } from '../../src/domain/buildSimMechanisms';
+import { CIV_MECHANISM_KEYS } from '../../src/domain/buildSimMechanismMeta';
 import { bonusLevel, bonusTechs, bonusUsage, showEcoSourceTag, usageLevel } from '../../src/domain/bonusUsage';
+import { BONUS_SIM_SLICE } from '../../src/data/bonusSimSlice';
+import { evalBonusSimSlice } from '../../src/domain/bonusSimEval';
 import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { civBonuses, type CivBonusEnt } from '../../src/domain/civBonus';
 import { calculateConstruction, constructionBuildings, DEFAULT_CONSTRUCTION, type ConstructionContext } from '../../src/domain/construction';
@@ -59,8 +63,8 @@ const inputsHash = () =>
     JSON.stringify(buildOrders),
     JSON.stringify(ups),
     ...[
-      'buildSim.ts', 'buildSimPhysics.ts', 'buildSimWorkers.ts', 'buildSimCivRules.ts', 'buildSimCoverage.ts',
-      'unhandledRes.ts', 'numericEffects.ts', 'trainingCycle.ts', 'buildSimEffects.ts', 'buildSimMechanisms.ts',
+      'buildSim.ts', 'buildSimPhysics.ts', 'farmPhysicsConstants.ts', 'buildSimWorkers.ts', 'buildSimCivRules.ts', 'buildSimCoverage.ts',
+      'unhandledRes.ts', 'numericEffects.ts', 'trainingCycle.ts', 'buildSimEffects.ts', 'buildSimMechanisms.ts', 'buildSimMechanismMeta.ts',
       'specialIncome.ts', 'buildSimNotes.ts', 'roundHalfPrice.ts', 'costPolicy.ts', 'buildOrder.ts',
       'weiEconomy.ts', 'bengaliEconomy.ts', 'armenianEconomy.ts', 'georgianEconomy.ts', 'slavicEconomy.ts',
       'khmerEconomy.ts', 'jurchenEconomy.ts', 'chineseEconomy.ts', 'mapucheEconomy.ts', 'gurjaraEconomy.ts',
@@ -340,4 +344,25 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     }
     expect([onCount, offCount]).toEqual([10, 13]);
   }, 120_000);
+
+  it('bonusUsage 与 simSupport 静态闭包隔离 buildSim/relicIncome/buildOrders（issue 2624）', () => {
+    const closure = staticClosure(['src/domain/bonusUsage.ts', 'src/domain/simSupport.ts']);
+    const usageOnly = staticClosure(['src/domain/bonusUsage.ts']);
+    for (const forbidden of [
+      'src/domain/buildSim.ts',
+      'src/domain/buildSimMechanisms.ts',
+      'src/domain/buildSimPhysics.ts',
+      'src/data/relicIncome.ts',
+      'src/data/buildOrders.ts',
+    ]) {
+      expect(closure.has(forbidden), forbidden).toBe(false);
+    }
+    for (const forbidden of ['src/domain/buildSimCoverage.ts', 'src/data/construction.ts', 'src/domain/polishEconomy.ts', 'src/domain/khmerEconomy.ts']) {
+      expect(usageOnly.has(forbidden), forbidden).toBe(false);
+    }
+    expect(BONUS_SIM_SLICE).toEqual(evalBonusSimSlice());
+    expect([...CIV_MECHANISM_KEYS]).toEqual(Object.keys(CIV_MECHANISMS));
+    expect(bonusUsage(byId('Aztecs-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/relic-income')).toBe(true);
+    expect(bonusUsage(byId('Burgundians-team')).some((l) => l.tool === 'relic' && l.on === true && l.href === '/relic-income')).toBe(true);
+  });
 });

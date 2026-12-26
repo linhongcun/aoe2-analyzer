@@ -2,7 +2,7 @@
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { UNIT_ALIASES } from '../../data/aliases';
 import type { UnitTier } from '../../domain/family';
-import { norm, pyMatch } from '../../domain/search';
+import { norm, pyMatch } from '../../domain/searchText';
 import { img } from './art';
 import { visibleFocusables, PICKER_FOCUSABLE_SELECTOR } from './focusTrap';
 import { Icon, type IconName } from './Icon';

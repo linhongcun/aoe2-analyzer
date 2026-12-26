@@ -4,7 +4,7 @@ import type { Unit } from '../../../domain/types';
 import { formatWeighted } from '../../../domain/weightedCost';
 import { UnitIcon } from '../../../shared/ui/art';
 import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '../logic/dismountFormat';
-import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildings';
+import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildingMeta';
 import { costBreakdownParts, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BuildingThumb } from './BuildingOptionPicker';

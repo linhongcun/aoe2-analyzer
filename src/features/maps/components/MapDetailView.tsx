@@ -2,23 +2,27 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MAP_CATALOG as catalog } from '../../../data/mapCatalog';
-import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../../data/mapModels';
-import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
-import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
+import { getIndexedMapAvailableSizes, getMapModelIndex } from '../../../data/mapModelsIndex';
+import { getLoadedMapModel, loadMapModel } from '../../../data/mapModelsLoader';
+import { resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { getDefaultMatchSizeForMap, isMapMatchSize, MAP_RANKED_SIZE_SPECS } from '../../../domain/mapSpatial';
 import { DetailChapterNav, type DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { Icon } from '../../../shared/ui/Icon';
 import { Breadcrumbs } from '../../../shared/ui/layout';
 import { useMediaQuery } from '../../../shared/ui/ToolShell';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { findEntityReturnById, makeEntityReturnState, readEntityReturnSnapshots, readEntityReturnState } from '../../../shared/utils/entityCatalogReturn';
 import { useLastRouteTransition } from '../../../shared/utils/navigationEntry';
 import { canonicalizeMapSearchParams, serializeMapAnalysisParams, type MapDetailTarget } from '../mapAnalysisParams';
+import type { MapAnalysisState } from '../mapWorkbenchContract';
 import { MAP_GROUP_LABELS, stripMapNamePrefix, type MapGroupKey } from '../mapCatalogParams';
 import { MapDetailRail, MapSourceLinksBlock } from './MapDetailRail';
 import { MapSandboxCard } from './MapSandboxCard';
 import { MapShareCopyControl } from './MapShareCopyControl';
 
-const LazyMapPhysicalWorkbench = lazy(() => import('./MapPhysicalWorkbench'));
+const loadWorkbenchChunk = () => import('./MapPhysicalWorkbench');
+const LazyMapPhysicalWorkbench = lazy(loadWorkbenchChunk);
 
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -40,12 +44,13 @@ export function MapDetailView({ target }: MapDetailViewProps) {
   const isCompactDetail = useMediaQuery('(max-width: 900px)', false);
 
   const selected = target.kind === 'valid' ? catalog.maps.find((m) => m.id === target.id) : undefined;
-  const availableSizes = useMemo(() => (selected ? getMapAvailableMatchSizes(selected.id) : []), [selected]);
+  const availableSizes = useMemo(() => (selected ? getIndexedMapAvailableSizes(selected.id) : []), [selected]);
+  const isModeledMap = availableSizes.length > 0;
   const defaultSize = selected ? getDefaultMatchSizeForMap(selected.id, availableSizes) : '1v1';
-  const basePhysicalModel = selected ? (getMapPhysicalModel(selected.id, defaultSize) ?? getMapPhysicalModel(selected.id)) : undefined;
-  const selectedEnclosedKind = basePhysicalModel?.topology.enclosedKind;
+  const baseIdx = selected ? (getMapModelIndex(selected.id, defaultSize) ?? getMapModelIndex(selected.id, '1v1')) : undefined;
+  const selectedEnclosedKind = baseIdx?.enclosedKind;
   const isOpenSelectedMap = selectedEnclosedKind === 'open';
-  const hasHerdChoice = basePhysicalModel ? hasMapHerdChoice(basePhysicalModel) : false;
+  const hasHerdChoice = Boolean(baseIdx?.hasHerdChoice);
 
   const canonical = useMemo(
     () =>
@@ -66,8 +71,81 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
   const parsedMapParams = canonical.parsed;
   const activeSize = parsedMapParams?.state.size ?? defaultSize;
-  const physicalModel = selected && availableSizes.length > 0 ? getMapPhysicalModel(selected.id, activeSize) : undefined;
-  const calibration = useMemo(() => (physicalModel ? resolveMapCalibrationSummary(physicalModel) : null), [physicalModel]);
+  const targetParamsState = parsedMapParams?.state ?? null;
+
+  // 原子 committedView：同图切档期间锁定旧 (model, paramsSnapshot) 防混档，缓存命中与同档改参同步持久化最新快照（issue 2624）。
+  type CommittedView = {
+    readonly snapshotKey: string;
+    readonly mapId: string;
+    readonly size: MapMatchSize;
+    readonly model: MapPhysicalModel;
+    readonly paramsSnapshot: MapAnalysisState | null;
+  };
+  const syncModelHit = selected && isModeledMap ? getLoadedMapModel(selected.id, activeSize) : undefined;
+  const activeModelKey = selected && isModeledMap ? `${selected.id}:${activeSize}` : null;
+  const paramsSig = targetParamsState ? `${targetParamsState.size}|${targetParamsState.role}|${targetParamsState.route ?? ''}|${targetParamsState.seed}|${targetParamsState.herd}` : '';
+  const snapshotKey = selected && isModeledMap ? `${selected.id}:${activeSize}:${paramsSig}` : '';
+  const [committedView, setCommittedView] = useState<CommittedView | null>(() =>
+    selected && isModeledMap && syncModelHit
+      ? { snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState }
+      : null,
+  );
+  const [failedEntry, setFailedEntry] = useState<{ readonly key: string; readonly retrySeq: number } | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
+  const modelReqSeqRef = useRef(0);
+
+  if (selected && isModeledMap && syncModelHit && committedView?.snapshotKey !== snapshotKey) {
+    setCommittedView({ snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState });
+  }
+  if (failedEntry && failedEntry.key !== activeModelKey) {
+    setFailedEntry(null);
+  }
+
+  useEffect(() => {
+    const seq = ++modelReqSeqRef.current;
+    let live = true;
+    if (!selected || !isModeledMap || syncModelHit) return () => { live = false; };
+    const targetKey = `${selected.id}:${activeSize}`;
+    void loadWorkbenchChunk().catch(() => {});
+    const isManual = retrySeq > 0;
+    loadMapModel(selected.id, activeSize)
+      .then((loadedModel) => {
+        if (!live || modelReqSeqRef.current !== seq) return;
+        setFailedEntry(null);
+        setCommittedView({ snapshotKey, mapId: selected.id, size: activeSize, model: loadedModel, paramsSnapshot: targetParamsState });
+      })
+      .catch((err: unknown) => {
+        if (!live || modelReqSeqRef.current !== seq) return;
+        handleDynamicImportError(
+          err,
+          () => { if (live && modelReqSeqRef.current === seq) setFailedEntry({ key: targetKey, retrySeq }); },
+          { manual: isManual, shouldProceed: () => live && modelReqSeqRef.current === seq },
+        );
+      });
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id, isModeledMap, activeSize, paramsSig, retrySeq, syncModelHit]);
+
+  const effectiveCommitted: CommittedView | null = !selected || !isModeledMap
+    ? null
+    : syncModelHit
+      ? { snapshotKey, mapId: selected.id, size: activeSize, model: syncModelHit, paramsSnapshot: targetParamsState }
+      : committedView?.mapId === selected.id
+        ? committedView
+        : null;
+  const physicalModel = effectiveCommitted?.model;
+  const effectiveSize = effectiveCommitted?.size ?? activeSize;
+  const effectiveParamsState = effectiveCommitted?.paramsSnapshot ?? targetParamsState;
+  const calibration = physicalModel
+    ? resolveMapCalibrationSummary(physicalModel)
+    : selected && isModeledMap
+      ? resolveMapCalibrationLightSummary(selected.id, activeSize)
+      : null;
+  const modelLoadFailed = Boolean(activeModelKey && !syncModelHit && failedEntry?.key === activeModelKey && failedEntry.retrySeq === retrySeq);
+  const retryModelLoad = useCallback(() => {
+    setFailedEntry(null);
+    setRetrySeq((n) => n + 1);
+  }, []);
 
   const rawSizeValues = params.getAll('size');
   const rawSingleSize = rawSizeValues.length === 1 ? (rawSizeValues[0]?.trim() ?? '') : '';
@@ -189,28 +267,30 @@ export function MapDetailView({ target }: MapDetailViewProps) {
 
   const groupLabel = MAP_GROUP_LABELS[selected.group as MapGroupKey] ?? MAP_GROUP_LABELS.other;
   const shortDesc = stripMapNamePrefix(selected.description, selected.name);
-  const shareSearch = physicalModel && parsedMapParams
-    ? serializeMapAnalysisParams(selected.id, parsedMapParams.state, { defaultSize, enclosedKind: selectedEnclosedKind, isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
+  const shareSearch = !modelLoadFailed && effectiveParamsState
+    ? serializeMapAnalysisParams(selected.id, effectiveParamsState, { defaultSize, enclosedKind: selectedEnclosedKind, isOpenMap: isOpenSelectedMap, hasHerdChoice }).toString()
     : canonical.canonicalSearch;
-  const nominalDim = MAP_RANKED_SIZE_SPECS[activeSize].widthTiles;
-  const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles;
-  const sandboxNode = physicalModel && calibration && parsedMapParams ? (
+  // 切档在途时将已提交快照序列化给工作台，切档失败时统一隐藏过期工作台/沙盘入口避免混档（issue 2624）。
+  const effectiveParams = new URLSearchParams(shareSearch);
+  const nominalDim = MAP_RANKED_SIZE_SPECS[effectiveSize].widthTiles;
+  const nomadGridDim = physicalModel?.nomadProfile?.actualGridDimensionTiles ?? getMapModelIndex(selected.id, effectiveSize)?.actualGridDimensionTiles ?? null;
+  const sandboxNode = isModeledMap && !modelLoadFailed && calibration && effectiveParamsState ? (
     <MapSandboxCard
-      mapId={selected.id} mapName={selected.name} size={parsedMapParams.state.size}
-      role={parsedMapParams.state.role} route={parsedMapParams.state.route} seed={parsedMapParams.state.seed}
-      herd={parsedMapParams.state.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
+      mapId={selected.id} mapName={selected.name} size={effectiveParamsState.size}
+      role={effectiveParamsState.role} route={effectiveParamsState.route} seed={effectiveParamsState.seed}
+      herd={effectiveParamsState.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
     />
   ) : null;
 
   return (
     <section className="pane map-guide is-detail" data-testid="map-detail-page">
       <Breadcrumbs current={selected.name} />
-      <div className={`map-detail-topbar${physicalModel ? ' is-modeled' : ''}`}>
+      <div className={`map-detail-topbar${isModeledMap ? ' is-modeled' : ''}`}>
         <button type="button" className="map-back-btn" onClick={handleReturnToCatalog}><Icon name="arrow-left" className="ic" /><span>返回目录</span></button>
         <MapShareCopyControl kind="detail" canonicalSearch={shareSearch} />
       </div>
-      <article id="map-details" data-map-id={selected.id} className={`map-detail-article map-detail-pane${physicalModel ? ' has-workbench' : ''}`}>
-        <header className={`map-detail-hero${physicalModel ? ' is-modeled' : ' is-basic'}`}>
+      <article id="map-details" data-map-id={selected.id} className={`map-detail-article map-detail-pane${isModeledMap ? ' has-workbench' : ''}`}>
+        <header className={`map-detail-hero${isModeledMap ? ' is-modeled' : ' is-basic'}`}>
           <div className="map-detail-hero-main">
             <div className="map-detail-hero-thumb">
               {heroImgFailed ? (
@@ -226,7 +306,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
               </div>
               <div className="map-detail-tags">
                 <span className="map-tag">{groupLabel}</span>
-                {physicalModel ? <span className="map-tag map-tag-model">有物理模型</span> : <span className="map-tag">仅基础资料</span>}
+                {isModeledMap ? <span className="map-tag map-tag-model">有物理模型</span> : <span className="map-tag">仅基础资料</span>}
                 {selected.featured && <span className="map-tag map-tag-featured">站内精选</span>}
               </div>
             </div>
@@ -238,7 +318,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
           </div>
         </header>
 
-        {physicalModel && calibration ? (
+        {isModeledMap && calibration ? (
           <>
             <DetailChapterNav
               items={mapChapterItems}
@@ -253,14 +333,27 @@ export function MapDetailView({ target }: MapDetailViewProps) {
             />
             <div className="map-detail-grid">
               <div className="map-detail-main">
-                <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
-                  <LazyMapPhysicalWorkbench
-                    key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes}
-                    params={params} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
-                    provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
-                    provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
-                  />
-                </Suspense>
+                {modelLoadFailed ? (
+                  <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
+                    <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+                    <span>地图资料加载失败，请重试。</span>
+                    <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={retryModelLoad}>
+                      <Icon name="refresh-cw" className="ic map-wb-inline-ic" />
+                      <span>重新加载</span>
+                    </button>
+                  </div>
+                ) : physicalModel ? (
+                  <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
+                    <LazyMapPhysicalWorkbench
+                      key={selected.id} mapId={selected.id} model={physicalModel} availableSizes={availableSizes} requestedSize={activeSize}
+                      params={effectiveParams} onUpdateParams={handleUpdateParams} statusNotice={activeStatusNotice}
+                      provenanceOpen={provenanceOpen} onProvenanceOpenChange={(open) => setProvState({ scopeKey: provenanceScopeKey, open })}
+                      provenanceDetailsRef={provenanceRef} mobileAfterSpatial={isCompactDetail ? sandboxNode : undefined}
+                    />
+                  </Suspense>
+                ) : (
+                  <p className="note map-wb-fallback" role="status">正在读取地图资料…</p>
+                )}
               </div>
               <MapDetailRail map={selected} sandboxNode={!isCompactDetail ? sandboxNode : undefined} />
             </div>

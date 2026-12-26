@@ -14,6 +14,13 @@ import { cloneCustomBuildDraft, DEFAULT_CUSTOM_BUILD_DRAFT, type CustomBuildDraf
 import * as plannerAdapter from '../../src/features/builds/custom/plannerAdapter';
 import { SandboxStartEditor } from '../../src/features/builds/custom/SandboxStartEditor';
 import { useCustomBuildPlanner } from '../../src/features/builds/custom/useCustomBuildPlanner';
+import * as mapModelsLoader from '../../src/data/mapModelsLoader';
+import { getMapPhysicalModel } from '../../src/data/mapModels';
+import {
+  requiredForDraft,
+  resolveInitialSandboxMapModelIdFromSearch,
+  resolveRequiredSandboxMapModelId,
+} from '../../src/features/builds/custom/sandboxMapModelRequirement';
 import { useSandboxStartFlow } from '../../src/features/builds/custom/useSandboxStartFlow';
 import { trees } from './helpers';
 
@@ -239,7 +246,8 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
 });
 
 describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => {
-  it('覆盖生成清蓝条、回执保活、报错清旧蓝条、历史跳转清蓝条与未重算 isDirty', () => {
+  it('覆盖生成清蓝条、回执保活、报错清旧蓝条、历史跳转清蓝条与未重算 isDirty', async () => {
+    await Promise.all(['arena', 'arabia', 'nomad'].map((id) => mapModelsLoader.loadMapModel(id, '1v1')));
     const rafQueue: FrameRequestCallback[] = [];
     const prevRaf = globalThis.requestAnimationFrame;
     const prevCancelRaf = globalThis.cancelAnimationFrame;
@@ -356,6 +364,152 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
       globalThis.requestAnimationFrame = prevRaf;
       globalThis.cancelAnimationFrame = prevCancelRaf;
       globalThis.document = prevDoc;
+      mapModelsLoader.resetMapModelsLoaderForTest();
+    }
+  });
+});
+
+describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue 2624）', () => {
+  it('resolveRequiredSandboxMapModelId 必传 openingPreset（编译期阻断直传 CustomBuildDraft）', () => {
+    const emptyNomad = makeDraft({ mapId: null, opening: { version: 1, preset: 'nomad', overrides: {} } });
+    // @ts-expect-error 必传 openingPreset，禁止直接传入整份 CustomBuildDraft
+    resolveRequiredSandboxMapModelId(emptyNomad);
+    expect(requiredForDraft(emptyNomad)).toBe('nomad');
+    expect(requiredForDraft(makeDraft({ mapId: null }))).toBeNull();
+    expect(requiredForDraft(makeDraft({ mapId: 'arena' }))).toBe('arena');
+    expect(resolveInitialSandboxMapModelIdFromSearch('?sv=1&sp=nomad&civ=Franks')).toBe('nomad');
+    expect(resolveInitialSandboxMapModelIdFromSearch('?civ=Franks')).toBeNull();
+    expect(resolveInitialSandboxMapModelIdFromSearch('')).toBeNull();
+  });
+
+  it('慢阿拉伯请求被点回通用/POP 取消且等待期改文明保留；无历史游牧断网点重试仅重放一次', async () => {
+    mapModelsLoader.resetMapModelsLoaderForTest();
+    let resolveArabia!: (m: ReturnType<typeof getMapPhysicalModel>) => void;
+    let rejectNomad!: (e: Error) => void;
+    const loadSpy = vi.spyOn(mapModelsLoader, 'loadMapModel').mockImplementation((mapId, size) => {
+      if (mapId === 'arabia') return new Promise((res) => { resolveArabia = (m) => res(m!); });
+      if (mapId === 'nomad') {
+        const count = loadSpy.mock.calls.filter(([id]) => id === 'nomad').length;
+        if (count === 1) return new Promise((_res, rej) => { rejectNomad = rej; });
+        return Promise.resolve(getMapPhysicalModel('nomad', size)!);
+      }
+      return Promise.resolve(getMapPhysicalModel(mapId, size)!);
+    });
+    const prevRaf = globalThis.requestAnimationFrame;
+    const prevCancelRaf = globalThis.cancelAnimationFrame;
+    const rafQueue: FrameRequestCallback[] = [];
+    globalThis.requestAnimationFrame = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+    globalThis.cancelAnimationFrame = () => {};
+    const flushRaf = () => {
+      let guard = 0;
+      while (rafQueue.length && guard++ < 20) {
+        const cb = rafQueue.shift()!;
+        act(() => cb(0));
+      }
+    };
+    let planner!: ReturnType<typeof useCustomBuildPlanner>;
+    let navFn!: (to: string, opts?: { replace?: boolean }) => void;
+    let root: ReactTestRenderer | null = null;
+    const setRoot = (next: ReactTestRenderer) => { root = next; };
+    function Harness() {
+      navFn = useNavigate();
+      planner = useCustomBuildPlanner(CORE, trees);
+      return null;
+    }
+    try {
+      act(() => {
+        setRoot(create(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness))));
+      });
+      // 1. 慢阿拉伯 -> 等待期点回通用取消，晚到达不覆盖草稿
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
+      });
+      expect(planner.isMapSwitching).toBe(true);
+      act(() => { planner.cancelPendingMapSwitch(); });
+      expect(planner.isMapSwitching).toBe(false);
+      await act(async () => {
+        resolveArabia(getMapPhysicalModel('arabia', '1v1')!);
+        await Promise.resolve();
+      });
+      expect(planner.draft.mapId).toBeNull();
+
+      // 2a. 慢阿拉伯等待期经 URL REPLACE 仅改文明为 Franks：先推进 rAF 再到达模型
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
+      });
+      act(() => {
+        navFn('/sandbox?civ=Franks', { replace: true });
+      });
+      flushRaf();
+      await act(async () => {
+        resolveArabia(getMapPhysicalModel('arabia', '1v1')!);
+        await Promise.resolve();
+      });
+      expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+
+      // 2b. 同帧竞态反向时序：模型先于 rAF 到达，再推进 rAF（复刻 Playwright Clock 暂停帧反例）
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, civ: 'Generic', mapId: null }), { syncUrl: true });
+      });
+      act(() => {
+        navFn('/sandbox', { replace: true });
+      });
+      flushRaf();
+      mapModelsLoader.resetMapModelsLoaderForTest();
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
+      });
+      expect(planner.isMapSwitching).toBe(true);
+      act(() => {
+        navFn('/sandbox?civ=Franks', { replace: true });
+      });
+      // 不调用 flushRaf，先放行真实模型响应，再推进被延后的 rAF
+      await act(async () => {
+        resolveArabia(getMapPhysicalModel('arabia', '1v1')!);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+      flushRaf();
+      expect([planner.draft.civ, planner.draft.mapId]).toEqual(['Franks', 'arabia']);
+      expect(planner.shareQuery).toContain('civ=Franks');
+      expect(planner.shareQuery).toContain('map=arabia');
+
+      // 3. 无历史选游牧断网 -> 复用既有失败文案 -> 恢复后点一次原 retrySolve 仅提交一次且不自动求解
+      act(() => {
+        planner.updateDraft((d) => ({ ...d, mapId: 'nomad', opening: { version: 1, preset: 'nomad', overrides: {} } }), { autosolve: false });
+      });
+      await act(async () => {
+        rejectNomad(new Error('offline'));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(planner.isMapSwitching).toBe(false);
+      expect(planner.solveError).toBe('方案生成失败。已保留配置，请重试或返回修改。');
+      await act(async () => {
+        planner.retrySolve();
+        await Promise.resolve();
+      });
+      expect(planner.solveError).toBeNull();
+      expect(planner.draft.mapId).toBe('nomad');
+      expect(planner.bundle).toBeNull();
+
+      // 4. 页内 POP 到空图游牧 ?sv=1&sp=nomad&civ=Franks：五项齐验（civ/preset/mapId/URL无map=/preview）
+      act(() => {
+        navFn('/sandbox?sv=1&sp=nomad&civ=Franks');
+      });
+      flushRaf();
+      await act(async () => { await Promise.resolve(); });
+      expect([planner.draft.civ, planner.draft.opening.preset, planner.draft.mapId]).toEqual(['Franks', 'nomad', null]);
+      expect(planner.shareQuery.includes('map=')).toBe(false);
+      expect([planner.preview.mode, planner.preview.ok]).toEqual(['plan', true]);
+    } finally {
+      const mounted = root as ReactTestRenderer | null;
+      if (mounted) act(() => mounted.unmount());
+      loadSpy.mockRestore();
+      mapModelsLoader.resetMapModelsLoaderForTest();
+      globalThis.requestAnimationFrame = prevRaf;
+      globalThis.cancelAnimationFrame = prevCancelRaf;
     }
   });
 });

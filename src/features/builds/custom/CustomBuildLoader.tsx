@@ -1,23 +1,34 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { loadCore, loadTrees, type Core } from '../../../data';
+import { loadMapModel } from '../../../data/mapModelsLoader';
 import type { DatCivLike } from '../../../domain/sandboxSnapshotLookup';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { LazyBoundary } from '../../../shared/ui/LazyBoundary';
 import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
+import { resolveInitialSandboxMapModelIdFromSearch } from './sandboxMapModelRequirement';
 
 type PlannerModule = typeof import('./CustomBuildPlanner');
 type Loaded = { core: Core; trees: Trees; mod: PlannerModule; datCivs?: Readonly<Record<string, DatCivLike>> };
 
 /** 自由推演规划器冷载边界（延迟加载 CORE、trees、规划器与 datEffects，issue 2014）。 */
 export default function CustomBuildLoader({ environment }: { environment?: ReactNode }) {
+  const { search } = useLocation();
+  const initialMapModelId = resolveInitialSandboxMapModelIdFromSearch(search);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
-    Promise.all([loadCore(), loadTrees(), import('./CustomBuildPlanner'), import('../../../domain/datEffects')])
+    Promise.all([
+      loadCore(),
+      loadTrees(),
+      import('./CustomBuildPlanner'),
+      import('../../../domain/datEffects'),
+      initialMapModelId ? loadMapModel(initialMapModelId, '1v1') : Promise.resolve(null),
+    ])
       .then(([core, trees, mod, datMod]) => {
         if (live) setLoaded({ core, trees, mod, datCivs: datMod.DAT.civs });
       })
@@ -27,7 +38,7 @@ export default function CustomBuildLoader({ environment }: { environment?: React
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, initialMapModelId]);
 
   const retry = () => {
     setFailed(false);

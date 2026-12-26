@@ -9,7 +9,7 @@ import {
   type DetailChapterSpyController,
 } from '../utils/entityPreviewShared';
 import { Icon } from './Icon';
-import { useMediaQuery } from './ToolShell';
+import { useMediaQuery } from '../utils/useMediaQuery';
 import './detailChapterNav.css';
 
 export type DetailChapterItem =

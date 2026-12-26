@@ -1,17 +1,19 @@
 /** 地图目录原地速览面板（桌面 >=901px 右栏常驻，展开证据加宽不遮列表；窄屏 <=900px 底部抽屉弹窗）。 */
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { getMapPhysicalModel } from '../../../data/mapModels';
-import { resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { preloadMapModel, useMapPhysicalModel } from '../../../data/mapModelsLoader';
+import { formatMapProvenanceSummaryHeading, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import { DRAWER_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';
+import { EvidenceDisclosure } from '../../../shared/ui/EvidenceDisclosure';
 import { Icon } from '../../../shared/ui/Icon';
 import { getModeledSizeCounts, MAP_GROUP_LABELS, type MapCatalogEntrySummary, type MapGroupKey } from '../mapCatalogParams';
-import { MapProvenanceDetails } from './MapProvenanceDetails';
 import { MapSandboxCard } from './MapSandboxCard';
 import './map-workbench.css';
+
+const LazyMapProvenanceDetails = lazy(() => import('./MapProvenanceDetails').then((m) => ({ default: m.MapProvenanceDetails })));
 
 export interface MapQuickPreviewProps {
   readonly entry: MapCatalogEntrySummary;
@@ -56,11 +58,14 @@ export function MapQuickPreview({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [item.id, open]);
 
+  // 默认速览与口径折叠只读轻量索引，完整模型延迟到用户主动展开口径说明后再按需加载（issue 2624）。
+  const modelRes = useMapPhysicalModel(item.id, activeSize, open && hasModel && provenanceOpen);
+
   if (!open) return null;
 
   const groupLabel = MAP_GROUP_LABELS[item.group as MapGroupKey] ?? MAP_GROUP_LABELS.other;
-  const model = hasModel ? getMapPhysicalModel(item.id, activeSize) : undefined;
-  const calibration = model ? resolveMapCalibrationSummary(model) : null;
+  const model = hasModel ? modelRes.model : undefined;
+  const calibration = model ? resolveMapCalibrationSummary(model) : hasModel ? resolveMapCalibrationLightSummary(item.id, activeSize) : null;
   const sizeCounts = hasModel ? getModeledSizeCounts(item.id) : [];
   const titleId = 'map-quick-preview-title';
 
@@ -127,7 +132,7 @@ export function MapQuickPreview({
           </Link>
         </div>
 
-        {hasModel && model && calibration && (
+        {hasModel && calibration && (
           <>
             <MapSandboxCard
               mapId={item.id}
@@ -153,6 +158,8 @@ export function MapQuickPreview({
                         type="button"
                         className={`map-preview-size-btn${active ? ' on' : ''}`}
                         aria-pressed={active}
+                        onPointerEnter={() => preloadMapModel(item.id, row.size)}
+                        onFocus={() => preloadMapModel(item.id, row.size)}
                         onClick={() => onSelectSize(row.size)}
                       >
                         <span className="map-wb-size-main nw">{row.size}</span>
@@ -164,14 +171,40 @@ export function MapQuickPreview({
               </div>
 
               <div className="map-preview-provenance">
-                <MapProvenanceDetails
-                  id="map-wb-provenance-details"
-                  model={model}
-                  role={model.teamLayout.defaultRole}
-                  calibration={calibration}
-                  open={provenanceOpen}
-                  onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
-                />
+                {model ? (
+                  <Suspense fallback={<p className="note map-wb-fallback" role="status">正在读取地图资料…</p>}>
+                    <LazyMapProvenanceDetails
+                      id="map-wb-provenance-details"
+                      model={model}
+                      role={model.teamLayout.defaultRole}
+                      calibration={calibration}
+                      open={provenanceOpen}
+                      onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
+                    />
+                  </Suspense>
+                ) : !provenanceOpen ? (
+                  <EvidenceDisclosure
+                    id="map-wb-provenance-details"
+                    className="map-wb-provenance"
+                    testId="map-wb-provenance-details"
+                    open={false}
+                    onToggle={(event) => onProvenanceOpenChange(event.currentTarget.open)}
+                    summary={formatMapProvenanceSummaryHeading(calibration, formatMapInt(calibration.sampleMatchCount))}
+                  >
+                    {null}
+                  </EvidenceDisclosure>
+                ) : modelRes.error ? (
+                  <div className="map-manifest-error" role="alert" data-testid="map-manifest-error">
+                    <Icon name="triangle-alert" className="ic map-wb-inline-ic" />
+                    <span>地图资料加载失败，请重试。</span>
+                    <button type="button" className="map-manifest-retry-btn nw" data-testid="map-manifest-retry" onClick={modelRes.retry}>
+                      <Icon name="refresh-cw" className="ic map-wb-inline-ic" />
+                      <span>重新加载</span>
+                    </button>
+                  </div>
+                ) : (
+                  <p className="note map-wb-fallback" role="status">正在读取地图资料…</p>
+                )}
               </div>
             </div>
           </>

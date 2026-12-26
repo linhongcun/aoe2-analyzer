@@ -1,7 +1,7 @@
 /** Shared DAT raw-record builders, canonical equality, and civ-economy physical helpers. */
 import type { BuildOrder } from './buildOrder';
 import type { EcoData, EffectRow } from './buildSim';
-import { FARM_PHYSICS } from './buildSimPhysics';
+import { FARM_PHYSICS } from './farmPhysicsConstants';
 import { roundHalfPrice } from './roundHalfPrice';
 
 export interface DatCommand {

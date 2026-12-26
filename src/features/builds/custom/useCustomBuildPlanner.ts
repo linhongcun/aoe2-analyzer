@@ -1,14 +1,16 @@
 /** 自定义规划器状态机：URL 为分享真源，四图 16 档与两项试算同源调度，防迟到回调覆盖。 */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import { ECO } from '../../../data/eco';
+import { getLoadedMapModel, getMapModelsVersion, loadMapModel, subscribeMapModels } from '../../../data/mapModelsLoader';
 import { evaluateBlackForestChoke, type BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { resolveOpeningState, type CustomBuildOverrides, type CustomBuildPlanResult } from '../../../domain/customBuildPlanner';
 import { runNomadFirstVillagerTrial, type NomadFirstVillagerTrialResult } from '../../../domain/nomadTrial';
 import { resolveSandboxMapCapability } from '../../../domain/sandboxMapCapability';
 import type { Trees } from '../../../domain/types';
+import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBrowser';
 import { hasPendingSandboxLegacyClean } from '../sandboxLegacyKeys';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from './customBuildCatalog';
 import {
@@ -22,10 +24,18 @@ import {
   type SandboxMapRequestError,
 } from './customBuildCodec';
 import { planDraft, previewSteadyState, recommendationsFromResult, stripDraftOverrides, type BaselineRecommendations } from './plannerAdapter';
+import { requiredForDraft } from './sandboxMapModelRequirement';
 
 export type SandboxReplayState = 'idle' | 'solving' | 'ready' | 'error';
 type PendingUrlWrite = { readonly query: string; readonly navigationType: 'PUSH' | 'REPLACE' };
 type ExecuteSolveOptions = { focus?: boolean; message?: string; replace?: boolean; preserveLocationState?: unknown };
+type UpdateDraftOptions = { readonly autosolve?: boolean; readonly message?: string; readonly debounceMs?: number; readonly syncUrl?: boolean; readonly manual?: boolean };
+interface FailedMapSwitchIntent {
+  readonly requiredModelId: string;
+  readonly mutate: (draft: CustomBuildDraft) => CustomBuildDraft;
+  readonly options: UpdateDraftOptions;
+}
+const SOLVE_FAILED_COPY = '方案生成失败。已保留配置，请重试或返回修改。';
 
 export function computeSandboxReplayState(state: { hasError: boolean; isSolving: boolean; pendingInitialReplay: boolean; hasBundle: boolean }): SandboxReplayState {
   if (state.hasError) return 'error';
@@ -58,6 +68,7 @@ const onlyCivDiffers = (a: string, b: string): boolean => {
 export const hasPendingParentClean = (params: URLSearchParams): boolean => hasPendingSandboxLegacyClean(params);
 
 export function useCustomBuildPlanner(core: Core, trees: Trees) {
+  const mapModelsVersion = useSyncExternalStore(subscribeMapModels, getMapModelsVersion, getMapModelsVersion);
   const ctx = useMemo(() => ({ core, trees }), [core, trees]);
   const rulesFor = useMemo(() => rulesForCustomBuild(ctx), [ctx]);
   const [sp, setSp] = useSearchParams();
@@ -79,10 +90,15 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const [bundle, setBundle] = useState<PlannerResultBundle | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSolving, setIsSolving] = useState(false);
+  const [isMapSwitching, setIsMapSwitching] = useState(false);
   const [solveError, setSolveError] = useState<string | null>(null);
   const [externalSyncSeq, setExternalSyncSeq] = useState(0);
   const [initialSolveDone, setInitialSolveDone] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const mapSwitchSeqRef = useRef(0);
+  const pendingMapSwitchRef = useRef<{ readonly seq: number; readonly requiredModelId: string } | null>(null);
+  const failedSwitchIntentRef = useRef<FailedMapSwitchIntent | null>(null);
   const draftRef = useRef(draft);
   const mapRequestErrorRef = useRef(mapRequestError);
   const openingDecodeErrorRef = useRef(openingDecodeError);
@@ -92,6 +108,8 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   const bundleRef = useRef(bundle);
   const setSpRef = useRef(setSp);
   const spRef = useRef(sp);
+  const navigationTypeRef = useRef(navigationType);
+  const civUrlSyncGenRef = useRef(0);
   const locationStateRef = useRef(location.state);
   const didInitialSolve = useRef(false);
   const didCleanInitialHerd = useRef(false);
@@ -106,8 +124,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
   useEffect(() => { setSpRef.current = setSp; }, [setSp]);
   useLayoutEffect(() => {
     spRef.current = sp;
+    navigationTypeRef.current = navigationType;
     locationStateRef.current = location.state;
-  }, [sp, location.state]);
+  }, [sp, navigationType, location.state]);
 
   const clearMapRequestError = useCallback(() => { mapRequestErrorRef.current = null; setMapRequestError(null); }, []);
   const clearOpeningDecodeError = useCallback(() => { openingDecodeErrorRef.current = null; setOpeningDecodeError(null); }, []);
@@ -209,7 +228,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     } catch {
       setIsSolving(false);
       setStatusMessage('');
-      setSolveError('方案生成失败。已保留配置，请重试或返回修改。');
+      setSolveError(SOLVE_FAILED_COPY);
       if (options.focus !== false) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="cbo-solve-error"] button')?.focus());
     }
   }, [ctx, core, writeUrl, commitDraft]);
@@ -237,14 +256,138 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     }
   }, [executeSolve]);
 
+  const invalidatePendingMapSwitch = useCallback(() => {
+    const seq = ++mapSwitchSeqRef.current;
+    ++solveToken.current;
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+    setIsSolving(false);
+    pendingMapSwitchRef.current = null;
+    setIsMapSwitching(false);
+    failedSwitchIntentRef.current = null;
+    setSolveError(null);
+    return seq;
+  }, []);
+
+  const cancelPendingMapSwitch = useCallback(() => {
+    invalidatePendingMapSwitch();
+  }, [invalidatePendingMapSwitch]);
+
+  const hasPendingOrFailedMapSwitch = useCallback(
+    () => pendingMapSwitchRef.current !== null || failedSwitchIntentRef.current !== null,
+    [],
+  );
+
+  const commitMergedDraft = useCallback(
+    (reconciled: ReturnType<typeof reconcileDraftForCivAge>, prevHerd: CustomBuildDraft['herd'], options: UpdateDraftOptions) => {
+      const herdChanged = reconciled.draft.herd !== prevHerd;
+      commitDraft(reconciled.draft, { sync: bundleRef.current === null && (Boolean(options.syncUrl) || herdChanged), generated: false, replace: true });
+      const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
+      if (message) setStatusMessage(message);
+      if (bundleRef.current && ((herdChanged && bundleRef.current.kind === 'plan' && bundleRef.current.trialKind === null) || Boolean(options.autosolve))) {
+        solve(reconciled.draft, { focus: false, message: message || undefined, debounceMs: options.debounceMs });
+      }
+    },
+    [commitDraft, solve],
+  );
+
+  // 模型先于下一帧到达时同步消费尚未落入 draftRef 的纯文明 REPLACE，防同帧竞态丢失文明（issue 2624）。
+  const syncPendingCivFromUrl = useCallback((): CustomBuildDraft => {
+    const curUrl = spRef.current.toString();
+    if (curUrl === lastUrl.current || navigationTypeRef.current !== 'REPLACE' || (initial.hasPlanKeys && !didInitialSolve.current)) {
+      return draftRef.current;
+    }
+    if (!onlyCivDiffers(lastUrl.current, curUrl)) return draftRef.current;
+    if (pendingUrlWrites.current.some((item) => item.query === curUrl && item.navigationType === 'REPLACE')) return draftRef.current;
+    civUrlSyncGenRef.current += 1;
+    lastUrl.current = curUrl;
+    didCleanInitialHerd.current = true;
+    const nextCiv = civByEn(spRef.current.get('civ') ?? '')?.en ?? 'Generic';
+    if (nextCiv === draftRef.current.civ) return draftRef.current;
+    const reconciled = reconcileDraftForCivAge(ctx, { ...copyDraft(draftRef.current), civ: nextCiv });
+    draftRef.current = reconciled.draft;
+    setDraft(reconciled.draft);
+    if (reconciled.notices.length) setStatusMessage(reconciled.notices.join(' '));
+    return reconciled.draft;
+  }, [ctx, initial.hasPlanKeys]);
+
+  const dispatchMapAwareIntent = useCallback(
+    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: UpdateDraftOptions = {}) => {
+      const prevDraft = draftRef.current;
+      const prevHerd = prevDraft.herd;
+      const previewMerged = reconcileDraftForCivAge(ctx, mutate(copyDraft(prevDraft)));
+      const requiredModelId = requiredForDraft(previewMerged.draft);
+      const mapOrPresetChanged =
+        previewMerged.draft.mapId !== prevDraft.mapId || previewMerged.draft.opening.preset !== prevDraft.opening.preset;
+      // 等待期仅修改文明/目标/建筑（未改变 mapId 与 opening.preset）时保留在途地图加载，就绪后基于最新 draftRef 重合并（issue 2624）。
+      if (pendingMapSwitchRef.current !== null && !options.manual && !mapOrPresetChanged) {
+        commitMergedDraft(previewMerged, prevHerd, options);
+        return;
+      }
+      // 任何切换意图在判缓存、判空图、判同图早退之前一律先作废在途请求（issue 2624）。
+      const seq = invalidatePendingMapSwitch();
+      if (requiredModelId === null || getLoadedMapModel(requiredModelId, '1v1')) {
+        commitMergedDraft(previewMerged, prevHerd, options);
+        return;
+      }
+      pendingMapSwitchRef.current = { seq, requiredModelId };
+      setIsMapSwitching(true);
+      const isCurrent = () => isMountedRef.current && mapSwitchSeqRef.current === seq;
+      void loadMapModel(requiredModelId, '1v1')
+        .then(() => {
+          if (!isCurrent()) return;
+          const latestDraft = syncPendingCivFromUrl();
+          const latestPrevHerd = latestDraft.herd;
+          const merged = reconcileDraftForCivAge(ctx, mutate(copyDraft(latestDraft)));
+          if (requiredForDraft(merged.draft) !== requiredModelId) {
+            pendingMapSwitchRef.current = null;
+            setIsMapSwitching(false);
+            return;
+          }
+          pendingMapSwitchRef.current = null;
+          setIsMapSwitching(false);
+          commitMergedDraft(merged, latestPrevHerd, options);
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent()) return;
+          handleDynamicImportError(
+            error,
+            () => {
+              if (!isCurrent()) return;
+              pendingMapSwitchRef.current = null;
+              setIsMapSwitching(false);
+              failedSwitchIntentRef.current = { requiredModelId, mutate, options };
+              setSolveError(SOLVE_FAILED_COPY);
+            },
+            { manual: Boolean(options.manual), shouldProceed: isCurrent },
+          );
+        });
+    },
+    [ctx, invalidatePendingMapSwitch, commitMergedDraft, syncPendingCivFromUrl],
+  );
+
   const retrySolve = useCallback(() => {
+    const failed = failedSwitchIntentRef.current;
+    if (failed) {
+      dispatchMapAwareIntent(failed.mutate, { ...failed.options, manual: true });
+      return;
+    }
     const last = lastSolveRef.current;
     if (!last) return;
     const input = customBuildConfigKey(last.input) === customBuildConfigKey(draftRef.current) ? copyDraft(last.input) : copyDraft(draftRef.current);
     solve(input, { ...last.options, focus: true, debounceMs: 0 });
-  }, [solve]);
+  }, [dispatchMapAwareIntent, solve]);
 
-  useEffect(() => () => { if (debounceTimer.current) clearTimeout(debounceTimer.current); }, []);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      mapSwitchSeqRef.current += 1;
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (hasPendingParentClean(sp) || !initial.hasPlanKeys || didInitialSolve.current || sp.toString() !== lastUrl.current) return;
@@ -283,9 +426,14 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
       didCleanInitialHerd.current = true;
       return;
     }
-    const token = ++solveToken.current;
+    // 仅改文明的 URL REPLACE 在途切图期间不得作废 mapSwitchSeqRef，避免吞掉正在加载的地图（issue 2624）。
+    const preservePendingForCiv = isCivOnlyReplace && pendingMapSwitchRef.current !== null;
+    const seq = preservePendingForCiv ? mapSwitchSeqRef.current : invalidatePendingMapSwitch();
+    const token = solveToken.current;
+    const civSyncGen = civUrlSyncGenRef.current;
+    const isCurrent = () => isMountedRef.current && mapSwitchSeqRef.current === seq;
     const frame = requestAnimationFrame(() => {
-      if (token !== solveToken.current) return;
+      if (token !== solveToken.current || !isCurrent() || civSyncGen !== civUrlSyncGenRef.current) return;
       lastUrl.current = current;
       didCleanInitialHerd.current = true;
       if (isCivOnlyReplace) {
@@ -302,46 +450,68 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
         }
         return;
       }
-      markInitialSolveDone();
-      setStatusMessage('');
-      openingDraftErrorsRef.current = false;
-      setExternalSyncSeq((v) => v + 1);
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
-      unknownRef.current = decoded.unknown;
-      setUnknown(decoded.unknown);
-      preservedFutureRef.current = decoded.preservedFutureParams;
-      setPreservedFuture(decoded.preservedFutureParams);
-      mapRequestErrorRef.current = decoded.mapRequestError;
-      setMapRequestError(decoded.mapRequestError);
-      openingDecodeErrorRef.current = decoded.openingDecodeError;
-      setOpeningDecodeError(decoded.openingDecodeError);
-      setNotices([...decoded.notices, ...reconciled.notices]);
-      draftRef.current = reconciled.draft;
-      setDraft(reconciled.draft);
-      if (decoded.hasPlanKeys) executeSolve(reconciled.draft, { focus: false, replace: true, preserveLocationState: location.state });
-      else {
-        bundleRef.current = null;
-        setBundle(null);
-        if (decoded.shouldCleanHerd) stripHerdFromUrl(location.state);
+      const requiredModelId = requiredForDraft(reconciled.draft);
+      const applyExternalDecoded = (merged: ReturnType<typeof reconcileDraftForCivAge>) => {
+        markInitialSolveDone();
+        setStatusMessage('');
+        openingDraftErrorsRef.current = false;
+        setExternalSyncSeq((v) => v + 1);
+        unknownRef.current = decoded.unknown;
+        setUnknown(decoded.unknown);
+        preservedFutureRef.current = decoded.preservedFutureParams;
+        setPreservedFuture(decoded.preservedFutureParams);
+        mapRequestErrorRef.current = decoded.mapRequestError;
+        setMapRequestError(decoded.mapRequestError);
+        openingDecodeErrorRef.current = decoded.openingDecodeError;
+        setOpeningDecodeError(decoded.openingDecodeError);
+        setNotices([...decoded.notices, ...merged.notices]);
+        draftRef.current = merged.draft;
+        setDraft(merged.draft);
+        if (decoded.hasPlanKeys) executeSolve(merged.draft, { focus: false, replace: true, preserveLocationState: location.state });
+        else {
+          bundleRef.current = null;
+          setBundle(null);
+          if (decoded.shouldCleanHerd) stripHerdFromUrl(location.state);
+        }
+      };
+      if (requiredModelId === null || getLoadedMapModel(requiredModelId, '1v1')) {
+        applyExternalDecoded(reconciled);
+        return;
       }
+      pendingMapSwitchRef.current = { seq, requiredModelId };
+      setIsMapSwitching(true);
+      void loadMapModel(requiredModelId, '1v1')
+        .then(() => {
+          if (!isCurrent()) return;
+          pendingMapSwitchRef.current = null;
+          setIsMapSwitching(false);
+          if (requiredForDraft(reconciled.draft) !== requiredModelId) return;
+          applyExternalDecoded(reconciled);
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent()) return;
+          handleDynamicImportError(
+            error,
+            () => {
+              if (!isCurrent()) return;
+              pendingMapSwitchRef.current = null;
+              setIsMapSwitching(false);
+              setSolveError(SOLVE_FAILED_COPY);
+            },
+            { manual: false, shouldProceed: isCurrent },
+          );
+        });
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone, stripHerdFromUrl]);
+  }, [sp, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone, stripHerdFromUrl, invalidatePendingMapSwitch]);
 
   const updateDraft = useCallback(
-    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean } = {}) => {
-      const prevHerd = draftRef.current.herd;
-      const reconciled = reconcileDraftForCivAge(ctx, mutate(copyDraft(draftRef.current)));
-      const herdChanged = reconciled.draft.herd !== prevHerd;
-      commitDraft(reconciled.draft, { sync: bundleRef.current === null && (Boolean(options.syncUrl) || herdChanged), generated: false, replace: true });
-      const message = [...reconciled.notices, ...(options.message ? [options.message] : [])].join(' ');
-      if (message) setStatusMessage(message);
-      if (bundleRef.current && ((herdChanged && bundleRef.current.kind === 'plan' && bundleRef.current.trialKind === null) || Boolean(options.autosolve))) {
-        solve(reconciled.draft, { focus: false, message: message || undefined, debounceMs: options.debounceMs });
-      }
+    (mutate: (draft: CustomBuildDraft) => CustomBuildDraft, options: UpdateDraftOptions = {}) => {
+      dispatchMapAwareIntent(mutate, options);
     },
-    [ctx, commitDraft, solve],
+    [dispatchMapAwareIntent],
   );
 
   const generate = useCallback(() => solve(draftRef.current), [solve]);
@@ -389,13 +559,17 @@ export function useCustomBuildPlanner(core: Core, trees: Trees) {
     );
   }, [updateDraft]);
 
-  const preview = useMemo(() => previewSteadyState(ctx, draft, { hasMapRequestError: mapRequestError !== null }), [ctx, draft, mapRequestError]);
+  const preview = useMemo(() => {
+    void mapModelsVersion;
+    return previewSteadyState(ctx, draft, { hasMapRequestError: mapRequestError !== null });
+  }, [ctx, draft, mapRequestError, mapModelsVersion]);
   const isDirty = !!bundle && customBuildConfigKey(bundle.draft) !== customBuildConfigKey(draft);
-  const replayState = computeSandboxReplayState({ hasError: solveError !== null, isSolving, pendingInitialReplay: initial.hasPlanKeys && !initialSolveDone && !bundle && !hasPendingParentClean(sp), hasBundle: bundle !== null });
+  const replayState = computeSandboxReplayState({ hasError: solveError !== null, isSolving: isSolving || isMapSwitching, pendingInitialReplay: initial.hasPlanKeys && !initialSolveDone && !bundle && !hasPendingParentClean(sp), hasBundle: bundle !== null });
   const shareQuery = useMemo(() => encodeCustomBuildQuery(bundle ? bundle.draft : draft, { generated: true, unknown, preservedFutureParams: preservedFuture }), [bundle, draft, unknown, preservedFuture]);
 
   return {
     draft, notices, mapRequestError, clearMapRequestError, openingDecodeError, clearOpeningDecodeError, setOpeningDraftErrors, externalSyncSeq, syncMapInUrl,
+    cancelPendingMapSwitch, hasPendingOrFailedMapSwitch, isMapSwitching,
     statusMessage, isSolving, solveError, retrySolve, replayState, bundle, preview, isDirty, shareQuery, updateDraft, generate, updateOverrides, resetOverrides, setStep, setTimelineSetting,
   };
 }

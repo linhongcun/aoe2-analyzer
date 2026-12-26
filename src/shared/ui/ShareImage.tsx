@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { sharePageUrl, SITE_NAME } from '../../domain/sharePage';
+import { sharePageUrl, SITE_NAME } from '../../domain/shareUrl';
 import { Icon } from './Icon';
 import '../styles/share.css';
 

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://linhongcun.github.io/aoe2-analyzer/schema/data-civ-share-meta.json",
+  "type": "object",
+  "propertyNames": { "pattern": "^[A-Za-z]+$" },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "title": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+      "icon": { "$ref": "common.defs.json#/$defs/nonEmptyString" },
+      "stats": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "string" },
+            { "type": ["string", "number"] }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "minItems": 1
+      },
+      "note": { "$ref": "common.defs.json#/$defs/nonEmptyString" }
+    },
+    "required": ["title", "icon", "stats", "note"],
+    "additionalProperties": false
+  }
+}

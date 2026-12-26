@@ -1,9 +1,10 @@
 /** Issue 1912 / issue 2619：科技模拟器工作台 URL 查询参数编解码与 localStorage 记忆安全读写（CORE-free）。 */
 import { isPlainRecord, parsePosInt } from '../shared/utils/queryCodec';
+import { parseSimTabHint, type SimWorkbenchTab } from './simLandingTab';
+export { resolveSimulatorLandingTab, type SimLandingTabResolution, type SimWorkbenchTab } from './simLandingTab';
 
 export const SIM_LAST_STORAGE_KEY = 'aoe2-sim-last-v1';
 export const SIM_LAST_STORAGE_VERSION = 1;
-export type SimWorkbenchTab = 'stats' | 'audit';
 const CONFIG_QUERY_KEYS = new Set(['u', 'civ', 'age', 'techs', 'cmp', 'relics', 'opp']);
 const RECOGNIZED_QUERY_KEYS = new Set([...CONFIG_QUERY_KEYS, 'tab']);
 
@@ -19,14 +20,6 @@ export interface ParsedSimWorkbenchQuery {
   cmp: string | null; relicsRaw: string | null;
   oppRaw: string | null; oppValues: readonly string[]; hasOppParam: boolean; oppDuplicate: boolean;
   explicitTab: SimWorkbenchTab | null; hasTabParam: boolean; tabDirty: boolean; dirty: boolean;
-}
-
-export interface SimLandingTabResolution {
-  readonly tab: SimWorkbenchTab;
-  readonly source: 'explicit-tab' | 'focus-audit' | 'opp-param' | 'default';
-  readonly canonicalTab: SimWorkbenchTab | undefined;
-  readonly targetsAuditFocus: boolean;
-  readonly consumedFocusAudit: boolean;
 }
 
 /** 严格 4 段 opp 参数解析：uid.civ.age.techs（拒绝 3/5 段、乱码、越界与非安全整数）。 */
@@ -109,49 +102,17 @@ export function parseSimWorkbenchQuery(search: string): ParsedSimWorkbenchQuery 
 
   const tabValues = params.getAll('tab');
   const hasTabParam = tabValues.length > 0;
-  let explicitTab: SimWorkbenchTab | null = null;
+  const { explicitTab } = parseSimTabHint(search);
   let tabDirty = false;
-  if (hasTabParam) {
-    if (tabValues.length === 1 && (tabValues[0] === 'stats' || tabValues[0] === 'audit')) {
-      explicitTab = tabValues[0];
-    } else {
-      tabDirty = true;
-      dirty = true;
-    }
+  if (hasTabParam && explicitTab === null) {
+    tabDirty = true;
+    dirty = true;
   }
 
   return {
     hasExplicitParams, hasUnitParam, rawUnit, unitId, hasCivParam, rawCiv, age, techIds, cmp, relicsRaw,
     oppRaw, oppValues, hasOppParam, oppDuplicate, explicitTab, hasTabParam, tabDirty, dirty,
   };
-}
-
-/** 4 级落点优先级纯函数：explicit tab -> focusAudit -> opp param -> default stats。 */
-export function resolveSimulatorLandingTab(
-  parsed: Pick<ParsedSimWorkbenchQuery, 'explicitTab' | 'hasOppParam'>,
-  state: unknown,
-): SimLandingTabResolution {
-  const rec = isPlainRecord(state) ? state : null;
-  const focusAudit = rec?.focusAudit === true;
-  const hasOpp = parsed.hasOppParam;
-
-  if (parsed.explicitTab !== null) {
-    const keepStats = parsed.explicitTab === 'stats' && hasOpp;
-    return {
-      tab: parsed.explicitTab,
-      source: 'explicit-tab',
-      canonicalTab: parsed.explicitTab === 'audit' ? 'audit' : keepStats ? 'stats' : undefined,
-      targetsAuditFocus: parsed.explicitTab === 'audit',
-      consumedFocusAudit: focusAudit,
-    };
-  }
-  if (focusAudit) {
-    return { tab: 'audit', source: 'focus-audit', canonicalTab: 'audit', targetsAuditFocus: true, consumedFocusAudit: true };
-  }
-  if (hasOpp) {
-    return { tab: 'audit', source: 'opp-param', canonicalTab: undefined, targetsAuditFocus: true, consumedFocusAudit: false };
-  }
-  return { tab: 'stats', source: 'default', canonicalTab: undefined, targetsAuditFocus: false, consumedFocusAudit: false };
 }
 
 export function encodeSimWorkbenchQuery(input: {

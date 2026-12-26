@@ -6,7 +6,7 @@ import { regionalBuildings } from '../../../domain/civBuildings';
 import { civRegionalUnitItems, civUniqueTechs, civUniqueUnitItems } from '../../../domain/civKit';
 import { catalogCivByRouteEn, civEnCasePath } from '../../../domain/civRoute';
 import { DLCS } from '../../../domain/dlc';
-import { resolveLegacyCivFormationRedirect } from '../../../domain/formationRoute';
+import { resolveLegacyCivFormationRedirect } from '../../../domain/civFormationLegacyRedirect';
 import { civKitTechInsights } from '../../../domain/insights';
 import { AGE_ZH } from '../../../domain/ratings';
 import { hasPendingTreeSummaryFocus } from '../../../domain/routeScroll';

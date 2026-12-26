@@ -91,13 +91,18 @@ const topLandStats = (en) => {
     .slice(0, 3)
     .map(({ label, score }) => [label, `${score.toFixed(1)} / 10`]);
 };
+const civShareMeta = {};
 for (const c of read('civs')) {
+  const icon = `img/civs/${c.en.toLowerCase()}.webp`;
+  const stats = topLandStats(c.en);
+  const note = `基于 DE ${dataBuild} 游戏数据派生的模型指数，不代表胜率。`;
   add(`/civ/${c.en}`, c.zh, `${c.zh}（${c.en}）：文明加成、特色单位、科技与科技树。`, {
     kind: 'civ',
-    icon: `img/civs/${c.en.toLowerCase()}.webp`,
-    stats: topLandStats(c.en),
-    note: `基于 DE ${dataBuild} 游戏数据派生的模型指数，不代表胜率。`,
+    icon,
+    stats,
+    note,
   });
+  civShareMeta[c.en] = { title: c.zh, icon, stats, note };
   c.bon.forEach((text, i) => add(`/civ/${c.en}/bonus/${i}`, `${c.zh}加成 ${i + 1}`, text));
   add(`/civ/${c.en}/bonus/team`, `${c.zh}团队加成`, c.tb);
 }
@@ -108,9 +113,13 @@ const ordered = {};
 for (const key of Object.keys(previous)) if (pages[key]) ordered[key] = pages[key];
 for (const key of Object.keys(pages)) if (!ordered[key]) ordered[key] = pages[key];
 const contents = JSON.stringify(ordered) + '\n';
+const civShareTarget = path.join(root, 'data/game/civ-share-meta.json');
+const civShareContents = JSON.stringify(civShareMeta) + '\n';
 if (process.argv.includes('--check')) {
   if (readFileSync(target, 'utf8') !== contents) throw new Error('page-metadata.json 需要重新生成');
+  if (readFileSync(civShareTarget, 'utf8') !== civShareContents) throw new Error('civ-share-meta.json 需要重新生成');
 } else {
   writeFileSync(target, contents);
+  writeFileSync(civShareTarget, civShareContents);
 }
-console.log(`页面元数据：${Object.keys(pages).length} 页`);
+console.log(`页面元数据：${Object.keys(pages).length} 页（文明分享卡切片：${Object.keys(civShareMeta).length} 个文明）`);

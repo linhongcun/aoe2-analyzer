@@ -4,7 +4,7 @@ import type { Core } from '../../../data';
 import { civByEn } from '../../../data';
 import { TEAM_BONUSES, unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
-import { sharePageUrl } from '../../../domain/sharePage';
+import { sharePageUrl } from '../../../domain/shareUrl';
 import { buildSimEffectiveCost, presetCostTechIds } from '../../../domain/simEffectiveCost';
 import { buildSimPresetTargets, resolveActiveSimPreset, type SimPresetState } from '../../../domain/simPresetState';
 import { summarizeSimResearch } from '../../../domain/simResearchCost';

@@ -2,7 +2,7 @@
 import { clamp } from './shared/formatNumbers';
 import { normalizeFullRoute } from './portalNavigation';
 import { parseUnitPath } from './simRoute';
-import { parseSimWorkbenchQuery, resolveSimulatorLandingTab } from './simWorkbenchCodec';
+import { parseSimTabHint, resolveSimulatorLandingTab } from './simLandingTab';
 import { readTreeSummaryMemory } from './treeSummaryNavigation';
 import { hasUnitRankTechParam } from './unitRankQueryParam';
 
@@ -234,8 +234,7 @@ export function detectExplicitScrollTarget(
   }
 
   if (navigationType !== 'POP' && norm === '/simulator') {
-    const parsedSim = parseSimWorkbenchQuery(search);
-    const landing = resolveSimulatorLandingTab(parsedSim, state);
+    const landing = resolveSimulatorLandingTab(parseSimTabHint(search), state);
     if (landing.targetsAuditFocus && (landing.source === 'focus-audit' || navigationType === 'PUSH')) {
       return { kind: 'state-focus', value: 'sim-tech-audit' };
     }

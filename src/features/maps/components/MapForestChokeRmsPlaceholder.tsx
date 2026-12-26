@@ -2,8 +2,8 @@
  * 黑森林 1v1 极端 0 局静态 RMS 约束占位卡（Issue 1997，态 C）。
  * 严禁编造实测数值或灰显 1v1 规模按钮；诚实披露 2026-09-16 退池原因并提供一键切回已满校准 4v4 边家主按钮。
  */
-import { getMapPhysicalModel } from '../../../data/mapModels';
-import { resolveMapCalibrationSummary, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { getMapModelIndex } from '../../../data/mapModelsIndex';
+import type { MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { Icon } from '../../../shared/ui/Icon';
@@ -15,9 +15,8 @@ interface MapForestChokeRmsPlaceholderProps {
 }
 
 export function MapForestChokeRmsPlaceholder({ model, calibration, onSwitchTo4v4 }: MapForestChokeRmsPlaceholderProps) {
-  const model4v4 = getMapPhysicalModel(model.mapId, '4v4');
-  const cal4v4 = model4v4 ? resolveMapCalibrationSummary(model4v4) : null;
-  const n4Text = cal4v4 && cal4v4.sampleMatchCount > 0 ? `${formatMapInt(cal4v4.sampleMatchCount)} 局排位实测` : '团战满校准档';
+  const idx4v4 = getMapModelIndex(model.mapId, '4v4');
+  const n4Text = idx4v4 && idx4v4.sampleMatchCount > 0 ? `${formatMapInt(idx4v4.sampleMatchCount)} 局排位实测` : '团战满校准档';
   const insideGoldTiles = model.zones.inside.gold.clusters.map((c) => c.tiles).join(' + ');
   const insideStoneTiles = model.zones.inside.stone.clusters.reduce((sum, c) => sum + c.tiles, 0);
 

@@ -21,7 +21,6 @@ import {
   MIXED_MAX_GARRISON_GROUPS,
   type MixedBuildingGarrisonInput,
   type MixedBuildingInput,
-  type MixedBuildingPlacement,
   type MixedGarrisonEntry,
 } from '../../../domain/mixedDuelParams';
 import {
@@ -40,6 +39,9 @@ import type { Building, Effect, StatSet, Tech, Unit } from '../../../domain/type
 import { resolveUnitOrForm } from '../../../domain/unitForm';
 import type { IconName } from '../../../shared/ui/Icon';
 import { isUnavail, resolve, type Resolved } from './duelSide';
+import { BUILDING_PLACEMENT_META } from './mixedBuildingMeta';
+
+export { BUILDING_PLACEMENT_META };
 
 export const RELIC_GARRISON_ID = 285;
 export const BOMBARD_TOWER_ID = 236;
@@ -62,12 +64,6 @@ const DEFAULT_BUILDING_PRIORITY: Readonly<Record<number, readonly number[]>> = {
   3: [82, 1251, 1665, 234, 1806, 79, 109],
   2: [1665, 79, 109],
   1: [109, 1665],
-};
-
-export const BUILDING_PLACEMENT_META: Readonly<Record<MixedBuildingPlacement, { label: string; desc: string }>> = {
-  front: { label: '阵前抗伤', desc: '位于野战兵前方，优先承伤吸引火力' },
-  middle: { label: '居中护兵', desc: '与野战兵并排交错，兼顾抗伤与掩护' },
-  rear: { label: '阵后火力', desc: '位于野战兵后方，由前排挡拆持续输出' },
 };
 
 export interface MixedSideEntityCounts {

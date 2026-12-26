@@ -1,7 +1,7 @@
 /** 单位 PK 结果分享图。沿用 ShareImage 的绘制/复制回执状态机，但按结果区契约在图内省略过长地址并写明战报口径。 */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { sharePageUrl, SITE_NAME } from '../../../domain/sharePage';
+import { sharePageUrl, SITE_NAME } from '../../../domain/shareUrl';
 import { Icon } from '../../../shared/ui/Icon';
 import '../../../shared/styles/share.css';
 

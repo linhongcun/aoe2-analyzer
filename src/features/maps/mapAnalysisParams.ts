@@ -1,14 +1,15 @@
 /** 纯物理建模 6 键 Canonical URL 编解码、无效条件校验提示、同图切档保留与沙盘透传（CORE-free）。 */
-import { getMapPhysicalModel } from '../../data/mapModels';
+import { getMapModelIndex } from '../../data/mapModelsIndex';
 import { buildDomainMapSandboxHref, serializeCanonicalMapDetailParams } from '../../domain/mapDetailHref';
-import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from '../../domain/mapHerdPresets';
-import type { DistanceTier, EnclosedKind, MapHerdPresetId, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../../domain/mapModelTypes';
+import { DEFAULT_MAP_HERD_PRESET_ID, isMapHerdPresetId } from '../../domain/mapHerdPresets';
+import type { DistanceTier, EnclosedKind, MapHerdPresetId, MapMatchSize, MapPhysicalModel, MapPlayerRole, MapSpatialRouteId } from '../../domain/mapModelTypes';
 import {
   defaultRoleForMatchSize,
   defaultRoleForModel,
   getAvailableRolesForModel,
   getDefaultMatchSizeForMap,
   isMapMatchSize,
+  lookupMapModelSync,
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../domain/mapSpatial';
@@ -74,7 +75,7 @@ function isEquivalentSecondaryRoute(
   size: MapMatchSize,
   role: MapPlayerRole,
   routeFamily: ReturnType<typeof resolveRouteFamilyForModel>,
-  model?: ReturnType<typeof getMapPhysicalModel>,
+  model?: MapPhysicalModel,
 ): boolean {
   if (!normalized || rawRoute === normalized) return true;
   if (allowedPrimaryRoutesFor(size, role, routeFamily, model).includes(rawRoute as MapSpatialRouteId)) return true;
@@ -87,16 +88,17 @@ function isEquivalentSecondaryRoute(
 function hasHerdChoiceFor(mapId: string, defaultSize: MapMatchSize, explicit?: boolean): boolean {
   if (explicit !== undefined) return explicit;
   if (!mapId) return true;
-  const model = getMapPhysicalModel(mapId, defaultSize) ?? getMapPhysicalModel(mapId);
-  return model ? hasMapHerdChoice(model) : false;
+  const idx = getMapModelIndex(mapId, defaultSize);
+  return Boolean(idx?.hasHerdChoice);
 }
 
 export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseMapAnalysisOptions): ParsedMapAnalysisParams {
   const invalidFields: string[] = [];
   const rawMapId = options?.mapId?.trim() || params.get('map')?.trim() || '';
   const defaultSize = options?.defaultSize ?? getDefaultMatchSizeForMap(rawMapId, options?.availableSizes);
-  const model = rawMapId ? (getMapPhysicalModel(rawMapId, defaultSize) ?? getMapPhysicalModel(rawMapId)) : undefined;
-  const isOpenMap = options?.isOpenMap ?? model?.topology.enclosedKind === 'open';
+  const model = rawMapId ? (lookupMapModelSync(rawMapId, defaultSize) ?? lookupMapModelSync(rawMapId, '1v1')) : undefined;
+  const idx = rawMapId ? getMapModelIndex(rawMapId, defaultSize) : undefined;
+  const isOpenMap = options?.isOpenMap ?? (model?.topology.enclosedKind ?? idx?.enclosedKind) === 'open';
 
   const sizeP = readSingleParam(params, 'size');
   const fallbackSize =
@@ -108,10 +110,11 @@ export function parseMapAnalysisParams(params: URLSearchParams, options?: ParseM
     size = sizeP.raw;
   }
 
-  const sizeModel = rawMapId ? getMapPhysicalModel(rawMapId, size) : undefined;
-  const enclosedKind = options?.enclosedKind ?? sizeModel?.topology.enclosedKind ?? model?.topology.enclosedKind;
+  const sizeModel = rawMapId ? lookupMapModelSync(rawMapId, size) : undefined;
+  const sizeIdx = rawMapId ? getMapModelIndex(rawMapId, size) : undefined;
+  const enclosedKind = options?.enclosedKind ?? sizeModel?.topology.enclosedKind ?? sizeIdx?.enclosedKind ?? model?.topology.enclosedKind;
   const routeFamily = resolveRouteFamilyForModel(sizeModel ?? model, isOpenMap, enclosedKind);
-  const isNomadLayout = options?.isScatteredNomad ?? (sizeModel?.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad';
+  const isNomadLayout = options?.isScatteredNomad ?? (sizeModel ? (sizeModel.teamLayout.spawnLayoutKind ?? 'ring_team_positions') === 'scattered_nomad' : Boolean(sizeIdx?.isScatteredNomad));
 
   const roleP = readSingleParam(params, 'role');
   const role: MapPlayerRole = isNomadLayout
@@ -182,15 +185,18 @@ export function computeSwitchSizeTransition(args: {
   const { mapId, current, nextSize, isOpenMap, isScatteredNomad } = args;
   if (isScatteredNomad) return { nextState: { ...current, size: nextSize, role: 'solo', route: null }, notice: '' };
 
-  const nextModel = getMapPhysicalModel(mapId, nextSize);
-  const nextFamily = resolveRouteFamilyForModel(nextModel, isOpenMap);
+  const nextModel = lookupMapModelSync(mapId, nextSize);
+  const nextIdx = getMapModelIndex(mapId, nextSize);
+  const nextFamily = resolveRouteFamilyForModel(nextModel, isOpenMap, nextIdx?.enclosedKind);
   const nextRoles = nextModel
     ? getAvailableRolesForModel(nextModel)
-    : nextSize === '1v1'
-      ? (['solo'] as const)
-      : nextSize === '2v2'
-        ? (['flank'] as const)
-        : (['flank', 'pocket'] as const);
+    : nextIdx
+      ? nextIdx.availableRoles
+      : nextSize === '1v1'
+        ? (['solo'] as const)
+        : nextSize === '2v2'
+          ? (['flank'] as const)
+          : (['flank', 'pocket'] as const);
   const roleStillValid = nextRoles.includes(current.role);
   const nextRole: MapPlayerRole = roleStillValid ? current.role : nextModel ? defaultRoleForModel(nextModel) : defaultRoleForMatchSize(nextSize);
 

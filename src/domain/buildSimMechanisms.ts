@@ -19,7 +19,6 @@ import {
   mapucheNotes,
   mapucheRowAllowed,
   MAPUCHE_MODEL_NOTE,
-  type MapucheContext,
 } from './mapucheEconomy';
 /** Declarative extension points for opening mechanics; source guards remain explicit and fail closed. */
 import type { BuildOrder } from './buildOrder';
@@ -27,7 +26,9 @@ import type { EcoData, EffectRow, SimParams } from './buildSim';
 import type { simScope } from './buildSimCoverage';
 import type { Mods, RowApplication } from './buildSimEffects';
 import { TC_BY_AGE } from './buildSimEffects';
-import { FARM_PHYSICS } from './buildSimPhysics';
+import { FARM_PHYSICS } from './farmPhysicsConstants';
+import { CIV_MECHANISM_KEYS, mechanismContext, type MechanismContext } from './buildSimMechanismMeta';
+export { CIV_MECHANISM_KEYS, mechanismContext, type MechanismContext };
 import { CONSTRUCTION_DATA } from '../data/construction';
 import * as rules from './buildSimCivRules';
 import { weiRewardFamily, WEI_SPAWN_ASSUMPTION, WEI_KNIGHT_TEMPLATE_NOTE } from './weiEconomy';
@@ -49,22 +50,6 @@ import { DATA_PATCH, SOURCE_PINS } from '../data/sources';
 import { isAgeTech } from './gameIds';
 import { SPECIAL_INCOME, SPECIAL_INCOME_EXCEPTIONS } from './specialIncome';
 import type { CivContext } from './civModel';
-export interface MechanismContext {
-  romans?: ReturnType<typeof romanContext>;
-  poles?: ReturnType<typeof polishContext>;
-  gurjaras?: ReturnType<typeof gurjaraContext>;
-  mapuche?: MapucheContext;
-  chinese?: ReturnType<typeof chineseContext>;
-  jurchens?: ReturnType<typeof jurchenContext>;
-  sicilianRows?: EffectRow[];
-  sicilianBuildings?: EcoData['buildings'];
-  slavs?: ReturnType<typeof slavicContext>;
-  khmer?: ReturnType<typeof khmerContext>;
-  weiRewards: ReturnType<typeof weiRewardFamily>;
-  bengaliRewards?: ReturnType<typeof bengaliRewardFamily>;
-  armenians?: ReturnType<typeof armenianContext>;
-  georgians?: ReturnType<typeof georgianContext>;
-}
 type Scope = ReturnType<typeof simScope>;
 type Assumptions = { eco: EcoData; bo: BuildOrder; params: SimParams; scope: () => Scope; ctx?: CivContext };
 export type ModelSource = {
@@ -264,10 +249,8 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     assumptions: (input) => khmerModel.assumptions?.({ eco: input.eco, bo: input.bo, ctx: input.ctx ?? khmerModel.context(input.eco) }) ?? [],
   },
 };
-export const CIV_MECHANISM_KEYS = Object.freeze(Object.keys(CIV_MECHANISMS));
 const DEFAULT_MECHANISM: CivMechanism = { source: { status: 'legacy', patch: DATA_PATCH.build } };
 export const civMechanism = (civ?: string): CivMechanism => CIV_MECHANISMS[civ ?? ''] ?? DEFAULT_MECHANISM;
-export const mechanismContext = (eco: EcoData, civ?: string): MechanismContext => ({ weiRewards: null, ...civMechanism(civ).context?.(eco) });
 export const mechanismAssumptions = (civ: string, input: Assumptions): string[] => {
   const model = civMechanism(civ);
   const ctx = input.ctx ?? model.civContext?.(input.eco) ?? { reasons: [] };

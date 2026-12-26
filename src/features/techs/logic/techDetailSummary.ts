@@ -1,7 +1,7 @@
 import { ECO } from '../../../data/eco';
 import { civByEn } from '../../../data';
 import { AGE_ZH } from '../../../domain/ratings';
-import { norm } from '../../../domain/search';
+import { norm } from '../../../domain/searchText';
 import { browseAffected, browseGroupCount, effectClause, type TechEffectEntry } from '../../../domain/techDetailView';
 import type { Families, LineEntry } from '../../../domain/family';
 import type { Building, Tech, Unit } from '../../../domain/types';

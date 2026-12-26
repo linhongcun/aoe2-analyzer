@@ -1,19 +1,16 @@
 /** 沙盘底部单行默认折叠模型说明（Issue 2004 / Issue 2005 / Issue 2388 冻结共享契约 · 零仿真引擎冷载导入）。 */
-import { getMapPhysicalModel } from '../../data/mapModels';
-import { resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import { getMapModelIndex } from '../../data/mapModelsIndex';
 import { formatMapTiles1 } from '../../domain/mapMetricFormat';
 import { Icon } from '../../shared/ui/Icon';
 
 export function SandboxScienceFooter() {
-  const arabiaModel = getMapPhysicalModel('arabia', '1v1');
-  const arabiaCal = arabiaModel ? resolveMapCalibrationSummary(arabiaModel) : null;
-  const arabiaSec = arabiaModel?.distances.secondaryGoldFromTcTiles;
-  const arabiaCalibrated = arabiaCal?.state === 'calibrated' && arabiaSec?.status === 'known';
+  const arabiaIdx = getMapModelIndex('arabia', '1v1');
+  const arabiaSec = arabiaIdx?.secondaryGoldRange;
+  const arabiaCalibrated = arabiaIdx?.state === 'calibrated' && Boolean(arabiaSec);
 
-  const arenaModel = getMapPhysicalModel('arena', '1v1');
-  const arenaCal = arenaModel ? resolveMapCalibrationSummary(arenaModel) : null;
-  const arenaSec = arenaModel?.distances.secondaryGoldFromTcTiles;
-  const arenaCalibrated = arenaCal?.state === 'calibrated' && arenaSec?.status === 'known';
+  const arenaIdx = getMapModelIndex('arena', '1v1');
+  const arenaSec = arenaIdx?.secondaryGoldRange;
+  const arenaCalibrated = arenaIdx?.state === 'calibrated' && Boolean(arenaSec);
 
   return (
     <details className="sbx-model-note" data-testid="sandbox-science-footer">
@@ -34,11 +31,11 @@ export function SandboxScienceFooter() {
         </p>
         <p>
           <strong>地图距离：</strong>
-          {arabiaCalibrated && arabiaCal && arabiaSec?.status === 'known' ? (
+          {arabiaCalibrated && arabiaIdx && arabiaSec ? (
             <>
-              阿拉伯半岛 <span className="num nw">1v1</span> 取自 <span className="num nw">{arabiaCal.sampleMatchCount} 局</span>实测统计（副金约{' '}
+              阿拉伯半岛 <span className="num nw">1v1</span> 取自 <span className="num nw">{arabiaIdx.sampleMatchCount} 局</span>实测统计（副金约{' '}
               <span className="num nw">
-                {formatMapTiles1(arabiaSec.range.min)}–{formatMapTiles1(arabiaSec.range.max)} 格
+                {formatMapTiles1(arabiaSec.min)}–{formatMapTiles1(arabiaSec.max)} 格
               </span>
               ）；
             </>
@@ -47,11 +44,11 @@ export function SandboxScienceFooter() {
               阿拉伯半岛 <span className="num nw">1v1</span> 取自同版录像实测下界；
             </>
           )}
-          {arenaCalibrated && arenaCal && arenaSec?.status === 'known' ? (
+          {arenaCalibrated && arenaIdx && arenaSec ? (
             <>
-              竞技场 <span className="num nw">1v1</span> 取自 <span className="num nw">{arenaCal.sampleMatchCount} 局</span>实测统计（次金约{' '}
+              竞技场 <span className="num nw">1v1</span> 取自 <span className="num nw">{arenaIdx.sampleMatchCount} 局</span>实测统计（次金约{' '}
               <span className="num nw">
-                {formatMapTiles1(arenaSec.range.min)}–{formatMapTiles1(arenaSec.range.max)} 格
+                {formatMapTiles1(arenaSec.min)}–{formatMapTiles1(arenaSec.max)} 格
               </span>
               ）。
             </>

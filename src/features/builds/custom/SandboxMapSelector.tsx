@@ -3,6 +3,7 @@
  */
 import { useRef, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { preloadMapModel } from '../../../data/mapModelsLoader';
 import { BUILD_MAP_TIER_LABELS, getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { getMapHerdPresets, hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
@@ -74,7 +75,10 @@ export function SandboxMapSelector({
             <button
               key={testKey} ref={(el) => { btnRefs.current[idx] = el; }} type="button"
               className={`sbx-map-card${selected ? ' is-on' : ''}`} data-testid={`sbx-map-opt-${testKey}`} aria-pressed={selected}
-              onKeyDown={(e) => onGroupKeyDown(e, idx)} onClick={(e) => onSelectMap(opt.mapId, e.currentTarget)}
+              onKeyDown={(e) => onGroupKeyDown(e, idx)}
+              onPointerEnter={() => { if (opt.mapId) preloadMapModel(opt.mapId, '1v1'); }}
+              onFocus={() => { if (opt.mapId) preloadMapModel(opt.mapId, '1v1'); }}
+              onClick={(e) => onSelectMap(opt.mapId, e.currentTarget)}
             >
               <span className="sbx-map-thumb" aria-hidden="true">
                 {opt.previewImage ? <img src={`${import.meta.env.BASE_URL}${opt.previewImage}`} width="36" height="36" alt="" loading="lazy" /> : <Icon name="map" />}
