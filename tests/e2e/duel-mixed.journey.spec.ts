@@ -439,6 +439,7 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
     { civ: 'Britons', age: '4', techs: ['199'], rows: [{ uid: '359', qty: '10' }] },
   );
   await openRoute(page, url, '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.getByTestId('mix-steady-load-trigger')).toBeEnabled();
   expect(civFormHits).toHaveLength(0);
   expect(relicHits).toHaveLength(0);
 
@@ -539,18 +540,21 @@ test('issue 2584: 混编稳态双侧载入、Tab 顺序红线、懒加载隔离�
   await expectNoHorizontalOverflow(page, 'mixed steady 360');
 });
 
-test('issue 2615: 版本失配锁定保种子、单侧 B 原子提交、模式切换与 R1 WCAG 2.1 AA', async ({ page }) => {
+test('issue 2615: 版本失配锁定保种子、单侧 B 原子提交、模式切换与 R1 WCAG 2.1 AA', async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   const customMa = '{"kite":false,"techs":[],"rows":[{"qty":"15","uid":"6"},{"qty":"15","uid":"569"}],"age":"4","civ":"Franks"}';
   const baseQuery = (data: string, extra: Record<string, string> = {}) => `/duel?${new URLSearchParams({ m: 'mix', rule: MIXED_RULE, data, ma: customMa, seed: '777', el: 'b', tf: 'c', sf: 'ab', ff: '0', ...extra }).toString()}`;
   const spyRep = () => page.evaluate(() => { const w = window as unknown as { __rep: string[] }; w.__rep = []; const o = history.replaceState.bind(history); history.replaceState = (s, t, u) => { if (u) w.__rep.push(String(u)); return o(s, t, u); }; });
+  await page.setViewportSize({ width: 1280, height: 900 });
   for (const staleData of ['DE-188329|aoe2techtree:old|dat:old', 'DE-OLD']) {
-    await openRoute(page, baseQuery(staleData), '[data-testid="mix-steady-load-trigger"]', { viewport: { width: 1280, height: 900 } });
-    await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeDisabled();
-    await expect(page.getByTestId('mix-steady-load-trigger')).toBeDisabled();
-    await expect(page.locator('#mix-presets-panel')).toHaveCount(0);
-    await page.getByRole('button', { name: '确认使用当前数据重新校验' }).click();
-    await expect.poll(() => hashParams(page).get('data')).toBe(CURRENT_MIXED_DATA);
+    let releaseTrees!: () => void; const held = new Promise<void>((r) => { releaseTrees = r; });
+    await page.route(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/, async (route) => { await held; await route.continue(); });
+    await page.goto('about:blank'); await page.goto(`${baseURL}#${baseQuery(staleData)}`);
+    const confirmBtn = page.getByRole('button', { name: '确认使用当前数据重新校验' });
+    await expect(confirmBtn).toBeDisabled(); await expect(page.locator('[data-t="mix-presets-toggle"]')).toBeDisabled();
+    await expect(page.getByTestId('mix-steady-load-trigger')).toBeDisabled(); await expect(page.locator('#mix-presets-panel')).toHaveCount(0);
+    releaseTrees(); await expect(confirmBtn).toBeEnabled({ timeout: 15_000 }); await page.unroute(/\/assets\/trees-[^/]+\.js(?:\?.*)?$/);
+    await confirmBtn.click(); await expect.poll(() => hashParams(page).get('data')).toBe(CURRENT_MIXED_DATA);
     const p = hashParams(page);
     expect([p.get('ma'), p.has('mb'), p.get('seed'), p.get('el'), p.get('tf'), p.get('sf'), p.get('ff')]).toEqual([customMa, false, '777', 'b', 'c', 'ab', '0']);
   }

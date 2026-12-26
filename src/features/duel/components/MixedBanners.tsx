@@ -121,7 +121,7 @@ export function MixedBanners({
             <p className="mix-pin">链接：{input.data}</p>
             <p className="mix-pin">当前：{dataVersion}</p>
           </details>
-          <button type="button" onClick={onConfirmDataVersion}>
+          <button type="button" disabled={!ready} onClick={onConfirmDataVersion}>
             确认使用当前数据重新校验
           </button>
         </section>

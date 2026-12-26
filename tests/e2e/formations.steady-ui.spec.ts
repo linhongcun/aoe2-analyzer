@@ -232,6 +232,7 @@ test('R1 回归：逐键输入 88/114 不失焦不丢键、建筑/节奏播报�
     await page.locator(`#fm-duel-scale-${cap}`).click();
     await page.getByTestId('fm-duel-scale-confirm').click();
     await expect(page).toHaveURL(/#\/duel\?/);
+    await expect(page.getByTestId('mixed-duel')).toBeVisible({ timeout: 10_000 });
     await page.goBack();
     await expect(page.locator(`#fm-duel-scale-${cap}`)).toBeFocused({ timeout: 10_000 });
   }
@@ -333,9 +334,10 @@ test('issue 2584: 换文明迁移不缺队列且保留通用假设、非法供�
   await expect(page.locator('body')).not.toContainText('缺少生产建筑队列');
 
   // 2. 手动 n=70 下换文明保留通用供给参数，剥离文明专属 vin
-  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&n=70&reseed=1&relics=5&ath=1&vin=1', {
+  await openHash('/formations?civ=Burgundians&age=4&route=burgundians-halberdier-handcannon-bbc&unlock=47&n=70&reseed=1&relics=5&ath=1&vin=1', {
     ready: '[data-testid="fm-steady-workspace"]', viewport: DESKTOP, theme: 'light',
   });
+  await expect(page.getByTestId('fm-total-input')).toHaveValue('70');
   await page.locator('.fm-top-civ-pair .cp-trigger').click();
   await page.locator('.cp-panel .cp-opt[data-civ="Franks"]').click();
   await expect(page).toHaveURL(/civ=Franks/);
