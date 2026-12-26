@@ -195,11 +195,18 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(resolveDashboardQuery('?theater=naval&span=24&age=3', allViews)).toMatchObject({ search: '?theater=naval&age=3', invalidNotice: true });
     expect(resolveDashboardQuery('?age=3', allViews)).toMatchObject({ search: '', invalidNotice: true });
     expect(resolveDashboardQuery('?tab=ceilings&ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings', allViews)).toMatchObject({
-      search: '?tab=ceilings&ra=3&rc=naval&rl=1&da=2&dc=building&metric=hp&civ=Vikings',
+      sub: 'range',
+      search: '?tab=ceilings&ra=3&rc=naval&rl=1',
+      invalidNotice: true,
+    });
+    expect(resolveDashboardQuery('?tab=ceilings&sub=dominance&da=2&dc=building&metric=hp&civ=Vikings', allViews)).toMatchObject({
+      sub: 'dominance',
+      search: '?tab=ceilings&sub=dominance&da=2&dc=building&metric=hp&civ=Vikings',
       invalidNotice: false,
     });
     expect(resolveDashboardQuery('?tab=ceilings&dc=building&metric=spd&civ=NotACiv', allViews)).toMatchObject({
-      search: '?tab=ceilings&dc=building',
+      sub: 'dominance',
+      search: '?tab=ceilings&sub=dominance&dc=building',
       invalidNotice: true,
     });
     expect(resolveDashboardQuery('?tab=early&age=1&kind=building', allViews)).toMatchObject({ search: '?tab=early&age=1&kind=building', invalidNotice: false });
@@ -209,14 +216,30 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
         allViews,
       ),
     ).toMatchObject({
-      search: '?tab=economy&age=2&cost=single&tech=203&order=slow&knight=villagers&xbow=villagers&pike=villagers&scout=villagers&res=Gold',
+      sub: 'resources',
+      search: '?tab=economy&age=2&cost=single',
+      invalidNotice: true,
+    });
+    expect(resolveDashboardQuery('?tab=economy&sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers', allViews)).toMatchObject({
+      sub: 'production',
+      search: '?tab=economy&sub=production&knight=villagers&xbow=villagers&pike=villagers&scout=villagers',
       invalidNotice: false,
     });
     expect(resolveDashboardQuery('?tab=combat&age=3&effect=crossed&armor=all&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1', allViews)).toMatchObject({
-      search: '?tab=combat&age=3&effect=crossed&armor=all&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1',
+      sub: 'breakpoints',
+      search: '?tab=combat&age=3&effect=crossed',
+      invalidNotice: true,
+    });
+    expect(resolveDashboardQuery('?tab=combat&sub=team-bonuses&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1', allViews)).toMatchObject({
+      sub: 'team-bonuses',
+      search: '?tab=combat&sub=team-bonuses&use=vision&q=%E8%A7%86%E9%87%8E&water=1&limited=1',
       invalidNotice: false,
     });
-    expect(resolveDashboardQuery('?tab=combat&water=0&limited=0', allViews)).toMatchObject({ search: '?tab=combat', invalidNotice: true });
+    expect(resolveDashboardQuery('?tab=combat&water=0&limited=0', allViews)).toMatchObject({
+      sub: 'team-bonuses',
+      search: '?tab=combat&sub=team-bonuses',
+      invalidNotice: true,
+    });
   });
   it('blocks incomplete evaluation records instead of backfilling zeros or shrinking the 56-civ board', () => {
     const missingVikings = structuredClone(naval3);

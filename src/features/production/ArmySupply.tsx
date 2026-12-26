@@ -53,12 +53,33 @@ export default function ArmySupply({ context, loadingError }: { context: Product
   const backLink = returnTarget.hasVerifiedSource ? (
     <Link className="community-tool-entry" to={returnTarget.to} state={returnTarget.state}>返回原阵容账本</Link>
   ) : null;
+  if (decoded.kind === 'empty') {
+    return (
+      <section className="pane production-page army-supply" data-testid="army-supply-page">
+        <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
+        <div className="supply-empty-card ds-surface" data-testid="army-supply-empty">
+          <h2>先从阵容账本带入兵种</h2>
+          <p>在「阵容新增费用」选好兵种，再点「用这些兵种规划持续生产」，就能查看阵容补给。</p>
+          <div className="supply-empty-actions">
+            <Link className="btn btn-primary" to="/production?mode=army-cost">去阵容新增费用建账</Link>
+            <Link className="btn btn-secondary" to="/production">去持续生产直接配建筑</Link>
+            <Link className="btn btn-secondary" to="/formations">去阵容推荐选文明方案</Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
   if (decoded.kind === 'invalid') {
     return (
-      <section className="pane production-page" data-testid="army-supply-page">
+      <section className="pane production-page army-supply" data-testid="army-supply-page">
         <ToolPageHeader className="prod-head" title={PRODUCTION_MODE_LABELS.legacy} top={<ProductionCrumbs />} subnav={<ProductionModeNav />} />
         {backLink}
         <p role="alert">{decoded.reason}</p>
+        {!backLink && (
+          <div className="supply-invalid-actions">
+            <Link className="btn btn-secondary" to="/production?mode=army-cost">去阵容新增费用新建账本</Link>
+          </div>
+        )}
       </section>
     );
   }

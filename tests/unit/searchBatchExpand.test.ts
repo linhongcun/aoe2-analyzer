@@ -69,34 +69,50 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     const extra = (q: string, key: 'pages' | 'entities', amount: number) => searchGrouped(fullIndex, q, 30, BONUS_INLINE_LIMIT, { [key]: amount });
     const group = (res: ReturnType<typeof searchGrouped>, key: 'pages' | 'entities' | 'bonuses') => res.groups.find((g) => g.key === key)!;
 
-    const zero = searchGrouped(fullIndex, '兵');
+    // Zero-shown group recovery (issue 2622: h and w remain 0-shown after adding dashboard sub-task entries).
+    const zero = searchGrouped(fullIndex, 'h');
     expect(zero.groups.map((g) => g.key)).toEqual(['entities', 'pages', 'bonuses']);
     expect(group(zero, 'pages').items).toEqual([]);
-    expect([group(zero, 'pages').shown, group(zero, 'pages').total]).toEqual([0, 4]);
-    expect([group(zero, 'entities').shown, group(zero, 'entities').total]).toEqual([30, 115]);
-    for (const [q, total] of [
-      ['h', 5],
-      ['w', 2],
-    ] as const) {
-      const res = searchGrouped(fullIndex, q);
-      expect([group(res, 'pages').shown, group(res, 'pages').total], q).toEqual([0, total]);
-      const openedZero = extra(q, 'pages', SEARCH_EXPAND_STEP);
-      expect([group(openedZero, 'pages').shown, group(openedZero, 'pages').total], q).toEqual([total, total]);
-    }
+    expect([group(zero, 'pages').shown, group(zero, 'pages').total]).toEqual([0, 7]);
+    expect([group(zero, 'entities').shown, group(zero, 'entities').total]).toEqual([30, 195]);
+    const openedZero = extra('h', 'pages', SEARCH_EXPAND_STEP);
+    expect([group(openedZero, 'pages').shown, group(openedZero, 'pages').total]).toEqual([7, 7]);
+    expect(group(openedZero, 'entities')).toEqual(group(zero, 'entities'));
+    expect(group(openedZero, 'bonuses')).toEqual(group(zero, 'bonuses'));
+    expect(openedZero.bonusMore).toEqual(zero.bonusMore);
+    expect(openedZero.groups.map((g) => g.key)).toEqual(zero.groups.map((g) => g.key));
 
-    const opened = extra('兵', 'pages', SEARCH_EXPAND_STEP);
-    expect(group(opened, 'pages').items.map((x) => x.zh)).toEqual(['阵容推荐', '训练总价', '混编对战', '1v1 数据看板']);
-    expect([group(opened, 'pages').shown, group(opened, 'pages').total]).toEqual([4, 4]);
-    expect(group(opened, 'entities')).toEqual(group(zero, 'entities'));
-    expect(group(opened, 'bonuses')).toEqual(group(zero, 'bonuses'));
-    expect(opened.bonusMore).toEqual(zero.bonusMore);
-    expect(opened.groups.map((g) => g.key)).toEqual(zero.groups.map((g) => g.key));
+    const wZero = searchGrouped(fullIndex, 'w');
+    expect([group(wZero, 'pages').shown, group(wZero, 'pages').total]).toEqual([0, 3]);
+    const wOpen = extra('w', 'pages', SEARCH_EXPAND_STEP);
+    expect([group(wOpen, 'pages').shown, group(wOpen, 'pages').total]).toEqual([3, 3]);
+    expect(group(wOpen, 'entities')).toEqual(group(wZero, 'entities'));
+
+    const bing = searchGrouped(fullIndex, '兵');
+    expect(bing.groups.map((g) => g.key)).toEqual(['entities', 'pages', 'bonuses']);
+    expect([group(bing, 'pages').shown, group(bing, 'pages').total]).toEqual([3, 7]);
+    expect([group(bing, 'entities').shown, group(bing, 'entities').total]).toEqual([27, 115]);
+    const bingOpen = extra('兵', 'pages', SEARCH_EXPAND_STEP);
+    expect(group(bingOpen, 'pages').items.map((x) => x.zh)).toEqual([
+      '经济与爆兵',
+      '双建筑爆兵对比',
+      '无粮兵与免金科技',
+      '阵容推荐',
+      '训练总价',
+      '混编对战',
+      '后期缺金榜',
+    ]);
+    expect([group(bingOpen, 'pages').shown, group(bingOpen, 'pages').total]).toEqual([7, 7]);
+    expect(group(bingOpen, 'entities')).toEqual(group(bing, 'entities'));
+    expect(group(bingOpen, 'bonuses')).toEqual(group(bing, 'bonuses'));
+    expect(bingOpen.bonusMore).toEqual(bing.bonusMore);
+    expect(bingOpen.groups.map((g) => g.key)).toEqual(bing.groups.map((g) => g.key));
 
     const s0 = searchGrouped(fullIndex, 's');
-    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([3, 19]);
+    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([3, 26]);
     expect([group(s0, 'entities').shown, group(s0, 'entities').total]).toEqual([27, 302]);
     const sOpen = extra('s', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([19, 19]);
+    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([26, 26]);
     expect(group(sOpen, 'entities')).toEqual(group(s0, 'entities'));
     const sEntitiesOpen = extra('s', 'entities', SEARCH_EXPAND_STEP);
     const sBoth = searchGrouped(fullIndex, 's', 30, BONUS_INLINE_LIMIT, { pages: SEARCH_EXPAND_STEP, entities: SEARCH_EXPAND_STEP });
@@ -105,9 +121,9 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     expect(group(sBoth, 'bonuses')).toEqual(group(s0, 'bonuses'));
     expect(sBoth.bonusMore).toEqual(s0.bonusMore);
     const ar0 = searchGrouped(fullIndex, 'ar');
-    expect([group(ar0, 'pages').shown, group(ar0, 'pages').total]).toEqual([1, 5]);
+    expect([group(ar0, 'pages').shown, group(ar0, 'pages').total]).toEqual([1, 8]);
     const arOpen = extra('ar', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(arOpen, 'pages').shown, group(arOpen, 'pages').total]).toEqual([5, 5]);
+    expect([group(arOpen, 'pages').shown, group(arOpen, 'pages').total]).toEqual([8, 8]);
 
     const synthetic: SearchItem[] = [
       ...Array.from({ length: 30 }, (_, i) => ({ kind: 'page' as const, id: `p${i}`, zh: `x页${i}`, en: `xpage${i}`, href: `/p${i}`, sub: '' })),

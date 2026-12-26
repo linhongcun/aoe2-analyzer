@@ -3,6 +3,9 @@ import { civs } from '../../data';
 import { DASHBOARD_RESERVED_LABELS, DASHBOARD_VIEW_PARAMS, type DashboardViewMeta } from '../../domain/dashboardUrl';
 import type { ToolRelatedLink } from '../../shared/ui/ToolPageHeader';
 
+export type DashboardNavGroup = 'model' | 'objective';
+export type DashboardBasisKind = 'model' | 'reference' | 'calc';
+
 export interface DashboardViewParamsOptions {
   readonly replace?: boolean;
   readonly resetEntryKeys?: readonly string[];
@@ -10,10 +13,14 @@ export interface DashboardViewParamsOptions {
 
 export interface DashboardViewProps {
   search: string;
+  subTab?: string;
+  onSubTabChange: (sub: string) => void;
   onViewParamsChange: (params: Record<string, string | undefined>, options?: DashboardViewParamsOptions) => void;
 }
 
 export interface DashboardViewDef extends DashboardViewMeta {
+  readonly navGroup: DashboardNavGroup;
+  readonly basisKind: DashboardBasisKind;
   readonly component: ComponentType<DashboardViewProps> | LazyExoticComponent<ComponentType<DashboardViewProps>>;
   readonly headerDesc: ReactNode;
   readonly renderScopeDetail: (patch: number) => ReactNode;
@@ -33,6 +40,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'windows',
     label: DASHBOARD_RESERVED_LABELS.windows,
+    navGroup: 'model',
+    basisKind: 'model',
     shortDesc: '陆战各时代强势期、帝王全能与偏科排行，以及海战各时代领跑',
     ownedParams: DASHBOARD_VIEW_PARAMS.windows,
     component: lazy(() => import('./views/WindowsView')),
@@ -43,6 +52,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'nogold',
     label: DASHBOARD_RESERVED_LABELS.nogold,
+    navGroup: 'model',
+    basisKind: 'model',
     shortDesc: '对比有金与没金战力落差，看谁最怕断金、谁靠垃圾兵最能打',
     ownedParams: DASHBOARD_VIEW_PARAMS.nogold,
     component: lazy(() => import('./views/NoGoldView')),
@@ -53,6 +64,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'ceilings',
     label: DASHBOARD_RESERVED_LABELS.ceilings,
+    navGroup: 'objective',
+    basisKind: 'reference',
     shortDesc: '同代满科技谁射程最远、各兵种与建筑的单项属性第一',
     ownedParams: DASHBOARD_VIEW_PARAMS.ceilings,
     component: lazy(() => import('./views/CeilingsView')),
@@ -63,6 +76,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'early',
     label: DASHBOARD_RESERVED_LABELS.early,
+    navGroup: 'objective',
+    basisKind: 'reference',
     shortDesc: '哪些文明能比多数文明早一个时代造单位、起建筑或研究科技',
     ownedParams: DASHBOARD_VIEW_PARAMS.early,
     component: lazy(() => import('./views/EarlyView')),
@@ -73,6 +88,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'economy',
     label: DASHBOARD_RESERVED_LABELS.economy,
+    navGroup: 'objective',
+    basisKind: 'calc',
     shortDesc: '无粮兵、免金科技、造价折扣、科技回本、双建筑爆兵、建城、被动产金、200 人口效率与混合图木耗',
     ownedParams: DASHBOARD_VIEW_PARAMS.economy,
     component: lazy(() => import('./views/EconomyView')),
@@ -83,6 +100,8 @@ export const DASHBOARD_VIEWS: readonly DashboardViewDef[] = Object.freeze([
   {
     key: 'combat',
     label: DASHBOARD_RESERVED_LABELS.combat,
+    navGroup: 'objective',
+    basisKind: 'calc',
     shortDesc: '关键升级少打几下、高倍克制与负护甲、1v1 自己也生效的团队加成',
     ownedParams: DASHBOARD_VIEW_PARAMS.combat,
     component: lazy(() => import('./views/CombatView')),

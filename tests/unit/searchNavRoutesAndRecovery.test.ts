@@ -426,12 +426,14 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
       expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([30, true, [], 0, true]);
       expect(res.bonusMore, q).toMatchObject({ href: `/bonuses?q=${encodeURIComponent(q)}`, shown: 0, total: bonuses.total, query: q, queryFiltered: true });
     }
-    for (const q of ['食物', '升级', '视野']) {
+    for (const q of ['食物', '视野']) {
       const res = searchGrouped(fullIndex, q);
       expect([res.groups.map((g) => g.key), res.groups[0]!.items.length > BONUS_INLINE_LIMIT, res.groups[0]!.items.length <= 30, res.groups[0]!.shown, res.bonusMore], q).toEqual([
         ['bonuses'], true, true, res.groups[0]!.total, null,
       ]);
     }
+    const upg = searchGrouped(fullIndex, '升级');
+    expect([upg.groups.map((g) => g.key), upg.groups[0]!.items[0]?.id, upg.groups[1]!.items.length]).toEqual([['pages', 'bonuses'], 'dash-combat', BONUS_INLINE_LIMIT]);
   });
 
   it('preserves PY_RESERVE in both primary and pure-bonus pools, handles pure-pinyin bonusMore fallback, and keeps siege ram href', () => {

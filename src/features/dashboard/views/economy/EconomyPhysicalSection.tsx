@@ -10,10 +10,11 @@ import {
   type WoodlineRetreatRankRow,
 } from '../../../../domain/dashboardEconomyPhysical';
 import type { EconomyContext } from '../../../../domain/dashboardEconomyTypes';
-import { sliceTopWithTies, type RankedRow } from '../../../../domain/shared/rankViewHelpers';
+import type { RankedRow } from '../../../../domain/shared/rankViewHelpers';
 import { CivIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../../shared/ui/radioKeyboard';
+import { useDashboardEntryState } from '../../components/useDashboardFocus';
 import { EconomySection, Num } from './economyShared';
 
 function useNarrowLimit(): number {
@@ -99,6 +100,7 @@ function FarmRowItem({
           ref={linkRef}
           to={row.sandboxHref}
           className="econ-phys-link"
+          data-dash-return-key={`econ-farm-rings:${row.civ}`}
           aria-label={`去沙盘复算 ${row.civZh}（多圈农田实效榜）`}
         >
           去沙盘复算
@@ -162,6 +164,7 @@ function WoodlineRowItem({
           ref={linkRef}
           to={row.sandboxHref}
           className="econ-phys-link"
+          data-dash-return-key={`econ-woodline-retreat:${row.civ}`}
           aria-label={`去沙盘复算 ${row.civZh}（林线退 2 格实效榜）`}
         >
           去沙盘复算
@@ -185,8 +188,8 @@ export default function EconomyPhysicalSection({
   readonly onFilterChange: (next: { readonly farmCount?: FarmScale; readonly withHandcart?: boolean }) => void;
 }) {
   const limit = useNarrowLimit();
-  const [farmExpanded, setFarmExpanded] = useState(false);
-  const [woodExpanded, setWoodExpanded] = useState(false);
+  const [farmExpanded, setFarmExpanded] = useDashboardEntryState<boolean>('economy.physical.farmExpanded', false);
+  const [woodExpanded, setWoodExpanded] = useDashboardEntryState<boolean>('economy.physical.woodExpanded', false);
   const [farmRetryKey, setFarmRetryKey] = useState(0);
   const [woodRetryKey, setWoodRetryKey] = useState(0);
   const farmToggleRef = useRef<HTMLButtonElement | null>(null);
@@ -217,13 +220,13 @@ export default function EconomyPhysicalSection({
   const farmVisible = useMemo(() => {
     if (!farmState.data) return [];
     const ranked = asRankedRows(farmState.data.ranked);
-    return farmExpanded ? ranked : sliceTopWithTies(ranked, limit);
+    return farmExpanded ? ranked : ranked.slice(0, limit);
   }, [farmState.data, farmExpanded, limit]);
 
   const woodVisible = useMemo(() => {
     if (!woodState.data) return [];
     const ranked = asRankedRows(woodState.data.ranked);
-    return woodExpanded ? ranked : sliceTopWithTies(ranked, limit);
+    return woodExpanded ? ranked : ranked.slice(0, limit);
   }, [woodState.data, woodExpanded, limit]);
 
   useEffect(() => {
@@ -244,8 +247,8 @@ export default function EconomyPhysicalSection({
     woodFocusIntentRef.current = null;
   }, [woodExpanded]);
 
-  const farmCollapsedCount = farmState.data ? sliceTopWithTies(asRankedRows(farmState.data.ranked), limit).length : limit;
-  const woodCollapsedCount = woodState.data ? sliceTopWithTies(asRankedRows(woodState.data.ranked), limit).length : limit;
+  const farmCollapsedCount = farmState.data ? Math.min(limit, farmState.data.ranked.length) : limit;
+  const woodCollapsedCount = woodState.data ? Math.min(limit, woodState.data.ranked.length) : limit;
 
   return (
     <EconomySection
@@ -258,10 +261,10 @@ export default function EconomyPhysicalSection({
         去沙盘复算带入文明、阿拉伯半岛、城堡时代 <Num>3 TC</Num>、可用经济科技和 <Num>25 分钟</Num>纵深。田数、交存点数与单区退 <Num>2 格</Num>是静态基准，沙盘会按开局动态铺田、砍退。
       </p>
 
-      <article className="econ-card econ-phys-card" data-dash-board="econ-farm-rings" data-testid="econ-phys-farm-board">
+      <article id="dash-econ-farm" className="econ-card econ-phys-card" data-dash-board="econ-farm-rings" data-testid="econ-phys-farm-board">
         <div className="econ-phys-head">
           <div>
-            <h3>多圈农田实效榜</h3>
+            <h3 id="dash-econ-farm-title" tabIndex={-1}>多圈农田实效榜</h3>
             <p className="econ-card-note ds-text2-xs">
               <Num>2 座</Num>交存点（<Num>1 TC</Num> 与 <Num>1 磨坊</Num>）
               {farmState.data && (
@@ -371,6 +374,7 @@ export default function EconomyPhysicalSection({
                 <Link
                   to={farmState.data.khitansExcluded.sandboxHref}
                   className="econ-phys-link"
+                  data-dash-return-key="econ-farm-rings:Khitans"
                   aria-label="去沙盘复算 契丹（多圈农田实效榜）"
                 >
                   去沙盘复算
@@ -399,10 +403,10 @@ export default function EconomyPhysicalSection({
         )}
       </article>
 
-      <article className="econ-card econ-phys-card" data-dash-board="econ-woodline-retreat" data-testid="econ-phys-wood-board">
+      <article id="dash-econ-woodline" className="econ-card econ-phys-card" data-dash-board="econ-woodline-retreat" data-testid="econ-phys-wood-board">
         <div className="econ-phys-head">
           <div>
-            <h3>林线退 <Num>2 格</Num>实效榜</h3>
+            <h3 id="dash-econ-woodline-title" tabIndex={-1}>林线退 <Num>2 格</Num>实效榜</h3>
             <p className="econ-card-note ds-text2-xs">
               城堡时代 · <Num>10 分钟</Num>观察窗 · <Num>8 名</Num>伐木农 · 单区累计 <Num>1,200 木</Num>后退 <Num>2 格</Num>
             </p>

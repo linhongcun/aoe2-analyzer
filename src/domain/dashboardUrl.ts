@@ -1,4 +1,4 @@
-/** Pure URL protocol for the extensible 1v1 dashboard shell. */
+/** Pure URL protocol for the extensible 1v1 dashboard shell (issue 2622: sub-tabs & legacy links). */
 import { civByEn } from '../data';
 import type { EvalTheater } from './civEvaluationTypes';
 import { asSearchParams } from './shared/queryCodec';
@@ -16,32 +16,82 @@ export const DASHBOARD_RESERVED_LABELS: Readonly<Record<DashboardViewKey, string
   combat: '实战冷知识',
 });
 
+export interface DashboardSubTabDef {
+  readonly key: string;
+  readonly index: string;
+  readonly label: string;
+  readonly title: string;
+  readonly params: readonly string[];
+  readonly reservedParams?: readonly string[];
+  readonly anchors: readonly string[];
+}
+
+export const DASHBOARD_SUBTABS: Readonly<Partial<Record<DashboardViewKey, readonly DashboardSubTabDef[]>>> = Object.freeze({
+  economy: [
+    { key: 'resources', index: '01', label: '01 省钱与免金', title: '省钱与免金', params: ['age', 'cost'], anchors: ['dash-econ-resources', 'dash-econ-a2'] },
+    { key: 'payoff', index: '02', label: '02 科技回本', title: '科技回本', params: ['tech', 'order'], reservedParams: ['farm'], anchors: ['dash-econ-payoff'] },
+    { key: 'production', index: '03', label: '03 双建筑爆兵', title: '双建筑爆兵', params: ['knight', 'xbow', 'pike', 'scout'], anchors: ['dash-econ-production'] },
+    { key: 'construction', index: '04', label: '04 建城与血量', title: '建城与血量', params: [], anchors: ['dash-econ-construction'] },
+    { key: 'relic', index: '05', label: '05 产金与圣物', title: '产金与圣物', params: [], anchors: ['dash-econ-relic', 'dash-econ-passive-gold', 'dash-econ-three-relics'] },
+    { key: 'pop-hybrid', index: '06', label: '06 人口与混合图', title: '人口与混合图', params: ['res'], anchors: ['dash-econ-pop-hybrid'] },
+    { key: 'physical', index: '07', label: '07 农田与林线', title: '农田与林线', params: ['farms', 'hc'], anchors: ['dash-econ-physical', 'dash-econ-farm', 'dash-econ-woodline'] },
+  ],
+  combat: [
+    { key: 'breakpoints', index: '01', label: '01 升级少打几下', title: '升级少打几下', params: ['age', 'effect'], anchors: ['dash-combat-breakpoints'] },
+    { key: 'mechanisms', index: '02', label: '02 克制与特殊机制', title: '克制与特殊机制', params: ['armor'], anchors: ['dash-combat-mechanisms', 'dash-combat-counters', 'dash-combat-negative-armor', 'dash-combat-special'] },
+    { key: 'team-bonuses', index: '03', label: '03 1v1 团队加成', title: '1v1 团队加成', params: ['use', 'q', 'water', 'limited'], anchors: ['dash-combat-team-bonuses'] },
+  ],
+  ceilings: [
+    { key: 'range', index: '01', label: '01 谁射程最远', title: '谁射程最远', params: ['ra', 'rc', 'rl'], anchors: ['thresholds-range'] },
+    { key: 'dominance', index: '02', label: '02 单项第一', title: '单项第一', params: ['da', 'dc', 'dl', 'metric', 'civ'], anchors: ['thresholds-dominance'] },
+  ],
+});
+
+export function defaultDashboardSubTab(tab: DashboardViewKey): string | undefined {
+  return DASHBOARD_SUBTABS[tab]?.[0]?.key;
+}
+
+export function isDashboardSubTab(tab: DashboardViewKey, sub: string): boolean {
+  return Boolean(DASHBOARD_SUBTABS[tab]?.some((item) => item.key === sub));
+}
+
 export const DASHBOARD_LEGACY_ANCHOR_REDIRECTS: Readonly<Record<string, { readonly target: DashboardViewKey; readonly sourceTab: DashboardViewKey }>> =
   Object.freeze({
     '#dash-scissors': { target: 'nogold', sourceTab: 'windows' },
     '#thresholds-early': { target: 'early', sourceTab: 'ceilings' },
   });
 
-const ANCHOR_MAP: Readonly<Record<string, DashboardViewKey>> = {
-  'dash-age-windows': 'windows',
-  'dash-naval': 'windows',
-  'dash-windows-eco-cliff': 'windows',
-  'dash-polarization': 'windows',
-  'dash-scissors': 'nogold',
-  'dash-nogold-eco': 'nogold',
-  'thresholds-range': 'ceilings',
-  'thresholds-dominance': 'ceilings',
-  'thresholds-early': 'early',
-};
+const ANCHOR_MAP: Readonly<Record<string, { readonly tab: DashboardViewKey; readonly sub?: string }>> = (() => {
+  const map: Record<string, { readonly tab: DashboardViewKey; readonly sub?: string }> = {
+    'dash-age-windows': { tab: 'windows' },
+    'dash-naval': { tab: 'windows' },
+    'dash-windows-eco-cliff': { tab: 'windows' },
+    'dash-polarization': { tab: 'windows' },
+    'dash-scissors': { tab: 'nogold' },
+    'dash-nogold-eco': { tab: 'nogold' },
+    'thresholds-early': { tab: 'early' },
+  };
+  for (const [tab, defs] of Object.entries(DASHBOARD_SUBTABS) as [DashboardViewKey, readonly DashboardSubTabDef[]][]) {
+    for (const def of defs) {
+      for (const anchor of def.anchors) map[anchor] = { tab, sub: def.key };
+    }
+  }
+  return Object.freeze(map);
+})();
+
+export function dashboardAnchorTarget(hash: string): { readonly tab: DashboardViewKey; readonly sub?: string; readonly anchorId: string } | null {
+  const id = hash.trim().replace(/^#/, '').toLowerCase();
+  if (!id) return null;
+  const exact = ANCHOR_MAP[id];
+  if (exact) return { tab: exact.tab, ...(exact.sub ? { sub: exact.sub } : {}), anchorId: id };
+  if (id.startsWith('dash-econ-')) return { tab: 'economy', anchorId: id };
+  if (id.startsWith('dash-combat-')) return { tab: 'combat', anchorId: id };
+  return null;
+}
 
 /** Maps pre-tab dashboard anchor links to the view that now owns that section. */
 export function dashboardAnchorView(hash: string): DashboardViewKey | null {
-  const id = hash.trim().replace(/^#/, '').toLowerCase();
-  if (!id) return null;
-  if (ANCHOR_MAP[id]) return ANCHOR_MAP[id]!;
-  if (id.startsWith('dash-econ-')) return 'economy';
-  if (id.startsWith('dash-combat-')) return 'combat';
-  return null;
+  return dashboardAnchorTarget(hash)?.tab ?? null;
 }
 
 export interface DashboardViewMeta {
@@ -52,6 +102,7 @@ export interface DashboardViewMeta {
 }
 export interface DashboardQuery {
   readonly tab: DashboardViewKey;
+  readonly sub?: string;
   readonly theater: EvalTheater;
   readonly search: string;
   readonly needsReplace: boolean;
@@ -132,19 +183,42 @@ function validDashboardParam(tab: DashboardViewKey, key: string, value: string, 
   }
 }
 
-/** Validate and canonically normalize one view's user-owned query parameters. Defaults are omitted. */
+function allowedKeysFor(tab: DashboardViewKey, sub?: string): readonly string[] {
+  if (!sub) return DASHBOARD_VIEW_PARAMS[tab];
+  const def = DASHBOARD_SUBTABS[tab]?.find((item) => item.key === sub);
+  return def ? def.params : DASHBOARD_VIEW_PARAMS[tab];
+}
+
+function inferSubFromParams(tab: DashboardViewKey, params: URLSearchParams): string | undefined {
+  const defs = DASHBOARD_SUBTABS[tab];
+  if (!defs) return undefined;
+  const rawKeys = new Set<string>();
+  for (const key of params.keys()) {
+    if (key !== 'tab' && key !== 'view' && key !== 'sub') rawKeys.add(key);
+  }
+  for (const def of defs) {
+    const owned = def.reservedParams ? [...def.params, ...def.reservedParams] : def.params;
+    if (owned.some((k) => rawKeys.has(k))) return def.key;
+  }
+  return defs[0]?.key;
+}
+
+/** Validate and canonically normalize one view's (or sub-tab's) user-owned query parameters. Defaults are omitted. */
 export function normalizeDashboardParams(
   tab: DashboardViewKey,
   input: string | URLSearchParams | Record<string, string | undefined>,
+  sub?: string,
 ): NormalizedDashboardParams {
   const grouped = new Map<string, string[]>();
   if (typeof input === 'string' || input instanceof URLSearchParams) {
-    for (const [k, v] of asSearchParams(input).entries()) if (k !== 'tab') (grouped.get(k) ?? (grouped.set(k, []), grouped.get(k)!)).push(v);
+    for (const [k, v] of asSearchParams(input).entries()) {
+      if (k !== 'tab' && k !== 'sub') (grouped.get(k) ?? (grouped.set(k, []), grouped.get(k)!)).push(v);
+    }
   } else {
     for (const [k, v] of Object.entries(input)) if (v !== undefined) grouped.set(k, [v]);
   }
 
-  const keys = DASHBOARD_VIEW_PARAMS[tab];
+  const keys = allowedKeysFor(tab, sub);
   const owned = new Set(keys);
   const invalid = new Set<string>();
   const rawValues: Record<string, string | undefined> = {};
@@ -174,10 +248,12 @@ export function normalizeDashboardParams(
   return { params, invalidKeys: [...invalid].sort() };
 }
 
-function serialize(view: DashboardViewKey, params: Readonly<Record<string, string>>): string {
+function serialize(view: DashboardViewKey, params: Readonly<Record<string, string>>, sub?: string): string {
   const canonical = new URLSearchParams();
   if (view !== DEFAULT_DASHBOARD_VIEW) canonical.set('tab', view);
-  for (const key of DASHBOARD_VIEW_PARAMS[view]) {
+  const defaultSub = defaultDashboardSubTab(view);
+  if (sub && defaultSub && sub !== defaultSub) canonical.set('sub', sub);
+  for (const key of allowedKeysFor(view, sub)) {
     const value = params[key];
     if (value !== undefined && value !== '') canonical.set(key, value);
   }
@@ -192,47 +268,110 @@ export function resolveDashboardQuery(input: string | URLSearchParams, registere
   const rawHash = hash.trim();
   const normalizedHash = rawHash.toLowerCase();
   const isRegistered = (key: string) => registeredViews.some((v) => v.key === key);
+
   const tabValues = params.getAll('tab');
+  const viewValues = params.getAll('view');
+  const hasTab = tabValues.length > 0;
+  let usedLegacyView = false;
+  let viewKeyInvalid = false;
+
   const tabKeyInvalid = tabValues.length > 1 || tabValues.some((v) => v.length === 0 || !isRegistered(v));
   const invalidTab = tabKeyInvalid ? (tabValues.find((v) => v.length > 0 && !isRegistered(v)) ?? tabValues[0] ?? '') : '';
-  let requestedTab: DashboardViewKey = tabKeyInvalid || !tabValues.length ? DEFAULT_DASHBOARD_VIEW : (tabValues[0] as DashboardViewKey);
+  let requestedTab: DashboardViewKey = tabKeyInvalid || !hasTab ? DEFAULT_DASHBOARD_VIEW : (tabValues[0] as DashboardViewKey);
 
-  const anchorId = normalizedHash ? normalizedHash.slice(1) : '';
-  const anchorTarget = anchorId ? dashboardAnchorView(anchorId) : null;
-  if (!tabKeyInvalid && anchorTarget && isRegistered(anchorTarget)) {
-    const explicitTab = tabValues.length > 0;
+  const cleanParams = new URLSearchParams(params);
+  if (!hasTab && viewValues.length > 0) {
+    if (viewValues.length === 1 && viewValues[0] && isRegistered(viewValues[0])) {
+      requestedTab = viewValues[0] as DashboardViewKey;
+      usedLegacyView = true;
+      cleanParams.delete('view');
+    } else {
+      viewKeyInvalid = true;
+      cleanParams.delete('view');
+    }
+  }
+
+  const anchorInfo = normalizedHash ? dashboardAnchorTarget(normalizedHash) : null;
+  if (!tabKeyInvalid && !viewKeyInvalid && !usedLegacyView && anchorInfo && isRegistered(anchorInfo.tab)) {
     const legacy = DASHBOARD_LEGACY_ANCHOR_REDIRECTS[normalizedHash];
-    if (legacy ? !explicitTab || requestedTab === legacy.sourceTab || requestedTab === legacy.target : !explicitTab || requestedTab === anchorTarget) {
-      requestedTab = anchorTarget;
+    if (legacy ? !hasTab || requestedTab === legacy.sourceTab || requestedTab === legacy.target : !hasTab || requestedTab === anchorInfo.tab) {
+      requestedTab = anchorInfo.tab;
     }
   }
 
   const activeView = registeredViews.find((v) => v.key === requestedTab) ?? registeredViews.find((v) => v.key === DEFAULT_DASHBOARD_VIEW);
   if (!activeView) throw new Error('1v1 数据看板缺少默认 windows 视图注册。');
 
-  const normalized = normalizeDashboardParams(activeView.key, params);
-  const search = serialize(activeView.key, normalized.params);
+  const subDefs = DASHBOARD_SUBTABS[activeView.key];
+  const subValues = cleanParams.getAll('sub');
+  let resolvedSub: string | undefined;
+  let subInvalid = false;
+
+  if (subDefs) {
+    const defaultSub = subDefs[0]!.key;
+    if (subValues.length > 0) {
+      if (subValues.length === 1 && subValues[0] && isDashboardSubTab(activeView.key, subValues[0])) {
+        resolvedSub = subValues[0];
+      } else {
+        resolvedSub = defaultSub;
+        subInvalid = true;
+      }
+    } else if (anchorInfo && anchorInfo.tab === activeView.key && anchorInfo.sub) {
+      resolvedSub = anchorInfo.sub;
+    } else {
+      resolvedSub = inferSubFromParams(activeView.key, cleanParams) ?? defaultSub;
+    }
+  } else if (subValues.length > 0) {
+    subInvalid = true;
+  }
+
+  const normalized = normalizeDashboardParams(activeView.key, cleanParams, resolvedSub);
+  const invalidKeys = subInvalid ? [...new Set([...normalized.invalidKeys, 'sub'])].sort() : normalized.invalidKeys;
+  const search = serialize(activeView.key, normalized.params, resolvedSub);
+  const anchorMatches = Boolean(
+    anchorInfo &&
+    anchorInfo.tab === activeView.key &&
+    (!anchorInfo.sub || anchorInfo.sub === resolvedSub),
+  );
+
   return {
     tab: activeView.key,
+    ...(resolvedSub ? { sub: resolvedSub } : {}),
     theater: normalized.params.theater === 'naval' ? 'naval' : 'land',
     search,
     needsReplace: original !== search || rawHash.length > 0,
-    invalidNotice: tabKeyInvalid || normalized.invalidKeys.length > 0,
-    ...(normalized.invalidKeys.length > 0 ? { invalidKeys: normalized.invalidKeys } : {}),
+    invalidNotice: tabKeyInvalid || viewKeyInvalid || subInvalid || normalized.invalidKeys.length > 0,
+    ...(invalidKeys.length > 0 ? { invalidKeys } : {}),
     ...(invalidTab ? { fallbackTab: invalidTab } : {}),
-    ...(anchorId ? { anchorId } : {}),
+    ...(anchorInfo && anchorMatches ? { anchorId: anchorInfo.anchorId } : {}),
   };
 }
 
-export const dashboardTabSearch = (tab: DashboardViewKey): string => (tab === DEFAULT_DASHBOARD_VIEW ? '' : `?tab=${encodeURIComponent(tab)}`);
+export function dashboardTabSearch(tab: DashboardViewKey, sub?: string): string {
+  const params = new URLSearchParams();
+  if (tab !== DEFAULT_DASHBOARD_VIEW) params.set('tab', tab);
+  const defaultSub = defaultDashboardSubTab(tab);
+  if (sub && defaultSub && sub !== defaultSub) params.set('sub', sub);
+  const s = params.toString();
+  return s ? `?${s}` : '';
+}
 
 export function updateDashboardViewSearch(
   view: DashboardViewMeta,
   currentSearch: string | URLSearchParams,
   updates: Record<string, string | undefined>,
+  explicitSub?: string,
 ): string {
-  const current = normalizeDashboardParams(view.key, currentSearch).params;
-  return serialize(view.key, normalizeDashboardParams(view.key, { ...current, ...updates }).params);
+  const subDefs = DASHBOARD_SUBTABS[view.key];
+  let sub = explicitSub;
+  if (subDefs && !sub) {
+    const params = asSearchParams(currentSearch);
+    const rawSub = params.get('sub');
+    if (rawSub && isDashboardSubTab(view.key, rawSub)) sub = rawSub;
+    else sub = inferSubFromParams(view.key, params) ?? subDefs[0]!.key;
+  }
+  const current = normalizeDashboardParams(view.key, currentSearch, sub).params;
+  return serialize(view.key, normalizeDashboardParams(view.key, { ...current, ...updates }, sub).params, sub);
 }
 
 function parseHashPath(browserHash: string): { pathname: string; search: string; hash: string } | null {

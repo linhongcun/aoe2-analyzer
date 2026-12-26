@@ -26,8 +26,12 @@ test('age windows, lazy naval slice loading, 390px Top-5 expand & zero retired c
   });
 
   await openRoute(page, '/dashboard', '#dash-age-windows', { viewport: { width: 1280, height: 900 } });
-  await expect(page.locator('[role="tab"]')).toHaveCount(6);
-  await expect(page.getByRole('tab', { name: '各时代强势' })).toHaveAttribute('aria-selected', 'true');
+  const primaryTabs = page.getByTestId('dash-primary-tabs');
+  await expect(primaryTabs.locator('[role="tab"]')).toHaveCount(6);
+  await expect(page.getByTestId('dash-primary-tabs').getByRole('tab', { name: '各时代强势' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.dash-tab-group-head.is-model')).toContainText('模型评分（仅供参考）');
+  await expect(page.locator('.dash-tab-group-head.is-objective')).toContainText('客观实算与资料');
+  await expect(page.locator('.dash-scope-brief')).toContainText('模型评分 · 不代表实战胜率');
   expect(evalUrls.some((u) => u.includes('naval') || u.includes('_none'))).toBe(false);
   await expect(page.locator('a[href*="/compare"]')).toHaveCount(0);
 
@@ -60,33 +64,45 @@ test('age windows, lazy naval slice loading, 390px Top-5 expand & zero retired c
 });
 
 test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCAG AA', async ({ page }) => {
-  // Ceilings & dominance
+  // Ceilings & dominance (2 sub-tabs)
   await openRoute(page, '/dashboard?tab=ceilings', '#thresholds-range', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.dash-scope-brief')).toContainText('科技树资料 · DE');
+  await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(2);
   const range = page.locator('#thresholds-range');
   await expect(range).toContainText('巨型投石机');
   await range.getByRole('radio', { name: '城堡', exact: true }).click();
   await range.getByRole('button', { name: /^海军/ }).click();
   await expect(range).toContainText('战船');
 
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*单项第一/ }).click();
+  await expect(page).toHaveURL(/tab=ceilings&sub=dominance/);
   const dom = page.locator('#thresholds-dominance');
   await dom.getByRole('button', { name: '建筑', exact: true }).click();
   await expect(dom).toContainText('城堡');
 
-  // Economy 6 sections & calculator links
+  // Economy 7 sub-tabs & calculator links
   await openRoute(page, '/dashboard?tab=economy', '#dash-econ-resources');
-  await expect(page.locator('.econ-anchor-nav button')).toHaveCount(7);
+  await expect(page.locator('.dash-scope-brief')).toContainText('条件实算 · DE');
+  await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(7);
   await page.locator('#dash-econ-resources').getByRole('radio', { name: '封建', exact: true }).click();
   await expect(page.locator('#dash-econ-resources')).toContainText('高丽掷矛手');
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*科技回本/ }).click();
   await expect(page.locator('#dash-econ-payoff').getByRole('link', { name: '回本验算' }).first()).toHaveAttribute('href', /eco-payoff\?/);
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /04.*建城与血量/ }).click();
   await expect(page.locator('#dash-econ-construction').getByRole('link', { name: '施工验算' }).first()).toHaveAttribute('href', /construction\?/);
 
-  // Combat breakpoints, Saxons insight & team bonuses
+  // Combat 3 sub-tabs: breakpoints, Saxons mechanisms & team bonuses
   await openRoute(page, '/dashboard?tab=combat', '#dash-combat-breakpoints');
+  await expect(page.getByTestId('dash-sub-tabs').locator('[role="tab"]')).toHaveCount(3);
   const bp = page.locator('#dash-combat-breakpoints');
   await bp.getByRole('radio', { name: '帝王', exact: true }).click();
   await bp.getByRole('button', { name: '少打至少 1 下', exact: true }).click();
   await expect(bp).toContainText('精锐火矛兵换为契丹，获得本方团队加成');
+  await page.getByTestId('dash-sub-tabs').getByRole('tab', { name: /02.*克制与特殊机制/ }).click();
   await expect(page.locator('#dash-combat-special')).toContainText('撒克逊人');
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=combat&age=4&effect=crossed/);
+  await expect(bp).toBeVisible();
 
   // Nogold, early & combat tabs at 360px have zero banned jargon & zero overflow
   for (const route of ['/dashboard?tab=nogold', '/dashboard?tab=early', '/dashboard?tab=combat'] as const) {
