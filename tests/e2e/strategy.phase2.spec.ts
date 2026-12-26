@@ -232,7 +232,8 @@ test('R1 P1-3, P2-1, P2-3 & P2-4: invalid raiders, hill-control age change, team
   await expect(arSb).toHaveAttribute('href', /src_map=arabia.*src_size=3v3|src_size=3v3.*src_map=arabia/);
 
   // P2-4 & P2-1: 1280px picker triggers >= 44px; switching Castle -> Feudal flags crossbowman invalid (no silent rewrite to u=74)
-  await openRoute(page, '/strategy?map=arabia&topic=hill-control', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control', 'section[aria-label="高地控坡推演条件"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-controls .cp-trigger').first()).toBeVisible();
   const heights = await page.locator('.st-controls .cp-trigger').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
   expect(heights.length).toBeGreaterThanOrEqual(4);
   for (const h of heights) expect(h).toBeGreaterThanOrEqual(44);

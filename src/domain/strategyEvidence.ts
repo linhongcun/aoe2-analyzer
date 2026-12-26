@@ -5,6 +5,7 @@ import { AGE_ZH } from './ratings';
 import { hasLitTreeNode, militaryTechAge } from './availabilityAge';
 import type { RelicIncomeData } from './relicIncome';
 import { quoteSimTechPrice } from './simResearchCost';
+import { makeSimContext, simulate } from './simulator';
 import type { StrategyAge } from './strategyRoute';
 import type { Cost, Trees } from './types';
 import { unitCost } from './unitCost';
@@ -69,6 +70,7 @@ export function resolveHighlightEvidence(
   const subjects: string[] = [];
   const facts: string[] = [];
 
+  const simCtx = makeSimContext(core.techs, trees);
   for (const uid of ref.unitIds ?? []) {
     const u = core.unitById[uid];
     if (!u) continue;
@@ -83,9 +85,17 @@ export function resolveHighlightEvidence(
         `${spec.hp} HP，护甲 ${spec.meleeArmor}/${spec.pierceArmor}，${siteZh}训练（${fmtCost(unitCost(u, civ, age, []).cost)}）`,
       );
     } else {
+      const effAge = Math.min(4, Math.max(u.age, age, minAge)) as 1 | 2 | 3 | 4;
+      const sim = simulate(simCtx, u, civ, effAge, new Set(), new Set());
+      const hpText = sim.hp !== u.hp ? `${sim.hp} HP（基础 ${u.hp}）` : `${u.hp} HP`;
+      const baseMa = u.ma ?? 0;
+      const basePa = u.pa ?? 0;
+      const armorText = sim.ma !== baseMa || sim.pa !== basePa
+        ? `护甲 ${sim.ma}/${sim.pa}（基础 ${baseMa}/${basePa}）`
+        : `护甲 ${baseMa}/${basePa}`;
       const cr = u.conversionResistance;
       const crText = cr ? `，抗招降 ${cr.chanceMod ?? 0}/${cr.minTimeMod ?? 0}/${cr.maxTimeMod ?? 0}` : '';
-      facts.push(`${u.zh}：${u.hp} HP，护甲 ${u.ma ?? 0}/${u.pa ?? 0}，${fmtCost(unitCost(u, civ, age, []).cost)}${crText}`);
+      facts.push(`${u.zh}：${hpText}，${armorText}，${fmtCost(unitCost(u, civ, age, []).cost)}${crText}`);
     }
   }
 

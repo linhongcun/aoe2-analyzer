@@ -4,7 +4,7 @@
     {
       "mapId": "arena",
       "title": "竞技场战略",
-      "cardSummary": "算墙外圣物的黄金差，或看隔墙拍堡能否压住主金。",
+      "cardSummary": "算墙外圣物收益、隔墙拍堡耗时和直帝首炮到墙后的推进时间。",
       "defaultSize": "1v1",
       "defaultTopic": "relics",
       "topics": [
@@ -471,6 +471,259 @@
             { "tool": "siege", "label": "攻城拆建筑" },
             { "tool": "sandbox", "label": "沙盘推演" },
             { "tool": "duel", "label": "单位 PK", "presetKey": "castle-drop-knight" }
+          ]
+        },
+        {
+          "slug": "fast-imperial",
+          "title": "直帝火药推进与时间窗博弈",
+          "shortTitle": "直帝火药推进",
+          "searchTitle": "战略 · 竞技场直帝火药推进与时间窗博弈",
+          "searchSub": "算首炮到墙后还剩多久",
+          "defaultCiv": "Turks",
+          "defaultOpp": "Italians",
+          "supportedAges": [4],
+          "defaultAge": 4,
+          "columns": [
+            {
+              "key": "A",
+              "title": "火药直帝核心",
+              "subtitle": "化学零等待、火药提速或强力面板",
+              "representativeCivs": ["Turks", "Bohemians", "Italians", "Malians"]
+            },
+            {
+              "key": "B",
+              "title": "速帝门槛与变体",
+              "subtitle": "升代省费、提速、免前置与单兵变体",
+              "representativeCivs": ["Byzantines", "Malay", "Muisca", "Khmer"]
+            },
+            {
+              "key": "C",
+              "title": "反直帝守势反制",
+              "subtitle": "佣兵、精锐掷矛、重骑与远程招降炮",
+              "representativeCivs": ["Italians", "Byzantines", "Saxons", "Burgundians"]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Turks",
+              "column": "A",
+              "summary": "免费化学免造大学，抵帝免化学 0 秒等待开训（默认首名火枪 27.2 秒、首门手推炮 44.8 秒完训）；火药训时提速、生命提高，采金效率更高，免费轻骑与翼骑兵。火炮术仍需全价研究。",
+              "condition": "帝王时代化学与轻骑免费生效，团队火药训速在单挑常驻。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "土耳其火枪手、手推炮与火炮术", "unitIds": [5, 36, 441], "techIds": [47, 10], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "A",
+              "summary": "城堡时代提前研究化学并解锁火枪手，升帝途中可预攒火枪；铁匠铺与大学各省百木，采矿科技免费，并可升级榴弹炮。",
+              "condition": "城堡时代先研化学仍需全价，榴弹炮与攻城技师需另行升级。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "波希米亚火枪、榴弹炮与提前化学", "unitIds": [5, 36, 1709], "techIds": [47, 377], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Italians",
+              "column": "A",
+              "summary": "三时代升级费用全线折扣，大学科技折扣使化学更便宜但仍需等待满时研究，火药单位造价进一步降低。",
+              "condition": "全时代升代与大学折扣自动生效，化学抵帝后仍需等待百秒。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "意大利火枪手、手推炮与折价化学", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "A",
+              "summary": "建筑木材费用降低，黄金交存量提升，且本方团队加成显著加速大学研究，缩短抵帝后等待化学的时间。",
+              "condition": "木材与交存被动生效，大学加速在单挑常驻生效。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "马里火枪手、手推炮与大学加速", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Portuguese",
+              "column": "A",
+              "summary": "科研速度加快缩短化学等待，全单位黄金费用更低，且独有火绳枪为手推炮提供移动目标弹道修正。",
+              "condition": "科研加速不作用于升时代；火绳枪需帝王城堡另研。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "葡萄牙火绳枪与双火药", "unitIds": [5, 36], "techIds": [47, 573], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "A",
+              "summary": "火药单位攻击力大幅提高，手推炮对石墙与城堡的齐射轮数显著少于通用文明。",
+              "condition": "帝王时代对火枪手与手推炮被动生效，并受攻城计算引擎核验。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "勃艮第火枪手与手推炮高攻", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Spanish",
+              "column": "A",
+              "summary": "火枪手与手推炮攻击速度提高约百分之十八，但手推炮没有弹道学或弹速加成，全游仅葡萄牙火绳枪具备炮弹道修正。",
+              "condition": "火药攻速被动生效；不含弹道修正。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "西班牙火枪手与手推炮攻速", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Hindustanis",
+              "column": "A",
+              "summary": "火药单位自带额外护甲，研究印度火铳（沙塔尼）后火枪手射程提高两格，压制远程反制更具空间。",
+              "condition": "帝王城堡研究独特科技后生效，射程增益仅作用于火枪手。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "印度斯坦印度火铳与火药护甲", "unitIds": [5, 36], "techIds": [507], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "射程科技在火药推进轴中按手推炮口径计算，火枪射程差异仅作参考。"
+            },
+            {
+              "civ": "Dravidians",
+              "column": "A",
+              "summary": "每次升级时代获赠木材且攻城单位木材费用更低，减轻直帝前置与手推炮持续补兵的木料压力。",
+              "condition": "帝王时代拥有双火药。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "达罗毗荼双火药", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "每时代赠木未折入前置建筑木税账本，仅列机制优势。"
+            },
+            {
+              "civ": "Koreans",
+              "column": "A",
+              "summary": "步弓手护甲科技免费自动生效，可直接增强火枪手防御，同时拥有攻城技师与手推炮。",
+              "condition": "随时代与铁匠铺前置自动获得相应护甲。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "高丽双火药与攻城技师", "unitIds": [5, 36], "techIds": [47, 377], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "交战防御增益需进入单位对战验证，不改变时间窗。"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "A",
+              "summary": "双火药完备且拥有刹帝利减少食物支出，利于在直帝紧绷经济下维持火枪与骑兵补员。",
+              "condition": "帝王城堡研究刹帝利后生效。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "瞿折罗双火药配置", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "独特科技食费减免未并入默认成型兵力账本。"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "B",
+              "summary": "升入帝王时代费用显著降低，全三时代累计省下大量食物与黄金，加快直帝启动。",
+              "condition": "仅帝王时代享受大幅折扣，封建与城堡维持原价。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "拜占庭升帝折扣与双火药", "unitIds": [5, 36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malay",
+              "column": "B",
+              "summary": "三时代研究速度大幅加快，可显著提前抵帝并拉长窗口，但没有火枪手，仅能走手推炮等变体。",
+              "condition": "全时代升代提速自动生效；无火枪手准入。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "马来升代提速与单手推炮", "unitIds": [36], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Muisca",
+              "column": "B",
+              "summary": "三时代升级所需黄金减半，大幅缓解直帝采金压力；无火枪与手推炮，适合僧侣或非火药变体。",
+              "condition": "全时代黄金升代折扣自动生效，不含火药推进。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "穆伊斯卡升代黄金减半", "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khmer",
+              "column": "B",
+              "summary": "升时代免除全部建筑前置且靶场免兵营前置，火枪最小训练链仅需靶场与大学，无手推炮不计攻城武器厂。",
+              "condition": "仅火枪手可用，免前置不与任何建筑折扣重复扣减。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "高棉免前置与单火枪链", "unitIds": [5], "buildingIds": [87, 209], "techIds": [47], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saracens",
+              "column": "B",
+              "summary": "市场木材造价降低且交易税率低，便于用市场卖石换金加速点帝并压缩前置木税。",
+              "condition": "市场折扣已计入常规前置木税。",
+              "evidenceRef": { "kind": "building", "sourceLabel": "萨拉森市场减木与双火药", "buildingIds": [84], "unitIds": [5, 36], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Ethiopians",
+              "column": "B",
+              "summary": "每次升时代赠送食物与黄金，可显著缓解直帝采金压力；无火枪手，仅保留手推炮与攻城技师变体。",
+              "condition": "仅手推炮可用，支持配攻城技师。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "埃塞俄比亚手推炮与攻城技师", "unitIds": [36], "techIds": [47, 377], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "升代赠金未折入凑金农分账本，仅列门槛优势。"
+            },
+            {
+              "civ": "Bengalis",
+              "column": "B",
+              "summary": "每次跨入新时代按当时已建成的城镇中心数每座赠送两名村民，在守方爆经济路线中放大村民差。",
+              "condition": "已计入分段村民赤字引擎，后建中心不追补。",
+              "evidenceRef": { "kind": "civ-bonus", "sourceLabel": "孟加拉跨时代按中心赠民", "buildingIds": [109], "minAge": 2 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Persians",
+              "column": "B",
+              "summary": "城镇中心工作速率随时代逐步提高，同时缩短升时代耗时与村民训练周期，双火药亦完备。",
+              "condition": "各时代城镇中心提速已计入升级时长与村民差模型。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "波斯中心提速与双火药", "unitIds": [5, 36], "buildingIds": [109], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Jurchens",
+              "column": "B",
+              "summary": "无火枪手但拥有手推炮，可在城堡时代提前研究攻城技师并降低友伤，适合偏攻城变体。",
+              "condition": "攻城技师提前可用，火药推进仅保留手推炮口径。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "女真手推炮与攻城技师", "unitIds": [36], "techIds": [377], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "提前研究与友伤减免未并入帝王破墙时间轴。"
+            },
+            {
+              "civ": "Italians",
+              "column": "C",
+              "summary": "抵帝后兵营零升级即可直出意大利佣兵反制火枪推进；另有可独立研究的烟火之术强化己方火枪，佣兵不以其为前提。",
+              "condition": "佣兵在帝王兵营训练，烟火之术为独立强化科技。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "意大利佣兵与烟火之术", "unitIds": [882], "techIds": [902], "minAge": 4 },
+              "participates": "reference-only",
+              "uncalculatedReason": "具体交换比请点击下方典型战局进入单位对战核验。"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "C",
+              "summary": "无金折扣精锐掷矛手可低成本正面清扫无护卫火枪，高血建筑显著拉长手推炮破墙与拆堡时间，并具备救赎与雕版。",
+              "condition": "建筑血量已接入攻城计算；僧侣招降上限仅按可研提示。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "拜占庭精锐掷矛与救赎雕版", "unitIds": [6], "techIds": [316, 230], "minAge": 3 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saxons",
+              "column": "C",
+              "summary": "研究神职人员招募后叠加救赎与雕版印刷术，帝王僧侣招降射程上限高于无攻城技师手推炮。",
+              "condition": "帝王上限按可研条件预警，不断言局内已研究完成。",
+              "evidenceRef": { "kind": "tech", "sourceLabel": "撒克逊神职人员招募与救赎雕版", "techIds": [316, 230, 1491], "minAge": 4 },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "C",
+              "summary": "城堡时代即可升级重装骑士，借助提前到场的骑兵耐久与输出突脸打击缺乏前排保护的裸直帝火枪。",
+              "condition": "城堡重骑交战表现请见典型战局对照。",
+              "evidenceRef": { "kind": "unit", "sourceLabel": "勃艮第城堡重装骑士", "unitIds": [283], "minAge": 3 },
+              "participates": "reference-only",
+              "uncalculatedReason": "交战损益需进入单位对战验证，不计入推进时间窗。"
+            }
+          ],
+          "boundaries": [
+            "未模拟二次补石墙、房屋堵口、维修耗石、团战友军内家骑兵支援耗时、后期商路与实时微操。",
+            "团战前置攻城厂至敌墙距离未采样，仅按边家或内家己门至敌边墙可通行样本计算。",
+            "村民差基于透明情景假设（守方二十六民点封、四民建造增开中心、仅主中心扣研究窗），不含魏经科赠民与续田空闲折损。",
+            "救赎僧侣与火炮术射程比较按时代可研究上限提示，不断言局内已研究。"
+          ],
+          "methodologyNotes": [
+            "三时代升级费、耗时与前置木税逐文明读取固定经济数据，排除中国全局折扣与葡萄牙科研加速误用于升时代。",
+            "采金农分显式传入基础采金科技与文明免费采矿科技，保留波希米亚双免费采矿优势。",
+            "连续生产按单座无量纲进度加微小浮点容差后取整再乘座数，波希米亚预攒在整段连续时间轴上零重复计数。",
+            "典型战局六组链接全部通过编解码往返校验，默认单局与另跑十局蒙特卡洛分离标注。"
+          ],
+          "toolLinks": [
+            { "tool": "maps", "label": "地图资料（竞技场）" },
+            { "tool": "sandbox", "label": "沙盘推演（直帝）" },
+            { "tool": "production", "label": "持续生产（火药供给）" },
+            { "tool": "siege", "label": "攻城复算（不含火炮术）" },
+            { "tool": "formations", "label": "阵容推荐（帝王稳态）" },
+            { "tool": "duel", "label": "单位 PK（典型战局）" }
           ]
         }
       ]

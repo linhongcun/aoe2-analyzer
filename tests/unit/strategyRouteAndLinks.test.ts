@@ -22,6 +22,7 @@ import {
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
   buildStrategyProductionLink,
+  buildStrategyProductionMultiLink,
   buildStrategySandboxHref,
   buildStrategySiegeLink,
 } from '../../src/domain/strategyDeepLinks';
@@ -163,6 +164,25 @@ describe('strategyRoute & topic query lossless codecs (issue 2644 / issue 2645)'
     expect(buildStrategyProductionLink(CORE, trees, 'Armenians', 3, 1811, 1806).href).toContain('rows=1811%3A1806%3A1');
     expect(buildStrategySiegeLink(null, false).href).toBeNull();
     expect(buildStrategyConstructionLink(null).href).toBeNull();
+
+    // Fast-imperial outbound deep-link checks (issue 2659)
+    const sbFi = buildStrategySandboxHref({ mapId: 'arena', civ: 'Turks', size: '4v4', age: 4, prod: '5:87:2,36:49:1' });
+    expect(sbFi.href).toBe('/sandbox?v=1&civ=Turks&map=arena&age=4&prod=5%3A87%3A2%2C36%3A49%3A1&src_map=arena&src_size=4v4');
+    const prodMulti = buildStrategyProductionMultiLink(
+      CORE,
+      trees,
+      'Turks',
+      4,
+      [
+        { unit: 5, building: 87, count: 2 },
+        { unit: 36, building: 49, count: 1 },
+      ],
+      [47],
+    );
+    expect(prodMulti.href).toBe('/production?civ=Turks&age=4&walk=3&farm=1&techs=47&rows=5%3A87%3A2%2C36%3A49%3A1');
+    const prodEmpty = buildStrategyProductionMultiLink(CORE, trees, 'Britons', 4, [{ unit: 5, building: 87, count: 2 }], [47]);
+    expect(prodEmpty.href).toBeNull();
+    expect(prodEmpty.disabledReason).toBe('没有可带入的火药队列。');
 
     for (const url of [maps1v1.href, sb.href, duelLit.href, mixHref]) {
       expect(url).not.toContain('/relic-income');

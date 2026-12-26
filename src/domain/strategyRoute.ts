@@ -9,6 +9,7 @@ export type StrategyMapId = 'arena' | 'arabia' | 'black-forest' | 'nomad';
 export type StrategyTopicSlug =
   | 'relics'
   | 'castle-drop'
+  | 'fast-imperial'
   | 'hill-control'
   | 'feudal-pressure'
   | 'chokepoint'
@@ -21,7 +22,7 @@ export interface StrategyMapRegistration {
   readonly mapId: StrategyMapId;
   readonly defaultSize: MapMatchSize;
   readonly defaultTopic: StrategyTopicSlug;
-  readonly topics: readonly [StrategyTopicSlug, StrategyTopicSlug];
+  readonly topics: readonly [StrategyTopicSlug, StrategyTopicSlug, ...StrategyTopicSlug[]];
   readonly title: string;
   readonly cardSummary: string;
 }
@@ -37,9 +38,9 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     mapId: 'arena',
     defaultSize: '1v1',
     defaultTopic: 'relics',
-    topics: ['relics', 'castle-drop'] as const,
+    topics: ['relics', 'castle-drop', 'fast-imperial'] as const,
     title: '竞技场战略',
-    cardSummary: '算墙外圣物的黄金差，或看隔墙拍堡能否压住主金。',
+    cardSummary: '算墙外圣物收益、隔墙拍堡耗时和直帝首炮到墙后的推进时间。',
   },
   {
     mapId: 'arabia',

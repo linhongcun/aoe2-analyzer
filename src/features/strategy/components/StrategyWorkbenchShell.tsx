@@ -13,6 +13,7 @@ import type { StrategyWorkbenchShellProps } from '../strategyWorkbenchContract';
 import { StrategyCivMatrix } from './StrategyCivMatrix';
 import { StrategyEvidenceFooter } from './StrategyEvidenceFooter';
 import { StrategyPhysicalStrip } from './StrategyPhysicalStrip';
+import '../strategy-topics.css';
 
 const SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 
@@ -114,24 +115,23 @@ export function StrategyWorkbenchShell({
         </div>
       )}
 
-      {invalidFields.length > 0 && (
+      {(invalidFields.length > 0 || failureBanner) && (
         <div className="st-banner st-banner-bad" role="alert">
           <Icon name="triangle-alert" className="ic" />
-          <span>
-            部分条件无效：{invalidFields.map((f) => `${f.label}（${f.reason}）`).join(' ')}
-            已暂停受影响的计算、链接与分享。
-          </span>
-          <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
-        </div>
-      )}
-
-      {failureBanner && (
-        <div className="st-banner st-banner-bad" role="alert">
-          <Icon name="triangle-alert" className="ic" />
-          <span>{failureBanner.message}</span>
-          <button type="button" className="st-btn st-btn-secondary" onClick={failureBanner.onRetry}>重试</button>
-          {failureBanner.onResetDefault && (
-            <button type="button" className="st-btn st-btn-ghost" onClick={failureBanner.onResetDefault}>恢复默认条件</button>
+          <div className="st-banner-copy">
+            {invalidFields.length > 0 && (
+              <span>
+                部分条件无效：{invalidFields.map((f) => `${f.label}（${f.reason}）`).join(' ')}
+                已暂停受影响的计算、链接与分享。
+              </span>
+            )}
+            {failureBanner && <span>{failureBanner.message}</span>}
+          </div>
+          {failureBanner && (
+            <button type="button" className="st-btn st-btn-secondary" onClick={failureBanner.onRetry}>重试</button>
+          )}
+          {(invalidFields.length > 0 || failureBanner?.onResetDefault) && (
+            <button type="button" className="st-btn st-btn-secondary" onClick={failureBanner?.onResetDefault ?? onResetTopic}>恢复默认条件</button>
           )}
         </div>
       )}
@@ -198,6 +198,7 @@ export function StrategyWorkbenchShell({
             pairSummary={renderModel.pairSummary}
             selfCiv={shared.civ}
             oppCiv={shared.opp}
+            roleLabels={shared.topic === 'fast-imperial' ? { self: '攻方', opp: '守方' } : undefined}
             onAssignCiv={onAssignCivFromMatrix}
             onBackToWorkbench={handleBack}
           />

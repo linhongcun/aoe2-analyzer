@@ -13,6 +13,7 @@ export interface StrategyCivMatrixProps {
   readonly pairSummary: readonly StrategyPairSummaryRow[];
   readonly selfCiv: string;
   readonly oppCiv: string;
+  readonly roleLabels?: { readonly self: string; readonly opp: string };
   readonly onAssignCiv: (role: 'self' | 'opp', civEn: string) => void;
   readonly onBackToWorkbench: () => void;
 }
@@ -25,6 +26,19 @@ const PARTICIPATES_LABEL: Readonly<Record<string, string>> = {
   unverified: '未核实，未计入',
 };
 
+const UNIT_NUM_RE = /(\d+(?:\.\d+)?\s*(?:HP|格\/秒|格|秒|木|金|肉|石|发|点|%))(?![A-Za-z0-9])/gu;
+
+function renderEvidenceBasis(text: string) {
+  const parts = text.split(UNIT_NUM_RE);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx} className="num nw">{part}</span>
+    ) : (
+      part
+    ),
+  );
+}
+
 export function StrategyCivMatrix({
   columns,
   highlights,
@@ -32,6 +46,7 @@ export function StrategyCivMatrix({
   pairSummary,
   selfCiv,
   oppCiv,
+  roleLabels = { self: '己方', opp: '对手' },
   onAssignCiv,
   onBackToWorkbench,
 }: StrategyCivMatrixProps) {
@@ -39,6 +54,7 @@ export function StrategyCivMatrix({
   const [query, setQuery] = useState('');
   const [expandedCols, setExpandedCols] = useState<Record<StrategyColumnKey, boolean>>({ A: false, B: false, C: false });
   const [openEvidenceKey, setOpenEvidenceKey] = useState<string | null>(null);
+  const [openRowEvidenceCiv, setOpenRowEvidenceCiv] = useState<string | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -68,7 +84,7 @@ export function StrategyCivMatrix({
   const assign = (role: 'self' | 'opp', civEn: string) => {
     const zh = civByEn(civEn)?.zh ?? civEn;
     onAssignCiv(role, civEn);
-    setAnnounce(`已将${zh}设为${role === 'self' ? '己方' : '对手'}，结果已更新。`);
+    setAnnounce(`已将${zh}设为${role === 'self' ? roleLabels.self : roleLabels.opp}，结果已更新。`);
   };
 
   const clearFilters = () => {
@@ -173,18 +189,18 @@ export function StrategyCivMatrix({
                             <strong>{zh}</strong>
                           </span>
                           <span className="st-civ-tags">
-                            {isSelf && <span className="st-role-tag is-self">己方</span>}
-                            {isOpp && <span className="st-role-tag is-opp">对手</span>}
+                            {isSelf && <span className="st-role-tag is-self">{roleLabels.self}</span>}
+                            {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
                           </span>
                         </div>
                         <p className="st-civ-summary">{item.summary}</p>
                         <p className="st-civ-cond">{item.condition}</p>
                         <div className="st-civ-actions">
-                          <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${zh}设为己方`} onClick={() => assign('self', item.civ)}>
-                            设为己方
+                          <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${zh}设为${roleLabels.self}`} onClick={() => assign('self', item.civ)}>
+                            设为{roleLabels.self}
                           </button>
-                          <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${zh}设为对手`} onClick={() => assign('opp', item.civ)}>
-                            设为对手
+                          <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${zh}设为${roleLabels.opp}`} onClick={() => assign('opp', item.civ)}>
+                            设为{roleLabels.opp}
                           </button>
                           <button
                             type="button"
@@ -205,7 +221,7 @@ export function StrategyCivMatrix({
                                 <>
                                   <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
                                   <div><dt>适用条件</dt><dd>{evDetail.condition}</dd></div>
-                                  <div><dt>实际数值</dt><dd>{evDetail.dataBasis}</dd></div>
+                                  <div><dt>实际数值</dt><dd>{renderEvidenceBasis(evDetail.dataBasis)}</dd></div>
                                   <div><dt>数据来源</dt><dd>{evDetail.sourceLabel}（{evDetail.version}）</dd></div>
                                   <div>
                                     <dt>是否计入</dt>
@@ -292,8 +308,8 @@ export function StrategyCivMatrix({
                         <strong>{row.civZh}</strong>
                       </span>
                       <span className="st-civ-tags">
-                        {isSelf && <span className="st-role-tag is-self">己方</span>}
-                        {isOpp && <span className="st-role-tag is-opp">对手</span>}
+                        {isSelf && <span className="st-role-tag is-self">{roleLabels.self}</span>}
+                        {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
                       </span>
                     </div>
                     <ul className="st-56-lines">
@@ -302,9 +318,39 @@ export function StrategyCivMatrix({
                       <li><span className="st-col-key">{columns[2].key}</span> {row.cols[2]}</li>
                     </ul>
                     <div className="st-civ-actions">
-                      <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${row.civZh}设为己方`} onClick={() => assign('self', row.civEn)}>设为己方</button>
-                      <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${row.civZh}设为对手`} onClick={() => assign('opp', row.civEn)}>设为对手</button>
+                      <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${row.civZh}设为${roleLabels.self}`} onClick={() => assign('self', row.civEn)}>设为{roleLabels.self}</button>
+                      <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${row.civZh}设为${roleLabels.opp}`} onClick={() => assign('opp', row.civEn)}>设为{roleLabels.opp}</button>
+                      {row.evidenceItems.length > 0 && (
+                        <button
+                          type="button"
+                          className="st-mini-btn"
+                          aria-expanded={openRowEvidenceCiv === row.civEn}
+                          aria-label={`查看${row.civZh}依据`}
+                          onClick={() => setOpenRowEvidenceCiv(openRowEvidenceCiv === row.civEn ? null : row.civEn)}
+                        >
+                          依据
+                        </button>
+                      )}
                     </div>
+                    {openRowEvidenceCiv === row.civEn && row.evidenceItems.length > 0 && (
+                      <div className="st-56-evidence">
+                        {row.evidenceItems.map((evDetail) => (
+                          <dl key={evDetail.id} className="st-evidence-dl">
+                            <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
+                            <div><dt>适用条件</dt><dd>{evDetail.condition}</dd></div>
+                            <div><dt>实际数值</dt><dd>{renderEvidenceBasis(evDetail.dataBasis)}</dd></div>
+                            <div><dt>数据来源</dt><dd>{evDetail.sourceLabel}（{evDetail.version}）</dd></div>
+                            <div>
+                              <dt>是否计入</dt>
+                              <dd>
+                                {PARTICIPATES_LABEL[evDetail.participates]}
+                                {evDetail.uncalculatedReason ? ` · ${evDetail.uncalculatedReason}` : ''}
+                              </dd>
+                            </div>
+                          </dl>
+                        ))}
+                      </div>
+                    )}
                   </article>
                 );
               })}

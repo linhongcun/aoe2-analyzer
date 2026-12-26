@@ -111,6 +111,8 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
       'data/content/map-strategies.json',
       'src/domain/strategyArenaRelics.ts',
       'src/domain/strategyArenaCastleDrop.ts',
+      'src/domain/strategyArenaFastImperial.ts',
+      'src/domain/strategyArenaFastImperialEco.ts',
       'src/data/relicIncome.ts',
       'src/domain/relicIncome.ts',
       'src/data/mapModels.ts',
@@ -176,10 +178,46 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     ]) {
       expect(phase2Closure.has(forbidden), `phase2 leaked ${forbidden}`).toBe(false);
     }
+
+    // Fast-imperial 4-root closure guard (issue 2659 + R2 P2-2):
+    // Keep repo LOADERS rule for core JSONs (src/data/eco.ts -> eco.json allowed),
+    // and strictly block heavy data/domain modules, MixedDuel UI, and sim2d execution engine.
+    const fiRoots = [
+      'src/features/strategy/adapters/arenaFastImperialAdapter.tsx',
+      'src/domain/strategyArenaFastImperial.ts',
+      'src/domain/strategyArenaFastImperialEco.ts',
+      'src/domain/strategyMixLink.ts',
+    ] as const;
+    const fiClosure = walkStaticClosure(fiRoots);
+    for (const forbidden of [
+      'src/domain/relicIncome.ts',
+      'src/data/relicIncome.ts',
+      'src/data/mapModels.ts',
+      'data/game/mapModels.json',
+      'src/domain/buildSim.ts',
+      'src/domain/buildSimPhysics.ts',
+      'src/domain/civFormations.ts',
+      'src/domain/sim2d/engine.ts',
+      'src/domain/sim2d/workerClient.ts',
+      'src/domain/sim2d/index.ts',
+      'src/domain/sim2d/projectiles.ts',
+    ]) {
+      expect(fiClosure.has(forbidden), `fast-imperial leaked ${forbidden}`).toBe(false);
+    }
+    expect([...fiClosure].some((f) => f.startsWith('src/domain/sim2d/specialMechs/'))).toBe(false);
+    expect([...fiClosure].some((f) => f.includes('MixedDuel'))).toBe(false);
+    for (const root of fiRoots) {
+      const src = readFileSync(root, 'utf8');
+      expect(src, `${root} must not directly import core data/game/*.json`).not.toMatch(/data\/game\/(?:civs|units|techs|buildings|trees|eco|effects)\.json/);
+    }
   });
 
   it('keeps defaultSize aligned across map-strategies.json, STRATEGY_MAP_REGISTRY, and getDefaultMatchSizeForMap, and verifies hidden civ bonus ownership across 56 civs', () => {
     expect(rawStrategies.maps.map((m) => m.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
+    expect(rawStrategies.maps[0]!.topics.map((t) => t.slug)).toEqual(['relics', 'castle-drop', 'fast-imperial']);
+    expect(rawStrategies.maps[1]!.topics).toHaveLength(2);
+    expect(rawStrategies.maps[2]!.topics).toHaveLength(2);
+    expect(rawStrategies.maps[3]!.topics).toHaveLength(2);
     for (const m of rawStrategies.maps) {
       const reg = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === m.mapId);
       expect(reg, m.mapId).toBeDefined();

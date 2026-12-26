@@ -133,6 +133,9 @@ export interface StrategyTopicAdapter<TState> {
   encodeQuery(state: TState, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): Readonly<Record<string, string | undefined>>;
   onSizeChange(prev: TState, nextSize: MapMatchSize, nextModel: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
   onCivOrAgeChange(prev: TState, nextShared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): { readonly state: TState; readonly removedLabels: readonly string[] };
+  /** 可选：按键增量更新单侧文明或规模 URL，避免整份重编码误清未修复的原始非法参数。 */
+  patchSharedUrl?(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
+  patchSizeUrl?(currentSp: URLSearchParams, nextSize: MapMatchSize): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
   compute(state: TState, shared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): StrategyTopicRenderModel;
   renderControls(props: StrategyTopicSlotProps<TState>): ReactNode;
   renderResults(props: StrategyTopicSlotProps<TState>): ReactNode;
