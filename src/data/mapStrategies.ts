@@ -66,7 +66,7 @@ export interface MapStrategyContent {
   readonly cardSummary: string;
   readonly defaultSize: MapMatchSize;
   readonly defaultTopic: StrategyTopicSlug;
-  readonly topics: readonly [StrategyTopicContent, StrategyTopicContent];
+  readonly topics: readonly [StrategyTopicContent, StrategyTopicContent, ...StrategyTopicContent[]];
 }
 
 export interface MapStrategiesDocument {

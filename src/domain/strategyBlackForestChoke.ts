@@ -5,7 +5,8 @@
 import { civs, type Core } from '../data';
 import { calculateConstruction } from './construction';
 import type { MapPhysicalModel } from './mapModelTypes';
-import { decodeMixedDuel, encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from './mixedDuelParams';
+import { buildStrategyMixedDuelHref } from './strategyMixLink';
+export { buildStrategyMixedDuelHref };
 import {
   buildingUsableInAge,
   parseStrictIntParam,
@@ -59,20 +60,6 @@ export interface BfChokeMatrixRow {
   readonly hasStoneWall: boolean;
   readonly hasSiegeOnager: boolean;
   readonly hasBombardCannon: boolean;
-}
-
-/** 混编窄口 PK 安全构造器（自 strategyDeepLinks 下沉至窄口专题模块，并经 decodeMixedDuel 0 错往返验证）。 */
-export function buildStrategyMixedDuelHref(
-  input: Omit<MixedDuelInput, 'data'>,
-  sources: Parameters<typeof mixedDataVersion>[0],
-): string {
-  const version = mixedDataVersion(sources);
-  const sp = encodeMixedDuel({ ...input, data: version });
-  const decoded = decodeMixedDuel(sp);
-  if (decoded.errors.length > 0) {
-    throw new Error(`混编窄口链接编码校验失败：${decoded.errors.join('；')}`);
-  }
-  return `/duel?${sp.toString()}`;
 }
 
 export function resolveChokeSampleWidth(model: MapPhysicalModel | null): number | null {

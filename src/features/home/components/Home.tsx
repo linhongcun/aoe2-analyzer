@@ -11,6 +11,7 @@ import { ToolCardPreview } from './ToolCardPreview';
 import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
+const STRATEGY_CARD_DESC = '算圣物收益、拍堡耗时与直帝窗口';
 
 type TaskCardCopy = { desc: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
 
@@ -27,7 +28,7 @@ const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
     gold: true,
   },
   formations: { desc: '选择我方文明，查看配兵建议。', mobileDesc: '按我方文明查看配兵建议', gold: true },
-  strategy: { desc: '选地图，算圣物收益与拍堡耗时。', mobileDesc: '按地图算圣物收益与拍堡耗时', gold: true },
+  strategy: { desc: `${STRATEGY_CARD_DESC}。`, mobileDesc: STRATEGY_CARD_DESC, gold: true },
   production: { desc: '估算持续生产所需村民和费用。', mobileDesc: '估算持续生产所需村民和费用' },
 };
 

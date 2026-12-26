@@ -82,7 +82,7 @@ export interface ProductionPreviewSample {
 export interface StrategyPreviewSample {
   readonly key: 'strategy';
   readonly condition: string;
-  readonly topics: readonly [string, string];
+  readonly topics: readonly [string, string, ...string[]];
 }
 
 export interface ToolPreviewSamples {
@@ -159,8 +159,8 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   },
   strategy: {
     key: 'strategy',
-    condition: '竞技场 · 双专题',
-    topics: ['墙外圣物', '隔墙拍堡'],
+    condition: '竞技场',
+    topics: ['墙外圣物', '隔墙拍堡', '直帝'],
   },
   production: {
     key: 'production',

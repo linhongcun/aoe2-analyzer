@@ -4,11 +4,10 @@
  * 双路异步防覆盖守卫、分专题局部状态记忆与 fail-closed 拦截。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
 import { getLoadedMapModel, loadMapModel } from '../../data/mapModelsLoader';
-import { formatRevealBreakdownZh, resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import {
   buildStrategyHref,
@@ -29,11 +28,15 @@ import {
   type StrategyAdapterLoader,
 } from './strategyAdapterRegistry';
 import { StrategyDraftContext } from './strategyDraftContext';
+import {
+  formatStrategySourceSummaryLine,
+  PENDING_RENDER_MODEL,
+  resolveStrategyFailureBanner,
+  topicNeedsFormations,
+} from './strategyPageHelpers';
 import { useLazyCivFormations } from './useLazyCivFormations';
 import type {
-  StrategyLoadFailureBanner,
   StrategyLoadStatus,
-  StrategyPhysicalCardItem,
   StrategyTopicAdapter,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
@@ -45,31 +48,6 @@ export interface StrategyPageProps {
   readonly adapterLoaders?: Readonly<Record<string, StrategyAdapterLoader>>;
   readonly adapterOverrides?: Readonly<Record<string, StrategyTopicAdapter<unknown>>>;
 }
-
-const EMPTY_PHYSICAL_CARDS: readonly [
-  StrategyPhysicalCardItem,
-  StrategyPhysicalCardItem,
-  StrategyPhysicalCardItem,
-  StrategyPhysicalCardItem,
-] = [
-  { id: 'pending-1', label: '加载中', valueText: '—', rangeOrCountText: '' },
-  { id: 'pending-2', label: '加载中', valueText: '—', rangeOrCountText: '' },
-  { id: 'pending-3', label: '加载中', valueText: '—', rangeOrCountText: '' },
-  { id: 'pending-4', label: '加载中', valueText: '—', rangeOrCountText: '' },
-];
-
-const PENDING_RENDER_MODEL: StrategyTopicRenderModel = {
-  physicalCards: EMPTY_PHYSICAL_CARDS,
-  sampleMetaLine: '正在加载战略专题…',
-  sampleLimitsLines: [],
-  pairSummary: [],
-  matrixRows56: [],
-  methodologyNotes: [],
-  toolLinks: [],
-  firstErrorFieldId: null,
-  statusAnnouncement: '',
-  copyDisabled: true,
-};
 
 interface SavedTopicEntry {
   readonly size: MapMatchSize;
@@ -99,6 +77,8 @@ export default function StrategyPage({
   adapterOverrides,
 }: StrategyPageProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const core = useCore();
   const trees = useTrees();
 
@@ -215,7 +195,7 @@ export default function StrategyPage({
   const relicLoad = useRelicIncomeData(needsRelic);
   const relicStatus: StrategyLoadStatus = relicLoad.error ? 'error' : relicLoad.loading ? 'loading' : relicLoad.data ? 'ready' : 'idle';
 
-  const needsFormations = aKey === 'arena:relics' || aKey === 'arabia:hill-control' || aKey === 'black-forest:chokepoint' || aKey === 'black-forest:tree-cut';
+  const needsFormations = topicNeedsFormations(aKey);
   const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
 
   const deps: StrategyTopicDataDeps | null = useMemo(() => {
@@ -235,6 +215,24 @@ export default function StrategyPage({
   useEffect(() => { scopeKeyRef.current = scopeKey; }, [scopeKey]);
   const [draftErrorsByScope, setDraftErrorsByScope] = useState<Readonly<Record<string, Readonly<Record<string, StrategyInvalidField>>>>>({});
   const [resetSeq, setResetSeq] = useState(0);
+  const [navTracker, setNavTracker] = useState<{ key: string; internalQs: string | null }>({
+    key: location.key,
+    internalQs: null,
+  });
+  // 同题外部 PUSH/POP 重入（如 Ctrl+K 搜直帝跳回或浏览器前进/后退）清空当前桶草稿与错误，不重挂输入框（issue 2659）
+  if (navTracker.key !== location.key) {
+    const isInternal = navTracker.internalQs !== null && navTracker.internalQs === searchParams.toString();
+    setNavTracker({ key: location.key, internalQs: null });
+    if (!isInternal && (navigationType === 'PUSH' || navigationType === 'POP')) {
+      setResetSeq((n) => n + 1);
+      setDraftErrorsByScope((prev) => {
+        if (!(scopeKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[scopeKey];
+        return next;
+      });
+    }
+  }
   const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null, targetScope?: string) => {
     const sk = targetScope ?? scopeKeyRef.current;
     setDraftErrorsByScope((prev) => {
@@ -312,8 +310,11 @@ export default function StrategyPage({
   ) => {
     const href = buildStrategyHref({ map: nextMap, topic: nextTopic, size: nextSize, civ: nextCiv, opp: nextOpp, age: nextAge, extra });
     const qs = href.includes('?') ? href.slice(href.indexOf('?') + 1) : '';
+    if (qs !== searchParams.toString()) {
+      setNavTracker((prev) => ({ ...prev, internalQs: qs }));
+    }
     setSearchParams(new URLSearchParams(qs), { replace: mode === 'replace' });
-  }, [setSearchParams]);
+  }, [setSearchParams, searchParams]);
 
   const saveCurrentTopicExtra = useCallback(() => {
     if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
@@ -480,35 +481,32 @@ export default function StrategyPage({
     };
   }, [rawRenderModel, invalidFields]);
 
-  const failureBanner: StrategyLoadFailureBanner | null = adapterError
-    ? {
-        scope: 'model',
-        message: '当前战略专题模块加载失败。已保留当前条件，请重试。',
-        onRetry: () => setAdapterRetrySeq((n) => n + 1),
-        onResetDefault: handleResetTopic,
-      }
-    : modelError
-      ? {
-          scope: 'model',
-          message: `${mapShortTitle}的地图数据加载失败。已保留当前条件，请重试。`,
-          onRetry: () => setModelRetrySeq((n) => n + 1),
-          onResetDefault: handleResetTopic,
-        }
-      : needsRelic && relicStatus === 'error'
-        ? {
-            scope: 'relic',
-            message: '圣物数据加载失败。请重试。',
-            onRetry: relicLoad.retry,
-          }
-        : needsFormations && formationsLoad.status === 'error'
-          ? {
-              scope: 'model',
-              message: '阵容路线加载失败，链接已降级为文明与时代入口。可重试加载具体路线。',
-              onRetry: formationsLoad.retry,
-            }
-          : null;
-
   const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
+  const handleRetryAdapter = useCallback(() => setAdapterRetrySeq((n) => n + 1), []);
+
+  const failureBanner = resolveStrategyFailureBanner({
+    adapterError,
+    modelError,
+    mapShortTitle,
+    needsRelic,
+    relicError: relicStatus === 'error',
+    needsFormations,
+    formationsError: formationsLoad.status === 'error',
+  });
+  const failureBannerWithActions = failureBanner
+    ? {
+        ...failureBanner,
+        onRetry:
+          failureBanner.kind === 'adapter'
+            ? handleRetryAdapter
+            : failureBanner.kind === 'model'
+              ? handleRetryModel
+              : failureBanner.kind === 'relic'
+                ? relicLoad.retry
+                : formationsLoad.retry,
+        ...(failureBanner.hasReset ? { onResetDefault: handleResetTopic } : {}),
+      }
+    : null;
 
   const notices = useMemo(() => {
     const out: string[] = [];
@@ -517,16 +515,7 @@ export default function StrategyPage({
     return out;
   }, [statusNote, parsed]);
 
-  const sourceSummaryLine = useMemo(() => {
-    const model = deps?.model ?? null;
-    if (!model) return '数值源自固定游戏数据 DE Update 188329 与对应地图物理切片。';
-    const cal = resolveMapCalibrationSummary(model);
-    if (cal.evidenceIntegrity === 'unranked_standard_2p') {
-      return `数值源自固定游戏数据 DE Update 188329 与官方非排位标准 2 人局录像物理切片（${formatRevealBreakdownZh(cal).replace(/\u3000/g, ' / ')}）。`;
-    }
-    if (cal.evidenceIntegrity === 'ranked') return '数值源自固定游戏数据 DE Update 188329 与官方排位录像物理切片。';
-    return '数值源自固定游戏数据 DE Update 188329 与对应地图物理切片（录像来源待核实）。';
-  }, [deps]);
+  const sourceSummaryLine = useMemo(() => formatStrategySourceSummaryLine(deps?.model ?? null), [deps]);
 
   const mapOptions = useMemo(() => STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })), []);
   const topicOptions = useMemo(() => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle })), [mapContent.topics]);
@@ -539,7 +528,7 @@ export default function StrategyPage({
       invalidFields={invalidFields}
       notices={notices}
       busyMessage={busyMessage}
-      failureBanner={failureBanner}
+      failureBanner={failureBannerWithActions}
       controlsSlot={
         adapter && parsed && deps ? (
           <AdapterControlsSlot

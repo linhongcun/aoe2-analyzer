@@ -18,7 +18,7 @@
     "mapId": { "type": "string", "enum": ["arena", "arabia", "black-forest", "nomad"] },
     "topicSlug": {
       "type": "string",
-      "enum": ["relics", "castle-drop", "hill-control", "feudal-pressure", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
+      "enum": ["relics", "castle-drop", "fast-imperial", "hill-control", "feudal-pressure", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
     },
     "matchSize": { "type": "string", "enum": ["1v1", "2v2", "3v3", "4v4"] },
     "ageNum": { "type": "integer", "enum": [1, 2, 3, 4] },
@@ -112,7 +112,7 @@
         "cardSummary": { "type": "string", "minLength": 1, "maxLength": 90 },
         "defaultSize": { "$ref": "#/$defs/matchSize" },
         "defaultTopic": { "$ref": "#/$defs/topicSlug" },
-        "topics": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/topic" } }
+        "topics": { "type": "array", "minItems": 2, "maxItems": 6, "items": { "$ref": "#/$defs/topic" } }
       }
     }
   }

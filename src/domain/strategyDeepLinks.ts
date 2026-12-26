@@ -47,10 +47,11 @@ export function buildStrategyMapsLink(
   return { href: `/maps?${sp.toString()}`, note };
 }
 
-/** 2. 沙盘（团战复用 buildDomainMapSandboxHref 保留 src_map/src_size，绝不导入 features/builds）。 */
+/** 2. 沙盘（团战复用 buildDomainMapSandboxHref 保留 src_map/src_size，支持可选 age/prod 目标，绝不导入 features/builds）。 */
 export function buildStrategySandboxHref(opts: {
   readonly mapId: string; readonly civ: string; readonly size: MapMatchSize;
   readonly buildingId?: number; readonly buildingCount?: number;
+  readonly age?: StrategyAge; readonly prod?: string; readonly noteOverride?: string;
 }): StrategyLinkResult {
   let href: string;
   if (opts.buildingId && opts.buildingCount && opts.buildingCount > 0) {
@@ -67,6 +68,19 @@ export function buildStrategySandboxHref(opts: {
       sp.set('src_size', opts.size);
     }
     href = `/sandbox?${sp.toString()}`;
+  } else if (opts.age !== undefined || opts.prod !== undefined) {
+    const sp = new URLSearchParams();
+    sp.set('v', '1');
+    sp.set('civ', opts.civ);
+    sp.set('map', opts.mapId);
+    if (opts.mapId === 'black-forest' || opts.mapId === 'nomad') sp.set('size', '1v1');
+    if (opts.age !== undefined) sp.set('age', String(opts.age));
+    if (opts.prod) sp.set('prod', opts.prod);
+    if (opts.size !== '1v1') {
+      sp.set('src_map', opts.mapId);
+      sp.set('src_size', opts.size);
+    }
+    href = `/sandbox?${sp.toString()}`;
   } else {
     const baseHref = buildDomainMapSandboxHref(
       opts.mapId,
@@ -78,11 +92,11 @@ export function buildStrategySandboxHref(opts: {
     sp.set('civ', opts.civ);
     href = `/sandbox?${sp.toString()}`;
   }
-  const note = opts.size !== '1v1'
+  const note = opts.noteOverride ?? (opts.size !== '1v1'
     ? '沙盘仅支持单挑推演，团战人数不带入。'
     : opts.buildingId === 1806
       ? '强化教堂只作建造目标，沙盘未计其圣物经济。'
-      : undefined;
+      : undefined);
   return { href, note };
 }
 
@@ -168,5 +182,30 @@ export function buildStrategyProductionLink(
   return {
     href: buildProductionTargetHref(civ, age, techIds, [{ unit: unitId, building: buildingId, count: 1 }]),
     note: `按 1 座${core.buildingById[buildingId]?.zh ?? '建筑'}持续生产。`,
+  };
+}
+
+/** 8. 多行生产与费用（issue 2659，经 formationRoute 转出的 buildProductionTargetHref 生成多行队列）。 */
+export function buildStrategyProductionMultiLink(
+  core: Core,
+  trees: Trees,
+  civ: string,
+  age: StrategyAge,
+  rows: readonly { readonly unit: number; readonly building: number; readonly count: number }[],
+  techIds: readonly number[] = [],
+  opts?: { readonly note?: string; readonly disabledReason?: string },
+): StrategyLinkResult {
+  const validRows = rows.filter((r) => {
+    const u = core.unitById[r.unit];
+    if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', r.unit)) return false;
+    if (availableUnitAge(civ, r.unit, u.age, treeNodeEarliestAge(trees, civ, 'u', r.unit)) > age) return false;
+    return Number.isSafeInteger(r.count) && r.count >= 1;
+  });
+  if (validRows.length === 0) {
+    return { href: null, disabledReason: opts?.disabledReason ?? '没有可带入的火药队列。' };
+  }
+  return {
+    href: buildProductionTargetHref(civ, age, techIds, validRows),
+    note: opts?.note ?? '按满载循环估算供给，不含升级费，不能当作抵帝现兵。',
   };
 }

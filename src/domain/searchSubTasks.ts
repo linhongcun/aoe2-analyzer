@@ -15,8 +15,8 @@ export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Obj
     aliases: ['开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '自由推演', '新手', '快攻'],
   },
   strategy: {
-    sub: '按地图推演墙外圣物争夺与隔墙拍堡',
-    aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', 'strategy'],
+    sub: '按地图推演墙外圣物争夺、隔墙拍堡与直帝火药推进',
+    aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', '直帝', 'strategy'],
   },
   simulator: {
     sub: '勾选科技，查看单位属性变化与累计研究费用。',
@@ -268,6 +268,19 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     href: '/strategy?map=arena&topic=castle-drop',
     sub: '算施工、压金与破墙时间',
     aliases: ['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙攻防'],
+    badge: '战略',
+  },
+  // ── 战略模块竞技场直帝专题直达（issue 2659） ──
+  {
+    kind: 'page',
+    id: 'strategy-arena-fast-imperial',
+    zh: '战略 · 竞技场直帝火药推进与时间窗博弈',
+    en: '',
+    py: 'zhanlvejingjichangzhidihuoyaotuijinyushijianchuangboyi',
+    pyi: 'zljjczdhytjysjcby',
+    href: '/strategy?map=arena&topic=fast-imperial',
+    sub: '算首炮到墙后还剩多久',
+    aliases: ['竞技场战略', '直帝', 'Fast Imperial', '土耳其直帝', '波希米亚直帝', '意大利直帝', '手推炮'],
     badge: '战略',
   },
   // ── 战略模块二期三图 6 专题直达（issue 2645） ──

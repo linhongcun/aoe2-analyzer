@@ -52,8 +52,8 @@ const FUN_RELIC_ID = 285;
 const FUN_FORTIFIED_CHURCH_ID = 1806;
 const FUN_NON_CANONICAL_GARRISON_IDS = new Set([1255]);
 
-const MAP_TOPIC_PAIRS = {
-  arena: ['relics', 'castle-drop'],
+const MAP_TOPIC_SLUGS = {
+  arena: ['relics', 'castle-drop', 'fast-imperial'],
   arabia: ['hill-control', 'feudal-pressure'],
   'black-forest': ['chokepoint', 'tree-cut'],
   nomad: ['dock-boom', 'close-neighbor'],
@@ -115,14 +115,14 @@ export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModel
     }
     checkText(`${mp}/title`, mapEntry.title);
     checkText(`${mp}/cardSummary`, mapEntry.cardSummary);
-    const expectedTopics = MAP_TOPIC_PAIRS[mapEntry.mapId];
+    const expectedTopics = MAP_TOPIC_SLUGS[mapEntry.mapId];
     if (!expectedTopics) {
-      add('invalid-map-pair', `未登记地图-专题配对表：${mapEntry.mapId}`, `${mp}/mapId`);
+      add('invalid-map-pair', `未登记地图-专题集合表：${mapEntry.mapId}`, `${mp}/mapId`);
     }
     const topicSlugs = (mapEntry.topics ?? []).map((t) => t.slug);
     if (new Set(topicSlugs).size !== topicSlugs.length) add('duplicate-topic', `同地图专题重复：${mapEntry.mapId}`, `${mp}/topics`);
     if (expectedTopics && (topicSlugs.length !== expectedTopics.length || expectedTopics.some((slug) => !topicSlugs.includes(slug)))) {
-      add('topic-pair-mismatch', `${mapEntry.mapId} 专题配对须为 ${expectedTopics.join('/')}`, `${mp}/topics`);
+      add('topic-pair-mismatch', `${mapEntry.mapId} 专题集合须为 ${expectedTopics.join('/')}`, `${mp}/topics`);
     }
     if (!topicSlugs.includes(mapEntry.defaultTopic)) add('default-topic-missing', `defaultTopic 不在 topics 中：${mapEntry.defaultTopic}`, `${mp}/defaultTopic`);
 
