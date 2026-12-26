@@ -34,6 +34,9 @@ interface FormationLineupCardProps {
   readonly altTriggerRef: RefObject<HTMLButtonElement>;
   readonly disabled: boolean;
   readonly steadyConclusion?: ReactNode;
+  readonly funTopicHref?: string;
+  readonly funTopicRouteId?: string;
+  readonly funTopicTitle?: string;
   readonly onOpenAltModal: () => void;
   readonly onOpenCandidate: (routeId: string) => void;
   readonly onBackToFormal: () => void;
@@ -42,7 +45,7 @@ interface FormationLineupCardProps {
 
 export function FormationLineupCard({
   civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled, steadyConclusion,
-  onOpenAltModal, onOpenCandidate, onBackToFormal, onEntityClick,
+  funTopicHref, funTopicRouteId, funTopicTitle, onOpenAltModal, onOpenCandidate, onBackToFormal, onEntityClick,
 }: FormationLineupCardProps) {
   const { route, readiness } = view;
   const { evaluation, production, displayTitle } = batch;
@@ -171,6 +174,21 @@ export function FormationLineupCard({
         <Icon name="lightbulb" />
         <p>{renderProtectedCopy(view.guidance.weakness)}</p>
       </div>
+
+      {funTopicHref && (
+        <div className="fm-standard-fun-link" data-testid="fm-standard-fun-link">
+          <span>同题有对应的趣味阵地：{funTopicTitle ?? '趣味玩法'}</span>
+          <Link
+            to={funTopicHref}
+            state={funTopicRouteId ? { focusFormationRoute: funTopicRouteId } : undefined}
+            className="fm-fun-topic-link"
+            data-testid="fm-standard-fun-link-anchor"
+          >
+            <span>去趣味版试打</span>
+            <Icon name="chevron-right" />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

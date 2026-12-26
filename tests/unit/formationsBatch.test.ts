@@ -210,7 +210,7 @@ describe('失真配比收敛、全库 409 组扫描与 26 套低预算下限', (
     let georgian924Count = 0;
 
     for (const civEntry of civFormationContent) {
-      for (const route of civEntry.routes) {
+      for (const route of civEntry.routes.filter((r) => r.style !== 'fun')) {
         if (route.buildings?.length) buildingRoutes += 1;
         for (const group of route.units.choices?.length ? route.units.choices : [[]]) {
           groups += 1;
@@ -505,7 +505,7 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     let scale200Count = 0;
 
     for (const entry of civFormationContent) {
-      for (const route of entry.routes) {
+      for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
         const count = Math.max(1, route.units.choices?.length ?? 0);
         for (let i = 0; i < count; i += 1) {
           expanded += 1;

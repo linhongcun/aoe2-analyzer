@@ -18,9 +18,10 @@ import {
 describe('全库帝王黄金档位内容契约与换搭配展开', () => {
   it('56 文明、325 路线、403 组合、210 帝王正式路线、287 变体与 53+2+1 完备定档自洽', () => {
     expect(civFormationContent).toHaveLength(56);
-    expect(civFormationContent.reduce((s, e) => s + e.routes.length, 0)).toBe(325);
-    expect(civFormationContent.reduce((s, e) => s + e.routes.reduce((n, r) => n + Math.max(1, r.units.choices?.length ?? 0), 0), 0)).toBe(403);
-    expect(civFormationContent.flatMap((e) => e.routes).filter((r) => r.candidate === true)).toHaveLength(2);
+    const stdRoutes = (routes: typeof civFormationContent[number]['routes']) => routes.filter((r) => r.style !== 'fun');
+    expect(civFormationContent.reduce((s, e) => s + stdRoutes(e.routes).length, 0)).toBe(325);
+    expect(civFormationContent.reduce((s, e) => s + stdRoutes(e.routes).reduce((n, r) => n + Math.max(1, r.units.choices?.length ?? 0), 0), 0)).toBe(403);
+    expect(civFormationContent.flatMap((e) => stdRoutes(e.routes)).filter((r) => r.candidate === true)).toHaveLength(2);
     expect(civFormationContent.flatMap((e) => e.routes).some((r) => r.techs?.includes(47))).toBe(false);
 
     const anchorIds = new Set([331, 36, 1709, 1942, 548, 1923]);
@@ -39,7 +40,7 @@ describe('全库帝王黄金档位内容契约与换搭配展开', () => {
 
     for (const entry of civFormationContent) {
       const mapped = new Set<string>();
-      for (const route of entry.routes) {
+      for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
         const ids = new Set([...route.units.core, ...(route.units.choices ?? []).flat()]);
         if ([...ids].some((id) => siegeIds.has(id))) siegeRoutes.add(`${entry.civ}/${route.id}`);
         if ([...ids].some((id) => meleeElephantIds.has(id))) elephantRoutes.add(`${entry.civ}/${route.id}`);
@@ -95,7 +96,7 @@ describe('全库帝王黄金档位内容契约与换搭配展开', () => {
     let imperialCount = 0;
     let nonImperialCount = 0;
     for (const entry of civFormationContent) {
-      for (const route of entry.routes) {
+      for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
         const groups = route.units.choices?.length ? route.units.choices : [[]];
         for (let i = 0; i < groups.length; i += 1) {
           const pick = i > 0 ? groups[i]!.join('.') : '';

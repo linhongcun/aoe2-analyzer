@@ -45,6 +45,7 @@ interface FormationRouteShape {
   readonly id: string;
   readonly title: string;
   readonly age: 2 | 3 | 4;
+  readonly style?: 'fun';
   readonly units: { readonly core: readonly number[]; readonly choices?: readonly (readonly number[])[] };
 }
 interface FormationPickShape {
@@ -75,7 +76,7 @@ export function verifyFormationProductionOrigin(
   catalogIndex: FormationOriginCatalogIndex,
 ): { readonly ok: true; readonly verified: VerifiedFormationProductionOrigin } | { readonly ok: false; readonly reason: string } {
   const route = catalogIndex.findFormationRoute(origin.civ, origin.route);
-  if (!route || route.age !== 4) return { ok: false, reason: 'route-not-found-or-not-imperial' };
+  if (!route || route.age !== 4 || route.style === 'fun') return { ok: false, reason: 'route-not-found-or-not-imperial' };
   const pickRes = catalogIndex.resolveFormationPick(route, origin.pick ?? null);
   if (!pickRes.ok || !pickRes.units || pickRes.groupIndex === undefined) return { ok: false, reason: 'pick-invalid' };
   if ((origin.pick === undefined) !== (pickRes.groupIndex === 0)) return { ok: false, reason: 'pick-canonical-mismatch' };

@@ -6,13 +6,16 @@ import type { FormalLineupOption, ImperialGoldTierId } from '../../domain/civFor
 import { FORMATION_AGE_DEFAULT_POP } from '../../domain/formationBatchAlloc';
 import type { FormationBackfillReceipt } from '../../domain/formationProductionOrigin';
 import type { SameCivSteadyAlternative } from '../../domain/formationSteadyAnalysis';
-import { buildFormationsSearch, type FormationsSearchParams } from '../../domain/formationRoute';
+import { buildFormationsSearch, type FormationsSearchParams, type FunCategoryFilter } from '../../domain/formationRoute';
+import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { ToolPageHeader } from '../../shared/ui/ToolPageHeader';
 import { FormationCopyLink } from './components/FormationCopyLink';
 import { FormationDefaultBanner } from './components/FormationDefaultBanner';
+import { FormationFunSection } from './components/FormationFunSection';
+import { FormationModeBar } from './components/FormationModeBar';
 import { FormationsResultContent } from './components/FormationsResultContent';
-import { InvalidBatchLinkBanner } from './components/FormationStateCards';
+import { InvalidBatchLinkBanner, InvalidModeState } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
 import {
   batchToSearchParams, buildDisplayedFormationShareParams, queueToSearchParams, resolveTierSwitch,
@@ -31,6 +34,7 @@ import './formations.css';
 import './formations-slider.css';
 import './formations-details.css';
 import './formations-steady.css';
+import './formations-fun.css';
 
 const AGE_FULL_ZH = { 2: '封建时代', 3: '城堡时代', 4: '帝王时代' } as const;
 
@@ -60,11 +64,14 @@ export default function FormationsPage() {
   );
   const proj = useFormationsProjection(location.search, isSupplyOpenForScope);
   const {
-    queryState, isDefaultExample, ageInvalid, queryAge, activeCivEn, activeCiv, formationsData, catalog, allRoutes,
+    isDefaultExample, isFunView, isInvalidMode, funViewKind, funCategory, funCategoryInvalid,
+    allFunEntries, activeFunRoute, funPreview, funPreviewPending, sameTopicStandardRoute, rawNParam,
+    ageInvalid, queryAge, activeCivEn, activeCiv, needsCanonicalize, canonicalSearch, formationsData, catalog, allRoutes,
     explicitRouteId, routeInvalid, effectiveAge, formalRoutes, activeRoute, canonicalPick,
     activeBundle, displayedBundle, projectionPending, projectionError, anyResourceError, handleRetry, clearRetryingCiv,
     steadyQuery, trialPopQuery, supplyScopeKey,
   } = proj;
+  const [funDraftValid, setFunDraftValid] = useState(true);
   const receiptAutoOpenKey = supplyScopeKey && rawBackfillForRelic?.hasSupplyChanges ? `${supplyScopeKey}|${rawBackfillForRelic.receiptId ?? 'rs'}` : '';
   if (receiptAutoOpenKey && receiptAutoOpenKey !== seenAutoOpenKey) {
     setSeenAutoOpenKey(receiptAutoOpenKey);
@@ -79,10 +86,10 @@ export default function FormationsPage() {
   );
 
   useEffect(() => {
-    if (queryState.needsCanonicalize && queryState.canonicalSearch !== undefined) {
-      navigate({ pathname: '/formations', search: queryState.canonicalSearch }, { replace: true, state: location.state });
+    if (needsCanonicalize && canonicalSearch !== undefined) {
+      navigate({ pathname: '/formations', search: canonicalSearch }, { replace: true, state: location.state });
     }
-  }, [location.state, navigate, queryState]);
+  }, [canonicalSearch, location.state, navigate, needsCanonicalize]);
 
   const [helpOpen, setHelpOpen] = useState(false);
   const lastFormalTierByCivRef = useRef<Record<string, ImperialGoldTierId>>({});
@@ -104,7 +111,10 @@ export default function FormationsPage() {
 
   const entityReturn = useFormationsReturn({
     rootRef, civ: activeCivEn, age: effectiveAge, explicitRouteId,
-    activeRouteId: activeBundle?.view.route.id ?? null, blocked: !activeBundle, detailsOpen, onRestoreDetailsOpen: setDetailsOpen,
+    activeRouteId: activeBundle?.view.route.id ?? null,
+    blocked: isFunView ? (funViewKind === 'detail' ? !funPreview : !allFunEntries.length) : !activeBundle,
+    detailsOpen, onRestoreDetailsOpen: setDetailsOpen,
+    isFunCollection: isFunView && (funViewKind === 'collection' || funViewKind === 'uncollected'),
   });
   const originState = useFormationsOrigin(activeCivEn);
   const ageViewport = useFormationAgeViewport({
@@ -144,6 +154,7 @@ export default function FormationsPage() {
     transitionSeq, isTransitionCancelled, subscribeTransitionCancel, claimOwner, completeOwnerScroll,
     stateFocusRouteId, stateFocusUnlockTechId, rawBackfillReceipt, activeBackfillReceipt, receiptToken,
     activeBundle, effectiveDisplayedBundle,
+    funReadyRouteId: isFunView && funPreview ? funPreview.route.id : null,
   });
 
   const navigateRouteParams = useCallback(
@@ -288,17 +299,28 @@ export default function FormationsPage() {
     (nextAge: FormationAge, replace = false) => {
       if (!replace && nextAge === effectiveAge && !ageInvalid && !routeInvalid) return;
       batchControls.clearTotalDraft();
+      // P1-4：从趣味模式的坏时代恢复到帝王时保留 mode=fun；切封建/城堡则走常规时代。
+      if (ageInvalid && activeCivEn && nextAge === 4 && new URLSearchParams(location.search).get('mode') === 'fun') {
+        navigate(`/formations${buildFormationsSearch({ civ: activeCivEn, mode: 'fun' })}`, { replace, state: stripFocusRouteState(location.state) });
+        return;
+      }
       const remembered = activeCivEn ? (lastFormalTierByCivRef.current[activeCivEn] ?? lastFormalTierRef.current) : null;
       const target = activeCivEn && allRoutes ? resolveTierSwitch(allRoutes, nextAge, remembered, catalog) : { routeId: undefined, pick: undefined, minTotal: 1 };
       const nextSearch = commitSwitchWithTotal({ civ: activeCivEn || undefined, age: nextAge, ...target, replace, state: stripFocusRouteState(location.state) });
       if (activeCivEn && !replace) beginAgeViewport(nextAge, nextSearch);
     },
-    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, catalog, commitSwitchWithTotal, effectiveAge, location.state, routeInvalid],
+    [activeCivEn, ageInvalid, allRoutes, batchControls, beginAgeViewport, catalog, commitSwitchWithTotal, effectiveAge, location.search, location.state, navigate, routeInvalid],
   );
 
   const handlePickCiv = useCallback(
     (nextEn: string) => {
       if (!nextEn) return;
+      if (isFunView) {
+        if (nextEn === activeCivEn) { if (anyResourceError || projectionError) handleRetry(); return; }
+        clearRetryingCiv();
+        navigate(`/formations${buildFormationsSearch({ civ: nextEn, mode: 'fun' })}`, { replace: false });
+        return;
+      }
       if (nextEn === activeCivEn) { if (anyResourceError || projectionError) handleRetry(); return; }
       batchControls.clearTotalDraft();
       clearRetryingCiv();
@@ -310,7 +332,22 @@ export default function FormationsPage() {
       else if (effectiveAge === 4 && prevTier) pendingCivTierRef.current = { civ: nextEn, tier: prevTier, fromTotal: currentValidTotal() };
       commitSwitchWithTotal({ civ: nextEn, age: effectiveAge, ...target, replace: false });
     },
-    [activeCivEn, activeTierId, anyResourceError, batchControls, catalog, clearRetryingCiv, commitSwitchWithTotal, currentValidTotal, effectiveAge, formationsData, handleRetry, navigate, projectionError, queryAge],
+    [activeCivEn, activeTierId, anyResourceError, batchControls, catalog, clearRetryingCiv, commitSwitchWithTotal, currentValidTotal, effectiveAge, formationsData, handleRetry, isFunView, navigate, projectionError, queryAge],
+  );
+
+  const handleSelectFunFilter = useCallback(
+    (nextFilter: FunCategoryFilter) => {
+      navigate(`/formations${buildFormationsSearch({ ...(activeCivEn ? { civ: activeCivEn } : {}), mode: 'fun', funCategory: nextFilter })}`, { replace: true });
+    },
+    [activeCivEn, navigate],
+  );
+
+  const handleCommitFunFieldCount = useCallback(
+    (nextN: number | null) => {
+      if (!activeCivEn || !activeFunRoute) return;
+      navigate(`/formations${buildFormationsSearch({ civ: activeCivEn, mode: 'fun', route: activeFunRoute.id, ...(nextN !== null ? { n: nextN } : {}) })}`, { replace: true });
+    },
+    [activeCivEn, activeFunRoute, navigate],
   );
 
   const handleSelectLineupOption = useCallback(
@@ -402,9 +439,21 @@ export default function FormationsPage() {
   const batchEval = effectiveDisplayedBundle?.batch.evaluation;
   const hasConflict = Boolean(batchEval?.linkError || batchEval?.inPlaceError || effectiveDisplayedBundle?.batch.production.queueError);
   const isSliderPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
-  const shareParams = useMemo(() => buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery, trialPopQuery }), [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, steadyQuery, trialPopQuery]);
-  const copyDisabled = Boolean(!activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
-  const copyDisabledHint = isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
+  const funShareParams = useMemo<FormationsSearchParams>(() => ({
+    ...(activeCivEn ? { civ: activeCivEn } : {}),
+    mode: 'fun',
+    ...(funViewKind === 'detail' && activeFunRoute ? { route: activeFunRoute.id } : {}),
+    ...(funViewKind === 'detail' && funPreview?.isScaledFromDefault ? { n: funPreview.targetFieldTotal } : {}),
+    ...(funViewKind !== 'detail' && funCategory !== 'all' ? { funCategory } : {}),
+  }), [activeCivEn, activeFunRoute, funCategory, funPreview, funViewKind]);
+  const shareParams = useMemo(
+    () => (isFunView ? funShareParams : buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery, trialPopQuery })),
+    [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, funShareParams, isFunView, steadyQuery, trialPopQuery],
+  );
+  const copyDisabled = isFunView
+    ? Boolean(funViewKind === 'detail' && (!funPreview || funPreviewPending || !funDraftValid || routeInvalid))
+    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
+  const copyDisabledHint = isFunView ? '请先输入合法的野战人数后再复制链接' : isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
   return (
     <section className="pane formations-page" data-testid="formations-page" ref={rootRef}>
@@ -416,39 +465,81 @@ export default function FormationsPage() {
             <button type="button" className="fm-help-toggle" data-testid="fm-help-toggle" aria-expanded={helpOpen} aria-controls="fm-help-panel" onClick={() => setHelpOpen((o) => !o)}>
               <Icon name="circle-help" /><span>怎么用</span>
             </button>
-            {Boolean(activeCiv) && <FormationCopyLink key={location.search} shareParams={shareParams} disabled={copyDisabled} disabledHint={copyDisabledHint} />}
+            {(Boolean(activeCiv) || isFunView) && !isInvalidMode && <FormationCopyLink key={location.search} shareParams={shareParams} disabled={copyDisabled} disabledHint={copyDisabledHint} />}
           </div>
         }
       />
 
       {helpOpen && (
         <section id="fm-help-panel" className="fm-help-panel ds-panel" data-testid="fm-help-panel" aria-label="使用说明">
-          <p>选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容，默认按稳态余军统一配兵与核费；如需测算战损补兵，可展开「按指定人数单批试算」。</p>
+          <p>{isFunView ? '浏览跨文明趣味阵地或查看单国推荐编队。调整野战规模仅缩放野战部队，建筑、驻军与圣物保持固定，点击即可仅带我方进入单位 PK。' : '选择我方文明和时代。帝王时代可拖动黄金滑杆切换整套阵容，默认按稳态余军统一配兵与核费；如需测算战损补兵，可展开「按指定人数单批试算」。'}</p>
         </section>
       )}
 
-      {activeCiv && (
-        <FormationTopControls
-          activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
-          isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
-          onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
-        />
-      )}
+      {!isInvalidMode && <FormationModeBar activeMode={isFunView ? 'fun' : 'standard'} activeCivEn={activeCivEn || undefined} />}
 
-      {isDefaultExample && activeCiv && catalog && effectiveDisplayedBundle && !effectiveDisplayedBundle.batch.evaluation.linkError && !effectiveDisplayedBundle.batch.evaluation.inPlaceError && !effectiveProjectionPending && (
-        <FormationDefaultBanner civZh={activeCiv.zh} age={effectiveAge} evaluation={effectiveDisplayedBundle.batch.evaluation} catalog={catalog} steadyQuery={steadyQuery} />
-      )}
+      {isInvalidMode ? (
+        <InvalidModeState />
+      ) : isFunView ? (
+        <>
+          {activeCiv && (
+            <div className="fm-top-controls ds-row-wrap-between" data-testid="fm-fun-top-controls">
+              <div className="fm-top-civ-pair">
+                <CivPicker id="formations-civ-picker" label="我方文明" value={activeCivEn} emptyText="选择文明" compactTrigger onChange={handlePickCiv} />
+              </div>
+              <span className="fm-fun-meta">帝王时代（只读）</span>
+            </div>
+          )}
+          <FormationFunSection
+            viewKind={funViewKind}
+            activeCivEn={activeCivEn}
+            activeCivZh={activeCiv?.zh ?? activeCivEn}
+            funEntries={allFunEntries}
+            catalog={catalog}
+            activeFilter={funCategory}
+            filterInvalid={funCategoryInvalid}
+            loading={proj.anyResourcePending}
+            error={Boolean(proj.anyResourceError && !proj.anyResourcePending)}
+            retrying={proj.isRetrying}
+            routeInvalid={routeInvalid}
+            allCivRoutes={allRoutes ?? []}
+            preview={funPreview}
+            previewPending={funPreviewPending}
+            sameTopicRoute={sameTopicStandardRoute}
+            rawNParam={rawNParam}
+            onRetry={handleRetry}
+            onSelectFilter={handleSelectFunFilter}
+            onSelectCard={(item, domId, href) => entityReturn.rememberFunCardClick(href, domId, item.route.id)}
+            onCommitFieldCount={handleCommitFunFieldCount}
+            onDraftValidityChange={setFunDraftValid}
+            onSelectRecoveryRoute={(id) => { if (activeCivEn) navigateRouteParams({ civ: activeCivEn, route: id }, true, { focusFormationRoute: id }); }}
+            onRecoverAge={(a) => selectAge(a, true)}
+          />
+        </>
+      ) : (
+        <>
+          {activeCiv && (
+            <FormationTopControls
+              activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
+              isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
+              onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
+            />
+          )}
 
-      {effectiveDisplayedBundle?.batch.evaluation.linkError && (
-        <InvalidBatchLinkBanner
-          reason={effectiveDisplayedBundle.batch.evaluation.linkError}
-          defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]}
-          resetLabel={effectiveDisplayedBundle.batch.evaluation.age === 4 && !new URLSearchParams(location.search).has('n') ? '重设为常规 3 分' : undefined}
-          onReset={batchControls.handleResetBadBatchLink}
-        />
-      )}
+          {isDefaultExample && activeCiv && catalog && effectiveDisplayedBundle && !effectiveDisplayedBundle.batch.evaluation.linkError && !effectiveDisplayedBundle.batch.evaluation.inPlaceError && !effectiveProjectionPending && (
+            <FormationDefaultBanner civZh={activeCiv.zh} age={effectiveAge} evaluation={effectiveDisplayedBundle.batch.evaluation} catalog={catalog} steadyQuery={steadyQuery} />
+          )}
 
-      <FormationsResultContent
+          {effectiveDisplayedBundle?.batch.evaluation.linkError && (
+            <InvalidBatchLinkBanner
+              reason={effectiveDisplayedBundle.batch.evaluation.linkError}
+              defaultPop={FORMATION_AGE_DEFAULT_POP[effectiveDisplayedBundle.batch.evaluation.age]}
+              resetLabel={effectiveDisplayedBundle.batch.evaluation.age === 4 && !new URLSearchParams(location.search).has('n') ? '重设为常规 3 分' : undefined}
+              onReset={batchControls.handleResetBadBatchLink}
+            />
+          )}
+
+          <FormationsResultContent
         proj={resultProj} detailsOpen={detailsOpen} invalidPickGroupNames={invalidPickGroupNames} loadingRouteHint={loadingRouteHint}
         ageTransitionActive={Boolean(pendingAgeTransition)} agePanelMinHeight={pendingAgeTransition?.panelHeight}
         batchControls={batchControls} imperialTrial={imperialTrial} steadyQuery={steadyQuery} backfillReceipt={activeBackfillReceipt}
@@ -475,6 +566,8 @@ export default function FormationsPage() {
         onBackToFormal={handleBackToFormal}
         onNavigateTool={(href, domId) => { if (activeCivEn && activeRoute) entityReturn.navigateWithReturnSnapshot(href, { civ: activeCivEn, routeId: activeRoute.id, domId }); }}
       />
+        </>
+      )}
     </section>
   );
 }

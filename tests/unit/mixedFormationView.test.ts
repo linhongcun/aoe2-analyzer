@@ -239,7 +239,7 @@ describe('mixed formation view helpers', () => {
     const entries: Array<{ civ: string; routeId: string; rows: Array<{ unitId: number; qty: number; trainCount?: number; trainLimit?: number }>; techs: string[]; pace: 4.5 | 3 | 2 }> = [];
     for (const c of civFormationContent) {
       for (const route of c.routes) {
-        if (route.age !== 4 || route.candidate === true) continue;
+        if (route.age !== 4 || route.candidate === true || route.style === 'fun') continue;
         const count = Math.max(1, route.units.choices?.length ?? 0);
         for (let i = 0; i < count; i += 1) {
           const group = route.units.choices?.[i];

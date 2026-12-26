@@ -78,8 +78,54 @@
         "choiceWeaknesses": {"$ref": "#/$defs/choiceWeaknesses"},
         "choiceWhens": {"$ref": "#/$defs/choiceWhens"},
         "costTechGuidance": {"$ref": "#/$defs/costTechGuidance"},
-        "batchRoleOverrides": {"$ref": "#/$defs/batchRoleOverrides"}
-      }
+        "batchRoleOverrides": {"$ref": "#/$defs/batchRoleOverrides"},
+        "style": {"const": "fun"},
+        "funCategory": {"$ref": "#/$defs/funCategory"},
+        "funFieldRows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {"$ref": "#/$defs/funFieldRow"}
+        },
+        "duelBuildings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {"$ref": "#/$defs/duelBuildingSlot"}
+        },
+        "sameTopicRouteId": {"$ref": "#/$defs/slug"}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"style": {"const": "fun"}},
+            "required": ["style"]
+          },
+          "then": {
+            "required": ["funCategory", "funFieldRows"],
+            "properties": {
+              "funCategory": true,
+              "funFieldRows": true,
+              "age": {"const": 4},
+              "goldTier": false,
+              "choiceGoldTiers": false,
+              "candidate": false,
+              "units": {
+                "type": "object",
+                "properties": {"choices": false}
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "funCategory": false,
+              "funFieldRows": false,
+              "duelBuildings": false,
+              "sameTopicRouteId": false
+            }
+          }
+        }
+      ]
     },
     "civ": {
       "type": "object",
@@ -162,6 +208,46 @@
       "minProperties": 1,
       "propertyNames": {"pattern": "^[1-9][0-9]*$"},
       "additionalProperties": {"$ref": "#/$defs/batchRole"}
+    },
+    "funCategory": {
+      "enum": ["tower-push", "fort-tc-push", "mobile-quirk"]
+    },
+    "funFieldRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "qty"],
+      "properties": {
+        "uid": {"$ref": "#/$defs/positiveInt"},
+        "qty": {"type": "integer", "minimum": 1, "maximum": 120}
+      }
+    },
+    "duelBuildingPlacement": {
+      "enum": ["front", "middle", "rear"]
+    },
+    "duelBuildingGarrison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "qty"],
+      "properties": {
+        "uid": {"$ref": "#/$defs/positiveInt"},
+        "qty": {"type": "integer", "minimum": 1, "maximum": 25},
+        "entry": {"const": "deposit"}
+      }
+    },
+    "duelBuildingSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bid", "pos"],
+      "properties": {
+        "bid": {"$ref": "#/$defs/positiveInt"},
+        "pos": {"$ref": "#/$defs/duelBuildingPlacement"},
+        "garrison": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {"$ref": "#/$defs/duelBuildingGarrison"}
+        }
+      }
     }
   }
 }

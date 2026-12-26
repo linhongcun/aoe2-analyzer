@@ -26,6 +26,7 @@ interface UseFormationsBackfillFocusOptions {
   readonly receiptToken: string | null;
   readonly activeBundle: ProjectedFormationBundle | null;
   readonly effectiveDisplayedBundle: ProjectedFormationBundle | null;
+  readonly funReadyRouteId?: string | null;
 }
 
 function focusWithTopbarOffset(el: HTMLElement) {
@@ -42,7 +43,7 @@ export function useFormationsBackfillFocus(opts: UseFormationsBackfillFocusOptio
     rootRef, locationKey, locationSearch, initialLocationKey, navigationType, enteredFromProductionReturn,
     ownsEntityRestore, shouldSkipAgeScrollTop, transitionSeq, isTransitionCancelled, subscribeTransitionCancel,
     claimOwner, completeOwnerScroll, stateFocusRouteId, stateFocusUnlockTechId, rawBackfillReceipt,
-    activeBackfillReceipt, receiptToken, activeBundle, effectiveDisplayedBundle,
+    activeBackfillReceipt, receiptToken, activeBundle, effectiveDisplayedBundle, funReadyRouteId,
   } = opts;
 
   const consumedFocusKeyRef = useRef<string | null>(null);
@@ -65,7 +66,9 @@ export function useFormationsBackfillFocus(opts: UseFormationsBackfillFocusOptio
   }, [activeBackfillReceipt, claimOwner, enteredFromProductionReturn, initialLocationKey, locationKey, locationSearch, navigationType, ownsEntityRestore, rawBackfillReceipt, receiptToken, shouldSkipAgeScrollTop, stateFocusRouteId, transitionSeq]);
 
   useEffect(() => {
-    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || !effectiveDisplayedBundle || effectiveDisplayedBundle.view.route.id !== stateFocusRouteId) return;
+    const standardReady = Boolean(effectiveDisplayedBundle && effectiveDisplayedBundle.view.route.id === stateFocusRouteId);
+    const funReady = Boolean(funReadyRouteId && funReadyRouteId === stateFocusRouteId);
+    if (typeof stateFocusRouteId !== 'string' || !stateFocusRouteId || (!standardReady && !funReady)) return;
     if (navigationType === 'POP' || ownsEntityRestore || consumedFocusKeyRef.current === locationKey) return;
     if (isTransitionCancelled(transitionSeq)) {
       consumedFocusKeyRef.current = locationKey;
@@ -94,7 +97,7 @@ export function useFormationsBackfillFocus(opts: UseFormationsBackfillFocusOptio
       completeOwnerScroll('formations-focus', transitionSeq);
     });
     return () => { cancelled = true; if (frame) cancelAnimationFrame(frame); unsubscribe(); };
-  }, [completeOwnerScroll, effectiveDisplayedBundle, isTransitionCancelled, locationKey, navigationType, ownsEntityRestore, rootRef, stateFocusRouteId, stateFocusUnlockTechId, subscribeTransitionCancel, transitionSeq]);
+  }, [completeOwnerScroll, effectiveDisplayedBundle, funReadyRouteId, isTransitionCancelled, locationKey, navigationType, ownsEntityRestore, rootRef, stateFocusRouteId, stateFocusUnlockTechId, subscribeTransitionCancel, transitionSeq]);
 
   useEffect(() => {
     if (!enteredFromProductionReturn || locationKey !== initialLocationKey || !effectiveDisplayedBundle) return;

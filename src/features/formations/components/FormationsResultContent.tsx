@@ -126,6 +126,7 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         route={activeRoute}
         bundle={displayedBundle}
         candidateRoutes={candidateRoutes}
+        funTopicRoute={proj.funTopicRoute}
         catalog={catalog}
         stateContent={stateContent}
         preserveMinHeight={props.agePanelMinHeight}

@@ -1,6 +1,6 @@
 /**
- * issue 2586：混编页共用 .mix-quick-load-bar（位于 MixedRules 之后、fieldset.mix-editor-fieldset 之前）。
- * 内含可选 issue 2584 稳态入口按钮 + 本单 7 组「高光战术预设」列表与单步「恢复原配置」回执。
+ * issue 2586 / issue 2635：混编页共用 .mix-quick-load-bar（位于 MixedRules 之后、fieldset.mix-editor-fieldset 之前）。
+ * 内含可选稳态入口按钮 + 12 组「高光战术预设」列表、替换与覆盖提示及单步「恢复原配置」回执。
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '../../../shared/ui/Icon';
@@ -10,6 +10,7 @@ import '../mixed-presets.css';
 export interface MixedPresetsBarProps {
   readonly open: boolean;
   readonly disabled?: boolean;
+  readonly bPending?: boolean;
   readonly onToggleOpen: (next: boolean) => void;
   readonly onLoadPreset: (preset: MixedHighlightPreset) => void;
   readonly undoSnapshot: MixedPresetUndoSnapshot | null;
@@ -23,6 +24,7 @@ export interface MixedPresetsBarProps {
 export function MixedPresetsBar({
   open,
   disabled = false,
+  bPending = false,
   onToggleOpen,
   onLoadPreset,
   undoSnapshot,
@@ -93,8 +95,13 @@ export function MixedPresetsBar({
         <div id="mix-presets-panel" className="mix-presets-panel" data-t="mix-presets-panel">
           <div className="mix-presets-head">
             <p className="mix-presets-notice" id="mix-presets-overwrite-note">
-              载入将替换当前双方配置与环境，并自动推演。可恢复上一次配置。双方均为帝王时代满战斗科技，未列建筑即纯野战，未标散阵即标准阵。
+              载入将替换当前 A、B 双方配置（含建筑、驻军与科技）与战场环境并立即推演，可撤销恢复。双方均为帝王时代满战斗科技，未列建筑即纯野战，未标散阵即标准阵。
             </p>
+            {bPending && (
+              <p className="mix-presets-pending-warn" id="mix-presets-bpending-note" data-t="mix-presets-bpending-warn">
+                将覆盖刚带入的 A 方阵地，撤销可还原
+              </p>
+            )}
             <button
               type="button"
               className="mix-quick-load-btn"
@@ -126,7 +133,7 @@ export function MixedPresetsBar({
                   className="mix-quick-load-btn"
                   data-t={`mix-preset-load-${preset.id}`}
                   aria-label={`载入${preset.name}`}
-                  aria-describedby="mix-presets-overwrite-note"
+                  aria-describedby={bPending ? 'mix-presets-overwrite-note mix-presets-bpending-note' : 'mix-presets-overwrite-note'}
                   onClick={() => {
                     if (disabled) return;
                     onLoadPreset(preset);

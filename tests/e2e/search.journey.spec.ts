@@ -87,7 +87,9 @@ test('empty-state 6 shortcuts, retired page exclusion, keyboard navigation, batc
     for (const t of titles) expect(['开一局', '手填复盘', '团战分工', '对局助手']).not.toContain(t.trim());
   }
 
-  // Broad query shows expand button or results; keyboard Enter navigates
+  for (const q of ['趣味玩法', '趣味阵容']) { await box.fill(q); await expect(options.first()).toContainText('趣味玩法合集'); }
+  await box.press('Enter'); await expect(page).toHaveURL(/#\/formations\?mode=fun$/);
+  await searchBtn.click(); await expect(box).toBeVisible();
   await box.fill('骑士');
   await expect(options.first()).toBeVisible();
   await expectAxeClean(page, { include: '[role="dialog"]', label: 'cmdk axe' });

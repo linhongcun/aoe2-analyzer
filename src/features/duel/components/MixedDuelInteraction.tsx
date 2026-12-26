@@ -426,6 +426,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
       <MixedPresetsBar
         open={presetsOpen}
         disabled={!canQuickLoad}
+        bPending={bPending}
         onToggleOpen={(next) => {
           if (!canQuickLoad) return;
           if (next && steadyModalState) closeSteadyModal();

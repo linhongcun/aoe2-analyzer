@@ -220,7 +220,7 @@ describe('三时代阵容全量合法性、续升账本与转兵文案', () => {
     let groupCount = 0;
     const trebuchetRoutes: string[] = [];
     for (const entry of civFormationContent) {
-      for (const route of entry.routes) {
+      for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
         const allUnits = routeAllUnits(route);
         expect(allUnits, route.id).not.toContain(1260);
         if (entry.civ === 'Turks') for (const banned of [358, 359, 6]) expect(allUnits, route.id).not.toContain(banned);

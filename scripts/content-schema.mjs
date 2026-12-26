@@ -47,6 +47,10 @@ export function validateDocument(file, data) {
 const FORMATIONS_FILE = 'data/content/civ-formations.json';
 const FORMATION_PLAYBOOKS_FILE = 'data/content/civ-formation-playbooks.json';
 const MAP_STRATEGIES_FILE = 'data/content/map-strategies.json';
+const FUN_DEFENSE_BUILDING_IDS = new Set([79, 234, 235, 82, 109, 236, 1665, 1251, 1806]);
+const FUN_RELIC_ID = 285;
+const FUN_FORTIFIED_CHURCH_ID = 1806;
+const FUN_NON_CANONICAL_GARRISON_IDS = new Set([1255]);
 
 const MAP_TOPIC_PAIRS = {
   arena: ['relics', 'castle-drop'],
@@ -288,10 +292,11 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
     const ageGuidance = [];
     for (const [tier, gap] of Object.entries(entry.goldTierGaps ?? {})) {
       const covered = entry.routes.some(
-        (route) => route.age === 4 && route.candidate !== true && (route.goldTier === tier || (route.choiceGoldTiers ?? []).includes(tier)),
+        (route) => route.age === 4 && route.candidate !== true && route.style !== 'fun' && (route.goldTier === tier || (route.choiceGoldTiers ?? []).includes(tier)),
       );
       if (covered) add('gold-tier-gap-conflict', `黄金档位缺口 ${tier} 与已标定路线冲突：${gap.kind}`, `/${entry.civ}/goldTierGaps/${tier}`);
     }
+    const routeById = new Map(entry.routes.map((r) => [r.id, r]));
     for (const route of entry.routes) {
       const basePath = `/${entry.civ}/routes/${route.id}`;
       if (routeIds.has(route.id)) add('duplicate-route', `同文明路线 id 重复：${route.id}`, basePath);
@@ -319,10 +324,53 @@ export function formationSkeletonProblems({ formations, civs, units, buildings, 
         for (const tid of route.priorTechs ?? []) {
           if (!armyResearch.nodes?.[tid]) add('unknown-prior-tech', `转兵抵扣引用未知研究 ${tid}：${route.id}`, basePath);
         }
-      const formalImperial = route.age === 4 && route.candidate !== true;
+      const isFun = route.style === 'fun';
+      const formalImperial = route.age === 4 && route.candidate !== true && !isFun;
       if (formalImperial && !route.goldTier) add('missing-gold-tier', `帝王正式路线缺少黄金档位标定：${route.id}`, basePath);
       if (!formalImperial && (route.goldTier !== undefined || route.choiceGoldTiers !== undefined))
         add('forbidden-gold-tier', `非帝王正式路线禁止标注黄金档位：${route.id}`, basePath);
+      if (isFun) {
+        const coreIds = route.units.core;
+        const fieldRows = route.funFieldRows ?? [];
+        if (fieldRows.length !== coreIds.length || fieldRows.some((r, i) => r.uid !== coreIds[i]))
+          add('fun-field-rows-mismatch', `funFieldRows 必须与 units.core 顺序及集合一致：${route.id}`, `${basePath}/funFieldRows`);
+        for (const tid of route.techs ?? []) {
+          if (tid === 47) add('fun-forbidden-tech', `趣味路线 techs 禁止写入通用科技 ${tid}：${route.id}`, `${basePath}/techs`);
+        }
+        let fixedEntities = 0;
+        for (const slot of route.duelBuildings ?? []) {
+          const bld = buildingsById.get(slot.bid);
+          if (!FUN_DEFENSE_BUILDING_IDS.has(slot.bid) || !bld || !bld.civs.includes(entry.civ))
+            add('fun-duel-building-invalid', `趣味路线防御建筑 ${slot.bid} 非法或不属于 ${entry.civ}：${route.id}`, `${basePath}/duelBuildings`);
+          fixedEntities += 1;
+          const seenGar = new Set();
+          for (const g of slot.garrison ?? []) {
+            if (seenGar.has(g.uid)) add('fun-garrison-invalid', `驻军重复 ${g.uid}：${route.id}`, `${basePath}/duelBuildings`);
+            seenGar.add(g.uid);
+            if (g.uid === FUN_RELIC_ID) {
+              if (slot.bid !== FUN_FORTIFIED_CHURCH_ID || g.entry !== 'deposit')
+                add('fun-garrison-invalid', `圣物 ${g.uid} 仅限强化教堂且必须标记 deposit：${route.id}`, `${basePath}/duelBuildings`);
+            } else {
+              if (g.entry !== undefined)
+                add('fun-garrison-invalid', `非圣物驻军 ${g.uid} 禁止填写 entry：${route.id}`, `${basePath}/duelBuildings`);
+              if (FUN_NON_CANONICAL_GARRISON_IDS.has(g.uid))
+                add('fun-garrison-invalid', `驻军 ${g.uid} 须改用规范主 ID：${route.id}`, `${basePath}/duelBuildings`);
+              const gu = unitsById.get(g.uid);
+              if (!gu || !gu.civs.includes(entry.civ))
+                add('fun-garrison-invalid', `驻军单位 ${g.uid} 不存在或不属于 ${entry.civ}：${route.id}`, `${basePath}/duelBuildings`);
+              fixedEntities += g.qty;
+            }
+          }
+        }
+        const fieldTotal = fieldRows.reduce((sum, r) => sum + r.qty, 0);
+        if (fieldTotal + fixedEntities > 120)
+          add('fun-entity-over-120', `推荐编队总实体 ${fieldTotal + fixedEntities} 超过 120：${route.id}`, basePath);
+        if (route.sameTopicRouteId !== undefined) {
+          const target = routeById.get(route.sameTopicRouteId);
+          if (!target || target.style === 'fun')
+            add('fun-same-topic-invalid', `sameTopicRouteId 必须指向同文明常规路线：${route.sameTopicRouteId}`, `${basePath}/sameTopicRouteId`);
+        }
+      }
       if (route.choiceGoldTiers !== undefined) {
         const choiceCount = route.units.choices?.length ?? 0;
         if (choiceCount < 2 || route.choiceGoldTiers.length !== choiceCount)
