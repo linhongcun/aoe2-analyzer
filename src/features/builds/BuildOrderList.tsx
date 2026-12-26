@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { Breadcrumbs } from '../../shared/ui/layout';
@@ -8,35 +8,17 @@ import '../../shared/ui/toolPageHeader.css';
 import { SandboxEnvStep } from './SandboxEnvStep';
 import { SandboxScienceFooter } from './SandboxScienceFooter';
 import CustomBuildLoader from './custom/CustomBuildLoader';
+import { forwardPendingLegacyAutoPreviewCancel, markSandboxAutoPreviewCancelled } from './custom/sandboxHistoryStore';
 import {
+  buildCleanedSandboxSearchParams,
   hasPendingSandboxLegacyClean,
   SANDBOX_CUSTOM_TARGET_KEYS,
   SANDBOX_LEGACY_AB_B_KEYS,
-  SANDBOX_LEGACY_CLASSIC_KEYS,
+  willCleanToStrictEmptySandboxSearch,
 } from './sandboxLegacyKeys';
 import './sandboxPrimitives.css';
 
 type SandboxLocationState = { readonly sandboxLegacyNotice?: string } | null;
-
-function buildCleanedSearchParams(
-  prev: URLSearchParams,
-  opts: {
-    hasLegacyAb: boolean;
-    hasLegacyBo: boolean;
-    hasLegacyOtherMode: boolean;
-    hasCustomTargetKeys: boolean;
-  },
-): URLSearchParams {
-  const next = new URLSearchParams(prev);
-  for (const key of SANDBOX_LEGACY_AB_B_KEYS) next.delete(key);
-  for (const key of SANDBOX_LEGACY_CLASSIC_KEYS) next.delete(key);
-  if (opts.hasLegacyAb || opts.hasLegacyOtherMode) next.delete('mode');
-  if ((opts.hasLegacyAb || opts.hasLegacyBo) && !opts.hasCustomTargetKeys) {
-    next.delete('step');
-    next.delete('v');
-  }
-  return next;
-}
 
 /** #/sandbox：单一自由推演工作区与旧方案对比/经典开局链接优雅降级（父壳仅清洗已退役参数，严禁删改地图或开局参数）。 */
 export default function BuildOrderList() {
@@ -45,6 +27,7 @@ export default function BuildOrderList() {
   const activeCiv = civByEn(sp.get('civ') ?? '');
   const locState = location.state as SandboxLocationState;
   const hasMapParam = Boolean(sp.get('map')?.trim());
+  const [coldCancelled, setColdCancelled] = useState(false);
 
   const isLegacyAbMode = sp.get('mode') === 'ab';
   const hasLegacyAbBKeys = SANDBOX_LEGACY_AB_B_KEYS.some((k) => sp.has(k));
@@ -69,15 +52,25 @@ export default function BuildOrderList() {
       : null;
 
   useEffect(() => {
-    if (!needCleanLegacy) return;
+    if (!needCleanLegacy) {
+      forwardPendingLegacyAutoPreviewCancel(location.key);
+      return;
+    }
     const nextState: Record<string, unknown> = { ...((location.state as Record<string, unknown> | null) ?? {}) };
     if (pendingLegacyText) nextState.sandboxLegacyNotice = pendingLegacyText;
     else delete nextState.sandboxLegacyNotice;
-    setSp(
-      (prev) => buildCleanedSearchParams(prev, { hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, hasCustomTargetKeys }),
-      { replace: true, state: Object.keys(nextState).length ? nextState : undefined },
-    );
-  }, [needCleanLegacy, hasLegacyAb, hasLegacyBo, hasLegacyOtherMode, hasCustomTargetKeys, pendingLegacyText, setSp, location.state]);
+    setSp((prev) => buildCleanedSandboxSearchParams(prev), {
+      replace: true,
+      state: Object.keys(nextState).length ? nextState : undefined,
+    });
+  }, [needCleanLegacy, pendingLegacyText, setSp, location.state, location.key]);
+
+  const handleCancelColdAutoPreview = () => {
+    setColdCancelled(true);
+    markSandboxAutoPreviewCancelled(location.key, needCleanLegacy);
+  };
+
+  const showAutoPreviewShell = !coldCancelled && willCleanToStrictEmptySandboxSearch(sp);
 
   const legacyNotice = pendingLegacyText ?? locState?.sandboxLegacyNotice ?? null;
 
@@ -109,7 +102,12 @@ export default function BuildOrderList() {
           </p>
         )}
         <h2 className="sr-only">自由推演配置</h2>
-        <CustomBuildLoader environment={<SandboxEnvStep activeCiv={activeCiv} onSelectCiv={selectCiv} />} />
+        <CustomBuildLoader
+          environment={<SandboxEnvStep activeCiv={activeCiv} onSelectCiv={selectCiv} />}
+          expectAutoPreview={showAutoPreviewShell}
+          autoPreviewCancelled={coldCancelled}
+          onCancelAutoPreview={handleCancelColdAutoPreview}
+        />
         <SandboxScienceFooter />
       </div>
       <p className="bo-feedback-empty">

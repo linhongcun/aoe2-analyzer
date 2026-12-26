@@ -1,7 +1,7 @@
 /** 沙盘四图 16 档地图选择、只读来源保留、跨档改用恢复与换图确认协调钩子。 */
 import { useCallback } from 'react';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import { resolveSandboxMapCapability, type SandboxMapOrigin } from '../../../domain/sandboxMapCapability';
+import type { SandboxMapOrigin } from '../../../domain/sandboxMapCapability';
 import { DEFAULT_INITIAL_SETUP_CONFIG, isDefaultStandardOpening, listOverriddenFields, START_CONFIG_SCHEMA_VERSION, type ResolvedOpeningState } from '../../../domain/sandboxStartConfig';
 import type { CustomBuildDraft, SandboxMapRequestError } from './customBuildCodec';
 import { mapDisplayName } from './sandboxMapCodec';
@@ -13,7 +13,7 @@ export interface UseSandboxMapFlowParams {
   readonly opening: ResolvedOpeningState;
   readonly mapRequestError: SandboxMapRequestError | null;
   readonly hasCompatibleFullPlanBundle: boolean;
-  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
+  readonly updateDraft: (fn: (d: CustomBuildDraft) => CustomBuildDraft, opts?: { intent?: 'formEdit'; autosolve?: boolean; message?: string; debounceMs?: number; syncUrl?: boolean }) => void;
   readonly clearMapRequestError: () => void;
   readonly clearOpeningDecodeError: () => void;
   readonly cancelPendingMapSwitch?: () => void;
@@ -22,7 +22,7 @@ export interface UseSandboxMapFlowParams {
 }
 
 export function useSandboxMapFlow({
-  draft, opening, mapRequestError, hasCompatibleFullPlanBundle, updateDraft, clearMapRequestError, clearOpeningDecodeError,
+  draft, mapRequestError, updateDraft, clearMapRequestError, clearOpeningDecodeError,
   cancelPendingMapSwitch, hasPendingOrFailedMapSwitch, requestSwitchConfirm,
 }: UseSandboxMapFlowParams) {
   const applyMapSelection = useCallback(
@@ -43,7 +43,7 @@ export function useSandboxMapFlow({
             ? { version: START_CONFIG_SCHEMA_VERSION, preset: 'nomad' as const, overrides: {} }
             : opts.resetOpeningTo === 'standard' ? DEFAULT_INITIAL_SETUP_CONFIG : d.opening,
         }),
-        { autosolve: Boolean(opts.autosolve), message: opts.message, syncUrl: true },
+        { autosolve: false, intent: 'formEdit', message: opts.message, syncUrl: true },
       );
     },
     [clearMapRequestError, clearOpeningDecodeError, updateDraft],
@@ -73,30 +73,23 @@ export function useSandboxMapFlow({
       });
       return;
     }
-    const curCap = resolveSandboxMapCapability(draft.mapId, draft.mapId ? '1v1' : null);
-    const nextCap = resolveSandboxMapCapability(nextMapId, nextMapId ? '1v1' : null);
-    const canAutoSolve =
-      mapRequestError === null &&
-      (curCap.kind === 'generic' || curCap.kind === 'full_plan') &&
-      (nextCap.kind === 'generic' || nextCap.kind === 'full_plan') &&
-      hasCompatibleFullPlanBundle && opening.playability.kind === 'playable' && (nextMapId === null || opening.townCenterCount === 1);
+    // issue 2620：表单切图严格 formEdit 零隐式求解，始终提示确认后生成
     applyMapSelection(nextMapId, {
       tier: nextMapId === 'black-forest' || nextMapId === null ? 'typical' : draft.tier,
       herd: nextMapId === null ? 'sheep' : draft.herd,
-      autosolve: canAutoSolve, message: canAutoSolve ? undefined : '已更新计算条件，请确认后生成。',
+      autosolve: false, message: '已更新计算条件，请确认后生成。',
     });
-  }, [draft, opening, mapRequestError, hasCompatibleFullPlanBundle, applyMapSelection, requestSwitchConfirm, hasPendingOrFailedMapSwitch, cancelPendingMapSwitch]);
+  }, [draft, mapRequestError, applyMapSelection, requestSwitchConfirm, hasPendingOrFailedMapSwitch, cancelPendingMapSwitch]);
 
-  const canAutoSolveFullPlan = (draft.mapId === 'arabia' || draft.mapId === 'arena') && hasCompatibleFullPlanBundle && opening.playability.kind === 'playable';
   const handleSelectTier = useCallback((tier: DistanceTier) => {
     if (!draft.mapId || draft.mapId === 'black-forest') return;
-    updateDraft((d) => ({ ...d, tier }), { autosolve: canAutoSolveFullPlan, syncUrl: true });
-  }, [draft.mapId, canAutoSolveFullPlan, updateDraft]);
+    updateDraft((d) => ({ ...d, tier }), { intent: 'formEdit', autosolve: false, syncUrl: true });
+  }, [draft.mapId, updateDraft]);
 
   const handleSelectHerd = useCallback((herd: MapHerdPresetId) => {
     if (!draft.mapId || draft.mapId === 'nomad') return;
-    updateDraft((d) => ({ ...d, herd }), { autosolve: canAutoSolveFullPlan, syncUrl: true });
-  }, [draft.mapId, canAutoSolveFullPlan, updateDraft]);
+    updateDraft((d) => ({ ...d, herd }), { intent: 'formEdit', autosolve: false, syncUrl: true });
+  }, [draft.mapId, updateDraft]);
 
   const handleConvertErrorTo1v1 = useCallback(() => {
     const target = mapRequestError?.convertTargetMapId;

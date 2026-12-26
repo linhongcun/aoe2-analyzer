@@ -18,34 +18,34 @@ import {
 } from './buildSim';
 import type { CampAssignmentTask } from './buildSimWoodline';
 import { solveCustomBuildPlan } from './customBuildPlanner/solver';
+import { effectiveTimelineEndSec } from './sandboxSnapshotCore';
 import type { InitialSetupConfig } from './sandboxStartConfig';
 import type {
   CustomBuildPlanResult,
   CustomBuildPlannerContext,
-  CustomMarketGoal,
   CustomSimOptions,
   NormalizedCustomBuildGoal,
 } from './customBuildPlanner/types';
+import {
+  classifyGoldRelocateCompareEntry,
+  formatCampZoneNameZh,
+  formatWholeClockMmSs,
+  isArenaCastleBuyStoneEligible,
+  summarizeWoodlineChipText,
+  type GoldRelocateCompareEntryKind,
+} from './sandboxCounterfactualMeta';
+
+export {
+  classifyGoldRelocateCompareEntry,
+  formatCampZoneNameZh,
+  formatWholeClockMmSs,
+  isArenaCastleBuyStoneEligible,
+  summarizeWoodlineChipText,
+  type GoldRelocateCompareEntryKind,
+};
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const sumStock4 = (s: Readonly<Stock>): number => s.food + s.wood + s.gold + s.stone;
-const pad2 = (n: number) => String(Math.floor(n)).padStart(2, '0');
-
-export function formatWholeClockMmSs(sec: number): string {
-  const s = Math.max(0, Math.floor(sec + 1e-9));
-  return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}`;
-}
-
-/** 按工种与 0 基区号格式化营地/林区名称，避免金木同号混称（issue 2587）。 */
-export function formatCampZoneNameZh(zoneIndex: number | null | undefined, campTask: CampAssignmentTask | null | undefined): string {
-  const hasZone = typeof zoneIndex === 'number' && Number.isFinite(zoneIndex) && zoneIndex >= 0;
-  const num = hasZone ? Math.floor(zoneIndex) + 1 : null;
-  if (campTask === 'wood') return num !== null ? `林区 ${num}` : '新增林区';
-  if (campTask === 'gold') return num !== null ? `金区 ${num}` : '新增金区';
-  if (campTask === 'stone') return num !== null ? `石区 ${num}` : '新增石区';
-  if (campTask === 'berries') return num !== null ? `果区 ${num}` : '新增果区';
-  return num !== null ? `资源区 ${num}` : '新增营地';
-}
 
 export function buildUpgradeDataFromCore(ctx: CustomBuildPlannerContext): UpgradeData {
   return (ctx.upgrades ?? Object.fromEntries(ctx.core.units.filter((u) => u.up).map((u) => [u.id, u.up]))) as UpgradeData;
@@ -69,20 +69,6 @@ export interface WoodlineCounterfactualResult {
   readonly netEcoSurplusDelta: number | null;
   readonly endZones: readonly WoodlineEndZoneSnapshot[];
   readonly actions: readonly WoodlineCounterfactualActionItem[];
-}
-
-export function summarizeWoodlineChipText(zones: readonly WoodlineEndZoneSnapshot[] | undefined): string {
-  if (zones === undefined) return '林线状态未知';
-  if (zones.length === 0) return '无伐木林区';
-  let maxExtra = 0;
-  let anyResetOrPeak = false;
-  for (const z of zones) {
-    if (z.extraTiles > maxExtra) maxExtra = z.extraTiles;
-    if (z.wasReset || z.peakExtraTiles > 0) anyResetOrPeak = true;
-  }
-  if (maxExtra > 0) return `林线最远退 ${Math.round(maxExtra * 10) / 10} 格`;
-  if (anyResetOrPeak) return '林线已重置（当前 0 格）';
-  return '林线未退格';
 }
 
 export function extractWoodlineCounterfactualActions(obs: BuildSimObservationTrace): WoodlineCounterfactualActionItem[] {
@@ -179,26 +165,12 @@ export function runWoodlineCounterfactual(input: {
   return { status: 'computed', horizonSec, woodDelta, netEcoSurplusDelta, endZones, actions };
 }
 
-export type GoldRelocateCompareEntryKind =
-  | 'short_circuit_unbuilt'
-  | 'no_relocation'
-  | 'primary_build_vs_tc'
-  | 'secondary_build_vs_tc'
-  | 'secondary_tc_vs_build';
-
-/** 模块 B：次金回执 7 态分流（优先短路 unbuilt_insufficient_resources）。 */
-export function classifyGoldRelocateCompareEntry(receipt: GoldRelocateReceipt): GoldRelocateCompareEntryKind {
-  if (receipt.campStatus === 'unbuilt_insufficient_resources') return 'short_circuit_unbuilt';
-  if (receipt.campStatus === 'unbuilt_no_miners' || receipt.campStatus === 'after_sim_end') return 'no_relocation';
-  if (receipt.campStrategy === 'walk_tc' || receipt.campStatus === 'walk_tc') return 'secondary_tc_vs_build';
-  return receipt.campWaitResourceSec >= 30 ? 'primary_build_vs_tc' : 'secondary_build_vs_tc';
-}
-
 export interface HarassmentCompareSideMetrics {
   readonly strategy: GoldRelocateCampStrategy;
   readonly strategyLabelZh: '补营' | '回 TC';
   readonly timeSec: number | null;
   readonly timeLabelZh: string;
+  readonly endSec: number | null;
   readonly villagers: number | null;
   readonly gatheredTotal: number | null;
   readonly spentEcoTotal: number | null;
@@ -243,6 +215,7 @@ function resolveSideMetrics(tl: BuildTimeline, targetAge: 2 | 3 | 4, strategy: G
     strategyLabelZh: strategy === 'build_camp' ? '补营' : '回 TC',
     timeSec: ageHit ? ageHit.reachAt : endSec,
     timeLabelZh: ageHit ? TARGET_AGE_TIME_LABEL[targetAge] : '方案终点',
+    endSec,
     villagers,
     gatheredTotal,
     spentEcoTotal,
@@ -265,6 +238,8 @@ function buildSpendExplanation(cur: HarassmentCompareSideMetrics, alt: Harassmen
   if (!hasMacro || cur.timeSec === null || alt.timeSec === null || cur.gatheredTotal === null || alt.gatheredTotal === null || cur.spentEcoTotal === null || alt.spentEcoTotal === null || cur.netEcoSurplus === null || alt.netEcoSurplus === null) {
     return null;
   }
+  // 口径不同（如一侧达成目标时代而另一侧仅到方案终点）时不报早/晚达成（issue 2620）。
+  if (cur.timeLabelZh !== alt.timeLabelZh) return null;
   const timeDiff = r1(alt.timeSec - cur.timeSec);
   const vilDiff = alt.villagers !== null && cur.villagers !== null ? alt.villagers - cur.villagers : null;
   const gatheredDiff = Math.round(alt.gatheredTotal - cur.gatheredTotal);
@@ -381,19 +356,6 @@ export function runHarassmentGoldCompare(input: {
   };
 }
 
-/** 模块 C：竞技场拍堡「市场买石 2 手」唯一资格判定（不含营垒 1251 与产兵需求）。 */
-export function isArenaCastleBuyStoneEligible(input: {
-  readonly mapId: string | null;
-  readonly buildings: readonly { readonly buildingId: number; readonly count: number }[];
-  readonly marketStrategy: CustomMarketGoal['strategy'];
-}): boolean {
-  return (
-    input.mapId === 'arena' &&
-    input.marketStrategy === 'none' &&
-    input.buildings.some((b) => b.buildingId === 82 && b.count >= 1)
-  );
-}
-
 /** 提取第 N 座城堡（building 82）有限完工时刻（asc 升序，严禁使用 effectiveEndSec）。 */
 export function extractTargetCastleDoneAt(timeline: BuildTimeline | null | undefined, targetCount: number): number | null {
   if (!timeline || targetCount < 1) return null;
@@ -416,6 +378,8 @@ export interface ArenaBuyStoneCompareResult {
   readonly verdict: ArenaCastleCompareVerdict;
   readonly noneCastleDoneAt: number | null;
   readonly buy2CastleDoneAt: number | null;
+  readonly noneEndSec: number | null;
+  readonly buy2EndSec: number | null;
   readonly deltaSec: number | null;
   readonly executedLots: number | null;
   readonly plannedLots: 2;
@@ -424,6 +388,12 @@ export interface ArenaBuyStoneCompareResult {
   readonly isGoldShortfall: boolean;
   readonly failureReasonZh: string | null;
   readonly canApplyBuy2: boolean;
+}
+
+function safeEndSec(tl: BuildTimeline | null | undefined): number | null {
+  if (!tl) return null;
+  const end = effectiveTimelineEndSec(tl);
+  return Number.isFinite(end) ? end : null;
 }
 
 /** 从市场流水评估买石 2 手结果（可单独用于反例单测）。 */
@@ -436,6 +406,8 @@ export function evaluateArenaBuyStoneOutcome(input: {
   const noneCastleDoneAt = extractTargetCastleDoneAt(noneTimeline, targetCastleCount);
   const altTl = buy2Result.timeline;
   const buy2CastleDoneAt = extractTargetCastleDoneAt(altTl, targetCastleCount);
+  const noneEndSec = safeEndSec(noneTimeline);
+  const buy2EndSec = safeEndSec(altTl);
   const stoneTrades = altTl ? (altTl.marketTrades ?? []).filter((tr) => tr.direction === 'buy' && tr.resource === 'Stone') : null;
   const executedLots = stoneTrades ? stoneTrades.length : null;
   const goldSpent = stoneTrades ? stoneTrades.reduce((s, tr) => s + Math.abs(tr.goldDelta), 0) : null;
@@ -447,17 +419,17 @@ export function evaluateArenaBuyStoneOutcome(input: {
   const deltaSec = noneCastleDoneAt !== null && buy2CastleDoneAt !== null ? r1(buy2CastleDoneAt - noneCastleDoneAt) : null;
 
   if (buy2Result.status !== 'feasible') {
-    return { verdict: 'infeasible', noneCastleDoneAt, buy2CastleDoneAt, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall, failureReasonZh, canApplyBuy2: false };
+    return { verdict: 'infeasible', noneCastleDoneAt, buy2CastleDoneAt, noneEndSec, buy2EndSec, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall, failureReasonZh, canApplyBuy2: false };
   }
   if ((executedLots ?? 0) < 2 || stoneFailures.length > 0) {
-    return { verdict: 'insufficient_lots', noneCastleDoneAt, buy2CastleDoneAt, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall, failureReasonZh, canApplyBuy2: false };
+    return { verdict: 'insufficient_lots', noneCastleDoneAt, buy2CastleDoneAt, noneEndSec, buy2EndSec, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall, failureReasonZh, canApplyBuy2: false };
   }
   if (noneCastleDoneAt === null || buy2CastleDoneAt === null || deltaSec === null) {
-    return { verdict: 'missing_timestamp', noneCastleDoneAt, buy2CastleDoneAt, deltaSec: null, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall: false, failureReasonZh: null, canApplyBuy2: false };
+    return { verdict: 'missing_timestamp', noneCastleDoneAt, buy2CastleDoneAt, noneEndSec, buy2EndSec, deltaSec: null, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall: false, failureReasonZh: null, canApplyBuy2: false };
   }
   const verdict: ArenaCastleCompareVerdict =
     Math.abs(deltaSec) <= 3.0 + 1e-9 ? 'near_tie' : deltaSec < 0 ? 'buy2_faster' : 'mine_faster';
-  return { verdict, noneCastleDoneAt, buy2CastleDoneAt, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall: false, failureReasonZh: null, canApplyBuy2: true };
+  return { verdict, noneCastleDoneAt, buy2CastleDoneAt, noneEndSec, buy2EndSec, deltaSec, executedLots, plannedLots: 2, goldSpent, stoneGained, isGoldShortfall: false, failureReasonZh: null, canApplyBuy2: true };
 }
 
 /** 模块 C：以同参 buy-stone:2 求解并与纯挖石落堡时刻（b82.doneAt）比较。 */

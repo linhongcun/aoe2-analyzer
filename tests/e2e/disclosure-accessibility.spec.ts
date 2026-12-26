@@ -248,7 +248,9 @@ test('三目录速览（单位 / 建筑 / 科技）可用文明折叠计数同�
 
 test('沙盘稳态卡 A13 各项全额覆盖与 A14 模型说明（前缀图标与标题紧邻不拉散）', async ({ page, openHash }) => {
   await page.setViewportSize({ width: 360, height: 844 });
-  await openHash('/sandbox', { ready: '#builds .cbo-layout', waitFonts: true });
+  await openHash('/sandbox', { ready: '#builds [data-testid="sbx-reading-tabs"]', waitFonts: true });
+  await page.getByTestId('sbx-edit-config-btn').click();
+  await expect(page.locator('#builds .cbo-layout')).toBeVisible();
   const summaryToggle = page.locator('[data-testid="cbo-inline-summary-open"], [data-testid="cbo-mobile-summary-open"]').first();
   if (await summaryToggle.isVisible()) await summaryToggle.click();
   const fullCover = page.locator('details.cbo-full-cover:visible').first();
@@ -324,7 +326,7 @@ test('条件态 A10（建筑满科移除科技）与 A11（驻军阈值表双分
 test('条件态 A12（游牧录像依据）及非游牧对照', async ({ page, openHash }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 360, height: 844 });
-  await openHash('/sandbox', { ready: '#builds .cbo-layout' });
+  await openHash('/sandbox', { ready: '#builds [data-testid="sbx-reading-tabs"]' });
   await expect(page.locator('details.sbx-nomad-ref')).toHaveCount(0);
 
   await openHash('/sandbox?map=nomad', { ready: '#builds .cbo-layout', waitFonts: true });

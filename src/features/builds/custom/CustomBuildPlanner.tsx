@@ -23,6 +23,8 @@ import { createCustomBuildCatalog } from './customBuildCatalog';
 import { CustomBuildForm } from './CustomBuildForm';
 import { CustomBuildResult } from './CustomBuildResult';
 import { NomadTrialResultCard } from './NomadTrialResultCard';
+import { SandboxAutoPreviewShell } from './SandboxAutoPreviewShell';
+import type { ConfigRevealSection } from './SandboxCounterfactualTab';
 import { SandboxMapSelector } from './SandboxMapSelector';
 import { SandboxMobileSetupBar } from './SandboxMobileSetupBar';
 import { SandboxEditReturnBar, SandboxPlannerStatus } from './SandboxPlannerStatus';
@@ -49,19 +51,32 @@ function focusGoalAnchor(anchor: NonNullable<GoalValidationError['focusAnchor']>
 }
 
 /** 自由推演规划器编排：文明/四图/五档开局、起点到目标摘要与完整方案/黑森林单局/游牧首民三路结果分发。 */
-export default function CustomBuildPlanner({ core, trees, datCivs, environment }: {
-  core: Core; trees: Trees; datCivs?: Readonly<Record<string, DatCivLike>>; environment?: ReactNode;
+export default function CustomBuildPlanner({ core, trees, datCivs, environment, initialAutoPreviewCancelled = false }: {
+  core: Core; trees: Trees; datCivs?: Readonly<Record<string, DatCivLike>>; environment?: ReactNode; initialAutoPreviewCancelled?: boolean;
 }) {
-  const planner = useCustomBuildPlanner(core, trees);
+  const planner = useCustomBuildPlanner(core, trees, { initialAutoPreviewCancelled });
   const { draft, bundle } = planner;
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
   const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
+  const [revealRequest, setRevealRequest] = useState<{ readonly seq: number; readonly section: ConfigRevealSection } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const inputFocused = useSandboxInputFocusVisibility();
-  const [editingPlan, setEditingPlan] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(planner.initialEditingPlan);
   const [savedReading, setSavedReading] = useState<SandboxReadingSnapshot | null>(null);
   const [prevSyncSeq, setPrevSyncSeq] = useState(planner.externalSyncSeq);
-  if (prevSyncSeq !== planner.externalSyncSeq) { setPrevSyncSeq(planner.externalSyncSeq); setEditingPlan(false); }
+  const [prevReadingSeq, setPrevReadingSeq] = useState(planner.restoredReadingSeq);
+  if (prevSyncSeq !== planner.externalSyncSeq) {
+    setPrevSyncSeq(planner.externalSyncSeq);
+    setEditingPlan(planner.restoredEditingPlan);
+    setSavedReading(null);
+  }
+  if (prevReadingSeq !== planner.restoredReadingSeq) {
+    setPrevReadingSeq(planner.restoredReadingSeq);
+    setSavedReading(null);
+  }
+  useEffect(() => {
+    planner.setEditingPlanRefValue(editingPlan);
+  }, [planner, editingPlan]);
   const [chartPrefs, setChartPrefs] = useState<TimelineChartPrefs>({
     dim: 'villagers', shape: 'step', showTotalVils: true, hiddenByDim: { villagers: [], stock: [], pop: [], gathered: [] },
   });
@@ -96,8 +111,36 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
   const bfValidationError = planner.preview.mode === 'plan' && !planner.preview.ok
     ? (planner.preview.structuredErrors.find((e) => e.code === 'black_forest_unverified_water' || e.code === 'black_forest_unreachable_resource') ?? null) : null;
 
+  const handleSaveReading = (snap: SandboxReadingSnapshot) => {
+    setSavedReading(snap);
+    planner.saveReadingSnapshot(snap);
+  };
+  const effectiveRestoredReading: SandboxReadingSnapshot | null = savedReading ?? (
+    planner.restoredReadingState && bundle?.kind === 'plan'
+      ? {
+          plan: {
+            resultGeneration: bundle.resultGeneration,
+            configKey: planner.restoredReadingState.configKey,
+            hasOverrides: false,
+            isFeasible: bundle.result.status === 'feasible',
+            isStale: planner.isDirty,
+            effectiveEndSec: 0,
+            effectiveEndTenth: 0,
+          },
+          currentTenth: planner.restoredReadingState.currentTenth,
+          currentSec: planner.restoredReadingState.currentTenth / 10,
+          playback: 'paused',
+          rate: planner.restoredReadingState.rate,
+          activeTab: planner.restoredReadingState.activeTab,
+          selectedStepIndex: planner.restoredReadingState.selectedStepIndex,
+          filter: planner.restoredReadingState.filter,
+        }
+      : null
+  );
   const focusFormSection = (sectionId: string, tryBfAnchor = false) => {
     setEditingPlan(true);
+    planner.setEditingPlanRefValue(true);
+    planner.persistHistory({ editingPlan: true });
     requestAnimationFrame(() => {
       if (startFlow.firstErrorField) { startFlow.focusField(startFlow.firstErrorField); return; }
       if (tryBfAnchor && bfValidationError?.focusAnchor && focusGoalAnchor(bfValidationError.focusAnchor)) return;
@@ -107,8 +150,26 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
   };
   const editStart = () => focusFormSection('cbo-initial-title');
   const editGoal = () => focusFormSection('cbo-age-title', true);
+  const handleRevealConfigSection = (section: ConfigRevealSection) => {
+    setEditingPlan(true);
+    planner.setEditingPlanRefValue(true);
+    planner.persistHistory({ editingPlan: true });
+    setRevealRequest((prev) => ({ seq: (prev?.seq ?? 0) + 1, section }));
+    if (section === 'map' || section === 'buildings') {
+      requestAnimationFrame(() => {
+        const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const target = section === 'map'
+          ? document.querySelector<HTMLElement>('[data-testid="sandbox-map-group"] button')
+          : document.getElementById('cbo-buildings-title');
+        target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        target?.focus({ preventScroll: true });
+      });
+    }
+  };
   const returnToPlan = () => {
     setEditingPlan(false);
+    planner.setEditingPlanRefValue(false);
+    planner.persistHistory({ editingPlan: false });
     setHarassmentRevealSignal(0);
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="sbx-edit-config-btn"]')?.focus({ preventScroll: true }));
   };
@@ -148,7 +209,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
   const handleAddGoldRelocate = () => {
     handleRevealHarassment();
     if (!draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate'))
-      planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { autosolve: true });
+      planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { intent: 'formEdit', autosolve: false });
   };
   const scrollAndFocusResultHeading = () => {
     requestAnimationFrame(() => {
@@ -168,12 +229,15 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
         if (activeHarassmentPresetIds(d.harassmentEvents).includes(targetPreset)) return d;
         return { ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, targetPreset) };
       },
-      { autosolve: true },
+      { intent: 'counterfactualApply', autosolve: true },
     );
     scrollAndFocusResultHeading();
   };
   const handleApplyArenaBuyStone = () => {
-    planner.updateDraft((d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }), { autosolve: true });
+    planner.updateDraft(
+      (d) => ({ ...d, market: { strategy: 'buy-stone-castle', buyStoneLots: 2 } }),
+      { intent: 'counterfactualApply', autosolve: true },
+    );
     scrollAndFocusResultHeading();
   };
 
@@ -185,14 +249,16 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
     if (invalid) { fixInvalid(); return; }
     if (opts?.closeSummaryOnProceed) setSummaryOpen(false);
     setEditingPlan(false);
+    setSavedReading(null);
     setHarassmentRevealSignal(0);
     planner.generate();
     requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
   };
 
   const totalVillagers = planner.preview.mode === 'plan' && planner.preview.ok ? planner.preview.steady.requiredTotalVillagers : null;
+  const isAutoPreviewPending = !bundle && (planner.autoPreviewPhase === 'loading' || planner.autoPreviewPhase === 'error') && !editingPlan;
   const isReadingPlan = bundle?.kind === 'plan' && !editingPlan && !hasMapRequestError && !hasOpeningDecodeError && !bfValidationError;
-  const showSetupBar = !bundle || editingPlan;
+  const showSetupBar = (!bundle && !isAutoPreviewPending) || editingPlan;
   const hasResultFixedBar = isReadingPlan && bundle?.kind === 'plan' && (invalid || Boolean(planner.solveError) || planner.isDirty || bundle.result.status !== 'feasible');
   const invalidText = hasMapRequestError ? '待处理'
     : opening.playability.kind === 'restricted_nomad' ? '游牧暂不可算'
@@ -223,19 +289,29 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
         isTrial={capability.kind === 'single_match_trial' || capability.kind === 'nomad_first_vil_trial'}
         isSolving={planner.isSolving} statusMessage={planner.statusMessage} onRetry={planner.retrySolve} onEdit={editGoal}
       />
-      {isReadingPlan && bundle?.kind === 'plan' ? (
+      {isAutoPreviewPending ? (
+        <SandboxAutoPreviewShell
+          mode={planner.autoPreviewPhase === 'error' ? 'error' : 'loading'}
+          onCancelToManual={() => {
+            setEditingPlan(true);
+            planner.cancelAutoPreviewToManual();
+          }}
+          onRetry={planner.retryAutoPreview}
+        />
+      ) : isReadingPlan && bundle?.kind === 'plan' ? (
         <CustomBuildResult
           draft={bundle.draft} resultGeneration={bundle.resultGeneration} result={bundle.result} baseline={bundle.baseline}
-          recommendations={bundle.recommendations} trialKind={bundle.trialKind} blackForestChoke={bundle.blackForestChoke}
+          recommendations={bundle.recommendations} trialKind={bundle.trialKind} isDefaultPreview={bundle.isDefaultPreview} blackForestChoke={bundle.blackForestChoke}
           shareQuery={planner.shareQuery} core={core} ctx={ctx} snapshotLookup={snapshotLookup}
           hasInvalidHorizon={effectiveInvalidHorizon} hasOpeningBlocked={openingBlocked} suppressAlert={hasHigherAlert || hasStartAlert}
-          isDirty={planner.isDirty} isSolving={planner.isSolving} solverError={Boolean(planner.solveError)} previewOk={planner.preview.ok}
+          isDirty={planner.isDirty} isSolving={planner.isSolving} isMapSwitching={planner.isMapSwitching} solverError={Boolean(planner.solveError)} previewOk={planner.preview.ok}
           onGenerate={handleGenerate} onAdjustStartField={handleAdjustStartField} onRecoverStandard={(el) => startFlow.handleRecoverGenericStandard(true, el)}
           updateOverrides={planner.updateOverrides} resetOverrides={planner.resetOverrides} setStep={planner.setStep} onEdit={editGoal}
+          onRevealConfigSection={handleRevealConfigSection}
           summaryTotalVillagers={totalVillagers} summaryTargetAge={draft.targetAge} onOpenSummary={() => setSummaryOpen(true)}
           onAddGoldRelocate={handleAddGoldRelocate} onRevealHarassment={handleRevealHarassment}
           onApplyGoldRelocateStrategy={handleApplyGoldRelocateStrategy} onApplyArenaBuyStone={handleApplyArenaBuyStone}
-          restoredReading={savedReading} onSaveReading={setSavedReading} chartPrefs={chartPrefs} onChartPrefsChange={setChartPrefs}
+          restoredReading={effectiveRestoredReading} onSaveReading={handleSaveReading} chartPrefs={chartPrefs} onChartPrefsChange={setChartPrefs}
         />
       ) : (
         <>
@@ -257,7 +333,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment }
                   />
                 }
                 onOpenSummary={() => setSummaryOpen(true)} siteDistances={siteDistances} mapGoldDefaults={mapGoldDefaults}
-                harassmentRevealSignal={harassmentRevealSignal} updateDraft={planner.updateDraft} setTimelineSetting={planner.setTimelineSetting}
+                harassmentRevealSignal={harassmentRevealSignal} revealRequest={revealRequest} updateDraft={planner.updateDraft} setTimelineSetting={planner.setTimelineSetting}
                 onHorizonInvalidChange={setHasInvalidHorizon}
               />
               {bundle?.kind === 'nomad_trial' && (

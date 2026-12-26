@@ -24,6 +24,7 @@ describe('四图 16 档沙盘能力矩阵、79 未建模图、水域双谓词与
     expect(NOMAD_TRIAL_PUBLIC_ENABLED).toBe(true);
     expect(isNomadTrialPublicEnabled()).toBe(true);
     expect(SANDBOX_SELECTABLE_MAPS.map((x) => x.mapId)).toEqual([null, 'arabia', 'arena', 'black-forest', 'nomad']);
+    expect(SANDBOX_SELECTABLE_MAPS.find((x) => x.mapId === 'nomad')?.subLabelZh).toBe('1v1 算至首民');
 
     let teamCount = 0;
     let oneVOneCount = 0;

@@ -36,6 +36,7 @@ import {
 import { buildAdvancedSummaryPills } from '../../src/features/builds/custom/CustomBuildAdvancedSection';
 import { LEGACY_MARKET_CUSTOM_NOTICE } from '../../src/features/builds/custom/customBuildCodecAdvanced';
 import { buildView } from '../../src/features/builds/timelineModel';
+import { resolveSandboxProductionHandoff } from '../../src/features/builds/custom/sandboxProductionHandoff';
 import { trees } from './helpers';
 
 const ctx = { core: CORE, trees, eco: ECO };
@@ -311,5 +312,99 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     expect(reencoded.get('tc')).toBe('3');
     expect(reencoded.get('x')).toBe('keep');
     expect(pageKey('/builds', '?mode=ab&bo=scouts-18')).toBe('/sandbox');
+  });
+
+  it('resolveSandboxProductionHandoff 守卫：5 国、Generic、非法输入、isMapSwitching、空队列回退与化学拦截（issue 2620）', () => {
+    const ctx = { core: CORE, trees };
+    const baseOk = {
+      ctx,
+      blocked: false,
+      isDirty: false,
+      isSolving: false,
+      isMapSwitching: false,
+      previewInvalid: false,
+      solverError: false,
+      resultStatus: 'feasible' as const,
+    };
+
+    const franks = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: decode('v=1&civ=Franks&age=3&bld=109:2&tech=202&prod=83:109:2,38:101:1').draft,
+    });
+    expect(franks).toEqual({
+      kind: 'ready',
+      href: '/production?civ=Franks&age=3&rows=83%3A109%3A2%2C38%3A101%3A1&techs=202',
+      usedFallbackTc: false,
+    });
+
+    const armenians = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: decode('v=1&civ=Armenians&age=3&bld=109:2&tech=202,203&prod=83:109:3').draft,
+    });
+    expect(armenians.kind).toBe('ready');
+    if (armenians.kind === 'ready') expect(armenians.href).toContain('techs=202%2C203');
+
+    const generic = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: decode('v=1').draft,
+    });
+    expect(generic).toMatchObject({ kind: 'disabled', reason: 'generic_civ' });
+
+    const dirty = resolveSandboxProductionHandoff({
+      ...baseOk,
+      isDirty: true,
+      blocked: true,
+      draft: decode('v=1&civ=Franks').draft,
+    });
+    expect(dirty).toMatchObject({ kind: 'disabled', reason: 'dirty' });
+
+    const invalidInput = resolveSandboxProductionHandoff({
+      ...baseOk,
+      previewInvalid: true,
+      blocked: true,
+      draft: decode('v=1&civ=Franks').draft,
+    });
+    expect(invalidInput).toMatchObject({ kind: 'disabled', reason: 'invalid_input' });
+
+    const switching = resolveSandboxProductionHandoff({
+      ...baseOk,
+      isMapSwitching: true,
+      blocked: true,
+      draft: decode('v=1&civ=Franks').draft,
+    });
+    expect(switching).toMatchObject({ kind: 'disabled', reason: 'solving' });
+
+    const noTech = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: { ...decode('v=1&civ=Britons&age=3&prod=83:109:2').draft, ecoTechs: [] },
+    });
+    expect(noTech.kind).toBe('ready');
+    if (noTech.kind === 'ready') expect(noTech.href).not.toContain('techs=');
+
+    const fallbackTc = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: { ...decode('v=1&civ=Khmer&age=3').draft, tcVillagers: 0, militaryProduction: [] },
+    });
+    expect(fallbackTc).toMatchObject({ kind: 'ready', usedFallbackTc: true });
+    if (fallbackTc.kind === 'ready') expect(fallbackTc.href).toContain('rows=83%3A109%3A1');
+
+    // 法兰克帝王未勾化学（47）携带火枪手（5:87:1）拦截；土耳其免化学放行
+    const franksHandCannon = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: {
+        ...decode('v=1&civ=Franks&age=4&tech=202').draft,
+        militaryProduction: [{ unitId: 5, buildingId: 87, count: 1 }],
+      },
+    });
+    expect(franksHandCannon).toMatchObject({ kind: 'disabled', reason: 'invalid_queue' });
+
+    const turksHandCannon = resolveSandboxProductionHandoff({
+      ...baseOk,
+      draft: {
+        ...decode('v=1&civ=Turks&age=4&tech=202').draft,
+        militaryProduction: [{ unitId: 5, buildingId: 87, count: 1 }],
+      },
+    });
+    expect(turksHandCannon.kind).toBe('ready');
   });
 });
