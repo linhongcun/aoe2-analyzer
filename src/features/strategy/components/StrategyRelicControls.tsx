@@ -1,6 +1,7 @@
 /** 竞技场圣物专题左侧条件控制区（原子换文明、护送单位与数量、科技前置联动，issue 2644）。 */
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { Core } from '../../../data';
+import { StrategyDraftContext } from '../strategyDraftContext';
 import type { DistanceTier, MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   availableCarriersForCiv,
@@ -140,15 +141,18 @@ export function StrategyRelicControls({
 }: StrategyRelicControlsProps) {
   const [oppOpen, setOppOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  // 编辑草稿态（issue 2644 R2 P2-2）：保留空白/中间态，失焦绝不静默转为 0 提交
-  const [ownDraft, setOwnDraft] = useState<{ base: number; text: string } | null>(null);
-  const [minDraft, setMinDraft] = useState<{ base: number; text: string } | null>(null);
+  const { resetSeq, reportDraftError } = useContext(StrategyDraftContext);
+  // 编辑草稿态（issue 2644 R2 P2-2 / R3 P2）：保留空白/中间态，上报工作台暂停结果与分享，重置同步清除
+  const [ownDraft, setOwnDraft] = useState<{ seq: number; base: number; text: string } | null>(null);
+  const [minDraft, setMinDraft] = useState<{ seq: number; base: number; text: string } | null>(null);
 
   const pool = basePoolForSize(size, model);
-  const ownText = ownDraft && ownDraft.base === state.own ? ownDraft.text : String(state.own);
-  const minText = minDraft && minDraft.base === state.minutes ? minDraft.text : String(state.minutes);
-  const ownDraftInvalid = ownDraft !== null && ownDraft.base === state.own && (!/^\d+$/.test(ownDraft.text.trim()) || Number(ownDraft.text) < 0 || Number(ownDraft.text) > pool);
-  const minDraftInvalid = minDraft !== null && minDraft.base === state.minutes && (!/^\d+(?:\.\d+)?$/.test(minDraft.text.trim()) || !Number.isFinite(Number(minDraft.text)) || Number(minDraft.text) < 0 || Number(minDraft.text) > 1_000_000);
+  const activeOwnDraft = ownDraft && ownDraft.seq === resetSeq && ownDraft.base === state.own ? ownDraft : null;
+  const activeMinDraft = minDraft && minDraft.seq === resetSeq && minDraft.base === state.minutes ? minDraft : null;
+  const ownText = activeOwnDraft ? activeOwnDraft.text : String(state.own);
+  const minText = activeMinDraft ? activeMinDraft.text : String(state.minutes);
+  const ownDraftInvalid = activeOwnDraft !== null && (!/^\d+$/.test(activeOwnDraft.text.trim()) || Number(activeOwnDraft.text) < 0 || Number(activeOwnDraft.text) > pool);
+  const minDraftInvalid = activeMinDraft !== null && (!/^\d+(?:\.\d+)?$/.test(activeMinDraft.text.trim()) || !Number.isFinite(Number(activeMinDraft.text)) || Number(activeMinDraft.text) < 0 || Number(activeMinDraft.text) > 1_000_000);
   const selfArm = civ === 'Armenians', oppArm = opp === 'Armenians';
   const isArmMirror = selfArm && oppArm;
   const metric: RelicMetricMode = size === '1v1' ? state.metric : 'walk';
@@ -217,7 +221,7 @@ export function StrategyRelicControls({
       <div className="st-field">
         <label className="st-label" htmlFor="relic-own">墙外分配（己方 : 对手）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少己方墙外圣物" disabled={state.own <= 0} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: Math.max(0, state.own - 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="减少己方墙外圣物" disabled={state.own <= 0} onClick={() => { setOwnDraft(null); reportDraftError('own-draft', null); onChangeState({ ...state, own: Math.max(0, state.own - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
@@ -233,14 +237,16 @@ export function StrategyRelicControls({
                 const n = Number(raw.trim());
                 if (Number.isInteger(n) && n >= 0 && n <= pool) {
                   setOwnDraft(null);
+                  reportDraftError('own-draft', null);
                   onChangeState({ ...state, own: n });
                   return;
                 }
               }
-              setOwnDraft({ base: state.own, text: raw });
+              setOwnDraft({ seq: resetSeq, base: state.own, text: raw });
+              reportDraftError('own-draft', { param: 'own', fieldId: 'relic-own', label: '墙外分配', reason: `请输入 0–${pool} 件的整数。` });
             }}
           />
-          <button type="button" className="st-step-btn" aria-label="增加己方墙外圣物" disabled={state.own >= pool} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: Math.min(pool, state.own + 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="增加己方墙外圣物" disabled={state.own >= pool} onClick={() => { setOwnDraft(null); reportDraftError('own-draft', null); onChangeState({ ...state, own: Math.min(pool, state.own + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
           <span className="st-muted-xs num nw">对手 {Math.max(0, pool - state.own)} 件</span>
@@ -251,7 +257,7 @@ export function StrategyRelicControls({
         {size === '1v1' && (
           <div className="st-seg-row" role="group" aria-label="墙外分配快捷档">
             {([[3, '3:2'], [4, '4:1'], [5, '5:0']] as const).map(([val, lbl]) => (
-              <button key={lbl} type="button" className="st-chip" aria-pressed={state.own === val} onClick={() => { setOwnDraft(null); onChangeState({ ...state, own: val }); }}>
+              <button key={lbl} type="button" className="st-chip" aria-pressed={state.own === val && !ownDraftInvalid} onClick={() => { setOwnDraft(null); reportDraftError('own-draft', null); onChangeState({ ...state, own: val }); }}>
                 <span className="num nw">{lbl}</span>
               </button>
             ))}
@@ -274,7 +280,7 @@ export function StrategyRelicControls({
       <div className="st-field">
         <label className="st-label" htmlFor="relic-minutes">全部交存后持有时间（分钟）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少持有时间" disabled={state.minutes <= 0} onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: Math.max(0, state.minutes - 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="减少持有时间" disabled={state.minutes <= 0} onClick={() => { setMinDraft(null); reportDraftError('min-draft', null); onChangeState({ ...state, minutes: Math.max(0, state.minutes - 1) }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
@@ -291,14 +297,16 @@ export function StrategyRelicControls({
                 const n = Number(trimmed);
                 if (Number.isFinite(n) && n >= 0 && n <= 1_000_000) {
                   setMinDraft(null);
+                  reportDraftError('min-draft', null);
                   onChangeState({ ...state, minutes: n });
                   return;
                 }
               }
-              setMinDraft({ base: state.minutes, text: raw });
+              setMinDraft({ seq: resetSeq, base: state.minutes, text: raw });
+              reportDraftError('min-draft', { param: 'min', fieldId: 'relic-minutes', label: '持有时间', reason: '请输入 0–1,000,000 分钟，未将空白提交为 0。' });
             }}
           />
-          <button type="button" className="st-step-btn" aria-label="增加持有时间" onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: Math.min(1_000_000, state.minutes + 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="增加持有时间" onClick={() => { setMinDraft(null); reportDraftError('min-draft', null); onChangeState({ ...state, minutes: Math.min(1_000_000, state.minutes + 1) }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
@@ -307,7 +315,7 @@ export function StrategyRelicControls({
         )}
         <div className="st-seg-row" role="group" aria-label="持有时间快捷档">
           {[10, 20, 30, 40].map((m) => (
-            <button key={m} type="button" className="st-chip" aria-pressed={state.minutes === m && !minDraftInvalid} onClick={() => { setMinDraft(null); onChangeState({ ...state, minutes: m }); }}>
+            <button key={m} type="button" className="st-chip" aria-pressed={state.minutes === m && !minDraftInvalid} onClick={() => { setMinDraft(null); reportDraftError('min-draft', null); onChangeState({ ...state, minutes: m }); }}>
               <span className="num nw">{m} 分</span>
             </button>
           ))}

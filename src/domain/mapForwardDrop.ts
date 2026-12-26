@@ -74,12 +74,14 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
   }
 
   const cCtx = { core: ctx.core, trees: ctx.trees };
+  const rawInputTechs = uniqueSortedIds(input.techIds);
   const probeConfig: ConstructionConfig = {
     buildingId: input.buildingId, civ: input.civ, age: input.age, techs: [], builders: String(input.builders),
     baseline: String(baselineBuilders), hasTownCenter, task: originalTask, walk: String(gatherWalkTiles), farm: String(gatherFarmTiles),
   };
-  const validConsTechIds = new Set(constructionTechs(cCtx, probeConfig).map((t) => t.id));
-  const rawFiltered = uniqueSortedIds(input.techIds).filter((id) => validConsTechIds.has(id));
+  const validConsTechIds = new Set(constructionTechs(cCtx, { ...probeConfig, techs: rawInputTechs }).map((t) => t.id));
+  // task === '' (none) 时仍须保留合法的村民移速科技（213/249），停采损失单独按 task 决定（issue 2644 R3 P1-2）
+  const rawFiltered = rawInputTechs.filter((id) => validConsTechIds.has(id) || id === 213 || id === 249);
   const effTechSet = effectiveConstructionTechs(cCtx, { ...probeConfig, techs: rawFiltered });
   const effectiveTechs = [...effTechSet].sort((a, b) => a - b);
   const travel = calculateTravelTime(ctx, {

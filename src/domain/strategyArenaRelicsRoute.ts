@@ -5,6 +5,7 @@
 import { civByEn, type Core } from '../data';
 import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
 import type { DistanceTier, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
+import { makeSimContext, simTechs } from './simulator';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 
@@ -45,13 +46,51 @@ export function availableCarriersForCiv(civ: string): readonly RelicCarrierUnitI
   if (civ === 'Armenians') return [1811, 125];
   return [125];
 }
-/** 实际载体适用的科技 ID 白名单（严禁给僧侣隐式套用传教士骑兵甲或牧师战士护卫，issue 2644 R2 P1-1）。 */
+/** 实际载体适用的科技 ID 基础名单（无 core/trees 时仅作回退；有 core/trees 时统一走 getRelicAllowedTechIds 单一真源）。 */
 export function allowedRelicTechIdsForCarrier(civ: string, carrierId: RelicCarrierUnitId): ReadonlySet<number> {
   if (carrierId === 775) return new Set([39, 435, 81, 82, 80, 231, 252, 230, 492]);
   if (carrierId === 1811) return new Set([215, 252, 921]);
   const ids = [231, 252, 230, 492];
   if (civ === 'Hindustanis') ids.push(506);
   return new Set(ids);
+}
+
+/**
+ * 圣物页科技候选项、URL 路由校验与换文明清理的单一真源（issue 2644 R3 P1-1）。
+ * 统一合并 simTechs(unit, civ) 与载体补充科技，并按科技树与时代严格过滤；
+ * 可选 opts.includeGtr 控制是否包含大干道 506（UI 由统一开关管理，路由解析允许 506）。
+ */
+export function getRelicAllowedTechIds(
+  core: Core,
+  trees: Trees,
+  civ: string,
+  age: StrategyAge,
+  carrierId: RelicCarrierUnitId,
+  opts?: { readonly includeGtr?: boolean },
+): ReadonlySet<number> {
+  const unit = core.unitById[carrierId];
+  if (!unit) return new Set();
+  const simCtx = makeSimContext(core.techs, trees);
+  const simIds = simTechs(simCtx, unit, civ)
+    .filter((item) => item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
+    .map((item) => item.t.id);
+  const extras = carrierId === 775
+    ? [39, 435, 81, 82, 80, 231, 252, 230, 492]
+    : carrierId === 1811
+      ? [215, 252, 921]
+      : [231, 252, 230, 492];
+  const out = new Set<number>();
+  for (const id of [...simIds, ...extras]) {
+    if (id === 506 && !opts?.includeGtr) continue;
+    const t = core.techById[id];
+    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && militaryTechAge(civ, id, t.age) <= age) {
+      out.add(id);
+    }
+  }
+  if (opts?.includeGtr && civ === 'Hindustanis' && age >= 3 && isRelicTechUsable(core, trees, civ, 506, age)) {
+    out.add(506);
+  }
+  return out;
 }
 export function basePoolForSize(size: MapMatchSize, model: MapPhysicalModel | null): number {
   if (model) return model.zones.center.relicCount;
@@ -136,8 +175,8 @@ export function sanitizeArenaRelicsForCivOrAge(
       if (ids.length) removed.push(label);
       return [];
     }
-    const allowed = allowedRelicTechIdsForCarrier(ownerCiv, carrierId);
-    const kept = ids.filter((id) => allowed.has(id) && isRelicTechUsable(core, trees, ownerCiv, id, nextAge));
+    const allowed = getRelicAllowedTechIds(core, trees, ownerCiv, nextAge, carrierId, { includeGtr: true });
+    const kept = ids.filter((id) => allowed.has(id));
     if (kept.length !== ids.length) removed.push(label);
     return kept;
   };
@@ -252,7 +291,9 @@ export function parseArenaRelicsQuery(
     if (v === null) return [];
     const parsed = parseCsvIds(v);
     if (parsed === null) { invalid.push({ param: k, label, reason: `科技列表格式无效：${v}。` }); return []; }
-    const carrierAllowed = allowedRelicTechIdsForCarrier(ownerCiv, carrierId);
+    const carrierAllowed = core && trees && age !== undefined
+      ? getRelicAllowedTechIds(core, trees, ownerCiv, age, carrierId, { includeGtr: true })
+      : allowedRelicTechIdsForCarrier(ownerCiv, carrierId);
     const wrongCarrier = parsed.filter((id) => !carrierAllowed.has(id));
     if (wrongCarrier.length > 0) {
       const zhNames = core ? wrongCarrier.map((id) => core.techById[id]?.zh ?? String(id)).join('、') : wrongCarrier.join('、');

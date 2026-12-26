@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import rawMapModels from '../../data/game/mapModels.json';
 import rawRelicIncome from '../../data/game/relic_income.json';
 import rawStrategies from '../../data/content/map-strategies.json';
+import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import type { RelicIncomeData } from '../../src/domain/relicIncome';
@@ -20,6 +21,7 @@ import {
 } from '../../src/domain/strategyArenaCastleDrop';
 import { buildArenaCastleDropMatrix56 } from '../../src/domain/strategyArenaMatrix';
 import {
+  availableCarriersForCiv,
   availableEscortUnitsForCiv,
   availableRelicTechsForSide,
   computeArenaRelicsLedger,
@@ -282,5 +284,77 @@ describe('PR 2652 R1 rework regressions (issue 2644)', () => {
     expect(led.totalTierSeconds).toBeCloseTo(113.94, 1);
     expect(led.forwardDrop.totalForgone?.typical).toBeCloseTo(315.46, 1);
     expect(led.forwardDrop.constructionConfig?.techs).toEqual([213, 249]);
+  });
+
+  it('R3 P1-1: exhaustively verifies 56 civs x 2 ages x all carriers x all offered relic techs round-trip cleanly', () => {
+    let checked = 0;
+    for (const c of civs) {
+      for (const age of [3, 4] as const) {
+        for (const cua of availableCarriersForCiv(c.en)) {
+          const offered = availableRelicTechsForSide(CORE, trees, c.en, age, cua);
+          const offeredSet = new Set(offered.map((t) => t.id));
+          for (const t of offered) {
+            // 收集有效前置链
+            const chain = new Set<number>([t.id]);
+            let pre = CORE.techById[t.id]?.pre;
+            while (pre && offeredSet.has(pre)) { chain.add(pre); pre = CORE.techById[pre]?.pre; }
+            const ta = [...chain].sort((a, b) => a - b);
+            const sp = new URLSearchParams({ civ: c.en, age: String(age), cua: String(cua), ta: ta.join(',') });
+            const parsed = parseArenaRelicsQuery(sp, '1v1', arena1v1, c.en, 'Britons', { core: CORE, trees, age });
+            expect(parsed.invalidFields, `${c.en}@${age} carrier=${cua} ta=${ta.join(',')}`).toEqual([]);
+            const enc = encodeArenaRelicsQuery(parsed.state, '1v1', arena1v1, c.en, 'Britons');
+            const reparsed = parseArenaRelicsQuery(
+              new URLSearchParams(Object.entries(enc).filter((e): e is [string, string] => e[1] !== undefined)),
+              '1v1', arena1v1, c.en, 'Britons', { core: CORE, trees, age },
+            );
+            expect(reparsed.invalidFields, `roundtrip ${c.en}@${age} ${cua} ${ta.join(',')}`).toEqual([]);
+            checked += 1;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(500);
+    // 撒克逊 1491 与亚美尼亚牧师战士步兵锁甲 74,76 均放行
+    expect(parseArenaRelicsQuery(new URLSearchParams('civ=Saxons&ta=1491'), '1v1', arena1v1, 'Saxons', 'Britons', { core: CORE, trees, age: 3 }).invalidFields).toEqual([]);
+    expect(parseArenaRelicsQuery(new URLSearchParams('civ=Armenians&cua=1811&ta=74,76'), '1v1', arena1v1, 'Armenians', 'Britons', { core: CORE, trees, age: 3 }).invalidFields).toEqual([]);
+    // 僧侣配骑兵甲 81,82 依然拦截
+    expect(parseArenaRelicsQuery(new URLSearchParams('civ=Franks&ta=81,82'), '1v1', arena1v1, 'Franks', 'Britons', { core: CORE, trees, age: 3 }).invalidFields.map((f) => f.param)).toContain('ta');
+  });
+
+  it('R3 P1-2: preserves villager speed techs (213/249) when castle-drop task is none', () => {
+    const base = { ...createDefaultArenaCastleDropState(CORE, trees, 'Spanish', 3), task: 'none' as const };
+    const r0 = computeArenaCastleDropLedger({ ...base, ct: [] }, '1v1', 'Spanish', 'Teutons', 3, arena1v1, CORE, trees);
+    const r1 = computeArenaCastleDropLedger({ ...base, ct: [213] }, '1v1', 'Spanish', 'Teutons', 3, arena1v1, CORE, trees);
+    const r2 = computeArenaCastleDropLedger({ ...base, ct: [213, 249] }, '1v1', 'Spanish', 'Teutons', 3, arena1v1, CORE, trees);
+    expect(r0.travelTierSeconds).toBeCloseTo(82.03, 1);
+    expect(r1.travelTierSeconds).toBeCloseTo(74.57, 1);
+    expect(r2.travelTierSeconds).toBeCloseTo(67.79, 1);
+    expect(r2.totalTierSeconds).toBeCloseTo(113.94, 1);
+    expect(r2.forwardDrop.totalForgone).toBeNull();
+    expect(r2.forwardDrop.constructionConfig?.techs).toEqual([213, 249]);
+  });
+
+  it('R3 P1-3: exhaustively verifies 56 civs x 2 ages castle-drop gather techs and Burgundians Castle Age Two-Man Saw (221)', () => {
+    let checked = 0;
+    for (const c of civs) {
+      for (const age of [3, 4] as const) {
+        for (const t of availableCastleDropTechsForCiv(CORE, trees, c.en, age, 'wood')) {
+          const exp = expandCastleDropTechPrereqs(CORE, trees, c.en, age, [t.id]);
+          expect(exp.invalidIds, `${c.en}@${age} ct=${t.id}`).toEqual([]);
+          const enc = encodeArenaCastleDropQuery({ ...createDefaultArenaCastleDropState(CORE, trees, c.en, age), ct: exp.expanded }, CORE, trees, c.en, age);
+          const parsed = parseArenaCastleDropQuery(new URLSearchParams(enc.ct ? { ct: enc.ct } : {}), CORE, trees, c.en, age);
+          expect(parsed.invalidFields, `parse ${c.en}@${age} ct=${enc.ct}`).toEqual([]);
+          expect(parsed.state.ct, `silent drop ${c.en}@${age} ${t.id}`).toContain(t.id);
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThanOrEqual(1160);
+    // 勃艮第城堡时代双人锯 221：ct=202,203,221，少采 479.66 木
+    const bgParsed = parseArenaCastleDropQuery(new URLSearchParams('ct=202,203,221'), CORE, trees, 'Burgundians', 3);
+    expect(bgParsed.invalidFields).toEqual([]);
+    expect(bgParsed.state.ct).toEqual([202, 203, 221]);
+    const bgLed = computeArenaCastleDropLedger(bgParsed.state, '1v1', 'Burgundians', 'Teutons', 3, arena1v1, CORE, trees);
+    expect(bgLed.forwardDrop.totalForgone?.typical).toBeCloseTo(479.66, 1);
   });
 });

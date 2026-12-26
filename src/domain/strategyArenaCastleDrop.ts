@@ -8,6 +8,7 @@ import { dedupeDefenderCaveats, type DedupedDefenderCaveat } from './mapDefender
 import { calculateForwardDropLedger } from './mapForwardDrop';
 import type { DistanceMetric, DistanceTier, MapEnemyGoldPosition, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import { createMapAnalysisContext } from './mapTravelCore';
+import { productionTechAge } from './productionTechAge';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 
@@ -78,7 +79,7 @@ export function availableCastleDropTechsForCiv(
   const ids = new Set<number>(probe.map((t) => t.id));
   for (const id of [54, 213, 249]) {
     const t = core.techById[id];
-    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && militaryTechAge(civ, id, t.age) <= age) {
+    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && productionTechAge(t, civ) <= age) {
       ids.add(id);
     }
   }
@@ -114,7 +115,7 @@ export function expandCastleDropTechPrereqs(
   const visit = (id: number) => {
     if (out.has(id) || invalid.has(id)) return;
     const t = core.techById[id];
-    if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', id) || militaryTechAge(civ, id, t.age) > age || !allowed.has(id)) {
+    if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', id) || productionTechAge(t, civ) > age || !allowed.has(id)) {
       invalid.add(id);
       return;
     }

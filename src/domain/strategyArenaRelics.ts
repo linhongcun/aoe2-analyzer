@@ -1,15 +1,16 @@
 /** 竞技场专题一「墙外圣物争夺与千金滚雪球」纯领域引擎（issue 2644，懒加载隔离）。 */
 import { type Core } from '../data';
-import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
+import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availabilityAge';
 import { duel, fighterFrom, groupFight } from './duel';
 import type { DistanceMetric, DistanceTier, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import { gatherModel } from './realCost';
 import { calculateRelicIncome, type RelicCarrierKey, type RelicIncomeData } from './relicIncome';
 import { runSim2d } from './sim2d';
 import { quoteSimTechPrice } from './simResearchCost';
-import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
+import { makeSimContext, simulate, type SimContext } from './simulator';
 import {
   basePoolForSize,
+  getRelicAllowedTechIds,
   type ArenaRelicsState,
   type RelicAtheismOption,
   type RelicCarrierUnitId,
@@ -378,17 +379,6 @@ export function availableEscortUnitsForCiv(core: Core, trees: Trees, civ: string
 }
 
 export function availableRelicTechsForSide(core: Core, trees: Trees, civ: string, age: StrategyAge, carrierId: RelicCarrierUnitId): readonly { id: number; zh: string }[] {
-  const unit = core.unitById[carrierId];
-  if (!unit) return [];
-  const simCtx = makeSimContext(core.techs, trees);
-  const ids = simTechs(simCtx, unit, civ)
-    .filter((item) => item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
-    .map((item) => item.t.id);
-  const extras = carrierId === 775 ? [39, 435, 81, 82, 80, 231, 252, 230, 492] : carrierId === 1811 ? [215, 252, 921] : [231, 252, 230, 492];
-  const merged = [...new Set([...ids, ...extras])].filter((id) => {
-    if (id === 506) return false; // 大干道由每侧单一统一开关管理（issue 2644 R2 P1-2）
-    const t = core.techById[id];
-    return t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && militaryTechAge(civ, id, t.age) <= age;
-  });
-  return merged.sort((a, b) => a - b).map((id) => ({ id, zh: core.techById[id]!.zh }));
+  const allowed = getRelicAllowedTechIds(core, trees, civ, age, carrierId, { includeGtr: false });
+  return [...allowed].sort((a, b) => a - b).map((id) => ({ id, zh: core.techById[id]!.zh }));
 }

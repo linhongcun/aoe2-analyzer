@@ -27,6 +27,7 @@ import {
   strategyAdapterKey,
   type StrategyAdapterLoader,
 } from './strategyAdapterRegistry';
+import { StrategyDraftContext } from './strategyDraftContext';
 import type {
   StrategyLoadFailureBanner,
   StrategyLoadStatus,
@@ -223,6 +224,21 @@ export default function StrategyPage({
     return adapter.parseQuery(searchParams, activeSize, model, shared);
   }, [adapter, core, trees, searchParams, activeSize, model, shared]);
 
+  const [draftErrors, setDraftErrors] = useState<Readonly<Record<string, StrategyInvalidField>>>({});
+  const [resetSeq, setResetSeq] = useState(0);
+  const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null) => {
+    setDraftErrors((prev) => {
+      if (field === null) {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return { ...prev, [key]: field };
+    });
+  }, []);
+  const draftCtxValue = useMemo(() => ({ resetSeq, reportDraftError }), [resetSeq, reportDraftError]);
+
   const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
     const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
     if (ageInvalid && !list.some((f) => f.param === 'age')) {
@@ -234,8 +250,9 @@ export default function StrategyPage({
       });
     }
     if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
+    for (const f of Object.values(draftErrors)) list.push(f);
     return list;
-  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed]);
+  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrors]);
 
   const [statusNote, setStatusNote] = useState('');
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
@@ -288,6 +305,8 @@ export default function StrategyPage({
     saveCurrentTopicExtra();
     topicGenRef.current += 1;
     setManualCopyState(null);
+    setDraftErrors({});
+    setResetSeq((n) => n + 1);
     setStatusNote('');
     const nextContent = getTopicContent(activeMap, nextTopic);
     const keepCiv = baseParsed.state.civ ?? undefined;
@@ -333,6 +352,8 @@ export default function StrategyPage({
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
     setManualCopyState(null);
+    setDraftErrors({});
+    setResetSeq((n) => n + 1);
     setStatusNote(`已按 ${nextSize} 更新样本和默认条件。`);
     const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
     const nextState = adapter.onSizeChange(parsed.state, nextSize, nextModel, { ...shared, size: nextSize });
@@ -345,6 +366,8 @@ export default function StrategyPage({
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
+    setDraftErrors({});
+    setResetSeq((n) => n + 1);
     setStatusNote('已恢复默认条件。');
     commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace');
   }, [aKey, activeMap, activeTopic, activeSize, defaultAge, commitUrl]);
@@ -457,6 +480,7 @@ export default function StrategyPage({
   const topicOptions = useMemo(() => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle })), [mapContent.topics]);
 
   return (
+    <StrategyDraftContext.Provider value={draftCtxValue}>
     <StrategyWorkbenchShell
       shared={shared}
       renderModel={renderModel}
@@ -514,5 +538,6 @@ export default function StrategyPage({
       highlights={topicContent.highlights}
       boundaries={topicContent.boundaries}
     />
+    </StrategyDraftContext.Provider>
   );
 }

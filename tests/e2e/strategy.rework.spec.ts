@@ -215,3 +215,51 @@ test.describe('R2 P2-1 adapter retry', () => {
     await expect(page.locator('#strategy-results')).toContainText('拍堡时间账');
   });
 });
+
+test('R3 P1-1..3 & P2: Saxons 1491, task=none speed, Burgundians 221, blank draft pauses results & reset clears draft', async ({ page }) => {
+  // R3 P1-1: Saxons clerical recruitment (1491) works cleanly
+  await openRoute(page, '/strategy?civ=Saxons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  await page.getByRole('button', { name: '神职人员招募' }).click();
+  await expect(page).toHaveURL(/ta=1491/);
+  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
+  await expect(page.locator('#strategy-results')).not.toContainText('已暂停');
+
+  // R3 P1-1: Armenians warrior priest infantry mail armor (74,76) works cleanly
+  await openRoute(page, '/strategy?civ=Armenians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  await page.getByRole('button', { name: '步兵锁甲' }).click();
+  await expect(page).toHaveURL(/ta=74%2C76/);
+  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
+
+  // R3 P1-2: Castle-drop task=none retains Wheelbarrow + Hand Cart speed & construction link
+  await openRoute(page, '/strategy?topic=castle-drop&ct=213,249', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '不采集' }).click();
+  await expect(page).toHaveURL(/task=none/);
+  await expect(page.locator('#strategy-results')).toContainText('67.79 秒');
+  await expect(page.locator('#strategy-results')).toContainText('113.94 秒');
+  const consHref = await page.locator('.st-tool-link', { hasText: '多人施工' }).getAttribute('href');
+  expect(consHref).toContain('techs=213%2C249');
+
+  // R3 P1-3: Burgundians Castle Age Two-Man Saw (221) stays selected with 479.66 wood forgone
+  await openRoute(page, '/strategy?topic=castle-drop&civ=Burgundians&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
+  await page.getByRole('button', { name: '双人锯' }).click();
+  await expect(page).toHaveURL(/ct=202%2C203%2C221/);
+  await expect(page.getByRole('button', { name: '双人锯' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#strategy-results')).toContainText('479.66 木');
+
+  // R3 P2: Blank draft pauses results, disables copy & links, and reset clears blank draft
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const minInput = page.locator('#relic-minutes');
+  await minInput.fill('');
+  await minInput.blur();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('部分条件无效');
+  await expect(page.locator('#strategy-results')).toContainText('已暂停');
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.locator('a.st-tool-link')).toHaveCount(0);
+  await page.getByRole('button', { name: '重置' }).click();
+  await expect(minInput).toHaveValue('30');
+  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
+});
