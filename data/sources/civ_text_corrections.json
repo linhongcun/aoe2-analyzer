@@ -154,6 +154,12 @@
         "corrected": "磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10",
         "source": "https://github.com/SiegeEngineers/auto-mods/blob/e293dc106b0f3b0ceac2db98409fbcc5c921190b/dat/empires2_x2_p1.dat",
         "note": "#1935：DE 188329 固定 .dat（SiegeEngineers/auto-mods@e293dc106b0f3b0ceac2db98409fbcc5c921190b，Tech 1465 / Effect 1465，36 条 EffectCommands 对磨坊/伐木场/采矿场全部 18 种建筑变体执行 Type=4, C=27, D=35.0 食物与 Type=4, C=26, D=10.0 石料）实为食物 +35、石料 +10；同版本 aoe2techtree@e56728e7 词条 120209 英文原文为「Mills, Lumber- and Mining Camps provide +35 food and +10 stone when built」，仅简体中文译文滞留在旧值 +50。"
+      },
+      "1": {
+        "original": "每控制一个城镇中心或城堡，步兵花费 -5% (最多 -20%)",
+        "corrected": "每控制一个城镇中心或城堡，徒步士兵（步兵、步弓手与掷矛手）花费 -5% (最多 -20%)",
+        "source": "https://github.com/SiegeEngineers/auto-mods/blob/e293dc106b0f3b0ceac2db98409fbcc5c921190b/dat/empires2_x2_p1.dat",
+        "note": "#2636：DE 188329 官方 _common/xs/Effects.xs:966-1035 (EffectFunction38/39: cInfantryClass + cArcherClass + cHandCannoneerClass) & bonEn[1] 实作用于全部徒步士兵（步兵、步弓手与掷矛手）。"
       }
     }
   }

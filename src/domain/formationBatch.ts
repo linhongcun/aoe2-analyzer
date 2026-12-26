@@ -11,7 +11,8 @@ import {
   type BilledBatchRow, type FormationBatchInPlaceError, type FormationBatchPricingStatus,
   type FormationCostTotals, type QuotedBatchUnitLine,
 } from './formationBatchTiers';
-import { freeProductionTechs, productionBuildings } from './production';
+import { freeProductionTechs, productionBuildings } from './productionCatalog';
+import { clampSaxonControlled } from './frontlineRoute';
 import { makeSimContext } from './simulator';
 import { unitTrainCount } from './trainBatch';
 import { TRAINING_UNLOCK_GATES, TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
@@ -60,9 +61,12 @@ export interface QuoteFormationBatchLineupInput {
   readonly allowFractionalBudget?: boolean;
   /** 仅帝王稳态同预算金差比较透传文明人口上限（如哥特 210）；默认保持 200（issue 2621）。 */
   readonly maxPop?: number;
+  /** 撒克逊已控城镇中心与城堡数（0..4，缺省 0，issue 2636）。 */
+  readonly saxonTcCastles?: number;
 }
 export interface FormationBatchEvaluation extends SingleLineupQuote {
   readonly civ: string; readonly age: 2 | 3 | 4; readonly maxTotal: number; readonly hasExplicitTotal: boolean;
+  readonly saxonTcCastles?: number;
   readonly linkError: string | null; readonly inPlaceError: FormationBatchInPlaceError | null;
 }
 export interface EvaluateFormationBatchInput {
@@ -126,15 +130,17 @@ function buildBatchTechContext(catalog: FormationCatalog, civ: string, age: 2 | 
 function detectFreeGoldTechHints(
   catalog: FormationCatalog, civ: string, age: 2 | 3 | 4, unitIds: readonly number[],
   unitNameById: Readonly<Record<number, string>>, costTechOptions: readonly BatchCostTechOption[], activeCostTechIds: readonly number[],
+  saxonTcCastles = 0,
 ): FreeGoldTechHint[] {
   const hints: FreeGoldTechHint[] = [], unlockProbeIds = TRAINING_UNLOCK_GATES.map((g) => g.techId);
+  const stcOpt = civ === 'Saxons' && saxonTcCastles > 0 ? { saxonTcCastles } : {};
   for (const opt of costTechOptions) {
     if (opt.effectKind === 'pop-space' || !opt.supported || opt.partial) continue;
     const affectedUnitIds: number[] = [];
     for (const uid of unitIds) {
       const baseTechs = uniqueSorted([...unlockProbeIds, ...activeCostTechIds.filter((id) => id !== opt.techId)]);
-      const before = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: baseTechs, rows: [{ unit: uid, qty: '1' }] }).lines[0];
-      const after = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: uniqueSorted([...baseTechs, opt.techId]), rows: [{ unit: uid, qty: '1' }] }).lines[0];
+      const before = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: baseTechs, rows: [{ unit: uid, qty: '1' }], ...stcOpt }).lines[0];
+      const after = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: uniqueSorted([...baseTechs, opt.techId]), rows: [{ unit: uid, qty: '1' }], ...stcOpt }).lines[0];
       if ((before?.cost?.Gold ?? 0) > 0 && (after?.cost?.Gold ?? null) === 0) affectedUnitIds.push(uid);
     }
     if (!affectedUnitIds.length) continue;
@@ -190,8 +196,9 @@ function popSpaceContext(catalog: FormationCatalog, age: 2 | 3 | 4): UnitPopSpac
 
 /** 单一阵容唯一纯报价原语；allocation 失败时 rows/totals 严格为 null，绝不退化为伪 0 金。 */
 export function quoteFormationBatchLineup({
-  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides, allowFractionalBudget = false, maxPop,
+  civ, age, unitIds, total, catalog, activePaidUnlockIds = [], activeCostTechIds = [], minQtyByUnit, batchRoleOverrides, allowFractionalBudget = false, maxPop, saxonTcCastles = 0,
 }: QuoteFormationBatchLineupInput): SingleLineupQuote {
+  const stc = civ === 'Saxons' ? clampSaxonControlled(saxonTcCastles) : 0;
   const unitNameById: Record<number, string> = {};
   for (const uid of unitIds) unitNameById[uid] = catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;
   const context = buildBatchTechContext(catalog, civ, age, unitIds);
@@ -220,7 +227,10 @@ export function quoteFormationBatchLineup({
     };
   });
 
-  const trainEval = evaluateTrainTotal(catalog, { civ, age, ageRaw: null, techs: [...paidUnlockIds, ...costTechIds], rows: unitIds.map((unit) => ({ unit, qty: '1' })) });
+  const trainEval = evaluateTrainTotal(catalog, {
+    civ, age, ageRaw: null, techs: [...paidUnlockIds, ...costTechIds], rows: unitIds.map((unit) => ({ unit, qty: '1' })),
+    ...(stc > 0 ? { saxonTcCastles: stc } : {}),
+  });
   const quotedLines: QuotedBatchUnitLine[] = unitIds.map((uid, i) => {
     const line = trainEval.lines[i], unit = catalog.core.unitById[uid];
     return {
@@ -277,7 +287,7 @@ export function quoteFormationBatchLineup({
     totalDeliveredQty: billed?.totalDeliveredQty ?? 0, totalSurplusQty: billed?.totalSurplusQty ?? 0,
     freeUnlocks: context.freeUnlocks, requiredUnlocks, missingUnlocks, costTechOptions,
     activePaidUnlockIds: paidUnlockIds, activeCostTechIds: costTechIds,
-    freeGoldTechHints: detectFreeGoldTechHints(catalog, civ, age, unitIds, unitNameById, costTechOptions, costTechIds),
+    freeGoldTechHints: detectFreeGoldTechHints(catalog, civ, age, unitIds, unitNameById, costTechOptions, costTechIds, stc),
     quotedLines, researchCostItems, researchCostTotals: sumResearchCosts(researchCostItems),
     estimateProblems, unavailableReason, allocation, constraints,
   };
@@ -311,11 +321,13 @@ export function evaluateFormationBatch({
     }
   }
 
+  const stc = civ === 'Saxons' && !linkError ? clampSaxonControlled(values.saxonTcCastles) : 0;
   const quote = quoteFormationBatchLineup({
     civ, age, unitIds: effectiveOurUnits,
     total: resolveFormationAgePopBudget(age, linkError ? undefined : values.total), catalog,
     activePaidUnlockIds: linkError ? [] : activePaidUnlockIds, activeCostTechIds: linkError ? [] : activeCostTechIds,
     minQtyByUnit, batchRoleOverrides,
+    ...(stc > 0 ? { saxonTcCastles: stc } : {}),
   });
 
   let inPlaceError: FormationBatchInPlaceError | null = null;
@@ -331,7 +343,11 @@ export function evaluateFormationBatch({
     });
     if (probe.invalidTechIds.length > 0) linkError = '链接里的训练科技与当前组合不符。';
   }
-  return { ...quote, civ, age, maxTotal: FORMATION_BATCH_MAX_TOTAL, hasExplicitTotal: !linkError && values.hasExplicitTotal, linkError, inPlaceError };
+  return {
+    ...quote, civ, age, maxTotal: FORMATION_BATCH_MAX_TOTAL, hasExplicitTotal: !linkError && values.hasExplicitTotal,
+    ...(stc > 0 ? { saxonTcCastles: stc } : {}),
+    linkError, inPlaceError,
+  };
 }
 
 /** 按当前解锁状态查单行可用训练建筑。 */

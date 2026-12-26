@@ -1,5 +1,6 @@
+import { clampSaxonControlled, formatFrontlineParam, isValidFrontlinePeriod, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
 import { setIfNotDefault } from '../shared/utils/queryCodec';
-import type { ProductionConfig, ProductionContext } from './production';
+import type { ProductionConfig, ProductionContext } from './productionCatalog';
 import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
 import { fishingTechEarliestAge } from './productionSupplyGather';
 import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_SOURCES, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS, SUPPLY_FOOD_TASKS, type FishingSource, type FoodGatherTask, type ProductionSupplyConfig } from './productionSupplyTypes';
@@ -93,6 +94,14 @@ export function encodeProductionBase(config: ProductionConfig): string {
     rows: config.rows.map((r) => `${r.unit}:${r.building}:${r.count}`).join(','),
   });
   appendProductionSupplyParams(p, config.supply);
+  const stc = clampSaxonControlled(config.saxonTcCastles);
+  if (config.civ === 'Saxons' && stc > 0) p.set('stc', String(stc));
+  if (config.frontline?.length && config.frontline.every((r) => isValidFrontlinePeriod(r.periodMin))) {
+    p.set('fb', formatFrontlineParam(config.frontline));
+  }
+  if (config.frontlineDetinets && config.civ === 'Slavs' && config.age >= 3 && config.frontline?.some((r) => r.buildingId === 79 || r.buildingId === 234 || r.buildingId === 82)) {
+    p.set('fb455', '1');
+  }
   return p.toString();
 }
 
@@ -129,6 +138,19 @@ export function decodeProductionBase(
       return [{ unit: Number(m[1]), building: Number(m[2]), count: m[3]! }];
     });
   }
+  if (p.has('stc')) {
+    const stcParsed = parseSaxonControlledParam(p.get('stc'));
+    if (p.getAll('stc').length > 1) errors.push('链接中的已控数量参数重复。');
+    else if (stcParsed.error) errors.push(stcParsed.error);
+    else if (config.civ !== 'Saxons' && stcParsed.value > 0) errors.push('已控数量仅适用于撒克逊人，已忽略。');
+    else if (stcParsed.value > 0) config.saxonTcCastles = stcParsed.value;
+  }
+  const fl = parseFrontlineParams(p);
+  if (fl.errors.length) errors.push(...fl.errors);
+  if (fl.rows.length) config.frontline = fl.rows;
+  if (fl.detinets && config.civ === 'Slavs' && config.age >= 3 && fl.rows.some((r) => r.buildingId === 79 || r.buildingId === 234 || r.buildingId === 82)) {
+    config.frontlineDetinets = true;
+  }
   return { config, errors };
 }
 
@@ -141,11 +163,15 @@ export interface RawInvalidFields {
   readonly droppedRows?: readonly string[];
   readonly rowsOverflowRaw?: string;
   readonly supply?: Readonly<Record<string, string>>;
+  readonly stc?: string;
+  readonly fb?: string;
+  readonly fb455?: string;
+  readonly fbPeriods?: Readonly<Record<number, string>>;
 }
 
 export type SupplyParamKey =
   | 'sup' | 'relics' | 'ath' | 'ships' | 'fsrc' | 'fwalk' | 'ftech' | 'ftask' | 'maha' | 'gtr'
-  | 'feit' | 'fc' | 'msheep' | 'mcow' | 'tunt';
+  | 'feit' | 'fc' | 'msheep' | 'mcow' | 'tunt' | 'sdrop';
 
 export type ProductionEditAction =
   | { readonly kind: 'civ' }
@@ -153,6 +179,8 @@ export type ProductionEditAction =
   | { readonly kind: 'walk' }
   | { readonly kind: 'farm' }
   | { readonly kind: 'techs' }
+  | { readonly kind: 'stc' }
+  | { readonly kind: 'frontline' }
   | { readonly kind: 'supply-keys'; readonly keys: readonly SupplyParamKey[] }
   | { readonly kind: 'supply-reset-all' }
   | { readonly kind: 'rows-edit' }
@@ -161,7 +189,7 @@ export type ProductionEditAction =
   | { readonly kind: 'reset-all' };
 
 export const SUPPLY_PARAM_KEYS: readonly SupplyParamKey[] = [
-  'sup', 'relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr', 'feit', 'fc', 'msheep', 'mcow', 'tunt',
+  'sup', 'relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr', 'feit', 'fc', 'msheep', 'mcow', 'tunt', 'sdrop',
 ];
 
 /** 在既有宽松解码之外并行给出按字段持久化所需的原始坏段，不改变既有 config/errors 契约。 */
@@ -182,6 +210,10 @@ export function decodeProductionBaseWithDiagnostics(
     droppedRows?: readonly string[];
     rowsOverflowRaw?: string;
     supply?: Readonly<Record<string, string>>;
+    stc?: string;
+    fb?: string;
+    fb455?: string;
+    fbPeriods?: Readonly<Record<number, string>>;
   } = {};
 
   const civ = p.get('civ');
@@ -213,11 +245,25 @@ export function decodeProductionBaseWithDiagnostics(
     const badSupply: Record<string, string> = {};
     for (const key of SUPPLY_PARAM_KEYS) {
       if (!p.has(key)) continue;
+      if (key === 'sdrop' && p.getAll('sdrop').length > 1) {
+        badSupply[key] = p.getAll('sdrop').join(',');
+        continue;
+      }
       const probe = decodeProductionBase(`civ=Franks&age=4&${key}=${encodeURIComponent(p.get(key)!)}`, defaults, rowLimit, validCiv);
       if (probe.errors.length > 0) badSupply[key] = p.get(key)!;
     }
     if (Object.keys(badSupply).length > 0) rawInvalid.supply = badSupply;
   }
+  if (p.has('stc')) {
+    const stcParsed = parseSaxonControlledParam(p.get('stc'));
+    if (p.getAll('stc').length > 1) rawInvalid.stc = p.getAll('stc').join(',');
+    else if (stcParsed.rawInvalid !== undefined) rawInvalid.stc = stcParsed.rawInvalid;
+    else if (base.config.civ !== 'Saxons' && stcParsed.value > 0) rawInvalid.stc = String(stcParsed.value);
+  }
+  const fl = parseFrontlineParams(p);
+  if (fl.rawInvalidFb !== undefined) rawInvalid.fb = fl.rawInvalidFb;
+  if (fl.rawInvalidFb455 !== undefined) rawInvalid.fb455 = fl.rawInvalidFb455;
+  if (fl.rawInvalidPeriods) rawInvalid.fbPeriods = fl.rawInvalidPeriods;
   return { ...base, rawInvalid };
 }
 
@@ -236,6 +282,11 @@ export function encodeProductionPreservingUnfixed(
   if (editAction.kind !== 'walk' && prevRawInvalid.walk !== undefined) p.set('walk', prevRawInvalid.walk);
   if (editAction.kind !== 'farm' && prevRawInvalid.farm !== undefined) p.set('farm', prevRawInvalid.farm);
   if (editAction.kind !== 'techs' && prevRawInvalid.techs !== undefined) p.set('techs', prevRawInvalid.techs);
+  if (editAction.kind !== 'stc' && editAction.kind !== 'civ' && prevRawInvalid.stc !== undefined) p.set('stc', prevRawInvalid.stc);
+  if (editAction.kind !== 'frontline' && editAction.kind !== 'civ' && editAction.kind !== 'age') {
+    if (prevRawInvalid.fb !== undefined) p.set('fb', prevRawInvalid.fb);
+    if (prevRawInvalid.fb455 !== undefined) p.set('fb455', prevRawInvalid.fb455);
+  }
 
   if (editAction.kind !== 'supply-reset-all' && prevRawInvalid.supply) {
     const cleared = editAction.kind === 'supply-keys' ? new Set<string>(editAction.keys) : new Set<string>();

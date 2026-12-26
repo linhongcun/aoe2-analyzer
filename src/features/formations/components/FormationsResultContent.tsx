@@ -37,9 +37,11 @@ interface FormationsResultContentProps {
   readonly onDismissBackfillReceipt: () => void;
   readonly supplyPanelOpen: boolean;
   readonly hasSupplyDraftError: boolean;
+  readonly hasFrontlineError?: boolean;
   readonly hasBackfillRelicSource: boolean;
   readonly onToggleSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
+  readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
   readonly onOpenSteadyDetails: () => void;
   readonly goldSlider: ReturnType<typeof useFormationGoldSlider>;
@@ -142,9 +144,11 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         relicBlocked={proj.relicBlocked}
         supplyPanelOpen={props.supplyPanelOpen}
         hasSupplyDraftError={props.hasSupplyDraftError}
+        hasFrontlineError={props.hasFrontlineError}
         hasBackfillRelicSource={props.hasBackfillRelicSource}
         onToggleSupplyPanel={props.onToggleSupplyPanel}
         onSupplyDraftErrorChange={props.onSupplyDraftErrorChange}
+        onFrontlineErrorChange={props.onFrontlineErrorChange}
         onSwitchAlternative={props.onSwitchAlternative}
         onOpenSteadyDetails={props.onOpenSteadyDetails}
         goldSlider={props.goldSlider}

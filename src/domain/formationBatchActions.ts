@@ -4,14 +4,16 @@ import type { CivFormationContent, CivFormationRoute, FormationCatalog } from '.
 import { fighterFrom } from './duelFighter';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import {
-  allowedProductionSitesForUnit, billRosterFromQuotedLines, evaluateFormationBatch,
+  allowedProductionSitesForUnit, evaluateFormationBatch,
   type EvaluateFormationBatchInput, type FormationBatchEvaluation,
 } from './formationBatch';
-import { computeFormationShareTenths, FORMATION_BATCH_MAX_TOTAL, FORMATION_DUEL_SIM2D_ENTITY_CAP, FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT, type FormationAllocatedPopRow, type FormationPopAllocationResult } from './formationBatchAlloc';
+import { FORMATION_DUEL_SIM2D_ENTITY_CAP, FORMATION_PRODUCTION_BUILDING_MAX, FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
+import { buildFormationOriginPayload, mergeImperialSteadyAllocation } from './formationBatchSteadyMerge';
 import type { FormationQueueQuery, FormationQueueRowSpec, FormationTrialPopQuery } from './formationBatchRoute';
 import { buildFormationManualTrialProjection, type FormationManualTrialProjection } from './formationManualTrial';
-import { encodeFormationProductionOrigin, type FormationProductionOriginV1 } from './formationProductionOrigin';
-import { buildFormationSteadySupply, snapshotFromSteadyValues } from './formationProductionSupplyDiff';
+import { encodeFormationProductionOrigin } from './formationProductionOrigin';
+import { buildFormationSteadySupply } from './formationProductionSupplyDiff';
+import { hasDetinetsEligibleRow } from './frontlineRoute';
 import { analyzeImperialSteady, type ImperialSteadyAnalysis } from './formationSteadyAnalysis';
 import { defaultFormationSteadyValues, type FormationSteadyQuery } from './formationSteadyRoute';
 import { solveFormationImperialSteady, type FormationImperialSteadyResult } from './formationImperialSteady';
@@ -315,6 +317,7 @@ export function buildBatchProductionAction(
     const blockedByRelic = Boolean(options.relicBlocked || (steadyValues.relics > 0 && !options.productionOptions?.relicData));
     if (blockedByRelic) return finishBlocked('正在等待圣物收益数据。', false, { steady: null });
     const manualRows = steadyValues.mode === 'bldg' && queueQuery.kind === 'explicit' && !queueError ? queueQuery.rows : undefined;
+    const stcField = batch.civ === 'Saxons' && batch.saxonTcCastles ? { saxonTcCastles: batch.saxonTcCastles } : {};
     steady = options.steadyResult ?? solveFormationImperialSteady({
       ctx: catalog,
       civ: batch.civ,
@@ -328,17 +331,28 @@ export function buildBatchProductionAction(
       supply: buildFormationSteadySupply(batch.civ, steadyValues),
       ...(options.productionOptions ? { productionOptions: options.productionOptions } : {}),
       ...(manualRows ? { manualQueueRows: manualRows } : {}),
+      ...stcField,
     });
     if (!steady.ok) return finishBlocked(steady.reason, false, { steady });
     activeQueue = steady.queueRows;
     if (steadyValues.mode === 'pace' || steadyValues.mode === 'split') isCustomQueue = false;
-    config = steady.productionConfig;
+    // 复制 productionConfig 后再附加前线外算（绝不反向注入 200 人口主求解，issue 2636）
+    const fbRows = steadyValues.frontline?.length ? steadyValues.frontline : undefined;
+    const fb455 = Boolean(batch.civ === 'Slavs' && steadyValues.frontlineDetinets && fbRows && hasDetinetsEligibleRow(fbRows));
+    config = {
+      ...steady.productionConfig,
+      ...stcField,
+      ...(fbRows ? { frontline: fbRows } : {}),
+      ...(fb455 ? { frontlineDetinets: true } : {}),
+    };
     techIds = [...config.techs].sort((a, b) => a - b);
     techNames = techIds.map((tid) => catalog.core.techById[tid]?.zh ?? `科技 ${tid}`);
   } else {
+    const stcField = batch.civ === 'Saxons' && batch.saxonTcCastles ? { saxonTcCastles: batch.saxonTcCastles } : {};
     config = {
       civ: batch.civ, age: batch.age, walk: 3, farm: 1, techs: techIds,
       rows: activeQueue.map((r) => ({ unit: r.unit, building: r.building, count: String(r.count) })),
+      ...stcField,
     };
     const calc = calculateProduction(catalog, config);
     if (calc.errors.length > 0) return finishBlocked(calc.errors[0]!, false, { activeQueue, isCustomQueue });
@@ -349,115 +363,17 @@ export function buildBatchProductionAction(
     const encoded = encodeProduction(config);
     if (!imperial || !steady?.ok || !options.routeId) return `/production?${encoded}`;
     const values = options.steadyQuery?.kind === 'valid' ? options.steadyQuery.values : defaultFormationSteadyValues(queueQuery.kind !== 'default');
-    const supplySnap = snapshotFromSteadyValues(batch.civ, values);
-    const origin: FormationProductionOriginV1 = {
-      v: 1, civ: batch.civ, route: options.routeId, ...(options.activePick ? { pick: options.activePick } : {}),
-      age: 4, unitIds: refillUnitIds, ...(heroUnitIds.length ? { heroIds: heroUnitIds } : {}),
-      prevMode: values.mode,
-      ...(values.mode === 'pace' ? { prevPace: values.paceMinutes === 4.5 ? '4.5' as const : values.paceMinutes === 2 ? '2' as const : '3' as const } : {}),
-      ...(values.mode === 'split' ? { prevSplit: values.splitVillagerPop } : {}),
-      ...(values.mode === 'bldg' ? { prevQueue: activeQueue } : {}),
-      ...(values.mode !== 'bldg' && values.sites.length ? { prevSites: values.sites } : {}),
-      prevWalk: values.walk, prevFarm: values.farm,
-      prevStech: values.stech === undefined ? 'default' : values.stech === 'none' ? [] : values.stech,
-      ...(batch.civ === 'Bengalis' ? { prevMaha: values.mahayana ?? true } : {}),
-      ...(options.manualTotal !== undefined ? { prevManualN: options.manualTotal } : {}),
-      prevReseed: Boolean(values.closeFarmReseed),
-      ...(supplySnap ? { prevSupply: supplySnap, sentSupply: supplySnap } : {}),
-      ...(batch.activePaidUnlockIds.length ? { unlockIds: batch.activePaidUnlockIds } : {}),
-      ...(batch.activeCostTechIds.length ? { ctechIds: batch.activeCostTechIds } : {}),
-      sentRows: activeQueue, sentTechs: techIds, sentWalk: values.walk, sentFarm: values.farm,
-      sentMaha: batch.civ === 'Bengalis' && Boolean(config.supply?.mahayana),
-    };
+    const origin = buildFormationOriginPayload({
+      batch, routeId: options.routeId, activePick: options.activePick,
+      refillUnitIds, heroUnitIds, values, activeQueue, techIds, config,
+      manualTotal: options.manualTotal,
+    });
     return `/production?${encoded}&fm=${encodeFormationProductionOrigin(origin)}`;
   };
 
   return {
     href: buildHref(), canOpenModal: !imperial, queueError,
     isCustomQueue, activeQueue, defaultQueue, techIds, techNames, rowSites, buildingZhById, blockedReason: null, needsUnlock: false, steady, steadyAnalysis,
-  };
-}
-
-/** 将 Pattern B 稳态可补行分配与固定英雄行合并为费用/编制投影；绝不把英雄再次送入分配器。 */
-function mergeImperialSteadyAllocation(
-  evaluation: FormationBatchEvaluation,
-  steady: Extract<FormationImperialSteadyResult, { ok: true }>,
-): FormationBatchEvaluation {
-  const refillRows = new Map((steady.allocation?.ok ? steady.allocation.rows : []).map((row) => [row.unitId, row]));
-  type MutableAllocatedPopRow = { -readonly [K in keyof FormationAllocatedPopRow]: FormationAllocatedPopRow[K] };
-  const mergedRows: MutableAllocatedPopRow[] = [];
-  for (const constraint of evaluation.constraints) {
-    const popPerUnitMilli = Math.round((constraint.popPerUnit ?? 1) * 1000);
-    if (constraint.trainLimit !== undefined) {
-      const qty = constraint.trainLimit;
-      mergedRows.push({
-        unitId: constraint.unitId,
-        role: constraint.role ?? 'field',
-        qty,
-        popPerUnit: popPerUnitMilli / 1000,
-        popPerUnitMilli,
-        popUsed: (qty * popPerUnitMilli) / 1000,
-        popUsedMilli: qty * popPerUnitMilli,
-        popShareTenths: 0,
-        trainCount: 1,
-        billedBatches: qty,
-        deliveredQty: qty,
-        surplusQty: 0,
-        minQty: qty,
-        maxQty: qty,
-        hitCap: true,
-        lockedByTrainLimit: true,
-      });
-      continue;
-    }
-    const row = refillRows.get(constraint.unitId);
-    if (!row) return evaluation;
-    mergedRows.push(row);
-  }
-  const totalPopUsedMilli = mergedRows.reduce((sum, row) => sum + row.popUsedMilli, 0);
-  const popBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
-  if (totalPopUsedMilli > 0) {
-    const shares = computeFormationShareTenths(mergedRows.map((row) => row.popUsedMilli), totalPopUsedMilli);
-    mergedRows.forEach((row, index) => {
-      row.popShareTenths = shares[index] ?? 0;
-    });
-  }
-  const unspentPopMilli = Math.max(0, popBudgetMilli - totalPopUsedMilli);
-  const allocation: FormationPopAllocationResult = {
-    ok: true,
-    age: 4,
-    popBudget: popBudgetMilli / 1000,
-    popBudgetMilli,
-    minPop: evaluation.minTotal,
-    minPopExact: evaluation.allocation.minPopExact,
-    maxPop: FORMATION_BATCH_MAX_TOTAL,
-    totalPopUsed: totalPopUsedMilli / 1000,
-    totalPopUsedMilli,
-    unspentPop: unspentPopMilli / 1000,
-    unspentPopMilli,
-    totalQty: mergedRows.reduce((sum, row) => sum + row.qty, 0),
-    totalDeliveredQty: mergedRows.reduce((sum, row) => sum + row.deliveredQty, 0),
-    totalSurplusQty: mergedRows.reduce((sum, row) => sum + row.surplusQty, 0),
-    siegeCapApplied: steady.allocation?.ok ? steady.allocation.siegeCapApplied : false,
-    rows: mergedRows,
-  };
-  const billed = billRosterFromQuotedLines(evaluation.quotedLines, mergedRows, totalPopUsedMilli);
-  return {
-    ...evaluation,
-    total: popBudgetMilli / 1000,
-    rows: billed.rows,
-    totals: billed.total,
-    unweightedSum: billed.unweightedSum,
-    goldSharePct: billed.goldSharePct,
-    totalQty: allocation.totalQty,
-    totalPopUsed: allocation.totalPopUsed,
-    totalPopUsedMilli,
-    unspentPop: allocation.unspentPop,
-    unspentPopMilli,
-    totalDeliveredQty: billed.totalDeliveredQty,
-    totalSurplusQty: billed.totalSurplusQty,
-    allocation,
-    inPlaceError: null,
   };
 }
 
@@ -488,6 +404,7 @@ export function projectFormationBatch({
   if (route.age === 4 && steadyQuery?.kind === 'valid' && !evaluation.linkError && !isRelicBlocked) {
     const heroUnitIds = effectiveUnitIds.filter((uid) => catalog.core.unitById[uid]?.trainLimit !== undefined);
     const refillUnitIds = effectiveUnitIds.filter((uid) => catalog.core.unitById[uid]?.trainLimit === undefined);
+    const stcField = civ === 'Saxons' && evaluation.saxonTcCastles ? { saxonTcCastles: evaluation.saxonTcCastles } : {};
     steadyResult = solveFormationImperialSteady({
       ctx: catalog, civ, refillUnitIds, heroUnitIds,
       activePaidUnlockIds: evaluation.activePaidUnlockIds,
@@ -498,6 +415,7 @@ export function projectFormationBatch({
       supply: buildFormationSteadySupply(civ, steadyQuery.values),
       ...(productionOptions ? { productionOptions } : {}),
       ...(steadyQuery.values.mode === 'bldg' && queueQuery?.kind === 'explicit' ? { manualQueueRows: queueQuery.rows } : {}),
+      ...stcField,
     });
     if (steadyResult.ok && (steadyResult.status === 'ok' || steadyResult.status === 'hero-only') && steadyResult.heroPopMilli + steadyResult.remainingPopMilli > 0) {
       evaluation = mergeImperialSteadyAllocation(evaluation, steadyResult);
@@ -508,6 +426,7 @@ export function projectFormationBatch({
         activePaidUnlockIds: evaluation.activePaidUnlockIds, activeCostTechIds: evaluation.activeCostTechIds,
         roleOverrides: route.batchRoleOverrides, steadyValues: steadyQuery.values, currentSteadyResult: steadyResult,
         ageRoutes, ...(productionOptions ? { productionOptions } : {}),
+        ...stcField,
       });
     }
   }

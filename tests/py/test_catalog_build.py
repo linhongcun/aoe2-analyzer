@@ -200,7 +200,7 @@ class CatalogBuildTests(unittest.TestCase):
         zh = {
             '1': mk_zh('骆驼文明', ['市场交易费用仅 5%'], '马穆鲁克', 'A (a)', 'B (b)', '步弓手和掷矛手对建筑的攻击力 +2'), '2': '萨拉森',
             '3': mk_zh('弓兵文明', ['b0', 'b1', '城镇中心的视野 +7，提供的人口控件 +15'], '诸葛弩', 'A (a)', 'B (b)', '农田的食物 +10%'), '4': '中国',
-            '5': mk_zh('步兵文明', ['磨坊、木料和采矿场建成后，提供的食物 +50、石料 +10', '保留加成'], '扈从部队', 'A (a)', 'B (b)', '修理工的工作速度 +25%'), '6': '撒克逊人',
+            '5': mk_zh('步兵文明', ['磨坊、木料和采矿场建成后，提供的食物 +50、石料 +10', '每控制一个城镇中心或城堡，步兵花费 -5% (最多 -20%)'], '扈从部队', 'A (a)', 'B (b)', '修理工的工作速度 +25%'), '6': '撒克逊人',
             '7': mk_zh('弓兵文明', ['b0'], '弯刀勇士', '龙脉 (弯刀勇士和骆驼骑兵受到骑兵单位的伤害 -3)', '扭力弹射器 (攻城武器范围更大)', '哨站和塔视野 +3'), '8': '埃塞俄比亚',
             '9': mk_zh('骑兵文明', ['b0', 'b1', '骑兵单位在封建/城堡/帝王时代每分钟恢复 2/8/14 生命值'], '莫纳斯帕', '斯万塔 (防御塔攻击力 +2)', '阿兹瑙里骑兵 (骑兵单位所占人口空间 -20%)', '修理费用 -25%'), '10': '格鲁吉亚',
             '11': mk_zh('骑兵文明', ['b0'], '虎豹骑', '屯田 (士兵缓慢产出食物)', '明光铠 (骑兵单位近战护甲 +4)', '骑兵对攻城武器攻击力 +2'), '12': '魏',
@@ -229,7 +229,7 @@ class CatalogBuildTests(unittest.TestCase):
         by_en = {c['en']: c for c in out}
         self.assertEqual((by_en['Saracens']['tb'], by_en['Saracens']['tbEn']), ('步弓手和掷矛手对建筑的攻击力 +3', 'Foot Archers and Skirmishers +3 attack vs. buildings'))
         self.assertEqual(by_en['Chinese']['bon'][2], '城镇中心的视野 +7，提供的人口空间 +15')
-        self.assertEqual((by_en['Saxons']['bon'][0], by_en['Saxons']['bon'][1]), ('磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10', '保留加成'))
+        self.assertEqual((by_en['Saxons']['bon'][0], by_en['Saxons']['bon'][1]), ('磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10', '每控制一个城镇中心或城堡，徒步士兵（步兵、步弓手与掷矛手）花费 -5% (最多 -20%)'))
         self.assertEqual(by_en['Ethiopians']['ct'], '龙脉 (弯刀勇士和骆驼骑兵受到骑乘单位的伤害 -3)｜Royal Heirs')
         self.assertEqual(by_en['Georgians']['it'], '阿兹瑙里骑兵 (骑乘单位所占人口空间 -20%)｜Aznauri Cavalry')
         self.assertEqual(by_en['Wei']['it'], '明光铠 (骑乘单位近战护甲 +4)｜Ming Guang Armor')
@@ -245,6 +245,7 @@ class CatalogBuildTests(unittest.TestCase):
             ('Saracens team-bonus source changed', {'Saracens': civ_spec['Saracens']}, {**zh, '1': zh['1'].replace('+2', '+9')}, en, None),
             ('Saracens team-bonus corrected text is empty', {'Saracens': civ_spec['Saracens']}, zh, en, {'Saracens': {**base_corr['Saracens'], 'tb': {**base_corr['Saracens']['tb'], 'corrected': '   '}}}),
             ('Saxons bonus 0 source changed', {'Saxons': civ_spec['Saxons']}, {**zh, '5': zh['5'].replace('+50', '+35')}, en, None),
+            ('Saxons bonus 1 source changed', {'Saxons': civ_spec['Saxons']}, {**zh, '5': zh['5'].replace('步兵花费 -5%', '徒步士兵花费 -5%')}, en, None),
             ('Ethiopians unique-tech source changed', {'Ethiopians': civ_spec['Ethiopians']}, {**zh, '7': zh['7'].replace('伤害 -3', '伤害 -4')}, en, None),
             ('Ethiopians unique-tech correction mode is ambiguous', {'Ethiopians': civ_spec['Ethiopians']}, zh, en, {'Ethiopians': {'ct': {**base_corr['Ethiopians']['ct'], 'name_string_id': 17495}}}),
             ('Ethiopians unique-tech corrected text is empty', {'Ethiopians': civ_spec['Ethiopians']}, zh, en, {'Ethiopians': {'ct': {**base_corr['Ethiopians']['ct'], 'corrected': '  '}}}),
@@ -379,6 +380,7 @@ class CatalogBuildTests(unittest.TestCase):
         self.assertEqual((by_en['Saracens']['tb'], by_en['Saracens']['tbEn']), ('步弓手和掷矛手对建筑的攻击力 +3', 'Foot Archers and Skirmishers +3 attack vs. buildings'))
         self.assertEqual(by_en['Chinese']['bon'][2], '城镇中心的视野 +7，提供的人口空间 +15')
         self.assertEqual(by_en['Saxons']['bon'][0], '磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10')
+        self.assertEqual(by_en['Saxons']['bon'][1], '每控制一个城镇中心或城堡，徒步士兵（步兵、步弓手与掷矛手）花费 -5% (最多 -20%)')
         arch_counts = {}
         for c in civs:
             self.assertIs(type(c['archSet']), int, c['en'])

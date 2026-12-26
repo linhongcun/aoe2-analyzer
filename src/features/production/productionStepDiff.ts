@@ -1,3 +1,4 @@
+import { quoteFrontlineSpend } from '../../domain/frontlineBuildings';
 import {
   calculateProduction,
   PRODUCTION_RES,
@@ -68,6 +69,7 @@ export function cloneProductionConfig(config: ProductionConfig): ProductionConfi
     ...config,
     techs: [...config.techs],
     rows: config.rows.map((row) => ({ ...row })),
+    ...(config.frontline ? { frontline: config.frontline.map((row) => ({ ...row })) } : {}),
     ...(config.supply
       ? {
           supply: {
@@ -116,8 +118,10 @@ export function computeProductionStepDiff(
   relicBlocked: boolean,
 ): ProductionStepDiffView | null {
   if (!record || relicBlocked || JSON.stringify(record.afterConfig) !== JSON.stringify(currentConfig)) return null;
-  const beforeResult = calculateProduction(ctx, record.prevConfig, { relicData });
-  const afterResult = calculateProduction(ctx, record.afterConfig, { relicData });
+  const beforeFrontline = quoteFrontlineSpend(ctx, record.prevConfig);
+  const afterFrontline = quoteFrontlineSpend(ctx, record.afterConfig);
+  const beforeResult = calculateProduction(ctx, record.prevConfig, { relicData, ...(beforeFrontline ? { frontline: beforeFrontline } : {}) });
+  const afterResult = calculateProduction(ctx, record.afterConfig, { relicData, ...(afterFrontline ? { frontline: afterFrontline } : {}) });
   if (beforeResult.errors.length > 0 || afterResult.errors.length > 0) return null;
 
   const rowLabel = record.labelPrefix === '第' ? `第 ${record.rowIndex + 1} 行` : `需求 ${record.rowIndex + 1}`;

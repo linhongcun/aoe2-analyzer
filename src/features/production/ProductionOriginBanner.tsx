@@ -25,6 +25,7 @@ export function ProductionOriginBanner({
   onDiscardDamagedRows,
   onRestoreOriginRows,
   showDamagedRowActions,
+  suppressAlert = false,
 }: {
   readonly ctx: ProductionContext;
   readonly originState: FormationOriginUiState;
@@ -35,6 +36,7 @@ export function ProductionOriginBanner({
   readonly onDiscardDamagedRows: () => void;
   readonly onRestoreOriginRows: () => void;
   readonly showDamagedRowActions: boolean;
+  readonly suppressAlert?: boolean;
 }) {
   const navigate = useNavigate();
   if (originState.kind === 'absent') return null;
@@ -59,7 +61,7 @@ export function ProductionOriginBanner({
         <h2><Icon name="swords" /><span>来自阵容推荐{verified ? `：${verified.title}` : ''}</span></h2>
         {loading ? <p>正在核对来源阵容，稍后可将当前调整带回。</p> : (
           <>
-            {evaluation && !evaluation.canApply && <p role="alert" data-testid="production-origin-blocked">{blockText(evaluation.blockKind)}</p>}
+            {evaluation && !evaluation.canApply && <p role={suppressAlert ? 'status' : 'alert'} data-testid="production-origin-blocked">{blockText(evaluation.blockKind)}</p>}
             {evaluation?.canApply && (
               <div className="prod-origin-diff" data-testid="production-origin-diff">
                 {evaluation.queueChanged && verified && verified.origin.prevMode !== 'bldg' && (

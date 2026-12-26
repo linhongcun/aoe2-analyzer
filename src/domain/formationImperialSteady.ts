@@ -32,6 +32,7 @@ import {
 import { resolveDefaultImperialProductionTechs, type ImperialProductionTechResolution } from './formationProductionTechs';
 import type { FormationSteadyQueryValues } from './formationSteadyRoute';
 import { VILLAGER_UNIT_ID } from './gameIds';
+import { clampSaxonControlled } from './frontlineRoute';
 import {
   BUILDING_LIMIT,
   calculateProduction,
@@ -166,6 +167,8 @@ export interface SolveFormationImperialSteadyInput {
   readonly supply?: ProductionSupplyConfig;
   /** 可选持续生产附加参数（按需注入动态加载的 relicData；严禁域层静态 import 圣物 JSON）。 */
   readonly productionOptions?: ProductionCalculateOptions;
+  /** 撒克逊已控城镇中心与城堡数（0..4，缺省 0，issue 2636）。 */
+  readonly saxonTcCastles?: number;
 }
 
 const EPS = 1e-9;
@@ -258,6 +261,8 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const closeFarmReseed = input.closeFarmReseed === true;
   const activePaidUnlockIds = uniqueSortedIds(input.activePaidUnlockIds ?? []);
   const activeCostTechIds = uniqueSortedIds(input.activeCostTechIds ?? []);
+  const saxonTcCastles = civ === 'Saxons' ? clampSaxonControlled(input.saxonTcCastles) : 0;
+  const stcField = saxonTcCastles > 0 ? { saxonTcCastles } : {};
   const popCtx = { ...ctx.core, trees: ctx.trees, age: 4 as const };
   const heroIds = input.heroUnitIds ?? [];
   const refillIds = input.refillUnitIds;
@@ -275,6 +280,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     const emptyConfig: ProductionConfig = {
       civ, age: 4, walk: steady.walk, farm: steady.farm, techs: heroTechs, rows: [],
       ...(heroSupply ? { supply: heroSupply } : {}),
+      ...stcField,
     };
     const emptyResult = calculateProduction(ctx, emptyConfig, input.productionOptions);
     if (emptyResult.errors.length > 0) {
@@ -351,6 +357,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const baseConfig = {
     civ, age: 4, walk: steady.walk, farm: steady.farm, techs: [...configTechIds],
     ...(effectiveSupply ? { supply: effectiveSupply } : {}),
+    ...stcField,
   };
 
   const probeConfig: ProductionConfig = { ...baseConfig, rows: initialRows.map((row) => ({ ...row, count: '1' })) };

@@ -153,3 +153,29 @@ section.production-page[data-testid='production-page'] .production-supply-panel 
   .church-aura-grid { grid-template-columns: minmax(0, 1fr); }
   .church-aura-tile-body { flex-direction: row; justify-content: space-between; align-items: center; flex: 1; gap: var(--space-2); }
 }
+
+/* 前线拍建筑与撒克逊资源点木转石（issue 2636） */
+.production-frontline { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-lg); min-width: 0; }
+.fl-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.fl-title { margin: 0; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-md); }
+.fl-head-actions, .fl-row-actions, .fl-quick-row, .sdrop-actions, .sdrop-surplus-row, .sdrop-link-btns, .sdrop-cum-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fl-list { display: grid; gap: var(--space-3); min-width: 0; }
+.fl-row { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); min-width: 0; }
+.fl-row.is-error { border-color: var(--color-bad); }
+.fl-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.fl-picker-wrap { flex: 1 1 220px; min-width: 0; }
+.fl-mini-btn { min-height: 44px; }
+.fl-row-body { display: grid; gap: var(--space-2); }
+.fl-period-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.fl-metrics { display: grid; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
+.fl-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--space-2); }
+.fl-metric-item { display: grid; gap: 2px; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); }
+.fl-row-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-xs); }
+.fl-construct-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--color-accent); font-weight: 600; text-decoration: none; }
+.fl-construct-link:hover { text-decoration: underline; }
+.fl-summary-compare { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); }
+.fl-summary-compare p { margin: 0; }
+.fl-hint, .fl-boundary, .fl-status, .fl-empty-note { margin: 0; }
+.sdrop-cum-card { display: grid; gap: var(--space-2); }
+.sdrop-cum-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sdrop-cum-facts { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text); }

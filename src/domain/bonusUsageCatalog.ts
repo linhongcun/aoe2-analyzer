@@ -57,6 +57,15 @@ export const EXTRA_USAGE: Readonly<Record<string, readonly ExtraUsageEntry[]>> =
   'Tatars-1': [{ tool: 'duel2d', on: true, note: `开启高地环境时，二维推演（含单挑、群战与混编）按高地输出伤害 +25% 计算，${DUEL_2D_REGEN_TAIL}` }],
   'Jurchens-4': [{ tool: 'duel2d', on: true, note: `二维推演按友军远程溅射伤害 -50% 计算，${DUEL_2D_REGEN_TAIL}` }],
   'Spanish-4': [{ tool: 'duel2d', on: true, note: `二维推演计入炮舰追踪移动目标，${DUEL_2D_REGEN_TAIL}` }],
+  'Saxons-0': [
+    { tool: 'supply', on: true, note: '磨坊、伐木场或采矿场每建成 1 座，返 10 石料和 35 食物。在多元供给中设置建成节奏。' },
+    { tool: 'sim', on: false, note: '未计入资源点建成返还。' },
+  ],
+  'Saxons-1': [
+    { tool: 'production', on: true, note: '已控 0–4 座城镇中心或城堡影响徒步士兵单价，训练总价与阵容推荐也计入。' },
+    { tool: 'sim', on: false, note: '未计入已控建筑折扣。' },
+    { tool: 'duel2d', on: false, note: '战损费用未计入已控建筑折扣。' },
+  ],
   'Saxons-2': [
     { tool: 'garrison', on: true, note: '城堡时代起塔楼与城堡基础箭矢按 +100% 计算', href: '/building/82?civ=Saxons&tab=garrison' },
     { tool: 'duel2d', on: true, note: '混编防御建筑火力同步按双倍基础箭矢计算' },

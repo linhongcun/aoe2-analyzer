@@ -163,9 +163,10 @@ describe('文明建筑风格、区域/独特兵建、静态边界、文案与推
     ]);
 
     const NEW_TEXT = '磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10';
-    expect([civByEn('Saxons')!.bon[0], JSON.stringify(civs).includes('提供的食物 +50'), JSON.stringify(pageMetadata).includes('提供的食物 +50')]).toEqual([NEW_TEXT, false, false]);
+    const NEW_BON1 = '每控制一个城镇中心或城堡，徒步士兵（步兵、步弓手与掷矛手）花费 -5% (最多 -20%)';
+    expect([civByEn('Saxons')!.bon[0], civByEn('Saxons')!.bon[1], JSON.stringify(civs).includes('提供的食物 +50'), JSON.stringify(pageMetadata).includes('提供的食物 +50'), JSON.stringify(civs).includes('每控制一个城镇中心或城堡，步兵花费 -5%')]).toEqual([NEW_TEXT, NEW_BON1, false, false, false]);
     const pyMap = searchPy as Record<string, { py: string; pyi: string }>;
-    expect([Object.hasOwn(pyMap, NEW_TEXT), (pageMetadata as Record<string, { description?: string }>)['/civ/Saxons/bonus/0']?.description]).toEqual([true, NEW_TEXT]);
+    expect([Object.hasOwn(pyMap, NEW_TEXT), Object.hasOwn(pyMap, NEW_BON1), (pageMetadata as Record<string, { description?: string }>)['/civ/Saxons/bonus/0']?.description, (pageMetadata as Record<string, { description?: string }>)['/civ/Saxons/bonus/1']?.description]).toEqual([true, true, NEW_TEXT, NEW_BON1]);
     const bonusItems = allCivBonuses(civs).map((b) =>
       withSearchPy({ kind: 'bonus', id: b.id, zh: b.zh, en: b.en, href: `/civ/${b.civ}/bonus/${b.idx}`, sub: '', img: '', alt: [civByEn(b.civ)!.zh + b.zh] }),
     );

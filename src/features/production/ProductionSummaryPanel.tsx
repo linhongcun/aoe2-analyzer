@@ -1,5 +1,6 @@
 import { civByEn } from '../../data';
 import { formatProductionNumber as num } from '../../domain/formatTime';
+import type { FrontlineBuildingsEvaluation } from '../../domain/frontlineBuildings';
 import { DEFAULT_PRODUCTION, type ProductionConfig, type ProductionResult } from '../../domain/production';
 import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
 import { AGE_ZH } from '../../domain/ratings';
@@ -16,6 +17,7 @@ import type { ProductionFieldJumpTarget } from './useProductionStepHistory';
 
 export function ProductionSummaryPanel({
   config, result, errors, fieldErrorTargets, relic, relicReadiness, relicSurfaceState, relicRetryHandlers,
+  frontlineEval, netFrontlineDelta,
   stepDiff, stepAnnouncement, onUndoStep, onJumpError, onReturnEdit, onClearInvalid, onResetSupply, onResetAll,
 }: {
   config: ProductionConfig;
@@ -26,6 +28,8 @@ export function ProductionSummaryPanel({
   relicReadiness: RelicReadiness;
   relicSurfaceState: RelicSurfaceState | undefined;
   relicRetryHandlers: RelicRetryHandlers;
+  frontlineEval?: FrontlineBuildingsEvaluation;
+  netFrontlineDelta?: number | null;
   stepDiff: ProductionStepDiffView | null;
   stepAnnouncement: string;
   onUndoStep: () => void;
@@ -41,6 +45,8 @@ export function ProductionSummaryPanel({
   const theoreticalTotal = result.resources.reduce((sum, item) => sum + item.villagers, 0);
   const activeRows = result.lines.filter((line) => line.count > 0).length;
   const pausedRows = result.lines.filter((line) => line.count === 0).length;
+  const hasFrontline = Boolean(config.frontline?.length);
+  const hasExtraSpend = result.resources.some((item) => item.spend > 0);
   const supplyReady = Boolean(!hasErrors && !relicSurfaceState && result.supply && config.supply?.enabled);
   const villagerResources = result.resources.filter((item) => item.rounded > 0);
 
@@ -80,7 +86,7 @@ export function ProductionSummaryPanel({
             <button type="button" className="btn" onClick={onResetAll}>重置方案</button>
           </div>
         </div>
-      ) : !config.rows.length ? (
+      ) : !config.rows.length && !hasFrontline && !hasExtraSpend ? (
         <>
           {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={onUndoStep} />}
           <div className="production-empty-box" data-testid="production-empty"><strong>暂无需求</strong><p className="note">添加生产需求后查看配置。</p></div>
@@ -95,9 +101,27 @@ export function ProductionSummaryPanel({
               <span className="production-hero-theory">理论需求 <span className="num nw">{num(theoreticalTotal)} 人</span></span>
             </div>
             <p className="production-hero-rows">
-              <span className="num nw">{activeRows} 行在产</span>
-              {pausedRows > 0 && <>{' · '}<span className="num nw">{pausedRows} 行已暂停</span></>}
+              {!config.rows.length && hasFrontline ? (
+                <>当前没有出兵产线，仅计算前线建筑。</>
+              ) : (
+                <>
+                  <span className="num nw">{activeRows} 行在产</span>
+                  {pausedRows > 0 && <>{' · '}<span className="num nw">{pausedRows} 行已暂停</span></>}
+                </>
+              )}
             </p>
+            {hasFrontline && frontlineEval && (
+              <div className="fl-summary-compare" data-testid="frontline-summary-compare">
+                <p>
+                  前线建筑单独取整参考：<strong className="num nw">{num(frontlineEval.standaloneRoundedTotal)} 人</strong>
+                </p>
+                {netFrontlineDelta !== null && netFrontlineDelta !== undefined && (
+                  <p>
+                    相对原产线净增派村民（合并取整）：<strong className="num nw">{netFrontlineDelta >= 0 ? `+${num(netFrontlineDelta)}` : num(netFrontlineDelta)} 人</strong>
+                  </p>
+                )}
+              </div>
+            )}
             {supplyReady && result.supply && (
               <p className="production-supply-delta-banner" data-testid="production-supply-delta-banner">
                 计入供给后 · 相比基础方案{result.supply.savedVillagers >= 0 ? '少派 ' : '多派 '}
@@ -114,7 +138,9 @@ export function ProductionSummaryPanel({
             )}
           </div>
           {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={onUndoStep} />}
-          {activeRows === 0 && <p className="note production-paused-note" data-testid="production-paused-note">全部产线已暂停，当前没有持续资源开销。</p>}
+          {config.rows.length > 0 && activeRows === 0 && !hasFrontline && !hasExtraSpend && (
+            <p className="note production-paused-note" data-testid="production-paused-note">全部产线已暂停，当前没有持续资源开销。</p>
+          )}
           {result.supply && config.supply ? <ProductionSupplyLedger result={result.supply} supply={config.supply} /> : <ProductionResources resources={result.resources} />}
         </>
       )}

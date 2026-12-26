@@ -76,6 +76,7 @@ export function buildFormationManualTrialProjection({
     };
   }
 
+  const stc = civ === 'Saxons' && mainEvaluation.saxonTcCastles ? mainEvaluation.saxonTcCastles : undefined;
   const trialEval = evaluateFormationBatch({
     civ,
     age: 4,
@@ -92,6 +93,7 @@ export function buildFormationManualTrialProjection({
         ...(mainEvaluation.activeCostTechIds.length
           ? { costTechIds: mainEvaluation.activeCostTechIds }
           : {}),
+        ...(stc ? { saxonTcCastles: stc } : {}),
       },
     },
     batchRoleOverrides,
