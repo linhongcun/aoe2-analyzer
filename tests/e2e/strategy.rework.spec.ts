@@ -181,8 +181,9 @@ test('R2 P1-1..3 & P2-1..3: cross-topic sanitize, unified Grand Trunk Road, Hand
   await expect(minInput).toHaveValue('');
   await expect(page).not.toHaveURL(/min=0/);
   await expect(page.locator('#strategy-results')).not.toContainText('双方产金相同');
+});
 
-  // R2 P2-3: Manual copy box closes immediately when scheme changes from 3:2 to 4:1
+test('R2 P2-3: manual copy box closes immediately when scheme changes from 3:2 to 4:1', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: () => Promise.reject(new Error('denied')) },
@@ -227,7 +228,8 @@ test('R3 P1-1..3 & P2: Saxons 1491, task=none speed, Burgundians 221, blank draf
 
   // R3 P1-1: Armenians warrior priest infantry mail armor (74,76) works cleanly
   await openRoute(page, '/strategy?civ=Armenians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  const armToggle = page.getByRole('button', { name: '路程、科技与护送' });
+  if ((await armToggle.getAttribute('aria-expanded')) !== 'true') await armToggle.click();
   await page.getByRole('button', { name: '步兵锁甲' }).click();
   await expect(page).toHaveURL(/ta=74%2C76/);
   await expect(page.locator('.st-banner-bad')).toHaveCount(0);

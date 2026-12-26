@@ -8,6 +8,8 @@ import {
   computeArenaCastleDropLedger,
   createDefaultArenaCastleDropState,
 } from '../../src/domain/strategyArenaCastleDrop';
+import { calculateTravelTime as travelLegacy, createMapAnalysisContext as ctxLegacy } from '../../src/domain/mapAnalysisTravel';
+import { calculateTravelTime as travelCore, createMapAnalysisContext as ctxCore } from '../../src/domain/mapTravelCore';
 import { buildArenaCastleDropMatrix56 } from '../../src/domain/strategyArenaMatrix';
 import { trees } from './helpers';
 
@@ -102,5 +104,13 @@ describe('strategyArenaCastleDrop domain & 56-civ matrix (issue 2644)', () => {
     expect(rows.filter((r) => r.flags.hasCastle)).toHaveLength(56);
     expect(rows.filter((r) => r.flags.hasBatteringRam)).toHaveLength(52);
     expect(rows.filter((r) => r.flags.hasRedemption)).toHaveLength(31);
+  });
+
+  it('keeps mapTravelCore and mapAnalysisTravel travel calculation in exact parity', () => {
+    const m1 = arenaModel('1v1');
+    const dist = m1.distances.ownTcToEnemyWallTiles;
+    const r1 = travelLegacy(ctxLegacy(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
+    const r2 = travelCore(ctxCore(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
+    expect(r2).toEqual(r1);
   });
 });
