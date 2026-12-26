@@ -29,6 +29,18 @@ export async function openDetails(page: Page, selector: string): Promise<Locator
   return el;
 }
 
+/** 仅在目标侧编辑面板处于收起态时展开，不破坏已自动展开/强制展开断言。 */
+export async function ensureDuelSideExpanded(page: Page, side: 'a' | 'b', kind: 'duel' | 'mix' = 'duel'): Promise<Locator> {
+  const btn = page.locator(`#${kind}-compare-edit-${side}`);
+  await expect(btn).toBeVisible();
+  if ((await btn.getAttribute('aria-expanded')) === 'false') {
+    await btn.click();
+  }
+  const slot = page.locator(`#${kind}-form-${side}`);
+  await expect(slot).toBeVisible();
+  return slot;
+}
+
 export async function clickReplayMarker(replay: Locator, kind: string): Promise<void> {
   const inline = replay.locator(`[data-t="replay-marker-${kind}"]`);
   if (await inline.count()) {

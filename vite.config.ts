@@ -57,6 +57,7 @@ const CIVS_DATA_FILES = new Set([
   'src/domain/portalNavigation.ts',
   'src/domain/routeScroll.ts',
   'src/domain/shareUrl.ts',
+  'src/domain/simLandingTab.ts',
   'src/domain/simRoute.ts',
   'src/domain/treeSummaryNavigation.ts',
   'src/domain/unitRankQueryParam.ts',
@@ -238,6 +239,7 @@ const DOMAIN_EFFECTS_FILES = new Set([
   'src/domain/civStatus.ts',
   'src/domain/unitPopulation.ts',
   'src/domain/unitOptionLabel.ts',
+  'src/domain/unitRoles.ts',
   'src/data/aliases.ts',
 ]);
 
@@ -310,6 +312,7 @@ function manualChunks(id: string): string | undefined {
   if (DUEL_CORE_FILES.has(rel)) return 'duel-core';
   if (DUEL_SHARED_FILES.has(rel)) return 'duel-shared';
   if (rel === 'src/domain/duelCapCompare.ts' || rel.startsWith('src/domain/sim2d/')) return 'sim2d-runtime';
+  if (rel === 'src/domain/duelToSimulator.ts' || rel === 'src/domain/civUnitFallback.ts') return 'duel-helpers';
   if (rel.startsWith('src/domain/duel') || rel === 'src/domain/relicParams.ts') return 'duel-engine';
   if (rel.startsWith('src/features/duel/logic/') && !rel.includes('mixed')) return 'duel-helpers';
   if (rel.startsWith('src/shared/ui/sim/') || rel === 'src/shared/hooks/useSimState.ts') return 'sim-ui-kit';

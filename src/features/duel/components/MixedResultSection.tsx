@@ -38,6 +38,7 @@ export function MixedResultSection({
   updateFriendlyFire,
   updateSeed,
   onShareResult,
+  onExpandForEdit,
 }: {
   bPending: boolean;
   shouldRun: boolean;
@@ -65,13 +66,14 @@ export function MixedResultSection({
   updateFriendlyFire: (nextOn: boolean) => void;
   updateSeed: (nextSeed: number | undefined) => void;
   onShareResult: () => void;
+  onExpandForEdit?: (side: 'a' | 'b' | 'both', targetId: string) => void;
 }) {
   return (
     <>
       <div className="mix-result-anchor" aria-live="polite" aria-atomic="true">
-        {!shouldRun && !bPending && (
+        {!shouldRun && !bPending && !stale && (
           <p className="mix-info" role="status">
-            {legacy ? '按新规则计算后，结果会显示在这里。' : stale ? '配置已变化，请重新计算。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}
+            {legacy ? '按新规则计算后，结果会显示在这里。' : '尚未计算；修改配置后旧结果立即失效，请重新计算。'}
           </p>
         )}
         {shouldRun && !matchedBundle && (
@@ -115,22 +117,14 @@ export function MixedResultSection({
           headingRef={resultHeading}
           onEdit={(capSide) => {
             if (capSide) {
-              const buildingButton =
-                (input[capSide].buildings?.length ?? 0) > 0
-                  ? document.querySelector<HTMLElement>(`[data-t="mix-${capSide}-bldg-slot-0"] .mix-bldg-summary-btn`)
-                  : null;
-              if (buildingButton) {
-                buildingButton.scrollIntoView({
-                  block: 'center',
-                  behavior: typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-                });
-                buildingButton.focus({ preventScroll: true });
-                return;
-              }
-              if (document.getElementById(`mix-${capSide}-qty-0`)) {
-                focusField(`mix-${capSide}-qty-0`);
-                return;
-              }
+              const buildingId = (input[capSide].buildings?.length ?? 0) > 0 ? `mix-${capSide}-bldg-add` : `mix-${capSide}-qty-0`;
+              if (onExpandForEdit) onExpandForEdit(capSide, buildingId);
+              else focusField(buildingId);
+              return;
+            }
+            if (onExpandForEdit) {
+              onExpandForEdit('a', 'mix-a-civ');
+              return;
             }
             const edit = lastEditRef.current;
             const target = edit?.id ? document.getElementById(edit.id) : null;

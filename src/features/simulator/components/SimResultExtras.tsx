@@ -119,7 +119,18 @@ export function SimRelatedToolsCard({ civ, civZh, duelExport }: { civ: string; c
         ],
       }}
     >
-      {duelExport.supported ? (
+      {duelExport.supported && duelExport.mode === 'pair' ? (
+        <div id={noteId} className="simw-duel-pair-note" data-t="simw-duel-pair-note">
+          <p>
+            <strong>A 方 · {duelExport.selfLabel}　B 方 · {duelExport.oppLabel}</strong>
+          </p>
+          <p>带入当前方案（A 方）与当前体检对手（B 方）打 1v1。不额外试加单项科技，对照文明不作敌方，对手圣物按 0 件计。</p>
+        </div>
+      ) : duelExport.supported && duelExport.mode === 'opp-degraded' ? (
+        <p id={noteId} className="tool-foot-warn" data-t="simw-duel-opp-degraded">
+          对手未带入。{duelExport.reason}仅带入 A 方，B 方默认，对照文明不作敌方。
+        </p>
+      ) : duelExport.supported ? (
         <p id={noteId}>方案仅带入 A 方，B 方默认，对照文明不作敌方。</p>
       ) : (
         <p id={noteId} className="tool-foot-warn" data-t="simw-duel-unsupported">

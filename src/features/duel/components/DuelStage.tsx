@@ -48,7 +48,7 @@ export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
   friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrain: 'open', staggered: 'none' },
   onChangeElevation, onChangeTerrain, onChangeStaggered, onApplyRadarEnv, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
-  onResultKindChange, children,
+  onResultKindChange, onExpandConfigForFocus, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
@@ -57,7 +57,8 @@ export function DuelStage({
   onApplyRadarEnv?: (nextEnv: DuelEnvState) => void;
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
-  onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void; children: ReactNode;
+  onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void;
+  onExpandConfigForFocus?: (targetId: string) => void; children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -336,7 +337,15 @@ export function DuelStage({
     const capLimit = runState.eligibilityFallback?.limit ?? SIM2D_MAX_PER_SIDE;
     const countTarget = Math.max(0, nb - capLimit) > Math.max(0, na - capLimit) ? 'duel-nb' : 'duel-na';
     const targetId = mode === 'n' ? countTarget : mode === 'r' || mode === 'w' ? 'duel-bud' : mode === 't' ? 'duel-vil' : 'duel-a-unit';
+    if (onExpandConfigForFocus && targetId === 'duel-a-unit') {
+      onExpandConfigForFocus(targetId);
+      return;
+    }
     const el = document.getElementById(targetId) ?? document.getElementById('duel-a-unit');
+    if (onExpandConfigForFocus && (!el || el.closest('[hidden]'))) {
+      onExpandConfigForFocus(targetId);
+      return;
+    }
     if (!el) return;
     el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     if (el instanceof HTMLElement) el.focus({ preventScroll: true });
@@ -386,6 +395,7 @@ export function DuelStage({
       ) : resolvedBundle.meta.mode === '1' ? (
         <OneVOne
           ctx={ctx} A={resolvedBundle.meta.A} B={resolvedBundle.meta.B} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
+          kite={resolvedBundle.meta.kite}
           showPendingOverlay={runState.showPendingOverlay} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry} batch={batch} resultElRef={setResEl} headingRef={resHeadingRef} onBackToConfig={focusConfigControls}
         />
@@ -394,6 +404,7 @@ export function DuelStage({
           ctx={ctx} A={resolvedBundle.meta.A} B={resolvedBundle.meta.B} na={resolvedBundle.meta.na} nb={resolvedBundle.meta.nb}
           mode={resolvedBundle.meta.mode} bud={resolvedBundle.meta.bud} budgetMode={resolvedBundle.meta.mode === 'w' ? 'w' : resolvedBundle.meta.mode === 't' ? 't' : 'r'}
           vils={resolvedBundle.meta.vils} mins={resolvedBundle.meta.mins} outcome={resolvedBundle.outcome} envView={resolvedBundle.meta.envView}
+          kite={resolvedBundle.meta.kite}
           friendlyFireOnAllies={resolvedBundle.meta.friendlyFireOnAllies} onRestoreFriendlyFire={onChangeFriendlyFire ? () => onChangeFriendlyFire(true) : undefined}
           showPendingOverlay={runState.showPendingOverlay} autoPlayNonce={autoPlayNonce} onRetrySeed={handleRetrySeed} onResetSeed={handleResetSeed}
           onRetrySim2d={runState.retry} batch={batch} radar={radar as unknown as DuelRadarController<unknown>} onRequestRadarScan={handleRequestRadarScan}

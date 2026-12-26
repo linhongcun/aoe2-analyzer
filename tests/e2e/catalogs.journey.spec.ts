@@ -358,6 +358,7 @@ test('placeholder contrast covers extended pickers, inline searches, IME, errors
     );
 
     await openRoute(page, '/duel?m=mix', '[data-testid="mixed-duel"]', { viewport: { width: 1280, height: 900 }, theme });
+    await page.locator('#mix-compare-edit-a').click();
     await page.locator('#mix-a-bldg-add').click();
     await expect(page.locator('#mix-a-bldg-0')).toBeVisible();
     all.push(

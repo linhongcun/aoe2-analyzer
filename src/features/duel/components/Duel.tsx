@@ -1,7 +1,6 @@
 /** 工具：单位 PK（1v1 / N vs M / 等资源 / 混编），URL 与结果协调。 */
-import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import { isChampiUnit } from '../../../domain/champiCounters';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { damageByClass } from '../../../domain/duel';
 import { buildDuelBudgetErrorParts, isDuelExcludedUnit, resolveSideBudgetCount } from '../../../domain/duelBudget';
@@ -10,7 +9,7 @@ import {
   decodeDuelEnv, decodeDuelFriendlyFire, decodeDuelKite, decodeDuelParams, decodeDuelRelics, decodeDuelSeed,
   DUEL_DEFAULT_SEED, parseDuelNumericInput, type DuelElevation, type DuelEnvState, type DuelStaggered, type DuelTerrain,
 } from '../../../domain/duelParams';
-import { fmtSide, parseSide, type SideSpec } from '../../../domain/duelState';
+import { fmtSide, type SideSpec } from '../../../domain/duelState';
 import { unitRelicBonus } from '../../../domain/effects';
 import { collapse } from '../../../domain/family';
 import { isMixedDuelLink } from '../../../domain/mixedDuelParams';
@@ -18,7 +17,6 @@ import { realCostOf } from '../../../domain/realCost';
 import { makeSimContext } from '../../../domain/simulator';
 import { unitTrainCount } from '../../../domain/trainBatch';
 import { resolveUnitOrForm, resolveUnitOrFormFromMap } from '../../../domain/unitForm';
-import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { CivArtCredit } from '../../../shared/ui/CivArtCredit';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
@@ -36,6 +34,7 @@ import {
 } from '../logic/duelModeMemory';
 import { readLinkAdjustedParams, resolveDuelMixedHint, swapDuelNumericDrafts } from '../logic/duelNumericDraft';
 import { DEF_A, DEF_B, FULL_DAMAGE, parseDuelSpec, SIMPLE_DAMAGE } from '../logic/duelPageDefaults';
+import { useDuelPanelState } from '../hooks/useDuelPanelState';
 import { canonicalizeDuelSide, isUnavail, resolve, type DuelAutoSwitchInfo, type DuelNoticeAction, type SideState } from '../logic/duelSide';
 import { swapSingleDuelParams } from '../logic/duelSwap';
 import { singleDuelHasModeledSplash } from '../logic/friendlyFireView';
@@ -80,21 +79,15 @@ export default function Duel() {
     return memory;
   });
   useEffect(() => () => void (pendingModeFocusRef.current = null), []);
-  const specA = parseSide(params.get('a'), DEF_A);
-  const specB = parseSide(params.get('b'), DEF_B);
-  const champiRelevant = isChampiUnit(specA.uid) || isChampiUnit(specB.uid) || specA.civ === 'Muisca' || specB.civ === 'Muisca';
-  const champi = !mixed && resources.core.data && resources.trees.data
-    ? <ChampiReferences core={resources.core.data} trees={resources.trees.data} collapsible defaultOpen={champiRelevant} />
-    : null;
   return mixed
     ? <MixedDuel resources={resources} pendingModeFocusRef={pendingModeFocusRef} modeMemory={modeMemory} />
-    : <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} modeMemory={modeMemory} after={champi} />;
+    : <DuelCalculator resources={resources} pendingModeFocusRef={pendingModeFocusRef} modeMemory={modeMemory} />;
 }
 
 function DuelCalculator({
-  resources, pendingModeFocusRef, modeMemory, after,
+  resources, pendingModeFocusRef, modeMemory,
 }: {
-  resources: CoreTreesResources; pendingModeFocusRef: MutableRefObject<TopMode | null>; modeMemory: DuelModeMemory; after?: ReactNode;
+  resources: CoreTreesResources; pendingModeFocusRef: MutableRefObject<TopMode | null>; modeMemory: DuelModeMemory;
 }) {
   const core = resources.core.data;
   const trees = resources.trees.data;
@@ -340,6 +333,14 @@ function DuelCalculator({
   const budgetErrorParts = A && B && !isUnavail(A) && !isUnavail(B) && budgetA && budgetB
     ? buildDuelBudgetErrorParts({ side: 'A', unitName: A.u.zh, resolved: budgetA }, { side: 'B', unitName: B.u.zh, resolved: budgetB }, { bud, vils, mins })
     : null;
+  const forcedA = Boolean(A && isUnavail(A));
+  const forcedB = Boolean(B && isUnavail(B));
+  const panelState = useDuelPanelState({ a: forcedA, b: forcedB });
+  const anyPanelOpen = panelState.open.a || panelState.open.b;
+  const lockA = forcedA || (panelState.linked && forcedB), lockB = forcedB || (panelState.linked && forcedA);
+  const reasonA = forcedA ? '当前文明无法训练该单位，暂不可收起' : lockA ? 'B 方待修正，联动展开中暂不可收起' : undefined;
+  const reasonB = forcedB ? '当前文明无法训练该单位，暂不可收起' : lockB ? 'A 方待修正，联动展开中暂不可收起' : undefined;
+  const controlsIds = (k: 'a' | 'b') => (panelState.linked ? 'duel-form-a duel-form-b' : `duel-form-${k}`);
 
   if (!core || !ctx || !A || !B) {
     return (
@@ -370,6 +371,7 @@ function DuelCalculator({
       return copy;
     });
   const upd = (k: 'a' | 'b', s: SideSpec, noticeAction: DuelNoticeAction = 'keep') => {
+    if (isUnavail(A) || isUnavail(B)) panelState.pinOpen(k);
     const isA = k === 'a';
     const [qtyKey, kiteKey, relicKey] = isA ? (['na', 'ka', 'ra'] as const) : (['nb', 'kb', 'rb'] as const);
     const nextOwner = resolveUnitOrFormFromMap(core.unitById, s.uid)?.owner;
@@ -530,9 +532,15 @@ function DuelCalculator({
           inputErrors={numericErrors}
           onApplyCapPatch={onApplyCapPatch}
           onResultKindChange={setResultKind}
+          onExpandConfigForFocus={(targetId) => panelState.expandAndFocus(targetId === 'duel-b-unit' ? 'b' : 'a', targetId)}
         >
           <div className="duel-sides">
-            <SingleDuelSummaryCard k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null} mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils} />
+            <SingleDuelSummaryCard
+              k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null}
+              mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils}
+              open={panelState.open.a} forcedOpen={lockA} forcedReason={reasonA} controlsIds={controlsIds('a')}
+              onToggle={() => panelState.toggle('a', 'duel-a-unit', 'duel-compare-edit-a')}
+            />
             <SwapSidesButton
               variant="duel"
               onClick={() => {
@@ -541,11 +549,16 @@ function DuelCalculator({
                 applySearch(swapSingleDuelParams(sp, A, B, decodedParams), swapDuelNumericDrafts(mode, activeDrafts));
               }}
             />
-            <SingleDuelSummaryCard k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null} mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils} />
-            <div className="duel-form-slot duel-form-a">{renderSide('a')}</div>
-            <div className="duel-form-slot duel-form-b">{renderSide('b')}</div>
+            <SingleDuelSummaryCard
+              k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null}
+              mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils}
+              open={panelState.open.b} forcedOpen={lockB} forcedReason={reasonB} controlsIds={controlsIds('b')}
+              onToggle={() => panelState.toggle('b', 'duel-b-unit', 'duel-compare-edit-b')}
+            />
+            <div id="duel-form-a" className={`duel-form-slot duel-form-a${panelState.open.a && !panelState.open.b ? ' is-solo-open' : ''}`} hidden={!panelState.open.a}>{renderSide('a')}</div>
+            <div id="duel-form-b" className={`duel-form-slot duel-form-b${panelState.open.b && !panelState.open.a ? ' is-solo-open' : ''}`} hidden={!panelState.open.b}>{renderSide('b')}</div>
           </div>
-          <DuelConfigShare disabled={hasNumericErrors || hasUnavail || Boolean(budgetErrorParts)} />
+          {anyPanelOpen && <DuelConfigShare disabled={hasNumericErrors || hasUnavail || Boolean(budgetErrorParts)} />}
         </DuelStage>
         <UpgradeComparison
           ctx={ctx}
@@ -579,7 +592,6 @@ function DuelCalculator({
         )}
         <DuelModelNote formulaTitle={formulaTitle} damageFormula={hasNegative ? FULL_DAMAGE : SIMPLE_DAMAGE} kiteOpt={kiteOpt} mode={mode} resultKind={resultKind} />
       </section>
-      {after}
       <CivArtCredit civs={[A.civ, B.civ]} />
     </>
   );

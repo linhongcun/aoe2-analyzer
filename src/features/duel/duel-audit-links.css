@@ -1,0 +1,48 @@
+/* 结果页尾反向科技体检入口样式（issue 2619，严格 #duel 作用域，零边框零阴影） */
+#duel .duel-audit-handoff { display: flex; flex-direction: column; gap: var(--space-2); }
+#duel .duel-audit-pickers { display: flex; flex-direction: column; gap: var(--space-2); }
+#duel .duel-audit-picker-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+#duel .duel-audit-picker-label { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+#duel .duel-audit-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#duel .duel-audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+#duel .duel-audit-chip img,
+#duel .duel-audit-fixed img { width: 20px; height: 20px; object-fit: contain; flex: 0 0 auto; }
+#duel .duel-audit-chip-qty { opacity: 0.9; font-size: var(--fs-xs); }
+#duel .duel-audit-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+#duel .duel-audit-chip.is-selected {
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-on-selected);
+  font-weight: 600;
+}
+#duel .duel-audit-chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel .duel-audit-links { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+#duel .duel-audit-link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; }
+#duel .duel-audit-notes { display: flex; flex-direction: column; gap: 2px; }
+#duel .duel-audit-notes p { margin: 0; }
+@media (max-width: 600px) {
+  #duel .duel-audit-links { flex-direction: column; align-items: stretch; }
+  #duel .duel-audit-link { justify-content: center; }
+}

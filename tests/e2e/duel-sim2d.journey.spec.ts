@@ -126,6 +126,7 @@ test('2D breakeven threshold probe, stale recalculation, 200 cap & mode-switch c
   await openRoute(page, `/duel?${AB}&m=1`, '#duel-res');
   await page.getByRole('button', { name: '算盈亏平衡' }).click();
   await expect(page.locator('[data-t="be-n"]')).toHaveText('2 人');
+  await page.locator('#duel-compare-edit-a').click();
   await page.getByRole('radio', { name: '无科技' }).first().click();
   await expect(page.locator('[data-t="be-stale"]')).toContainText('参数已变，请重新计算');
   await page.getByRole('button', { name: '重新计算' }).click();
@@ -506,6 +507,7 @@ test('1v1 关键交手短句：回放全态稳定、乱序旧响应屏蔽与报�
   await page.getByRole('button', { name: '互换 A、B 双方', exact: true }).click();
   await expect(clash).toHaveCount(0);
   // 立即切换 B 无科技（当前 B 为法兰克游侠），触发新请求 #3（先返回）
+  await page.locator('#duel-compare-edit-b').click();
   await page.getByRole('radio', { name: '无科技' }).nth(1).click();
   await expect(page.locator('[data-t="duel-outcome-head"]')).toContainText('9.5 游戏秒');
   await expect(clash).toHaveText('终局 · 长戟兵第 5 击取胜，游侠命中 5 次。');

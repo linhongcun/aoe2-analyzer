@@ -2,7 +2,7 @@
  * issue 2586：地形/建筑摆位敏感度雷达、分侧散阵、二期机制贡献账本、炮塔 4 态增弹提示、
  * 光环置后提醒与混编 7 组高光战术预设端到端回归。
  */
-import { AXE_WCAG21, buildMixedDuelHash } from './helpers/duel';
+import { AXE_WCAG21, buildMixedDuelHash, ensureDuelSideExpanded } from './helpers/duel';
 import {
   expect,
   expectAxeClean,
@@ -159,6 +159,7 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
   await expect(page.locator('.mix-rules > details > summary')).toBeFocused();
 
   // 拜占庭炮塔驻 5 火枪 -> 上限锁定提示
+  await ensureDuelSideExpanded(page, 'b', 'mix');
   await page.locator('[data-t="mix-b-bldg-slot-0"] .mix-bldg-summary-btn').click();
   await expect(page.locator('[data-t="mix-b-bldg-volley-hint-0"]')).toContainText('齐射上限为 1，驻军不增弹');
 
@@ -178,6 +179,7 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
   await expect(page.locator('[data-t="mix-preset-undo"]')).toBeVisible();
 
   // R1 P1-6: 载入后首次编辑数量 36 -> 3 -> 暂停 -> 4，焦点必须留在输入框且值为 34
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   const qtyInput = page.locator('#mix-a-qty-0');
   await qtyInput.click();
   await qtyInput.press('ControlOrMeta+a');
@@ -367,12 +369,14 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
     const fs = document.querySelector('fieldset.mix-editor-fieldset');
     const btns = Array.from(bar?.querySelectorAll('.mix-quick-load-actions > button') ?? []);
     return {
-      afterRules: Boolean(rules && bar && (rules.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      inSameBar: Boolean(rules && bar && bar.contains(rules)),
+      beforeBtns: Boolean(rules && btns[0] && (rules.compareDocumentPosition(btns[0]) & Node.DOCUMENT_POSITION_FOLLOWING)),
       beforeFieldset: Boolean(bar && fs && (bar.compareDocumentPosition(fs) & Node.DOCUMENT_POSITION_FOLLOWING)),
       order: btns.map((b) => b.getAttribute('data-testid') || b.getAttribute('data-t')),
     };
   });
-  expect(barMeta.afterRules).toBe(true);
+  expect(barMeta.inSameBar).toBe(true);
+  expect(barMeta.beforeBtns).toBe(true);
   expect(barMeta.beforeFieldset).toBe(true);
   expect(barMeta.order).toEqual(['mix-steady-load-trigger', 'mix-presets-toggle']);
 
@@ -490,6 +494,7 @@ test('R4 P1: 稳态缩编 120 vs 87 直接扫描点播 A 高地与回基准均�
 
   // 分享链接不带来源/撤销/预设 ID，手改数量清除来源且不复活
   expect(await page.evaluate(() => window.location.hash)).not.toMatch(/(steady|origin|undo|preset)=/i);
+  await ensureDuelSideExpanded(page, 'a', 'mix');
   const qty0 = page.locator('#mix-a-qty-0');
   const origVal = await qty0.inputValue();
   await qty0.fill('1');

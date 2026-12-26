@@ -24,11 +24,11 @@
 #duel .mix-error ul { padding-left: var(--space-5); margin-bottom: 0; }
 #duel .mix-error-link { color: var(--color-bad); background: transparent; border: 0; text-align: left; padding: var(--space-2) 0; text-decoration: underline; }
 #duel .mix-info.mix-rules {
-  padding: 0; margin-bottom: var(--space-3); border: 1px solid var(--color-border); border-left: 3px solid var(--color-link);
+  padding: 0; margin: 0; flex: 1 1 280px; border: 1px solid var(--color-border); border-left: 3px solid var(--color-link);
   border-radius: var(--radius-md); background: var(--color-link-soft); overflow: hidden;
 }
 #duel .mix-rules > details > summary {
-  min-height: 48px; padding: var(--space-2) var(--space-3); color: var(--color-text);
+  min-height: 44px; padding: var(--space-1) var(--space-3); color: var(--color-text);
 }
 #duel .mix-rules-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1; }
 #duel .mix-rules-ic { flex: none; color: var(--color-link); }
@@ -215,9 +215,10 @@
 #duel .mix-training.is-blocked ul { width: 100%; padding-inline-start: var(--space-5); font-size: var(--fs-sm); }
 #duel .mix-training.is-blocked strong, #duel .mix-training.is-blocked .mix-error-link { color: var(--color-warn); font-weight: 600; }
 /* —— 计算条、混编结果表与退出确认弹窗 —— */
+#duel.pane .mix-calculate.is-stale { border-color: var(--color-warn); background: var(--color-warn-soft); }
 #duel.pane .mix-calculate {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0;
-  padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface);
   box-shadow: var(--shadow-1);
 }
 #duel .mix-calculate p { margin: var(--space-1) 0 0; }
@@ -301,6 +302,11 @@
     content: attr(data-label); font-family: var(--font-sans); font-size: var(--fs-xs); color: var(--color-muted); font-weight: 400;
   }
   #duel.pane .mix-calculate button, #duel.pane .mix-result-actions button, #duel.pane .mix-share-fallback textarea { scroll-margin-bottom: 88px; }
+}
+@media (max-width: 520px) {
+  #duel .mix-row-inputs { grid-template-columns: minmax(0, 1fr) auto; }
+  #duel .mix-unit-control { grid-column: 1 / -1; }
+  #duel .mix-ratio { grid-column: 2; justify-self: end; display: flex; gap: var(--space-1); align-items: baseline; }
 }
 @media (max-width: 374px) {
   #duel .mix-row-inputs { grid-template-columns: minmax(0, 1fr); }

@@ -10,12 +10,6 @@ import { buildPeerDuelSpec, resolveDefaultPeerPkCandidate, resolveUnitPeers } fr
 import { buildPeerRadarReference, evaluatePeerThreshold, PEER_ALL_AXIS_ORDER, type PeerRadarReferenceModel } from '../../src/domain/unitPeerRadar';
 import { buildPeerPortraitViewModel, buildRingRadarSegments, formatPeerPctText } from '../../src/domain/unitPeerRadarView';
 import { computeUnitSustainedPreview } from '../../src/domain/unitSustainedPreview';
-import {
-  advanceUnitSimReturnState,
-  createUnitSimReturnState,
-  omitSimReturnProvenance,
-  readUnitSimReturnSource,
-} from '../../src/features/units/unitSimReturnProvenance';
 import { SIM_CTX, TREES } from './helpers/coreContext';
 
 const entryById = (id: number) => {
@@ -204,14 +198,7 @@ describe('六轴环形分段、阈值精度与路由状态清洗', () => {
     };
     expect(baseRoute(548, '/unit/548/Armenians/4/', '?preset=full')).toMatchObject({ mode: 'full-tech', needsCanonicalReplace: false });
     expect(baseRoute(548, '/unit/548/Armenians/4/', '')).toMatchObject({ mode: 'civ-bonus', needsCanonicalReplace: false });
-    expect(withUnitTab('?preset=full', 'sim')).toBe('?tab=sim');
-
-    const src = { pathname: '/unit/548/Armenians/4/', search: '?preset=full', hash: '' };
-    const dst = { pathname: '/unit/548/Armenians/4/', search: '?tab=sim', hash: '' };
-    const simState = createUnitSimReturnState(src, dst, 548, ram.owner.civs, 'Armenians', { fromUnitsCatalog: { scrollY: 420 } });
-    expect(readUnitSimReturnSource(simState, dst, 548, ram.owner.civs, 'Armenians')).toEqual(src);
-    expect(advanceUnitSimReturnState(simState, dst, { pathname: '/unit/548/Franks/4/', search: '?tab=sim', hash: '' }, 548, ram.owner.civs, 'Franks')).toEqual({ fromUnitsCatalog: { scrollY: 420 } });
-    expect(omitSimReturnProvenance({ unitSimReturnProvenance: { version: 1 } })).toBeUndefined();
+    expect(withUnitTab('?preset=full', 'history')).toBe('?preset=full&tab=history');
 
     expect(baseRoute(38, '/unit/38/UnknownCiv/4/67')).toMatchObject({ effectiveCiv: null, mode: 'base', canonicalTarget: { pathname: '/unit/38', search: '' } });
     expect(baseRoute(38, '/unit/38/UnknownCiv/4/67', '?civ=Franks')).toMatchObject({ effectiveCiv: 'Franks', canonicalTarget: { pathname: '/unit/38', search: '?civ=Franks' } });

@@ -288,7 +288,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           </section>
         </div>
         <div className="train-total-results">
-          <TrainTotalResult config={config} decodedWarnings={decoded.warnings} result={result} summary={summary} excluded={excluded} write={write} />
+          <TrainTotalResult context={context} config={config} decodedWarnings={decoded.warnings} result={result} summary={summary} excluded={excluded} write={write} />
           <section className="train-total-techs" aria-labelledby="train-total-techs-title">
             <h2 id="train-total-techs-title">影响训练单价与人口的科技</h2>
             <p className="note">

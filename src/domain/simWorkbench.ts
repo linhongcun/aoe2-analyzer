@@ -12,7 +12,7 @@ import { readQueryRelics } from './relicParams';
 import { civZhOf, clamp } from './shared/formatNumbers';
 import { applicableSimCostTechs, mergeSimCostTechs, presetCostTechIds, type SimCostTech } from './simEffectiveCost';
 import { allNumeric, presetUpTo, simTechs, type SimContext, type SimTech } from './simulator';
-import { encodeSimWorkbenchQuery, parseSimWorkbenchQuery, type SimLastMemory } from './simWorkbenchCodec';
+import { encodeSimWorkbenchQuery, parseSimWorkbenchQuery, type SimLastMemory, type SimWorkbenchTab } from './simWorkbenchCodec';
 import type { Tech, Unit } from './types';
 import { resolveUnitOrForm, type ResolvedUnitOrForm } from './unitForm';
 
@@ -118,10 +118,10 @@ export function formatSimAdjustNotice(adj: SimAdjustments, techById: Record<numb
   return parts.length ? `${parts.join('；')}。` : null;
 }
 
-export const encodeReadyStateQuery = (state: SimReadyState, opp?: string): string =>
+export const encodeReadyStateQuery = (state: SimReadyState, opp?: string, tab?: SimWorkbenchTab, oppValues?: readonly string[]): string =>
   encodeSimWorkbenchQuery({
     unitId: state.resolved.unit.id, civ: state.civ, age: state.age, techIds: state.sel,
-    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus), opp,
+    cmp: state.cmp, relics: state.relics, hasRelicBonus: Boolean(state.relicBonus), opp, oppValues, tab,
   });
 
 function buildReadyState(
