@@ -4,6 +4,7 @@ import { CORE } from '../../src/data/core';
 import rawMapModels from '../../data/game/mapModels.json';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { buildCalibrationMeta } from '../../src/features/strategy/strategyFormatHelpers';
 import {
   buildBfChokeMatrix56,
   computeBfChoke,
@@ -133,5 +134,62 @@ describe('Black Forest chokepoint & tree-cut domain engines (issue 2645)', () =>
       sampleMatchCount: 30,
       manifestSummary: { leaderboardSources: ['rm_1v1'] },
     }, singleFixture)).toBe(false);
+  });
+
+  it('discloses unranked source and reveal breakdown on calibrated BF 1v1 and preserves ranked / unverified / small_sample branches (issue 2629)', () => {
+    const m1 = bfModel('1v1');
+    const meta1 = buildCalibrationMeta('黑森林', '1v1', m1, '主隘口与通道分布');
+    expect(meta1.metaLine).toContain('非排位标准 2 人局');
+    expect(meta1.metaLine).toContain('常规视野 26 局 / 探索视野 6 局');
+    expect(meta1.metaLine).not.toContain('排位录像');
+    expect(meta1.warningLines.join(' ')).toContain('32 局 DE 188329 非排位标准 2 人局录像');
+    expect(meta1.warningLines.join(' ')).toContain('常规视野 26 局 / 探索视野 6 局');
+
+    const m4 = bfModel('4v4');
+    const meta4 = buildCalibrationMeta('黑森林', '4v4', m4, '主隘口与通道分布');
+    expect(meta4.metaLine).toContain('排位录像');
+    expect(meta4.metaLine).not.toContain('非排位');
+    expect(meta4.warningLines).toEqual([]);
+
+    const unverified = structuredClone(m1);
+    for (const r of unverified.spatialRoutes ?? []) {
+      if (r.metric.status === 'known' && r.metric.samples?.manifestSummary) {
+        r.metric.samples = { ...r.metric.samples, manifestSummary: { ...r.metric.samples.manifestSummary, leaderboardSources: [] } };
+      }
+    }
+    for (const metric of Object.values(unverified.distances)) {
+      if (metric?.status === 'known' && metric.samples?.manifestSummary) {
+        metric.samples = { ...metric.samples, manifestSummary: { ...metric.samples.manifestSummary, leaderboardSources: [] } };
+      }
+    }
+    const metaUnverified = buildCalibrationMeta('黑森林', '1v1', unverified, '主隘口与通道分布');
+    expect(metaUnverified.metaLine).toContain('来源待核实');
+    expect(metaUnverified.metaLine).not.toContain('排位录像');
+    expect(metaUnverified.metaLine).not.toContain('非排位标准 2 人局');
+
+    const single = structuredClone(m1);
+    for (const r of single.spatialRoutes ?? []) {
+      if (r.metric.status === 'known' && r.metric.samples) {
+        r.metric.samples = { ...r.metric.samples, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+      }
+    }
+    for (const metric of Object.values(single.distances)) {
+      if (metric?.status === 'known' && metric.samples) {
+        metric.samples = { ...metric.samples, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+      }
+    }
+    if (single.goldExposureStats) single.goldExposureStats = { ...single.goldExposureStats, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+    if (single.elevationProfile) single.elevationProfile = { ...single.elevationProfile, isMultiSeedCalibrated: false, sampleMatchCount: 1 };
+    if (single.chokepointProfile) {
+      single.chokepointProfile = {
+        ...single.chokepointProfile,
+        sampleMatchCount: 1,
+        isMultiSeedCalibrated: false,
+        revealMapBreakdown: { normalMatchCount: 0, exploredMatchCount: 1 },
+      };
+    }
+    const metaSingle = buildCalibrationMeta('黑森林', '1v1', single, '主隘口与通道分布');
+    expect(metaSingle.metaLine).toContain('小样本 · ');
+    expect(metaSingle.warningLines.join(' ')).toContain('非排位，探索视野，不能代表常态。');
   });
 });

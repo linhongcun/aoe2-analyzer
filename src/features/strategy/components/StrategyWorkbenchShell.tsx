@@ -23,6 +23,7 @@ export interface StrategyShellMetaProps {
   readonly columns?: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];
   readonly highlights?: readonly StrategyCivHighlight[];
   readonly boundaries?: readonly string[];
+  readonly sourceSummaryLine?: string;
   readonly onBackToWorkbench?: () => void;
 }
 
@@ -48,6 +49,7 @@ export function StrategyWorkbenchShell({
   columns,
   highlights,
   boundaries,
+  sourceSummaryLine,
   onBackToWorkbench,
 }: StrategyWorkbenchShellProps & StrategyShellMetaProps) {
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
@@ -202,6 +204,7 @@ export function StrategyWorkbenchShell({
         )}
 
         <StrategyEvidenceFooter
+          sourceSummaryLine={sourceSummaryLine}
           methodologyNotes={renderModel.methodologyNotes}
           boundaries={boundaries ?? []}
           toolLinks={renderModel.toolLinks}

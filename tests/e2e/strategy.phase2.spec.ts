@@ -51,19 +51,40 @@ test('desktop switching across 3 new maps and 6 topics verifies real numbers, BF
   await expect(page.locator('#strategy-results')).toContainText('40 石 / 48.0 秒');
   await expect(page.locator('#strategy-results')).not.toContainText('非排位，探索视野');
 
-  // Switch black-forest to 1v1: calibrated (n=32) clears the single-sample guard & keeps explicit size=1v1 outbound link
+  // Switch black-forest to 1v1: calibrated (n=32) clears the single-sample guard, discloses unranked + reveal breakdown, & keeps size=1v1 outbound link
   await page.getByRole('button', { name: '1v1' }).click();
   await expect(page.locator('#strategy-results')).not.toContainText('非排位，探索视野，不能代表常态。');
   await expect(page.locator('.st-physical')).not.toContainText('单局观测值');
   await expect(page.locator('.st-physical')).toContainText('32 局');
   await expect(page.locator('.st-physical')).toContainText('P10–P90：4.0–6.0 格');
+  await expect(page.locator('.st-meta-text')).toContainText('非排位标准 2 人局');
+  await expect(page.locator('.st-meta-text')).toContainText('常规视野 26 局 / 探索视野 6 局');
+  await page.getByRole('button', { name: '查看样本与限制' }).click();
+  await expect(page.locator('#strategy-sample-limits')).toContainText('32 局 DE 188329 非排位标准 2 人局录像');
+  await expect(page.locator('#strategy-sample-limits')).toContainText('常规视野 26 局 / 探索视野 6 局');
+  await expect(page.locator('.st-method-card')).toContainText('官方非排位标准 2 人局录像物理切片');
+  await expect(page.locator('.st-method-card')).not.toContainText('官方排位');
   const bfMapsLink = page.locator('#strategy-page a', { hasText: '地图资料（黑森林）' });
   await expect(bfMapsLink).toHaveAttribute('href', '#/maps?map=black-forest&size=1v1');
 
-  // Switch to black-forest tree-cut & check Khmer castle route
+  // Switch to black-forest tree-cut & check Khmer castle route + unranked source disclosure
   await page.getByRole('button', { name: '薄林切林' }).click();
   await expect(page.locator('#strategy-results')).toContainText('重弩战象');
   await expect(page.locator('#strategy-results')).toContainText('无需升级');
+  await expect(page.locator('.st-meta-text')).toContainText('非排位标准 2 人局');
+  await expect(page.locator('.st-meta-text')).toContainText('常规视野 26 局 / 探索视野 6 局');
+  await expect(page.locator('#strategy-sample-limits')).toContainText('非排位标准 2 人局录像');
+  await expect(page.locator('.st-method-card')).toContainText('官方非排位标准 2 人局录像物理切片');
+  await expect(page.locator('.st-method-card')).not.toContainText('官方排位');
+
+  // Round-trip back to 4v4 restores ranked source copy cleanly
+  await page.getByRole('button', { name: '4v4' }).click();
+  await expect(page.locator('.st-meta-text')).toContainText('排位录像');
+  await expect(page.locator('.st-method-card')).toContainText('官方排位录像物理切片');
+  await expect(page.locator('.st-method-card')).not.toContainText('非排位');
+  await page.getByRole('button', { name: '1v1' }).click();
+  await expect(page.locator('.st-method-card')).toContainText('官方非排位标准 2 人局录像物理切片');
+  await expect(page.locator('.st-method-card')).not.toContainText('官方排位');
 
   // Switch to nomad (default 1v1 dock-boom) & check payback + explicit size=1v1 outbound link
   await page.getByRole('button', { name: '游牧战略' }).click();
