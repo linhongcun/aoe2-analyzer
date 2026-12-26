@@ -14,17 +14,18 @@ const TOOL_ICON: Readonly<Record<StrategyToolKind, IconName>> = {
 };
 
 export interface StrategyEvidenceFooterProps {
+  readonly sourceSummaryLine?: string;
   readonly methodologyNotes: readonly string[];
   readonly boundaries: readonly string[];
   readonly toolLinks: readonly StrategyToolLinkItem[];
 }
 
-export function StrategyEvidenceFooter({ methodologyNotes, boundaries, toolLinks }: StrategyEvidenceFooterProps) {
+export function StrategyEvidenceFooter({ sourceSummaryLine, methodologyNotes, boundaries, toolLinks }: StrategyEvidenceFooterProps) {
   return (
     <div className="st-footer-grid">
       <section className="st-card st-method-card" aria-labelledby="st-method-heading">
         <h2 id="st-method-heading">数据来源与估算方法</h2>
-        <p className="st-muted-xs">数值源自固定游戏数据 DE Update 188329 与官方排位录像物理切片。</p>
+        <p className="st-muted-xs">{sourceSummaryLine ?? '数值源自固定游戏数据 DE Update 188329 与对应地图物理切片。'}</p>
         <ul className="st-bullet-list">
           {methodologyNotes.map((note, i) => (
             <li key={`m-${i}`}>{note}</li>

@@ -3,6 +3,13 @@
  * 兼容自定义开局规划（含 +60 分钟有界稳态外推）与经典时间线（无稳态外推）。
  */
 import { BUILD_MAP_TIER_LABELS, getSandboxEconomyMapModel } from '../../domain/buildMapEnv';
+import {
+  formatBfStatsLineZh,
+  formatBfTierLabelZh,
+  formatMapSampleSourceZh,
+  formatRevealBreakdownZh,
+  resolveMapCalibrationSummary,
+} from '../../domain/mapCalibrationSummary';
 import type { BuildMineDepletionReport, MineDepletionStatus, MineResourceEvaluation, NonMineMineralNotes } from '../../domain/buildMineDepletion';
 import type { DistanceTier } from '../../domain/mapModelTypes';
 import { Icon } from '../../shared/ui/Icon';
@@ -66,13 +73,13 @@ const AREA_COPY: Readonly<Record<MineAreaMode, {
   },
   forest_choke: {
     statusLabels: { safe: '试算内未超主空地矿', approaching: '接近主空地矿上限', depleted: '已超主空地矿 · 须控外圈矿', insufficient_evidence: '容量待核验' },
-    cardTitle: '主空地名义矿量参照（单局样本）',
+    cardTitle: '主空地名义矿量参照',
     insuffBody: '上游地图模型未提供可核验主空地矿容量上限，此处保持「证据不足」，不输出假占比或假耗尽时刻。',
     approachingHint: '已达到主空地 80% 预警线，推进或续产前须留意林道与外圈矿点控制。',
     depletedHint: '试算已超出主空地名义容量（持续记录缺口，不中断模拟），须依托林道与外圈矿点或市场补给。',
     extrapAction: '建议在此节点前控制林道与外圈矿点或准备市场贸易。',
     extrapScope: '主空地',
-    tileSuffix: '单局参照',
+    tileSuffix: '脚本估算',
     scopeLabel: (resName) => `主空地${resName}`,
     extrapTarget: (mainLabel) => `主空地${mainLabel}`,
   },
@@ -196,6 +203,8 @@ export function BuildMineDepletionCard({ report, tier, allowExtrapolation }: {
   const mapModel = getSandboxEconomyMapModel(report.mapId);
   const enclosedKind = mapModel?.topology.enclosedKind;
   const mineAreaMode: MineAreaMode = enclosedKind === 'open' ? 'open' : enclosedKind === 'forest_choke' ? 'forest_choke' : 'walled';
+  const bfCal = mineAreaMode === 'forest_choke' && mapModel ? resolveMapCalibrationSummary(mapModel) : null;
+  const bfTierZh = bfCal ? formatBfTierLabelZh(tier, bfCal.canUseMultiSeedTiers) : BUILD_MAP_TIER_LABELS[tier];
   const copy = AREA_COPY[mineAreaMode];
   const scriptBase = mapModel?.rmsAnchor.scriptFile.split('/').pop() ?? `${report.mapName} RMS`;
   const goldTiles = mapModel ? mapModel.zones.inside.gold.clusters.reduce((s, c) => s + c.tiles, 0) : null;
@@ -212,7 +221,7 @@ export function BuildMineDepletionCard({ report, tier, allowExtrapolation }: {
           <span className={`bo-map-pill nw ${STATUS_CLS[report.gold.status]}`} data-testid="bo-mine-summary-gold">金 · {SHORT_STATUS[report.gold.status]}</span>
           <span className={`bo-map-pill nw ${STATUS_CLS[report.stone.status]}`} data-testid="bo-mine-summary-stone">石 · {SHORT_STATUS[report.stone.status]}</span>
           <span className="bo-map-pill is-link nw">
-            {report.mapName} <span className="num nw">1v1</span> · {mineAreaMode === 'forest_choke' ? '单局中位' : `${BUILD_MAP_TIER_LABELS[tier]}档位`}
+            {report.mapName} <span className="num nw">1v1</span> · {mineAreaMode === 'forest_choke' ? bfTierZh : `${BUILD_MAP_TIER_LABELS[tier]}档位`}
           </span>
         </div>
         <Icon name="chevron-down" className="ic bo-mine-summary-chevron" />
@@ -234,8 +243,10 @@ export function BuildMineDepletionCard({ report, tier, allowExtrapolation }: {
             </>
           ) : mineAreaMode === 'forest_choke' ? (
             <>
-              主空地名义毛量估算（主金+副金 <span className="num nw">{goldTiles ?? 11} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 8800)} 金</span> / 主石{' '}
-              <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>），单局样本不代表所有林道封闭或外圈刷矿变体。
+              采矿往返按 {bfTierZh} 的可走距离估算。主空地名义毛量（主金+副金 <span className="num nw">{goldTiles ?? 11} 块</span> <span className="num nw">{fmtInt(report.gold.cap ?? 8800)} 金</span> / 主石{' '}
+              <span className="num nw">{stoneTiles ?? 5} 块</span> <span className="num nw">{fmtInt(report.stone.cap ?? 1750)} 石</span>）。
+              {bfCal && <> {formatMapSampleSourceZh(bfCal)} · {formatRevealBreakdownZh(bfCal)} · {formatBfStatsLineZh(mapModel?.chokepointProfile, tier)}。</>}
+              矿量按脚本估算，实际矿点和通路因地图而异。
             </>
           ) : (
             <>

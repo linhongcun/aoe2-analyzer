@@ -5,6 +5,7 @@ import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
 import { isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdPresets';
+import { formatBfTierLabelZh, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { evaluateCounterfactualApplicability, type CounterfactualKind } from '../../../domain/sandboxCounterfactualMeta';
 import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, formatSandboxClock, lastCombatBatchDoneAt } from '../../../domain/sandboxDuelExport';
@@ -110,6 +111,8 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     trialKind = null,
     isDefaultPreview = false,
     blackForestChoke = null,
+    requestedTier,
+    onSelectResultTier,
     hasInvalidHorizon = false,
     hasOpeningBlocked = false,
     suppressAlert = false,
@@ -267,6 +270,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const houseLabel = timeline?.noHouses || goal.civ === 'Huns' ? '匈奴无需造房' : draft.house ? '自动造房 开' : '自动造房 关';
   const overrideCount = countDraftOverrides(draft.overrides);
   const mapModel = getSandboxEconomyMapModel(draft.mapId);
+  const bfTierLabelZh = isBfTrial && mapModel
+    ? formatBfTierLabelZh(draft.tier, resolveMapCalibrationSummary(mapModel).canUseMultiSeedTiers)
+    : undefined;
   const herdPreset = mapModel && hasMapHerdChoice(mapModel) ? resolveMapHerdPreset(mapModel, draft.herd) : null;
   const originBanner = formatOriginBannerZh(draft.mapOrigin ?? null, draft.mapId);
   const originHref = draft.mapOrigin ? buildSandboxReturnMapHref({ origin: draft.mapOrigin, mapId: draft.mapId }) : null;
@@ -311,7 +317,7 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     goalCiv: goal.civ,
     orderedSteps: reading.orderedSteps,
   });
-  const sharing = useSandboxResultSharing({ shareQuery, resultGeneration, isBfTrial, blocked, openingText });
+  const sharing = useSandboxResultSharing({ shareQuery, resultGeneration, isBfTrial, bfTierLabelZh, blocked, openingText });
   const cfMod = useRetryableModule({
     enabled: Boolean(v && timeline && order && reading.activeTab === 'counterfactual'),
     loader: loadCounterfactualTab,
@@ -365,7 +371,9 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         core={core}
         resultHeadingText={resultHeadingText} targetZh={targetZh} walkLabel={walkLabel} houseLabel={houseLabel} overrideCount={overrideCount}
         mapModel={mapModel} herdShortLabelZh={herdPreset?.shortLabelZh ?? null}
-        isBfTrial={isBfTrial} isDefaultPreview={isDefaultPreview} solverError={solverError} isDirty={isDirty} wasInfeasible={wasInfeasible} blocked={blocked}
+        isBfTrial={isBfTrial} isDefaultPreview={isDefaultPreview}
+        requestedTier={requestedTier} onSelectResultTier={onSelectResultTier} isSolving={isSolving}
+        solverError={solverError} isDirty={isDirty} wasInfeasible={wasInfeasible} blocked={blocked}
         shareCopied={sharing.headShareCopied} shareDescribed={shareDescribed} shareStatus={sharing.headShareStatus}
         shareStatusProps={sharing.share.statusProps} shareManualLink={sharing.headShareManualLink}
         textCopied={sharing.openingTextShare.copied} textStatus={sharing.openingTextShare.status}

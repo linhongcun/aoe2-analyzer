@@ -280,13 +280,14 @@ describe('EntityTimeline 四态渲染、DLC onError 降级、版本三态与页�
     const rec: TimelineRecord = {
       sourceUrl: 'https://seicing.com/html/aoe2/2/柏柏尔.html', status: 'ok',
       groups: [
-        { release: 13, label: '最后的酋长', entries: [{ versions: ['188329', '151401', '99991'], text: '官方', impact: 'buff' }] },
-        { release: 3, label: '非洲王国', entries: [{ versions: ['4.8', '99992'], text: '仅日期', impact: 'nerf' }, { versions: ['158894', '99993'], text: '纯号', impact: 'other' }] },
+        { release: 13, label: '最后的酋长', entries: [{ versions: ['188329', '151401', '158894', '99991'], text: '官方', impact: 'buff' }] },
+        { release: 3, label: '非洲王国', entries: [{ versions: ['4.8', '99992'], text: '仅日期', impact: 'nerf' }, { versions: ['4.8b', '99993'], text: '纯号', impact: 'other' }] },
       ],
     };
     const html = renderToStaticMarkup(createElement(EntityTimeline, { id: 'p', headingLevel: 2, state: ready('civs', 'Berbers', rec, { versions: customV }) }));
     expect(html).toContain('2026-02');
-    expect(html.match(/class="et-vtag is-link"/g)).toHaveLength(3);
+    expect(html).toContain('对应正式版本 169123');
+    expect(html.match(/class="et-vtag is-link"/g)).toHaveLength(4);
     expect(html.match(/<span class="et-vtag">/g)).toHaveLength(2);
     expect(html).not.toMatch(/evil\.example|javascript:|暂无时间|无链接/);
     expect(html).toContain('class="et-source-note"');

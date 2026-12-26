@@ -3,13 +3,17 @@
  * 覆盖 16 档可用规模、5 值 EnclosedKind、40 主路线字典、校准状态、局数、角色、水体、牲畜、TC 数与游牧网格边长。
  */
 import rawIndex from 'virtual:map-models-index';
-import type { EnclosedKind, MapMatchSize, MapPlayerRole, MapSpatialRouteId } from '../domain/mapModelTypes';
+import type { EnclosedKind, MapMatchSize, MapPlayerRole, MapReplayManifestEntry, MapSpatialRouteId } from '../domain/mapModelTypes';
+
+export type MapReplayLeaderboard = MapReplayManifestEntry['leaderboard'];
 
 const MATCH_SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 const ENCLOSED_KINDS: readonly EnclosedKind[] = ['open', 'mixed_wall_forest', 'full_wall', 'forest_choke', 'water_separated'];
 const CAL_STATES = ['rms_only', 'small_sample', 'calibrated'] as const;
 const ROLES: readonly MapPlayerRole[] = ['solo', 'flank', 'pocket'];
 const ROLE_BITS: Readonly<Record<MapPlayerRole, number>> = { solo: 1, flank: 2, pocket: 4 };
+const LB_LIST: readonly MapReplayLeaderboard[] = ['rm_1v1', 'rm_team', 'unranked'];
+const LB_BITS: Readonly<Record<MapReplayLeaderboard, number>> = { rm_1v1: 1, rm_team: 2, unranked: 4 };
 
 export type MapIndexCalibrationState = (typeof CAL_STATES)[number];
 
@@ -33,6 +37,8 @@ export interface MapIndexSizeSummary {
   readonly secondaryGoldRange: { readonly min: number; readonly typical: number; readonly max: number } | null;
   readonly homePondPresence: { readonly count: number; readonly total: number } | null;
   readonly actualGridDimensionTiles: number | null;
+  readonly leaderboardSources: readonly MapReplayLeaderboard[] | null;
+  readonly revealMapBreakdown: { readonly normalMatchCount: number; readonly exploredMatchCount: number } | null;
 }
 
 const EMPTY_SIZES: readonly MapMatchSize[] = Object.freeze([]);
@@ -69,6 +75,17 @@ for (const mapId of ALL_MAP_IDS) {
     }
     const secRange = Array.isArray(secRaw) ? Object.freeze({ min: secRaw[0], typical: secRaw[1], max: secRaw[2] }) : null;
     const homePondPresence = extra?.p ? Object.freeze({ count: extra.p[0], total: extra.p[1] }) : null;
+    const rawLb = extra?.l;
+    const leaderboardSources: readonly MapReplayLeaderboard[] | null =
+      rawLb === undefined
+        ? Object.freeze([matchSize === '1v1' ? 'rm_1v1' : 'rm_team'])
+        : rawLb > 0 && (rawLb & ~7) === 0
+          ? Object.freeze(LB_LIST.filter((lb) => (rawLb & LB_BITS[lb]) !== 0))
+          : null;
+    const revealMapBreakdown =
+      extra?.v && Number.isInteger(extra.v[0]) && extra.v[0] >= 0 && Number.isInteger(extra.v[1]) && extra.v[1] >= 0
+        ? Object.freeze({ normalMatchCount: extra.v[0], exploredMatchCount: extra.v[1] })
+        : null;
     BY_COMPOSITE.set(
       `${mapId}:${matchSize}`,
       Object.freeze({
@@ -91,6 +108,8 @@ for (const mapId of ALL_MAP_IDS) {
         secondaryGoldRange: secRange,
         homePondPresence,
         actualGridDimensionTiles: extra?.g ?? null,
+        leaderboardSources,
+        revealMapBreakdown,
       }),
     );
   }

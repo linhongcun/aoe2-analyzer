@@ -9,17 +9,18 @@ import { simScope, techAtomicOk } from './buildSimCoverage';
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
 import { FISHING_SHIP_UNIT_ID, resolveMapSiteDistancesWithBasis, WATER_BUILDING_IDS } from './buildMapEnv';
 import type { SiteDistanceKey } from './buildSimPhysics';
-import type { MapPhysicalModel } from './mapModelTypes';
+import { resolveMapCalibrationSummary } from './mapCalibrationSummary';
+import type { DistanceTier, MapPhysicalModel } from './mapModelTypes';
 import { getSpatialRoute } from './mapSpatial';
 import { resolveSandboxWaterEvidence } from './sandboxMapCapability';
 import type { CustomBuildGoal, CustomBuildPlannerContext, GoalValidationError } from './customBuildPlanner/types';
-
-export const BLACK_FOREST_1V1_SAMPLE_MATCH_ID = '526233032';
 
 export type BlackForestChokeStatus =
   | {
       readonly kind: 'ok';
       readonly routeId: 'solo_to_enemy_choke';
+      readonly tier: DistanceTier;
+      readonly canUseMultiSeedTiers: boolean;
       readonly fromZh: string;
       readonly toZh: string;
       readonly walkableTiles: number;
@@ -27,9 +28,10 @@ export type BlackForestChokeStatus =
       readonly detourRatio: number;
       readonly channelCount: number;
       readonly mainChokeWidthTiles: number;
+      readonly extraChannelRatio: { readonly count: number; readonly total: number; readonly ratio: number } | null;
+      readonly homePondRatio: { readonly count: number; readonly total: number; readonly ratio: number } | null;
       readonly villagerSpeedTilesPerSec: number;
       readonly singleVillagerWalkSec: number;
-      readonly sampleMatchId: string;
       readonly observedDirectionsCount: number;
       readonly assumptionZh: string;
     }
@@ -83,7 +85,16 @@ function fmtTiles1(x: number): string {
 }
 
 /** 黑森林 1v1 林道连通校验与单人步行参照（缺失或断路严格 Fail-Closed 置 singleVillagerWalkSec = null）。 */
-export function evaluateBlackForestChoke(model: MapPhysicalModel | null, civ: string, eco: EcoData): BlackForestChokeStatus {
+export function evaluateBlackForestChoke(
+  model: MapPhysicalModel | null,
+  civ: string,
+  eco: EcoData,
+  tier: DistanceTier = 'typical',
+): BlackForestChokeStatus {
+  const cal = model ? resolveMapCalibrationSummary(model) : null;
+  const canUseMultiSeedTiers = Boolean(cal?.canUseMultiSeedTiers);
+  const effectiveTier: DistanceTier = canUseMultiSeedTiers ? tier : 'typical';
+  const qKey = effectiveTier === 'min' ? 'p10' : effectiveTier === 'max' ? 'p90' : 'p50';
   const route = model ? getSpatialRoute(model, 'solo_to_enemy_choke', 'solo') : undefined;
   const routeEndpointValid =
     !!route &&
@@ -92,9 +103,10 @@ export function evaluateBlackForestChoke(model: MapPhysicalModel | null, civ: st
     route.relationKind === 'direct_enemy' &&
     route.endpointKind === 'choke_corridor';
 
+  const rawStraight = routeEndpointValid && route.metric.status === 'known' ? route.metric.range[effectiveTier] : null;
   const straightLowerBoundTiles =
-    routeEndpointValid && route.metric.status === 'known' && Number.isFinite(route.metric.range.typical) && route.metric.range.typical > 0
-      ? route.metric.range.typical
+    typeof rawStraight === 'number' && Number.isFinite(rawStraight) && rawStraight > 0
+      ? rawStraight
       : null;
 
   const missingDetail = (straight: number | null) =>
@@ -113,7 +125,7 @@ export function evaluateBlackForestChoke(model: MapPhysicalModel | null, civ: st
     };
   }
 
-  const walkableTiles = route.metric.walkableCompanion?.range.typical;
+  const walkableTiles = route.metric.walkableCompanion?.range[effectiveTier];
   if (typeof walkableTiles !== 'number' || !Number.isFinite(walkableTiles) || walkableTiles <= 0) {
     return {
       kind: 'missing_corridor',
@@ -126,12 +138,16 @@ export function evaluateBlackForestChoke(model: MapPhysicalModel | null, civ: st
   }
 
   const profile = model.chokepointProfile;
+  const channelVal = profile?.channelCount[qKey];
+  const widthVal = profile?.mainChokeWidthTiles[qKey];
   const connected =
     !!profile &&
     profile.channelCount.min >= 1 &&
-    profile.channelCount.p50 >= 1 &&
+    typeof channelVal === 'number' &&
+    channelVal >= 1 &&
     profile.mainChokeWidthTiles.min > 0 &&
-    profile.mainChokeWidthTiles.p50 > 0;
+    typeof widthVal === 'number' &&
+    widthVal > 0;
   if (!connected) {
     return {
       kind: 'disconnected_choke',
@@ -168,26 +184,24 @@ export function evaluateBlackForestChoke(model: MapPhysicalModel | null, civ: st
 
   const straightVal = straightLowerBoundTiles ?? walkableTiles;
   const detourRatio = straightVal > 0 ? walkableTiles / straightVal : 1;
-  const sampleMatchId =
-    route.metric.samples?.matchIds[0] ??
-    (route.metric.samples?.manifestMapId === 'black-forest' && (route.metric.samples?.sampleMatchCount ?? 0) === 1
-      ? BLACK_FOREST_1V1_SAMPLE_MATCH_ID
-      : '');
   const observedDirectionsCount = route.metric.samples?.observedCount ?? 2;
 
   return {
     kind: 'ok',
     routeId: 'solo_to_enemy_choke',
+    tier: effectiveTier,
+    canUseMultiSeedTiers,
     fromZh: route.metric.fromZh ?? '己方城镇中心边缘',
     toZh: route.metric.toZh ?? '敌方城镇中心边缘（林道隘口）',
     walkableTiles,
     straightLowerBoundTiles: straightVal,
     detourRatio,
-    channelCount: profile.channelCount.p50,
-    mainChokeWidthTiles: profile.mainChokeWidthTiles.p50,
+    channelCount: channelVal,
+    mainChokeWidthTiles: widthVal,
+    extraChannelRatio: profile.extraChannelOccurrenceRatio ?? null,
+    homePondRatio: profile.homePondPresenceRatio ?? null,
     villagerSpeedTilesPerSec,
     singleVillagerWalkSec: walkableTiles / villagerSpeedTilesPerSec,
-    sampleMatchId,
     observedDirectionsCount,
     assumptionZh: '假定林道连通、没有拥堵。隘口宽度不能推断多人通行时间。',
   };
@@ -287,6 +301,7 @@ export function validateBlackForestTrialGoal(
   goal: CustomBuildGoal,
   model: MapPhysicalModel,
   eco: EcoData,
+  tier: DistanceTier = 'typical',
 ): GoalValidationError[] {
   const errors: GoalValidationError[] = [];
 
@@ -298,7 +313,7 @@ export function validateBlackForestTrialGoal(
         errors.push({
           code: 'black_forest_unverified_water',
           field: `milestoneBuildings[${i}]`,
-          headlineZh: '缺少可用水域依据',
+          headlineZh: '水域条件未确认',
           messageZh: waterEvidence.reasonZh,
           focusAnchor: { section: 'buildings', rowIndex: i, entityId: row.buildingId },
         });
@@ -310,7 +325,7 @@ export function validateBlackForestTrialGoal(
         errors.push({
           code: 'black_forest_unverified_water',
           field: `steadyProduction[${i}]`,
-          headlineZh: '缺少可用水域依据',
+          headlineZh: '水域条件未确认',
           messageZh: waterEvidence.reasonZh,
           focusAnchor: { section: 'production', rowIndex: i, entityId: row.unitId },
         });
@@ -320,7 +335,7 @@ export function validateBlackForestTrialGoal(
   }
 
   // 2. 所需资源不可达阻断（优先检查金矿、石矿、木材）
-  const { missingWalkableKeys } = resolveMapSiteDistancesWithBasis(model, 'typical');
+  const { missingWalkableKeys } = resolveMapSiteDistancesWithBasis(model, tier);
   const missingSet = new Set<SiteDistanceKey>(missingWalkableKeys);
   if (model.zones.inside.gold.clusters.length === 0) missingSet.add('gold');
   if (model.zones.inside.stone.clusters.length === 0) missingSet.add('stone');

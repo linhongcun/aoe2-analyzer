@@ -1,5 +1,5 @@
 /** Issue 1988 / Issue 1995 / Issue 1997 纯物理地图工作台格式化、分位区间取值与抬头文案（零 React）。 */
-import type { MapCalibrationState, MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
+import { formatMapSampleSourceZh, type MapCalibrationState, type MapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { DistanceMeasurementBasis, DistanceQuantileSummary, DistanceTier, MapPhysicalModel, ProvenanceKind } from '../../domain/mapModelTypes';
 
 /** 按校准态返回分位主值与区间端点：满校准取 P10–P90，小样本/未满校准严格取 min–max 防误标。 */
@@ -114,6 +114,25 @@ export function buildWorkbenchHeaderCopy(
 
   if (opts.isForestChoke) {
     const title = `${model.matchSize} 林道隘口物理建模工作台`;
+    if (calibration.evidenceIntegrity === 'unranked_standard_2p') {
+      const sourceText = formatMapSampleSourceZh(calibration);
+      return {
+        title,
+        metaSuffix,
+        intro: calibration.canUseMultiSeedTiers
+          ? `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${sourceText}，切换距离档位对照林道步距和隘口宽度。各项分位独立统计，不代表同一张地图。`
+          : `同源读取 DE ${calibration.dataBuild} 固定 .dat、${scriptBase} ${model.rmsAnchor.scriptVersion} 脚本约束与 ${sourceText}（${calibration.isFlagOffWithEnoughSamples ? '尚未校准' : '未满 30 局'}），按实测最小 / 中位 / 最大展示，同步刷新 2D 树海林道拓扑、实际绕行步距与隘口格宽。`,
+        rmsPillText,
+      };
+    }
+    if (calibration.evidenceIntegrity === 'unverified' && calibration.sampleMatchCount > 0) {
+      return {
+        title,
+        metaSuffix,
+        intro: `样本来源或视野构成待核实，暂不提供三档试算。当前仅呈现可独立核实的资料。`,
+        rmsPillText,
+      };
+    }
     if (calibration.state === 'calibrated') {
       return {
         title,

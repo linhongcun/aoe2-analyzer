@@ -1,6 +1,6 @@
 /** 页尾两层 <details> 共享溯源区：表驱动来源行、摘要卡片与按图懒加载录像清单。 */
 import type { ReactNode, Ref, SyntheticEvent } from 'react';
-import { formatMapProvenanceSummaryHeading, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
+import { formatMapProvenanceSummaryHeading, formatMapSampleSourceZh, formatRevealBreakdownZh, type MapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { formatMapInt, getQuantileTierLabels } from '../../../domain/mapMetricFormat';
 import type { MapPhysicalModel, MapPlayerRole } from '../../../domain/mapModelTypes';
 import { isNomadTrialPublicEnabled } from '../../../domain/sandboxMapCapability';
@@ -34,7 +34,9 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
   const tierLabels = getQuantileTierLabels(calibration.state);
   const summaryCards = isNomad ? buildNomadProvenanceSummaryCards(model, calibration) : buildProvenanceSummaryCards(model, calibration);
   const basisRows = isNomad ? buildNomadProvenanceBasisRows(model, calibration) : buildProvenanceBasisRows(model, effRole, calibration);
-  const [datB, rmsB, measB] = (['dat_fixed', 'rms_script_bound', calibration.isMultiSeedCalibrated ? 'seed_measured' : 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
+  const [datB, rmsB, rawMeasB] = (['dat_fixed', 'rms_script_bound', calibration.isMultiSeedCalibrated ? 'seed_measured' : 'modeled_estimate'] as const).map(getProvenanceBadgeMeta);
+  const isUnrankedBf = isForestChoke && calibration.evidenceIntegrity === 'unranked_standard_2p';
+  const measB = isUnrankedBf ? { label: '非排位实测', tone: calibration.canUseMultiSeedTiers ? ('good' as const) : ('warn' as const), icon: 'database' as const } : rawMeasB!;
   const build = calibration.dataBuild;
   const nMatches = formatMapInt(calibration.sampleMatchCount);
   const dim = `${model.topology.widthTiles} × ${model.topology.heightTiles} 格`;
@@ -76,11 +78,17 @@ export function MapProvenanceDetails({ id, detailsRef, model, role, calibration,
     open: calibration.isMultiSeedCalibrated
       ? `DE ${build} ${nMatches} 局官方排位录像实测分位（主屏与下表呈 P10 / P50 / P90 与 min–max 极值；完整逐局录像清单见下方第二层抽屉）。`
       : `当前规模为 ${nMatches} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,
-    forest: calibration.state === 'calibrated'
-      ? `取自 ${nMatches} 局同版 DE ${build} 官方黑森林排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路、4 邻接迭代最小节点割与 R-7 分位统计。`
-      : calibration.state === 'small_sample'
-        ? `Black Forest 1v1 自 2026-09-16 起未入 1v1 排位池，当前取自同版 DE ${build} 标准 2 人局共 ${nMatches} 局${reveal ? `（常规视野 ${formatMapInt(reveal.normalMatchCount)} 局 / 探索视野 ${formatMapInt(reveal.exploredMatchCount)} 局）` : ''}，按实测最小 / 中位 / 最大呈现，不标 P10 / P90。`
-        : `当前 ${model.matchSize} 规模 0 局同版实测录像，仅呈现 ${calibration.scriptFile} 脚本静态约束。`,
+    forest: isUnrankedBf
+      ? calibration.canUseMultiSeedTiers
+        ? `${formatMapSampleSourceZh(calibration)}。${formatRevealBreakdownZh(calibration)}。按独立对局计数。步距采用 8 邻接加权寻路，禁止斜穿。隘口宽度采用 4 邻接最小割，分位按 R-7 统计。`
+        : `${formatMapSampleSourceZh(calibration)}。${formatRevealBreakdownZh(calibration)}。按独立对局计数。步距采用 8 邻接加权寻路，禁止斜穿。隘口宽度采用 4 邻接最小割，按实测最小、中位和最大值展示。`
+      : calibration.evidenceIntegrity === 'unverified' && calibration.sampleMatchCount > 0
+        ? `样本来源或视野构成待核实。已知 ${nMatches} 局 DE ${build} 录像记录，请核对下方溯源明细。`
+        : calibration.state === 'calibrated'
+          ? `取自 ${nMatches} 局同版 DE ${build} 官方黑森林排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路、4 邻接迭代最小节点割与 R-7 分位统计。`
+          : calibration.state === 'small_sample'
+            ? `Black Forest 1v1 自 2026-09-16 起未入 1v1 排位池，当前取自同版 DE ${build} 标准 2 人局共 ${nMatches} 局${reveal ? `（常规视野 ${formatMapInt(reveal.normalMatchCount)} 局 / 探索视野 ${formatMapInt(reveal.exploredMatchCount)} 局）` : ''}，按实测最小 / 中位 / 最大呈现，不标 P10 / P90。`
+            : `当前 ${model.matchSize} 规模 0 局同版实测录像，仅呈现 ${calibration.scriptFile} 脚本静态约束。`,
     closed: calibration.state === 'calibrated'
       ? `取自 ${nMatches} 局同版 DE ${build} 官方排位录像（${calibration.observedCount !== null ? `共 ${formatMapInt(calibration.observedCount)} 个有效观测位` : model.matchSize}），经 8 邻接加权（禁斜穿）寻路与 R-7 分位统计。`
       : `当前规模为 ${nMatches} 局实测，按实测极值/中位或脚本区间诚实呈现，不虚标全量分位。`,

@@ -26,25 +26,20 @@ export function MapForestChokeRmsPlaceholder({ model, calibration, onSwitchTo4v4
         <h3 className="map-wb-card-title ds-row-sm ds-title-sm">
           <Icon name="info" className="ic map-wb-head-ic" />
           <span className="map-bf-rms-title-text">
-            黑森林 <span className="num nw">{model.matchSize}</span> 暂无 <span className="nw">DE {calibration.dataBuild}</span> 实测录像样本（
-            <span className="num nw">0 局</span>）
+            黑森林 <span className="num nw">{model.matchSize}</span> 暂无同版录像
           </span>
         </h3>
-        <span className="map-wb-pill map-wb-pill-neutral nw">仅 {calibration.scriptFile} 静态约束</span>
+        <span className="map-wb-pill map-wb-pill-neutral nw">0 局实测 · 仅脚本约束</span>
       </div>
 
       <p className="note map-bf-rms-desc">
-        Black Forest 1v1 自 <span className="num nw">2026-09-16</span> 起未入 1v1 排位地图池；本页严守同版{' '}
-        <span className="nw">DE {calibration.dataBuild}</span>、无 RMS mod 与不编造数据的诚实口径，当前未检出符合标准设置的 2 人局录像，故不渲染 2D
-        树海实测拓扑与隘口分位，下方仅保留官方脚本静态三分区资源账本。
+        仅展示开局与脚本约束，暂不提供林道测距和沙盘试算。
       </p>
 
       <div>
         <button type="button" className="map-bf-switch-4v4-btn" data-testid="map-bf-switch-4v4-btn" onClick={onSwitchTo4v4}>
           <Icon name="arrow-left" className="ic map-wb-inline-ic" />
-          <span>
-            切回已满校准的 <span className="num nw">4v4</span> 边家视图（<span className="num nw">{n4Text}</span>）
-          </span>
+          <span>查看 <span className="num nw">4v4</span> 边家资料（<span className="num nw">{n4Text}</span>）</span>
         </button>
       </div>
 

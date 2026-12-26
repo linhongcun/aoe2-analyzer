@@ -1,7 +1,7 @@
 /** 沙盘四图 16 档地图选择、只读来源保留、跨档改用恢复与换图确认协调钩子。 */
 import { useCallback } from 'react';
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
-import type { SandboxMapOrigin } from '../../../domain/sandboxMapCapability';
+import { resolveSandboxMapCapability, type SandboxMapOrigin } from '../../../domain/sandboxMapCapability';
 import { DEFAULT_INITIAL_SETUP_CONFIG, isDefaultStandardOpening, listOverriddenFields, START_CONFIG_SCHEMA_VERSION, type ResolvedOpeningState } from '../../../domain/sandboxStartConfig';
 import type { CustomBuildDraft, SandboxMapRequestError } from './customBuildCodec';
 import { mapDisplayName } from './sandboxMapCodec';
@@ -32,11 +32,12 @@ export function useSandboxMapFlow({
     ) => {
       clearMapRequestError();
       clearOpeningDecodeError();
+      const nextSupportsTier = nextMapId === 'black-forest' && resolveSandboxMapCapability('black-forest', '1v1').supportsTierChoice;
       updateDraft(
         (d) => ({
           ...d,
           mapId: nextMapId,
-          tier: nextMapId === null || nextMapId === 'black-forest' ? 'typical' : (opts.tier ?? d.tier),
+          tier: nextMapId === null || (nextMapId === 'black-forest' && !nextSupportsTier) ? 'typical' : (opts.tier ?? d.tier),
           herd: nextMapId === null || nextMapId === 'nomad' ? 'sheep' : (opts.herd ?? d.herd),
           mapOrigin: opts.origin !== undefined ? opts.origin : null,
           opening: opts.resetOpeningTo === 'nomad'
@@ -73,16 +74,19 @@ export function useSandboxMapFlow({
       });
       return;
     }
-    // issue 2620：表单切图严格 formEdit 零隐式求解，始终提示确认后生成
+    // issue 2620 / issue 2629：表单切图严格 formEdit 零隐式求解；从他图首次手选黑森林回到默认典型档
+    const nextBfSupportsTier = nextMapId === 'black-forest' && resolveSandboxMapCapability('black-forest', '1v1').supportsTierChoice;
+    const resetBfTier = nextMapId === 'black-forest' && (draft.mapId !== 'black-forest' || !nextBfSupportsTier);
     applyMapSelection(nextMapId, {
-      tier: nextMapId === 'black-forest' || nextMapId === null ? 'typical' : draft.tier,
+      tier: resetBfTier || nextMapId === null ? 'typical' : draft.tier,
       herd: nextMapId === null ? 'sheep' : draft.herd,
       autosolve: false, message: '已更新计算条件，请确认后生成。',
     });
   }, [draft, mapRequestError, applyMapSelection, requestSwitchConfirm, hasPendingOrFailedMapSwitch, cancelPendingMapSwitch]);
 
   const handleSelectTier = useCallback((tier: DistanceTier) => {
-    if (!draft.mapId || draft.mapId === 'black-forest') return;
+    if (!draft.mapId) return;
+    if (draft.mapId === 'black-forest' && !resolveSandboxMapCapability('black-forest', '1v1').supportsTierChoice) return;
     updateDraft((d) => ({ ...d, tier }), { intent: 'formEdit', autosolve: false, syncUrl: true });
   }, [draft.mapId, updateDraft]);
 

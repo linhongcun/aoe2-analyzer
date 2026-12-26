@@ -149,8 +149,9 @@ describe('16 档沙盘能力引导矩阵与同标签页回程快照', () => {
           expect(g.capabilityKind).toBe(size === '1v1' ? 'full_plan' : 'reference_only');
           expect(g.href).toBe(size === '1v1' ? `/sandbox?map=${mapId}&tier=max&herd=cow` : `/sandbox?map=${mapId}&tier=max&herd=cow&src_map=${mapId}&src_size=${size}&src_seed=max&src_herd=cow`);
         } else if (mapId === 'black-forest') {
-          expect(g.capabilityKind).toBe(size === '1v1' ? 'single_match_trial' : 'reference_only');
-          expect(g.href).toContain('map=black-forest&size=1v1&herd=cow');
+          expect(g.capabilityKind).toBe(size === '1v1' ? 'forest_choke_trial' : 'reference_only');
+          expect(g.href).toContain('map=black-forest&size=1v1');
+          expect(g.href).toContain('herd=cow');
         } else {
           expect(g.capabilityKind).toBe(size === '1v1' ? 'nomad_first_vil_trial' : 'reference_only');
           expect(g.href).toContain('map=nomad&size=1v1&tier=max');

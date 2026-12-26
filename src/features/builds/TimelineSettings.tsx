@@ -18,7 +18,7 @@ export function TimelineSettings({
   mapCapability?: SandboxMapCapability | null;
 }) {
   const dot = (on: boolean) => on && <span className="tl-dot" aria-label="非默认" />;
-  const isModeled = Boolean(mapCapability?.model && (mapCapability.kind === 'full_plan' || mapCapability.kind === 'single_match_trial'));
+  const isModeled = Boolean(mapCapability?.model && (mapCapability.kind === 'full_plan' || mapCapability.kind === 'forest_choke_trial'));
   return (
     <div className="tl-settings-economy">
       <div className="tl-seg" role="radiogroup" aria-label="走路距离预设">

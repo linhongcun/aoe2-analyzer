@@ -3,6 +3,7 @@ import { ECO } from '../../../data/eco';
 import { cloneHarassmentEvents, extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { Res } from '../../../domain/buildSim';
 import { extractMapSiteDistances, getSandboxEconomyMapModel, mapNominalMineCaps } from '../../../domain/buildMapEnv';
+import { resolveEffectiveForestTier } from '../../../domain/mapCalibrationSummary';
 import { hasMapHerdChoice } from '../../../domain/mapHerdPresets';
 import type { MapHerdPresetId, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { projectMapToNaturalFoodConfig } from '../../../domain/mapModel';
@@ -69,7 +70,7 @@ export function goalFromDraft(draft: CustomBuildDraft, modelOverride?: MapPhysic
   ];
   const market = cloneMarketGoal(draft.market);
   const model = resolveModel(draft, modelOverride);
-  const effectiveTier = model?.topology.enclosedKind === 'forest_choke' ? 'typical' : draft.tier;
+  const effectiveTier = model?.topology.enclosedKind === 'forest_choke' ? resolveEffectiveForestTier(model, draft.tier) : draft.tier;
   const activeHerd = resolveHerd(model, draft);
   const siteDistances = model ? extractMapSiteDistances(model, effectiveTier) : undefined;
   const harassmentMapGoldDefaults = extractMapGoldRelocateDefaults(model, effectiveTier);

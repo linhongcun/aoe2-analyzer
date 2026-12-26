@@ -569,15 +569,17 @@ def build_frozen_report(
 def build_manifest_size_slice(map_id: str, match_size: str, manifest_entries: Sequence[dict[str, Any]]) -> dict[str, Any]:
     """Build a single sizes[matchSize] slice conforming to data-map-replay-manifest.json."""
     sample_cnt = len(manifest_entries)
-    note = (
-        f"DE Update {TARGET_BUILD} {map_id} {match_size} 官方录像实测溯源清单（共 {sample_cnt} 局）。"
-        if sample_cnt > 0
-        else f"DE Update {TARGET_BUILD} {map_id} {match_size} 暂无符合标准设置的同版官方录像样本。"
-    )
+    leaderboards = sorted({str(e["leaderboard"]) for e in manifest_entries})
+    if sample_cnt == 0:
+        note = f"DE Update {TARGET_BUILD} {map_id} {match_size} 暂无符合标准设置的同版录像样本。"
+    elif leaderboards == ["unranked"]:
+        note = f"DE Update {TARGET_BUILD} {map_id} {match_size} 非排位标准 2 人局录像实测溯源清单（共 {sample_cnt} 局）。"
+    else:
+        note = f"DE Update {TARGET_BUILD} {map_id} {match_size} 官方录像实测溯源清单（共 {sample_cnt} 局）。"
     return {
         "sampleMatchCount": sample_cnt,
         "isMultiSeedCalibrated": sample_cnt >= MULTI_SEED_MIN_MATCHES,
-        "leaderboardSources": sorted({str(e["leaderboard"]) for e in manifest_entries}),
+        "leaderboardSources": leaderboards,
         "ratingBands": sorted({str(e["ratingBand"]) for e in manifest_entries}),
         "revealMapBreakdown": _reveal_breakdown(manifest_entries),
         "noteZh": note,
