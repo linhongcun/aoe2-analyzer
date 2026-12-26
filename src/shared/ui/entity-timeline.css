@@ -185,6 +185,16 @@
   object-fit: contain;
   filter: drop-shadow(0 1px 1px var(--color-shadow));
 }
+.et-node-ph {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.et-res-ph {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
 .et-node .et-node-ic {
   width: 16px;
   height: 16px;

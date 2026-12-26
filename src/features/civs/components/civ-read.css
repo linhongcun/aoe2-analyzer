@@ -329,7 +329,7 @@
 .civ-tt-scroll-btn { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
 .civ-tt-scroll-btn:hover:not(:disabled) { border-color: var(--color-accent); background: var(--color-surface-2); }
 .civ-tt-scroll-btn:disabled { opacity: 0.45; cursor: not-allowed; background: var(--color-surface-2); color: var(--color-muted); }
-.civ-tt-frame { position: relative; margin-top: 8px; min-width: 0; }
+.civ-tt-frame { position: relative; isolation: isolate; margin-top: 8px; min-width: 0; }
 .civ-techtree .tscroll { margin: 0; }
 .civ-techtree .tscroll :where(a.tbld, a.tcell):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
 .civ-techtree .civ-tt-frame.can-scroll-x:not(.is-start)::before { content: ''; position: absolute; top: 75px; left: 51px; bottom: 1px; width: 48px; pointer-events: none; background: linear-gradient(90deg, var(--color-surface) 18%, transparent); z-index: 5; }

@@ -91,7 +91,17 @@ const STAT_LINE_ICONS: Record<string, IconName> = {
 };
 
 /** 属性图标；支持游戏美术图标与 Lucide 线性图标双源渲染，k 为空时返回 null 不留占位。 */
-export const StatIcon = ({ k, t }: { k: string; t?: string }) => {
+export const StatIcon = ({
+  k,
+  t,
+  loading = 'eager',
+  decoding = 'sync',
+}: {
+  k: string;
+  t?: string;
+  loading?: 'eager' | 'lazy';
+  decoding?: 'sync' | 'async' | 'auto';
+}) => {
   if (!k) return null;
   const lineIcon = STAT_LINE_ICONS[k];
   if (lineIcon) return <Icon name={lineIcon} className="si si-line" />;
@@ -104,8 +114,8 @@ export const StatIcon = ({ k, t }: { k: string; t?: string }) => {
       title={t === '' ? undefined : (t ?? k)}
       width={40}
       height={40}
-      loading="eager"
-      decoding="sync"
+      loading={loading}
+      decoding={decoding}
     />
   );
 };
@@ -141,9 +151,28 @@ export const AgeImg = ({ age, className = 'dlci', draggable }: { age: number; cl
   const zh = AGE_ZH[age] ?? '';
   return <img className={className} src={img(`ages/${age}.webp`)} alt={zh} title={zh} draggable={draggable} />;
 };
-export const DlcImg = ({ i, className = 'dlci' }: { i: number; className?: string }) => {
+export const DlcImg = ({
+  i,
+  className = 'dlci',
+  loading,
+  decoding,
+}: {
+  i: number;
+  className?: string;
+  loading?: 'eager' | 'lazy';
+  decoding?: 'sync' | 'async' | 'auto';
+}) => {
   const d = DLCS[i]!;
-  return <img className={className} src={img(`dlc/${i}.webp`)} alt={`${d.zh} ${d.en}`} title={`${d.zh} · ${d.en} (${d.year})`} />;
+  return (
+    <img
+      className={className}
+      src={img(`dlc/${i}.webp`)}
+      alt={`${d.zh} ${d.en}`}
+      title={`${d.zh} · ${d.en} (${d.year})`}
+      loading={loading}
+      decoding={decoding}
+    />
+  );
 };
 function DlcBadge({ i }: { i: number | null }) {
   if (i == null) return null;

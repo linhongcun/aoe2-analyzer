@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   lookupTimelineReleaseDate,
   lookupTimelineVersion,
@@ -26,6 +26,9 @@ import { Icon } from './Icon';
 import type { EntityTimelineState } from './useEntityTimeline';
 import './entity-timeline.css';
 
+/* issue 2617：仅在时间线进入可视区后挂载页尾资源图标与 DLC 节点图，避免原生 lazy 在科技树首屏抢发。 */
+const TimelineMediaVisibleContext = createContext(true);
+
 interface EntityTimelineProps {
   readonly id: string;
   readonly testId?: string;
@@ -34,7 +37,7 @@ interface EntityTimelineProps {
   readonly state: EntityTimelineState;
 }
 
-function renderInlineAtoms(atoms: readonly InlineAtom[]) {
+function renderInlineAtoms(atoms: readonly InlineAtom[], mediaVisible: boolean) {
   return atoms.map((atom, index) => {
     if (atom.kind === 'text') return <Fragment key={index}>{atom.value}</Fragment>;
     if (atom.kind === 'num') {
@@ -46,7 +49,7 @@ function renderInlineAtoms(atoms: readonly InlineAtom[]) {
     }
     return (
       <span key={index} className="et-res nw">
-        <StatIcon k={atom.resource} t="" />
+        {mediaVisible ? <StatIcon k={atom.resource} t="" loading="lazy" decoding="async" /> : <span className="si et-res-ph" aria-hidden="true" />}
         <span className="num nw">{atom.value}</span>
       </span>
     );
@@ -54,29 +57,30 @@ function renderInlineAtoms(atoms: readonly InlineAtom[]) {
 }
 
 function TimelineText({ text }: { readonly text: string }) {
+  const mediaVisible = useContext(TimelineMediaVisibleContext);
   const segments = useMemo(() => tokenizeTimelineText(text), [text]);
   return (
     <>
       {segments.map((segment, index) => {
         if (segment.kind !== 'compare') {
-          return <Fragment key={index}>{renderInlineAtoms([segment])}</Fragment>;
+          return <Fragment key={index}>{renderInlineAtoms([segment], mediaVisible)}</Fragment>;
         }
         if (segment.isArrow) {
           return (
             <span key={index} className="et-cmp">
-              <span className="et-old">{renderInlineAtoms(segment.oldParts)}</span>
+              <span className="et-old">{renderInlineAtoms(segment.oldParts, mediaVisible)}</span>
               <Icon name="arrow-right" className="ic et-arrow" />
               <span className="et-sr">变为</span>
-              <span className="et-new">{renderInlineAtoms(segment.newParts)}</span>
+              <span className="et-new">{renderInlineAtoms(segment.newParts, mediaVisible)}</span>
             </span>
           );
         }
         return (
           <Fragment key={index}>
             {segment.prefix}
-            <span className="et-old">{renderInlineAtoms(segment.oldParts)}</span>
+            <span className="et-old">{renderInlineAtoms(segment.oldParts, mediaVisible)}</span>
             {segment.connector}
-            <span className="et-new">{renderInlineAtoms(segment.newParts)}</span>
+            <span className="et-new">{renderInlineAtoms(segment.newParts, mediaVisible)}</span>
           </Fragment>
         );
       })}
@@ -153,8 +157,10 @@ function TimelineSourceFooter({ sourceUrl, showOfficialNote = false }: { readonl
 }
 
 function TimelineNodeImg({ src }: { readonly src: string }) {
+  const mediaVisible = useContext(TimelineMediaVisibleContext);
   const [failed, setFailed] = useState(false);
   if (failed) return <Icon name="swords" className="ic et-node-ic" />;
+  if (!mediaVisible) return <span className="et-node-ph" aria-hidden="true" />;
   return <img className="et-node-img" src={src} alt="" width={24} height={24} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }
 
@@ -332,6 +338,8 @@ function TimelineGroupsView({
 /** 文明、单位与建筑详情页通用的极简纵向更新日志时间线。 */
 export function EntityTimeline({ id, testId, className, headingLevel, state }: EntityTimelineProps) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const sectionRef = useRef<HTMLElement>(null);
+  const [mediaVisible, setMediaVisible] = useState(() => typeof IntersectionObserver === 'undefined');
   const orderedGroups = useMemo(
     () => (state.status === 'ready' && state.record?.status === 'ok' ? orderTimelineGroups(state.record.groups) : []),
     [state.status, state.record],
@@ -340,8 +348,29 @@ export function EntityTimeline({ id, testId, className, headingLevel, state }: E
   const hasLogs = state.status === 'ready' && state.record?.status === 'ok' && split.totalGroups > 0;
   const resetKey = `${state.kind}:${state.entityKey ?? ''}`;
 
+  useEffect(() => {
+    if (mediaVisible || !hasLogs) return;
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === 'undefined') {
+      setMediaVisible(true);
+      return;
+    }
+    const target = section.querySelector<HTMLElement>('.et-timeline') ?? section;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          setMediaVisible(true);
+        }
+      },
+      { rootMargin: '0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasLogs, mediaVisible, resetKey]);
+
   return (
-    <section id={id} data-testid={testId} className={className ? `et-section ${className}` : 'et-section'} aria-labelledby={`${id}-title`}>
+    <section ref={sectionRef} id={id} data-testid={testId} className={className ? `et-section ${className}` : 'et-section'} aria-labelledby={`${id}-title`}>
       <div className="et-head">
         <Heading id={`${id}-title`} className="et-title" tabIndex={-1}>
           更新日志
@@ -381,15 +410,17 @@ export function EntityTimeline({ id, testId, className, headingLevel, state }: E
             </button>
           </div>
         ) : hasLogs && state.record ? (
-          <TimelineGroupsView
-            key={resetKey}
-            orderedGroups={orderedGroups}
-            split={split}
-            headingLevel={headingLevel}
-            isSharedPage={state.isSharedPage}
-            sourceUrl={state.record.sourceUrl}
-            versions={state.versions}
-          />
+          <TimelineMediaVisibleContext.Provider value={mediaVisible}>
+            <TimelineGroupsView
+              key={resetKey}
+              orderedGroups={orderedGroups}
+              split={split}
+              headingLevel={headingLevel}
+              isSharedPage={state.isSharedPage}
+              sourceUrl={state.record.sourceUrl}
+              versions={state.versions}
+            />
+          </TimelineMediaVisibleContext.Provider>
         ) : (
           <>
             <p className="et-empty" data-testid="et-empty">
