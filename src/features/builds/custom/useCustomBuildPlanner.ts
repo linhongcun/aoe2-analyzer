@@ -62,7 +62,9 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
   const [externalSyncSeq, setExternalSyncSeq] = useState(0);
   const [initialSolveDone, setInitialSolveDone] = useState(false);
   const [initialEditingPlan] = useState(initial.initialEditingPlan);
+  const [restoredEditingPlan, setRestoredEditingPlan] = useState(initial.initialEditingPlan);
   const [restoredReadingState, setRestoredReadingState] = useState<SandboxHistoryReadingState | null>(initial.historySnap?.reading ?? null);
+  const [restoredReadingSeq, setRestoredReadingSeq] = useState(0);
 
   const isMountedRef = useRef(true);
   const mapSwitchSeqRef = useRef(0);
@@ -95,6 +97,28 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
   const clearMapRequestError = useCallback(() => { mapRequestErrorRef.current = null; setMapRequestError(null); }, []);
   const clearOpeningDecodeError = useCallback(() => { openingDecodeErrorRef.current = null; setOpeningDecodeError(null); }, []);
   const setOpeningDraftErrors = useCallback((hasErrors: boolean) => { openingDraftErrorsRef.current = hasErrors; }, []);
+  const clearRestoredReading = useCallback(() => {
+    readingStateRef.current = null;
+    setRestoredReadingState(null);
+    setRestoredReadingSeq((v) => v + 1);
+  }, []);
+  const syncDecodedEntryMeta = useCallback((decoded: ReturnType<typeof decodeCustomBuildQuery>, nextNotices: readonly string[]) => {
+    unknownRef.current = decoded.unknown; setUnknown(decoded.unknown);
+    preservedFutureRef.current = decoded.preservedFutureParams; setPreservedFuture(decoded.preservedFutureParams);
+    mapRequestErrorRef.current = decoded.mapRequestError; setMapRequestError(decoded.mapRequestError);
+    openingDecodeErrorRef.current = decoded.openingDecodeError; setOpeningDecodeError(decoded.openingDecodeError);
+    openingDraftErrorsRef.current = false;
+    setNotices([...nextNotices]); setStatusMessage(''); setSolveError(null);
+  }, []);
+  const clearDecodedEntryState = useCallback(() => {
+    unknownRef.current = []; setUnknown([]);
+    preservedFutureRef.current = []; setPreservedFuture([]);
+    mapRequestErrorRef.current = null; setMapRequestError(null);
+    openingDecodeErrorRef.current = null; setOpeningDecodeError(null);
+    openingDraftErrorsRef.current = false;
+    setNotices([]); setStatusMessage(''); setSolveError(null);
+    lastSolveRef.current = null;
+  }, []);
 
   const persistHistory = useCallback((ov?: { editingPlan?: boolean; cancelled?: boolean; bundleOverride?: PlannerResultBundle | null; draftOverride?: CustomBuildDraft; key?: string; search?: string }) => {
     const key = ov?.key ?? locationKeyRef.current;
@@ -166,6 +190,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
     const nextEditing = preserve ? preserve.editingPlan : false;
     draftRef.current = nextDraft; setDraft(nextDraft);
     editingPlanRef.current = nextEditing;
+    setRestoredEditingPlan(nextEditing);
     bundleRef.current = nextBundle; setBundle(nextBundle);
     setSolveError(null); setAutoPreviewError(null); setAutoPreviewPhase('ready'); setIsSolving(false);
     markInitialSolveDone();
@@ -340,14 +365,19 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
       markInitialSolveDone();
       cancelledAutoPreviewRef.current = snap.cancelledAutoPreview;
       editingPlanRef.current = snap.editingPlan;
+      setRestoredEditingPlan(snap.editingPlan);
       readingStateRef.current = snap.reading ? { ...snap.reading } : null;
       setRestoredReadingState(snap.reading ? { ...snap.reading } : null);
+      setRestoredReadingSeq((v) => v + 1);
+      const decoded = parse(snap.search);
+      syncDecodedEntryMeta(decoded, decoded.notices);
       draftRef.current = copyDraft(snap.draft); setDraft(draftRef.current); setExternalSyncSeq((v) => v + 1);
       const refBundle = snap.resolvedBundleRef;
-      if (!refBundle) { bundleRef.current = null; setBundle(null); setAutoPreviewPhase(snap.cancelledAutoPreview ? 'cancelled' : 'idle'); return; }
+      if (!refBundle) { bundleRef.current = null; setBundle(null); lastSolveRef.current = null; setAutoPreviewPhase(snap.cancelledAutoPreview ? 'cancelled' : 'idle'); return; }
       if (refBundle.kind === 'plan' && refBundle.isDefaultPreview && restoreDefaultFromCache({ draft: snap.draft, editingPlan: snap.editingPlan })) return;
       executeSolve(refBundle.bundleDraft, { focus: false, skipUrlWrite: true, isDefaultPreview: refBundle.kind === 'plan' && refBundle.isDefaultPreview, preserveExplicitStep: true, dontUpdateLastSolve: true });
       draftRef.current = copyDraft(snap.draft); setDraft(draftRef.current); editingPlanRef.current = snap.editingPlan;
+      setRestoredEditingPlan(snap.editingPlan);
       persistHistory({ draftOverride: draftRef.current, editingPlan: snap.editingPlan });
     };
     const loading = loadMissingModelsForHistory(snap);
@@ -357,7 +387,18 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
       if (!isCurrent()) return;
       handleDynamicImportError(error, () => { if (!isCurrent()) return; setIsMapSwitching(false); setSolveError(SOLVE_FAILED_COPY); }, { manual: false, shouldProceed: isCurrent });
     });
-  }, [executeSolve, markInitialSolveDone, persistHistory, restoreDefaultFromCache]);
+  }, [executeSolve, markInitialSolveDone, parse, persistHistory, restoreDefaultFromCache, syncDecodedEntryMeta]);
+
+  const didFocusColdCancelRef = useRef(false);
+  useEffect(() => {
+    // 冷载分包期间点击/按 Enter「改为手动配置」，表单就绪后将焦点交给文明按钮（issue 2620）。
+    if (didFocusColdCancelRef.current || !options?.initialAutoPreviewCancelled || autoPreviewPhase !== 'cancelled') return;
+    didFocusColdCancelRef.current = true;
+    const f1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => document.getElementById('bociv')?.focus({ preventScroll: true }));
+    });
+    return () => cancelAnimationFrame(f1);
+  }, [options?.initialAutoPreviewCancelled, autoPreviewPhase]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -444,28 +485,32 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
       }
       const snap = readSandboxHistoryEntry(curKey, current);
       if (snap) { restoreHistoryEntry(snap, seq); return; }
-      editingPlanRef.current = false; cancelledAutoPreviewRef.current = false; readingStateRef.current = null; setRestoredReadingState(null); setAutoPreviewError(null);
+      editingPlanRef.current = false; setRestoredEditingPlan(false); cancelledAutoPreviewRef.current = false;
+      readingStateRef.current = null; setRestoredReadingState(null); setRestoredReadingSeq((v) => v + 1); setAutoPreviewError(null);
       if (isStrictEmptySandboxSearch(new URLSearchParams(current))) {
+        // 跨条目切到裸 #/sandbox 时按目标条目重置 draft、错误与提示（issue 2620）。
+        const defaultDraft = copyDraft(DEFAULT_CUSTOM_BUILD_DRAFT);
+        clearDecodedEntryState();
+        markInitialSolveDone();
+        draftRef.current = defaultDraft; setDraft(defaultDraft);
         if (consumeSandboxAutoPreviewCancelled(curKey)) {
-          cancelledAutoPreviewRef.current = true; editingPlanRef.current = true; bundleRef.current = null; setBundle(null);
-          setAutoPreviewPhase('cancelled'); setExternalSyncSeq((v) => v + 1); persistHistory({ editingPlan: true, cancelled: true, bundleOverride: null }); return;
+          cancelledAutoPreviewRef.current = true; editingPlanRef.current = true; setRestoredEditingPlan(true);
+          bundleRef.current = null; setBundle(null); setAutoPreviewPhase('cancelled'); setExternalSyncSeq((v) => v + 1);
+          persistHistory({ editingPlan: true, cancelled: true, bundleOverride: null, draftOverride: defaultDraft, key: curKey, search: current }); return;
         }
         if (restoreDefaultFromCache()) { setExternalSyncSeq((v) => v + 1); return; }
         setExternalSyncSeq((v) => v + 1); setAutoPreviewPhase('loading');
-        executeSolve(copyDraft(DEFAULT_CUSTOM_BUILD_DRAFT), { isDefaultPreview: true, skipUrlWrite: true, focus: false, dontUpdateLastSolve: true }); return;
+        executeSolve(defaultDraft, { isDefaultPreview: true, skipUrlWrite: true, focus: false, dontUpdateLastSolve: true }); return;
       }
       const decoded = parse(current);
       const reconciled = reconcileDraftForCivAge(ctx, decoded.draft);
       const requiredModelId = requiredForDraft(reconciled.draft);
       const applyExternalDecoded = (merged: ReturnType<typeof reconcileDraftForCivAge>) => {
-        markInitialSolveDone(); setStatusMessage(''); setAutoPreviewPhase('idle'); openingDraftErrorsRef.current = false;
-        setExternalSyncSeq((v) => v + 1); unknownRef.current = decoded.unknown; setUnknown(decoded.unknown);
-        preservedFutureRef.current = decoded.preservedFutureParams; setPreservedFuture(decoded.preservedFutureParams);
-        mapRequestErrorRef.current = decoded.mapRequestError; setMapRequestError(decoded.mapRequestError);
-        openingDecodeErrorRef.current = decoded.openingDecodeError; setOpeningDecodeError(decoded.openingDecodeError);
-        setNotices([...decoded.notices, ...merged.notices]); draftRef.current = merged.draft; setDraft(merged.draft);
+        markInitialSolveDone(); setAutoPreviewPhase('idle'); setExternalSyncSeq((v) => v + 1);
+        syncDecodedEntryMeta(decoded, [...decoded.notices, ...merged.notices]);
+        draftRef.current = merged.draft; setDraft(merged.draft);
         if (decoded.hasPlanKeys) executeSolve(merged.draft, { focus: false, replace: true, preserveLocationState: location.state, preserveExplicitStep: true });
-        else { bundleRef.current = null; setBundle(null); persistHistory({ bundleOverride: null, draftOverride: merged.draft, editingPlan: false, key: curKey, search: current }); if (decoded.shouldCleanHerd) stripHerdFromUrl(location.state); }
+        else { lastSolveRef.current = null; bundleRef.current = null; setBundle(null); persistHistory({ bundleOverride: null, draftOverride: merged.draft, editingPlan: false, key: curKey, search: current }); if (decoded.shouldCleanHerd) stripHerdFromUrl(location.state); }
       };
       if (requiredModelId === null || getLoadedMapModel(requiredModelId, '1v1')) { applyExternalDecoded(reconciled); return; }
       pendingMapSwitchRef.current = { seq, requiredModelId }; setIsMapSwitching(true);
@@ -480,10 +525,10 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [sp, location.key, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone, stripHerdFromUrl, invalidatePendingMapSwitch, restoreHistoryEntry, restoreDefaultFromCache, persistHistory]);
+  }, [sp, location.key, navigationType, initial.hasPlanKeys, parse, ctx, core, executeSolve, location.state, markInitialSolveDone, stripHerdFromUrl, invalidatePendingMapSwitch, restoreHistoryEntry, restoreDefaultFromCache, persistHistory, clearDecodedEntryState, syncDecodedEntryMeta]);
 
   const updateDraft = useCallback((mutate: (draft: CustomBuildDraft) => CustomBuildDraft, opts: UpdateDraftOptions = {}) => { dispatchMapAwareIntent(mutate, opts); }, [dispatchMapAwareIntent]);
-  const generate = useCallback(() => { editingPlanRef.current = false; solve(draftRef.current, { isDefaultPreview: false, skipUrlWrite: false }); }, [solve]);
+  const generate = useCallback(() => { editingPlanRef.current = false; clearRestoredReading(); solve(draftRef.current, { isDefaultPreview: false, skipUrlWrite: false }); }, [solve, clearRestoredReading]);
   const updateOverrides = useCallback((patch: Partial<CustomBuildOverrides>, message?: string) => {
     if (isCurrentDirty()) return;
     updateDraft((d) => {
@@ -531,7 +576,7 @@ export function useCustomBuildPlanner(core: Core, trees: Trees, options?: { read
   return {
     draft, notices, mapRequestError, clearMapRequestError, openingDecodeError, clearOpeningDecodeError, setOpeningDraftErrors, externalSyncSeq, syncMapInUrl,
     cancelPendingMapSwitch, hasPendingOrFailedMapSwitch, isMapSwitching, autoPreviewPhase, autoPreviewError, cancelAutoPreviewToManual, retryAutoPreview,
-    initialEditingPlan, setEditingPlanRefValue, restoredReadingState, saveReadingSnapshot, persistHistory, statusMessage, isSolving, solveError, retrySolve,
+    initialEditingPlan, restoredEditingPlan, setEditingPlanRefValue, restoredReadingState, restoredReadingSeq, saveReadingSnapshot, persistHistory, statusMessage, isSolving, solveError, retrySolve,
     replayState, bundle, preview, isDirty, shareQuery, updateDraft, generate, updateOverrides, resetOverrides, setStep, setTimelineSetting,
   };
 }

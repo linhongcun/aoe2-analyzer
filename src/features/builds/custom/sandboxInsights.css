@@ -366,6 +366,9 @@
 .sbx-cf-stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-warn); border-radius: var(--radius-card); background: var(--color-warn-soft); color: var(--color-text); font-size: var(--fs-xs); }
 .sbx-cf-stale-copy { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; }
 .sbx-cf-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-bad); border-radius: var(--radius-md); background: var(--color-bad-soft); color: var(--color-text); font-size: var(--fs-xs); }
+.sbx-duel-load-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); background: color-mix(in srgb, var(--color-bg) 72%, transparent); }
+.sbx-duel-load-dialog { width: min(100%, 420px); display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3); }
+.sbx-duel-load-msg { margin: 0; font-size: var(--fs-sm); line-height: 1.5; }
 .sbx-cf-jump-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--color-link); font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; white-space: nowrap; }
 .sbx-cf-jump-link:hover { background: var(--color-link-soft); }
 .sbx-cf-jump-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

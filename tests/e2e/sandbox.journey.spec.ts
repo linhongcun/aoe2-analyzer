@@ -296,35 +296,37 @@ test('sandbox target age cards keep card radius, soft fill & inset bottom accent
   expect(card.dotContent).not.toBe('none');
 });
 
-test('sandbox civ picker removes placeholder circle and keeps stable width across civ toggle', async ({ page }) => {
+test('sandbox civ picker removes placeholder circle and keeps stable width across civ toggle', async ({ browser }) => {
   // 360/390 map layout: generic full row + 2x2 named maps, 36x36 imgs & nomad sublabel
   for (const vp of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
-    await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: vp, theme: 'light', waitFonts: true });
-    await page.getByTestId('sbx-edit-config-btn').click();
-    await expect(page.locator('#bociv')).toBeVisible();
-    await expect(page.locator('#bociv .cp-noico')).toHaveCount(0);
-    if (vp.width <= 390) {
-      await expect(page.getByTestId('sbx-map-opt-nomad')).toContainText('1v1 算至首民');
-      const imgSizes = await page.locator('[data-testid="sandbox-map-group"] .sbx-map-thumb img').evaluateAll((els) =>
-        els.map((el) => {
-          const r = el.getBoundingClientRect();
-          return { w: Math.round(r.width), h: Math.round(r.height) };
-        }),
-      );
-      expect(imgSizes.length).toBeGreaterThanOrEqual(4);
-      for (const s of imgSizes) {
-        expect(s.w).toBe(36);
-        expect(s.h).toBe(36);
+    await withIsolatedPage(browser, async (page) => {
+      await openRoute(page, '/sandbox', '[data-testid="sbx-reading-tabs"]', { viewport: vp, theme: 'light', waitFonts: true });
+      await page.getByTestId('sbx-edit-config-btn').click();
+      await expect(page.locator('#bociv')).toBeVisible();
+      await expect(page.locator('#bociv .cp-noico')).toHaveCount(0);
+      if (vp.width <= 390) {
+        await expect(page.getByTestId('sbx-map-opt-nomad')).toContainText('1v1 算至首民');
+        const imgSizes = await page.locator('[data-testid="sandbox-map-group"] .sbx-map-thumb img').evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return { w: Math.round(r.width), h: Math.round(r.height) };
+          }),
+        );
+        expect(imgSizes.length).toBeGreaterThanOrEqual(4);
+        for (const s of imgSizes) {
+          expect(s.w).toBe(36);
+          expect(s.h).toBe(36);
+        }
       }
-    }
-    const wEmpty = (await page.locator('#bociv').boundingBox())!.width;
-    await pickCiv(page, '#bociv', 'Franks');
-    const wFranks = (await page.locator('#bociv').boundingBox())!.width;
-    expect(Math.abs(wFranks - wEmpty), `bociv width jump @${vp.width}: ${wEmpty} -> ${wFranks}`).toBeLessThanOrEqual(0.5);
-    await expectNoHorizontalOverflow(page, `sandbox bociv Franks @${vp.width}`);
-    await page.getByRole('button', { name: '清除当前文明，恢复通用预览' }).click();
-    const wBack = (await page.locator('#bociv').boundingBox())!.width;
-    expect(Math.abs(wBack - wEmpty), `bociv width restore @${vp.width}: ${wEmpty} -> ${wBack}`).toBeLessThanOrEqual(0.5);
+      const wEmpty = (await page.locator('#bociv').boundingBox())!.width;
+      await pickCiv(page, '#bociv', 'Franks');
+      const wFranks = (await page.locator('#bociv').boundingBox())!.width;
+      expect(Math.abs(wFranks - wEmpty), `bociv width jump @${vp.width}: ${wEmpty} -> ${wFranks}`).toBeLessThanOrEqual(0.5);
+      await expectNoHorizontalOverflow(page, `sandbox bociv Franks @${vp.width}`);
+      await page.getByRole('button', { name: '清除当前文明，恢复通用预览' }).click();
+      const wBack = (await page.locator('#bociv').boundingBox())!.width;
+      expect(Math.abs(wBack - wEmpty), `bociv width restore @${vp.width}: ${wEmpty} -> ${wBack}`).toBeLessThanOrEqual(0.5);
+    });
   }
 });
 
@@ -428,4 +430,159 @@ test('sandbox pending map switch preserves Franks across same-frame rAF ordering
     await runCase('model-before-raf');
   }
   await runCase('raf-before-model');
+});
+
+test('header sandbox link isolates bare entry, back restores dirty edit & Tab 4, retryable lazy chunks & cold cancel focus (issue 2620)', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const headerSandbox = (p: import('@playwright/test').Page) => p.locator('header a[href="#/sandbox"]').first();
+
+  // P1-1: 未预热会话从多类带参/错链点击页眉「沙盘」切到裸地址均隔离旧条件与错误，且后退恢复原条目
+  for (const src of ['#/sandbox?civ=Franks', '#/sandbox?map=arena', '#/sandbox?v=1&civ=Franks&step=5', '#/sandbox?v=2&bo=scouts-18']) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto(`./${src}`, { waitUntil: 'domcontentloaded' });
+      if (src.includes('v=1')) await expect(p.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+      else if (src.includes('v=2')) await expect(p.locator('[data-testid="cbo-opening-decode-error"], .cbo-map-err, .cbo-notice, [role="alert"]').first()).toBeVisible({ timeout: 15_000 });
+      else await expect(p.locator('#bociv')).toBeVisible({ timeout: 15_000 });
+
+      await headerSandbox(p).click();
+      await expect(p).toHaveURL(/#\/sandbox$/);
+      await expect(p.getByTestId('sbx-default-preview-badge')).toBeVisible({ timeout: 15_000 });
+      await expect(p.locator('.cbo')).toHaveAttribute('data-civ', 'Generic');
+      await expect(p.locator('#cbo-result-heading')).toContainText('通用文明');
+      await expect(p.locator('.cbo-result')).not.toHaveClass(/is-stale/);
+      await expect(p.locator('.cbo-result-head button', { hasText: '复制链接' })).toBeEnabled();
+      await expect(p.locator('[data-testid="cbo-opening-decode-error"]')).toHaveCount(0);
+
+      await p.goBack();
+      if (src.includes('Franks')) await expect(p.locator('.cbo')).toHaveAttribute('data-civ', 'Franks', { timeout: 15_000 });
+      else if (src.includes('arena')) await expect(p).toHaveURL(/map=arena/);
+      else if (src.includes('v=2')) await expect(p).toHaveURL(/v=2/);
+    } finally {
+      await ctx.close();
+    }
+  }
+
+  // P1-1: 裸进 -> 错链 -> 后退回裸地址清除版本错误
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto('./#/sandbox', { waitUntil: 'domcontentloaded' });
+      await expect(p.getByTestId('sbx-default-preview-badge')).toBeVisible({ timeout: 15_000 });
+      await p.goto('./#/sandbox?v=2&bo=scouts-18', { waitUntil: 'domcontentloaded' });
+      await expect(p.locator('[role="alert"]').first()).toBeVisible({ timeout: 15_000 });
+      await p.goBack();
+      await expect(p).toHaveURL(/#\/sandbox$/);
+      await expect(p.getByTestId('sbx-default-preview-badge')).toBeVisible({ timeout: 15_000 });
+      await expect(p.locator('[data-testid="cbo-opening-decode-error"]')).toHaveCount(0);
+      await expect(p.locator('.cbo-result-head button', { hasText: '复制链接' })).toBeEnabled();
+    } finally {
+      await ctx.close();
+    }
+  }
+
+  // P1-2: 仅中断第一次目标分包请求，重试真实发出第 2 次请求并恢复可用面板/弹窗，主结果全程保留
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      let cfReqs = 0;
+      let duelReqs = 0;
+      await p.route(/\/SandboxCounterfactualTab-.*\.js(\?|$)/, async (route) => {
+        cfReqs += 1;
+        if (cfReqs === 1) await route.abort('failed');
+        else await route.continue();
+      });
+      await p.route(/\/SandboxDuelExportModal-.*\.js(\?|$)/, async (route) => {
+        duelReqs += 1;
+        if (duelReqs === 1) await route.abort('failed');
+        else await route.continue();
+      });
+      await p.goto('./#/sandbox', { waitUntil: 'domcontentloaded' });
+      await expect(p.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+
+      await p.getByTestId('sbx-tab-counterfactual').click();
+      await expect(p.getByTestId('sbx-cf-load-error')).toBeVisible({ timeout: 10_000 });
+      await expect(p.locator('#cbo-result-heading')).toBeVisible();
+      await p.getByTestId('sbx-cf-retry-btn').click();
+      await expect(p.getByTestId('sbx-cf-panel')).toBeVisible({ timeout: 15_000 });
+      expect(cfReqs).toBeGreaterThanOrEqual(2);
+
+      await p.locator('.cbo-result-head button', { hasText: '送入单位 PK' }).click();
+      await expect(p.getByTestId('sbx-duel-load-error')).toBeVisible({ timeout: 10_000 });
+      await expect(p.locator('#cbo-result-heading')).toBeVisible();
+      await expect(p.locator('.cbo-load-error')).toHaveCount(0);
+      await p.getByTestId('sbx-duel-retry-btn').click();
+      await expect(p.getByTestId('sde-modal')).toBeVisible({ timeout: 15_000 });
+      expect(duelReqs).toBeGreaterThanOrEqual(2);
+      await p.keyboard.press('Escape');
+      await expect(p.getByTestId('sde-modal')).toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  }
+
+  // P2-1: 后退恢复编辑态（食物 300）与第 4 主 Tab
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto('./#/sandbox?v=1&civ=Franks', { waitUntil: 'domcontentloaded' });
+      await expect(p.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+      await p.getByTestId('sbx-edit-config-btn').click();
+      const foodInput = p.getByTestId('cbo-start-input-food');
+      await foodInput.fill('300');
+      await expect(foodInput).toHaveValue('300');
+      await headerSandbox(p).click();
+      await expect(p.getByTestId('sbx-default-preview-badge')).toBeVisible({ timeout: 15_000 });
+      await p.goBack();
+      await expect(p.getByTestId('cbo-start-input-food')).toHaveValue('300', { timeout: 15_000 });
+    } finally {
+      await ctx.close();
+    }
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      await p.goto('./#/sandbox?v=1&civ=Franks', { waitUntil: 'domcontentloaded' });
+      await expect(p.locator('#cbo-result-heading')).toBeVisible({ timeout: 15_000 });
+      await p.getByTestId('sbx-tab-counterfactual').click();
+      await expect(p.getByTestId('sbx-tab-counterfactual')).toHaveAttribute('aria-selected', 'true');
+      await headerSandbox(p).click();
+      await expect(p.getByTestId('sbx-default-preview-badge')).toBeVisible({ timeout: 15_000 });
+      await p.goBack();
+      await expect(p.getByTestId('sbx-tab-counterfactual')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+    } finally {
+      await ctx.close();
+    }
+  }
+
+  // P2-2: 暂停规划器分包期间用 Enter 点「改为手动配置」，放行后焦点落在 #bociv
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const p = await ctx.newPage();
+    try {
+      let releasePlanner: (() => void) | null = null;
+      await p.route(/\/CustomBuildPlanner-.*\.js(\?|$)/, async (route) => {
+        const fetched = await route.fetch();
+        await new Promise<void>((res) => { releasePlanner = res; });
+        await route.fulfill({ response: fetched });
+      });
+      await p.goto('./#/sandbox', { waitUntil: 'domcontentloaded' });
+      const cancelBtn = p.locator('[data-testid="sbx-auto-preview-manual-btn"]');
+      await expect(cancelBtn).toBeVisible({ timeout: 10_000 });
+      await cancelBtn.focus();
+      await p.keyboard.press('Enter');
+      await expect.poll(() => Boolean(releasePlanner)).toBe(true);
+      releasePlanner!();
+      await expect(p.locator('#bociv')).toBeFocused({ timeout: 15_000 });
+      await expect(p).toHaveURL(/#\/sandbox$/);
+      await expect(p.locator('#cbo-result-heading')).toHaveCount(0);
+    } finally {
+      await ctx.close();
+    }
+  }
 });

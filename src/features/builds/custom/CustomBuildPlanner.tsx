@@ -64,9 +64,15 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
   const [editingPlan, setEditingPlan] = useState(planner.initialEditingPlan);
   const [savedReading, setSavedReading] = useState<SandboxReadingSnapshot | null>(null);
   const [prevSyncSeq, setPrevSyncSeq] = useState(planner.externalSyncSeq);
+  const [prevReadingSeq, setPrevReadingSeq] = useState(planner.restoredReadingSeq);
   if (prevSyncSeq !== planner.externalSyncSeq) {
     setPrevSyncSeq(planner.externalSyncSeq);
-    setEditingPlan(planner.autoPreviewPhase === 'cancelled' || Boolean(planner.initialEditingPlan && !bundle));
+    setEditingPlan(planner.restoredEditingPlan);
+    setSavedReading(null);
+  }
+  if (prevReadingSeq !== planner.restoredReadingSeq) {
+    setPrevReadingSeq(planner.restoredReadingSeq);
+    setSavedReading(null);
   }
   useEffect(() => {
     planner.setEditingPlanRefValue(editingPlan);
@@ -243,6 +249,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     if (invalid) { fixInvalid(); return; }
     if (opts?.closeSummaryOnProceed) setSummaryOpen(false);
     setEditingPlan(false);
+    setSavedReading(null);
     setHarassmentRevealSignal(0);
     planner.generate();
     requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));

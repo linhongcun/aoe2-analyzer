@@ -99,14 +99,28 @@ export function useSandboxReadingState({
   if (prevGen !== resultGeneration) {
     setPrevGen(resultGeneration);
     setPlayback('paused');
-    setRateState(DEFAULT_PLAYBACK_RATE);
-    setFilter('all');
-    const target = urlStep !== null ? orderedSteps.find((s) => s.stepIndex === urlStep) : undefined;
-    setSelectedStepIndex(target?.stepIndex ?? null);
-    setCurrentTenth(target ? clampTenth(target.startAtTenth, effectiveEndTenth) : defaultAnchorTenth);
-    setActiveTabState(target ? 'steps' : 'chart');
-    setIsCursorLocked(Boolean(target));
-    setOutOfRangeNotice(!target && urlStep !== null && orderedSteps.length > 0 ? '展开步号无效，已忽略。' : null);
+    // 历史条目 POP 回退重解时若快照 configKey 匹配，优先恢复目标条目的阅读位置与 Tab（issue 2620）。
+    const matched = restoredSnapshot && (restoredSnapshot.plan.resultGeneration === resultGeneration || (configKey !== '' && restoredSnapshot.plan.configKey === configKey))
+      ? restoredSnapshot
+      : null;
+    if (matched) {
+      setRateState(matched.rate);
+      setFilter(matched.filter);
+      setSelectedStepIndex(matched.selectedStepIndex);
+      setCurrentTenth(clampTenth(matched.currentTenth, effectiveEndTenth));
+      setActiveTabState(matched.activeTab);
+      setIsCursorLocked(matched.currentTenth !== defaultAnchorTenth);
+      setOutOfRangeNotice(null);
+    } else {
+      setRateState(DEFAULT_PLAYBACK_RATE);
+      setFilter('all');
+      const target = urlStep !== null ? orderedSteps.find((s) => s.stepIndex === urlStep) : undefined;
+      setSelectedStepIndex(target?.stepIndex ?? null);
+      setCurrentTenth(target ? clampTenth(target.startAtTenth, effectiveEndTenth) : defaultAnchorTenth);
+      setActiveTabState(target ? 'steps' : 'chart');
+      setIsCursorLocked(Boolean(target));
+      setOutOfRangeNotice(!target && urlStep !== null && orderedSteps.length > 0 ? '展开步号无效，已忽略。' : null);
+    }
   }
 
   const effectivePlayback: SandboxPlaybackStatus = (isStale || !isFeasible) && playback === 'playing' ? 'paused' : playback;

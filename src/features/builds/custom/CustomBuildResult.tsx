@@ -1,5 +1,5 @@
 /** 沙盘单方案同刻阅读视图主容器：串联四格页头、四主页签（懒载反事实）、播放器、持续生产与单位 PK 导出。 */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import { getSandboxEconomyMapModel } from '../../../domain/buildMapEnv';
 import { findTimelineSeriesSampleAt } from '../../../domain/buildSim';
@@ -34,13 +34,64 @@ import { resolveSandboxStartState } from './sandboxStartState';
 import { SandboxStepList } from './SandboxStepList';
 import { counterfactualTitleId, useCounterfactualTasks } from './useCounterfactualTask';
 import { useCurveCommitAnchor } from './useCurveCommitAnchor';
+import { useRetryableModule } from './useRetryableModule';
 import { useSandboxDuelModal } from './useSandboxDuelModal';
 import { useSandboxOpeningText } from './useSandboxOpeningText';
 import { useSandboxReadingState } from './useSandboxReadingState';
 import { useSandboxResultSharing } from './useSandboxResultSharing';
 
-const LazySandboxCounterfactualTab = lazy(() => import('./SandboxCounterfactualTab'));
-const LazySandboxDuelExportModal = lazy(() => import('./SandboxDuelExportModal').then((m) => ({ default: m.SandboxDuelExportModal })));
+const CF_CHUNK_RE = /\/SandboxCounterfactualTab-.*\.js$/;
+const DUEL_MODAL_CHUNK_RE = /\/SandboxDuelExportModal-.*\.js$/;
+const loadCounterfactualTab = () => import('./SandboxCounterfactualTab');
+const loadDuelExportModal = () => import('./SandboxDuelExportModal');
+
+function SandboxDuelLoadDialog({
+  failed,
+  onRetry,
+  onClose,
+}: {
+  readonly failed: boolean;
+  readonly onRetry: () => void;
+  readonly onClose: () => void;
+}) {
+  const focusBtnRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    focusBtnRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+  return (
+    <div className="sbx-duel-load-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div
+        className="sbx-duel-load-dialog"
+        role={failed ? 'alertdialog' : 'dialog'}
+        aria-modal="true"
+        aria-label="送入单位 PK"
+        data-testid={failed ? 'sbx-duel-load-error' : 'sbx-duel-load-pending'}
+      >
+        <p className="sbx-duel-load-msg" role="status" aria-live="polite">
+          {failed ? '单位 PK 导出窗口加载失败，当前方案已保留。' : '正在加载单位 PK 导出窗口…'}
+        </p>
+        <div className="sbx-compare-actions">
+          {failed && (
+            <button ref={focusBtnRef} type="button" className="sbx-compare-btn is-primary" data-testid="sbx-duel-retry-btn" onClick={onRetry}>
+              重试
+            </button>
+          )}
+          <button ref={failed ? undefined : focusBtnRef} type="button" className="sbx-compare-btn" onClick={onClose}>
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const AGE_SHORT: Record<2 | 3 | 4, string> = { 2: '封建', 3: '城堡', 4: '帝王' };
 const WALK_LABEL: Record<number, string> = { 2: '近 2 格', 4: '中 4 格', 7: '远 7 格' };
@@ -99,8 +150,6 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
   const previewInvalid = hasInvalidHorizon || hasOpeningBlocked || !previewOk;
   const blocked = sandboxExportBlocked({ isDirty, previewInvalid, solverError, resultStatus: result.status, isSolving }) || isMapSwitching;
   const hasFixedResultBar = previewInvalid || solverError || isDirty || result.status !== 'feasible';
-  const [cfLoadFailed, setCfLoadFailed] = useState(false);
-  const [cfLoadAttempt, setCfLoadAttempt] = useState(0);
   const canRegenerate = !isSolving && !previewInvalid && Boolean(onGenerate);
   const wasInfeasible = result.status !== 'feasible';
   const isBfTrial = trialKind === 'bf_1v1';
@@ -263,6 +312,21 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     orderedSteps: reading.orderedSteps,
   });
   const sharing = useSandboxResultSharing({ shareQuery, resultGeneration, isBfTrial, blocked, openingText });
+  const cfMod = useRetryableModule({
+    enabled: Boolean(v && timeline && order && reading.activeTab === 'counterfactual'),
+    loader: loadCounterfactualTab,
+    chunkPattern: CF_CHUNK_RE,
+  });
+  const duelModalWanted = !isBfTrial && !isDirty && duel.open && Boolean(timeline);
+  const duelMod = useRetryableModule({
+    enabled: duelModalWanted,
+    loader: loadDuelExportModal,
+    chunkPattern: DUEL_MODAL_CHUNK_RE,
+  });
+  const closeDuelSafely = useCallback((restoreFocus: boolean) => {
+    duelMod.resetIfError();
+    duel.close(restoreFocus);
+  }, [duelMod, duel]);
   const canPlay = !isDirty && result.status === 'feasible' && reading.plan.effectiveEndTenth > 0;
   const displayClock = formatSandboxClock(reading.displaySec);
 
@@ -394,38 +458,41 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
               </div>
 
               <div id="sbx-panel-counterfactual" role="tabpanel" tabIndex={0} aria-labelledby="sbx-tab-counterfactual" hidden={reading.activeTab !== 'counterfactual'}>
-                {reading.activeTab === 'counterfactual' && (
-                  cfLoadFailed ? (
-                    <div className="sbx-cf-load-error" role="alert">
-                      <span>反事实对照面板加载失败，请重试。</span>
-                      <button type="button" className="sbx-compare-btn" onClick={() => { setCfLoadFailed(false); setCfLoadAttempt((n) => n + 1); }}>
-                        重试
-                      </button>
-                    </div>
-                  ) : (
-                    <LazyBoundary key={cfLoadAttempt} onError={() => setCfLoadFailed(true)}>
-                      <Suspense fallback={<p className="sbx-inline-status" role="status">正在加载反事实对照…</p>}>
-                        <LazySandboxCounterfactualTab
-                          draft={draft}
-                          result={result}
-                          timeline={timeline}
-                          ctx={ctx}
-                          applicability={cfApplicability}
-                          slots={counterfactual.slots}
-                          blocked={blocked}
-                          isDirty={isDirty}
-                          isSolving={isSolving}
-                          onRunTask={counterfactual.runTask}
-                          onApplyArenaBuyStone={onApplyArenaBuyStone}
-                          onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy}
-                          onRevealConfigSection={onRevealConfigSection}
-                          onRegenerate={onGenerate}
-                          onEdit={handleEditClick}
-                        />
-                      </Suspense>
+                {reading.activeTab === 'counterfactual' && (() => {
+                  if (cfMod.status === 'error') {
+                    return (
+                      <div className="sbx-cf-load-error" role="alert" data-testid="sbx-cf-load-error">
+                        <span>反事实对照面板加载失败，请重试。</span>
+                        <button type="button" className="sbx-compare-btn" data-testid="sbx-cf-retry-btn" onClick={cfMod.retry}>
+                          重试
+                        </button>
+                      </div>
+                    );
+                  }
+                  if (!cfMod.mod) return <p className="sbx-inline-status" role="status">正在加载反事实对照…</p>;
+                  const CounterfactualTab = cfMod.mod.default;
+                  return (
+                    <LazyBoundary key={cfMod.attempt} onError={cfMod.markError}>
+                      <CounterfactualTab
+                        draft={draft}
+                        result={result}
+                        timeline={timeline}
+                        ctx={ctx}
+                        applicability={cfApplicability}
+                        slots={counterfactual.slots}
+                        blocked={blocked}
+                        isDirty={isDirty}
+                        isSolving={isSolving}
+                        onRunTask={counterfactual.runTask}
+                        onApplyArenaBuyStone={onApplyArenaBuyStone}
+                        onApplyGoldRelocateStrategy={onApplyGoldRelocateStrategy}
+                        onRevealConfigSection={onRevealConfigSection}
+                        onRegenerate={onGenerate}
+                        onEdit={handleEditClick}
+                      />
                     </LazyBoundary>
-                  )
-                )}
+                  );
+                })()}
               </div>
             </div>
 
@@ -479,11 +546,20 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
         onEdit={handleEditClick} onGenerate={onGenerate} onOpenSummary={onOpenSummary}
       />
 
-      {!isBfTrial && !isDirty && duel.open && timeline && (
-        <Suspense fallback={null}>
-          <LazySandboxDuelExportModal {...duel.modalProps} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
-        </Suspense>
-      )}
+      {duelModalWanted && timeline && (() => {
+        if (duelMod.status === 'error') {
+          return <SandboxDuelLoadDialog failed onRetry={duelMod.retry} onClose={() => closeDuelSafely(true)} />;
+        }
+        if (!duelMod.mod) {
+          return <SandboxDuelLoadDialog failed={false} onRetry={duelMod.retry} onClose={() => closeDuelSafely(true)} />;
+        }
+        const DuelExportModal = duelMod.mod.SandboxDuelExportModal;
+        return (
+          <LazyBoundary key={duelMod.attempt} onError={duelMod.markError}>
+            <DuelExportModal {...duel.modalProps} onClose={closeDuelSafely} core={core} trees={ctx.trees} lookup={snapshotLookup ?? {}} timelineA={timeline} civA={goal.civ} labelA={resultHeadingText} />
+          </LazyBoundary>
+        );
+      })()}
     </section>
   );
 }
