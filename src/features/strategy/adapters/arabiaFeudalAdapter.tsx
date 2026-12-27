@@ -1,21 +1,24 @@
-/** 阿拉伯半岛专题二「开放快攻转金」懒加载适配器实现（issue 2645）。 */
+/** 阿拉伯半岛专题二「开放快攻转金」纯单方懒加载适配器（issue 2666）。 */
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   ARABIA_FEUDAL_OWN_QUERY_KEYS,
   buildArabiaFeudalMatrix56,
+  buildArabiaFeudalRowEvidence,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
   defaultArabiaRaiderForCiv,
   encodeArabiaFeudalQuery,
   parseArabiaFeudalQuery,
+  patchArabiaFeudalCiv,
+  raiderTrainingBuildingId,
   sanitizeArabiaFeudalForCiv,
   type ArabiaFeudalState,
 } from '../../../domain/strategyArabiaFeudal';
 import {
-  buildStrategyDuelLink,
   buildStrategyMapsLink,
+  buildStrategyProductionLink,
   buildStrategySandboxHref,
 } from '../../../domain/strategyDeepLinks';
 import { findSpatialRouteMetric, readKnownWalkableMetric } from '../../../domain/strategyMatrixHelpers';
@@ -38,14 +41,20 @@ function buildModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp } = shared;
+  const { size, civ } = shared;
+  const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arabia', 'feudal-pressure')!;
-  const comp = computeArabiaFeudal(state, size, civ, opp, model, core, trees);
-  const matrixRaw = buildArabiaFeudalMatrix56(core, trees);
+  const comp = computeArabiaFeudal(state, size, civ, model, core, trees);
+  const matrixModel = size === '1v1' ? model : (rt.baselineModel ?? null);
+  const matrixRaw = buildArabiaFeudalMatrix56(core, trees, matrixModel);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 2);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn, civZh: r.civZh, cols: r.cols, evidenceItems: evMap.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evMap.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildArabiaFeudalRowEvidence(r)],
+    };
+  });
 
   const marchRaw = size === '1v1' ? model?.distances.ownTcToEnemyTcTiles : findSpatialRouteMetric(model, 'flank_to_direct_enemy_tc');
   const marchWalk = readKnownWalkableMetric(marchRaw);
@@ -60,7 +69,7 @@ function buildModel(
       valueText: marchWalk ? `${fmt2(marchWalk.range.typical)} 格` : '—',
       rangeOrCountText: marchWalk ? `P10–P90：${fmt2(marchWalk.range.min)}–${fmt2(marchWalk.range.max)} 格` : '',
       metricTag: marchWalk ? '可通行' : undefined,
-      missingReason: model && !marchWalk ? '样本不足，暂无法估算。' : undefined,
+      missingReason: model && !marchWalk ? '缺少可通行距离，暂不估算行军时间。' : undefined,
     },
     {
       id: 'ar-g2g',
@@ -68,7 +77,7 @@ function buildModel(
       valueText: relocWalk ? `${fmt2(relocWalk.range.typical)} 格` : '—',
       rangeOrCountText: relocWalk ? `P10–P90：${fmt2(relocWalk.range.min)}–${fmt2(relocWalk.range.max)} 格` : '',
       metricTag: relocWalk ? '可通行' : undefined,
-      missingReason: model && !relocWalk ? '样本不足，暂无法估算转矿损失。' : undefined,
+      missingReason: model && !relocWalk ? '缺少转矿路线，暂不估算转矿损失。' : undefined,
     },
     {
       id: 'ar-open',
@@ -87,34 +96,22 @@ function buildModel(
   const calMeta = buildCalibrationMeta('阿拉伯', size, model, size === '1v1' ? '可通行接敌路线' : '边家接敌路线');
   const maps = buildStrategyMapsLink('arabia', size, 'feudal-pressure', size === '1v1' ? 'solo_to_enemy_tc' : 'flank_to_direct_enemy_tc');
   const sandbox = buildStrategySandboxHref({ mapId: 'arabia', civ, size });
-  const duel = comp.raiderUsable
-    ? buildStrategyDuelLink(core, trees, {
-        a: { uid: state.raiderId, civ, age: 2, techs: [] },
-        b: { uid: 93, civ: opp, age: 2, techs: [] },
-        note: '示例：封建快攻兵对守方长矛兵。',
-      })
+  const prod = comp.raiderUsable
+    ? buildStrategyProductionLink(core, trees, civ, 2, state.raiderId, raiderTrainingBuildingId(state.raiderId), [])
     : { href: null, disabledReason: '当前文明无法训练所选快攻兵种。' };
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...maps },
     { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${civByEn(civ)?.zh ?? civ}）` : `沙盘（${civByEn(civ)?.zh ?? civ} · 改用 1v1）`, ...sandbox },
-    { key: 'duel', tool: 'duel', label: '单位 PK（快攻兵对长矛兵）', ...duel },
-  ];
-
-  const selfRow = matrixRaw.find((r) => r.civEn === civ);
-  const oppRow = matrixRaw.find((r) => r.civEn === opp);
-  const pairSummary = [
-    { label: '斥候准入', selfValue: selfRow?.hasScout ? '可训练' : '不可训练', oppValue: oppRow?.hasScout ? '可训练' : '不可训练' },
-    { label: '每人采金', selfValue: selfRow ? `${fmt2(selfRow.goldPerMin)} 金/分` : '—', oppValue: oppRow ? `${fmt2(oppRow.goldPerMin)} 金/分` : '—' },
-    { label: '长矛准入', selfValue: selfRow?.hasSpearman ? '可训练' : '不可训练', oppValue: oppRow?.hasSpearman ? '可训练' : '不可训练' },
+    { key: 'production', tool: 'production', label: `持续生产（${comp.raider?.zh ?? '快攻兵'}）`, ...prod },
   ];
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    pairSummary,
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生封建侦察主力与单挑接敌秒数、含免费经济科的采金率及自身转矿损失依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -130,7 +127,6 @@ export const arabiaFeudalAdapter: StrategyTopicAdapter<ArabiaFeudalState> = {
   supportedAges: [2],
   defaultAge: 2,
   defaultCiv: 'Franks',
-  defaultOpp: 'Britons',
   ownQueryKeys: ARABIA_FEUDAL_OWN_QUERY_KEYS,
   createDefaultState: () => createDefaultArabiaFeudalState(),
   parseQuery(sp: URLSearchParams, _size: MapMatchSize, _model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
@@ -145,20 +141,27 @@ export const arabiaFeudalAdapter: StrategyTopicAdapter<ArabiaFeudalState> = {
   onCivOrAgeChange(prev, nextShared, deps) {
     return sanitizeArabiaFeudalForCiv(prev, nextShared.civ, deps.core, deps.trees);
   },
+  patchSharedUrl(currentSp, patch, deps) {
+    if (patch.civ === undefined) return { nextSp: new URLSearchParams(currentSp), removedLabels: [] };
+    const rt = getStrategyAdapterRuntimeCtx();
+    const prevCiv = rt.prevShared?.civ ?? currentSp.get('civ') ?? 'Franks';
+    return patchArabiaFeudalCiv(currentSp, patch.civ, prevCiv, deps.core, deps.trees);
+  },
   compute: buildModel,
   renderControls: (props) => (
     <StrategyArabiaFeudalControls
       core={props.deps.core} trees={props.deps.trees}
-      civ={props.shared.civ} opp={props.shared.opp}
+      civ={props.shared.civ}
       state={props.state} invalidFields={props.invalidFields}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      onPatchQuery={props.onPatchQuery}
     />
   ),
   renderResults: (props) => (
     <StrategyArabiaFeudalResults
       core={props.deps.core} trees={props.deps.trees}
       model={props.deps.model} size={props.shared.size}
-      civ={props.shared.civ} opp={props.shared.opp}
+      civ={props.shared.civ}
       state={props.state} invalidFields={props.invalidFields}
       onResetTopic={props.onResetTopic}
     />

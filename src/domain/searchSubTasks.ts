@@ -364,7 +364,7 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     py: 'zhanlveyoumujinlinqianzhipaibao',
     pyi: 'zlymjlqzpb',
     href: '/strategy?map=nomad&topic=close-neighbor',
-    sub: '算落基差、建塔拍堡与拆城时间',
+    sub: '算落基节奏、建塔拍堡与拆城时间',
     aliases: ['贴脸', '近邻拍堡', '贴脸近邻', '游牧拍堡'],
     badge: '战略',
   },

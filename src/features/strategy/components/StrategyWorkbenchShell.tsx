@@ -31,11 +31,11 @@ export interface StrategyShellMetaProps {
 
 export function StrategyWorkbenchShell({
   shared,
-  civMode,
   renderModel,
   invalidFields,
   notices,
   busyMessage,
+  topicPending = false,
   failureBanner,
   controlsSlot,
   resultsSlot,
@@ -57,8 +57,6 @@ export function StrategyWorkbenchShell({
   onBackToWorkbench,
 }: StrategyWorkbenchShellProps & StrategyShellMetaProps) {
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
-  const effectiveCivMode = civMode ?? shared.civMode ?? 'dual';
-  const isSingleCiv = effectiveCivMode === 'single';
   const copyDisabled = renderModel.copyDisabled || invalidFields.length > 0;
   const scrollBehavior = (): ScrollBehavior =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -101,11 +99,11 @@ export function StrategyWorkbenchShell({
   });
 
   return (
-    <section id="strategy-page" className={`pane st-page${isSingleCiv ? ' is-single' : ''}`} data-civ-mode={effectiveCivMode}>
+    <section id="strategy-page" className="pane st-page">
       <ToolPageHeader
         title="战略"
         crumb="战略"
-        description={headerDescription ?? '按图推演资源与攻防。依据 DE 188329，持续扩充。'}
+        description={headerDescription ?? '选地图和自己的文明，推演行军、施工与资源投入。'}
         dock={
           <CalcDock
             actions={[
@@ -136,17 +134,8 @@ export function StrategyWorkbenchShell({
           <div className="st-banner-copy">
             {invalidFields.length > 0 && (
               <span>
-                {isSingleCiv ? (
-                  <>
-                    {invalidFields.map((f) => (f.reason.includes('不支持对手文明参数') || f.reason.startsWith('参数 ') ? f.reason : `${f.label}（${f.reason}）`)).join(' ')}
-                    {' '}已保留有效条件，暂停复制方案和工具链接。
-                  </>
-                ) : (
-                  <>
-                    部分条件无效：{invalidFields.map((f) => `${f.label}（${f.reason}）`).join(' ')}
-                    已暂停受影响的计算、链接与分享。
-                  </>
-                )}
+                {invalidFields.map((f) => (f.reason.includes('不支持对手文明参数') || f.reason.startsWith('参数 ') || f.reason.startsWith('链接（') ? f.reason : `${f.label}（${f.reason}）`)).join(' ')}
+                {' '}已保留有效条件，暂停复制方案和工具链接。
               </span>
             )}
             {failureBanner && <span>{failureBanner.message}</span>}
@@ -184,7 +173,7 @@ export function StrategyWorkbenchShell({
 
         <div className="st-seg-row" role="group" aria-label="选择专题">
           {topicOptions.map((t) => (
-            <button key={t.slug} type="button" className="st-chip st-topic-tab" aria-pressed={shared.topic === t.slug} onClick={() => onSelectTopic(t.slug)}>
+            <button key={t.slug} type="button" className="st-chip st-topic-tab" disabled={topicPending} aria-pressed={shared.topic === t.slug} onClick={() => onSelectTopic(t.slug)}>
               {t.shortTitle}
             </button>
           ))}
@@ -219,10 +208,7 @@ export function StrategyWorkbenchShell({
             columns={columns}
             highlights={highlights}
             rows56={renderModel.matrixRows56}
-            pairSummary={renderModel.pairSummary}
             selfCiv={shared.civ}
-            oppCiv={isSingleCiv ? '' : shared.opp}
-            civMode={effectiveCivMode}
             matrixSummaryLine={renderModel.matrixSummaryLine}
             onAssignCiv={onAssignCivFromMatrix}
             onBackToWorkbench={handleBack}

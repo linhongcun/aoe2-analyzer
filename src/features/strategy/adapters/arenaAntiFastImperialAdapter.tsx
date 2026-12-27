@@ -161,7 +161,6 @@ function buildRenderModel(
       '前向主金概率不等于每局必然暴露，未侦察前不可预设封矿。',
       '团战距离按边家与内家可通行路线分列，不混用平均池。',
     ],
-    pairSummary: [],
     matrixRows56,
     matrixSummaryLine: '全 56 国均已派生塔价、4 民工期、起石、采石速率、城堡主力与破墙工具真实依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
@@ -206,7 +205,6 @@ export const arenaAntiFastImperialAdapter: StrategyTopicAdapter<AntiFiState> = {
   mapId: 'arena',
   topicSlug: 'anti-fast-imperial',
   requiresRelicData: false,
-  civMode: 'single',
   supportedAges: [2, 3],
   defaultAge: 3,
   defaultCiv: 'Huns',
@@ -238,7 +236,7 @@ export const arenaAntiFastImperialAdapter: StrategyTopicAdapter<AntiFiState> = {
     const parsed = parseAntiFiQuery(nextSp, nextShared.size, deps.core, deps.trees, nextShared.civ);
     return { state: parsed.state, removedLabels };
   },
-  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps) {
     if (patch.civ !== undefined) return patchAntiFiCiv(currentSp, patch.civ, deps.core, deps.trees);
     return { nextSp: new URLSearchParams(currentSp), removedLabels: [] };
   },

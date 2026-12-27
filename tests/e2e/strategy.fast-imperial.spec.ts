@@ -45,7 +45,7 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
+  await expect(page.locator('#strategy-civ-self')).toBeVisible();
   await expect(page.locator('#strategy-page')).toContainText('算首炮何时到墙、能出多少兵、墙内金够用多久。');
   await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
   await expect(page.locator('.st-pair-compare')).toHaveCount(0);
@@ -80,8 +80,8 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   // Scoped CivPicker touch targets >= 44x44px
   await page.locator('#strategy-civ-self').click();
   const cpSizes = await page.evaluate(() => {
-    const close = document.querySelector('.st-page.is-single .cp-x') as HTMLElement | null;
-    const opt = document.querySelector('.st-page.is-single .cp-opt') as HTMLElement | null;
+    const close = document.querySelector('.st-page .cp-x') as HTMLElement | null;
+    const opt = document.querySelector('.st-page .cp-opt') as HTMLElement | null;
     const cr = close?.getBoundingClientRect();
     const or = opt?.getBoundingClientRect();
     return { cw: cr?.width ?? 0, ch: cr?.height ?? 0, oh: or?.height ?? 0 };

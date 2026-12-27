@@ -1,22 +1,24 @@
-/** 游牧专题二「近邻前置拍堡」懒加载适配器实现（issue 2645）。 */
+/** 游牧专题二「近邻前置拍堡」纯单方懒加载适配器（issue 2666）。 */
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   buildStrategyConstructionLink,
-  buildStrategyDuelLink,
   buildStrategyMapsLink,
   buildStrategySiegeLink,
 } from '../../../domain/strategyDeepLinks';
 import {
   buildNomadCloseMatrix56,
+  buildNomadCloseRowEvidence,
   computeNomadClose,
   createDefaultNomadCloseState,
   encodeNomadCloseQuery,
   NOMAD_CLOSE_OWN_QUERY_KEYS,
   parseNomadCloseQuery,
+  patchNomadCloseShared,
   resolveDropWindow,
   type NomadCloseState,
 } from '../../../domain/strategyNomadCloseNeighbor';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyNomadCloseControls, StrategyNomadCloseResults } from '../components/StrategyNomadCloseNeighborPanel';
 import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
@@ -35,14 +37,18 @@ function buildModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp, age } = shared;
+  const { size, civ, age } = shared;
   const topicContent = getTopicContent('nomad', 'close-neighbor')!;
-  const comp = computeNomadClose(state, civ, opp, age, model, core, trees);
-  const matrixRaw = buildNomadCloseMatrix56(core, trees, age, state.builders);
+  const comp = computeNomadClose(state, civ, age, model, core, trees);
+  const matrixRaw = buildNomadCloseMatrix56(core, trees, age, 8);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn, civZh: r.civZh, cols: r.cols, evidenceItems: evMap.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evMap.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildNomadCloseRowEvidence(r)],
+    };
+  });
 
   const np = model?.nomadProfile;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
@@ -79,34 +85,20 @@ function buildModel(
   const cons = buildStrategyConstructionLink(targetBuild?.constructionConfig ?? null);
   const siege = age >= 3 && comp.siegeExample?.siegeConfig
     ? buildStrategySiegeLink(comp.siegeExample.siegeConfig, true)
-    : { href: null, disabledReason: '封建时代暂无攻城锤拆城示例，请切换至城堡时代。' };
-  const duel = buildStrategyDuelLink(core, trees, {
-    a: { uid: 38, civ, age: Math.max(3, age) as 3, techs: [] },
-    b: { uid: 93, civ: opp, age: Math.max(3, age) as 3, techs: [] },
-    note: '单位 PK（示例 · 骑士对长矛兵），不含塔或城堡火力。',
-  });
+    : { href: null, disabledReason: '封建时代暂无城堡拆城链接，请切至城堡时代。' };
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（游牧）', ...maps },
     { key: 'construction', tool: 'construction', label: `多人施工（${state.builders} 名村民）`, ...cons },
-    { key: 'siege', tool: 'siege', label: '攻城拆城镇中心', ...siege },
-    { key: 'duel', tool: 'duel', label: '单位 PK（示例 · 骑士对长矛兵）', ...duel },
-  ];
-
-  const selfRow = matrixRaw.find((r) => r.civEn === civ);
-  const oppRow = matrixRaw.find((r) => r.civEn === opp);
-  const pairSummary = [
-    { label: `${state.builders} 民建塔`, selfValue: selfRow?.cols[0] ?? '—', oppValue: oppRow?.cols[0] ?? '—' },
-    { label: `${state.builders} 民首堡`, selfValue: selfRow?.cols[1] ?? '—', oppValue: oppRow?.cols[1] ?? '—' },
-    { label: '城堡拆城', selfValue: selfRow?.cols[2] ?? '—', oppValue: oppRow?.cols[2] ?? '—' },
+    { key: 'siege', tool: 'siege', label: '攻城复算（通用城镇中心）', ...siege },
   ];
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    pairSummary,
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生首座 TC 与续建 TC 工期、前置箭塔/城楼与首堡工期及城堡拆通用城镇中心主力依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -122,7 +114,6 @@ export const nomadCloseNeighborAdapter: StrategyTopicAdapter<NomadCloseState> = 
   supportedAges: [2, 3],
   defaultAge: 3,
   defaultCiv: 'Spanish',
-  defaultOpp: 'Franks',
   ownQueryKeys: NOMAD_CLOSE_OWN_QUERY_KEYS,
   createDefaultState: (_size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) => createDefaultNomadCloseState(model, shared.age),
   parseQuery: (sp, _size, model, shared) => parseNomadCloseQuery(sp, model, shared.age),
@@ -132,27 +123,32 @@ export const nomadCloseNeighborAdapter: StrategyTopicAdapter<NomadCloseState> = 
     return {
       ...prev,
       selfDropSec: prev.selfDropSec.source === 'custom' ? prev.selfDropSec : { value: win?.p50 ?? null, source: 'sample_default' },
-      oppDropSec: prev.oppDropSec.source === 'custom' ? prev.oppDropSec : { value: win?.p50 ?? null, source: 'sample_default' },
     };
   },
   onCivOrAgeChange: (prev, nextShared) => {
     if (nextShared.age === 2 && prev.building === 'castle') {
-      return { state: { ...prev, building: 'tower' }, removedLabels: ['城堡（封建不可建）'] };
+      return { state: { ...prev, building: 'tower' }, removedLabels: ['城堡（封建不可建，已改为箭塔）'] };
     }
     return { state: prev, removedLabels: [] };
+  },
+  patchSharedUrl(currentSp, patch) {
+    const rt = getStrategyAdapterRuntimeCtx();
+    const prevAge = rt.prevShared?.age ?? ((Number(currentSp.get('age')) || 3) as 2 | 3);
+    return patchNomadCloseShared(currentSp, patch, prevAge);
   },
   compute: buildModel,
   renderControls: (props) => (
     <StrategyNomadCloseControls
-      model={props.deps.model} civ={props.shared.civ} opp={props.shared.opp} age={props.shared.age}
+      model={props.deps.model} civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      onPatchQuery={props.onPatchQuery}
     />
   ),
   renderResults: (props) => (
     <StrategyNomadCloseResults
       core={props.deps.core} trees={props.deps.trees} model={props.deps.model}
-      civ={props.shared.civ} opp={props.shared.opp} age={props.shared.age}
+      civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields}
       onResetTopic={props.onResetTopic}
     />

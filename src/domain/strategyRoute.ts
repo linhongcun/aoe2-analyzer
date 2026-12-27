@@ -49,7 +49,7 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     defaultTopic: 'hill-control',
     topics: ['hill-control', 'feudal-pressure'] as const,
     title: '阿拉伯战略',
-    cardSummary: '算高低地控坡伤害与终局，或比封建快攻躲避与转矿代价。',
+    cardSummary: '算高地控坡、封建出击与主金转矿损失。',
   },
   {
     mapId: 'black-forest',
@@ -65,7 +65,7 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     defaultTopic: 'dock-boom',
     topics: ['dock-boom', 'close-neighbor'] as const,
     title: '游牧战略',
-    cardSummary: '算抢海渔船省木回本，或比近邻落基、建塔拍堡与拆城时间。',
+    cardSummary: '算抢海回本、落基节奏和前置施工。',
   },
 ]);
 
@@ -81,7 +81,6 @@ export interface StrategyBaseRouteState {
   readonly topic: StrategyTopicSlug;
   readonly size: MapMatchSize;
   readonly civ: string | null;
-  readonly opp: string | null;
   readonly age: StrategyAge | null;
 }
 
@@ -96,7 +95,6 @@ export interface BuildStrategyHrefInput {
   readonly topic?: StrategyTopicSlug;
   readonly size?: MapMatchSize;
   readonly civ?: string;
-  readonly opp?: string;
   readonly age?: StrategyAge;
   /** 仅允许当前专题专属键；传入公共键将被拒绝忽略，严禁覆盖 map/topic/size/civ/opp/age。 */
   readonly extra?: Readonly<Record<string, string | undefined>>;
@@ -172,13 +170,6 @@ export function parseStrategyBaseParams(sp: URLSearchParams): StrategyBaseParseR
     else invalidFields.push({ param: 'civ', fieldId: 'strategy-civ-self', label: '己方文明', reason: `文明「${rawCiv}」不存在。` });
   }
 
-  const rawOpp = readSingleCommon(sp, 'opp', '对手文明', invalidFields);
-  let opp: string | null = null;
-  if (rawOpp !== null) {
-    if (civByEn(rawOpp)) opp = rawOpp;
-    else invalidFields.push({ param: 'opp', fieldId: 'strategy-civ-opp', label: '对手文明', reason: `文明「${rawOpp}」不存在。` });
-  }
-
   const rawAge = readSingleCommon(sp, 'age', '时代', invalidFields);
   let age: StrategyAge | null = null;
   if (rawAge !== null) {
@@ -193,7 +184,7 @@ export function parseStrategyBaseParams(sp: URLSearchParams): StrategyBaseParseR
   }
 
   return {
-    state: { map: reg.mapId, topic, size, civ, opp, age },
+    state: { map: reg.mapId, topic, size, civ, age },
     invalidFields,
     extraParams,
   };
@@ -207,7 +198,6 @@ export function buildStrategyHref(input: BuildStrategyHrefInput): string {
   sp.set('topic', topic);
   if (input.size && input.size !== reg.defaultSize) sp.set('size', input.size);
   if (input.civ) sp.set('civ', input.civ);
-  if (input.opp) sp.set('opp', input.opp);
   if (input.age !== undefined) sp.set('age', String(input.age));
   if (input.extra) {
     for (const [k, v] of Object.entries(input.extra)) {

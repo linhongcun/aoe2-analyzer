@@ -185,7 +185,6 @@ function buildRenderModel(
       '行军取可通行路线，未计绕行、堵路或护送。前置攻城厂到墙的距离未纳入本次推演。',
       ...(size === '1v1' ? [] : ['内家至己边的参考距离不代表骑兵支援耗时。']),
     ],
-    pairSummary: [],
     matrixRows56,
     matrixSummaryLine: `双火药 ${bothCnt} 国 · 仅火枪 ${hcCnt} 国 · 仅手推炮 ${bbcCnt} 国 · 双无 ${noneCnt} 国`,
     methodologyNotes: topicContent.methodologyNotes ?? [],
@@ -250,7 +249,6 @@ export const arenaFastImperialAdapter: StrategyTopicAdapter<FastImperialState> =
   mapId: 'arena',
   topicSlug: 'fast-imperial',
   requiresRelicData: false,
-  civMode: 'single',
   supportedAges: [4],
   defaultAge: 4,
   defaultCiv: 'Turks',
@@ -275,7 +273,7 @@ export const arenaFastImperialAdapter: StrategyTopicAdapter<FastImperialState> =
   onCivOrAgeChange(prev: FastImperialState, nextShared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps) {
     return sanitizeFastImperialForCiv(prev, nextShared.civ, deps.core, deps.trees);
   },
-  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps) {
     if (patch.civ !== undefined) return patchFastImperialCiv(currentSp, patch.civ, deps.core, deps.trees);
     return { nextSp: new URLSearchParams(currentSp), removedLabels: [] };
   },

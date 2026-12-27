@@ -54,7 +54,6 @@
 
 .st-note-info { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-2); color: var(--color-text-2); font-size: 13px; }
 .st-note-warn { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-warn-soft); color: var(--color-warn); font-size: 13px; }
-.st-mirror-box { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid var(--color-warn); background: var(--color-warn-soft); }
 
 .st-kpi-main { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; margin-bottom: 12px; border-radius: 16px; background: var(--color-route-current); color: var(--color-on-route-current); }
 .st-kpi-kicker { font-size: 13px; font-weight: 600; opacity: 0.9; }
@@ -95,13 +94,11 @@
 
 .st-civ-card, .st-56-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
 .st-civ-card.is-self, .st-56-card.is-self { border-color: var(--color-accent); }
-.st-civ-card.is-opp, .st-56-card.is-opp { border-color: var(--color-link); }
 .st-civ-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .st-civ-id { display: inline-flex; align-items: center; gap: 6px; color: var(--color-text); font-size: 14px; }
 .st-civ-tags { display: inline-flex; gap: 4px; }
 .st-role-tag { padding: 2px 7px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; }
 .st-role-tag.is-self { background: var(--color-accent-soft); color: var(--color-accent); }
-.st-role-tag.is-opp { background: var(--color-tag); color: var(--color-link); }
 .st-civ-summary { margin: 0; font-size: 13px; color: var(--color-text); line-height: 1.45; }
 .st-civ-cond { margin: 0; font-size: 12px; color: var(--color-muted); line-height: 1.45; }
 .st-civ-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -112,20 +109,14 @@
 .st-evidence-dl dt { font-weight: 700; color: var(--color-muted); }
 .st-evidence-dl dd { margin: 0; color: var(--color-text-2); }
 
-.st-pair-compare { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-line); }
-.st-pair-grid { display: grid; gap: 8px; margin-top: 8px; }
-.st-pair-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--color-surface-2); font-size: 13px; }
-.st-pair-label { font-weight: 700; color: var(--color-muted); }
-.st-pair-val { color: var(--color-text); }
-
 .st-56-wrap { margin-top: 14px; }
 .st-56-grid-wrap { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
 .st-56-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .st-56-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; color: var(--color-text-2); line-height: 1.4; }
 
-.st-footer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.st-footer-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .st-bullet-list { margin: 8px 0 0; padding-left: 18px; color: var(--color-text-2); font-size: 13px; line-height: 1.55; }
-.st-tool-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.st-tool-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 8px; }
 .st-tool-link { display: flex; flex-direction: column; gap: 4px; min-height: 44px; padding: 12px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; font-size: 13px; }
 .st-tool-link:hover { border-color: var(--color-accent-border); }
 .st-tool-link.is-disabled { opacity: 0.72; }
@@ -147,7 +138,6 @@
   .st-workbench-grid, .st-cols-grid, .st-56-grid, .st-footer-grid, .st-tool-links { grid-template-columns: minmax(0, 1fr); }
   .st-filter-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   .st-search-wrap { max-width: none; width: 100%; }
-  .st-pair-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .st-page { gap: 12px; }

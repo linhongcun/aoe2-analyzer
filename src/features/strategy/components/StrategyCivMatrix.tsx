@@ -1,22 +1,18 @@
-/** 通用 56 国三栏机制矩阵、筛选、双方对照与逐国核对表（issue 2644）。 */
+/** 通用 56 国三栏纯自身机制矩阵、筛选与逐国核对表（issue 2644 / issue 2666）。 */
 import { useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../../data';
 import type { StrategyCivHighlight, StrategyColumnMeta } from '../../../data/mapStrategies';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import type { StrategyCivMode, StrategyColumnKey, StrategyMatrixCivRow, StrategyPairSummaryRow } from '../strategyWorkbenchContract';
+import type { StrategyColumnKey, StrategyMatrixCivRow } from '../strategyWorkbenchContract';
 
 export interface StrategyCivMatrixProps {
   readonly columns: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];
   readonly highlights: readonly StrategyCivHighlight[];
   readonly rows56: readonly StrategyMatrixCivRow[];
-  readonly pairSummary: readonly StrategyPairSummaryRow[];
   readonly selfCiv: string;
-  readonly oppCiv: string;
-  readonly civMode?: StrategyCivMode;
   readonly matrixSummaryLine?: string;
-  readonly roleLabels?: { readonly self: string; readonly opp: string };
-  readonly onAssignCiv: (role: 'self' | 'opp', civEn: string) => void;
+  readonly onAssignCiv: (civEn: string) => void;
   readonly onBackToWorkbench: () => void;
 }
 
@@ -45,16 +41,11 @@ export function StrategyCivMatrix({
   columns,
   highlights,
   rows56,
-  pairSummary,
   selfCiv,
-  oppCiv,
-  civMode = 'dual',
   matrixSummaryLine,
-  roleLabels = { self: '己方', opp: '对手' },
   onAssignCiv,
   onBackToWorkbench,
 }: StrategyCivMatrixProps) {
-  const isSingle = civMode === 'single';
   const [filter, setFilter] = useState<ColFilter>('all');
   const [query, setQuery] = useState('');
   const [expandedCols, setExpandedCols] = useState<Record<StrategyColumnKey, boolean>>({ A: false, B: false, C: false });
@@ -86,15 +77,11 @@ export function StrategyCivMatrix({
     return set.size;
   }, [filteredByCol]);
 
-  const assign = (role: 'self' | 'opp', civEn: string) => {
+  const assign = (civEn: string) => {
+    if (civEn === selfCiv) return;
     const zh = civByEn(civEn)?.zh ?? civEn;
-    if (isSingle && civEn === selfCiv) return;
-    onAssignCiv(role, civEn);
-    setAnnounce(
-      isSingle
-        ? `已将${zh}代入推演，结果已更新。`
-        : `已将${zh}设为${role === 'self' ? roleLabels.self : roleLabels.opp}，结果已更新。`,
-    );
+    onAssignCiv(civEn);
+    setAnnounce(`已将${zh}代入推演，结果已更新。`);
   };
 
   const clearFilters = () => {
@@ -105,20 +92,13 @@ export function StrategyCivMatrix({
 
   const visibleCols = filter === 'all' ? columns : columns.filter((c) => c.key === filter);
   const selfZh = civByEn(selfCiv)?.zh ?? selfCiv;
-  const oppZh = civByEn(oppCiv)?.zh ?? oppCiv;
 
   return (
     <section id="strategy-civ-matrix" className="st-card st-matrix" aria-labelledby="st-matrix-heading">
       <div className="st-section-head">
         <div>
           <h2 id="st-matrix-heading" tabIndex={-1}>文明机制</h2>
-          <p className="st-muted">
-            {isSingle ? (
-              '按自身机制选文明，代入后更新推演。未核实的效果不参与计算。'
-            ) : (
-              <><span className="num nw">56 国</span> · 按机制对照。同一文明可出现在多栏，没有专项加成也能选入对照，未核实的效果不参与计算。</>
-            )}
-          </p>
+          <p className="st-muted">按自身机制选文明，代入后更新推演。未核实的效果不参与计算。</p>
         </div>
         <button type="button" className="st-btn st-btn-ghost" onClick={onBackToWorkbench}>
           <Icon name="arrow-up" className="ic" />
@@ -133,7 +113,7 @@ export function StrategyCivMatrix({
           </button>
           {columns.map((col) => (
             <button key={col.key} type="button" className="st-chip" aria-pressed={filter === col.key} onClick={() => setFilter(col.key)}>
-              {col.key} {isSingle ? (col.shortTitle ?? col.title) : col.title}
+              {col.key} {col.shortTitle ?? col.title}
             </button>
           ))}
         </div>
@@ -158,17 +138,13 @@ export function StrategyCivMatrix({
       </div>
 
       <div className="st-matrix-status" role="status" aria-live="polite">
-        {isSingle ? (
-          <>找到 <span className="num nw">{matchedCivCount}</span> 个亮点文明 · 当前文明为{selfZh}{announce ? ` · ${announce}` : ''}</>
-        ) : (
-          <>找到 <span className="num nw">{matchedCivCount}</span> 个文明{announce ? ` · ${announce}` : ''}</>
-        )}
+        找到 <span className="num nw">{matchedCivCount}</span> 个亮点文明 · 当前文明为{selfZh}{announce ? ` · ${announce}` : ''}
       </div>
 
       {matchedCivCount === 0 ? (
         <div className="st-empty-box">
-          <p>{isSingle ? '没有匹配的文明亮点。试试其他名称或机制。' : '没有匹配的文明机制。'}</p>
-          <button type="button" className="st-btn st-btn-secondary" onClick={clearFilters}>{isSingle ? '清空筛选' : '清除筛选'}</button>
+          <p>没有匹配的文明亮点。试试其他名称或机制。</p>
+          <button type="button" className="st-btn st-btn-secondary" onClick={clearFilters}>清空筛选</button>
         </div>
       ) : (
         <div className={`st-cols-grid${visibleCols.length === 1 ? ' is-single' : ''}`}>
@@ -199,42 +175,29 @@ export function StrategyCivMatrix({
                     const evOpen = openEvidenceKey === cardKey;
                     const evId = `st-ev-card-${col.key}-${item.civ}`;
                     const isSelf = item.civ === selfCiv;
-                    const isOpp = !isSingle && item.civ === oppCiv;
                     return (
-                      <article key={cardKey} className={`st-civ-card${isSelf ? ' is-self' : ''}${isOpp ? ' is-opp' : ''}`}>
+                      <article key={cardKey} className={`st-civ-card${isSelf ? ' is-self' : ''}`}>
                         <div className="st-civ-card-head">
                           <span className="st-civ-id">
                             {civ && <CivIcon c={civ} />}
                             <strong>{zh}</strong>
                           </span>
                           <span className="st-civ-tags">
-                            {isSelf && <span className="st-role-tag is-self">{isSingle ? '当前文明' : roleLabels.self}</span>}
-                            {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
+                            {isSelf && <span className="st-role-tag is-self">当前文明</span>}
                           </span>
                         </div>
                         <p className="st-civ-summary">{item.summary}</p>
                         <p className="st-civ-cond">{item.condition}</p>
                         <div className="st-civ-actions">
-                          {isSingle ? (
-                            <button
-                              type="button"
-                              className="st-mini-btn"
-                              aria-pressed={isSelf}
-                              aria-label={isSelf ? `${zh}，已代入` : `将${zh}代入推演`}
-                              onClick={() => assign('self', item.civ)}
-                            >
-                              {isSelf ? '已代入' : '代入推演'}
-                            </button>
-                          ) : (
-                            <>
-                              <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${zh}设为${roleLabels.self}`} onClick={() => assign('self', item.civ)}>
-                                设为{roleLabels.self}
-                              </button>
-                              <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${zh}设为${roleLabels.opp}`} onClick={() => assign('opp', item.civ)}>
-                                设为{roleLabels.opp}
-                              </button>
-                            </>
-                          )}
+                          <button
+                            type="button"
+                            className="st-mini-btn"
+                            aria-pressed={isSelf}
+                            aria-label={isSelf ? `${zh}，已代入` : `将${zh}代入推演`}
+                            onClick={() => assign(item.civ)}
+                          >
+                            {isSelf ? '已代入' : '代入推演'}
+                          </button>
                           <button
                             type="button"
                             className="st-mini-btn"
@@ -302,21 +265,6 @@ export function StrategyCivMatrix({
         </div>
       )}
 
-      {!isSingle && (
-        <div className="st-pair-compare" aria-label="当前双方对照">
-          <h3>双方对照：{selfZh} 与 {oppZh}</h3>
-          <div className="st-pair-grid">
-            {pairSummary.map((row) => (
-              <div key={row.label} className="st-pair-row">
-                <span className="st-pair-label">{row.label}</span>
-                <span className="st-pair-val"><strong>{selfZh}：</strong>{row.selfValue}</span>
-                <span className="st-pair-val"><strong>{oppZh}：</strong>{row.oppValue}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="st-56-wrap">
         <button
           type="button"
@@ -332,23 +280,21 @@ export function StrategyCivMatrix({
         {tableOpen && (
           <div id="strategy-56-table" className="st-56-grid-wrap">
             <p className="st-muted-xs">
-              {isSingle && matrixSummaryLine ? matrixSummaryLine : '按文明核对当前时代的准入和基础值，具体修正见依据。'}
+              {matrixSummaryLine ?? '按文明核对当前时代的准入和基础值，具体修正见依据。'}
             </p>
             <div className="st-56-grid">
               {rows56.map((row) => {
                 const isSelf = row.civEn === selfCiv;
-                const isOpp = !isSingle && row.civEn === oppCiv;
                 const rowEvId = `st-ev-row-${row.civEn}`;
                 return (
-                  <article key={row.civEn} className={`st-56-card${isSelf ? ' is-self' : ''}${isOpp ? ' is-opp' : ''}`}>
+                  <article key={row.civEn} className={`st-56-card${isSelf ? ' is-self' : ''}`}>
                     <div className="st-civ-card-head">
                       <span className="st-civ-id">
                         <CivIcon c={{ en: row.civEn }} />
                         <strong>{row.civZh}</strong>
                       </span>
                       <span className="st-civ-tags">
-                        {isSelf && <span className="st-role-tag is-self">{isSingle ? '当前文明' : roleLabels.self}</span>}
-                        {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
+                        {isSelf && <span className="st-role-tag is-self">当前文明</span>}
                       </span>
                     </div>
                     <ul className="st-56-lines">
@@ -357,22 +303,15 @@ export function StrategyCivMatrix({
                       <li><span className="st-col-key">{columns[2].key}</span> {row.cols[2]}</li>
                     </ul>
                     <div className="st-civ-actions">
-                      {isSingle ? (
-                        <button
-                          type="button"
-                          className="st-mini-btn"
-                          aria-pressed={isSelf}
-                          aria-label={isSelf ? `${row.civZh}，已代入` : `将${row.civZh}代入推演`}
-                          onClick={() => assign('self', row.civEn)}
-                        >
-                          {isSelf ? '已代入' : '代入推演'}
-                        </button>
-                      ) : (
-                        <>
-                          <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${row.civZh}设为${roleLabels.self}`} onClick={() => assign('self', row.civEn)}>设为{roleLabels.self}</button>
-                          <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${row.civZh}设为${roleLabels.opp}`} onClick={() => assign('opp', row.civEn)}>设为{roleLabels.opp}</button>
-                        </>
-                      )}
+                      <button
+                        type="button"
+                        className="st-mini-btn"
+                        aria-pressed={isSelf}
+                        aria-label={isSelf ? `${row.civZh}，已代入` : `将${row.civZh}代入推演`}
+                        onClick={() => assign(row.civEn)}
+                      >
+                        {isSelf ? '已代入' : '代入推演'}
+                      </button>
                       {row.evidenceItems.length > 0 && (
                         <button
                           type="button"

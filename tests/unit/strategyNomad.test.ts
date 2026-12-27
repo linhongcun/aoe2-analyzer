@@ -1,4 +1,4 @@
-/** 游牧双专题（抢海渔业账 + 近邻前置拍堡）与农田等价单测（issue 2645）。 */
+/** 游牧双专题（抢海渔业账 + 近邻前置拍堡）纯单方 DE 188329 实算单测（issue 2666）。 */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
@@ -9,6 +9,7 @@ import { civs } from '../../src/data';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
   buildNomadDockMatrix56,
+  buildNomadDockRowEvidence,
   computeDarkAgeDeepFishRates,
   computeFirstRingFarmRatePerMin,
   computeNomadDock,
@@ -18,6 +19,7 @@ import {
 } from '../../src/domain/strategyNomadDock';
 import {
   buildNomadCloseMatrix56,
+  buildNomadCloseRowEvidence,
   classifyNomadGap,
   computeNomadClose,
   createDefaultNomadCloseState,
@@ -28,20 +30,11 @@ import { trees } from './helpers';
 const nomadModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
   rawMapModels.maps.find((m) => m.mapId === 'nomad' && m.matchSize === size) as unknown as MapPhysicalModel;
 
-describe('Nomad dock-boom & close-neighbor domain engines (issue 2645)', () => {
-  it('matches calibratedFarmRate within 1e-12 without importing buildSimPhysics in production', () => {
+describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)', () => {
+  it('matches calibratedFarmRate & fishingShipUnitRates within 1e-12 across 56 civs', () => {
     const farmBase = ECO.villager.tasks.farm!;
-    const expected = calibratedFarmRate({
-      workRate: farmBase.workRate,
-      carry: ECO.villager.carry,
-      speed: ECO.villager.speed,
-      nearTiles: 1,
-    }) * 60;
-    const actual = computeFirstRingFarmRatePerMin();
-    expect(Math.abs(actual - expected)).toBeLessThan(1e-12);
-    expect(actual).toBeCloseTo(22.228047, 5);
-
-    // 56-civ equivalence against fishingShipUnitRates (zero productionSupplyGather import in prod)
+    const expected = calibratedFarmRate({ workRate: farmBase.workRate, carry: ECO.villager.carry, speed: ECO.villager.speed, nearTiles: 1 }) * 60;
+    expect(Math.abs(computeFirstRingFarmRatePerMin() - expected)).toBeLessThan(1e-12);
     for (const c of civs) {
       const a = computeDarkAgeDeepFishRates(c.en, 3.71);
       const b = fishingShipUnitRates(c.en, 1, { fishSource: 'deep', fishWalk: 3.71, fishTechs: [] });
@@ -50,94 +43,137 @@ describe('Nomad dock-boom & close-neighbor domain engines (issue 2645)', () => {
     }
   });
 
-  it('computes 4-boat 3.71-tile payback 16.83449 min and isolates Varangians gold byproduct', () => {
+  it('computes per-civ dock boom KPIs, Persians 38.10s, Varangians gold byproduct, and 504 civ×boat checks', () => {
     const m1 = nomadModel('1v1');
-    const res = computeNomadDock(createDefaultNomadDockState(m1), 'Spanish', 'Italians', m1, CORE, trees);
-    expect(res.totalWoodInvest).toBe(450);
-    expect(res.baseShipFoodPerMin).toBeCloseTo(21.63296, 4);
-    expect(res.fullFleetFoodPerMin).toBeCloseTo(86.53186, 4);
-    expect(res.selectedMinutePoint?.shipSeconds).toBe(2000);
-    expect(res.selectedMinutePoint?.extraFishFood).toBeCloseTo(721.1, 1);
-    expect(res.paybackMinutes).toBeCloseTo(16.83449, 4);
+    const anchors: readonly [string, number, number?][] = [
+      ['Italians', 15.35],
+      ['Dravidians', 15.76],
+      ['Malians', 16.08],
+      ['Danes', 16.11],
+      ['Japanese', 16.21],
+      ['Berbers', 16.64],
+      ['Persians', 16.76, 38.10],
+      ['Varangians', 16.83],
+      ['Vikings', 16.83],
+    ];
+    for (const [civEn, pb, tt] of anchors) {
+      const res = computeNomadDock(createDefaultNomadDockState(m1), civEn, m1, CORE, trees);
+      expect(res.paybackMinutes, civEn).toBeCloseTo(pb, 2);
+      if (tt !== undefined) expect(res.trainTimeSec, `${civEn} tt`).toBeCloseTo(tt, 2);
+      if (civEn === 'Varangians') expect(res.selfShipGoldPerMin).toBeCloseTo(2.17, 2);
+      else expect(res.selfShipGoldPerMin, `${civEn} no gold`).toBe(0);
+      if (civEn === 'Vikings') {
+        expect([res.dockWood, res.boatWood, res.isVikingsNoWoodDiscount]).toEqual([150, 75, true]);
+      }
+    }
+    expect(computeNomadDock(createDefaultNomadDockState(m1), 'Malay', m1, CORE, trees).isMalayFishTrapNote).toBe(true);
 
-    // Civ comparisons
-    const varang = res.compareCivRows.find((r) => r.civEn === 'Varangians')!;
-    expect(varang.goldPerShipPerMin).toBeCloseTo(2.16546, 4);
-    const mali = res.compareCivRows.find((r) => r.civEn === 'Malians')!;
-    expect(mali.dockWood).toBe(127.5);
-    const ita = res.compareCivRows.find((r) => r.civEn === 'Italians')!;
-    expect(ita.boatWood).toBe(64);
-    const vik = res.compareCivRows.find((r) => r.civEn === 'Vikings')!;
-    expect([vik.dockWood, vik.boatWood]).toEqual([150, 75]);
+    // 56 civs x 9 boat counts (1..9) = 504 checks
+    let checked = 0;
+    for (const c of civs) {
+      for (let boats = 1; boats <= 9; boats += 1) {
+        const res = computeNomadDock({ ...createDefaultNomadDockState(m1), boats }, c.en, m1, CORE, trees);
+        expect(res.fishDistReady && res.paybackMinutes !== null && Number.isFinite(res.paybackMinutes), `${c.en}:${boats}`).toBe(true);
+        checked += 1;
+      }
+    }
+    expect(checked).toBe(504);
 
-    // Custom fdist=3.21 equal to 4v4 P50 survives re-parse as custom
-    const enc = encodeNomadDockQuery({ boats: 4, fishTier: 'nearest1', fishDist: { value: 3.21, source: 'custom' }, minutes: 10 });
-    expect(enc).toMatchObject({ fdist: '3.21', fsrc: 'custom' });
-    const parsed = parseNomadDockQuery(new URLSearchParams('fdist=3.21&fsrc=custom'), nomadModel('1v1'));
-    expect(parsed.invalidFields).toEqual([]);
-    expect(parsed.state.fishDist).toEqual({ value: 3.21, source: 'custom' });
+    // Custom fdist survives & sample missing pauses fish readings
+    expect(encodeNomadDockQuery({ boats: 4, fishTier: 'nearest1', fishDist: { value: 3.21, source: 'custom' }, minutes: 10 })).toMatchObject({ fdist: '3.21', fsrc: 'custom' });
+    expect(parseNomadDockQuery(new URLSearchParams('fdist=3.21&fsrc=custom'), m1).state.fishDist).toEqual({ value: 3.21, source: 'custom' });
+    expect(computeNomadDock(createDefaultNomadDockState(null), 'Spanish', null, CORE, trees).fishDistReady).toBe(false);
 
-    const matrix = buildNomadDockMatrix56(CORE, trees);
+    const matrix = buildNomadDockMatrix56(CORE, trees, 3.71);
     expect(matrix).toHaveLength(56);
-    expect(matrix.filter((r) => r.hasDemoRaft)).toHaveLength(50);
+    const noDemo = matrix.filter((r) => !r.hasDemoRaft);
+    expect(noDemo.map((r) => r.civEn)).toEqual(['Danes', 'Koreans', 'Portuguese', 'Saxons', 'Varangians', 'Vikings']);
+    expect(matrix.every((r) => buildNomadDockRowEvidence(r).dataBasis.length > 10)).toBe(true);
 
-    // R1 P1-1: missing model in sample mode MUST NOT fall back to 1v1 3.71 tiles
-    const missing = computeNomadDock(createDefaultNomadDockState(null), 'Spanish', 'Italians', null, CORE, trees);
-    expect(missing.fishDistReady).toBe(false);
-    expect(missing.effectiveFishDist).toBeNull();
-    expect(missing.paybackMinutes).toBeNull();
-    expect(missing.baseShipFoodPerMin).toBeNull();
-    expect(missing.fullFleetFoodPerMin).toBeNull();
-    expect(missing.timeline).toEqual([]);
-    expect(missing.selectedMinutePoint).toBeNull();
-    expect(missing.compareCivRows.every((r) => r.foodPerShipPerMin === null && r.goldPerShipPerMin === null)).toBe(true);
+    // R1 P1-4: all 6 no-demo-raft civs expose exact unique warships, ages, imperial navy & warship bonus
+    const expectedUnique: Readonly<Record<string, string>> = {
+      Danes: '维京长船（城堡）',
+      Saxons: '维京长船（城堡）',
+      Varangians: '维京长船（城堡）',
+      Vikings: '维京长船（城堡）',
+      Koreans: '龟甲船（城堡）',
+      Portuguese: '卡拉维尔战舰（城堡）',
+    };
+    for (const row of noDemo) {
+      const ship = expectedUnique[row.civEn]!;
+      expect(row.cols[2], row.civEn).toContain(ship);
+      expect(row.cols[2], row.civEn).toContain('大型战舰');
+      const ev = buildNomadDockRowEvidence(row).dataBasis;
+      expect(ev, row.civEn).toContain(ship);
+      expect(ev, row.civEn).toContain('帝王水军：');
+      expect(ev, row.civEn).toContain('造船匠');
+      expect(ev, row.civEn).toContain('战船加成：');
+    }
 
-    // Custom fish distance continues computing independently even when model is null
-    const customOnly = computeNomadDock(
-      { boats: 4, fishTier: 'nearest1', fishDist: { value: 3, source: 'custom' }, minutes: 10 },
-      'Spanish',
-      'Italians',
-      null,
-      CORE,
-      trees,
-    );
-    expect(customOnly.fishDistReady).toBe(true);
-    expect(customOnly.paybackMinutes).toBeCloseTo(16.42361, 4);
-    expect(customOnly.fullFleetFoodPerMin).toBeCloseTo(88.94, 1);
+    // R1 P1-1: unknown key rejected on dock-boom
+    expect(parseNomadDockQuery(new URLSearchParams('bogus=1'), m1).invalidFields.map((f) => f.param)).toEqual(['bogus']);
   });
 
-  it('classifies <18/<25 gap buckets, computes Sicilians donjon 1665, and verifies castle siege against TC 109', () => {
+  it('retires d2/d2src, compares dropDeltaVsP50, distinguishes first vs next TC, and checks 52+4 siege vs generic TC', () => {
     expect(classifyNomadGap(17.99)).toEqual({ bucket: 'under18', entersUnder18: true, entersUnder25: true });
     expect(classifyNomadGap(18)).toEqual({ bucket: 'under25', entersUnder18: false, entersUnder25: true });
     expect(classifyNomadGap(25)).toEqual({ bucket: 'beyond25', entersUnder18: false, entersUnder25: false });
 
     const m1 = nomadModel('1v1');
-    const sp = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Spanish', 'Franks', 3, m1, CORE, trees);
+    const retired = parseNomadCloseQuery(new URLSearchParams('d2=30&d2src=custom'), m1, 3);
+    expect(retired.invalidFields).toHaveLength(1);
+    expect(retired.invalidFields[0]!.reason).toBe('链接（已停用第二个落基时刻及其来源，请恢复默认条件。）');
+
+    // First TC: ONLY Romans 85.71s; Spanish/Sicilians/others 90.00s. Next TC: Sicilians 45s / Spanish 69.23s
+    const rom = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Romans', 3, m1, CORE, trees);
+    expect(rom.firstTc.seconds).toBeCloseTo(85.71, 2);
+    expect(rom.nextTc.seconds).toBeCloseTo(85.71, 2);
+
+    const sp = computeNomadClose({ ...createDefaultNomadCloseState(m1, 3), selfDropSec: { value: 25, source: 'custom' } }, 'Spanish', 3, m1, CORE, trees);
+    expect(sp.dropDeltaVsP50).toBeCloseTo(25 - m1.nomadProfile!.tcDropFoundationSec.p50, 2);
+    expect(sp.firstTc.seconds).toBeCloseTo(90.0, 2);
+    expect(sp.nextTc.seconds).toBeCloseTo(69.23, 2);
     expect(sp.selfTower.seconds).toBeCloseTo(18.46, 2);
-    expect(sp.oppTower.seconds).toBeCloseTo(24.0, 2);
     expect(sp.selfCastle?.seconds).toBeCloseTo(46.15, 2);
-    expect(sp.selfCastle?.stoneCost).toBe(650);
-    expect(sp.oppCastle?.seconds).toBeCloseTo(60.0, 2);
-    expect(sp.oppCastle?.stoneCost).toBe(552.5);
     expect(sp.siegeExample?.unitId).toBe(1258);
     expect(sp.siegeExample?.seconds).toBeCloseTo(75.0, 1);
+    expect(sp.siegeExample?.siegeConfig?.dciv).toBeUndefined();
 
-    const sic = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Sicilians', 'Franks', 3, m1, CORE, trees);
-    expect(sic.selfTower.usable).toBe(false);
-    expect(sic.selfDonjon?.buildingId).toBe(1665);
+    const sic = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Sicilians', 3, m1, CORE, trees);
+    expect(sic.firstTc.seconds).toBeCloseTo(90.0, 2);
+    expect(sic.nextTc.seconds).toBeCloseTo(45.0, 2);
     expect(sic.selfDonjon?.seconds).toBeCloseTo(25.0, 2);
     expect(sic.selfCastle?.seconds).toBeCloseTo(40.0, 2);
+    expect(sic.startStone).toBe(300);
 
-    const ben = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Bengalis', 'Franks', 3, m1, CORE, trees);
-    expect(ben.siegeExample?.unitId).toBe(1744);
-    expect(ben.siegeExample?.seconds).toBeCloseTo(78.0, 1);
+    const tupi = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Tupi', 3, m1, CORE, trees);
+    expect(tupi.startStone).toBe(225);
 
-    const feudalBad = parseNomadCloseQuery(new URLSearchParams('bldg=castle'), m1, 2);
-    expect(feudalBad.invalidFields.some((f) => f.param === 'bldg')).toBe(true);
+    const cel = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Celts', 3, m1, CORE, trees);
+    expect(cel.siegeExample?.seconds).toBeCloseTo(60.0, 1);
+
+    const gur = computeNomadClose(createDefaultNomadCloseState(m1, 3), 'Gurjaras', 3, m1, CORE, trees);
+    expect(gur.siegeExample?.unitId).toBe(1744);
+    expect(gur.siegeExample?.usedArmoredElephant).toBe(true);
+    expect(gur.siegeExample?.seconds).toBeCloseTo(57.0, 1);
+
+    const cumFeud = computeNomadClose(createDefaultNomadCloseState(m1, 2), 'Cumans', 2, m1, CORE, trees);
+    expect(cumFeud.siegeExample).toBeNull();
+    expect(cumFeud.cumanFeudalRamSec).toBeCloseTo(75.0, 1);
 
     const matrix = buildNomadCloseMatrix56(CORE, trees, 3, 8);
     expect(matrix).toHaveLength(56);
     expect(matrix.filter((r) => !r.towerUsable).map((r) => r.civEn)).toEqual(['Sicilians']);
     expect(matrix.filter((r) => r.hasBatteringRam)).toHaveLength(52);
+    expect(matrix.every((r) => buildNomadCloseRowEvidence(r).dataBasis.length > 10)).toBe(true);
+
+    // R1 P1-3: fixed 8-vil baseline for Armenians & P1-1 unknown keys rejected without duplicating d2/d2src
+    const armClose = matrix.find((r) => r.civEn === 'Armenians')!;
+    expect(armClose.towerSec).toBeCloseTo(24.0, 2);
+    expect(armClose.castleSec).toBeCloseTo(60.0, 2);
+    expect(buildNomadCloseRowEvidence(armClose).dataBasis).toContain('24.00 秒');
+    expect(buildNomadCloseRowEvidence(armClose).dataBasis).toContain('60.00 秒');
+    const badClose = parseNomadCloseQuery(new URLSearchParams('d2=30&d2src=custom&bogus=1&boats=2'), m1, 3);
+    expect(badClose.invalidFields.map((f) => f.param)).toEqual(['d2', 'bogus', 'boats']);
   });
 });

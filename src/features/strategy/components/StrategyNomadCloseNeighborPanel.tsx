@@ -1,4 +1,4 @@
-/** 游牧专题二「近邻前置拍堡」控制与结果懒加载面板（issue 2645）。 */
+/** 游牧专题二「近邻前置拍堡」纯单方控制与结果懒加载面板（issue 2666）。 */
 import { useMemo } from 'react';
 import { civByEn, type Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -18,49 +18,52 @@ import { fmt1, fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
 
+const fmtGap = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(2))));
+const fmtDmg = (n: number) => String(Number(n.toFixed(2)));
+
 export interface StrategyNomadCloseProps {
   readonly core: Core;
   readonly trees: Trees;
   readonly model: MapPhysicalModel | null;
   readonly civ: string;
-  readonly opp: string;
   readonly age: StrategyAge;
   readonly state: NomadCloseState;
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string; age?: StrategyAge }) => void;
+  readonly onChangeShared: (patch: { civ?: string; age?: StrategyAge }) => void;
   readonly onChangeState: (next: NomadCloseState) => void;
+  readonly onPatchQuery?: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
   readonly onResetTopic: () => void;
 }
 
 export function StrategyNomadCloseControls({
-  model, civ, opp, age, state, invalidFields, onChangeShared, onChangeState,
+  model, civ, age, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
 }: Omit<StrategyNomadCloseProps, 'core' | 'trees' | 'onResetTopic'>) {
   const win = resolveDropWindow(model);
   const shownD1 = state.selfDropSec.source === 'custom' ? state.selfDropSec.value : (win?.p50 ?? null);
-  const shownD2 = state.oppDropSec.source === 'custom' ? state.oppDropSec.value : (win?.p50 ?? null);
   const minDrop = win?.min ?? 0;
   const maxDrop = win?.max ?? 600;
+  const defaultBldg: NomadBuildingKind = age === 2 ? 'tower' : 'castle';
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
 
+  const patchParam = (patch: Readonly<Record<string, string | undefined>>, next: NomadCloseState) => {
+    if (onPatchQuery) onPatchQuery(patch);
+    else onChangeState(next);
+  };
+
   const gapDraft = useStrategyNumericDraft({
-    key: 'close-gap', param: 'gap', fieldId: 'st-close-gap', label: '敌我落城距',
+    key: 'close-gap', param: 'gap', fieldId: 'st-close-gap', label: '预设近邻间距',
     value: state.gapTiles, min: 0, max: 300, maxDecimals: 2,
-    onCommit: (gapTiles) => onChangeState({ ...state, gapTiles }),
+    onCommit: (gapTiles) => patchParam({ gap: gapTiles !== 18 ? String(gapTiles) : undefined }, { ...state, gapTiles }),
   });
   const d1Draft = useStrategyNumericDraft({
     key: 'close-d1', param: 'd1', fieldId: 'st-close-d1', label: '己方落基秒数',
     value: shownD1, min: minDrop, max: maxDrop, maxDecimals: 2,
-    onCommit: (v) => onChangeState({ ...state, selfDropSec: { value: v, source: 'custom' } }),
-  });
-  const d2Draft = useStrategyNumericDraft({
-    key: 'close-d2', param: 'd2', fieldId: 'st-close-d2', label: '对手落基秒数',
-    value: shownD2, min: minDrop, max: maxDrop, maxDecimals: 2,
-    onCommit: (v) => onChangeState({ ...state, oppDropSec: { value: v, source: 'custom' } }),
+    onCommit: (v) => patchParam({ d1: String(v), d1src: 'custom' }, { ...state, selfDropSec: { value: v, source: 'custom' } }),
   });
   const buildersDraft = useStrategyNumericDraft({
     key: 'close-b', param: 'b', fieldId: 'st-close-b', label: '施工村民数',
     value: state.builders, min: 1, max: 200, integer: true,
-    onCommit: (builders) => onChangeState({ ...state, builders }),
+    onCommit: (builders) => patchParam({ b: builders !== 8 ? String(builders) : undefined }, { ...state, builders }),
   });
 
   const bldgOptions: readonly [NomadBuildingKind, string][] = age >= 3
@@ -70,15 +73,9 @@ export function StrategyNomadCloseControls({
   return (
     <section className="st-card st-controls" aria-label="近邻前置拍堡条件">
       <h2>近邻拍堡条件</h2>
-      <div className="st-field-pair">
-        <div className="st-field">
-          <span className="st-label">己方文明</span>
-          <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
-        </div>
-        <div className="st-field">
-          <span className="st-label">对手文明</span>
-          <CivPicker id="strategy-civ-opp" label="对手文明" value={opp} onChange={(next) => onChangeShared({ opp: next })} compactTrigger />
-        </div>
+      <div className="st-field">
+        <span className="st-label">己方文明</span>
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
       </div>
 
       <div className="st-field">
@@ -89,23 +86,20 @@ export function StrategyNomadCloseControls({
           variant="inline"
           value={String(age)}
           options={buildAgeOptions([2, 3])}
-          onChange={(next) => {
-            const nextAge = Number(next) as StrategyAge;
-            onChangeShared({ age: nextAge });
-          }}
+          onChange={(next) => onChangeShared({ age: Number(next) as StrategyAge })}
         />
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-close-gap">敌我落城距（0–300 格，仅分档）</label>
-        <div className="st-chip-wrap" role="group" aria-label="落城距快捷档">
+        <label className="st-label" htmlFor="st-close-gap">预设近邻间距（格）</label>
+        <div className="st-chip-wrap" role="group" aria-label="近邻间距快捷档">
           {NOMAD_GAP_PRESETS.map((g) => (
             <button
               key={g}
               type="button"
               className="st-chip"
-              aria-pressed={state.gapTiles === g}
-              onClick={() => { gapDraft.clear(); onChangeState({ ...state, gapTiles: g }); }}
+              aria-pressed={!hasErr('gap') && state.gapTiles === g}
+              onClick={() => { gapDraft.clear(); patchParam({ gap: g !== 18 ? String(g) : undefined }, { ...state, gapTiles: g }); }}
             >
               <span className="num nw">{g} 格</span>
             </button>
@@ -123,14 +117,14 @@ export function StrategyNomadCloseControls({
         />
       </div>
 
-      <div className="st-field-pair">
-        <div className="st-field">
-          <div className="st-label-row">
-            <label className="st-label" htmlFor="st-close-d1">己方落基（秒）</label>
-            <span className={`st-source-badge${state.selfDropSec.source === 'sample_default' ? ' is-sample' : ''}`}>
-              {state.selfDropSec.source === 'custom' ? '自定义' : '样本'}
-            </span>
-          </div>
+      <div className="st-field">
+        <div className="st-label-row">
+          <label className="st-label" htmlFor="st-close-d1">己方落基（秒）</label>
+          <span className={`st-source-badge${state.selfDropSec.source === 'sample_default' ? ' is-sample' : ''}`}>
+            {state.selfDropSec.source === 'custom' ? '自定义' : '样本默认'}
+          </span>
+        </div>
+        <div className="st-stepper-row">
           <input
             id="st-close-d1"
             type="text"
@@ -142,43 +136,33 @@ export function StrategyNomadCloseControls({
             onChange={(e) => d1Draft.onChange(e.target.value)}
             onBlur={d1Draft.onBlur}
           />
+          {state.selfDropSec.source === 'custom' && (
+            <button
+              type="button"
+              className="st-btn st-btn-ghost"
+              onClick={() => { d1Draft.clear(); patchParam({ d1: undefined, d1src: undefined }, { ...state, selfDropSec: { value: win?.p50 ?? null, source: 'sample_default' } }); }}
+            >
+              恢复样本
+            </button>
+          )}
         </div>
-        <div className="st-field">
-          <div className="st-label-row">
-            <label className="st-label" htmlFor="st-close-d2">对手落基（秒）</label>
-            <span className={`st-source-badge${state.oppDropSec.source === 'sample_default' ? ' is-sample' : ''}`}>
-              {state.oppDropSec.source === 'custom' ? '自定义' : '样本'}
-            </span>
-          </div>
-          <input
-            id="st-close-d2"
-            type="text"
-            inputMode="decimal"
-            className="st-num-input num"
-            value={d2Draft.text}
-            placeholder="读取中"
-            aria-invalid={hasErr('d2') || hasErr('d2src') || d2Draft.invalid || undefined}
-            onChange={(e) => d2Draft.onChange(e.target.value)}
-            onBlur={d2Draft.onBlur}
-          />
-        </div>
+        {win && (
+          <p className="st-muted-xs">
+            当前档位落基样本范围：<span className="num nw">{fmt2(win.min)}–{fmt2(win.max)} 秒</span>（P50 <span className="num nw">{fmt2(win.p50)} 秒</span>）。
+          </p>
+        )}
       </div>
-      {win && (
-        <p className="st-muted-xs">
-          当前档位落基样本范围：<span className="num nw">{fmt2(win.min)}–{fmt2(win.max)} 秒</span>（P50 <span className="num nw">{fmt2(win.p50)} 秒</span>）。
-        </p>
-      )}
 
       <div className="st-field">
         <span className="st-label">前置建筑</span>
-        <div className="st-seg-row" role="group" aria-label="前置建筑">
+        <div id="st-close-bldg" className="st-seg-row" role="group" aria-label="前置建筑">
           {bldgOptions.map(([val, label]) => (
             <button
               key={val}
               type="button"
               className="st-chip"
-              aria-pressed={state.building === val}
-              onClick={() => onChangeState({ ...state, building: val })}
+              aria-pressed={!hasErr('bldg') && state.building === val}
+              onClick={() => patchParam({ bldg: val !== defaultBldg ? val : undefined }, { ...state, building: val })}
             >
               {label}
             </button>
@@ -187,9 +171,9 @@ export function StrategyNomadCloseControls({
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-close-b">施工村民数（1–200）</label>
+        <label className="st-label" htmlFor="st-close-b">施工村民数（<span className="num nw">1–200</span>）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.max(1, state.builders - 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => { buildersDraft.clear(); const next = Math.max(1, state.builders - 1); patchParam({ b: next !== 8 ? String(next) : undefined }, { ...state, builders: next }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
@@ -202,7 +186,7 @@ export function StrategyNomadCloseControls({
             onChange={(e) => buildersDraft.onChange(e.target.value)}
             onBlur={buildersDraft.onBlur}
           />
-          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); onChangeState({ ...state, builders: Math.min(200, state.builders + 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => { buildersDraft.clear(); const next = Math.min(200, state.builders + 1); patchParam({ b: next !== 8 ? String(next) : undefined }, { ...state, builders: next }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
@@ -212,20 +196,19 @@ export function StrategyNomadCloseControls({
 }
 
 export function StrategyNomadCloseResults({
-  core, trees, model, civ, opp, age, state, invalidFields, onResetTopic,
-}: Pick<StrategyNomadCloseProps, 'core' | 'trees' | 'model' | 'civ' | 'opp' | 'age' | 'state' | 'invalidFields' | 'onResetTopic'>) {
+  core, trees, model, civ, age, state, invalidFields, onResetTopic,
+}: Pick<StrategyNomadCloseProps, 'core' | 'trees' | 'model' | 'civ' | 'age' | 'state' | 'invalidFields' | 'onResetTopic'>) {
   const blocked = invalidFields.length > 0;
   const selfZh = civByEn(civ)?.zh ?? civ;
-  const oppZh = civByEn(opp)?.zh ?? opp;
   const res = useMemo(
-    () => (blocked ? null : computeNomadClose(state, civ, opp, age, model, core, trees)),
-    [blocked, state, civ, opp, age, model, core, trees],
+    () => (blocked ? null : computeNomadClose(state, civ, age, model, core, trees)),
+    [blocked, state, civ, age, model, core, trees],
   );
 
   if (blocked || !res) {
     return (
       <section className="st-card" aria-label="近邻拍堡结果">
-        <h2>落基差、施工与拆城示例</h2>
+        <h2>落基节奏、施工与拆城</h2>
         <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认。</p>
         <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
       </section>
@@ -238,18 +221,28 @@ export function StrategyNomadCloseResults({
       ? '落入近邻区间（18–25 格，仅属 <25 格）'
       : '超过 25 格，不属于两组贴脸区间';
 
+  const deltaText = res.dropDeltaVsP50 === null
+    ? '缺少同规模落基样本，暂不计算时间差。'
+    : Math.abs(res.dropDeltaVsP50) < 0.005
+      ? '与中位数同刻'
+      : res.dropDeltaVsP50 < 0
+        ? `早 ${fmt2(Math.abs(res.dropDeltaVsP50))} 秒`
+        : `晚 ${fmt2(res.dropDeltaVsP50)} 秒`;
+
   return (
-    <section className="st-card" aria-label="落基差、施工与拆城示例">
-      <h2>落基差、施工与拆城示例</h2>
+    <section className="st-card" aria-label="落基节奏、施工与拆城">
+      <h2>落基节奏、施工与拆城</h2>
       <div className="st-kpi-main">
-        <span className="st-kpi-kicker">{selfZh} 对 {oppZh} · 落城距 <span className="num nw">{fmt1(state.gapTiles)} 格</span></span>
-        <span className="st-kpi-val num nw">
-          {res.dropDeltaSec !== null
-            ? `${res.dropDeltaSec > 0 ? '+' : ''}${fmt2(res.dropDeltaSec)} 秒`
-            : '待加载'}
-        </span>
+        <span className="st-kpi-kicker">{selfZh} · 预设近邻间距 <span className="num nw">{fmtGap(state.gapTiles)} 格</span> · 相对同规模 P50</span>
+        <span className="st-kpi-val num nw">{deltaText}</span>
         <span className="st-kpi-sub">{bucketText}</span>
       </div>
+
+      <p className="st-note-info" style={{ marginBottom: 10 }}>
+        首座城镇中心（3 民，无既有城镇中心）：<strong className="num nw">{res.firstTc.seconds !== null ? `${fmt2(res.firstTc.seconds)} 秒` : '—'}</strong>
+        ；完工后续建城镇中心（3 民）：<strong className="num nw">{res.nextTc.seconds !== null ? `${fmt2(res.nextTc.seconds)} 秒` : '—'}</strong>。
+        起始石料 <strong className="num nw">{res.startStone} 石</strong>。
+      </p>
 
       <div className="st-split-cards">
         <article className="st-sub-card">
@@ -279,7 +272,7 @@ export function StrategyNomadCloseResults({
           ) : (
             <>
               <strong>{age < 3 ? '封建不可建' : '不可建造'}</strong>
-              <p className="st-muted-xs">切换至城堡时代后可对比首堡工期</p>
+              <p className="st-muted-xs">切换至城堡时代后可查看首堡工期</p>
             </>
           )}
         </article>
@@ -288,12 +281,15 @@ export function StrategyNomadCloseResults({
       <div className="st-note-info" style={{ marginTop: 12 }}>
         {age >= 3 && res.siegeExample ? (
           <span>
-            拆敌方城镇中心（<span className="num nw">{res.siegeExample.targetHp} HP</span>）示例：
+            {res.siegeExample.usedArmoredElephant ? '本文明没有攻城锤，已改用装甲战象。 ' : ''}
+            拆通用城堡城镇中心（<span className="num nw">{res.siegeExample.targetHp} HP</span>）：
             <strong>{selfZh} {res.siegeExample.unitZh}</strong>{' '}
             <span className="num nw">1 台</span>约{' '}
             <strong className="num nw">{res.siegeExample.seconds !== null ? `${fmt1(res.siegeExample.seconds)} 秒` : '—'}</strong>
-            （<span className="num nw">{res.siegeExample.dmgPerHit ?? '—'} × {res.siegeExample.hits ?? '—'}</span> 下，不含塔或城堡火力）。
+            （<span className="num nw">{res.siegeExample.dmgPerHit !== null ? fmtDmg(res.siegeExample.dmgPerHit) : '—'} × {res.siegeExample.hits ?? '—'}</span> 下，不含塔或城堡火力）。
           </span>
+        ) : res.cumanFeudalRamSec !== null ? (
+          <span>库曼封建时代可用攻城锤，单台拆通用封建城镇中心约需 <strong className="num nw">{fmt1(res.cumanFeudalRamSec)} 秒</strong>。</span>
         ) : (
           <span>封建时代暂无攻城锤拆城镇中心示例，请切换至城堡时代查看。</span>
         )}

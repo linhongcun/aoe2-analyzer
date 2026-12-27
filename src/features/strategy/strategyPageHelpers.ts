@@ -20,9 +20,95 @@ import type {
 export interface SavedTopicEntry {
   readonly size: MapMatchSize;
   readonly civ: string;
-  readonly opp: string;
   readonly age: StrategyAge;
   readonly extra: Readonly<Record<string, string | undefined>>;
+}
+
+export type DraftErrorsByScope = Readonly<Record<string, Readonly<Record<string, StrategyInvalidField>>>>;
+
+export function updateDraftErrorBucket(
+  prev: DraftErrorsByScope,
+  sk: string,
+  key: string,
+  field: StrategyInvalidField | null,
+): DraftErrorsByScope {
+  const bucket = prev[sk];
+  if (field === null) {
+    if (!bucket || !(key in bucket)) return prev;
+    const nextBucket = { ...bucket };
+    delete nextBucket[key];
+    if (Object.keys(nextBucket).length === 0) {
+      const next = { ...prev };
+      delete next[sk];
+      return next;
+    }
+    return { ...prev, [sk]: nextBucket };
+  }
+  return { ...prev, [sk]: { ...(bucket ?? {}), [key]: field } };
+}
+
+export function dropDraftErrorBuckets(prev: DraftErrorsByScope, scopes: readonly string[]): DraftErrorsByScope {
+  let next: Record<string, Readonly<Record<string, StrategyInvalidField>>> | null = null;
+  for (const sk of scopes) {
+    if (!(sk in prev)) continue;
+    if (!next) next = { ...prev };
+    delete next[sk];
+  }
+  return next ?? prev;
+}
+
+function unitUsableInAgeLight(core: Core, trees: Trees, civ: string, unitId: number, age: StrategyAge): boolean {
+  const u = core.unitById[unitId];
+  if (!u || !u.civs.includes(civ)) return false;
+  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
+  if (!Array.isArray(blocks)) return false;
+  let earliest = Infinity;
+  for (const block of blocks) {
+    for (const cell of block[3]) {
+      if (cell[2] === 'u' && cell[3] === unitId && cell[4] === 1) {
+        const rowAge = Math.floor(cell[0] / 2) + 1;
+        if (rowAge < earliest) earliest = rowAge;
+      }
+    }
+  }
+  return earliest !== Infinity && Math.max(u.age, earliest) <= age;
+}
+
+function buildingUsableInAgeLight(core: Core, trees: Trees, civ: string, buildingId: number, age: StrategyAge): boolean {
+  const b = core.buildingById[buildingId];
+  if (!b || !b.civs.includes(civ)) return false;
+  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
+  const block = Array.isArray(blocks) ? blocks.find((entry) => entry[0] === buildingId) : undefined;
+  const reqAge = block ? Math.floor(block[1] / 2) + 1 : b.age;
+  return reqAge <= age;
+}
+
+/**
+ * 站内冷切专题或换规模无快照时，仅基于已载入内存的 core/trees 生成合法默认私参（零重引擎导入）。
+ * 严禁用于外部直达 URL、刷新或浏览器 POP 历史记录，以免破坏 fail-closed 拒收语义（issue 2666）。
+ */
+export function resolveColdTopicDefaultExtra(
+  map: StrategyMapId,
+  topic: StrategyTopicSlug,
+  civ: string,
+  age: StrategyAge,
+  core: Core | null,
+  trees: Trees | null,
+): { readonly extra: Readonly<Record<string, string | undefined>>; readonly note: string } {
+  if (!core || !trees) return { extra: {}, note: '' };
+  if (map === 'arabia' && topic === 'hill-control') {
+    if (!unitUsableInAgeLight(core, trees, civ, 24, age)) {
+      const candidates = age === 2 ? [4, 7, 448, 93, 75] : [38, 39, 6, 4];
+      const hit = candidates.find((id) => unitUsableInAgeLight(core, trees, civ, id, age));
+      if (hit !== undefined) return { extra: { u: String(hit) }, note: '' };
+    }
+  }
+  if (map === 'black-forest' && topic === 'chokepoint') {
+    if (!buildingUsableInAgeLight(core, trees, civ, 117, age)) {
+      return { extra: { wall: 'palisade' }, note: '本文明不能修建石墙，已选木栅栏。' };
+    }
+  }
+  return { extra: {}, note: '' };
 }
 
 export function resolveTopicSwitchPayload(opts: {
@@ -31,7 +117,6 @@ export function resolveTopicSwitchPayload(opts: {
   readonly size: MapMatchSize;
   readonly age: StrategyAge;
   readonly explicitCiv: string | null;
-  readonly explicitOpp: string | null;
   readonly nextContent: StrategyTopicContent | undefined;
   readonly targetAdapter: StrategyTopicAdapter<unknown> | null;
   readonly saved: SavedTopicEntry | undefined;
@@ -41,32 +126,26 @@ export function resolveTopicSwitchPayload(opts: {
   readonly model: MapPhysicalModel | null;
 }): {
   readonly keepCiv: string | undefined;
-  readonly keepOpp: string | undefined;
   readonly keepAge: StrategyAge;
   readonly restoreExtra: Readonly<Record<string, string | undefined>>;
   readonly topicNote: string;
 } {
-  const nextIsSingle = (opts.targetAdapter?.civMode ?? opts.nextContent?.civMode ?? 'dual') === 'single';
   const targetDefaultCiv = opts.targetAdapter?.defaultCiv ?? opts.nextContent?.defaultCiv ?? 'Spanish';
-  const targetDefaultOpp = opts.targetAdapter?.defaultOpp ?? opts.nextContent?.defaultOpp ?? 'Britons';
   const keepCiv = opts.explicitCiv ?? undefined;
-  // 同图切入单文明专题强制剥离 opp；切回双文明专题优先恢复同会话 saved.opp（若等于默认则留空 URL），否则回退默认。
-  const restoredOpp = opts.saved && opts.saved.opp && opts.saved.opp !== targetDefaultOpp ? opts.saved.opp : undefined;
-  const keepOpp = nextIsSingle ? undefined : (opts.explicitOpp ?? restoredOpp);
-  const keepAge = opts.nextContent && opts.nextContent.supportedAges.includes(opts.age) ? opts.age : (opts.nextContent?.defaultAge ?? 3);
-  let restoreExtra: Readonly<Record<string, string | undefined>> = {};
+  const supportedAges = opts.targetAdapter?.supportedAges ?? opts.nextContent?.supportedAges;
+  const defaultAge = opts.targetAdapter?.defaultAge ?? opts.nextContent?.defaultAge ?? 3;
+  const keepAge: StrategyAge = supportedAges && supportedAges.includes(opts.age) ? opts.age : defaultAge;
+  const targetCiv = keepCiv ?? targetDefaultCiv;
+  let restoreExtra: Readonly<Record<string, string | undefined>>;
   let topicNote = '';
   if (opts.saved && opts.saved.size === opts.size) {
     const targetShared: StrategyTopicSharedContext = {
       map: opts.map, topic: opts.nextTopic, size: opts.size,
-      civ: keepCiv ?? targetDefaultCiv,
-      opp: nextIsSingle ? '' : (keepOpp ?? targetDefaultOpp),
-      age: keepAge, civExplicit: keepCiv !== undefined, oppExplicit: !nextIsSingle && keepOpp !== undefined,
-      civMode: nextIsSingle ? 'single' : 'dual',
+      civ: targetCiv, age: keepAge, civExplicit: keepCiv !== undefined,
     };
-    const sharedChanged = opts.saved.civ !== targetShared.civ || (!nextIsSingle && opts.saved.opp !== targetShared.opp) || opts.saved.age !== targetShared.age;
+    const sharedChanged = opts.saved.civ !== targetShared.civ || opts.saved.age !== targetShared.age;
     if (sharedChanged && opts.targetAdapter && opts.deps && opts.core && opts.trees) {
-      const oldShared: StrategyTopicSharedContext = { ...targetShared, civ: opts.saved.civ, opp: opts.saved.opp, age: opts.saved.age };
+      const oldShared: StrategyTopicSharedContext = { ...targetShared, civ: opts.saved.civ, age: opts.saved.age };
       const spOld = new URLSearchParams();
       for (const [k, v] of Object.entries(opts.saved.extra)) if (v !== undefined) spOld.set(k, v);
       setStrategyAdapterRuntimeCtx({ core: opts.core, trees: opts.trees, prevShared: oldShared });
@@ -76,9 +155,17 @@ export function resolveTopicSwitchPayload(opts: {
       if (cleaned.removedLabels.length) topicNote = `已同步清理不适用条件：${cleaned.removedLabels.join('、')}。`;
     } else if (!sharedChanged) {
       restoreExtra = opts.saved.extra;
+    } else {
+      const cold = resolveColdTopicDefaultExtra(opts.map, opts.nextTopic, targetCiv, keepAge, opts.core, opts.trees);
+      restoreExtra = cold.extra;
+      topicNote = cold.note;
     }
+  } else {
+    const cold = resolveColdTopicDefaultExtra(opts.map, opts.nextTopic, targetCiv, keepAge, opts.core, opts.trees);
+    restoreExtra = cold.extra;
+    topicNote = cold.note;
   }
-  return { keepCiv, keepOpp, keepAge, restoreExtra, topicNote };
+  return { keepCiv, keepAge, restoreExtra, topicNote };
 }
 
 export const EMPTY_PHYSICAL_CARDS: readonly [
@@ -97,7 +184,6 @@ export const PENDING_RENDER_MODEL: StrategyTopicRenderModel = {
   physicalCards: EMPTY_PHYSICAL_CARDS,
   sampleMetaLine: '正在加载战略专题…',
   sampleLimitsLines: [],
-  pairSummary: [],
   matrixRows56: [],
   methodologyNotes: [],
   toolLinks: [],
@@ -129,7 +215,6 @@ export function formatStrategySourceSummaryLine(model: MapPhysicalModel | null):
 }
 
 export function mergeStrategyInvalidFields(opts: {
-  readonly isSingleCiv: boolean;
   readonly hasOppParam: boolean;
   readonly topicTitle: string;
   readonly baseInvalid: readonly StrategyInvalidField[];
@@ -139,11 +224,11 @@ export function mergeStrategyInvalidFields(opts: {
   readonly draftBucket?: Readonly<Record<string, StrategyInvalidField>>;
 }): readonly StrategyInvalidField[] {
   const list: StrategyInvalidField[] = [];
-  if (opts.isSingleCiv && opts.hasOppParam) {
+  if (opts.hasOppParam) {
     list.push({ param: 'opp', label: '对手文明', reason: `${opts.topicTitle}为单方战略，不支持对手文明参数。` });
   }
   for (const f of opts.baseInvalid) {
-    if (opts.isSingleCiv && opts.hasOppParam && f.param === 'opp') continue;
+    if (opts.hasOppParam && f.param === 'opp') continue;
     list.push(f);
   }
   if (opts.ageInvalid && !list.some((f) => f.param === 'age')) {

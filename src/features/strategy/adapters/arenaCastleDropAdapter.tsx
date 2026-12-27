@@ -108,7 +108,6 @@ function buildCastleDropModel(
         ? '单挑主金朝前的 16 个出生位均在墙外缘 10 格内。'
         : '团战前置攻城厂至敌墙距离尚缺实测，破墙表仅保留纯攻击时间。',
     ],
-    pairSummary: [],
     matrixRows56,
     matrixSummaryLine: '全 56 国均已派生前置建堡工期与石费、默认单台破墙秒数、城堡射程与独兵真实依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
@@ -154,7 +153,6 @@ export const arenaCastleDropAdapter: StrategyTopicAdapter<ArenaCastleDropState> 
   mapId: 'arena',
   topicSlug: 'castle-drop',
   requiresRelicData: false,
-  civMode: 'single',
   supportedAges: [3, 4],
   defaultAge: 3,
   defaultCiv: 'Spanish',
@@ -183,7 +181,7 @@ export const arenaCastleDropAdapter: StrategyTopicAdapter<ArenaCastleDropState> 
     const prevCiv = rt.prevShared?.civ ?? nextShared.civ;
     return sanitizeArenaCastleDropForCivOrAge(prev, prevCiv, nextShared.civ, nextShared.age, deps.core, deps.trees);
   },
-  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps) {
     if (patch.civ !== undefined) {
       const rawAge = currentSp.get('age');
       const age: 3 | 4 = rawAge === '4' ? 4 : 3;

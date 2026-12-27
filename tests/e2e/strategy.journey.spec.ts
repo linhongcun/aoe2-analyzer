@@ -61,7 +61,7 @@ test('map strategy card navigates from arena and restores focus/scroll on browse
 
 test('strategy workbench switches single-civ topics, sizes, handles bad query recovery, and passes Axe in light/dark', async ({ page }) => {
   await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
+  await expect(page.locator('#strategy-civ-self')).toBeVisible();
   await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
@@ -79,7 +79,7 @@ test('strategy workbench switches single-civ topics, sizes, handles bad query re
 
   // Switch to castle-drop topic and verify forward drop ledger & breach cards + gate 64
   await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
-  await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
+  await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
   await expect(page.locator('#strategy-results')).toContainText('128.18 秒');
   await expect(page.locator('#strategy-results')).toContainText('65.0 秒');
   await expect(page.locator('#strategy-results')).toContainText('实闭门 · 护甲 6/6 · 105.0 秒');
