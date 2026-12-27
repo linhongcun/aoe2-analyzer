@@ -226,11 +226,44 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
       const src = readFileSync(root, 'utf8');
       expect(src, `${root} must not directly import core data/game/*.json`).not.toMatch(/data\/game\/(?:civs|units|techs|buildings|trees|eco|effects)\.json/);
     }
+
+    // Anti-fast-imperial 5-root closure guard (issue 2662): forbid garrison_general, sim2d engine, MixedDuel, full mapModels.json.
+    const afiRoots = [
+      'src/features/strategy/adapters/arenaAntiFastImperialAdapter.tsx',
+      'src/domain/strategyArenaAntiFastImperial.ts',
+      'src/domain/strategyArenaAntiFastImperialCombat.ts',
+      'src/domain/strategyArenaAntiFastImperialMatrix.ts',
+      'src/domain/strategyMixLink.ts',
+    ] as const;
+    const afiClosure = walkStaticClosure(afiRoots);
+    for (const forbidden of [
+      'data/game/garrison_general.json',
+      'src/domain/garrison/calculate.ts',
+      'src/domain/relicIncome.ts',
+      'src/data/relicIncome.ts',
+      'src/data/mapModels.ts',
+      'data/game/mapModels.json',
+      'src/domain/buildSim.ts',
+      'src/domain/buildSimPhysics.ts',
+      'src/domain/civFormations.ts',
+      'src/domain/sim2d/engine.ts',
+      'src/domain/sim2d/workerClient.ts',
+      'src/domain/sim2d/index.ts',
+      'src/domain/sim2d/projectiles.ts',
+    ]) {
+      expect(afiClosure.has(forbidden), `anti-fast-imperial leaked ${forbidden}`).toBe(false);
+    }
+    expect([...afiClosure].some((f) => f.startsWith('src/domain/sim2d/specialMechs/'))).toBe(false);
+    expect([...afiClosure].some((f) => f.includes('MixedDuel'))).toBe(false);
+    for (const root of afiRoots) {
+      const src = readFileSync(root, 'utf8');
+      expect(src, `${root} must not directly import core data/game/*.json`).not.toMatch(/data\/game\/(?:civs|units|techs|buildings|trees|eco|effects|garrison_general)\.json/);
+    }
   });
 
   it('keeps defaultSize aligned across map-strategies.json, STRATEGY_MAP_REGISTRY, and getDefaultMatchSizeForMap, and verifies hidden civ bonus ownership across 56 civs', () => {
     expect(rawStrategies.maps.map((m) => m.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
-    expect(rawStrategies.maps[0]!.topics.map((t) => t.slug)).toEqual(['relics', 'castle-drop', 'fast-imperial']);
+    expect(rawStrategies.maps[0]!.topics.map((t) => t.slug)).toEqual(['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial']);
     expect(rawStrategies.maps[1]!.topics).toHaveLength(2);
     expect(rawStrategies.maps[2]!.topics).toHaveLength(2);
     expect(rawStrategies.maps[3]!.topics).toHaveLength(2);

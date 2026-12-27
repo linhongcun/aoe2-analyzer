@@ -4,7 +4,7 @@
     {
       "mapId": "arena",
       "title": "竞技场战略",
-      "cardSummary": "算墙外圣物收益、隔墙拍堡耗时和直帝首炮到墙后的推进时间。",
+      "cardSummary": "算墙外圣物、隔墙拍堡和直帝推进，也能看何时起塔或破墙反直帝。",
       "defaultSize": "1v1",
       "defaultTopic": "relics",
       "topics": [
@@ -1332,6 +1332,698 @@
             {
               "tool": "formations",
               "label": "阵容推荐（帝王稳态）"
+            }
+          ]
+        },
+        {
+          "slug": "anti-fast-imperial",
+          "title": "反直帝：塔爆与破墙奇袭",
+          "shortTitle": "反直帝奇袭",
+          "searchTitle": "战略 · 竞技场反直帝：塔爆与破墙奇袭",
+          "searchSub": "算首塔完工或破墙时机，比较续塔与抗箭能力",
+          "defaultCiv": "Huns",
+          "civMode": "single",
+          "supportedAges": [
+            2,
+            3
+          ],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "封建施压",
+              "shortTitle": "封建施压",
+              "subtitle": "封建塔爆、城楼推进与早破墙",
+              "representativeCivs": [
+                "Koreans",
+                "Spanish",
+                "Sicilians",
+                "Cumans"
+              ]
+            },
+            {
+              "key": "B",
+              "title": "破墙劫掠",
+              "shortTitle": "破墙劫掠",
+              "subtitle": "破墙奇袭兵种与拆建掠夺",
+              "representativeCivs": [
+                "Huns",
+                "Spanish",
+                "Gurjaras",
+                "Burgundians"
+              ]
+            },
+            {
+              "key": "C",
+              "title": "城堡前压",
+              "shortTitle": "城堡前压",
+              "subtitle": "城堡早攻、攻城推进与资源支援",
+              "representativeCivs": [
+                "Aztecs",
+                "Burmese",
+                "Slavs",
+                "Celts"
+              ]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Koreans",
+              "column": "A",
+              "summary": "采石速度更快，封建续塔等石时间显著缩短，射程科技自动升级。",
+              "condition": "封建时代起塔压前金；无近射孔需防农民近身拆塔。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "高丽采石加成与瞭望箭塔",
+                "buildingIds": [79],
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Spanish",
+              "column": "A",
+              "summary": "建造速度提升，四名农民拍瞭望箭塔显著快于通用施工。",
+              "condition": "自农民抵达塔位起算；行军耗时按地图样本单列。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "西班牙施工加速",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "A",
+              "summary": "改用城楼推进，开局起始石料更高且建造速度大幅提升。",
+              "condition": "封建时代城楼取代瞭望箭塔，血量更高但单座耗石更多。",
+              "evidenceRef": {
+                "kind": "building",
+                "sourceLabel": "西西里城楼与起始石料",
+                "buildingIds": [1665],
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Cumans",
+              "column": "A",
+              "summary": "封建时代即可建造攻城厂并训练攻城锤，可驻步兵加速撞墙。",
+              "condition": "仅库曼开放封建冲车路线；驻军不计入冲车造价。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "库曼封建攻城厂与冲车",
+                "unitIds": [1258],
+                "buildingIds": [49],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "A",
+              "summary": "经济科技提前一时代解锁，封建可连点双层采石提升续塔速度。",
+              "condition": "封建时代同时研发石矿开采与钻井采石法后生效。",
+              "evidenceRef": {
+                "kind": "tech",
+                "sourceLabel": "勃艮第封建双层采石",
+                "techIds": [278, 279],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Incas",
+              "column": "A",
+              "summary": "建筑耗石折扣降低每座箭塔石耗，主石总量可支撑更多箭塔。",
+              "condition": "村民吃步兵铁匠加成自城堡时代起生效，封建塔爆不计入。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "印加省石与村民时代边界",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Poles",
+              "column": "A",
+              "summary": "采石同步副产三分之一黄金，封建续塔期间顺带补贴升级与兵费。",
+              "condition": "按采石速率的三分之一估算黄金副产。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "波兰采石副产黄金",
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saxons",
+              "column": "A",
+              "summary": "黑暗时代起建成磨坊、木厂或矿场赠送石料，未建不预加。",
+              "condition": "箭塔双箭加成自城堡时代起生效，封建塔爆仍按基础箭数。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "撒克逊营地石料与双箭时代边界",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "营地赠送石料取决于玩家实际建造数量，不预先计入默认起石。"
+            },
+            {
+              "civ": "Tupi",
+              "column": "A",
+              "summary": "起始石料高于通用基准，箭塔额外提供人口上限缓解前期卡人口。",
+              "condition": "起始石料计入续航；箭塔人口加成作定性参考。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "图皮起始石料与箭塔人口",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Teutons",
+              "column": "A",
+              "summary": "箭塔驻军上限更高，满驻时可射出更多箭矢压制墙内反敲农民。",
+              "condition": "按驻军计算；不自动代表已点近射孔防盲区。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "条顿高驻军箭塔",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "本专题续航账以起塔时间与石料为主，不将满驻箭塔伤害计入拆除。"
+            },
+            {
+              "civ": "Saracens",
+              "column": "A",
+              "summary": "封建步弓手对标准建筑具额外伤害，可隔墙远程点破石墙。",
+              "condition": "仅萨拉森开放封建步弓破墙路线；跨页施工参考改用城堡攻城厂示例。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "萨拉森封建步弓破墙",
+                "unitIds": [4],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Armenians",
+              "column": "A",
+              "summary": "骡车科技提前强化采集效率，配合采石术加快封建续塔补石。",
+              "condition": "需结合骡车移动落点与采石术生效。",
+              "evidenceRef": {
+                "kind": "tech",
+                "sourceLabel": "亚美尼亚骡车采石效率",
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "A",
+              "summary": "石矿开采免费自动生效，无需停农民研究即可获得加速采石。",
+              "condition": "工作台隐藏采石科技切换并自动按免费生效计算。",
+              "evidenceRef": {
+                "kind": "tech",
+                "sourceLabel": "波希米亚免费石矿开采",
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "A",
+              "summary": "农民携量提升减少往返折返损耗，小幅提高封建采石效率。",
+              "condition": "按默认步行距离估算单农每秒采石速率。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "阿兹特克农民携量加成",
+                "techIds": [278],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "A",
+              "summary": "资源持久让墙内主石可采总量增加，支撑更长的塔爆推进战线。",
+              "condition": "提高墙内主石总量上限，不改变单座箭塔耗石。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "玛雅资源持久主石",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "A",
+              "summary": "木费折扣减少箭塔木材开销，缓解封建起塔同时补经济建筑的压力。",
+              "condition": "仅减木材造价，不改变石料耗费与施工时长。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "马里建筑木材折扣",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Byzantines",
+              "column": "A",
+              "summary": "箭塔生命值随时代提高，封建换塔对射与抗农民强敲更耐打。",
+              "condition": "血量随时代缩放，建造与石料需求不变。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "拜占庭建筑生命值加成",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Romans",
+              "column": "A",
+              "summary": "农民效率提高带动起塔施工微幅加快，同时利于采石续航。",
+              "condition": "计入建造速度与采集速率实算。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "罗马农民效率加成",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Japanese",
+              "column": "A",
+              "summary": "早期营地木费减半，封建阶段更易同时维持采石与木材过渡。",
+              "condition": "仅作开局经济节奏参考，不直接缩短单座塔工期。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "日本早期经济建筑省木",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "经济建筑省木不直接改变单座箭塔施工或采石速率。"
+            },
+            {
+              "civ": "Khmer",
+              "column": "A",
+              "summary": "免前置升代条件有利于更早启动封建压制，塔爆本身仍按通用工期。",
+              "condition": "可更灵活调整抵封时刻；施工与采石为通用基准。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "高棉免前置升代",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "免前置升代影响整体流程，需在抵封时刻中手动体现。"
+            },
+            {
+              "civ": "Malay",
+              "column": "A",
+              "summary": "升代研发耗时缩短，更容易抢在直帝升城前把前线塔推进墙外。",
+              "condition": "缩短升代时间窗口，单座箭塔属性不变。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "马来加速升代",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "升代加速体现于玩家设置的抵封时刻，不重复扣减。"
+            },
+            {
+              "civ": "Mongols",
+              "column": "A",
+              "summary": "打猎高效压缩黑暗期，能比常规流程更早抵封发起压制。",
+              "condition": "打猎优势主要影响抵封时刻与开局节奏。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "蒙古打猎开局节奏",
+                "buildingIds": [79],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "未仿真黑暗期打猎流程，需手动输入提前的抵封时刻。"
+            },
+            {
+              "civ": "Huns",
+              "column": "B",
+              "summary": "答刺罕骑兵兼具高建筑附加伤与高远甲，破墙拆中心显著快于同数量骑士。",
+              "condition": "城堡时代可用；研究掠夺者后改由马厩持续补充。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "匈奴答刺罕骑兵与掠夺者",
+                "unitIds": [755, 886],
+                "techIds": [483, 67, 68, 81, 82, 435, 39],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Spanish",
+              "column": "B",
+              "summary": "城堡征服者远程高伤适合绕城屠农，铁匠铺护甲免金并可配爆破兵破墙。",
+              "condition": "征服者吃射手护甲升级；对城堡变体城镇中心按远甲七计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "西班牙征服者与爆破兵",
+                "unitIds": [771, 440],
+                "techIds": [211, 212],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "B",
+              "summary": "装甲战象额外建筑伤提升拆墙速度，还可改选施里瓦姆沙骑手穿插袭扰。",
+              "condition": "南亚专属装甲战象替代攻城锤；不可驻军。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瞿折罗装甲战象与骑手",
+                "unitIds": [1744, 1751],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "B",
+              "summary": "城堡时代即可升级重装骑士，劫掠与破墙承伤面板高于普通骑士。",
+              "condition": "可在城堡主力下拉中切换重装骑士对比拆除与抗箭。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "勃艮第城堡重装骑士",
+                "unitIds": [283],
+                "techIds": [67, 68, 81, 82, 39],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bengalis",
+              "column": "B",
+              "summary": "装甲战象减免克制与抗箭能力强，可强拆城镇中心但需近战护航防反砍。",
+              "condition": "无攻城锤改用装甲战象；拆除后须防弹出村民围攻。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "孟加拉装甲战象",
+                "unitIds": [1744, 1132],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Dravidians",
+              "column": "B",
+              "summary": "攻城武器省木降低装甲战象出动负担，配合步兵破墙推进。",
+              "condition": "南亚专属装甲战象替代攻城锤。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "达罗毗荼装甲战象",
+                "unitIds": [1744, 1132],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Hindustanis",
+              "column": "B",
+              "summary": "装甲战象破墙与骆驼兵机动配合，可快速切入压制对手经济。",
+              "condition": "南亚专属装甲战象；城堡主力自动匹配骆驼兵。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "印度斯坦装甲战象与骆驼兵",
+                "unitIds": [1744, 329],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Danes",
+              "column": "B",
+              "summary": "拆毁建筑时按原造价四分之一返还对应木石金资源，非纯黄金掠夺。",
+              "condition": "拆建掠夺奖励为定性提示，未折算回拆除秒数。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "丹麦拆建掠夺对应资源",
+                "unitIds": [38],
+                "minAge": 3
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "掠夺返还取决于所拆建筑造价且客户端取整未实测，仅作说明。"
+            },
+            {
+              "civ": "Varangians",
+              "column": "B",
+              "summary": "骑士受益于额外生命加成，城堡时代配合血统拥有更高承伤血量。",
+              "condition": "按当前文明科技树实算血量与抗箭生存秒数。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瓦兰吉高血量城堡骑士",
+                "unitIds": [38],
+                "techIds": [435, 81, 82],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khitans",
+              "column": "B",
+              "summary": "铁匠铺近战攻击升级效果翻倍，但无骑士、血统和鼓风炉。",
+              "condition": "城堡主力自动匹配草原枪兵，锻造与铸铁合计加四近攻。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "契丹双倍近攻草原枪兵",
+                "unitIds": [1370],
+                "techIds": [67, 68],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Ethiopians",
+              "column": "B",
+              "summary": "弯刀勇士移速快且爆发高，破墙后能迅速清剿无防农民与生产设施。",
+              "condition": "可在城堡主力下拉中切换弯刀勇士对照。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "埃塞俄比亚弯刀勇士",
+                "unitIds": [1016],
+                "techIds": [67, 68, 215],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Celts",
+              "column": "B",
+              "summary": "靛蓝突袭者高速袭扰，搭配高攻速攻城锤快速撕开对手防线。",
+              "condition": "攻城锤攻速加成实时计入快速破墙账本。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "凯尔特靛蓝突袭者与冲车",
+                "unitIds": [232, 1258],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "B",
+              "summary": "长剑士享高远甲且可切换飞刀女兵骚扰，减少顶箭雨损耗。",
+              "condition": "可在城堡主力下拉中切换飞刀女兵或长剑士。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "马里飞刀女兵与高远甲步兵",
+                "unitIds": [1013, 77],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "C",
+              "summary": "高血量僧侣与鹰勇士配合适合城堡早攻抢占墙外主动权。",
+              "condition": "城堡主力自动匹配鹰勇士；僧侣招降未纳入拆除计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "阿兹特克鹰勇士与僧侣",
+                "unitIds": [753, 125],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burmese",
+              "column": "C",
+              "summary": "修道院科技大幅减价，配合步兵近战攻击加成施压城堡对手。",
+              "condition": "僧侣经济与招降未计入拆除秒数，仅作前压思路参考。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "缅甸修道院折扣",
+                "unitIds": [125],
+                "minAge": 3
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "修道院折扣与招降收益不在破墙拆除公式内。"
+            },
+            {
+              "civ": "Slavs",
+              "column": "C",
+              "summary": "攻城武器造价减免降低冲车与投石车前压成本。",
+              "condition": "投石车多弹未纳入攻城直算，冲车路线正常计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "斯拉夫省价攻城武器",
+                "unitIds": [1258, 280],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Celts",
+              "column": "C",
+              "summary": "攻城厂生产与攻击更快，是城堡期快速撞墙推进的标杆。",
+              "condition": "攻城锤破墙时间与攻城厂对照实时计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "凯尔特高速冲车前压",
+                "unitIds": [1258],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saracens",
+              "column": "C",
+              "summary": "市场低手续费与远程破墙组合灵活支撑城堡前压转兵。",
+              "condition": "市场调配不在本专题自动推演范围内。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "萨拉森市场与攻城锤",
+                "unitIds": [1258],
+                "minAge": 3
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "市场交易调配由市场工具单独计算，不并入破墙账本。"
+            },
+            {
+              "civ": "Armenians",
+              "column": "C",
+              "summary": "城堡时代早期即可集结步兵与强化教堂推进，配合攻城锤开墙。",
+              "condition": "按实际可用科技树与攻城锤计算拆除效率。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "亚美尼亚冲车前压",
+                "unitIds": [1258],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "C",
+              "summary": "免费采矿与僧投资源周转利于城堡中段前压与反制慢速直帝。",
+              "condition": "免费采石已在塔爆路线自动生效，冲车路线正常计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "波希米亚采矿支撑与冲车",
+                "unitIds": [1258],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bulgarians",
+              "column": "C",
+              "summary": "铁匠铺科技省食且研究更快，城堡起攻防升级提速利于早破墙。",
+              "condition": "按当前文明科技树实算铁匠铺攻防面板。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "保加利亚快速升级与冲车",
+                "unitIds": [1258],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Jurchens",
+              "column": "C",
+              "summary": "城堡时代即可提前研究大幅省木的攻城技师，爆破兵可单名瞬破城堡石墙。",
+              "condition": "自动计入女真城堡攻城技师效果至爆破兵与冲车拆墙。",
+              "evidenceRef": {
+                "kind": "tech",
+                "sourceLabel": "女真城堡提前攻城技师",
+                "techIds": [377],
+                "unitIds": [440],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Muisca",
+              "column": "C",
+              "summary": "城堡主力匹配蔷琵战士，结合攻城锤推进压制直帝空防窗口。",
+              "condition": "按科技树可用单位与通用攻城基准计算。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "穆伊斯卡蔷琵战士前压",
+                "unitIds": [2552],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "目标防线统一按竞技场标准裸直帝基准（封建与城堡石墙、目录门与中心、十民驻守城镇中心），不设对手文明选框。",
+            "爆破兵为一次性消耗单位，攻城复算工具暂不计算自爆，因此爆破兵态明确禁链攻城工具。",
+            "前向主金概率按出生点统计，不代表每局必然暴露；未侦察前不可预设封矿。",
+            "十民城镇中心箭雨承伤按满血单兵持续承伤估算，未计分散火力、走位或近战反击。"
+          ],
+          "methodologyNotes": [
+            "外墙距已含一格石墙厚（中位比内缘净距多一格）；跨墙射程校验不重复加厚。",
+            "拆除主值调用通用守方攻城基准与攻城工具逐秒一致，同卡副注并列实闭门与城堡城镇中心变体护甲口径。",
+            "团战距离严格按可通行伴随路线分列边家与内家，不混用平均池。",
+            "固定五组实景复跑已通过编解码校验，明确区分建筑倒塌与终局时间以及默认单局与多局批跑。"
+          ],
+          "toolLinks": [
+            {
+              "tool": "maps",
+              "label": "地图资料（竞技场）"
+            },
+            {
+              "tool": "strategy",
+              "label": "直帝火药推进（姊妹专题）"
+            },
+            {
+              "tool": "construction",
+              "label": "多人施工（起塔/攻城厂）"
+            },
+            {
+              "tool": "siege",
+              "label": "攻城复算（通用建筑）"
+            },
+            {
+              "tool": "sandbox",
+              "label": "沙盘推演（单挑）"
             }
           ]
         }

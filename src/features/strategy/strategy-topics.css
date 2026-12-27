@@ -49,9 +49,36 @@
 .st-fi-var { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--color-line); }
 .st-fi-sample-cell { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--color-surface); border: 1px solid var(--color-border); font-size: 12px; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
 .st-fi-duel-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-accent-border); background: var(--color-surface); color: var(--color-accent); font-size: 13px; font-weight: 700; text-decoration: none; }
+/* 反直帝专题局部样式（仅用设计令牌，零硬编码色值，issue 2662）。 */
+.st-afi-preset-chip { font-size: 12px; padding-inline: 10px; white-space: normal; text-align: left; }
+.st-afi-inline-stats { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; color: var(--color-text-2); margin-top: 2px; }
+.st-afi-deltas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.st-afi-delta { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; overflow-wrap: anywhere; }
+.st-afi-delta.is-early .st-afi-delta-val { color: var(--color-good); }
+.st-afi-delta.is-tie .st-afi-delta-val { color: var(--color-warn); }
+.st-afi-delta.is-late { border-color: var(--color-warn); background: var(--color-warn-soft); }
+.st-afi-delta.is-late .st-afi-delta-val { color: var(--color-warn); }
+.st-afi-delta-val { font-size: 14px; font-weight: 800; color: var(--color-text); }
+.st-afi-siege-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-afi-bench-grid, .st-afi-rain-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-afi-petard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-afi-variant-note { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--color-line); font-size: 12px; color: var(--color-text-2); overflow-wrap: anywhere; }
+.st-afi-huns-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--color-accent-border); background: var(--color-accent-soft); display: flex; flex-direction: column; gap: 4px; }
+.st-afi-huns-title { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-text); overflow-wrap: anywhere; }
+.st-afi-warn-inline { color: var(--color-warn); }
+.st-fi-kv.is-warn-box { border-color: var(--color-warn); background: var(--color-warn-soft); }
+.st-fi-kv.is-selected-tier { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.st-afi-duel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-afi-duel-grid .is-wide { grid-column: 1 / -1; }
+.st-afi-duel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.st-afi-duel-head h3 { margin: 0; font-size: 15px; }
+.st-afi-duel-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 1099px) { .st-page.is-single .st-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
-  .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-timeline, .st-page.is-single .st-tool-links { grid-template-columns: minmax(0, 1fr); }
+  .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-timeline, .st-page.is-single .st-tool-links,
+  .st-afi-deltas, .st-afi-siege-grid, .st-afi-bench-grid, .st-afi-rain-grid, .st-afi-petard-grid,
+  .st-afi-duel-grid, .st-afi-duel-split { grid-template-columns: minmax(0, 1fr); }
+  .st-afi-duel-grid .is-wide { grid-column: auto; }
   .st-fi-kpi-val { font-size: 26px; }
   .st-fi-sep-dashed { width: auto; height: 0; border-left: 0; border-top: 2px dashed var(--color-control-border); margin: 2px 0; }
 }
