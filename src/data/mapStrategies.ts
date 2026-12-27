@@ -7,7 +7,6 @@ export type StrategyEvidenceKind = 'civ-bonus' | 'team-bonus' | 'unit' | 'buildi
 export type StrategyContentParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyContentColumnKey = 'A' | 'B' | 'C';
 export type StrategyContentToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production' | 'strategy';
-export type StrategyCivMode = 'dual' | 'single';
 
 export interface StrategyEvidenceRef {
   readonly kind: StrategyEvidenceKind;
@@ -52,8 +51,6 @@ export interface StrategyTopicContent {
   readonly searchTitle: string;
   readonly searchSub: string;
   readonly defaultCiv: string;
-  readonly defaultOpp?: string;
-  readonly civMode?: StrategyCivMode;
   readonly supportedAges: readonly StrategyAge[];
   readonly defaultAge: StrategyAge;
   readonly columns: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];

@@ -1,10 +1,11 @@
-/** 阿拉伯半岛专题二「开放快攻转金」控制与结果懒加载面板（issue 2645）。 */
+/** 阿拉伯半岛专题二「开放快攻转金」纯单方控制与结果懒加载面板（issue 2666）。 */
 import { useMemo } from 'react';
 import { civByEn, type Core } from '../../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   availableArabiaRaiders,
   computeArabiaFeudal,
+  defaultArabiaRaiderForCiv,
   type ArabiaFeudalState,
   type FeudalActionKind,
 } from '../../../domain/strategyArabiaFeudal';
@@ -22,11 +23,11 @@ export interface StrategyArabiaFeudalProps {
   readonly model: MapPhysicalModel | null;
   readonly size: MapMatchSize;
   readonly civ: string;
-  readonly opp: string;
   readonly state: ArabiaFeudalState;
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string }) => void;
+  readonly onChangeShared: (patch: { civ?: string }) => void;
   readonly onChangeState: (next: ArabiaFeudalState) => void;
+  readonly onPatchQuery?: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
   readonly onResetTopic: () => void;
 }
 
@@ -36,46 +37,47 @@ const ACTION_OPTIONS: readonly [FeudalActionKind, string][] = [
 ];
 
 export function StrategyArabiaFeudalControls({
-  core, trees, civ, opp, state, invalidFields, onChangeShared, onChangeState,
+  core, trees, civ, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
 }: Omit<StrategyArabiaFeudalProps, 'model' | 'size' | 'onResetTopic'>) {
   const raiders = useMemo(() => availableArabiaRaiders(core, trees, civ), [core, trees, civ]);
+  const defaultRaider = useMemo(() => defaultArabiaRaiderForCiv(core, trees, civ), [core, trees, civ]);
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+  const freeGoldMining = civ === 'Bohemians';
+
+  const patchParam = (key: string, val: string | undefined, next: ArabiaFeudalState) => {
+    if (onPatchQuery) onPatchQuery({ [key]: val });
+    else onChangeState(next);
+  };
 
   const minersDraft = useStrategyNumericDraft({
     key: 'feudal-miners', param: 'miners', fieldId: 'st-feudal-miners', label: '受扰矿工',
     value: state.miners, min: 1, max: 200, integer: true,
-    onCommit: (miners) => onChangeState({ ...state, miners }),
+    onCommit: (miners) => patchParam('miners', miners !== 4 ? String(miners) : undefined, { ...state, miners }),
   });
   const hideDraft = useStrategyNumericDraft({
     key: 'feudal-hide', param: 'hide', fieldId: 'st-feudal-hide', label: '躲避秒数',
     value: state.hideSeconds, min: 0, max: 3600, integer: true,
-    onCommit: (hideSeconds) => onChangeState({ ...state, hideSeconds }),
+    onCommit: (hideSeconds) => patchParam('hide', hideSeconds !== 30 ? String(hideSeconds) : undefined, { ...state, hideSeconds }),
   });
 
   return (
     <section className="st-card st-controls" aria-label="开放快攻推演条件">
       <h2>快攻转金条件（封建时代）</h2>
-      <div className="st-field-pair">
-        <div className="st-field">
-          <span className="st-label">进攻文明</span>
-          <CivPicker id="strategy-civ-self" label="进攻文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
-        </div>
-        <div className="st-field">
-          <span className="st-label">守方文明</span>
-          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(next) => onChangeShared({ opp: next })} compactTrigger />
-        </div>
+      <div className="st-field">
+        <span className="st-label">己方文明</span>
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
       </div>
 
       <div className="st-field">
         <span className="st-label">快攻兵种</span>
-        <div className="st-chip-wrap" role="group" aria-label="快攻兵种">
+        <div id="st-feudal-raider" className="st-chip-wrap" role="group" aria-label="快攻兵种">
           {raiders.map((u) => (
             <button
               key={u.id}
               type="button"
               className="st-chip"
-              aria-pressed={state.raiderId === u.id}
-              onClick={() => onChangeState({ ...state, raiderId: u.id })}
+              aria-pressed={!hasErr('raider') && state.raiderId === u.id}
+              onClick={() => patchParam('raider', u.id !== defaultRaider ? String(u.id) : undefined, { ...state, raiderId: u.id })}
             >
               {u.zh}
             </button>
@@ -84,9 +86,9 @@ export function StrategyArabiaFeudalControls({
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-feudal-miners">受扰矿工人数（1–200）</label>
+        <label className="st-label" htmlFor="st-feudal-miners">受扰矿工人数（<span className="num nw">1–200</span>）</label>
         <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少受扰矿工" disabled={state.miners <= 1} onClick={() => { minersDraft.clear(); onChangeState({ ...state, miners: Math.max(1, state.miners - 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="减少受扰矿工" disabled={state.miners <= 1} onClick={() => { minersDraft.clear(); const next = Math.max(1, state.miners - 1); patchParam('miners', next !== 4 ? String(next) : undefined, { ...state, miners: next }); }}>
             <Icon name="minus" className="ic" />
           </button>
           <input
@@ -99,7 +101,7 @@ export function StrategyArabiaFeudalControls({
             onChange={(e) => minersDraft.onChange(e.target.value)}
             onBlur={minersDraft.onBlur}
           />
-          <button type="button" className="st-step-btn" aria-label="增加受扰矿工" disabled={state.miners >= 200} onClick={() => { minersDraft.clear(); onChangeState({ ...state, miners: Math.min(200, state.miners + 1) }); }}>
+          <button type="button" className="st-step-btn" aria-label="增加受扰矿工" disabled={state.miners >= 200} onClick={() => { minersDraft.clear(); const next = Math.min(200, state.miners + 1); patchParam('miners', next !== 4 ? String(next) : undefined, { ...state, miners: next }); }}>
             <Icon name="plus" className="ic" />
           </button>
         </div>
@@ -107,14 +109,14 @@ export function StrategyArabiaFeudalControls({
 
       <div className="st-field">
         <span className="st-label">高亮应对方案</span>
-        <div className="st-seg-row" role="group" aria-label="应对方式">
+        <div id="st-feudal-act" className="st-seg-row" role="group" aria-label="应对方式">
           {ACTION_OPTIONS.map(([val, label]) => (
             <button
               key={val}
               type="button"
               className="st-chip"
-              aria-pressed={state.action === val}
-              onClick={() => onChangeState({ ...state, action: val })}
+              aria-pressed={!hasErr('act') && state.action === val}
+              onClick={() => patchParam('act', val !== 'relocate' ? val : undefined, { ...state, action: val })}
             >
               {label}
             </button>
@@ -123,7 +125,7 @@ export function StrategyArabiaFeudalControls({
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-feudal-hide">躲避停采秒数（0–3600）</label>
+        <label className="st-label" htmlFor="st-feudal-hide">躲避停采秒数（<span className="num nw">0–3600</span>）</label>
         <div className="st-stepper-row">
           <input
             id="st-feudal-hide"
@@ -138,22 +140,38 @@ export function StrategyArabiaFeudalControls({
           <span className="st-muted-xs">秒（与转矿方案并列对照，绝不相加）</span>
         </div>
       </div>
+
+      <div className="st-field">
+        <label className="st-fi-check" htmlFor="st-feudal-gm">
+          <input
+            id="st-feudal-gm"
+            type="checkbox"
+            checked={freeGoldMining || state.goldMining}
+            disabled={freeGoldMining}
+            aria-checked={freeGoldMining || state.goldMining}
+            onChange={(e) => patchParam('gm', e.target.checked ? '1' : undefined, { ...state, goldMining: e.target.checked })}
+          />
+          <span>{freeGoldMining ? '采金术已免费生效。' : '已研采金术'}</span>
+        </label>
+        {civ === 'Vikings' && <p className="st-muted-xs">独轮推车已免费生效。</p>}
+        {civ === 'Celts' && <p className="st-muted-xs">封建时代步兵移速 + 10%。</p>}
+      </div>
     </section>
   );
 }
 
 export function StrategyArabiaFeudalResults({
-  core, trees, model, size, civ, opp, state, invalidFields, onResetTopic,
-}: Pick<StrategyArabiaFeudalProps, 'core' | 'trees' | 'model' | 'size' | 'civ' | 'opp' | 'state' | 'invalidFields' | 'onResetTopic'>) {
-  const blocked = invalidFields.length > 0;
+  core, trees, model, size, civ, state, invalidFields, onResetTopic,
+}: Pick<StrategyArabiaFeudalProps, 'core' | 'trees' | 'model' | 'size' | 'civ' | 'state' | 'invalidFields' | 'onResetTopic'>) {
   const selfZh = civByEn(civ)?.zh ?? civ;
-  const oppZh = civByEn(opp)?.zh ?? opp;
+  const onlyGoldFieldErr = invalidFields.length > 0 && invalidFields.every((f) => f.param === 'miners' || f.param === 'hide');
+  const blockedAll = invalidFields.length > 0 && !onlyGoldFieldErr;
   const res = useMemo(
-    () => (blocked ? null : computeArabiaFeudal(state, size, civ, opp, model, core, trees)),
-    [blocked, state, size, civ, opp, model, core, trees],
+    () => (blockedAll ? null : computeArabiaFeudal(state, size, civ, model, core, trees)),
+    [blockedAll, state, size, civ, model, core, trees],
   );
 
-  if (blocked || !res) {
+  if (blockedAll || !res) {
     return (
       <section className="st-card" aria-label="快攻转金结果">
         <h2>快攻转金结果</h2>
@@ -177,31 +195,41 @@ export function StrategyArabiaFeudalResults({
         <p className="st-note-info">团战中边家先看接敌，内家另计支援路程。</p>
       )}
 
-      <div className="st-split-cards">
-        <article className={`st-sub-card${state.action === 'relocate' ? ' is-active' : ''}`}>
-          <div className="st-sub-card-head">
-            <span>转赴次金</span>
-            {state.action === 'relocate' && <span className="st-source-badge">当前查看</span>}
-          </div>
-          <strong>{res.relocLossGold !== null ? `${fmt2(res.relocLossGold)} 金` : '暂停估算'}</strong>
-          <p className="st-muted-xs">
-            {res.relocMissingReason
-              ?? `${state.miners} 名矿工 · ${oppZh}村民移速 ${fmt2(res.oppVillagerSpeed)} 格/秒 · 单程 ${fmt2(res.relocSeconds?.typical ?? 0)} 秒`}
-          </p>
-        </article>
+      {onlyGoldFieldErr ? (
+        <p className="st-note-warn" style={{ marginTop: 10 }}>受扰矿工或躲避秒数超出范围，已保留行军时间，暂停停采与转矿损失计算。</p>
+      ) : (
+        <>
+          <div className="st-split-cards">
+            <article className={`st-sub-card${state.action === 'relocate' ? ' is-active' : ''}`}>
+              <div className="st-sub-card-head">
+                <span>转赴次金</span>
+                {state.action === 'relocate' && <span className="st-source-badge">当前查看</span>}
+              </div>
+              <strong>{res.relocLossGold !== null ? <span className="num nw">{fmt2(res.relocLossGold)} 金</span> : '暂停估算'}</strong>
+              <p className="st-muted-xs">
+                {res.relocMissingReason
+                  ?? <><span className="num nw">{state.miners} 名</span>矿工 · {selfZh}村民移速 <span className="num nw">{fmt2(res.selfVillagerSpeed)} 格/秒</span> · 单程 <span className="num nw">{fmt2(res.relocSeconds?.typical ?? 0)} 秒</span></>}
+              </p>
+            </article>
 
-        <article className={`st-sub-card${state.action === 'hide' ? ' is-active' : ''}`}>
-          <div className="st-sub-card-head">
-            <span>躲入城镇中心</span>
-            {state.action === 'hide' && <span className="st-source-badge">当前查看</span>}
+            <article className={`st-sub-card${state.action === 'hide' ? ' is-active' : ''}`}>
+              <div className="st-sub-card-head">
+                <span>躲入城镇中心</span>
+                {state.action === 'hide' && <span className="st-source-badge">当前查看</span>}
+              </div>
+              <strong><span className="num nw">{fmt2(res.hideLossGold)} 金</span></strong>
+              <p className="st-muted-xs">
+                <span className="num nw">{state.miners} 名</span>矿工 · 停采 <span className="num nw">{state.hideSeconds} 秒</span> · 采金 <span className="num nw">{fmt2(res.selfGoldRatePerMin)} 金/分</span>
+              </p>
+            </article>
           </div>
-          <strong><span className="num nw">{fmt2(res.hideLossGold)} 金</span></strong>
-          <p className="st-muted-xs">
-            <span className="num nw">{state.miners} 名矿工</span> · 停采 <span className="num nw">{state.hideSeconds} 秒</span> · 采金 <span className="num nw">{fmt2(res.oppGoldRatePerMin)} 金/分</span>
-          </p>
-        </article>
-      </div>
-      <p className="st-muted-xs" style={{ marginTop: 10 }}>两套方案互斥并列，严禁直接相加。</p>
+          {res.breakEvenSec !== null && (
+            <p className="st-note-info" style={{ marginTop: 10 }}>
+              <strong>损失相同的停采时长：<span className="num nw">{fmt2(res.breakEvenSec)} 秒</span></strong>。停采超过这个时长，转矿损失更小。两种损失不相加，均不含新采矿场的 <span className="num nw">100 木</span>。
+            </p>
+          )}
+        </>
+      )}
     </section>
   );
 }

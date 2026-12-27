@@ -1,14 +1,19 @@
-/** 阿拉伯半岛专题一「高地控坡」懒加载适配器实现（issue 2645）。 */
+/** 阿拉伯半岛专题一「高地控坡」纯单方懒加载适配器（issue 2666）。 */
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   ARABIA_HILL_OWN_QUERY_KEYS,
   buildArabiaHillMatrix56,
+  buildArabiaHillRowEvidence,
   computeArabiaHill,
   createDefaultArabiaHillState,
   encodeArabiaHillQuery,
+  HILL_NEUTRAL_TARGET_CIV,
+  hillPosToElevation,
   parseArabiaHillQuery,
+  patchArabiaHillShared,
+  sanitizeArabiaHillForCivOrAge,
   type ArabiaHillState,
 } from '../../../domain/strategyArabiaHill';
 import {
@@ -18,7 +23,7 @@ import {
 } from '../../../domain/strategyDeepLinks';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyArabiaHillControls, StrategyArabiaHillResults } from '../components/StrategyArabiaHillPanel';
-import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
+import { buildCalibrationMeta, fmt1, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
   StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
@@ -35,15 +40,19 @@ function buildModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp, age } = shared;
+  const { size, civ, age } = shared;
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arabia', 'hill-control')!;
-  const comp = computeArabiaHill(state, civ, opp, age, core, trees);
+  const comp = computeArabiaHill(state, civ, age, core, trees);
   const matrixRaw = buildArabiaHillMatrix56(core, trees, age);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn, civZh: r.civZh, cols: r.cols, evidenceItems: evMap.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evMap.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildArabiaHillRowEvidence(r)],
+    };
+  });
 
   const mid = model?.elevationProfile?.midfieldMaxElevationRange;
   const lower = model?.elevationProfile?.mainGoldElevationContrast;
@@ -80,36 +89,29 @@ function buildModel(
 
   const calMeta = buildCalibrationMeta('阿拉伯', size, model, '三扇区前露与高地统计');
   const maps = buildStrategyMapsLink('arabia', size, 'hill-control');
-  const duel = comp.ok && comp.selfUnit && comp.oppUnit
+  const techSpec = state.techTier === 'full' ? ('c' as const) : [];
+  const duel = comp.ok && comp.selfUnit && comp.targetCheck.neutral
     ? buildStrategyDuelLink(core, trees, {
-        a: { uid: comp.selfUnit.id, civ, age, techs: [] },
-        b: { uid: comp.oppUnit.id, civ: opp, age, techs: [] },
-        elevation: state.hillSide === 'self' ? 'a' : 'b',
-        note: `带入当前高地优势方（${state.hillSide === 'self' ? '己方' : '对手'}居高）。`,
+        a: { uid: comp.selfUnit.id, civ, age, techs: techSpec },
+        b: { uid: comp.selfUnit.id, civ: HILL_NEUTRAL_TARGET_CIV, age, techs: techSpec },
+        elevation: hillPosToElevation(state.hillPos),
+        note: '同兵种对通用标靶（中国，100% 双零加成），可运行 10 局蒙特卡洛复验。',
       })
-    : { href: null, disabledReason: comp.unavailableReason ?? '当前单位不可导出。' };
+    : { href: null, disabledReason: comp.targetCheck.reason ?? comp.unavailableReason ?? '此组合尚未核实通用标靶，暂不复验。' };
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...maps },
-    { key: 'duel', tool: 'duel', label: '单位 PK（高地对照）', ...duel },
+    { key: 'duel', tool: 'duel', label: '在单位 PK 复验', ...duel },
     { key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations },
-  ];
-
-  const selfRow = matrixRaw.find((r) => r.civEn === civ);
-  const oppRow = matrixRaw.find((r) => r.civEn === opp);
-  const pairSummary = [
-    { label: '居高输出', selfValue: selfRow ? `×${fmt2(selfRow.highDmgMul)}` : '—', oppValue: oppRow ? `×${fmt2(oppRow.highDmgMul)}` : '—' },
-    { label: '居高承伤', selfValue: selfRow ? `×${fmt2(selfRow.highDefMul)}` : '—', oppValue: oppRow ? `×${fmt2(oppRow.highDefMul)}` : '—' },
-    { label: '弩手准入', selfValue: selfRow?.hasXbow ? '可训练' : '不可训练', oppValue: oppRow?.hasXbow ? '可训练' : '不可训练' },
   ];
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    pairSummary,
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生居高输出/承伤倍率、远程与扳指弹道准入及反远程攻城主力依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -125,32 +127,37 @@ export const arabiaHillAdapter: StrategyTopicAdapter<ArabiaHillState> = {
   supportedAges: [2, 3, 4],
   defaultAge: 3,
   defaultCiv: 'Tatars',
-  defaultOpp: 'Georgians',
   ownQueryKeys: ARABIA_HILL_OWN_QUERY_KEYS,
   createDefaultState: () => createDefaultArabiaHillState(),
   parseQuery(sp: URLSearchParams, _size: MapMatchSize, _model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
     const rt = getStrategyAdapterRuntimeCtx();
-    return parseArabiaHillQuery(sp, rt.core, rt.trees, shared.civ, shared.opp, shared.age);
+    return parseArabiaHillQuery(sp, rt.core, rt.trees, shared.civ, shared.age);
   },
   encodeQuery: (state) => encodeArabiaHillQuery(state),
   onSizeChange: (prev) => prev,
-  // issue 2645 R1 P2-1: 切时代/切文明不静默改写为民兵等其他单位，保留原单位交由 parseQuery 纳入 invalidFields
-  onCivOrAgeChange(prev) {
-    return { state: prev, removedLabels: [] };
+  onCivOrAgeChange(prev, nextShared, deps) {
+    return sanitizeArabiaHillForCivOrAge(prev, nextShared.civ, nextShared.age, deps.core, deps.trees);
+  },
+  patchSharedUrl(currentSp, patch, deps) {
+    const rt = getStrategyAdapterRuntimeCtx();
+    const prevCiv = rt.prevShared?.civ ?? currentSp.get('civ') ?? 'Tatars';
+    const prevAge = rt.prevShared?.age ?? ((Number(currentSp.get('age')) || 3) as 2 | 3 | 4);
+    return patchArabiaHillShared(currentSp, patch, prevCiv, prevAge, deps.core, deps.trees);
   },
   compute: buildModel,
   renderControls: (props) => (
     <StrategyArabiaHillControls
       core={props.deps.core} trees={props.deps.trees}
-      civ={props.shared.civ} opp={props.shared.opp} age={props.shared.age}
+      civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      onPatchQuery={props.onPatchQuery}
     />
   ),
   renderResults: (props) => (
     <StrategyArabiaHillResults
       core={props.deps.core} trees={props.deps.trees}
-      civ={props.shared.civ} opp={props.shared.opp} age={props.shared.age}
+      civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields}
       onResetTopic={props.onResetTopic}
     />

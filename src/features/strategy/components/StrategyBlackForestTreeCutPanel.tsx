@@ -1,4 +1,4 @@
-/** 黑森林专题二「薄林切林」控制与结果懒加载面板（issue 2645）。 */
+/** 黑森林专题二「薄林切林」纯单方控制与结果懒加载面板（issue 2666）。 */
 import { useMemo } from 'react';
 import { civByEn, type Core } from '../../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -20,33 +20,35 @@ export interface StrategyBlackForestTreeCutProps {
   readonly model: MapPhysicalModel | null;
   readonly size: MapMatchSize;
   readonly civ: string;
-  readonly opp: string;
   readonly age: StrategyAge;
   readonly state: BfTreeCutState;
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string; age?: StrategyAge }) => void;
+  readonly onChangeShared: (patch: { civ?: string; age?: StrategyAge }) => void;
   readonly onChangeState: (next: BfTreeCutState) => void;
+  readonly onPatchQuery?: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
   readonly onResetTopic: () => void;
 }
 
+const fmtSec = (sec: number) => `${sec.toFixed(1)} 秒`;
+
 export function StrategyBlackForestTreeCutControls({
-  core, trees, civ, opp, age, state, onChangeShared, onChangeState,
-}: Omit<StrategyBlackForestTreeCutProps, 'model' | 'size' | 'invalidFields' | 'onResetTopic'>) {
+  core, trees, civ, age, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
+}: Omit<StrategyBlackForestTreeCutProps, 'model' | 'size' | 'onResetTopic'>) {
   const routes = useMemo(() => listTreeCutRoutesForCivAge(core, trees, civ, age), [core, trees, civ, age]);
   const selectedId = state.unitId ?? routes[0]?.unitId ?? null;
+  const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+
+  const pickRoute = (unitId: number) => {
+    if (onPatchQuery) onPatchQuery({ u: String(unitId) });
+    else onChangeState({ unitId });
+  };
 
   return (
     <section className="st-card st-controls" aria-label="薄林切林条件">
       <h2>薄林切林条件</h2>
-      <div className="st-field-pair">
-        <div className="st-field">
-          <span className="st-label">切林文明</span>
-          <CivPicker id="strategy-civ-self" label="切林文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
-        </div>
-        <div className="st-field">
-          <span className="st-label">对手文明</span>
-          <CivPicker id="strategy-civ-opp" label="对手文明" value={opp} onChange={(next) => onChangeShared({ opp: next })} compactTrigger />
-        </div>
+      <div className="st-field">
+        <span className="st-label">己方文明</span>
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
       </div>
 
       <div className="st-field">
@@ -64,14 +66,14 @@ export function StrategyBlackForestTreeCutControls({
       {routes.length > 0 && (
         <div className="st-field">
           <span className="st-label">检视切林路线</span>
-          <div className="st-chip-wrap" role="group" aria-label="切林路线">
+          <div id="st-treecut-u" className="st-chip-wrap" role="group" aria-label="切林路线">
             {routes.map((r) => (
               <button
                 key={r.unitId}
                 type="button"
                 className="st-chip"
-                aria-pressed={selectedId === r.unitId}
-                onClick={() => onChangeState({ unitId: r.unitId })}
+                aria-pressed={!hasErr('u') && selectedId === r.unitId}
+                onClick={() => pickRoute(r.unitId)}
               >
                 {r.unitZh}
               </button>
@@ -79,18 +81,23 @@ export function StrategyBlackForestTreeCutControls({
           </div>
         </div>
       )}
-      <p className="st-muted-xs">薄林切林深度样本仍未知，仅展示已核实路线与文明折扣造价，不估算发数与开路耗时。</p>
+      <p className="st-muted-xs">后林切深未知，不估算攻击次数或开路时间。</p>
     </section>
   );
 }
 
 export function StrategyBlackForestTreeCutResults({
-  core, trees, model, size, civ, age, state, invalidFields, onChangeShared, onChangeState, onResetTopic,
-}: Pick<StrategyBlackForestTreeCutProps, 'core' | 'trees' | 'model' | 'size' | 'civ' | 'age' | 'state' | 'invalidFields' | 'onChangeShared' | 'onChangeState' | 'onResetTopic'>) {
+  core, trees, model, size, civ, age, state, invalidFields, onChangeShared, onChangeState, onPatchQuery, onResetTopic,
+}: Pick<StrategyBlackForestTreeCutProps, 'core' | 'trees' | 'model' | 'size' | 'civ' | 'age' | 'state' | 'invalidFields' | 'onChangeShared' | 'onChangeState' | 'onPatchQuery' | 'onResetTopic'>) {
   const blocked = invalidFields.length > 0;
   const civZh = civByEn(civ)?.zh ?? civ;
   const calInfo = useMemo(() => buildCalibrationMeta('黑森林', size, model, '最薄林壁'), [size, model]);
   const routes = useMemo(() => listTreeCutRoutesForCivAge(core, trees, civ, age), [core, trees, civ, age]);
+
+  const pickRoute = (unitId: number) => {
+    if (onPatchQuery) onPatchQuery({ u: String(unitId) });
+    else onChangeState({ unitId });
+  };
 
   if (blocked) {
     return (
@@ -109,9 +116,9 @@ export function StrategyBlackForestTreeCutResults({
         {calInfo.warningLines.length > 0 && (
           <p className="st-sample-alert" role="note">{calInfo.warningLines.join(' ')}</p>
         )}
-        <p className="st-note-warn">{civZh}在城堡时代没有已核实的切林路线。</p>
+        <p className="st-note-warn">当前文明在城堡时代没有切林单位。</p>
         <div className="st-seg-row" style={{ marginTop: 10 }}>
-          <button type="button" className="st-btn st-btn-secondary" onClick={() => onChangeShared({ age: 4 })}>查看帝王时代</button>
+          <button type="button" className="st-btn st-btn-secondary" onClick={() => onChangeShared({ age: 4 })}>切到帝王时代</button>
           <button type="button" className="st-btn st-btn-ghost" onClick={() => onChangeShared({ civ: 'Khmer', age: 3 })}>改用高棉</button>
         </div>
       </section>
@@ -120,6 +127,11 @@ export function StrategyBlackForestTreeCutResults({
 
   const selected = routes.find((r) => r.unitId === state.unitId) ?? routes[0]!;
   const hasUpgrade = Object.values(selected.upgradeCost).some((v) => (v ?? 0) > 0);
+  const timeNote = selected.upgradeTimeSec > 0
+    ? (Math.abs(selected.upgradeTimeSec - selected.upgradeBaseTimeSec) > 0.05
+        ? `升级耗时 ${fmtSec(selected.upgradeTimeSec)}（基础 ${fmtSec(selected.upgradeBaseTimeSec)}）`
+        : `升级耗时 ${fmtSec(selected.upgradeTimeSec)}`)
+    : '';
 
   return (
     <section className="st-card" aria-label="切林路线与费用">
@@ -131,7 +143,8 @@ export function StrategyBlackForestTreeCutResults({
         <span className="st-kpi-kicker">{civZh} · {selected.unitZh}</span>
         <span className="st-kpi-val num nw">{hasUpgrade ? fmtCostShort(selected.upgradeCost) : '无需升级'}</span>
         <span className="st-kpi-sub">
-          单台造价 <span className="num nw">{fmtCostShort(selected.singleUnitCost)}</span> · {selected.reasonLabel}
+          单台造价 <span className="num nw">{fmtCostShort(selected.singleUnitCost)}</span>
+          {timeNote ? <> · {timeNote}</> : null} · {selected.reasonLabel}
         </span>
       </div>
 
@@ -147,13 +160,13 @@ export function StrategyBlackForestTreeCutResults({
                   type="button"
                   className="st-mini-btn"
                   aria-pressed={isSel}
-                  onClick={() => onChangeState({ unitId: r.unitId })}
+                  onClick={() => pickRoute(r.unitId)}
                 >
                   {isSel ? '当前检视' : '检视'}
                 </button>
               </div>
               <div className="st-route-costs">
-                <span>升级链：<strong className="num nw">{upgTxt}</strong></span>
+                <span>升级链：<strong className="num nw">{upgTxt}</strong>{r.upgradeTimeSec > 0 ? <>（<span className="num nw">{fmtSec(r.upgradeTimeSec)}</span>）</> : null}</span>
                 <span>单台：<strong className="num nw">{fmtCostShort(r.singleUnitCost)}</strong></span>
               </div>
               <span className="st-muted-xs">切林依据：{r.reasonLabel}</span>

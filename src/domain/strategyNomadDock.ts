@@ -1,10 +1,10 @@
 /**
- * 游牧专题一「抢海渔业账」纯领域引擎（issue 2645，懒加载隔离）。
- * 严禁导入 src/domain/buildSimPhysics.ts（避免触发 #/sandbox?map=arena 27 > 26 分块回归）。
- * 独立使用 FARM_PHYSICS 复算首圈农田速率，并在单测与 calibratedFarmRate 校验误差 < 1e-12。
+ * 游牧专题一「抢海渔业账」纯单方领域引擎（issue 2666，懒加载隔离）。
+ * 主 KPI、出海时间线与省木回本均按所选己方文明实时结算；严禁导入 buildSimPhysics。
  */
 import { civByEn, civs, type Core } from '../data';
 import { ECO } from '../data/eco';
+import { DAT } from './datEffects';
 import { FARM_PHYSICS } from './farmPhysicsConstants';
 import { evaluateFarmFoodForKnown } from './foodAmountFacts';
 import { effectiveGatherRate } from './gatherRate';
@@ -15,6 +15,7 @@ import {
   unitUsableInAge,
   type StrategySourcedValue,
 } from './strategyMatrixHelpers';
+import type { ResolvedEvidenceDetail } from './strategyEvidence';
 import type { StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import { unitCost } from './unitCost';
@@ -42,31 +43,40 @@ export interface NomadDockCivCompareRow {
   readonly civZh: string;
   readonly dockWood: number;
   readonly boatWood: number;
+  readonly totalWood: number;
+  readonly trainTimeSec: number;
   readonly foodPerShipPerMin: number | null;
   readonly goldPerShipPerMin: number | null;
+  readonly paybackMinutes: number | null;
 }
 
 export interface NomadDockComputation {
   readonly fishDistReady: boolean;
   readonly effectiveFishDist: number | null;
   readonly distIsSampleDefault: boolean;
-  readonly dockWoodBase: number;
-  readonly boatWoodBase: number;
+  readonly dockWood: number;
+  readonly boatWood: number;
   readonly totalWoodInvest: number;
   readonly trainTimeSec: number;
+  readonly baselineDockWood: number;
+  readonly baselineBoatWood: number;
+  readonly baselineTotalWood: number;
+  readonly baselineShipFoodPerMin: number | null;
+  readonly baselinePaybackMinutes: number | null;
   readonly farmFood: number;
   readonly farmWood: number;
   readonly firstRingFarmRatePerMin: number;
-  readonly baseShipFoodPerMin: number | null;
+  readonly selfShipFoodPerMin: number | null;
+  readonly selfShipGoldPerMin: number;
   readonly fullFleetFoodPerMin: number | null;
   readonly farmersEq: number | null;
   readonly woodSavedPerMin: number | null;
   readonly paybackMinutes: number | null;
   readonly timeline: readonly NomadDockTimelinePoint[];
   readonly selectedMinutePoint: NomadDockTimelinePoint | null;
-  readonly selfCivRow: NomadDockCivCompareRow;
-  readonly oppCivRow: NomadDockCivCompareRow;
   readonly compareCivRows: readonly NomadDockCivCompareRow[];
+  readonly isVikingsNoWoodDiscount: boolean;
+  readonly isMalayFishTrapNote: boolean;
 }
 
 export interface NomadDockMatrixRow {
@@ -75,7 +85,13 @@ export interface NomadDockMatrixRow {
   readonly cols: readonly [string, string, string];
   readonly dockWood: number;
   readonly boatWood: number;
+  readonly totalWood4: number;
+  readonly trainTimeSec: number;
+  readonly foodPerShipPerMin: number | null;
+  readonly goldPerShipPerMin: number;
+  readonly payback4Min: number | null;
   readonly hasDemoRaft: boolean;
+  readonly hasFireGalley: boolean;
 }
 
 /** 独立首圈标准农田有效采集速率（food/min），零导入 buildSimPhysics。 */
@@ -103,6 +119,19 @@ export function computeFirstRingFarmRatePerMin(opts?: {
   return effectiveRate * 60;
 }
 
+export function resolveDockWorkRateMulDark(civEn: string): number {
+  let mul = 1;
+  for (const b of DAT.civs[civEn]?.bonus ?? []) {
+    if (b.age > 1) continue;
+    for (const e of b.eco ?? []) {
+      if (e.a === 13 && e.op === 'mul' && typeof e.v === 'number' && e.v > 0 && ((Array.isArray(e.t) && e.t.includes(45)) || e.unit === 45)) {
+        mul *= e.v;
+      }
+    }
+  }
+  return mul;
+}
+
 export function resolveNomadFishSampleDist(model: MapPhysicalModel | null, tier: FishDistanceTier): number | null {
   const raw = model?.nomadProfile?.dockToDeepFishWaterTiles?.[tier]?.p50;
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
@@ -128,11 +157,11 @@ export function parseNomadDockQuery(
   let fishTier: FishDistanceTier = 'nearest1';
   const tierVals = sp.getAll('ftier');
   if (tierVals.length > 1) {
-    invalid.push({ param: 'ftier', fieldId: 'st-dock-ftier', label: '鱼距档位', reason: '参数 ftier 重复出现。' });
+    invalid.push({ param: 'ftier', fieldId: 'st-dock-ftier', label: '鱼距档位', reason: '鱼距档位重复出现，请只保留一个值。' });
   } else if (tierVals.length === 1) {
     const v = (tierVals[0] ?? '').trim();
     if (v === 'nearest1' || v === 'nearest2' || v === 'nearest3') fishTier = v;
-    else invalid.push({ param: 'ftier', fieldId: 'st-dock-ftier', label: '鱼距档位', reason: `鱼距档位「${v}」无效。` });
+    else invalid.push({ param: 'ftier', fieldId: 'st-dock-ftier', label: '鱼距档位', reason: '鱼距档位超出可用范围，请重新选择。' });
   }
 
   const sampleDefault = resolveNomadFishSampleDist(model, fishTier);
@@ -181,7 +210,6 @@ export function solveDockWoodPaybackMinutes(
   if (!(boats > 0) || !(foodPerShipPerMin > EPS) || !(farmWood > 0) || !(farmFood > 0) || !(woodInvest > 0)) return null;
   const targetShipSeconds = (woodInvest / (farmWood / farmFood)) / (foodPerShipPerMin / 60);
   if (!Number.isFinite(targetShipSeconds) || targetShipSeconds <= 0) return null;
-  // 在每个新船出海时刻 t_k = k * trainTimeSec 检查累计船秒是否已达标
   let prevT = 0;
   let prevS = 0;
   for (let k = 1; k <= boats; k += 1) {
@@ -197,7 +225,7 @@ export function solveDockWoodPaybackMinutes(
   return (prevT + (targetShipSeconds - prevS) / boats) / 60;
 }
 
-/** 黑暗时代深海鱼单船产食/副产金（零引入 productionSupplyGather，防拆分污染 index mapDeps）。 */
+/** 黑暗时代深海鱼单船产食/副产金（零引入 productionSupplyGather）。 */
 export function computeDarkAgeDeepFishRates(
   civEn: string,
   fishWalk: number,
@@ -242,23 +270,26 @@ export function computeDarkAgeDeepFishRates(
   return { foodPerShipPerMin, goldPerShipPerMin: foodPerShipPerMin * varangianGold, ratioGold: varangianGold };
 }
 
-function buildCivRow(core: Core, civEn: string, fishDist: number | null): NomadDockCivCompareRow {
+function buildCivRow(core: Core, civEn: string, fishDist: number | null, boats: number, farmWood: number, farmFood: number): NomadDockCivCompareRow {
   const civZh = civByEn(civEn)?.zh ?? civEn;
   const dockWood = unitCost(core.buildingById[45]!, civEn, 1, []).cost.Wood ?? 150;
   const boatWood = unitCost(core.unitById[13]!, civEn, 1, []).cost.Wood ?? 75;
+  const totalWood = dockWood + boats * boatWood;
+  const baseTt = core.unitById[13]?.tt ?? 40;
+  const trainTimeSec = baseTt / resolveDockWorkRateMulDark(civEn);
   if (fishDist === null) {
-    return { civEn, civZh, dockWood, boatWood, foodPerShipPerMin: null, goldPerShipPerMin: null };
+    return { civEn, civZh, dockWood, boatWood, totalWood, trainTimeSec, foodPerShipPerMin: null, goldPerShipPerMin: null, paybackMinutes: null };
   }
   const r = computeDarkAgeDeepFishRates(civEn, fishDist);
-  return { civEn, civZh, dockWood, boatWood, foodPerShipPerMin: r.foodPerShipPerMin, goldPerShipPerMin: r.goldPerShipPerMin };
+  const paybackMinutes = solveDockWoodPaybackMinutes(boats, trainTimeSec, r.foodPerShipPerMin, farmWood, farmFood, totalWood);
+  return { civEn, civZh, dockWood, boatWood, totalWood, trainTimeSec, foodPerShipPerMin: r.foodPerShipPerMin, goldPerShipPerMin: r.goldPerShipPerMin, paybackMinutes };
 }
 
-const SPOTLIGHT_CIVS = ['Malians', 'Italians', 'Vikings', 'Japanese', 'Dravidians', 'Berbers', 'Danes', 'Varangians'] as const;
+const SPOTLIGHT_CIVS = ['Italians', 'Dravidians', 'Malians', 'Danes', 'Japanese', 'Berbers', 'Persians', 'Varangians', 'Vikings'] as const;
 
 export function computeNomadDock(
   state: NomadDockState,
   civ: string,
-  opp: string,
   model: MapPhysicalModel | null,
   core: Core,
   trees: Trees,
@@ -266,77 +297,119 @@ export function computeNomadDock(
   const effectiveFishDist = state.fishDist.source === 'custom'
     ? state.fishDist.value
     : resolveNomadFishSampleDist(model, state.fishTier);
-  const dockWoodBase = core.buildingById[45]?.cost.Wood ?? 150;
-  const boatWoodBase = core.unitById[13]?.cost.Wood ?? 75;
-  const trainTimeSec = core.unitById[13]?.tt ?? 40;
-  const totalWoodInvest = dockWoodBase + state.boats * boatWoodBase;
+  const baselineDockWood = core.buildingById[45]?.cost.Wood ?? 150;
+  const baselineBoatWood = core.unitById[13]?.cost.Wood ?? 75;
+  const baselineTotalWood = baselineDockWood + state.boats * baselineBoatWood;
+  const baseTrainTimeSec = core.unitById[13]?.tt ?? 40;
+
+  const dockWood = unitCost(core.buildingById[45]!, civ, 1, []).cost.Wood ?? baselineDockWood;
+  const boatWood = unitCost(core.unitById[13]!, civ, 1, []).cost.Wood ?? baselineBoatWood;
+  const totalWoodInvest = dockWood + state.boats * boatWood;
+  const trainTimeSec = baseTrainTimeSec / resolveDockWorkRateMulDark(civ);
 
   const farmFoodRes = evaluateFarmFoodForKnown({ core, trees }, '', new Set());
   const farmFood = farmFoodRes.value !== null && farmFoodRes.value > 0 ? farmFoodRes.value : 175;
   const farmWood = core.buildingById[50]?.cost.Wood ?? 60;
   const firstRingFarmRatePerMin = computeFirstRingFarmRatePerMin();
 
-  // issue 2645 R1 P1-1: 样本模式缺值时严禁回退单挑 3.71 格，暂停全部鱼距相关读数。
   if (effectiveFishDist === null) {
     return {
-      fishDistReady: false,
-      effectiveFishDist: null,
+      fishDistReady: false, effectiveFishDist: null,
       distIsSampleDefault: state.fishDist.source === 'sample_default',
-      dockWoodBase, boatWoodBase, totalWoodInvest, trainTimeSec,
+      dockWood, boatWood, totalWoodInvest, trainTimeSec,
+      baselineDockWood, baselineBoatWood, baselineTotalWood,
+      baselineShipFoodPerMin: null, baselinePaybackMinutes: null,
       farmFood, farmWood, firstRingFarmRatePerMin,
-      baseShipFoodPerMin: null, fullFleetFoodPerMin: null, farmersEq: null, woodSavedPerMin: null, paybackMinutes: null,
+      selfShipFoodPerMin: null, selfShipGoldPerMin: 0,
+      fullFleetFoodPerMin: null, farmersEq: null, woodSavedPerMin: null, paybackMinutes: null,
       timeline: [], selectedMinutePoint: null,
-      selfCivRow: buildCivRow(core, civ, null),
-      oppCivRow: buildCivRow(core, opp, null),
-      compareCivRows: SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, null)),
+      compareCivRows: SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, null, state.boats, farmWood, farmFood)),
+      isVikingsNoWoodDiscount: civ === 'Vikings',
+      isMalayFishTrapNote: civ === 'Malay',
     };
   }
 
   const fishWalk = effectiveFishDist;
-  const genericRates = computeDarkAgeDeepFishRates('', fishWalk);
-  const baseShipFoodPerMin = genericRates.foodPerShipPerMin;
-  const fullFleetFoodPerMin = baseShipFoodPerMin * state.boats;
+  const baselineRates = computeDarkAgeDeepFishRates('', fishWalk);
+  const baselineShipFoodPerMin = baselineRates.foodPerShipPerMin;
+  const baselinePaybackMinutes = solveDockWoodPaybackMinutes(state.boats, baseTrainTimeSec, baselineShipFoodPerMin, farmWood, farmFood, baselineTotalWood);
+
+  const selfRates = computeDarkAgeDeepFishRates(civ, fishWalk);
+  const selfShipFoodPerMin = selfRates.foodPerShipPerMin;
+  const selfShipGoldPerMin = selfRates.goldPerShipPerMin;
+  const fullFleetFoodPerMin = selfShipFoodPerMin * state.boats;
   const farmersEq = firstRingFarmRatePerMin > EPS ? fullFleetFoodPerMin / firstRingFarmRatePerMin : 0;
   const woodSavedPerMin = fullFleetFoodPerMin * (farmWood / farmFood);
-  const paybackMinutes = solveDockWoodPaybackMinutes(state.boats, trainTimeSec, baseShipFoodPerMin, farmWood, farmFood, totalWoodInvest);
+  const paybackMinutes = solveDockWoodPaybackMinutes(state.boats, trainTimeSec, selfShipFoodPerMin, farmWood, farmFood, totalWoodInvest);
 
   const makePoint = (minute: number): NomadDockTimelinePoint => {
     const shipSeconds = cumulativeShipSeconds(state.boats, trainTimeSec, minute * 60);
-    const extraFishFood = shipSeconds * (baseShipFoodPerMin / 60);
+    const extraFishFood = shipSeconds * (selfShipFoodPerMin / 60);
     const woodSavedEq = extraFishFood * (farmWood / farmFood);
     return { minute, shipSeconds, extraFishFood, woodSavedEq };
   };
-  const timeline = [5, 10, 15].map(makePoint);
+  const timelineMinutes = [...new Set([5, 10, 15, state.minutes])].sort((a, b) => a - b);
+  const timeline = timelineMinutes.map(makePoint);
   const selectedMinutePoint = makePoint(state.minutes);
-  const selfCivRow = buildCivRow(core, civ, fishWalk);
-  const oppCivRow = buildCivRow(core, opp, fishWalk);
-  const compareCivRows = SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, fishWalk));
+  const compareCivRows = SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, fishWalk, state.boats, farmWood, farmFood));
 
   return {
-    fishDistReady: true,
-    effectiveFishDist,
+    fishDistReady: true, effectiveFishDist,
     distIsSampleDefault: state.fishDist.source === 'sample_default',
-    dockWoodBase, boatWoodBase, totalWoodInvest, trainTimeSec,
+    dockWood, boatWood, totalWoodInvest, trainTimeSec,
+    baselineDockWood, baselineBoatWood, baselineTotalWood,
+    baselineShipFoodPerMin, baselinePaybackMinutes,
     farmFood, farmWood, firstRingFarmRatePerMin,
-    baseShipFoodPerMin, fullFleetFoodPerMin, farmersEq, woodSavedPerMin, paybackMinutes,
-    timeline, selectedMinutePoint, selfCivRow, oppCivRow, compareCivRows,
+    selfShipFoodPerMin, selfShipGoldPerMin,
+    fullFleetFoodPerMin, farmersEq, woodSavedPerMin, paybackMinutes,
+    timeline, selectedMinutePoint, compareCivRows,
+    isVikingsNoWoodDiscount: civ === 'Vikings',
+    isMalayFishTrapNote: civ === 'Malay',
   };
 }
 
-export function buildNomadDockMatrix56(core: Core, trees: Trees): readonly NomadDockMatrixRow[] {
+export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: number | null = 3.71): readonly NomadDockMatrixRow[] {
+  const farmFoodRes = evaluateFarmFoodForKnown({ core, trees }, '', new Set());
+  const farmFood = farmFoodRes.value !== null && farmFoodRes.value > 0 ? farmFoodRes.value : 175;
+  const farmWood = core.buildingById[50]?.cost.Wood ?? 60;
+  const baseTt = core.unitById[13]?.tt ?? 40;
+
   return civs.map((c) => {
     const dockWood = unitCost(core.buildingById[45]!, c.en, 1, []).cost.Wood ?? 150;
     const boatWood = unitCost(core.unitById[13]!, c.en, 1, []).cost.Wood ?? 75;
+    const totalWood4 = dockWood + 4 * boatWood;
+    const trainTimeSec = baseTt / resolveDockWorkRateMulDark(c.en);
+    const rates = fishDist !== null ? computeDarkAgeDeepFishRates(c.en, fishDist) : null;
+    const payback4Min = rates ? solveDockWoodPaybackMinutes(4, trainTimeSec, rates.foodPerShipPerMin, farmWood, farmFood, totalWood4) : null;
     const hasDemoRaft = unitUsableInAge(core, trees, c.en, 1104, 2);
+    const hasFireGalley = unitUsableInAge(core, trees, c.en, 1103, 2);
+
+    const colA = `坞 ${dockWood} / 船 ${boatWood} · 4 船 ${totalWood4} 木`;
+    const colB = rates
+      ? `${rates.foodPerShipPerMin.toFixed(2)} 食/分${payback4Min !== null ? ` · 回本 ${payback4Min.toFixed(2)} 分` : ''}${rates.goldPerShipPerMin > 0 ? ` · 副产 ${rates.goldPerShipPerMin.toFixed(2)} 金/分` : ''}`
+      : '待加载水路距离';
+    const colC = `爆破筏${hasDemoRaft ? '有' : '无'} · 火艨艟${hasFireGalley ? '有' : '无'}`;
     return {
-      civEn: c.en,
-      civZh: c.zh,
-      cols: [
-        `首座船坞 ${dockWood} 木`,
-        `每艘渔船 ${boatWood} 木`,
-        hasDemoRaft ? '封建爆破筏 · 可训练' : '封建爆破筏 · 不可训练',
-      ],
-      dockWood, boatWood, hasDemoRaft,
+      civEn: c.en, civZh: c.zh, cols: [colA, colB, colC],
+      dockWood, boatWood, totalWood4, trainTimeSec,
+      foodPerShipPerMin: rates?.foodPerShipPerMin ?? null,
+      goldPerShipPerMin: rates?.goldPerShipPerMin ?? 0,
+      payback4Min, hasDemoRaft, hasFireGalley,
     };
   });
+}
+
+export function buildNomadDockRowEvidence(row: NomadDockMatrixRow): ResolvedEvidenceDetail {
+  const goldTxt = row.goldPerShipPerMin > 0 ? `，单船副产 ${row.goldPerShipPerMin.toFixed(2)} 金/分（不计入回本）` : '';
+  const pbTxt = row.payback4Min !== null ? `，4 船折木回本 ${row.payback4Min.toFixed(2)} 分` : '';
+  const demoTxt = row.hasDemoRaft ? '有爆破筏' : '无爆破筏';
+  return {
+    id: `row:${row.civEn}`,
+    subject: `${row.civZh}黑暗抢海与水战护海`,
+    condition: '黑暗时代单船坞 4 艘渔船与封建基础水军线核对',
+    dataBasis: `船坞 ${row.dockWood} 木、渔船 ${row.boatWood} 木（4 船 ${row.totalWood4} 木），单船训练 ${row.trainTimeSec.toFixed(2)} 秒${row.foodPerShipPerMin !== null ? `，单船鱼食 ${row.foodPerShipPerMin.toFixed(2)} 食/分` : ''}${goldTxt}${pbTxt}；封建水军：${demoTxt}、火艨艟${row.hasFireGalley ? '有' : '无'}。`,
+    version: 'DE Update 188329',
+    sourceLabel: '游戏数据船坞费用、渔船采集与科技树',
+    participates: 'calculated',
+  };
 }

@@ -130,12 +130,11 @@ export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModel
       const tp = `${mp}/topics/${ti}`;
       for (const k of ['title', 'shortTitle', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
       if (!civSet.has(topic.defaultCiv)) add('unknown-civ', `defaultCiv 不存在：${topic.defaultCiv}`, `${tp}/defaultCiv`);
-      if (topic.civMode === 'single') {
-        if (Object.prototype.hasOwnProperty.call(topic, 'defaultOpp')) {
-          add('single-civ-default-opp', 'civMode 为 single 时禁止填写 defaultOpp', `${tp}/defaultOpp`);
-        }
-      } else if (typeof topic.defaultOpp !== 'string' || !civSet.has(topic.defaultOpp)) {
-        add('unknown-civ', `defaultOpp 不存在：${topic.defaultOpp}`, `${tp}/defaultOpp`);
+      if (Object.prototype.hasOwnProperty.call(topic, 'defaultOpp')) {
+        add('retired-default-opp', '全站战略均为纯单方，禁止填写已退役的 defaultOpp', `${tp}/defaultOpp`);
+      }
+      if (Object.prototype.hasOwnProperty.call(topic, 'civMode')) {
+        add('retired-civ-mode', '全站战略均为纯单方，禁止填写已退役的 civMode', `${tp}/civMode`);
       }
       if (!topic.supportedAges.includes(topic.defaultAge)) add('default-age-missing', `defaultAge 不在 supportedAges 中：${topic.defaultAge}`, `${tp}/defaultAge`);
       const colKeys = topic.columns.map((c) => c.key);

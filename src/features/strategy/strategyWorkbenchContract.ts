@@ -17,7 +17,6 @@ export interface StrategySourcedValue<T> {
 export type StrategyParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyColumnKey = 'A' | 'B' | 'C';
 export type StrategyToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production' | 'strategy';
-export type StrategyCivMode = 'dual' | 'single';
 export type StrategyLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface StrategyEvidenceDisclosureItem {
@@ -38,12 +37,6 @@ export interface StrategyPhysicalCardItem {
   readonly rangeOrCountText: string;
   readonly metricTag?: string;
   readonly missingReason?: string;
-}
-
-export interface StrategyPairSummaryRow {
-  readonly label: string;
-  readonly selfValue: string;
-  readonly oppValue: string;
 }
 
 export interface StrategyMatrixCivRow {
@@ -67,11 +60,8 @@ export interface StrategyTopicSharedContext {
   readonly topic: StrategyTopicSlug;
   readonly size: MapMatchSize;
   readonly civ: string;
-  readonly opp: string;
   readonly age: StrategyAge;
   readonly civExplicit: boolean;
-  readonly oppExplicit: boolean;
-  readonly civMode?: StrategyCivMode;
 }
 
 export interface StrategyTopicDataDeps {
@@ -98,7 +88,6 @@ export interface StrategyTopicRenderModel {
   ];
   readonly sampleMetaLine: string;
   readonly sampleLimitsLines: readonly string[];
-  readonly pairSummary: readonly StrategyPairSummaryRow[];
   readonly matrixRows56: readonly StrategyMatrixCivRow[];
   readonly matrixSummaryLine?: string;
   readonly methodologyNotes: readonly string[];
@@ -114,8 +103,10 @@ export interface StrategyTopicSlotProps<TState> {
   readonly state: TState;
   readonly deps: StrategyTopicDataDeps;
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => void;
+  readonly onChangeShared: (patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>) => void;
   readonly onChangeState: (next: TState) => void;
+  /** 按键局部增量修改 URL 查询参数，完整保留未修复坏参与退役键（issue 2666）。 */
+  readonly onPatchQuery?: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
   readonly onRetryModel: () => void;
   readonly onRetryRelic: () => void;
   readonly onResetTopic: () => void;
@@ -129,9 +120,6 @@ export interface StrategyTopicAdapter<TState> {
   readonly supportedAges: readonly StrategyAge[];
   readonly defaultAge: StrategyAge;
   readonly defaultCiv: string;
-  readonly defaultOpp?: string;
-  /** 缺省 'dual'；设为 'single' 时不渲染对手选择器、双方对照或第二指派按钮（issue 2661）。 */
-  readonly civMode?: StrategyCivMode;
   /** 本专题专属 URL 键白名单（严禁含公共键；用于二次校验与跨题冲突检测）。 */
   readonly ownQueryKeys: readonly string[];
   createDefaultState(size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
@@ -139,8 +127,8 @@ export interface StrategyTopicAdapter<TState> {
   encodeQuery(state: TState, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): Readonly<Record<string, string | undefined>>;
   onSizeChange(prev: TState, nextSize: MapMatchSize, nextModel: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
   onCivOrAgeChange(prev: TState, nextShared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): { readonly state: TState; readonly removedLabels: readonly string[] };
-  /** 可选：按键增量更新单侧文明或规模 URL，避免整份重编码误清未修复的原始非法参数。 */
-  patchSharedUrl?(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
+  /** 可选：按键增量更新共享文明/时代或规模 URL，避免整份重编码误清未修复的原始非法参数。 */
+  patchSharedUrl?(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
   patchSizeUrl?(currentSp: URLSearchParams, nextSize: MapMatchSize): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
   compute(state: TState, shared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): StrategyTopicRenderModel;
   renderControls(props: StrategyTopicSlotProps<TState>): ReactNode;
@@ -156,18 +144,18 @@ export interface StrategyLoadFailureBanner {
 
 export interface StrategyWorkbenchShellProps {
   readonly shared: StrategyTopicSharedContext;
-  readonly civMode?: StrategyCivMode;
   readonly renderModel: StrategyTopicRenderModel;
   readonly invalidFields: readonly StrategyInvalidField[];
   readonly notices: readonly string[];
   readonly busyMessage: string | null;
+  readonly topicPending?: boolean;
   readonly failureBanner: StrategyLoadFailureBanner | null;
   readonly controlsSlot: ReactNode;
   readonly resultsSlot: ReactNode;
   readonly onSelectMap: (map: StrategyMapId) => void;
   readonly onSelectTopic: (topic: StrategyTopicSlug) => void;
   readonly onSelectSize: (size: MapMatchSize) => void;
-  readonly onAssignCivFromMatrix: (role: 'self' | 'opp', civEn: string) => void;
+  readonly onAssignCivFromMatrix: (civEn: string) => void;
   readonly onCopyShareUrl: () => Promise<boolean>;
   readonly shareUrlForManualCopy: string;
   readonly onResetTopic: () => void;

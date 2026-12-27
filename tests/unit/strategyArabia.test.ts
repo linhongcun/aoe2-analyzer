@@ -1,10 +1,13 @@
-/** 阿拉伯半岛双专题（高地控坡 + 开放快攻转金）DE 188329 实算单测（issue 2645）。 */
+/** 阿拉伯半岛双专题（高地控坡 + 开放快攻转金）纯单方 DE 188329 实算单测（issue 2666）。 */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import rawMapModels from '../../data/game/mapModels.json';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { makeSimContext } from '../../src/domain/simulator';
 import {
   buildArabiaHillMatrix56,
+  buildArabiaHillRowEvidence,
+  checkChineseNeutralTarget,
   computeArabiaHill,
   createDefaultArabiaHillState,
   parseArabiaHillQuery,
@@ -12,6 +15,7 @@ import {
 import {
   availableArabiaRaiders,
   buildArabiaFeudalMatrix56,
+  buildArabiaFeudalRowEvidence,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
   defaultArabiaRaiderForCiv,
@@ -24,102 +28,145 @@ import { trees } from './helpers';
 const arabiaModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
   rawMapModels.maps.find((m) => m.mapId === 'arabia' && m.matchSize === size) as unknown as MapPhysicalModel;
 
-describe('Arabia hill-control & feudal-pressure domain engines (issue 2645)', () => {
-  it('computes Tatars vs Georgians castle crossbow elevation scenarios and HP remainders', () => {
-    const res = computeArabiaHill(createDefaultArabiaHillState(), 'Tatars', 'Georgians', 3, CORE, trees);
-    expect(res.ok).toBe(true);
-    const [flat, selfHigh, oppHigh] = res.scenarios!;
-    expect(flat).toMatchObject({ kAB: 1, kBA: 1, dmgAB: 5, dmgBA: 5, htkAB: 7, htkBA: 7, simStatus: 'draw', hpLeftA: 0, hpLeftB: 0 });
-    expect(selfHigh).toMatchObject({ kAB: 1.5, kBA: 0.75, dmgAB: 7.5, dmgBA: 3.75, htkAB: 5, htkBA: 10, simStatus: 'win', winner: 'a', hpLeftA: 16.25, hpLeftB: 0 });
-    expect(oppHigh).toMatchObject({ kAB: 0.6, kBA: 1.25, dmgAB: 3, dmgBA: 6.25, htkAB: 12, htkBA: 6, simStatus: 'win', winner: 'b', hpLeftA: 0, hpLeftB: 17 });
+describe('Arabia hill-control & feudal-pressure pure single-civ engines (issue 2666)', () => {
+  it('computes Tatars/Georgians/Ethiopians/Knights vs neutral Chinese target across elevation positions', () => {
+    // Tatars Castle Crossbow (24, full tech)
+    const tat = computeArabiaHill(createDefaultArabiaHillState(), 'Tatars', 3, CORE, trees);
+    expect(tat.ok).toBe(true);
+    expect(tat.targetCheck.neutral).toBe(true);
+    const [tatHigh, tatFlat, tatLow] = tat.scenarios!;
+    expect(tatHigh).toMatchObject({ kAB: 1.5, kBA: 0.75, dmgAB: 7.5, dmgBA: 3.75, htkAB: 5, htkBA: 10, winner: 'a', hpLeftA: 16.25 });
+    expect(tatFlat).toMatchObject({ kAB: 1, kBA: 1, simStatus: 'draw' });
+    expect(tatLow).toMatchObject({ kAB: 0.75, kBA: 1.25, winner: 'b', hpLeftB: 12.5 });
+
+    // Georgians Castle Crossbow: ONLY high defense reduces damage (0.60x); low defense is still 1.25x
+    const geo = computeArabiaHill({ unitId: 24, hillPos: 'high', techTier: 'full' }, 'Georgians', 3, CORE, trees);
+    expect(geo.isGeorgians).toBe(true);
+    const [geoHigh, geoFlat, geoLow] = geo.scenarios!;
+    expect(geoHigh).toMatchObject({ kAB: 1.25, kBA: 0.6, dmgAB: 6.25, dmgBA: 3, htkAB: 6, htkBA: 12, winner: 'a', hpLeftA: 11 });
+    expect(geoFlat).toMatchObject({ winner: 'b', hpLeftB: 10 });
+    expect(geoLow).toMatchObject({ kAB: 0.75, kBA: 1.25, dmgAB: 3.75, dmgBA: 6.25, htkAB: 10, htkBA: 6, winner: 'b', hpLeftB: 20 });
+
+    const geoNone = computeArabiaHill({ unitId: 24, hillPos: 'high', techTier: 'none' }, 'Georgians', 3, CORE, trees);
+    expect(geoNone.scenarios![0].hpLeftA).toBe(17);
+
+    // Ethiopians Castle Crossbow: wins flat via +18% RoF, loses uphill to Chinese
+    const eth = computeArabiaHill({ unitId: 24, hillPos: 'low', techTier: 'full' }, 'Ethiopians', 3, CORE, trees);
+    expect(eth.scenarios![1]).toMatchObject({ winner: 'a', hpLeftA: 5 });
+    expect(eth.scenarios![2]).toMatchObject({ winner: 'b', hpLeftB: 8.75 });
+
+    // Georgians Castle Knight (38, full tech): high wins 12/25 with 62.4 HP left
+    const geoKt = computeArabiaHill({ unitId: 38, hillPos: 'high', techTier: 'full' }, 'Georgians', 3, CORE, trees);
+    expect(geoKt.scenarios![0]).toMatchObject({ dmgAB: 10, dmgBA: 4.8, htkAB: 12, htkBA: 25, winner: 'a', hpLeftA: 62.4 });
+    expect(geoKt.scenarios![2].hpLeftB).toBe(48);
+
+    // Tatars Castle Knight (38, full tech): high wins 10/20 with 60 HP left
+    const tatKt = computeArabiaHill({ unitId: 38, hillPos: 'high', techTier: 'full' }, 'Tatars', 3, CORE, trees);
+    expect(tatKt.scenarios![0]).toMatchObject({ dmgAB: 12, dmgBA: 6, htkAB: 10, htkBA: 20, winner: 'a', hpLeftA: 60 });
   });
 
-  it('handles both-no-attack pre-check without calling runSim2d and rejects unavailable unit IDs', () => {
-    const bothMonk = computeArabiaHill({ unitId: 125, oppUnitId: 125, hillSide: 'self' }, 'Spanish', 'Britons', 3, CORE, trees);
-    expect(bothMonk.ok).toBe(true);
-    expect(bothMonk.activeScenario?.simStatus).toBe('both-no-attack');
-    expect(bothMonk.activeScenario?.summaryText).toBe('双方均无法攻击。');
+  it('approves all 28 Chinese neutral combos and blocks Fire Lancer, Imp Scorpion, Chu Ko Nu, and retired params', () => {
+    const simCtx = makeSimContext(CORE.techs, trees);
+    const approved: Record<2 | 3 | 4, readonly number[]> = {
+      2: [4, 7, 448, 93, 75, 74],
+      3: [4, 24, 7, 6, 39, 448, 546, 38, 93, 358],
+      4: [4, 24, 492, 7, 6, 448, 546, 38, 283, 93, 358, 359],
+    };
+    let total = 0;
+    for (const age of [2, 3, 4] as const) {
+      for (const uid of approved[age]) {
+        const chk = checkChineseNeutralTarget(CORE, trees, simCtx, uid, age, 'full');
+        expect(chk.neutral, `age=${age} u=${uid}`).toBe(true);
+        total += 1;
+      }
+    }
+    expect(total).toBe(28);
 
-    const bad = parseArabiaHillQuery(new URLSearchParams('u=24&hi=sideways'), CORE, trees, 'Bulgarians', 'Spanish', 3);
-    expect(bad.invalidFields.map((f) => f.param)).toEqual(expect.arrayContaining(['u', 'hi']));
+    // Blocked non-neutral combos
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 1901, 3, 'full').neutral).toBe(false); // Fire Lancer passive speed 983
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 279, 4, 'full').neutral).toBe(false); // Scorpion Rocketry tech 52
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 542, 4, 'full').neutral).toBe(false); // Heavy Scorpion Rocketry tech 52
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 73, 3, 'full').neutral).toBe(false); // Chu Ko Nu unique
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 559, 4, 'full').neutral).toBe(false); // Elite Chu Ko Nu unique
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 75, 3, 'full').neutral).toBe(false); // missing Gambesons 875
+    expect(checkChineseNeutralTarget(CORE, trees, simCtx, 39, 4, 'full').neutral).toBe(false); // missing Parthian Tactics 436
 
-    // R1 P2-1: default crossbowman 24 is also flagged invalid at feudal age (no silent rewrite)
-    const defaultAtFeudal = parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, 'Tatars', 'Georgians', 2);
-    expect(defaultAtFeudal.invalidFields.map((f) => f.param)).toEqual(expect.arrayContaining(['u', 'ou']));
+    // Retired ou & legacy hi=self|opp fail-closed
+    const badOu = parseArabiaHillQuery(new URLSearchParams('ou=24'), CORE, trees, 'Tatars', 3);
+    expect(badOu.invalidFields.find((f) => f.param === 'ou')?.reason).toBe('高地控坡已停用对手单位参数，请恢复默认条件。');
+    for (const oldHi of ['self', 'opp']) {
+      const badHi = parseArabiaHillQuery(new URLSearchParams(`hi=${oldHi}`), CORE, trees, 'Tatars', 3);
+      expect(badHi.invalidFields.find((f) => f.param === 'hi')?.reason).toBe('站位已更新，请选择己方居高、平地基准或己方坡下。');
+    }
+    // External direct cold open without u at age 2 MUST stay fail-closed
+    const coldFeudal = parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, 'Tatars', 2);
+    expect(coldFeudal.invalidFields.some((f) => f.param === 'u')).toBe(true);
 
+    // 56/56 matrix & real derived evidence
     const matrix = buildArabiaHillMatrix56(CORE, trees, 3);
     expect(matrix).toHaveLength(56);
-    expect(matrix.filter((r) => r.hasXbow)).toHaveLength(54);
+    expect(matrix.every((r) => buildArabiaHillRowEvidence(r).dataBasis.length > 10)).toBe(true);
     expect(matrix.filter((r) => r.highDmgMul > 1.25).map((r) => r.civEn)).toEqual(['Tatars']);
     expect(matrix.filter((r) => r.highDefMul < 0.75).map((r) => r.civEn)).toEqual(['Georgians']);
   });
 
-  it('computes Franks scout march across 4 sizes and keeps relocate/hide losses independent', () => {
-    const m1 = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Franks', 'Britons', arabiaModel('1v1'), CORE, trees);
-    expect(m1.marchSeconds?.typical).toBeCloseTo(47.52, 1);
-    expect(m1.relocLossGold).toBeCloseTo(44.64, 1);
-    expect(m1.hideLossGold).toBeCloseTo(35.49, 1);
+  it('computes single-civ feudal pressure, free eco techs, Celts/Berbers speed, and retires Militia 74', () => {
+    const m1 = arabiaModel('1v1');
+    const fr = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Franks', m1, CORE, trees);
+    expect(fr.marchSeconds?.typical).toBeCloseTo(47.52, 1);
+    expect(fr.relocLossGold).toBeCloseTo(44.64, 1);
+    expect(fr.hideLossGold).toBeCloseTo(35.49, 1);
+    expect(fr.breakEvenSec).toBeCloseTo(fr.relocSeconds!.typical, 6);
 
-    const hide6 = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), miners: 6, hideSeconds: 30 }, '1v1', 'Franks', 'Britons', arabiaModel('1v1'), CORE, trees);
-    expect(hide6.hideLossGold).toBeCloseTo(53.23, 1);
+    // Celts Feudal infantry +10%
+    const celtMaA = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), raiderId: 75 }, '1v1', 'Celts', m1, CORE, trees);
+    expect(celtMaA.marchSeconds?.typical).toBeCloseTo(69.75, 1);
+    const celtSp = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), raiderId: 93 }, '1v1', 'Celts', m1, CORE, trees);
+    expect(celtSp.marchSeconds?.typical).toBeCloseTo(66.96, 1);
 
-    const m2 = computeArabiaFeudal(createDefaultArabiaFeudalState(), '2v2', 'Franks', 'Britons', arabiaModel('2v2'), CORE, trees);
-    const m3 = computeArabiaFeudal(createDefaultArabiaFeudalState(), '3v3', 'Franks', 'Britons', arabiaModel('3v3'), CORE, trees);
-    const m4 = computeArabiaFeudal(createDefaultArabiaFeudalState(), '4v4', 'Franks', 'Britons', arabiaModel('4v4'), CORE, trees);
-    expect(m2.marchSeconds?.typical).toBeCloseTo(53.15, 1);
-    expect(m3.marchSeconds?.typical).toBeCloseTo(46.54, 1);
-    expect(m4.marchSeconds?.typical).toBeCloseTo(40.99, 1);
+    // Cumans Scout 45.26s
+    const cum = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Cumans', m1, CORE, trees);
+    expect(cum.marchSeconds?.typical).toBeCloseTo(45.26, 1);
 
-    // Missing walkableCompanion on mainGoldToSecondaryGoldTiles pauses ONLY relocation loss
-    const degraded = structuredClone(arabiaModel('1v1'));
-    if (degraded.distances.mainGoldToSecondaryGoldTiles?.status === 'known') {
-      delete (degraded.distances.mainGoldToSecondaryGoldTiles as { walkableCompanion?: unknown }).walkableCompanion;
-    }
-    const degRes = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Franks', 'Britons', degraded, CORE, trees);
-    expect(degRes.marchSeconds?.typical).toBeCloseTo(47.52, 1);
-    expect(degRes.hideLossGold).toBeGreaterThan(0);
-    expect(degRes.relocLossGold).toBeNull();
-    expect(degRes.relocMissingReason).toContain('样本不足');
+    // Berbers vil speed 0.88 -> 34.31s, 41.42G loss
+    const ber = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Berbers', m1, CORE, trees);
+    expect(ber.selfVillagerSpeed).toBeCloseTo(0.88, 2);
+    expect(ber.relocSeconds?.typical).toBeCloseTo(34.31, 1);
+    expect(ber.relocLossGold).toBeCloseTo(41.42, 1);
 
-    const matrix = buildArabiaFeudalMatrix56(CORE, trees);
-    expect(matrix).toHaveLength(56);
-    expect(matrix.filter((r) => r.hasScout)).toHaveLength(50);
-    expect(matrix.filter((r) => r.hasSpearman)).toHaveLength(56);
+    // Bohemians free Gold Mining 55: gm=0 and gm=1 yield identical 19.74769G/m
+    const boh0 = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), goldMining: false }, '1v1', 'Bohemians', m1, CORE, trees);
+    const boh1 = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), goldMining: true }, '1v1', 'Bohemians', m1, CORE, trees);
+    expect(boh0.freeGoldMining).toBe(true);
+    expect(boh0.selfGoldRatePerMin).toBeCloseTo(19.74769, 4);
+    expect(boh1.selfGoldRatePerMin).toBeCloseTo(boh0.selfGoldRatePerMin, 8);
 
-    // R1 P1-3: reject out-of-candidate raider IDs (13 fishing ship, 83 villager)
-    for (const badId of [13, 83] as const) {
-      const parsed = parseArabiaFeudalQuery(new URLSearchParams(`raider=${badId}`), CORE, trees, 'Franks');
-      expect(parsed.invalidFields.some((f) => f.param === 'raider'), `parse ${badId}`).toBe(true);
-      const comp = computeArabiaFeudal({ ...createDefaultArabiaFeudalState(), raiderId: badId }, '1v1', 'Franks', 'Britons', arabiaModel('1v1'), CORE, trees);
-      expect(comp.raiderUsable, `compute ${badId}`).toBe(false);
-      expect(comp.marchSeconds, `march ${badId}`).toBeNull();
-    }
+    // Vikings free Wheelbarrow 213: 18.94G/m, 0.88 speed, 34.31s, 43.31G loss
+    const vik = computeArabiaFeudal(createDefaultArabiaFeudalState(), '1v1', 'Vikings', m1, CORE, trees);
+    expect(vik.freeWheelbarrow).toBe(true);
+    expect(vik.selfGoldRatePerMin).toBeCloseTo(18.93548, 4);
+    expect(vik.relocSeconds?.typical).toBeCloseTo(34.31, 1);
+    expect(vik.relocLossGold).toBeCloseTo(43.31, 1);
 
-    // R1 P1-4: Malians zero-tech gold/min reflects +10% dropoff (19.52 vs generic 17.74)
-    expect(matrix.find((r) => r.civEn === 'Malians')?.goldPerMin).toBeCloseTo(19.5175, 3);
-    expect(matrix.find((r) => r.civEn === 'Britons')?.goldPerMin).toBeCloseTo(17.7432, 3);
-  });
+    // Retired Militia 74 rejected
+    expect(parseArabiaFeudalQuery(new URLSearchParams('raider=74'), CORE, trees, 'Franks').invalidFields.some((f) => f.param === 'raider')).toBe(true);
 
-  it('R2 P2-1: all 56 civs default to a legal raider when raider param is omitted, while explicit raider=448 fails for scoutless civs', () => {
+    // All 56 civs default to legal raider; 6 American civs use 751 (Aztecs/Mayans) or 2550 (4)
     expect(civs).toHaveLength(56);
-    const scoutless: string[] = [];
     for (const c of civs) {
-      const parsed = parseArabiaFeudalQuery(new URLSearchParams(''), CORE, trees, c.en);
-      expect(parsed.invalidFields, `${c.en} omitted raider`).toEqual([]);
-      const legalIds = availableArabiaRaiders(CORE, trees, c.en).map((u) => u.id);
-      expect(legalIds, `${c.en} default raider legal`).toContain(parsed.state.raiderId);
-      const comp = computeArabiaFeudal(parsed.state, '1v1', c.en, 'Britons', arabiaModel('1v1'), CORE, trees);
-      expect(comp.raiderUsable, `${c.en} raiderUsable`).toBe(true);
+      const p = parseArabiaFeudalQuery(new URLSearchParams(''), CORE, trees, c.en);
+      expect(p.invalidFields, c.en).toEqual([]);
+      expect(availableArabiaRaiders(CORE, trees, c.en).map((u) => u.id)).toContain(p.state.raiderId);
       const defId = defaultArabiaRaiderForCiv(CORE, trees, c.en);
-      expect(encodeArabiaFeudalQuery(parsed.state, defId).raider, `${c.en} omits default`).toBeUndefined();
-      if (!legalIds.includes(448)) {
-        scoutless.push(c.en);
-        const explicitScout = parseArabiaFeudalQuery(new URLSearchParams('raider=448'), CORE, trees, c.en);
-        expect(explicitScout.invalidFields.some((f) => f.param === 'raider'), `${c.en} explicit 448`).toBe(true);
-      }
+      expect(encodeArabiaFeudalQuery(p.state, defId).raider).toBeUndefined();
     }
-    expect(scoutless).toContain('Mayans');
-    expect(scoutless).toHaveLength(6);
-    expect(parseArabiaFeudalQuery(new URLSearchParams(''), CORE, trees, 'Mayans').state.raiderId).toBe(4);
+    expect(defaultArabiaRaiderForCiv(CORE, trees, 'Aztecs')).toBe(751);
+    expect(defaultArabiaRaiderForCiv(CORE, trees, 'Mayans')).toBe(751);
+    expect(defaultArabiaRaiderForCiv(CORE, trees, 'Incas')).toBe(2550);
+
+    // 56/56 matrix & real evidence
+    const matrix = buildArabiaFeudalMatrix56(CORE, trees, m1);
+    expect(matrix).toHaveLength(56);
+    expect(matrix.every((r) => buildArabiaFeudalRowEvidence(r).dataBasis.length > 10)).toBe(true);
   });
 });

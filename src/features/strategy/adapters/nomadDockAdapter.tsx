@@ -1,4 +1,4 @@
-/** 游牧专题一「抢海渔业账」懒加载适配器实现（issue 2645，零 buildSimPhysics 依赖）。 */
+/** 游牧专题一「抢海渔业账」纯单方懒加载适配器（issue 2666，零 buildSimPhysics 依赖）。 */
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -9,7 +9,7 @@ import {
 } from '../../../domain/strategyDeepLinks';
 import {
   buildNomadDockMatrix56,
-  computeNomadDock,
+  buildNomadDockRowEvidence,
   createDefaultNomadDockState,
   encodeNomadDockQuery,
   NOMAD_DOCK_OWN_QUERY_KEYS,
@@ -30,19 +30,23 @@ import type {
 } from '../strategyWorkbenchContract';
 
 function buildModel(
-  state: NomadDockState,
+  _state: NomadDockState,
   shared: StrategyTopicSharedContext,
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp } = shared;
+  const { size, civ } = shared;
   const topicContent = getTopicContent('nomad', 'dock-boom')!;
-  const comp = computeNomadDock(state, civ, opp, model, core, trees);
-  const matrixRaw = buildNomadDockMatrix56(core, trees);
+  const fishDist = model?.nomadProfile?.dockToDeepFishWaterTiles?.nearest1?.p50 ?? 3.71;
+  const matrixRaw = buildNomadDockMatrix56(core, trees, fishDist);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 1);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn, civZh: r.civZh, cols: r.cols, evidenceItems: evMap.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evMap.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildNomadDockRowEvidence(r)],
+    };
+  });
 
   const np = model?.nomadProfile;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
@@ -85,22 +89,12 @@ function buildModel(
     { key: 'production', tool: 'production', label: '生产与费用（渔船 · 1 座船坞）', ...prod },
   ];
 
-  const pairSummary = [
-    { label: '船坞木费', selfValue: `${comp.selfCivRow.dockWood} 木`, oppValue: `${comp.oppCivRow.dockWood} 木` },
-    { label: '渔船木费', selfValue: `${comp.selfCivRow.boatWood} 木`, oppValue: `${comp.oppCivRow.boatWood} 木` },
-    {
-      label: '单船鱼食/分',
-      selfValue: comp.selfCivRow.foodPerShipPerMin !== null ? `${fmt2(comp.selfCivRow.foodPerShipPerMin)} 食` : '待加载',
-      oppValue: comp.oppCivRow.foodPerShipPerMin !== null ? `${fmt2(comp.oppCivRow.foodPerShipPerMin)} 食` : '待加载',
-    },
-  ];
-
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    pairSummary,
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生黑暗船坞与渔船木费、单船鱼食与 4 船折木回本及封建爆破筏准入依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -116,7 +110,6 @@ export const nomadDockAdapter: StrategyTopicAdapter<NomadDockState> = {
   supportedAges: [1],
   defaultAge: 1,
   defaultCiv: 'Spanish',
-  defaultOpp: 'Italians',
   ownQueryKeys: NOMAD_DOCK_OWN_QUERY_KEYS,
   createDefaultState: (_size: MapMatchSize, model: MapPhysicalModel | null) => createDefaultNomadDockState(model),
   parseQuery: (sp, _size, model) => parseNomadDockQuery(sp, model),
@@ -126,19 +119,25 @@ export const nomadDockAdapter: StrategyTopicAdapter<NomadDockState> = {
     return { ...prev, fishDist: { value: resolveNomadFishSampleDist(nextModel, prev.fishTier), source: 'sample_default' } };
   },
   onCivOrAgeChange: (prev) => ({ state: prev, removedLabels: [] }),
+  patchSharedUrl(currentSp, patch) {
+    const nextSp = new URLSearchParams(currentSp);
+    if (patch.civ !== undefined) nextSp.set('civ', patch.civ);
+    return { nextSp, removedLabels: [] };
+  },
   compute: buildModel,
   renderControls: (props) => (
     <StrategyNomadDockControls
-      model={props.deps.model} civ={props.shared.civ} opp={props.shared.opp}
+      model={props.deps.model} civ={props.shared.civ}
       state={props.state} invalidFields={props.invalidFields}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      onPatchQuery={props.onPatchQuery}
     />
   ),
   renderResults: (props) => (
     <StrategyNomadDockResults
       core={props.deps.core} trees={props.deps.trees} model={props.deps.model}
       modelStatus={props.deps.modelStatus} onRetryModel={props.onRetryModel}
-      civ={props.shared.civ} opp={props.shared.opp}
+      civ={props.shared.civ}
       state={props.state} invalidFields={props.invalidFields}
       onResetTopic={props.onResetTopic}
     />

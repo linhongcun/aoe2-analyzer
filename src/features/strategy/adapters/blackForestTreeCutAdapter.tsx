@@ -1,10 +1,11 @@
-/** 黑森林专题二「薄林切林」懒加载适配器实现（issue 2645）。 */
+/** 黑森林专题二「薄林切林」纯单方懒加载适配器（issue 2666）。 */
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   BF_TREE_CUT_OWN_QUERY_KEYS,
   buildBfTreeCutMatrix56,
+  buildBfTreeCutRowEvidence,
   computeTreeCutCoverageStats,
   createDefaultBfTreeCutState,
   encodeBfTreeCutQuery,
@@ -36,7 +37,7 @@ function buildModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp, age } = shared;
+  const { size, civ, age } = shared;
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('black-forest', 'tree-cut')!;
   const routes = listTreeCutRoutesForCivAge(core, trees, civ, age);
@@ -44,9 +45,13 @@ function buildModel(
   const cov = computeTreeCutCoverageStats(core, trees, age);
   const matrixRaw = buildBfTreeCutMatrix56(core, trees, age);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn, civZh: r.civZh, cols: r.cols, evidenceItems: evMap.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evMap.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildBfTreeCutRowEvidence(r)],
+    };
+  });
 
   const wall = model?.chokepointProfile?.thinForestWallTiles;
   const isSingleSample = model?.chokepointProfile?.sampleMatchCount === 1;
@@ -79,31 +84,22 @@ function buildModel(
 
   const calMeta = buildCalibrationMeta('黑森林', size, model, '最薄林壁与切林覆盖');
   const maps = buildStrategyMapsLink('black-forest', size, 'tree-cut');
-  const prod = selected
-    ? buildStrategyProductionLink(core, trees, civ, age, selected.unitId, selected.buildingId, [])
-    : { href: null, disabledReason: '当前文明在此时尚无已核实的切林路线。' };
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
-
-  const toolLinks: readonly StrategyToolLinkItem[] = [
+  const toolLinks: StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（黑森林）', ...maps },
-    { key: 'production', tool: 'production', label: selected ? `生产与费用（${selected.unitZh} · 1 座）` : '生产与费用（需先选切林路线）', ...prod },
-    { key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations },
   ];
-
-  const selfRow = matrixRaw.find((r) => r.civEn === civ);
-  const oppRow = matrixRaw.find((r) => r.civEn === opp);
-  const pairSummary = [
-    { label: '切林路线', selfValue: selfRow?.cols[0] ?? '—', oppValue: oppRow?.cols[0] ?? '—' },
-    { label: '重弩战象', selfValue: selfRow?.hasBallistaElephant ? '可训练' : '不可训练', oppValue: oppRow?.hasBallistaElephant ? '可训练' : '不可训练' },
-    { label: '骑士准入', selfValue: selfRow?.hasKnight ? '可训练' : '不可训练', oppValue: oppRow?.hasKnight ? '可训练' : '不可训练' },
-  ];
+  if (selected) {
+    const prod = buildStrategyProductionLink(core, trees, civ, age, selected.unitId, selected.buildingId, []);
+    toolLinks.push({ key: 'production', tool: 'production', label: `生产与费用（${selected.unitZh} · 1 座）`, ...prod });
+  }
+  toolLinks.push({ key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations });
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...calMeta.warningLines, ...topicContent.boundaries],
-    pairSummary,
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生精确 7 种切林单位路线、升级时长与单台折扣价及切口突入主力依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -119,7 +115,6 @@ export const blackForestTreeCutAdapter: StrategyTopicAdapter<BfTreeCutState> = {
   supportedAges: [3, 4],
   defaultAge: 3,
   defaultCiv: 'Khmer',
-  defaultOpp: 'Celts',
   ownQueryKeys: BF_TREE_CUT_OWN_QUERY_KEYS,
   createDefaultState: () => createDefaultBfTreeCutState(),
   parseQuery(sp: URLSearchParams, _size: MapMatchSize, _model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
@@ -134,12 +129,36 @@ export const blackForestTreeCutAdapter: StrategyTopicAdapter<BfTreeCutState> = {
     if (routes.some((r) => r.unitId === prev.unitId)) return { state: prev, removedLabels: [] };
     return { state: { unitId: null }, removedLabels: [deps.core.unitById[prev.unitId]?.zh ?? String(prev.unitId)] };
   },
+  patchSharedUrl(currentSp, patch, deps) {
+    const nextSp = new URLSearchParams(currentSp);
+    const rt = getStrategyAdapterRuntimeCtx();
+    const prevCiv = rt.prevShared?.civ ?? currentSp.get('civ') ?? 'Khmer';
+    const prevAge = rt.prevShared?.age ?? ((Number(currentSp.get('age')) || 3) as 3 | 4);
+    const nextCiv = patch.civ ?? prevCiv;
+    const nextAge = patch.age ?? prevAge;
+    if (patch.civ !== undefined) nextSp.set('civ', patch.civ);
+    if (patch.age !== undefined) nextSp.set('age', String(patch.age));
+
+    const removedLabels: string[] = [];
+    const uVals = currentSp.getAll('u');
+    if (uVals.length === 1 && /^\d+$/u.test((uVals[0] ?? '').trim())) {
+      const prevU = Number((uVals[0] ?? '').trim());
+      const wasValid = listTreeCutRoutesForCivAge(deps.core, deps.trees, prevCiv, prevAge).some((r) => r.unitId === prevU);
+      if (wasValid && !listTreeCutRoutesForCivAge(deps.core, deps.trees, nextCiv, nextAge).some((r) => r.unitId === prevU)) {
+        nextSp.delete('u');
+        removedLabels.push(deps.core.unitById[prevU]?.zh ?? String(prevU));
+      }
+    }
+    return { nextSp, removedLabels };
+  },
   compute: buildModel,
   renderControls: (props) => (
     <StrategyBlackForestTreeCutControls
       core={props.deps.core} trees={props.deps.trees}
-      civ={props.shared.civ} opp={props.shared.opp} age={props.shared.age}
-      state={props.state} onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      civ={props.shared.civ} age={props.shared.age}
+      state={props.state} invalidFields={props.invalidFields}
+      onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
+      onPatchQuery={props.onPatchQuery}
     />
   ),
   renderResults: (props) => (
@@ -149,7 +168,7 @@ export const blackForestTreeCutAdapter: StrategyTopicAdapter<BfTreeCutState> = {
       civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}
-      onResetTopic={props.onResetTopic}
+      onPatchQuery={props.onPatchQuery} onResetTopic={props.onResetTopic}
     />
   ),
 };

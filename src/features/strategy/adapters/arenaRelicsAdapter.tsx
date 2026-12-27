@@ -141,7 +141,6 @@ function buildRelicsModel(
         ? '按距离划分的地图样本，3:2 占 84.4%、4:1 占 15.6%、5:0 占 0%。不代表实战归属。'
         : '团战没有单挑的分布样本。商路可补充黄金，本账只算圣物。',
     ],
-    pairSummary: [],
     matrixRows56,
     matrixSummaryLine: '全 56 国均已派生载体移速、狂热可用性、收益机制与护送抗招降/异教真实依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
@@ -202,7 +201,6 @@ export const arenaRelicsAdapter: StrategyTopicAdapter<ArenaRelicsState> = {
   mapId: 'arena',
   topicSlug: 'relics',
   requiresRelicData: true,
-  civMode: 'single',
   supportedAges: [3, 4],
   defaultAge: 3,
   defaultCiv: 'Spanish',
@@ -233,7 +231,7 @@ export const arenaRelicsAdapter: StrategyTopicAdapter<ArenaRelicsState> = {
     const prevCiv = rt.prevShared?.civ ?? nextShared.civ;
     return sanitizeArenaRelicsForCivOrAge(prev, prevCiv, nextShared.civ, nextShared.age, deps.core, deps.trees);
   },
-  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps) {
     if (patch.civ !== undefined) {
       const rawAge = currentSp.get('age');
       const age: 3 | 4 = rawAge === '4' ? 4 : 3;

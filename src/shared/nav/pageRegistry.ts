@@ -250,7 +250,7 @@ const ACTIVE_PAGES: readonly PageDef[] = [
     aliases: ['strategies', 'tactics'],
     component: 'Strategy',
     metaTitle: '战略',
-    metaDescription: '按图推演资源争夺、前置拍堡与破墙攻防（DE 188329）。',
+    metaDescription: '按地图和自身文明推演行军、施工、资源投入与攻城时间（DE 188329）。',
   },
   {
     key: 'siege', path: '/siege', kind: 'page', lane: 'tool', group: 'combat',

@@ -14,10 +14,8 @@
 .st-form-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--color-warn-soft); color: var(--color-warn); font-size: 13px; }
 .st-map-id .st-seg-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .st-controls .cp-trigger { min-height: 44px; }
-.st-page.is-single .cp-opt { min-height: 44px; display: flex; align-items: center; }
-.st-page.is-single .cp-x, .st-page.is-single .cp-sheet-close { min-width: 44px; min-height: 44px; flex-shrink: 0; }
-.st-page.is-single .st-footer-grid { grid-template-columns: minmax(0, 1fr); }
-.st-page.is-single .st-tool-links { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.st-page .cp-opt { min-height: 44px; display: flex; align-items: center; }
+.st-page .cp-x, .st-page .cp-sheet-close { min-width: 44px; min-height: 44px; flex-shrink: 0; }
 .st-banner-copy { flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px; }
 .st-fi-kpi-card { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
 .st-fi-kpi-card.is-primary { background: var(--color-route-current); border-color: var(--color-route-current); color: var(--color-on-route-current); }
@@ -73,9 +71,9 @@
 .st-afi-duel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .st-afi-duel-head h3 { margin: 0; font-size: 15px; }
 .st-afi-duel-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 1099px) { .st-page.is-single .st-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1099px) { .st-page .st-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) {
-  .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-timeline, .st-page.is-single .st-tool-links,
+  .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-timeline, .st-page .st-tool-links,
   .st-afi-deltas, .st-afi-siege-grid, .st-afi-bench-grid, .st-afi-rain-grid, .st-afi-petard-grid,
   .st-afi-duel-grid, .st-afi-duel-split { grid-template-columns: minmax(0, 1fr); }
   .st-afi-duel-grid .is-wide { grid-column: auto; }
