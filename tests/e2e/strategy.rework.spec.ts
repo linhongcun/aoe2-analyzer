@@ -236,3 +236,73 @@ test('Armenians mixed duel link & Lithuanians knight link land cleanly', async (
   await expect(page).toHaveURL(/#\/duel\?/);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 });
+
+test('R1 P1-1: switching age keeps prior invalid/conflict/duplicate params blocked', async ({ page }) => {
+  for (const qs of [
+    'topic=relics&civ=Hindustanis&t=506&gtr=0',
+    'topic=relics&civ=Hindustanis&t=506&gtr=1&gtr=1',
+    'topic=relics&civ=Hindustanis&t=506&gtr=7',
+    'topic=castle-drop&civ=Gurjaras&su=1258',
+    'topic=castle-drop&civ=Spanish&ct=99999',
+    'topic=castle-drop&civ=Spanish&rt=99999',
+  ]) {
+    await openRoute(page, `/strategy?map=arena&${qs}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), `${qs} before`).toHaveCount(1);
+    await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '帝王时代' }).click();
+    await expect(page, `${qs} age`).toHaveURL(/age=4/);
+    await expect(page.locator('.st-banner-bad[role="alert"]'), `${qs} after`).toHaveCount(1);
+    await expect(page.locator('#strategy-results'), `${qs} paused`).toContainText('已暂停');
+    await expect(page.getByRole('button', { name: '复制方案' }), `${qs} copy`).toBeDisabled();
+    await expect(page.locator('a.st-tool-link'), `${qs} links`).toHaveCount(0);
+  }
+});
+
+test('R1 P1-2 & P2-1..4: carrier click preserves techs, 360 batch table no scroll, notices, raw error echo & Sicilians stone', async ({ page }) => {
+  // P1-2: clicking active Monk keeps t=252 (240G / 3.95m); Missionary <-> Monk preserves shared Fervor
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=125&t=252', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await expect(page.locator('#strategy-results')).toContainText('3.95 分');
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '传教士' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&t=81,82,252', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await expect(page).not.toHaveURL(/81|82/);
+  await expect(page.locator('.st-controls')).toContainText('已同步清理不适用条件：己方科技。');
+
+  // P2-2: 360px batch deposit table fits inside container with zero horizontal scroll
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  const batchFit = await page.locator('.st-relic-batch-table').evaluate((tbl) => {
+    const wrap = tbl.closest('.st-table-wrap') as HTMLElement | null;
+    return { wrapClient: wrap?.clientWidth ?? 0, wrapScroll: wrap?.scrollWidth ?? 0 };
+  });
+  expect(batchFit.wrapScroll).toBeLessThanOrEqual(batchFit.wrapClient + 1);
+
+  // P2-3: Celts Imperial su=548 -> Castle emits notice; Spanish default -> Gurjaras emits notice
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Celts&age=4&su=548', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '城堡时代' }).click();
+  await expect(page).not.toHaveURL(/su=548/);
+  await expect(page.locator('.st-controls')).toContainText('已同步清理不适用条件：攻城单位。');
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await pickCiv(page, 'strategy-civ-self', '瞿折罗');
+  await expect(page.locator('#strategy-page')).toContainText('已同步清理不适用条件：攻城单位。');
+
+  // P2-4: sb=999 echoes raw value 999; Sicilians shows starting 300 stone & 1,750 denominator
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#cd-setback')).toHaveValue('999');
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Sicilians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('起始 300 石');
+  await expect(page.locator('#strategy-results')).toContainText('1,750');
+});
+
+test.describe('P2-1 missing map chunk', () => {
+  test.use({ allowConsoleErrors: true });
+  test('shows 暂无法判断 instead of 未覆盖 when arena 1v1 model fails to load', async ({ page }) => {
+    await page.route(/mapModel-arena-1v1-.*\.js(\?|$)/, (route) => route.abort('failed'));
+    await openRoute(page, '/strategy?map=arena&topic=castle-drop', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('#strategy-results')).toContainText('暂无法判断');
+    await expect(page.locator('#strategy-results')).not.toContainText('未覆盖');
+    await expect(page.locator('#strategy-results')).toContainText('65.0 秒');
+  });
+});

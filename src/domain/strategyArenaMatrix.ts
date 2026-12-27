@@ -5,10 +5,16 @@ import { calculateConstruction } from './construction';
 import { calculateBreachLedger } from './mapAnalysisCombat';
 import { createMapAnalysisContext } from './mapTravelCore';
 import type { RelicIncomeData } from './relicIncome';
-import { defaultSiegeUnitForCiv } from './strategyArenaCastleDrop';
 import type { StrategyAge } from './strategyRoute';
 import type { Trees, Unit } from './types';
 import { unitCost } from './unitCost';
+
+/** P2-5: 内联默认攻城单位选择，避免矩阵块静态拉入拍堡主逻辑导致共享块膨胀。 */
+function matrixDefaultSiegeUnit(core: Core, trees: Trees, civ: string, age: StrategyAge): number {
+  if (unitUsable(core, trees, civ, 1258, age)) return 1258;
+  if (unitUsable(core, trees, civ, 1744, age)) return 1744;
+  return civ === 'Bengalis' || civ === 'Dravidians' || civ === 'Gurjaras' || civ === 'Hindustanis' ? 1744 : 1258;
+}
 
 export const RELIC_B_EXACT_CIVS = Object.freeze([
   'Aztecs', 'Burgundians', 'Lithuanians', 'Hindustanis', 'Armenians', 'Huns',
@@ -200,7 +206,7 @@ export function buildArenaCastleDropMatrix56(
     const hasCastle = buildingUsable(core, trees, c.en, 82, age);
     const hasRam = unitUsable(core, trees, c.en, 1258, age);
     const hasEle = unitUsable(core, trees, c.en, 1744, age);
-    const defaultSu = defaultSiegeUnitForCiv(core, trees, c.en, age);
+    const defaultSu = matrixDefaultSiegeUnit(core, trees, c.en, age);
 
     let colA = '城堡 · 不可建造';
     if (hasCastle) {

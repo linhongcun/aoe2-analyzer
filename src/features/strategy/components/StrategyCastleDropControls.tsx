@@ -1,5 +1,5 @@
 /** 竞技场拍堡专题纯单方左侧前置条件控制区（5 框统一 CdNumField + 增量补丁，issue 2665）。 */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { DistanceTier, MapEnemyGoldPosition } from '../../../domain/mapModelTypes';
@@ -19,6 +19,7 @@ import type { Trees } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
+import { StrategyDraftContext } from '../strategyDraftContext';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 
 export interface StrategyCastleDropControlsProps {
@@ -132,11 +133,19 @@ export function StrategyCastleDropControls({
   core, trees, civ, age, state, invalidFields, onChangeShared,
 }: StrategyCastleDropControlsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { scopeKey } = useContext(StrategyDraftContext);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
 
   const hasFoldedErr = invalidFields.some((f) => ['sb', 'wk', 'fm', 'ct'].includes(f.param));
   const effectiveDetailOpen = detailOpen || hasFoldedErr;
   const fieldErr = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
+  const rawInvalidFor = (param: string): string | undefined => {
+    if (!fieldErr(param)) return undefined;
+    const vals = searchParams.getAll(param);
+    return vals.length === 1 && vals[0] && vals[0].trim() !== '' ? vals[0] : undefined;
+  };
+  const activeCleanupText = cleanupNotice && cleanupNotice.scopeKey === scopeKey ? cleanupNotice.text : null;
 
   const patchKeys = useCallback((nextState: ArenaCastleDropState, changedKeys: readonly (typeof CASTLE_OWN_QUERY_KEYS)[number][]) => {
     const nextSp = patchArenaCastleDropQuery(searchParams, nextState, changedKeys, core, trees, civ, age);
@@ -184,6 +193,9 @@ export function StrategyCastleDropControls({
   return (
     <aside className="st-card st-controls" aria-label="前置条件">
       <h2>前置条件</h2>
+      {activeCleanupText && (
+        <p className="st-note-info" role="status">{activeCleanupText}</p>
+      )}
 
       <div className="st-field">
         <span className="st-label">己方文明</span>
@@ -200,7 +212,8 @@ export function StrategyCastleDropControls({
           options={buildAgeOptions([3, 4])}
           onChange={(v) => {
             const nextAge = Number(v) as StrategyAge;
-            const { nextSp } = patchArenaCastleDropAge(searchParams, nextAge, civ, core, trees);
+            const { nextSp, removedLabels } = patchArenaCastleDropAge(searchParams, nextAge, civ, core, trees, age);
+            setCleanupNotice(removedLabels.length ? { scopeKey, text: `已同步清理不适用条件：${removedLabels.join('、')}。` } : null);
             setSearchParams(nextSp, { replace: true });
           }}
         />
@@ -229,6 +242,7 @@ export function StrategyCastleDropControls({
         fieldId="cd-builders"
         label="施工村民（人）"
         value={state.builders}
+        displayValue={rawInvalidFor('b')}
         min={1}
         max={200}
         integer
@@ -276,7 +290,7 @@ export function StrategyCastleDropControls({
             fieldId="cd-setback"
             label="墙外退距（格）"
             value={state.sb}
-            displayValue={fmtPlainDec(state.sb)}
+            displayValue={rawInvalidFor('sb') ?? fmtPlainDec(state.sb)}
             min={0}
             max={100}
             maxDecimals={12}
@@ -290,6 +304,7 @@ export function StrategyCastleDropControls({
               fieldId="cd-walk"
               label="木金石步距（0–10）"
               value={state.wk}
+              displayValue={rawInvalidFor('wk')}
               min={0}
               max={10}
               maxDecimals={3}
@@ -302,6 +317,7 @@ export function StrategyCastleDropControls({
               fieldId="cd-farm"
               label="农田步距（0–10）"
               value={state.fm}
+              displayValue={rawInvalidFor('fm')}
               min={0}
               max={10}
               maxDecimals={3}
@@ -335,6 +351,7 @@ export function StrategyCastleDropControls({
           fieldId="cd-siege-qty"
           label="攻城数量（1–40）"
           value={state.sn}
+          displayValue={rawInvalidFor('sn')}
           min={1}
           max={40}
           integer

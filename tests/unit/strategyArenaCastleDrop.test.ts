@@ -26,8 +26,9 @@ import {
 import { buildStrategySiegeLink } from '../../src/domain/strategyDeepLinks';
 import { trees } from './helpers';
 
-const arenaModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
-  rawMapModels.maps.find((m) => m.mapId === 'arena' && m.matchSize === size) as unknown as MapPhysicalModel;
+const mapModelList = (rawMapModels as unknown as { maps: readonly MapPhysicalModel[] }).maps;
+const arenaModel = (size: '1v1' | '2v2' | '3v3' | '4v4'): MapPhysicalModel =>
+  mapModelList.find((m) => m.mapId === 'arena' && m.matchSize === size)!;
 
 describe('strategyArenaCastleDrop pure single-civ domain & 56-civ matrix (issue 2665)', () => {
   it('computes Spanish/Sicilians/Franks forward castle drop, farm/none tasks, and stone share', () => {
@@ -159,6 +160,20 @@ describe('strategyArenaCastleDrop pure single-civ domain & 56-civ matrix (issue 
     expect(spGp.get('gp')).toBeNull();
     expect(spGp.get('badkey')).toBe('1');
     expect(patchArenaCastleDropAge(new URLSearchParams('badkey=1'), 4, 'Spanish', CORE, trees).nextSp.get('badkey')).toBe('1');
+
+    // R1 P1-1: prior invalid su/ct/rt stay untouched across age and civ patches
+    expect(patchArenaCastleDropAge(new URLSearchParams('civ=Gurjaras&su=1258'), 4, 'Gurjaras', CORE, trees, 3).nextSp.get('su')).toBe('1258');
+    expect(patchArenaCastleDropAge(new URLSearchParams('civ=Spanish&ct=99999'), 4, 'Spanish', CORE, trees, 3).nextSp.get('ct')).toBe('99999');
+    expect(patchArenaCastleDropAge(new URLSearchParams('civ=Spanish&rt=99999'), 4, 'Spanish', CORE, trees, 3).nextSp.get('rt')).toBe('99999');
+    expect(patchArenaCastleDropCiv(new URLSearchParams('civ=Gurjaras&su=1258'), 'Spanish', 3, CORE, trees, 'Gurjaras').nextSp.get('su')).toBe('1258');
+
+    // R1 P2-3: Celts Imperial su=548 -> Castle cleans & notifies; omitted default Spanish (1258) -> Gurjaras notifies
+    const celtDown = patchArenaCastleDropAge(new URLSearchParams('civ=Celts&age=4&su=548'), 3, 'Celts', CORE, trees, 4);
+    expect(celtDown.nextSp.get('su')).toBeNull();
+    expect(celtDown.removedLabels).toContain('攻城单位');
+    const spDefaultToGur = patchArenaCastleDropCiv(new URLSearchParams('civ=Spanish'), 'Gurjaras', 3, CORE, trees, 'Spanish');
+    expect(spDefaultToGur.nextSp.get('su')).toBeNull();
+    expect(spDefaultToGur.removedLabels).toContain('攻城单位');
 
     // Custom su=38 echo & plain decimal sb=0.0000001
     expect(availableSiegeUnitsForCiv(CORE, trees, 'Spanish', 3, 38).some((u) => u.id === 38)).toBe(true);

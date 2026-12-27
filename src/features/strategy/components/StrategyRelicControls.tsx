@@ -10,6 +10,7 @@ import {
   basePoolForSize,
   canonicalizeArenaRelicsInboundSp,
   formatPlainDecimal,
+  getRelicAllowedTechIds,
   patchArenaRelicsAge,
   patchArenaRelicsQuery,
   type ArenaRelicsLedger,
@@ -140,6 +141,7 @@ export function StrategyRelicControls({
   const { scopeKey } = useContext(StrategyDraftContext);
   const [detailOpen, setDetailOpen] = useState(false);
   const [downgradeNotice, setDowngradeNotice] = useState<{ scopeKey: string; text: string } | null>(null);
+  const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
 
   const pool = basePoolForSize(size, model);
   const metric: RelicMetricMode = size === '1v1' ? state.metric : 'walk';
@@ -162,11 +164,18 @@ export function StrategyRelicControls({
   }, [canon, setSearchParams]);
 
   const activeDowngradeText = downgradeNotice && downgradeNotice.scopeKey === scopeKey ? downgradeNotice.text : null;
+  const activeCleanupText = cleanupNotice && cleanupNotice.scopeKey === scopeKey ? cleanupNotice.text : null;
 
   const patchKeys = useCallback((nextState: ArenaRelicsState, changedKeys: readonly (typeof RELIC_OWN_QUERY_KEYS)[number][]) => {
     const nextSp = patchArenaRelicsQuery(searchParams, nextState, changedKeys, size, model, civ);
     setSearchParams(nextSp, { replace: true });
   }, [searchParams, size, model, civ, setSearchParams]);
+
+  const rawInvalidFor = (param: string): string | undefined => {
+    if (!fieldErr(param)) return undefined;
+    const vals = searchParams.getAll(param);
+    return vals.length === 1 && vals[0] && vals[0].trim() !== '' ? vals[0] : undefined;
+  };
 
   const ownDraft = useStrategyNumericDraft({
     key: 'relic-own',
@@ -174,6 +183,7 @@ export function StrategyRelicControls({
     fieldId: 'relic-own',
     label: '墙外分配',
     value: state.own,
+    displayValue: rawInvalidFor('own'),
     min: 0,
     max: pool,
     integer: true,
@@ -186,7 +196,7 @@ export function StrategyRelicControls({
     fieldId: 'relic-minutes',
     label: '持有时间',
     value: state.minutes,
-    displayValue: formatPlainDecimal(state.minutes),
+    displayValue: rawInvalidFor('min') ?? formatPlainDecimal(state.minutes),
     min: 0,
     max: 1_000_000,
     maxDecimals: 12,
@@ -220,6 +230,9 @@ export function StrategyRelicControls({
       {activeDowngradeText && (
         <p className="st-note-info" role="status">{activeDowngradeText}</p>
       )}
+      {activeCleanupText && (
+        <p className="st-note-info" role="status">{activeCleanupText}</p>
+      )}
 
       <div className="st-field">
         <span className="st-label">己方文明</span>
@@ -236,7 +249,8 @@ export function StrategyRelicControls({
           options={buildAgeOptions([3, 4])}
           onChange={(v) => {
             const nextAge = Number(v) as StrategyAge;
-            const { nextSp } = patchArenaRelicsAge(searchParams, nextAge, civ, core, trees);
+            const { nextSp, removedLabels } = patchArenaRelicsAge(searchParams, nextAge, civ, core, trees, age);
+            setCleanupNotice(removedLabels.length ? { scopeKey, text: `已同步清理不适用条件：${removedLabels.join('、')}。` } : null);
             setSearchParams(nextSp, { replace: true });
           }}
         />
@@ -251,7 +265,27 @@ export function StrategyRelicControls({
               type="button"
               className="st-chip"
               aria-pressed={state.cu === uid}
-              onClick={() => patchKeys({ ...state, cu: uid, t: [] }, ['cu', 't'])}
+              onClick={() => {
+                // P1-2: 重复点击当前载体保持原状；切换载体按新载体准入与前置过滤保留共有科技（如狂热 252）。
+                if (uid === state.cu) return;
+                const allowed = getRelicAllowedTechIds(core, trees, civ, age, uid, { includeGtr: false });
+                const kept = new Set(state.t.filter((id) => allowed.has(id)));
+                let changed = true;
+                while (changed) {
+                  changed = false;
+                  for (const tid of [...kept]) {
+                    const pre = core.techById[tid]?.pre;
+                    if (pre !== null && pre !== undefined && (core.techById[pre]?.age ?? 0) >= 2 && allowed.has(pre) && !kept.has(pre)) {
+                      kept.delete(tid);
+                      changed = true;
+                    }
+                  }
+                }
+                const nextT = [...kept].sort((a, b) => a - b);
+                const removed = nextT.length < state.t.length;
+                setCleanupNotice(removed ? { scopeKey, text: '已同步清理不适用条件：己方科技。' } : null);
+                patchKeys({ ...state, cu: uid, t: nextT }, ['cu', 't']);
+              }}
             >
               {CARRIER_LABEL[uid]}
             </button>

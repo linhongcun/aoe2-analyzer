@@ -377,90 +377,87 @@ export function patchArenaCastleDropQuery(
   return nextSp;
 }
 
-/** 增量切换文明：保留仍可用的合法 su，否则经 defaultSiegeUnitForCiv 重选；保留无关坏参。 */
-export function patchArenaCastleDropCiv(
-  currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees,
-): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
-  const nextSp = new URLSearchParams(currentSp);
+function pruneCastleDropParams(
+  nextSp: URLSearchParams,
+  nextCiv: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+  prevInvalid: ReadonlySet<string>,
+  effectivePrevSu: number,
+  normalizeDefaultSu: boolean,
+): readonly string[] {
   const removed: string[] = [];
-  nextSp.set('civ', nextCiv);
-
-  const rtVals = nextSp.getAll('rt');
-  if (rtVals.length === 1 && rtVals[0] && rtVals[0] !== 'none') {
-    const parsed = parseTechCsv(rtVals[0]);
-    if (parsed !== null) {
-      const allowed = new Set(availableRangeTechsForCiv(core, trees, nextCiv, age).map((t) => t.id));
-      const kept = parsed.filter((id) => allowed.has(id));
-      if (kept.length !== parsed.length) removed.push('射程科技');
-      if (kept.length > 0) nextSp.set('rt', kept.join(','));
-      else nextSp.delete('rt');
+  if (!prevInvalid.has('rt')) {
+    const rtVals = nextSp.getAll('rt');
+    if (rtVals.length === 1 && rtVals[0] && rtVals[0] !== 'none') {
+      const parsed = parseTechCsv(rtVals[0]);
+      if (parsed !== null) {
+        const allowed = new Set(availableRangeTechsForCiv(core, trees, nextCiv, nextAge).map((t) => t.id));
+        const kept = parsed.filter((id) => allowed.has(id));
+        if (kept.length !== parsed.length) removed.push('射程科技');
+        if (kept.length > 0) nextSp.set('rt', kept.join(','));
+        else nextSp.delete('rt');
+      }
     }
   }
-  const ctVals = nextSp.getAll('ct');
-  if (ctVals.length === 1 && ctVals[0] && ctVals[0] !== 'none') {
-    const parsed = parseTechCsv(ctVals[0]);
-    if (parsed !== null) {
-      const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, nextCiv, age, parsed);
-      if (invalidIds.length > 0) removed.push('采集与移速科技');
-      if (expanded.length > 0) nextSp.set('ct', expanded.join(','));
-      else nextSp.delete('ct');
+  if (!prevInvalid.has('ct')) {
+    const ctVals = nextSp.getAll('ct');
+    if (ctVals.length === 1 && ctVals[0] && ctVals[0] !== 'none') {
+      const parsed = parseTechCsv(ctVals[0]);
+      if (parsed !== null) {
+        const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, nextCiv, nextAge, parsed);
+        if (invalidIds.length > 0) removed.push('采集与移速科技');
+        if (expanded.length > 0) nextSp.set('ct', expanded.join(','));
+        else nextSp.delete('ct');
+      }
     }
   }
-  const suVals = nextSp.getAll('su');
-  if (suVals.length === 1 && suVals[0]) {
-    const id = parseIntInRange(suVals[0], 1, 100_000);
-    if (id !== null && core.unitById[id]) {
-      const defSu = defaultSiegeUnitForCiv(core, trees, nextCiv, age);
-      if (!isSiegeUnitTrainable(core, trees, nextCiv, id, age)) {
-        nextSp.delete('su');
-        removed.push('攻城单位');
-      } else if (id === defSu) {
+  // P1-1: 切换前原本非法的 su（如 Gurjaras&su=1258）原样保留；原本合法（含默认省略）但在新条件不可训练时重选并提示。
+  if (!prevInvalid.has('su')) {
+    const defSu = defaultSiegeUnitForCiv(core, trees, nextCiv, nextAge);
+    if (!isSiegeUnitTrainable(core, trees, nextCiv, effectivePrevSu, nextAge)) {
+      nextSp.delete('su');
+      removed.push('攻城单位');
+    } else if (normalizeDefaultSu) {
+      const suVals = nextSp.getAll('su');
+      if (suVals.length === 1 && suVals[0] && parseIntInRange(suVals[0], 1, 100_000) === defSu) {
         nextSp.delete('su');
       }
     }
   }
-  return { nextSp, removedLabels: removed };
+  return removed;
 }
 
-/** 增量切换时代：仅清理失效合法 rt/ct/su，保留无关坏参。 */
-export function patchArenaCastleDropAge(
-  currentSp: URLSearchParams, nextAge: StrategyAge, civ: string, core: Core, trees: Trees,
+/** 增量切换文明：保留仍可用的合法 su，否则重选并提示；原样保留未修正坏参。 */
+export function patchArenaCastleDropCiv(
+  currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees, prevCiv?: string,
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevCiv = prevCiv ?? currentSp.get('civ') ?? 'Spanish';
+  const prevParsed = parseArenaCastleDropQuery(currentSp, core, trees, effPrevCiv, age);
+  const prevInvalid = new Set(prevParsed.invalidFields.map((f) => f.param));
   const nextSp = new URLSearchParams(currentSp);
-  const removed: string[] = [];
+  nextSp.set('civ', nextCiv);
+  return {
+    nextSp,
+    removedLabels: pruneCastleDropParams(nextSp, nextCiv, age, core, trees, prevInvalid, prevParsed.state.su, true),
+  };
+}
+
+/** 增量切换时代：仅清理原本合法但新时代失效的 rt/ct/su，原样保留未修正坏参。 */
+export function patchArenaCastleDropAge(
+  currentSp: URLSearchParams, nextAge: StrategyAge, civ: string, core: Core, trees: Trees, prevAge?: StrategyAge,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevAge: StrategyAge = prevAge ?? (currentSp.get('age') === '4' ? 4 : 3);
+  const prevParsed = parseArenaCastleDropQuery(currentSp, core, trees, civ, effPrevAge);
+  const prevInvalid = new Set(prevParsed.invalidFields.map((f) => f.param));
+  const nextSp = new URLSearchParams(currentSp);
   if (nextAge === 3) nextSp.delete('age');
   else nextSp.set('age', String(nextAge));
-
-  const rtVals = nextSp.getAll('rt');
-  if (rtVals.length === 1 && rtVals[0] && rtVals[0] !== 'none') {
-    const parsed = parseTechCsv(rtVals[0]);
-    if (parsed !== null) {
-      const allowed = new Set(availableRangeTechsForCiv(core, trees, civ, nextAge).map((t) => t.id));
-      const kept = parsed.filter((id) => allowed.has(id));
-      if (kept.length !== parsed.length) removed.push('射程科技');
-      if (kept.length > 0) nextSp.set('rt', kept.join(','));
-      else nextSp.delete('rt');
-    }
-  }
-  const ctVals = nextSp.getAll('ct');
-  if (ctVals.length === 1 && ctVals[0] && ctVals[0] !== 'none') {
-    const parsed = parseTechCsv(ctVals[0]);
-    if (parsed !== null) {
-      const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, civ, nextAge, parsed);
-      if (invalidIds.length > 0) removed.push('采集与移速科技');
-      if (expanded.length > 0) nextSp.set('ct', expanded.join(','));
-      else nextSp.delete('ct');
-    }
-  }
-  const suVals = nextSp.getAll('su');
-  if (suVals.length === 1 && suVals[0]) {
-    const id = parseIntInRange(suVals[0], 1, 100_000);
-    if (id !== null && core.unitById[id] && !isSiegeUnitTrainable(core, trees, civ, id, nextAge)) {
-      nextSp.delete('su');
-      removed.push('攻城单位');
-    }
-  }
-  return { nextSp, removedLabels: removed };
+  return {
+    nextSp,
+    removedLabels: pruneCastleDropParams(nextSp, civ, nextAge, core, trees, prevInvalid, prevParsed.state.su, false),
+  };
 }
 
 /** 独立内建实闭石城门 64 攻击秒数计算（仅由 supported 门控调用，支持 +377 引擎校验）。 */

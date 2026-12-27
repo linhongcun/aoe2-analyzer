@@ -22,3 +22,7 @@
   .st-relic-milestones, .st-relic-payback-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-relic-payback-times, .st-cd-breach-pair { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 480px) {
+  .st-relic-batch-table { table-layout: fixed; font-size: 12px; }
+  .st-relic-batch-table th, .st-relic-batch-table td { padding: 6px 4px; overflow-wrap: anywhere; }
+}

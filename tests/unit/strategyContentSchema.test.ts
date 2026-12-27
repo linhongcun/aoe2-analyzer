@@ -89,33 +89,34 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     expect(mapStrategiesSkeletonProblems(badSlice).some((p) => p.message.includes('missing-physical-slice'))).toBe(true);
 
     // Invalid Ajv2020 schema: reference-only without uncalculatedReason
-    const badSchema = structuredClone(rawStrategies);
-    const refItem = badSchema.maps[0]!.topics[0]!.highlights.find((h) => h.participates === 'reference-only')!;
-    delete (refItem as { uncalculatedReason?: string }).uncalculatedReason;
+    const badSchema = structuredClone(rawStrategies as unknown as Record<string, unknown>);
+    const badSchemaMaps = badSchema.maps as { topics: { highlights: { participates: string; uncalculatedReason?: string }[] }[] }[];
+    const refItem = badSchemaMaps[0]!.topics[0]!.highlights.find((h) => h.participates === 'reference-only')!;
+    delete refItem.uncalculatedReason;
     expect(validateDocument('data/content/map-strategies.json', badSchema).valid).toBe(false);
 
     // Single-civ contract (issue 2661): single forbids defaultOpp (including empty string); dual requires valid defaultOpp
-    const singleWithOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[2]!).defaultOpp = 'Italians';
     expect(validateDocument('data/content/map-strategies.json', singleWithOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const singleWithEmptyOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleWithEmptyOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleWithEmptyOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[2]!).defaultOpp = '';
     expect(validateDocument('data/content/map-strategies.json', singleWithEmptyOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleWithEmptyOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const singleRelicsWithOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleRelicsWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleRelicsWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[0]!).defaultOpp = 'Britons';
     expect(validateDocument('data/content/map-strategies.json', singleRelicsWithOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleRelicsWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const singleCdWithOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleCdWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleCdWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[1]!).defaultOpp = 'Teutons';
     expect(validateDocument('data/content/map-strategies.json', singleCdWithOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleCdWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const dualMissingOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const dualMissingOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     delete ((dualMissingOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[1]!.topics[0]!).defaultOpp;
     expect(validateDocument('data/content/map-strategies.json', dualMissingOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: dualMissingOpp }).some((p) => p.message.includes('unknown-civ'))).toBe(true);

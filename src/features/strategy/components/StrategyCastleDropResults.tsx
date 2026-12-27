@@ -87,8 +87,11 @@ export function StrategyCastleDropResults({
             </div>
             <div className="st-eq-grid">
               <div className="st-eq-cell">
-                <span className="st-muted-xs">城堡石费 / 占比</span>
+                <span className="st-muted-xs">城堡石费 / 占墙内主石（<span className="num nw">1,750</span>）</span>
                 <strong className="num nw">{fd.effectiveBuildingCost?.Stone ?? 650} 石 · {ledger.stoneSharePct !== null ? `${fmt1(ledger.stoneSharePct)}%` : '—'}</strong>
+                {civ === 'Sicilians' && (
+                  <span className="st-muted-xs">起始 <span className="num nw">300 石</span>（基础 <span className="num nw">200</span> + 文明 <span className="num nw">100</span>）</span>
+                )}
               </div>
               <div className="st-eq-cell">
                 <span className="st-muted-xs">停采工时</span>
@@ -138,7 +141,13 @@ export function StrategyCastleDropResults({
                     <th scope="row">{TIER_LABEL[tier]}</th>
                     <td className="num nw">{rc.effectiveShotDistance ? `${fmt2(rc.effectiveShotDistance[tier])} 格` : '—'}</td>
                     <td className="num nw">{rc.marginByDistanceTier ? `${fmtSigned2(rc.marginByDistanceTier[tier])} 格` : '—'}</td>
-                    <td>{rc.coveredByDistanceTier?.[tier] ? '可覆盖' : '未覆盖'}</td>
+                    <td>
+                      {!rc.marginByDistanceTier
+                        ? '暂无法判断'
+                        : rc.coveredByDistanceTier?.[tier]
+                          ? '可覆盖'
+                          : '未覆盖'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -159,7 +168,7 @@ export function StrategyCastleDropResults({
             )}
             <div className="st-eq-grid">
               <div className="st-eq-cell">
-                <span className="st-muted-xs">训练总造价（{state.sn} 个）</span>
+                <span className="st-muted-xs">训练总造价（<span className="num nw">{state.sn} 个</span>）</span>
                 <strong className="num">{formatCostSummary(bw.totalTrainingCost)}</strong>
               </div>
               <div className="st-eq-cell">

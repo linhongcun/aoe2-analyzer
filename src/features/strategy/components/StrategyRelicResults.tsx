@@ -129,7 +129,7 @@ export function StrategyRelicResults({
                     <span className="num nw">{fmt0(eq.count)} 名</span>{eq.unitZh}
                   </span>
                 ))}
-                （基准：{selfZh}满科金农 <span className="num nw">{fmt2(ledger.goldMinerRatePerMin)} 金/分</span>，单程 3 格）。
+                （基准：{selfZh}满科金农 <span className="num nw">{fmt2(ledger.goldMinerRatePerMin)} 金/分</span>，单程 <span className="num nw">3 格</span>）。
               </p>
             )}
 
@@ -273,14 +273,14 @@ export function StrategyRelicResults({
 
           {ledger.self.timeline.length > 0 && (
             <div className="st-table-wrap" tabIndex={0} role="region" aria-label="1 名 vs 2 名载体分批交存明细">
-              <table className="st-table">
+              <table className="st-table st-relic-batch-table">
                 <caption>1 名 vs 2 名载体分批交存明细</caption>
                 <thead>
                   <tr>
                     <th scope="col">出发后</th>
-                    <th scope="col">1 人已存</th>
-                    <th scope="col">2 人已存</th>
-                    <th scope="col">多得金量</th>
+                    <th scope="col">1 人</th>
+                    <th scope="col">2 人</th>
+                    <th scope="col">多得</th>
                   </tr>
                 </thead>
                 <tbody>

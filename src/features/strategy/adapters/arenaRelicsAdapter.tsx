@@ -237,7 +237,8 @@ export const arenaRelicsAdapter: StrategyTopicAdapter<ArenaRelicsState> = {
     if (patch.civ !== undefined) {
       const rawAge = currentSp.get('age');
       const age: 3 | 4 = rawAge === '4' ? 4 : 3;
-      return patchArenaRelicsCiv(currentSp, patch.civ, age, deps.core, deps.trees);
+      const prevCiv = currentSp.get('civ') ?? 'Spanish';
+      return patchArenaRelicsCiv(currentSp, patch.civ, age, deps.core, deps.trees, prevCiv);
     }
     return { nextSp: new URLSearchParams(currentSp), removedLabels: [] };
   },

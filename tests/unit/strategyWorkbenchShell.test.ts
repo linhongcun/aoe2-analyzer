@@ -36,7 +36,9 @@ import type { StrategyTopicAdapter } from '../../src/features/strategy/strategyW
 import { trees } from './helpers';
 
 const relicData = rawRelicIncome as unknown as RelicIncomeData;
-const arena1v1 = rawMapModels.maps.find((m) => m.mapId === 'arena' && m.matchSize === '1v1') as unknown as MapPhysicalModel;
+const mapModelList = (rawMapModels as unknown as { maps: readonly MapPhysicalModel[] }).maps;
+const arena1v1 = mapModelList.find((m) => m.mapId === 'arena' && m.matchSize === '1v1')!;
+const relicHighlightsRaw = (rawStrategies as unknown as { maps: { topics: { highlights: { civ: string; column: string }[] }[] }[] }).maps[0]!.topics[0]!.highlights;
 
 describe('strategy workbench single-civ regressions (issue 2665)', () => {
   it('P1-1: sanitizes single-civ/age transitions atomically for both topics', () => {
@@ -213,7 +215,7 @@ describe('strategy workbench single-civ regressions (issue 2665)', () => {
   });
 
   it('P2: resolves Aztecs 39.9 & Slavs 0.84 without bare IDs, plus Burmese concrete numbers', () => {
-    const relicHighlights = rawStrategies.maps[0]!.topics[0]!.highlights;
+    const relicHighlights = relicHighlightsRaw;
     const burH = relicHighlights.find((h) => h.civ === 'Burmese' && h.column === 'A')!;
     const burEv = resolveHighlightEvidence(burH as never, CORE, trees, 3, relicData);
     expect(burEv.dataBasis).toContain('70 金');

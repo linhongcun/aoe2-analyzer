@@ -373,69 +373,95 @@ export function patchArenaRelicsQuery(
 }
 
 function pruneRelicParamsForCivAndAge(
-  nextSp: URLSearchParams, civ: string, age: StrategyAge, core: Core, trees: Trees, normalizeCu: boolean,
+  nextSp: URLSearchParams,
+  civ: string,
+  age: StrategyAge,
+  core: Core,
+  trees: Trees,
+  normalizeCu: boolean,
+  prevInvalid: ReadonlySet<string>,
 ): readonly string[] {
   const removed: string[] = [];
   let effCu: RelicCarrierUnitId = defaultCarrierForCiv(civ);
-  const cuVals = nextSp.getAll('cu');
-  if (cuVals.length === 1 && cuVals[0]) {
-    const id = parsePosInt(cuVals[0], 1, 9999);
-    if (id === 125 || id === 775 || id === 1811) {
-      if (availableCarriersForCiv(civ).includes(id)) {
-        effCu = id;
-        if (normalizeCu && id === defaultCarrierForCiv(civ)) nextSp.delete('cu');
-      } else if (normalizeCu) {
-        nextSp.delete('cu');
-        removed.push('己方载体');
+  const cuBlocked = prevInvalid.has('cu');
+  if (!cuBlocked) {
+    const cuVals = nextSp.getAll('cu');
+    if (cuVals.length === 1 && cuVals[0]) {
+      const id = parsePosInt(cuVals[0], 1, 9999);
+      if (id === 125 || id === 775 || id === 1811) {
+        if (availableCarriersForCiv(civ).includes(id)) {
+          effCu = id;
+          if (normalizeCu && id === defaultCarrierForCiv(civ)) nextSp.delete('cu');
+        } else if (normalizeCu) {
+          nextSp.delete('cu');
+          removed.push('己方载体');
+        }
       }
     }
   }
   const canGtr = civ === 'Hindustanis' && age >= 3;
-  const allowed = getRelicAllowedTechIds(core, trees, civ, age, effCu, { includeGtr: true });
-  const tVals = nextSp.getAll('t');
-  let removedGtrFromT = false;
-  if (tVals.length === 1 && tVals[0] && tVals[0] !== 'none') {
-    const parsed = parseCsvIds(tVals[0]);
-    if (parsed !== null) {
-      const has506 = parsed.includes(506);
-      const kept = parsed.filter((id) => id !== 506 && allowed.has(id));
-      if (has506 && !canGtr) removedGtrFromT = true;
-      if (kept.length > 0) nextSp.set('t', kept.join(','));
-      else nextSp.delete('t');
-      if (parsed.some((id) => id !== 506 && !allowed.has(id))) removed.push('己方科技');
-      if (has506 && canGtr) nextSp.set('gtr', '1');
+  // P1-1: 切换前 t/gtr 任一存在冲突、重复或坏值时原样保留，严禁自动清洗或重写 gtr=1。
+  const techOrGtrBlocked = prevInvalid.has('t') || prevInvalid.has('gtr') || cuBlocked;
+  if (!techOrGtrBlocked) {
+    const allowed = getRelicAllowedTechIds(core, trees, civ, age, effCu, { includeGtr: true });
+    const tVals = nextSp.getAll('t');
+    let removedGtrFromT = false;
+    if (tVals.length === 1 && tVals[0] && tVals[0] !== 'none') {
+      const parsed = parseCsvIds(tVals[0]);
+      if (parsed !== null) {
+        const has506 = parsed.includes(506);
+        const kept = parsed.filter((id) => id !== 506 && allowed.has(id));
+        if (has506 && !canGtr) removedGtrFromT = true;
+        if (kept.length > 0) nextSp.set('t', kept.join(','));
+        else nextSp.delete('t');
+        if (parsed.some((id) => id !== 506 && !allowed.has(id))) removed.push('己方科技');
+        if (has506 && canGtr) nextSp.set('gtr', '1');
+      }
+    }
+    const gtrVals = nextSp.getAll('gtr');
+    if (((gtrVals.length === 1 && gtrVals[0] === '1') || removedGtrFromT) && !canGtr) {
+      nextSp.delete('gtr');
+      removed.push('大干道');
     }
   }
-  const gtrVals = nextSp.getAll('gtr');
-  if (((gtrVals.length === 1 && gtrVals[0] === '1') || removedGtrFromT) && !canGtr) {
-    nextSp.delete('gtr');
-    removed.push('大干道');
-  }
-  const eVals = nextSp.getAll('e');
-  if (eVals.length === 1 && eVals[0]) {
-    const esc = parseEscort(eVals[0]);
-    if (esc && !isRelicUnitUsable(core, trees, civ, esc.unitId, age)) { nextSp.delete('e'); removed.push('己方护送'); }
+  if (!prevInvalid.has('e')) {
+    const eVals = nextSp.getAll('e');
+    if (eVals.length === 1 && eVals[0]) {
+      const esc = parseEscort(eVals[0]);
+      if (esc && !isRelicUnitUsable(core, trees, civ, esc.unitId, age)) { nextSp.delete('e'); removed.push('己方护送'); }
+    }
   }
   return removed;
 }
 
-/** 增量切换文明，仅清理失效的合法 cu/t/e/gtr，绝不洗掉无关坏参。 */
-export function patchArenaRelicsCiv(
-  currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees,
-): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
-  const nextSp = new URLSearchParams(currentSp);
-  nextSp.set('civ', nextCiv);
-  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, nextCiv, age, core, trees, true) };
+function getPrevInvalidRelicParams(
+  currentSp: URLSearchParams, prevCiv: string, prevAge: StrategyAge, core: Core, trees: Trees,
+): ReadonlySet<string> {
+  const prevParsed = parseArenaRelicsQuery(currentSp, '1v1', null, prevCiv, { core, trees, age: prevAge });
+  return new Set(prevParsed.invalidFields.map((f) => f.param));
 }
 
-/** 增量切换时代，仅清理当前时代不可用的 t/e/gtr，绝不洗掉无关坏参。 */
-export function patchArenaRelicsAge(
-  currentSp: URLSearchParams, nextAge: StrategyAge, civ: string, core: Core, trees: Trees,
+/** 增量切换文明，仅清理原本合法但新文明失效的 cu/t/e/gtr，原样保留未修正坏参。 */
+export function patchArenaRelicsCiv(
+  currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees, prevCiv?: string,
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevCiv = prevCiv ?? currentSp.get('civ') ?? nextCiv;
+  const prevInvalid = getPrevInvalidRelicParams(currentSp, effPrevCiv, age, core, trees);
+  const nextSp = new URLSearchParams(currentSp);
+  nextSp.set('civ', nextCiv);
+  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, nextCiv, age, core, trees, true, prevInvalid) };
+}
+
+/** 增量切换时代，仅清理原本合法但新时代失效的 t/e/gtr，原样保留未修正坏参。 */
+export function patchArenaRelicsAge(
+  currentSp: URLSearchParams, nextAge: StrategyAge, civ: string, core: Core, trees: Trees, prevAge?: StrategyAge,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevAge: StrategyAge = prevAge ?? (currentSp.get('age') === '4' ? 4 : 3);
+  const prevInvalid = getPrevInvalidRelicParams(currentSp, civ, effPrevAge, core, trees);
   const nextSp = new URLSearchParams(currentSp);
   if (nextAge === 3) nextSp.delete('age');
   else nextSp.set('age', String(nextAge));
-  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, civ, nextAge, core, trees, false) };
+  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, civ, nextAge, core, trees, false, prevInvalid) };
 }
 
 /** 增量切换规模：先验原规模池合法性，越界/坏值原样保留 fail-closed。 */

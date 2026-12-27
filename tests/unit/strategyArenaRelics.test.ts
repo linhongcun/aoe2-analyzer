@@ -38,8 +38,10 @@ import {
 import { trees } from './helpers';
 
 const relicData = rawRelicIncome as unknown as RelicIncomeData;
-const arenaModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
-  rawMapModels.maps.find((m) => m.mapId === 'arena' && m.matchSize === size) as unknown as MapPhysicalModel;
+const mapModelList = (rawMapModels as unknown as { maps: readonly MapPhysicalModel[] }).maps;
+const arenaModel = (size: '1v1' | '2v2' | '3v3' | '4v4'): MapPhysicalModel =>
+  mapModelList.find((m) => m.mapId === 'arena' && m.matchSize === size)!;
+const relicHighlightsRaw = (rawStrategies as unknown as { maps: { topics: { highlights: { column: string; civ: string }[] }[] }[] }).maps[0]!.topics[0]!.highlights;
 
 describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665)', () => {
   it('enforces exact 10 own keys and rejects all 14 retired private keys fail-closed', () => {
@@ -172,6 +174,21 @@ describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665
     const civSp = patchArenaRelicsCiv(dirty, 'Franks', 3, CORE, trees);
     expect(civSp.nextSp.get('gtr')).toBeNull();
     expect(civSp.nextSp.get('badkey')).toBe('1');
+
+    // R1 P1-1: prior invalid/conflict/duplicate gtr & t stay intact across age and civ patches
+    for (const badQs of [
+      'civ=Hindustanis&t=506&gtr=0',
+      'civ=Hindustanis&t=506&gtr=1&gtr=1',
+      'civ=Hindustanis&t=506&gtr=7',
+    ]) {
+      const sp = new URLSearchParams(badQs);
+      const afterAge = patchArenaRelicsAge(sp, 4, 'Hindustanis', CORE, trees, 3);
+      expect(afterAge.nextSp.get('t'), `${badQs} age t`).toBe('506');
+      expect(afterAge.nextSp.getAll('gtr'), `${badQs} age gtr`).toEqual(sp.getAll('gtr'));
+      const afterCiv = patchArenaRelicsCiv(sp, 'Franks', 3, CORE, trees, 'Hindustanis');
+      expect(afterCiv.nextSp.get('t'), `${badQs} civ t`).toBe('506');
+      expect(afterCiv.nextSp.getAll('gtr'), `${badQs} civ gtr`).toEqual(sp.getAll('gtr'));
+    }
   });
 
   it('validates source-pool bounds in patchArenaRelicsSize and P2-3 decimal/custom escort round-trip', () => {
@@ -258,7 +275,7 @@ describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665
       expect(ev.dataBasis).not.toMatch(/\b(?:125|252|439|506|510|566|775|1811)\b/);
     }
 
-    const bHighlights = rawStrategies.maps[0]!.topics[0]!.highlights.filter((h) => h.column === 'B').map((h) => h.civ);
+    const bHighlights = relicHighlightsRaw.filter((h) => h.column === 'B').map((h) => h.civ);
     expect(verifyRelicsBColumnExactSet(bHighlights).ok).toBe(true);
     expect(verifyRelicsBColumnExactSet(['Aztecs', 'Burgundians', 'Lithuanians', 'Hindustanis', 'Armenians', 'Franks']).ok).toBe(false);
 
