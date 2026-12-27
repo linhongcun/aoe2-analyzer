@@ -1,4 +1,4 @@
-/** 竞技场直帝专题左侧攻守条件控制区（issue 2659，复用 CivPicker 与按键增量 URL 写入的随节点挂载字符串草稿输入）。 */
+/** 竞技场直帝专题左侧纯自身推演条件控制区（issue 2661，单文明模式）。 */
 import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
@@ -7,7 +7,6 @@ import {
   type FastImperialAccess,
   type FastImperialConflictFlag,
   type FastImperialDistTier,
-  type FastImperialDtcs,
   type FastImperialState,
 } from '../../../domain/strategyArenaFastImperial';
 import {
@@ -21,12 +20,11 @@ import { useStrategyNumericDraft } from '../strategyNumericDraft';
 export interface StrategyFastImperialControlsProps {
   readonly size: MapMatchSize;
   readonly civ: string;
-  readonly opp: string;
   readonly state: FastImperialState;
   readonly access: FastImperialAccess;
   readonly conflicts: readonly FastImperialConflictFlag[];
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string }) => void;
+  readonly onChangeShared: (patch: { civ?: string }) => void;
 }
 
 const TIER_OPTIONS: readonly (readonly [FastImperialDistTier, string])[] = [
@@ -34,8 +32,6 @@ const TIER_OPTIONS: readonly (readonly [FastImperialDistTier, string])[] = [
   ['p50', '典型 · P50'],
   ['p90', '远 · P90'],
 ];
-
-const DTCS_OPTIONS: readonly FastImperialDtcs[] = [2, 3, 4];
 
 /** 独立挂载的数字草稿字段：隐藏卸载即自动清本字段错误与监听，重挂即重新绑定实际 DOM input。 */
 function FiNumField({
@@ -99,7 +95,6 @@ function FiNumField({
 export function StrategyFastImperialControls({
   size,
   civ,
-  opp,
   state,
   access,
   conflicts,
@@ -111,9 +106,10 @@ export function StrategyFastImperialControls({
   const rawInvalidDisplay = (param: string) =>
     fieldError(param) && searchParams.getAll(param).length === 1 ? searchParams.get(param) : null;
   const selfZh = civByEn(civ)?.zh ?? civ;
+  const civErr = fieldError('civ');
   const preErr = fieldError('pre');
 
-  // 单项冲突修复与普通编辑均仅修改目标 URL 键，完整保留其余未修复的原始非法参数与告警。
+  // 单项冲突修复与普通编辑均仅修改目标 URL 键，完整保留其余未修复的原始非法或退役参数。
   const resolveConflict = (param: FastImperialConflictFlag['param']) => {
     setSearchParams((prev) => {
       const nextSp = new URLSearchParams(prev);
@@ -128,8 +124,8 @@ export function StrategyFastImperialControls({
   };
 
   return (
-    <aside className="st-card st-controls" aria-label="攻守条件">
-      <h2>攻守条件</h2>
+    <aside className="st-card st-controls" aria-label="推演条件">
+      <h2>推演条件</h2>
 
       {conflicts.length > 0 && (
         <div className="st-fi-conflict-list" aria-label="冲突条件处理">
@@ -149,58 +145,34 @@ export function StrategyFastImperialControls({
         </div>
       )}
 
-      <div className="st-field-pair">
-        <div className="st-field">
-          <span className="st-label">攻方 · 直帝</span>
-          <CivPicker id="strategy-civ-self" label="攻方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
-        </div>
-        <div className="st-field">
-          <span className="st-label">守方 · 发展</span>
-          <CivPicker id="strategy-civ-opp" label="守方文明" value={opp} onChange={(nextOpp) => onChangeShared({ opp: nextOpp })} />
-        </div>
+      <div className="st-field">
+        <label className="st-label" htmlFor="strategy-civ-self">直帝文明</label>
+        <CivPicker
+          id="strategy-civ-self"
+          label="直帝文明"
+          value={civ}
+          invalid={Boolean(civErr)}
+          onChange={(nextCiv) => onChangeShared({ civ: nextCiv })}
+        />
+        {civErr && <p className="st-fi-field-err">{civErr}</p>}
+        <p className="st-muted-xs">固定帝王时代。计入本方单挑生效的团队加成。</p>
       </div>
-
-      <p className="st-muted-xs">攻方视角固定为帝王时代直帝；守方时代按时间节点判定。</p>
 
       <div className="st-field-pair">
         <FiNumField
-          draftKey="fi-aimp" param="aimp" fieldId="fi-aimp" label="攻方抵帝（分）"
+          draftKey="fi-aimp" param="aimp" fieldId="fi-aimp" label="抵帝时刻（分）"
           value={state.aimp} rawDisplayValue={rawInvalidDisplay('aimp')} min={18} max={24} error={fieldError('aimp')}
           onCommit={(next) => commitField('aimp', next)}
         />
         <FiNumField
-          draftKey="fi-dimp" param="dimp" fieldId="fi-dimp" label="守方抵帝（分）"
-          value={state.dimp} rawDisplayValue={rawInvalidDisplay('dimp')} min={22} max={35} error={fieldError('dimp')}
-          onCommit={(next) => commitField('dimp', next)}
+          draftKey="fi-post" param="post" fieldId="fi-post" label="抵帝后观察（分）"
+          value={state.post} rawDisplayValue={rawInvalidDisplay('post')} min={0} max={10} error={fieldError('post')}
+          onCommit={(next) => commitField('post', next)}
         />
       </div>
 
-      <div className="st-field">
-        <span className="st-label">守方城镇中心</span>
-        <div id="fi-dtcs" tabIndex={-1} className="st-seg-row" role="group" aria-label="守方城镇中心">
-          {DTCS_OPTIONS.map((tc) => (
-            <button
-              key={tc}
-              type="button"
-              className="st-chip"
-              aria-pressed={state.dtcs === tc}
-              onClick={() => commitField('dtcs', tc)}
-            >
-              <span className="num nw">{tc} 座</span>
-            </button>
-          ))}
-        </div>
-        {fieldError('dtcs') && <p className="st-fi-field-err">{fieldError('dtcs')}</p>}
-      </div>
-
-      <FiNumField
-        draftKey="fi-post" param="post" fieldId="fi-post" label="抵帝后观察（分）"
-        value={state.post} rawDisplayValue={rawInvalidDisplay('post')} min={0} max={10} error={fieldError('post')}
-        onCommit={(next) => commitField('post', next)}
-      />
-
       {!access.hasHc && !access.hasBbc ? (
-        <p className="st-note-warn">{selfZh}无法训练火枪手和手推炮。可核对巨型投石机或强弩兵等其他路线。</p>
+        <p className="st-note-info">{selfZh}是非火药直帝变体，无火枪手和手推炮。</p>
       ) : (
         <div className="st-field-pair">
           {access.hasHc && (
@@ -238,8 +210,8 @@ export function StrategyFastImperialControls({
 
       {(size === '3v3' || size === '4v4') && (
         <div className="st-field">
-          <span className="st-label">攻方位置</span>
-          <div id="fi-drole" tabIndex={-1} className="st-seg-row" role="group" aria-label="攻方位置">
+          <span className="st-label">团战位置</span>
+          <div id="fi-drole" tabIndex={-1} className="st-seg-row" role="group" aria-label="团战位置">
             <button type="button" className="st-chip" aria-pressed={state.drole === 'flank'} onClick={() => commitField('drole', 'flank')}>边家</button>
             <button type="button" className="st-chip" aria-pressed={state.drole === 'pocket'} onClick={() => commitField('drole', 'pocket')}>内家</button>
           </div>
@@ -247,20 +219,20 @@ export function StrategyFastImperialControls({
         </div>
       )}
 
-      <div className="st-field">
-        <span className="st-label">推进距离</span>
-        <div id="fi-dtier" tabIndex={-1} className="st-seg-row" role="group" aria-label="推进距离">
-          {TIER_OPTIONS.map(([val, label]) => (
-            <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => commitField('dtier', val)}>
-              <span className="nw">{label}</span>
-            </button>
-          ))}
-        </div>
-        {fieldError('dtier') && <p className="st-fi-field-err">{fieldError('dtier')}</p>}
-      </div>
-
       {access.hasBbc && (
         <>
+          <div className="st-field">
+            <span className="st-label">推进距离</span>
+            <div id="fi-dtier" tabIndex={-1} className="st-seg-row" role="group" aria-label="推进距离">
+              {TIER_OPTIONS.map(([val, label]) => (
+                <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => commitField('dtier', val)}>
+                  <span className="nw">{label}</span>
+                </button>
+              ))}
+            </div>
+            {fieldError('dtier') && <p className="st-fi-field-err">{fieldError('dtier')}</p>}
+          </div>
+
           <div className="st-field">
             <span className="st-label">拆除目标</span>
             <div id="fi-gtgt" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="拆除目标">

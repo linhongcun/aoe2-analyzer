@@ -84,7 +84,7 @@
     "topic": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["slug", "title", "shortTitle", "searchTitle", "searchSub", "defaultCiv", "defaultOpp", "supportedAges", "defaultAge", "columns", "highlights", "boundaries", "toolLinks"],
+      "required": ["slug", "title", "shortTitle", "searchTitle", "searchSub", "defaultCiv", "supportedAges", "defaultAge", "columns", "highlights", "boundaries", "toolLinks"],
       "properties": {
         "slug": { "$ref": "#/$defs/topicSlug" },
         "title": { "type": "string", "minLength": 1, "maxLength": 40 },
@@ -93,6 +93,7 @@
         "searchSub": { "type": "string", "minLength": 1, "maxLength": 60 },
         "defaultCiv": { "type": "string", "minLength": 1, "maxLength": 40 },
         "defaultOpp": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "civMode": { "type": "string", "enum": ["dual", "single"] },
         "supportedAges": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "$ref": "#/$defs/ageNum" } },
         "defaultAge": { "$ref": "#/$defs/ageNum" },
         "columns": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/columnMeta" } },
@@ -100,7 +101,10 @@
         "boundaries": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 160 } },
         "methodologyNotes": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 180 } },
         "toolLinks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/toolLinkPreset" } }
-      }
+      },
+      "if": { "properties": { "civMode": { "const": "single" } }, "required": ["civMode"] },
+      "then": { "properties": { "defaultOpp": false } },
+      "else": { "required": ["defaultOpp"] }
     },
     "mapStrategy": {
       "type": "object",

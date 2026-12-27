@@ -21,7 +21,13 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(9);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
     expect(byId.get('strategy-arena-castle-drop')?.href).toBe('/strategy?map=arena&topic=castle-drop');
-    expect(byId.get('strategy-arena-fast-imperial')?.href).toBe('/strategy?map=arena&topic=fast-imperial');
+    expect(byId.get('strategy-arena-fast-imperial')).toMatchObject({
+      zh: '战略 · 竞技场直帝火药推进',
+      py: 'zhanlvejingjichangzhidihuoyaotuijin',
+      pyi: 'zljjczdhytj',
+      href: '/strategy?map=arena&topic=fast-imperial',
+      sub: '算首炮何时到墙、能出多少兵、墙内金够用多久',
+    });
     expect(byId.get('strategy-arena-fast-imperial')?.aliases).toEqual(
       expect.arrayContaining(['直帝', 'Fast Imperial', '土耳其直帝', '波希米亚直帝', '意大利直帝', '手推炮']),
     );

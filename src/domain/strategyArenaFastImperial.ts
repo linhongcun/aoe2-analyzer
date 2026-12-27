@@ -1,5 +1,5 @@
 /**
- * 竞技场专题三「直帝火药推进与时间窗博弈」主纯领域引擎（issue 2659）。
+ * 竞技场专题三「直帝火药推进」纯单方主领域引擎（issue 2661）。
  * 严禁导入 react、features、mapModels、relicIncome、buildSim、buildSimPhysics、civFormations 或 sim2d 执行引擎。
  */
 import type { Core } from '../data';
@@ -13,24 +13,28 @@ import { calculateSiege, type SiegeConfig } from './siege';
 import { quoteSimTechPrice } from './simResearchCost';
 import {
   FAST_IMPERIAL_BASE_PREREQ_BUILDINGS,
+  FAST_IMPERIAL_TARGETS,
   type FastImperialAccess,
   type FastImperialAgeUpLedger,
   type FastImperialChemGoldLedger,
   type FastImperialDistTier,
   type FastImperialGoldExposureSnapshot,
+  type FastImperialGoldSources,
   type FastImperialPrereqWoodLedger,
   type FastImperialRangeDiffLedger,
+  type FastImperialRangeStatus,
   type FastImperialRole,
   type FastImperialRouteSnapshot,
   type FastImperialSiegeLedger,
+  type FastImperialSiegeTargetRow,
   type FastImperialSiegeUnitId,
   type FastImperialState,
+  type FastImperialThreatRow,
   type FastImperialTimelineLedger,
 } from './strategyArenaFastImperialCodec';
 import {
   findSpatialRouteMetric,
   readKnownWalkableMetric,
-  techUsableInAge,
   unitUsableInAge,
 } from './strategyMatrixHelpers';
 import type { Cost, Trees } from './types';
@@ -67,6 +71,20 @@ export function freeMiningTechIds(civ: string, maxAge = 3): number[] {
     }
   }
   return [...out].sort((a, b) => a - b);
+}
+
+/** 读取 ECO.civEco 中 res:276（黄金交存百分数增益，如马里科技 594 为 +10%）。 */
+export function goldDepositBonusPct(civ: string): number {
+  let pct = 0;
+  for (const row of ECO.civEco[civ] ?? []) {
+    if (row.source === 'team') continue;
+    for (const e of row.effects) {
+      if (e.kind === 'res' && e.res === 276 && e.op === 'add' && typeof e.v === 'number') {
+        pct += e.v;
+      }
+    }
+  }
+  return pct;
 }
 
 /** 纯派生三时代升级费用与时长（严禁将中国 res:85 或葡萄牙 res:86 误用于升时代）。 */
@@ -193,6 +211,29 @@ export function computeChemAndGoldLedger(civ: string, core: Core, trees: Trees, 
   };
 }
 
+/** 读取竞技场墙内主金、次金、总金与主石（未加载时返回 null，严禁伪造 0）。 */
+export function getArenaGoldSources(model: MapPhysicalModel | null): FastImperialGoldSources {
+  if (!model) return { insideGold: null, mainGold: null, secondaryGold: null, insideStone: null };
+  const gold = model.zones.inside.gold;
+  const stone = model.zones.inside.stone;
+  let mainGold = 0;
+  let secondaryGold = 0;
+  let insideGold = 0;
+  for (const c of gold.clusters) {
+    const amt = c.tiles * gold.perTileAmount;
+    insideGold += amt;
+    if (c.label.includes('主')) mainGold += amt;
+    else secondaryGold += amt;
+  }
+  const insideStone = stone.clusters.reduce((s, c) => s + c.tiles * stone.perTileAmount, 0);
+  return {
+    insideGold: gold.clusters.length > 0 ? insideGold : null,
+    mainGold: mainGold > 0 ? mainGold : null,
+    secondaryGold: secondaryGold > 0 ? secondaryGold : null,
+    insideStone: stone.clusters.length > 0 ? insideStone : null,
+  };
+}
+
 export function getArenaRouteSnapshot(
   model: MapPhysicalModel | null,
   size: MapMatchSize,
@@ -261,14 +302,27 @@ export function computeTimelineAndProduction(
   chem: FastImperialChemGoldLedger,
   route: FastImperialRouteSnapshot,
   access: FastImperialAccess,
-  opts: { readonly timeValid: boolean; readonly arValid: boolean; readonly swValid: boolean; readonly postValid: boolean; readonly preValid?: boolean },
+  opts: {
+    readonly timeValid: boolean;
+    readonly arValid: boolean;
+    readonly swValid: boolean;
+    readonly postValid: boolean;
+    readonly preValid?: boolean;
+    readonly seValid?: boolean;
+    readonly gartValid?: boolean;
+  },
 ): FastImperialTimelineLedger {
   const preValid = opts.preValid !== false;
+  const seValid = opts.seValid !== false;
+  const gartValid = opts.gartValid !== false;
   const aimpSec = state.aimp * 60;
-  const dimpSec = state.dimp * 60;
   const chemReadySec = aimpSec + chem.waitAfterImpSec;
   const bbcSpeed = core.unitById[36]?.spd ?? 0.7;
-  const rangeEarlyFireSec = (core.unitById[36]?.rng ?? 12) / bbcSpeed;
+  const baseRange = core.unitById[36]?.rng ?? 12;
+  const rangeEarlyFireTiles = baseRange
+    + (seValid && state.se && access.hasSe ? 1 : 0)
+    + (gartValid && state.gart && access.hasArtillery ? 2 : 0);
+  const rangeEarlyFireSec = rangeEarlyFireTiles / bbcSpeed;
 
   const prodRows: { unit: number; building: number; count: string }[] = [];
   if (access.hasHc) prodRows.push({ unit: 5, building: 87, count: '1' });
@@ -296,10 +350,7 @@ export function computeTimelineAndProduction(
   const secondBbcArriveWallSec = canArrive && bbcCycleSec !== null
     ? chemReadySec + Math.ceil(2 / state.sw) * bbcCycleSec + route.marchSec!
     : null;
-
-  const ageLeadMin = opts.timeValid ? (dimpSec - aimpSec) / 60 : null;
-  const effectivePushMin = arriveWallSec !== null ? Math.max(0, dimpSec - arriveWallSec) / 60 : null;
-  const windowExpired = arriveWallSec !== null && arriveWallSec >= dimpSec;
+  const totalPrepAndMarchSec = arriveWallSec !== null ? arriveWallSec - aimpSec : null;
 
   const postSec = state.post * 60;
   let hcPreBuiltCount = 0;
@@ -333,19 +384,27 @@ export function computeTimelineAndProduction(
   }
 
   return {
-    aimpSec, dimpSec, chemReadySec, hcCycleSec, bbcCycleSec,
+    aimpSec, chemReadySec, hcCycleSec, bbcCycleSec,
     firstHcOutSec, firstHcReadyAtImp, firstHcPreBuiltSec, firstBbcOutSec,
-    arriveWallSec, secondBbcArriveWallSec, rangeEarlyFireSec,
-    ageLeadMin, effectivePushMin, windowExpired,
+    arriveWallSec, secondBbcArriveWallSec, totalPrepAndMarchSec,
+    rangeEarlyFireTiles, rangeEarlyFireSec,
     hcPreBuiltCount, hcAfterImpAddedCount, hcTotalCount, hcNoPreCompareCount,
     bbcTotalCount, armyCost, armyNoPreCost,
   };
 }
 
+function classifyRangeDiff(diff: number): FastImperialRangeStatus {
+  if (diff > 0) return 'safe';
+  if (diff === 0) return 'tie';
+  return 'danger';
+}
+
+/**
+ * 通用 4 档威胁射程标尺（彻底去除守方文明依赖，issue 2661）。
+ * DE 188329 核定：土耳其火炮术（科技 10）给手推炮 +2 格射程（12 -> 14 格）。
+ */
 export function computeSafeRangeDiff(
   core: Core,
-  trees: Trees,
-  opp: string,
   se: boolean,
   gart: boolean,
   gsu: FastImperialSiegeUnitId,
@@ -355,59 +414,77 @@ export function computeSafeRangeDiff(
   const cannonBaseRange = unit.rng;
   const seApplied = se && access.hasSe;
   const gartApplied = gart && access.hasArtillery;
-  const cannonEffectiveRange = cannonBaseRange + (seApplied ? 1 : 0) + (gartApplied ? 1 : 0);
-  const castleCastleRange = 10;
-  const castleImpRange = 11;
-  const oppHasRedemption = techUsableInAge(core, trees, opp, 316, 3);
-  const oppHasBlockPrinting = techUsableInAge(core, trees, opp, 230, 4);
-  const oppIsSaxons = opp === 'Saxons';
-  const saxonBonus = oppIsSaxons ? 1 : 0;
-  const monkCastleRange = oppHasRedemption ? 9 + saxonBonus : null;
-  const monkImpRange = oppHasRedemption ? (oppHasBlockPrinting ? 12 : 9) + saxonBonus : null;
-  const diffVsMonkCastle = monkCastleRange !== null ? cannonEffectiveRange - monkCastleRange : null;
-  const diffVsMonkImp = monkImpRange !== null ? cannonEffectiveRange - monkImpRange : null;
-  let monkWarning = '守方无救赎，不能远程招降炮。';
-  if (diffVsMonkImp !== null) {
-    if (diffVsMonkImp < 0) monkWarning = '救赎僧侣射程更远，炮进入射程前已有被招降风险。';
-    else if (diffVsMonkImp === 0) monkWarning = oppHasBlockPrinting ? '研成雕版后，帝王救赎僧侣可同距招降炮。' : '帝王救赎僧侣可同距招降炮。';
-    else monkWarning = oppHasBlockPrinting ? '炮射程优于帝王雕版救赎僧侣，但靠近敌阵时仍有被招降风险。' : '炮射程优于守方救赎僧侣，但靠近敌阵时仍有被招降风险。';
-  }
-  return {
-    cannonBaseRange, cannonEffectiveRange, seApplied, gartApplied,
-    castleCastleRange, castleImpRange,
-    diffVsCastleCastle: cannonEffectiveRange - castleCastleRange,
-    diffVsCastleImp: cannonEffectiveRange - castleImpRange,
-    oppHasRedemption, oppHasBlockPrinting, oppIsSaxons,
-    monkCastleRange, monkImpRange, diffVsMonkCastle, diffVsMonkImp, monkWarning,
-  };
+  const cannonEffectiveRange = cannonBaseRange + (seApplied ? 1 : 0) + (gartApplied ? 2 : 0);
+
+  const specs: readonly { readonly id: string; readonly label: string; readonly range: number; readonly isException?: boolean }[] = [
+    { id: 'castle-castle', label: '城堡时代城堡', range: 10 },
+    { id: 'castle-imp', label: '帝王满箭城堡', range: 11 },
+    { id: 'teutons-crenellations', label: '条顿垛口', range: 13, isException: true },
+    { id: 'monk-castle', label: '城堡救赎僧侣', range: 9 },
+    { id: 'saxons-monk-castle', label: '撒克逊', range: 10, isException: true },
+    { id: 'monk-imp', label: '帝王救赎与雕版僧侣', range: 12 },
+    { id: 'saxons-monk-imp', label: '撒克逊', range: 13, isException: true },
+  ];
+
+  const threats: FastImperialThreatRow[] = specs.map((sp) => {
+    const diff = cannonEffectiveRange - sp.range;
+    return {
+      id: sp.id,
+      label: sp.label,
+      range: sp.range,
+      diff,
+      status: classifyRangeDiff(diff),
+      ...(sp.isException ? { isException: true } : {}),
+    };
+  });
+
+  return { cannonBaseRange, cannonEffectiveRange, seApplied, gartApplied, threats };
 }
 
+/** 通用城堡时代五目标齐射拆建筑（defenderCiv 固定 ''，#/siege 省略 dciv 且严禁传火炮术 10）。 */
 export function computeFastImperialSiege(
   state: FastImperialState,
   civ: string,
-  opp: string,
   core: Core,
   trees: Trees,
   access: FastImperialAccess,
 ): FastImperialSiegeLedger {
   const effectiveUnitId: FastImperialSiegeUnitId = state.gsu === 1709 && access.hasBombard ? 1709 : 36;
   const unit = core.unitById[effectiveUnitId];
-  const bldg = core.buildingById[state.gtgt];
-  if (!unit || !bldg || !access.hasBbc || (state.gsu === 1709 && !access.hasBombard)) {
-    return {
-      unitId: effectiveUnitId, targetId: state.gtgt, count: state.gsn,
-      result: { verified: false, reason: '当前文明无法训练所选火药攻城单位。' },
-      siegeConfig: null, supported: false,
-    };
-  }
   const attackerTechs = state.se && access.hasSe ? [377] : [];
   const techCtx = { techs: core.techs, trees };
-  const result = calculateSiege(unit, bldg, state.gsn, civ, [], attackerTechs, techCtx, 3, 4, opp);
-  // 严禁向 #/siege 传入火炮术 10（源码 fail-closed 拒算）
-  const siegeConfig: SiegeConfig | null = result.verified
-    ? { unit: effectiveUnitId, n: state.gsn, bldg: state.gtgt, civ, dciv: opp, armor: [], techs: attackerTechs, bage: 3, aage: 4, budget: 1000 }
+  const canFire = Boolean(unit && access.hasBbc && !(state.gsu === 1709 && !access.hasBombard));
+
+  const allTargets: FastImperialSiegeTargetRow[] = FAST_IMPERIAL_TARGETS.map((t) => {
+    const bldg = core.buildingById[t.id];
+    if (!canFire || !unit || !bldg) {
+      return {
+        targetId: t.id,
+        label: t.label,
+        result: { verified: false, reason: '当前文明无法训练所选火药攻城单位。' },
+      };
+    }
+    return {
+      targetId: t.id,
+      label: t.label,
+      result: calculateSiege(unit, bldg, state.gsn, civ, [], attackerTechs, techCtx, 3, 4, ''),
+    };
+  });
+
+  const selected = allTargets.find((r) => r.targetId === state.gtgt) ?? allTargets[3]!;
+  // 严禁向 #/siege 传入火炮术 10（源码 fail-closed 拒算），省略 dciv 保持通用城堡时代基准。
+  const siegeConfig: SiegeConfig | null = selected.result.verified
+    ? { unit: effectiveUnitId, n: state.gsn, bldg: state.gtgt, civ, dciv: '', armor: [], techs: attackerTechs, bage: 3, aage: 4, budget: 1000 }
     : null;
-  return { unitId: effectiveUnitId, targetId: state.gtgt, count: state.gsn, result, siegeConfig, supported: result.verified };
+  return {
+    unitId: effectiveUnitId,
+    targetId: state.gtgt,
+    count: state.gsn,
+    result: selected.result,
+    allTargets,
+    siegeConfig,
+    supported: selected.result.verified,
+  };
 }
 
 export function formatMmSs(totalSec: number, decimals = 1): string {

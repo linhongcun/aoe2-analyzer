@@ -17,6 +17,7 @@ export interface StrategySourcedValue<T> {
 export type StrategyParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyColumnKey = 'A' | 'B' | 'C';
 export type StrategyToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production';
+export type StrategyCivMode = 'dual' | 'single';
 export type StrategyLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export interface StrategyEvidenceDisclosureItem {
@@ -70,6 +71,7 @@ export interface StrategyTopicSharedContext {
   readonly age: StrategyAge;
   readonly civExplicit: boolean;
   readonly oppExplicit: boolean;
+  readonly civMode?: StrategyCivMode;
 }
 
 export interface StrategyTopicDataDeps {
@@ -98,8 +100,10 @@ export interface StrategyTopicRenderModel {
   readonly sampleLimitsLines: readonly string[];
   readonly pairSummary: readonly StrategyPairSummaryRow[];
   readonly matrixRows56: readonly StrategyMatrixCivRow[];
+  readonly matrixSummaryLine?: string;
   readonly methodologyNotes: readonly string[];
   readonly toolLinks: readonly StrategyToolLinkItem[];
+  readonly footerExtra?: ReactNode;
   readonly firstErrorFieldId: string | null;
   readonly statusAnnouncement: string;
   readonly copyDisabled: boolean;
@@ -125,7 +129,9 @@ export interface StrategyTopicAdapter<TState> {
   readonly supportedAges: readonly StrategyAge[];
   readonly defaultAge: StrategyAge;
   readonly defaultCiv: string;
-  readonly defaultOpp: string;
+  readonly defaultOpp?: string;
+  /** 缺省 'dual'；设为 'single' 时不渲染对手选择器、双方对照或第二指派按钮（issue 2661）。 */
+  readonly civMode?: StrategyCivMode;
   /** 本专题专属 URL 键白名单（严禁含公共键；用于二次校验与跨题冲突检测）。 */
   readonly ownQueryKeys: readonly string[];
   createDefaultState(size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
@@ -150,6 +156,7 @@ export interface StrategyLoadFailureBanner {
 
 export interface StrategyWorkbenchShellProps {
   readonly shared: StrategyTopicSharedContext;
+  readonly civMode?: StrategyCivMode;
   readonly renderModel: StrategyTopicRenderModel;
   readonly invalidFields: readonly StrategyInvalidField[];
   readonly notices: readonly string[];

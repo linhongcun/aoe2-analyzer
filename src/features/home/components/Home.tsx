@@ -11,7 +11,7 @@ import { ToolCardPreview } from './ToolCardPreview';
 import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
-const STRATEGY_CARD_DESC = '算圣物收益、拍堡耗时与直帝窗口';
+const STRATEGY_CARD_DESC = '算圣物收益、拍堡耗时与直帝推进';
 
 type TaskCardCopy = { desc?: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
 
