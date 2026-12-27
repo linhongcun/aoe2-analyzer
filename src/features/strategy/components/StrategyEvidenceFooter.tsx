@@ -11,6 +11,7 @@ const TOOL_ICON: Readonly<Record<StrategyToolKind, IconName>> = {
   construction: 'castle',
   siege: 'hammer',
   production: 'factory',
+  strategy: 'flag',
 };
 
 export interface StrategyEvidenceFooterProps {

@@ -4,7 +4,7 @@ import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, 
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-test('home 1100px 3-col preview, #/maps 3-topic return, and Ctrl+K search to single-civ workbench', async ({ page }) => {
+test('home 1100px 3-col preview, #/maps 4-topic return, and Ctrl+K search to single-civ workbench', async ({ page }) => {
   await openRoute(page, '/', '.home-quick-grid', { viewport: { width: 1100, height: 900 }, waitFonts: true });
   const metrics = await page.evaluate(() => {
     const card = document.querySelector('[data-k="strategy"]') as HTMLElement | null;
@@ -19,10 +19,10 @@ test('home 1100px 3-col preview, #/maps 3-topic return, and Ctrl+K search to sin
   expect(metrics.copyWidth).toBeGreaterThanOrEqual(230);
   expect(metrics.cardOverflow).toBeLessThanOrEqual(0);
   expect(metrics.pvOverflow).toBeLessThanOrEqual(0);
-  await expect(page.locator('[data-k="strategy"]')).toContainText('直帝推进');
+  await expect(page.locator('[data-k="strategy"]')).toContainText('反直帝');
 
   await openRoute(page, '/maps?map=arena', '[data-testid="map-strategy-card"]', { viewport: { width: 390, height: 844 }, waitFonts: true });
-  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('3 个专题');
+  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('4 个专题');
   const link = page.locator('[data-testid="map-strategy-link"]');
   await link.scrollIntoViewIfNeeded();
   await link.click();

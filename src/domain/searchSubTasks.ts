@@ -15,8 +15,8 @@ export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Obj
     aliases: ['开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '自由推演', '新手', '快攻'],
   },
   strategy: {
-    sub: '按地图推演墙外圣物争夺、隔墙拍堡与直帝火药推进',
-    aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', '直帝', 'strategy'],
+    sub: '按地图算圣物、拍堡、直帝与反直帝时机',
+    aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', '直帝', '反直帝', 'strategy'],
   },
   simulator: {
     sub: '勾选科技，查看单位属性变化与累计研究费用。',
@@ -281,6 +281,18 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     href: '/strategy?map=arena&topic=fast-imperial',
     sub: '算首炮何时到墙、能出多少兵、墙内金够用多久',
     aliases: ['竞技场战略', '直帝', 'Fast Imperial', '土耳其直帝', '波希米亚直帝', '意大利直帝', '手推炮'],
+    badge: '战略',
+  },
+  {
+    kind: 'page',
+    id: 'strategy-arena-anti-fast-imperial',
+    zh: '战略 · 竞技场反直帝：塔爆与破墙奇袭',
+    en: '',
+    py: 'zhanlvejingjichangfanzhiditabaoyupoqiangqixi',
+    pyi: 'zljjcfzdtbypqqx',
+    href: '/strategy?map=arena&topic=anti-fast-imperial',
+    sub: '算首塔完工或破墙时机，比较续塔与抗箭能力',
+    aliases: ['竞技场战略', '反直帝', '塔爆', 'Trush', '答刺罕', '火把骑兵', '破墙奇袭', '库曼冲车', '爆破兵'],
     badge: '战略',
   },
   // ── 战略模块二期三图 6 专题直达（issue 2645） ──

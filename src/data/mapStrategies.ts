@@ -6,7 +6,7 @@ import type { StrategyAge, StrategyMapId, StrategyTopicSlug } from '../domain/st
 export type StrategyEvidenceKind = 'civ-bonus' | 'team-bonus' | 'unit' | 'building' | 'tech' | 'effect';
 export type StrategyContentParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyContentColumnKey = 'A' | 'B' | 'C';
-export type StrategyContentToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production';
+export type StrategyContentToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production' | 'strategy';
 export type StrategyCivMode = 'dual' | 'single';
 
 export interface StrategyEvidenceRef {

@@ -16,7 +16,7 @@ export interface StrategySourcedValue<T> {
 
 export type StrategyParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyColumnKey = 'A' | 'B' | 'C';
-export type StrategyToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production';
+export type StrategyToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production' | 'strategy';
 export type StrategyCivMode = 'dual' | 'single';
 export type StrategyLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 

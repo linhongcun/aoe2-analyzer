@@ -122,7 +122,7 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   },
   strategy: {
     condition: '竞技场',
-    topics: ['墙外圣物', '隔墙拍堡', '直帝'],
+    topics: ['圣物', '拍堡', '直帝', '反直帝'],
   },
   production: {
     condition: '持续生产村民和弩手',

@@ -109,28 +109,18 @@ function SandboxVisual({ compact }: { compact: boolean }) {
 function DuelVisual({ compact }: { compact: boolean }) {
   const sample = TOOL_PREVIEW_SAMPLES.duel;
   const iconSize = compact ? 28 : 32;
-  const leftPct = Math.max(0, Math.min(100, (sample.left.hp / sample.left.maxHp) * 100));
-  const rightPct = Math.max(0, Math.min(100, (sample.right.hp / sample.right.maxHp) * 100));
+  const bar = (k: 'left' | 'right', s: typeof sample.left) => (
+    <div className={`home-pv-side is-${k}`}>
+      <span className="home-pv-hp num nw">{s.hp}/{s.maxHp}</span>
+      <span className="home-pv-track"><span className={`home-pv-fill is-${k}`} style={{ width: `${Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100))}%` }} /></span>
+    </div>
+  );
   return (
     <div className="home-pv-row home-pv-duel">
       <PreviewSlot relPath={previewIconPath(sample.left.icon)} fallback={sample.left.icon.fallback} size={iconSize} />
-      <div className="home-pv-side is-left">
-        <span className="home-pv-hp num nw">
-          {sample.left.hp}/{sample.left.maxHp}
-        </span>
-        <span className="home-pv-track">
-          <span className="home-pv-fill is-left" style={{ width: `${leftPct}%` }} />
-        </span>
-      </div>
+      {bar('left', sample.left)}
       <span className="home-pv-vs">对</span>
-      <div className="home-pv-side is-right">
-        <span className="home-pv-hp num nw">
-          {sample.right.hp}/{sample.right.maxHp}
-        </span>
-        <span className="home-pv-track">
-          <span className="home-pv-fill is-right" style={{ width: `${rightPct}%` }} />
-        </span>
-      </div>
+      {bar('right', sample.right)}
       <PreviewSlot relPath={previewIconPath(sample.right.icon)} fallback={sample.right.icon.fallback} size={iconSize} />
     </div>
   );

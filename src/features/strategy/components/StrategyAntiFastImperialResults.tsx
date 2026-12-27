@@ -1,0 +1,392 @@
+/** 竞技场第 4 专题「反直帝」右侧 3 组实时量化账本（issue 2662）。 */
+import {
+  ANTI_FI_REF_TIMELINES,
+  costTotalSum,
+  formatAbsGameSec,
+  type AntiFiBreachLedger,
+  type AntiFiDeltaInfo,
+  type AntiFiRaidLedger,
+  type AntiFiRouteSnapshot,
+  type AntiFiSiegeRow,
+  type AntiFiState,
+  type AntiFiTrushLedger,
+} from '../../../domain/strategyArenaAntiFastImperial';
+import type { Cost } from '../../../domain/types';
+import { fmt0, fmt1, fmt2 } from '../strategyFormatHelpers';
+
+export interface StrategyAntiFastImperialResultsProps {
+  readonly state: AntiFiState;
+  readonly route: AntiFiRouteSnapshot;
+  readonly trush: AntiFiTrushLedger | null;
+  readonly raid: AntiFiRaidLedger | null;
+  readonly breach: AntiFiBreachLedger | null;
+  readonly invalidParams: ReadonlySet<string>;
+}
+
+function fmtCostParts(cost: Cost): string {
+  const parts: string[] = [];
+  if (cost.Food) parts.push(`${fmt0(cost.Food)} 食`);
+  if (cost.Wood) parts.push(`${fmt0(cost.Wood)} 木`);
+  if (cost.Gold) parts.push(`${fmt0(cost.Gold)} 金`);
+  if (cost.Stone) parts.push(`${fmt0(cost.Stone)} 石`);
+  return parts.length > 0 ? parts.join(' ') : '0';
+}
+
+function DeltaPills({ deltas }: { readonly deltas: readonly AntiFiDeltaInfo[] }) {
+  if (deltas.length === 0) return null;
+  return (
+    <div className="st-afi-deltas">
+      {deltas.map((d) => (
+        <div key={d.key} className={`st-afi-delta is-${d.status}`}>
+          <span className="st-fi-kv-label">
+            {d.label}（<span className="num nw">{formatAbsGameSec(d.refSec)}</span>）
+          </span>
+          <strong className="st-afi-delta-val">{d.text}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SiegeRowsGrid({ rows }: { readonly rows: readonly AntiFiSiegeRow[] }) {
+  return (
+    <div className="st-afi-siege-grid">
+      {rows.map((r) => (
+        <div key={r.targetId} className="st-fi-kv">
+          <span className="st-fi-kv-label">{r.label}</span>
+          <span className="st-fi-kv-val">
+            {r.catalogSec !== null ? <span className="num nw">{fmt1(r.catalogSec)} 秒</span> : '—'}
+          </span>
+          <span className="st-fi-kv-sub">
+            <span className="num nw">{fmt0(r.hp)} HP</span>
+            {r.catalogVolleys !== null ? <> · <span className="num nw">{r.catalogVolleys} 轮</span></> : null}
+          </span>
+          {r.variantLabel && r.variant && (
+            <span className="st-afi-variant-note">
+              {r.variantLabel}：<span className="num nw">{fmt1(r.variant.gameSeconds)} 秒</span>（每击 <span className="num nw">{r.variant.damage}</span> · <span className="num nw">{r.variant.volleys} 轮</span>）
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function StrategyAntiFastImperialResults({
+  state,
+  route,
+  trush,
+  raid,
+  breach,
+  invalidParams,
+}: StrategyAntiFastImperialResultsProps) {
+  const refInfo = ANTI_FI_REF_TIMELINES[state.ref];
+  const distMissing = route.status === 'unknown';
+  const ftBad = invalidParams.has('ft');
+  const tbBad = invalidParams.has('tb');
+  const svBad = invalidParams.has('sv');
+  const ctBad = invalidParams.has('ct');
+  const rnBad = invalidParams.has('rn');
+  const btBad = invalidParams.has('bt');
+  const bnBad = invalidParams.has('bn');
+  const bgBad = invalidParams.has('bg');
+  const timeBad = ftBad || ctBad || btBad || (trush !== null && tbBad) || (breach?.tool === 'ram' && bgBad);
+  const departBad = ftBad || ctBad || btBad;
+  const marchBad = distMissing || (breach?.tool === 'ram' && bgBad);
+
+  const primaryLabel = trush
+    ? (trush.isDonjon ? '首座城楼完工' : '首塔完工')
+    : breach?.tool === 'petard'
+      ? '爆破兵抵墙'
+      : '首击落地参考';
+  const arrivalSec = trush?.arrivalSec ?? raid?.arrivalSec ?? breach?.arrivalSec ?? null;
+  const marchSec = trush?.marchSec ?? raid?.marchSec ?? breach?.marchSec ?? null;
+  const deltas = trush?.deltas ?? raid?.deltas ?? breach?.deltas ?? [];
+  const departSec = trush ? state.ft * 60 : raid ? state.ct * 60 : state.bt * 60;
+
+  return (
+    <div className="st-results" aria-label="反直帝推演结果">
+      {/* 账本 1：空防窗口与首击落地时刻 */}
+      <section className="st-card" aria-labelledby="afi-window-heading">
+        <div className="st-section-head">
+          <h2 id="afi-window-heading" tabIndex={-1}>反直帝：塔爆与破墙奇袭</h2>
+          <span className="st-fi-tag">{refInfo.label} · {refInfo.sub}</span>
+        </div>
+
+        <div className="st-fi-dual-kpi">
+          <div className="st-fi-kpi-card is-primary">
+            <span className="st-fi-kv-label">{primaryLabel}</span>
+            <strong className="st-fi-kpi-val num nw">
+              {!timeBad && !distMissing && arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'}
+            </strong>
+            <span className="st-fi-kv-sub">
+              {distMissing
+                ? '缺少可通行距离，暂不估算到墙时刻。'
+                : timeBad
+                  ? '请先修正时刻输入。'
+                  : trush
+                    ? '自抵封起算，含跑图与到场施工。'
+                    : '以兵力已齐为前提，首击不含拆除耗时。'}
+            </span>
+          </div>
+          <div className="st-fi-kpi-card">
+            <span className="st-fi-kv-label">{route.label} · 行军与准备</span>
+            <div className="st-afi-inline-stats">
+              <span>出发 <strong className="num nw">{departBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
+              <span>跑图 <strong className="num nw">{marchSec !== null && !marchBad ? `${fmt1(marchSec)} 秒` : '—'}</strong></span>
+              {trush && (
+                <span>到场施工 <strong className="num nw">{tbBad ? '—' : `${fmt2(trush.buildSec)} 秒`}</strong></span>
+              )}
+              {route.selectedTiles !== null && !distMissing && (
+                <span>距离 <strong className="num nw">{fmt2(route.selectedTiles)} 格</strong></span>
+              )}
+            </div>
+            <span className="st-fi-kv-sub">
+              {breach && breach.tool === 'ram' && (bgBad || breach.gar > 0)
+                ? (bgBad
+                  ? '每辆驻步兵数量待修正，暂不估算有效车速。'
+                  : <>驻 <span className="num nw">{breach.gar} 人</span> 有效车速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span>（费用不含驻军）</>)
+                : trush
+                  ? <>{trush.towerZh}造价 <span className="num nw">{trush.woodCost} 木 {trush.stoneCost} 石</span> · <span className="num nw">{fmt0(trush.hp)} HP</span></>
+                  : raid
+                    ? (rnBad
+                      ? <>{raid.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>
+                      : <>{raid.unitZh} <span className="num nw">{raid.count} 名</span> · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>)
+                    : breach
+                      ? (bnBad
+                        ? <>{breach.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>
+                        : <>{breach.unitZh} <span className="num nw">{breach.count} 名</span> · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>)
+                      : null}
+            </span>
+          </div>
+        </div>
+
+        {!timeBad && !distMissing && <DeltaPills deltas={deltas} />}
+      </section>
+
+      {/* 账本 2：破墙 · 破门 · 拆核心设施时间与费用 */}
+      <section className="st-card" aria-labelledby="afi-siege-heading">
+        <div className="st-section-head">
+          <h2 id="afi-siege-heading">
+            {trush ? '封建破墙要多久' : breach?.tool === 'petard' ? '爆破兵要带几名' : '从首击到拆除'}
+          </h2>
+          {raid && !rnBad && (
+            <span className="st-fi-tag">总造价 {fmtCostParts(raid.totalCost)}（<span className="num nw">{fmt0(costTotalSum(raid.totalCost))}</span>）</span>
+          )}
+          {breach && !bnBad && (
+            <span className="st-fi-tag">当前支出 {fmtCostParts(breach.totalCost)}</span>
+          )}
+        </div>
+
+        {trush && (
+          <>
+            <p className="st-muted-xs">通用基准，自首击 <span className="num nw">0 秒</span>起算，目标封建石墙 <span className="num nw">1,080 HP</span>（不含行军与维修）。</p>
+            <div className="st-afi-bench-grid">
+              {trush.feudalBenchmarks.map((b) => (
+                <div key={b.label} className="st-fi-kv">
+                  <span className="st-fi-kv-label">{b.label}</span>
+                  <strong className="st-fi-kv-val num nw">{fmt1(b.seconds)} 秒</strong>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {raid && (
+          <>
+            <p className="st-muted-xs">
+              <strong className="num nw">{raid.unitHp} HP</strong> · 护甲 <span className="num nw">{raid.unitMa}/{raid.unitPa}</span>
+              {raid.appliedTechNames.length > 0 ? ` · 生效：${raid.appliedTechNames.join('、')}` : ' · 无额外攻防科技'}
+              。主值与攻城复算一致（通用守方基准）。
+            </p>
+            {rnBad ? (
+              <p className="st-sample-alert">主力数量待修正，已暂停总造价、拆除耗时与倍数对比。</p>
+            ) : (
+              <>
+                {raid.hunsCompare && (
+                  <div className="st-afi-huns-box">
+                    <p className="st-afi-huns-title">
+                      匈奴答刺罕对比同数量骑士：破石墙快 <strong className="num nw">{fmt2(raid.hunsCompare.wallSpeedup)}×</strong>（<span className="num nw">{fmt1(raid.hunsCompare.tarkanWallSec)} 秒</span> vs <span className="num nw">{fmt1(raid.hunsCompare.knightWallSec)} 秒</span>）
+                      ，破实闭门快 <strong className="num nw">{fmt2(raid.hunsCompare.gate64Speedup)}×</strong>
+                      ，拆攻城厂快 <strong className="num nw">{fmt2(raid.hunsCompare.workshopSpeedup)}×</strong>
+                      ，拆变体中心快 <strong className="num nw">{fmt2(raid.hunsCompare.tc141Speedup)}×</strong>
+                      。总造价 <span className="num nw">{fmt0(raid.hunsCompare.tarkanCostTotal)}</span> 对 <span className="num nw">{fmt0(raid.hunsCompare.knightCostTotal)}</span>。
+                    </p>
+                    {raid.hunsCompare.maraudersSec !== null && (
+                      <p className="st-muted-xs">
+                        掠夺者解锁马厩答刺罕：<span className="num nw">{fmt2(raid.hunsCompare.maraudersSec)} 秒</span>（精锐 <span className="num nw">{raid.hunsCompare.eliteMaraudersSec !== null ? `${fmt2(raid.hunsCompare.eliteMaraudersSec)} 秒` : '—'}</span>）。
+                      </p>
+                    )}
+                  </div>
+                )}
+                <SiegeRowsGrid rows={raid.rows} />
+              </>
+            )}
+          </>
+        )}
+
+        {breach && breach.tool === 'petard' && (
+          <>
+            <p className="st-muted-xs">
+              爆破兵攻击后立即消耗，按固定游戏数据瞬爆伤害计算（不导出攻城工具链接）。
+              {breach.hasJurchenEarlySe && (
+                <> · 女真城堡提前攻城技师生效（省木至 <span className="num nw">{breach.jurchenSeWoodCost} 木</span>，建筑与城墙伤 ×<span className="num nw">1.40</span>）。</>
+              )}
+            </p>
+            <div className="st-afi-petard-grid">
+              {breach.petardRows.map((p) => (
+                <div key={p.key} className={`st-fi-kv${!bnBad && !p.enough ? ' is-warn-box' : ''}`}>
+                  <span className="st-fi-kv-label">{p.label} · <span className="num nw">{fmt0(p.hp)} HP</span></span>
+                  <strong className="st-fi-kv-val">
+                    需 <span className="num nw">{p.needed} 名</span>（每名 <span className="num nw">{fmt0(p.dmgPerPetard)} 伤</span>）
+                  </strong>
+                  <span className="st-fi-kv-sub">
+                    所需 <span className="num nw">{fmt0(p.neededFood)} 食 {fmt0(p.neededGold)} 金</span>
+                    {!bnBad && !p.enough && <strong className="st-afi-warn-inline"> · 当前数量不足</strong>}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {bnBad ? (
+              <p className="st-sample-alert">出动数量待修正，已暂停当前支出与数量不足判定。</p>
+            ) : breach.petardRows[1] && !breach.petardRows[1].enough && (
+              <p className="st-sample-alert">当前数量不足以炸开城堡石墙。</p>
+            )}
+          </>
+        )}
+
+        {breach && breach.tool !== 'petard' && (
+          <>
+            <p className="st-muted-xs">
+              主值与攻城复算一致（通用守方基准）。
+              {breach.hasJurchenEarlySe && (
+                <>女真城堡提前攻城技师生效（省木至 <span className="num nw">{breach.jurchenSeWoodCost} 木</span>）。</>
+              )}
+              {breach.tool === 'archer' && (
+                <>对照：通用 <span className="num nw">6 名</span>封建步弓拆 <span className="num nw">1,080 HP</span> 石墙需 <span className="num nw">358.0 秒</span>。</>
+              )}
+            </p>
+            {bnBad || (breach.tool === 'ram' && bgBad) ? (
+              <p className="st-sample-alert">
+                {bnBad ? '出动数量待修正，已暂停当前支出与拆除耗时。' : '每辆驻步兵数量待修正，已暂停驻兵拆除耗时。'}
+              </p>
+            ) : (
+              <SiegeRowsGrid rows={breach.rows} />
+            )}
+          </>
+        )}
+      </section>
+
+      {/* 账本 3：石矿续航（塔爆） / 10 民 TC 箭雨抗压生存（劫掠/城堡速破） */}
+      <section className="st-card" aria-labelledby="afi-sustain-heading">
+        <h2 id="afi-sustain-heading">
+          {trush ? '前金够得着吗，石头能续几座' : '城镇中心箭雨下能撑多久'}
+        </h2>
+
+        {trush && (
+          <>
+            <div className="st-afi-siege-grid">
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">外墙距前向主金（含 <span className="num nw">1 格</span>墙厚）</span>
+                <strong className="st-fi-kv-val">
+                  {trush.coverage.shotP50 !== null ? (
+                    <>中位 <span className="num nw">{fmt2(trush.coverage.shotP50)} 格</span></>
+                  ) : '—'}
+                </strong>
+                <span className="st-fi-kv-sub">
+                  {trush.coverage.shotP10 !== null && trush.coverage.shotP50 !== null && trush.coverage.shotP90 !== null
+                    ? <>P10–P90：<span className="num nw">{fmt2(trush.coverage.shotP10)}–{fmt2(trush.coverage.shotP90)} 格</span> · 内缘净距中位 <span className="num nw">{fmt2(Math.max(0, trush.coverage.shotP50 - 1))} 格</span></>
+                    : '读取中'}
+                </span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">当前射程（<span className="num nw">{trush.coverage.rangeTiles ?? '—'} 格</span>）余量</span>
+                <strong className="st-fi-kv-val">
+                  {trush.coverage.marginP50 !== null
+                    ? <span className="num nw">{trush.coverage.marginP50 >= 0 ? `+${fmt2(trush.coverage.marginP50)}` : fmt2(trush.coverage.marginP50)} 格</span>
+                    : '—'}
+                </strong>
+                <span className="st-fi-kv-sub">
+                  {trush.coverage.within8Count !== null && trush.coverage.within8Total !== null && trush.coverage.within8Pct !== null
+                    ? <>无箭羽 <span className="num nw">8 格</span>内实测 <span className="num nw">{trush.coverage.within8Count}/{trush.coverage.within8Total}</span>（<span className="num nw">{fmt1(trush.coverage.within8Pct)}%</span>）</>
+                    : '先侦察再落塔。'}
+                </span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">起始石与可拍上限</span>
+                <strong className="st-fi-kv-val num nw">{trush.maxTowers} 座</strong>
+                <span className="st-fi-kv-sub">
+                  起始 <span className="num nw">{trush.startStone} 石</span> + 主石 <span className="num nw">{fmt0(trush.mineStone)} 石</span> · <span className="num nw">4 人</span>工期 <span className="num nw">{fmt2(trush.build4Sec)} 秒</span>
+                </span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">后方采石速率（<span className="num nw">{svBad ? '—' : `${state.sv} 人`}</span>）</span>
+                <strong className="st-fi-kv-val num nw">{svBad ? '—' : `${fmt2(trush.stoneRatePerMinBack)} 石/分`}</strong>
+                <span className="st-fi-kv-sub">
+                  单农 <span className="num nw">{fmt2(trush.stoneRatePerMin1)} 石/分</span>
+                  {!svBad && trush.polishGoldPerMinBack !== null && (
+                    <> · 副产金 <span className="num nw">{fmt2(trush.polishGoldPerMinBack)} 金/分</span></>
+                  )}
+                  {trush.stoneTechNote ? ` · ${trush.stoneTechNote}` : ''}
+                </span>
+              </div>
+            </div>
+
+            <p className="st-muted-xs st-fi-mt">从开始采石算，还要等多久：</p>
+            {svBad ? (
+              <p className="st-sample-alert">后方采石人数待修正，已暂停续塔等待时间。</p>
+            ) : (
+              <div className="st-afi-bench-grid">
+                {trush.sustainRows.map((row) => (
+                  <div key={row.nth} className="st-fi-kv">
+                    <span className="st-fi-kv-label">第 <span className="num nw">{row.nth} 座</span> · 需采 <span className="num nw">{row.needStone} 石</span></span>
+                    <strong className="st-fi-kv-val">
+                      {row.insufficientMine
+                        ? '墙内主石不足'
+                        : row.waitSec !== null
+                          ? <span className="num nw">{row.waitSec === 0 ? '0 秒' : `${fmt1(row.waitSec)} 秒`}</span>
+                          : '—'}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {(trush.isIncaCastleNote || trush.isSaxonNote || trush.isTupiPopNote) && (
+              <p className="st-note-info st-fi-mt">
+                {trush.isIncaCastleNote && '印加村民吃步兵铁匠加成自城堡时代起生效，封建塔爆不计入。'}
+                {trush.isSaxonNote && '撒克逊建成营地赠送石料不预加；箭塔双箭自城堡时代起生效，封建仍按基础箭数。'}
+                {trush.isTupiPopNote && '图皮瞭望箭塔额外提供人口上限，缓解前期卡人口。'}
+              </p>
+            )}
+          </>
+        )}
+
+        {!trush && (raid?.tcRain.length || breach?.tcRain.length) ? (
+          <>
+            <p className="st-muted-xs">城堡城镇中心驻 <span className="num nw">10 民</span>三档均满射 <span className="num nw">10 箭</span>，间隔 <span className="num nw">2.0 秒</span>。</p>
+            <div className="st-afi-rain-grid">
+              {(raid?.tcRain ?? breach?.tcRain ?? []).map((tier) => {
+                const active = Boolean(raid && state.tca === tier.tier);
+                return (
+                  <div key={tier.tier} className={`st-fi-kv${active ? ' is-selected-tier' : ''}`}>
+                    <span className="st-fi-kv-label">{tier.label}（箭攻 <span className="num nw">{tier.tcAtk}</span>）</span>
+                    <strong className="st-fi-kv-val">
+                      <span className="num nw">{fmt1(tier.dps)} DPS</span>
+                    </strong>
+                    <span className="st-fi-kv-sub">
+                      每箭 <span className="num nw">{tier.dmgPerArrow} 伤</span> · 存活 <span className="num nw">{fmt1(tier.surviveSec)} 秒</span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="st-muted-xs st-fi-mt">按满血单兵持续承伤估算。未计分散火力、移动或近战，不能据此推算整队幸存人数。</p>
+          </>
+        ) : !trush ? (
+          <p className="st-muted-xs">当前为封建或一次性爆破工具，不适用城堡城镇中心驻军箭雨承伤估算。</p>
+        ) : null}
+      </section>
+    </div>
+  );
+}

@@ -419,10 +419,10 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
         bonusGroup.items.length, true, { href: `/bonuses?q=${encodeURIComponent(q)}`, total: bonusGroup.total, shown: bonusGroup.shown, query: q, queryFiltered: true },
       ]);
     }
-    for (const q of ['步兵', '骑兵']) {
+    for (const [q, expectedEntities] of [['步兵', 30], ['骑兵', 29]] as const) {
       const res = searchGrouped(fullIndex, q);
       const [entities, bonuses] = [res.groups.find((g) => g.key === 'entities')!, res.groups.find((g) => g.key === 'bonuses')!];
-      expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([30, true, [], 0, true]);
+      expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([expectedEntities, true, [], 0, true]);
       expect(res.bonusMore, q).toMatchObject({ href: `/bonuses?q=${encodeURIComponent(q)}`, shown: 0, total: bonuses.total, query: q, queryFiltered: true });
     }
     for (const q of ['食物', '视野']) {

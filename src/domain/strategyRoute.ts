@@ -10,6 +10,7 @@ export type StrategyTopicSlug =
   | 'relics'
   | 'castle-drop'
   | 'fast-imperial'
+  | 'anti-fast-imperial'
   | 'hill-control'
   | 'feudal-pressure'
   | 'chokepoint'
@@ -38,9 +39,9 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     mapId: 'arena',
     defaultSize: '1v1',
     defaultTopic: 'relics',
-    topics: ['relics', 'castle-drop', 'fast-imperial'] as const,
+    topics: ['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial'] as const,
     title: '竞技场战略',
-    cardSummary: '算墙外圣物收益、隔墙拍堡耗时和直帝首炮到墙后的推进时间。',
+    cardSummary: '算墙外圣物、隔墙拍堡和直帝推进，也能看何时起塔或破墙反直帝。',
   },
   {
     mapId: 'arabia',

@@ -53,7 +53,7 @@ const FUN_FORTIFIED_CHURCH_ID = 1806;
 const FUN_NON_CANONICAL_GARRISON_IDS = new Set([1255]);
 
 const MAP_TOPIC_SLUGS = {
-  arena: ['relics', 'castle-drop', 'fast-imperial'],
+  arena: ['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial'],
   arabia: ['hill-control', 'feudal-pressure'],
   'black-forest': ['chokepoint', 'tree-cut'],
   nomad: ['dock-boom', 'close-neighbor'],

@@ -11,14 +11,14 @@ import { buildFullSearchIndex } from './searchTestIndex';
 const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
-  it('registers all 23 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(23);
+  it('registers all 24 direct entries with zero heavy runtime imports and clean badges', () => {
+    expect(SEARCH_SUB_TASKS).toHaveLength(24);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
     const byId = new Map(SEARCH_SUB_TASKS.map((it) => [it.id, it]));
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '看板')).toHaveLength(7);
-    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(9);
+    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(10);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
     expect(byId.get('strategy-arena-castle-drop')?.href).toBe('/strategy?map=arena&topic=castle-drop');
     expect(byId.get('strategy-arena-fast-imperial')).toMatchObject({
@@ -30,6 +30,16 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     });
     expect(byId.get('strategy-arena-fast-imperial')?.aliases).toEqual(
       expect.arrayContaining(['直帝', 'Fast Imperial', '土耳其直帝', '波希米亚直帝', '意大利直帝', '手推炮']),
+    );
+    expect(byId.get('strategy-arena-anti-fast-imperial')).toMatchObject({
+      zh: '战略 · 竞技场反直帝：塔爆与破墙奇袭',
+      py: 'zhanlvejingjichangfanzhiditabaoyupoqiangqixi',
+      pyi: 'zljjcfzdtbypqqx',
+      href: '/strategy?map=arena&topic=anti-fast-imperial',
+      sub: '算首塔完工或破墙时机，比较续塔与抗箭能力',
+    });
+    expect(byId.get('strategy-arena-anti-fast-imperial')?.aliases).toEqual(
+      expect.arrayContaining(['竞技场战略', '反直帝', '塔爆', 'Trush', '答刺罕', '火把骑兵', '破墙奇袭', '库曼冲车', '爆破兵']),
     );
     expect(byId.get('strategy-arabia-hill-control')?.href).toBe('/strategy?map=arabia&topic=hill-control');
     expect(byId.get('strategy-arabia-feudal-pressure')?.href).toBe('/strategy?map=arabia&topic=feudal-pressure');
