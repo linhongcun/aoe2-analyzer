@@ -105,6 +105,87 @@ test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 
   await expect(page.locator('.st-56-evidence').first()).toContainText('DE Update 188329');
 });
 
+test('R1 regressions: P1-1..P1-4 & P2-1..P2-2', async ({ page }) => {
+  // P1-1: Aztecs Eagle Warrior bs=2 gets Chain Mail Armor (76) -> 2/5 armor, 5/5/10 DPS, 11.0s at TC 6
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Aztecs&plan=raid&bs=2', '#afi-siege-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#afi-siege-heading').locator('../..')).toContainText('2/5');
+  await expect(page.locator('.st-afi-rain-grid')).toContainText('11.0 秒');
+
+  // P1-2: Huns ram bg=4 closed gate 64 & castle TC 141 show 80.0 / 60.0s
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&btool=ram&bg=4', '#afi-siege-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#afi-siege-heading').locator('../..')).toContainText('80.0 秒');
+  await expect(page.locator('#afi-siege-heading').locator('../..')).toContainText('60.0 秒');
+
+  // P1-3a: default &plan=breach&bg=4 (omitted btool='ram') -> assign Bengalis clears hidden bg and avoids error
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&bg=4', '#strategy-civ-matrix', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.getByRole('button', { name: /逐国核对 · 56 国/ }).click();
+  await page.getByRole('button', { name: '将孟加拉代入推演' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  expect(page.url()).not.toContain('bg=');
+  expect(page.url()).toContain('btool=elephant');
+
+  // P1-3b: Saracens archer custom bt=10 -> assign Franks resets bt to default 14.5 (14:30)
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Saracens&plan=breach&btool=archer&bt=10&bn=6', '#strategy-civ-matrix', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const tableBtn = page.getByRole('button', { name: /逐国核对 · 56 国/ });
+  if ((await tableBtn.getAttribute('aria-expanded')) !== 'true') await tableBtn.click();
+  await page.getByRole('button', { name: '将法兰克代入推演' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('#afi-bt')).toHaveValue('14.5');
+  await expect(page.locator('#afi-window-heading').locator('../..')).toContainText('14:30');
+
+  // P1-4a: inbound &rn=99 pauses total cost, 24.7s wall time & 5.39x compare
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&rn=99', '#afi-siege-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const siegeCard = page.locator('#afi-siege-heading').locator('../..');
+  await expect(siegeCard).toContainText('主力数量待修正');
+  await expect(siegeCard).not.toContainText('720');
+  await expect(siegeCard).not.toContainText('24.7 秒');
+  await expect(siegeCard).not.toContainText('5.39×');
+
+  // P1-4b: clearing valid rn=10 pauses old 15.2s / 17.1s values, restoring valid value resumes
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&rn=10', '#afi-siege-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(siegeCard).toContainText('15.2 秒');
+  await page.locator('#afi-rn').fill('');
+  await expect(siegeCard).toContainText('主力数量待修正');
+  await expect(siegeCard).not.toContainText('15.2 秒');
+  await expect(siegeCard).not.toContainText('17.1 秒');
+  await page.locator('#afi-rn').fill('6');
+  await expect(siegeCard).toContainText('24.7 秒');
+
+  // P2-1: preset quick-switch preserves invalid size=bad error & blocks copy
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&size=bad&plan=trush', '.st-banner-bad[role="alert"]', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.getByRole('button', { name: '匈奴 · 答刺罕破墙' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  expect(page.url()).toContain('size=bad');
+
+  // P2-2: explicit inner clearance median distance (7.50 格) shown for 1v1 trush
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Koreans&plan=trush', '#afi-sustain-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#afi-sustain-heading').locator('..')).toContainText('内缘净距中位 7.50 格');
+});
+
 test('4 opp states fail-closed with stripped duel hrefs, reset focus, and responsive 2+2 zero-overlap + Axe', async ({ page }) => {
   for (const qs of ['opp=Italians', 'opp=NotACiv', 'opp=', 'opp=Italians&opp=Turks']) {
     await openRoute(page, `/strategy?map=arena&topic=anti-fast-imperial&${qs}`, '.st-banner-bad[role="alert"]', {

@@ -82,7 +82,17 @@ export function StrategyAntiFastImperialResults({
 }: StrategyAntiFastImperialResultsProps) {
   const refInfo = ANTI_FI_REF_TIMELINES[state.ref];
   const distMissing = route.status === 'unknown';
-  const timeBad = invalidParams.has('ft') || invalidParams.has('ct') || invalidParams.has('bt');
+  const ftBad = invalidParams.has('ft');
+  const tbBad = invalidParams.has('tb');
+  const svBad = invalidParams.has('sv');
+  const ctBad = invalidParams.has('ct');
+  const rnBad = invalidParams.has('rn');
+  const btBad = invalidParams.has('bt');
+  const bnBad = invalidParams.has('bn');
+  const bgBad = invalidParams.has('bg');
+  const timeBad = ftBad || ctBad || btBad || (trush !== null && tbBad) || (breach?.tool === 'ram' && bgBad);
+  const departBad = ftBad || ctBad || btBad;
+  const marchBad = distMissing || (breach?.tool === 'ram' && bgBad);
 
   const primaryLabel = trush
     ? (trush.isDonjon ? '首座城楼完工' : '首塔完工')
@@ -122,24 +132,30 @@ export function StrategyAntiFastImperialResults({
           <div className="st-fi-kpi-card">
             <span className="st-fi-kv-label">{route.label} · 行军与准备</span>
             <div className="st-afi-inline-stats">
-              <span>出发 <strong className="num nw">{timeBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
-              <span>跑图 <strong className="num nw">{marchSec !== null && !distMissing ? `${fmt1(marchSec)} 秒` : '—'}</strong></span>
+              <span>出发 <strong className="num nw">{departBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
+              <span>跑图 <strong className="num nw">{marchSec !== null && !marchBad ? `${fmt1(marchSec)} 秒` : '—'}</strong></span>
               {trush && (
-                <span>到场施工 <strong className="num nw">{fmt2(trush.buildSec)} 秒</strong></span>
+                <span>到场施工 <strong className="num nw">{tbBad ? '—' : `${fmt2(trush.buildSec)} 秒`}</strong></span>
               )}
               {route.selectedTiles !== null && !distMissing && (
                 <span>距离 <strong className="num nw">{fmt2(route.selectedTiles)} 格</strong></span>
               )}
             </div>
             <span className="st-fi-kv-sub">
-              {breach && breach.tool === 'ram' && breach.gar > 0
-                ? <>驻 <span className="num nw">{breach.gar} 人</span> 有效车速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span>（费用不含驻军）</>
+              {breach && breach.tool === 'ram' && (bgBad || breach.gar > 0)
+                ? (bgBad
+                  ? '每辆驻步兵数量待修正，暂不估算有效车速。'
+                  : <>驻 <span className="num nw">{breach.gar} 人</span> 有效车速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span>（费用不含驻军）</>)
                 : trush
                   ? <>{trush.towerZh}造价 <span className="num nw">{trush.woodCost} 木 {trush.stoneCost} 石</span> · <span className="num nw">{fmt0(trush.hp)} HP</span></>
                   : raid
-                    ? <>{raid.unitZh} <span className="num nw">{raid.count} 名</span> · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>
+                    ? (rnBad
+                      ? <>{raid.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>
+                      : <>{raid.unitZh} <span className="num nw">{raid.count} 名</span> · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>)
                     : breach
-                      ? <>{breach.unitZh} <span className="num nw">{breach.count} 名</span> · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>
+                      ? (bnBad
+                        ? <>{breach.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>
+                        : <>{breach.unitZh} <span className="num nw">{breach.count} 名</span> · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>)
                       : null}
             </span>
           </div>
@@ -154,10 +170,10 @@ export function StrategyAntiFastImperialResults({
           <h2 id="afi-siege-heading">
             {trush ? '封建破墙要多久' : breach?.tool === 'petard' ? '爆破兵要带几名' : '从首击到拆除'}
           </h2>
-          {raid && (
+          {raid && !rnBad && (
             <span className="st-fi-tag">总造价 {fmtCostParts(raid.totalCost)}（<span className="num nw">{fmt0(costTotalSum(raid.totalCost))}</span>）</span>
           )}
-          {breach && (
+          {breach && !bnBad && (
             <span className="st-fi-tag">当前支出 {fmtCostParts(breach.totalCost)}</span>
           )}
         </div>
@@ -183,23 +199,29 @@ export function StrategyAntiFastImperialResults({
               {raid.appliedTechNames.length > 0 ? ` · 生效：${raid.appliedTechNames.join('、')}` : ' · 无额外攻防科技'}
               。主值与攻城复算一致（通用守方基准）。
             </p>
-            {raid.hunsCompare && (
-              <div className="st-afi-huns-box">
-                <p className="st-afi-huns-title">
-                  匈奴答刺罕对比同数量骑士：破石墙快 <strong className="num nw">{fmt2(raid.hunsCompare.wallSpeedup)}×</strong>（<span className="num nw">{fmt1(raid.hunsCompare.tarkanWallSec)} 秒</span> vs <span className="num nw">{fmt1(raid.hunsCompare.knightWallSec)} 秒</span>）
-                  ，破实闭门快 <strong className="num nw">{fmt2(raid.hunsCompare.gate64Speedup)}×</strong>
-                  ，拆攻城厂快 <strong className="num nw">{fmt2(raid.hunsCompare.workshopSpeedup)}×</strong>
-                  ，拆变体中心快 <strong className="num nw">{fmt2(raid.hunsCompare.tc141Speedup)}×</strong>
-                  。总造价 <span className="num nw">{fmt0(raid.hunsCompare.tarkanCostTotal)}</span> 对 <span className="num nw">{fmt0(raid.hunsCompare.knightCostTotal)}</span>。
-                </p>
-                {raid.hunsCompare.maraudersSec !== null && (
-                  <p className="st-muted-xs">
-                    掠夺者解锁马厩答刺罕：<span className="num nw">{fmt2(raid.hunsCompare.maraudersSec)} 秒</span>（精锐 <span className="num nw">{raid.hunsCompare.eliteMaraudersSec !== null ? `${fmt2(raid.hunsCompare.eliteMaraudersSec)} 秒` : '—'}</span>）。
-                  </p>
+            {rnBad ? (
+              <p className="st-sample-alert">主力数量待修正，已暂停总造价、拆除耗时与倍数对比。</p>
+            ) : (
+              <>
+                {raid.hunsCompare && (
+                  <div className="st-afi-huns-box">
+                    <p className="st-afi-huns-title">
+                      匈奴答刺罕对比同数量骑士：破石墙快 <strong className="num nw">{fmt2(raid.hunsCompare.wallSpeedup)}×</strong>（<span className="num nw">{fmt1(raid.hunsCompare.tarkanWallSec)} 秒</span> vs <span className="num nw">{fmt1(raid.hunsCompare.knightWallSec)} 秒</span>）
+                      ，破实闭门快 <strong className="num nw">{fmt2(raid.hunsCompare.gate64Speedup)}×</strong>
+                      ，拆攻城厂快 <strong className="num nw">{fmt2(raid.hunsCompare.workshopSpeedup)}×</strong>
+                      ，拆变体中心快 <strong className="num nw">{fmt2(raid.hunsCompare.tc141Speedup)}×</strong>
+                      。总造价 <span className="num nw">{fmt0(raid.hunsCompare.tarkanCostTotal)}</span> 对 <span className="num nw">{fmt0(raid.hunsCompare.knightCostTotal)}</span>。
+                    </p>
+                    {raid.hunsCompare.maraudersSec !== null && (
+                      <p className="st-muted-xs">
+                        掠夺者解锁马厩答刺罕：<span className="num nw">{fmt2(raid.hunsCompare.maraudersSec)} 秒</span>（精锐 <span className="num nw">{raid.hunsCompare.eliteMaraudersSec !== null ? `${fmt2(raid.hunsCompare.eliteMaraudersSec)} 秒` : '—'}</span>）。
+                      </p>
+                    )}
+                  </div>
                 )}
-              </div>
+                <SiegeRowsGrid rows={raid.rows} />
+              </>
             )}
-            <SiegeRowsGrid rows={raid.rows} />
           </>
         )}
 
@@ -213,19 +235,21 @@ export function StrategyAntiFastImperialResults({
             </p>
             <div className="st-afi-petard-grid">
               {breach.petardRows.map((p) => (
-                <div key={p.key} className={`st-fi-kv${p.enough ? '' : ' is-warn-box'}`}>
+                <div key={p.key} className={`st-fi-kv${!bnBad && !p.enough ? ' is-warn-box' : ''}`}>
                   <span className="st-fi-kv-label">{p.label} · <span className="num nw">{fmt0(p.hp)} HP</span></span>
                   <strong className="st-fi-kv-val">
                     需 <span className="num nw">{p.needed} 名</span>（每名 <span className="num nw">{fmt0(p.dmgPerPetard)} 伤</span>）
                   </strong>
                   <span className="st-fi-kv-sub">
                     所需 <span className="num nw">{fmt0(p.neededFood)} 食 {fmt0(p.neededGold)} 金</span>
-                    {!p.enough && <strong className="st-afi-warn-inline"> · 当前数量不足</strong>}
+                    {!bnBad && !p.enough && <strong className="st-afi-warn-inline"> · 当前数量不足</strong>}
                   </span>
                 </div>
               ))}
             </div>
-            {breach.petardRows[1] && !breach.petardRows[1].enough && (
+            {bnBad ? (
+              <p className="st-sample-alert">出动数量待修正，已暂停当前支出与数量不足判定。</p>
+            ) : breach.petardRows[1] && !breach.petardRows[1].enough && (
               <p className="st-sample-alert">当前数量不足以炸开城堡石墙。</p>
             )}
           </>
@@ -242,7 +266,13 @@ export function StrategyAntiFastImperialResults({
                 <>对照：通用 <span className="num nw">6 名</span>封建步弓拆 <span className="num nw">1,080 HP</span> 石墙需 <span className="num nw">358.0 秒</span>。</>
               )}
             </p>
-            <SiegeRowsGrid rows={breach.rows} />
+            {bnBad || (breach.tool === 'ram' && bgBad) ? (
+              <p className="st-sample-alert">
+                {bnBad ? '出动数量待修正，已暂停当前支出与拆除耗时。' : '每辆驻步兵数量待修正，已暂停驻兵拆除耗时。'}
+              </p>
+            ) : (
+              <SiegeRowsGrid rows={breach.rows} />
+            )}
           </>
         )}
       </section>
@@ -264,8 +294,8 @@ export function StrategyAntiFastImperialResults({
                   ) : '—'}
                 </strong>
                 <span className="st-fi-kv-sub">
-                  {trush.coverage.shotP10 !== null && trush.coverage.shotP90 !== null
-                    ? <>P10–P90：<span className="num nw">{fmt2(trush.coverage.shotP10)}–{fmt2(trush.coverage.shotP90)} 格</span> · 内缘净距少 <span className="num nw">1 格</span></>
+                  {trush.coverage.shotP10 !== null && trush.coverage.shotP50 !== null && trush.coverage.shotP90 !== null
+                    ? <>P10–P90：<span className="num nw">{fmt2(trush.coverage.shotP10)}–{fmt2(trush.coverage.shotP90)} 格</span> · 内缘净距中位 <span className="num nw">{fmt2(Math.max(0, trush.coverage.shotP50 - 1))} 格</span></>
                     : '读取中'}
                 </span>
               </div>
@@ -290,11 +320,11 @@ export function StrategyAntiFastImperialResults({
                 </span>
               </div>
               <div className="st-fi-kv">
-                <span className="st-fi-kv-label">后方采石速率（<span className="num nw">{state.sv} 人</span>）</span>
-                <strong className="st-fi-kv-val num nw">{fmt2(trush.stoneRatePerMinBack)} 石/分</strong>
+                <span className="st-fi-kv-label">后方采石速率（<span className="num nw">{svBad ? '—' : `${state.sv} 人`}</span>）</span>
+                <strong className="st-fi-kv-val num nw">{svBad ? '—' : `${fmt2(trush.stoneRatePerMinBack)} 石/分`}</strong>
                 <span className="st-fi-kv-sub">
                   单农 <span className="num nw">{fmt2(trush.stoneRatePerMin1)} 石/分</span>
-                  {trush.polishGoldPerMinBack !== null && (
+                  {!svBad && trush.polishGoldPerMinBack !== null && (
                     <> · 副产金 <span className="num nw">{fmt2(trush.polishGoldPerMinBack)} 金/分</span></>
                   )}
                   {trush.stoneTechNote ? ` · ${trush.stoneTechNote}` : ''}
@@ -303,20 +333,24 @@ export function StrategyAntiFastImperialResults({
             </div>
 
             <p className="st-muted-xs st-fi-mt">从开始采石算，还要等多久：</p>
-            <div className="st-afi-bench-grid">
-              {trush.sustainRows.map((row) => (
-                <div key={row.nth} className="st-fi-kv">
-                  <span className="st-fi-kv-label">第 <span className="num nw">{row.nth} 座</span> · 需采 <span className="num nw">{row.needStone} 石</span></span>
-                  <strong className="st-fi-kv-val">
-                    {row.insufficientMine
-                      ? '墙内主石不足'
-                      : row.waitSec !== null
-                        ? <span className="num nw">{row.waitSec === 0 ? '0 秒' : `${fmt1(row.waitSec)} 秒`}</span>
-                        : '—'}
-                  </strong>
-                </div>
-              ))}
-            </div>
+            {svBad ? (
+              <p className="st-sample-alert">后方采石人数待修正，已暂停续塔等待时间。</p>
+            ) : (
+              <div className="st-afi-bench-grid">
+                {trush.sustainRows.map((row) => (
+                  <div key={row.nth} className="st-fi-kv">
+                    <span className="st-fi-kv-label">第 <span className="num nw">{row.nth} 座</span> · 需采 <span className="num nw">{row.needStone} 石</span></span>
+                    <strong className="st-fi-kv-val">
+                      {row.insufficientMine
+                        ? '墙内主石不足'
+                        : row.waitSec !== null
+                          ? <span className="num nw">{row.waitSec === 0 ? '0 秒' : `${fmt1(row.waitSec)} 秒`}</span>
+                          : '—'}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {(trush.isIncaCastleNote || trush.isSaxonNote || trush.isTupiPopNote) && (
               <p className="st-note-info st-fi-mt">

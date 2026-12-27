@@ -414,6 +414,7 @@ export function patchAntiFiCiv(
   core: Core,
   trees: Trees,
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const prevCiv = sp.getAll('civ').length === 1 && sp.get('civ') ? sp.get('civ')! : 'Huns';
   const next = new URLSearchParams(sp);
   const removedLabels: string[] = [];
   next.set('civ', nextCiv);
@@ -449,27 +450,32 @@ export function patchAntiFiCiv(
   if (plan === 'breach') {
     const availTools = availableBreachToolsForCiv(core, trees, nextCiv);
     const curToolRaw = next.getAll('btool').length === 1 ? next.get('btool') : null;
-    const curTool = (curToolRaw === 'ram' || curToolRaw === 'elephant' || curToolRaw === 'petard' || curToolRaw === 'archer') ? curToolRaw : null;
-    const wasFeudalSpecial = (curTool === 'archer' && next.get('bt') === '9.5')
-      || (curTool === 'ram' && next.get('bage') === '2');
+    const isKnownTool = curToolRaw === 'ram' || curToolRaw === 'elephant' || curToolRaw === 'petard' || curToolRaw === 'archer';
+    const effPrevTool: AntiFiBreachTool = isKnownTool ? curToolRaw : defaultBreachToolForCiv(core, trees, prevCiv);
+    const prevBageRaw = next.getAll('bage').length === 1 ? next.get('bage') : null;
+    const wasFeudalSpecial = (prevCiv === 'Saracens' && effPrevTool === 'archer')
+      || (prevCiv === 'Cumans' && effPrevTool === 'ram' && prevBageRaw === '2');
 
-    if (curTool && !availTools.includes(curTool)) {
+    if (prevCiv !== nextCiv && !availTools.includes(effPrevTool)) {
       const nextTool = availTools[0] ?? 'petard';
       next.set('btool', nextTool);
       next.delete('bn');
       if (nextTool !== 'ram') next.delete('bg');
       next.delete('bage');
-      if (wasFeudalSpecial) next.set('bt', '14.5');
-      removedLabels.push(`已改用${BREACH_TOOL_LABEL[nextTool]}，已切回城堡时代`);
-    } else if (nextCiv !== 'Cumans' && next.getAll('bage').length === 1) {
-      const bageRaw = next.get('bage');
-      if (bageRaw === '2' || bageRaw === '3') {
-        next.delete('bage');
-        if (bageRaw === '2') {
-          next.set('bt', '14.5');
-          removedLabels.push('已改用攻城锤，已切回城堡时代');
-        }
+      if (wasFeudalSpecial) {
+        next.delete('bt');
+        removedLabels.push(`已改用${BREACH_TOOL_LABEL[nextTool]}，已切回城堡时代`);
+      } else {
+        removedLabels.push(`已改用${BREACH_TOOL_LABEL[nextTool]}`);
       }
+    } else if (nextCiv !== 'Cumans' && prevBageRaw !== null && (prevBageRaw === '2' || prevBageRaw === '3')) {
+      next.delete('bage');
+      if (prevBageRaw === '2' && wasFeudalSpecial) {
+        next.delete('bt');
+        removedLabels.push('已改用攻城锤，已切回城堡时代');
+      }
+    } else if (effPrevTool !== 'ram' && next.has('bg') && prevCiv !== nextCiv) {
+      next.delete('bg');
     }
   }
 
@@ -495,7 +501,7 @@ export function patchAntiFiSize(
   return { nextSp: next, removedLabels };
 }
 
-/** 一键典型范式快切：保留 size、适用 drole、dtier、ref 与任意未修复坏参。 */
+/** 一键典型范式快切：保留原 size（含非法或重复值）、适用 drole、dtier、ref 与任意未修复坏参。 */
 export function patchAntiFiPreset(
   sp: URLSearchParams,
   presetKey: AntiFiPresetKey,
@@ -506,9 +512,10 @@ export function patchAntiFiPreset(
   const next = new URLSearchParams(sp);
   next.set('civ', preset.civ);
   next.delete('age');
-  if (size === '1v1') next.delete('size');
-  else next.set('size', size);
-  if (size === '1v1' || size === '2v2') next.delete('drole');
+  const sizeVals = next.getAll('size');
+  const sizeIsValid = sizeVals.length === 0
+    || (sizeVals.length === 1 && (sizeVals[0] === '1v1' || sizeVals[0] === '2v2' || sizeVals[0] === '3v3' || sizeVals[0] === '4v4'));
+  if (sizeIsValid && (size === '1v1' || size === '2v2')) next.delete('drole');
 
   clearKeys(next, TRUSH_KEYS);
   clearKeys(next, RAID_KEYS);

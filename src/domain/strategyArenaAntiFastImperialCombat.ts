@@ -238,7 +238,7 @@ function filterRaidTechs(simCtx: SimContext, core: Core, trees: Trees, civ: stri
     for (const tid of [67, 81, 211, 74, 199]) if (all.has(tid) && techUsableInAge(core, trees, civ, tid, 3)) picked.add(tid);
   }
   if (bs >= 2) {
-    for (const tid of [68, 82, 212, 200]) if (all.has(tid) && techUsableInAge(core, trees, civ, tid, 3)) picked.add(tid);
+    for (const tid of [68, 76, 82, 212, 200]) if (all.has(tid) && techUsableInAge(core, trees, civ, tid, 3)) picked.add(tid);
   }
   for (const tid of [435, 39, 215]) if (all.has(tid) && techUsableInAge(core, trees, civ, tid, 3)) picked.add(tid);
   return [...picked].sort((a, b) => a - b);
@@ -280,12 +280,13 @@ export function computeVariantSiege(
   }
   const mainCls = mainAttackType(u) === '穿刺' ? 3 : 4;
   atkMap[mainCls] = stats.atk;
-  if (gar > 0 && unitId === 1258) {
-    atkMap[11] = (atkMap[11] ?? 0) + gar * 10;
-  }
   for (const [lbl, val] of Object.entries(stats.bonus)) {
     const cid = ATK_CLASS_BY_LABEL[lbl];
     if (cid !== undefined) atkMap[cid] = val;
+  }
+  // 必须先合并有效 stats.bonus，再叠加一次冲车驻步兵建筑攻击，避免被覆写（issue 2662 R1 P1-2）。
+  if (gar > 0 && unitId === 1258) {
+    atkMap[11] = (atkMap[11] ?? 0) + gar * 10;
   }
   let rawDmg = 0;
   for (const [k, arm] of Object.entries(bArms)) {

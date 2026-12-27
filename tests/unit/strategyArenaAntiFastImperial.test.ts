@@ -48,6 +48,9 @@ import {
   buildAntiFiMatrix56,
   buildAntiFiRowEvidence,
 } from '../../src/domain/strategyArenaAntiFastImperialMatrix';
+import { unitUsableInAge, techUsableInAge } from '../../src/domain/strategyMatrixHelpers';
+import { hasLitTreeNode } from '../../src/domain/availabilityAge';
+import rawEffects from '../../data/game/effects.json';
 import { STRATEGY_COMMON_QUERY_KEYS } from '../../src/domain/strategyRoute';
 import type { Trees } from '../../src/domain/types';
 
@@ -108,15 +111,35 @@ describe('arena anti-fast-imperial codec, keys & incremental patches (issue 2662
     expect(resolveAntiFiEffectiveAge({ plan: 'breach', btool: 'archer', bage: 3 }, 'Saracens')).toBe(2);
     expect(resolveAntiFiEffectiveAge({ plan: 'breach', btool: 'ram', bage: 2 }, 'Franks')).toBe(3);
 
-    // Civ switch fallbacks
+    // Civ switch fallbacks (resets bt to default 14.5 by deleting bt key)
     const civOut = patchAntiFiCiv(new URLSearchParams('civ=Cumans&plan=breach&btool=ram&bage=2&bt=9.5'), 'Franks', CORE, trees);
-    expect(civOut.nextSp.get('bt')).toBe('14.5');
+    expect(civOut.nextSp.has('bt')).toBe(false);
+    expect(parseAntiFiQuery(civOut.nextSp, '1v1', CORE, trees, 'Franks').state.bt).toBe(14.5);
     expect(civOut.nextSp.has('bage')).toBe(false);
     expect(civOut.removedLabels.join('')).toContain('已切回城堡时代');
 
     const sizeOut = patchAntiFiSize(new URLSearchParams('size=3v3&drole=pocket&bad=1'), '2v2');
     expect(sizeOut.nextSp.has('drole')).toBe(false);
     expect(sizeOut.nextSp.get('bad')).toBe('1');
+
+    // R1 P1-3: omitted default btool='ram' -> Bengalis clears hidden bg=4; Saracens archer custom bt=10 -> Franks resets bt
+    const omittedRamToEle = patchAntiFiCiv(new URLSearchParams('map=arena&topic=anti-fast-imperial&plan=breach&bg=4'), 'Bengalis', CORE, trees);
+    expect(omittedRamToEle.nextSp.get('btool')).toBe('elephant');
+    expect(omittedRamToEle.nextSp.has('bg')).toBe(false);
+    expect(parseAntiFiQuery(omittedRamToEle.nextSp, '1v1', CORE, trees, 'Bengalis').invalidFields).toEqual([]);
+
+    const sarCustomBtToFranks = patchAntiFiCiv(new URLSearchParams('civ=Saracens&plan=breach&btool=archer&bt=10&bn=6'), 'Franks', CORE, trees);
+    expect(sarCustomBtToFranks.nextSp.get('btool')).toBe('ram');
+    expect(sarCustomBtToFranks.nextSp.has('bt')).toBe(false);
+    expect(parseAntiFiQuery(sarCustomBtToFranks.nextSp, '1v1', CORE, trees, 'Franks').state.bt).toBe(14.5);
+    expect(sarCustomBtToFranks.removedLabels.join('')).toContain('已切回城堡时代');
+
+    // R1 P2-1: preset quick-switch preserves invalid or duplicate size without overwriting
+    const badSizePreset = patchAntiFiPreset(new URLSearchParams('size=bad&drole=pocket&plan=trush'), 'huns-raid', '1v1');
+    expect(badSizePreset.get('size')).toBe('bad');
+    expect(badSizePreset.get('drole')).toBe('pocket');
+    const dupSizePreset = patchAntiFiPreset(new URLSearchParams('size=1v1&size=2v2&plan=trush'), 'huns-raid', '1v1');
+    expect(dupSizePreset.getAll('size')).toEqual(['1v1', '2v2']);
   });
 });
 
@@ -267,6 +290,20 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
       const g = explainGeneralGarrison(gCtx, CORE.buildingById[109]!, { civ: 'Turks', age: 3, techs, rows: [{ unitId: 83, count: '10', entry: 'enter' }] });
       expect(g.totalProjectiles).toBe(10);
     }
+
+    // R1 P1-1: tier-2 infantry Chain Mail Armor (76) on Aztecs Eagle Warrior vs tier-1 & civ without 76
+    const aztBs1 = computeRaidLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Aztecs'), plan: 'raid', ru: 753, rn: 6, bs: 1 }, 'Aztecs', 46.39);
+    const aztBs2 = computeRaidLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Aztecs'), plan: 'raid', ru: 753, rn: 6, bs: 2 }, 'Aztecs', 46.39);
+    expect(aztBs1.appliedTechIds).not.toContain(76);
+    expect(aztBs2.appliedTechIds).toContain(76);
+    expect(aztBs2.unitMa).toBe(2);
+    expect(aztBs2.unitPa).toBe(5);
+    expect(aztBs2.tcRain.map((x) => x.dps)).toEqual([5, 5, 10]);
+    expect(aztBs2.tcRain.find((x) => x.tier === 6)?.surviveSec).toBeCloseTo(11, 2);
+    const ethLs2 = computeRaidLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Ethiopians'), plan: 'raid', ru: 77, rn: 6, bs: 2 }, 'Ethiopians', 46.39);
+    expect(ethLs2.appliedTechIds).toContain(76);
+    const gothsCheck = computeRaidLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'raid', ru: 755, rn: 6, bs: 2 }, 'Huns', 46.39);
+    expect(gothsCheck.appliedTechIds).not.toContain(76);
   });
 
   it('locks breach 52/4 partition, petard instant blast, Jurchens SE, Cumans ram, and Saracens construction (P1-3)', () => {
@@ -291,6 +328,22 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
     expect(cum0.rows[0]?.catalogSec).toBeCloseTo(40, 1);
     expect(cum4.rows[0]?.catalogSec).toBeCloseTo(30, 1);
     expect(cum4.unitSpeed).toBeCloseTo(0.8, 2);
+    // R1 P1-2: ram garrison attack must NOT be overwritten by stats.bonus (closed gate 64 & castle TC 141)
+    expect(cum4.rows.find((r) => r.targetId === 487)?.variant?.gameSeconds).toBeCloseTo(45, 1);
+    const hunsRam0 = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'breach', btool: 'ram', bage: 3, bn: 1, bg: 0 }, 'Huns', 46.39);
+    const hunsRam4 = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'breach', btool: 'ram', bage: 3, bn: 1, bg: 4 }, 'Huns', 46.39);
+    const hunsRam6 = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'breach', btool: 'ram', bage: 3, bn: 1, bg: 6 }, 'Huns', 46.39);
+    expect(hunsRam0.rows.find((r) => r.targetId === 487)?.variant?.gameSeconds).toBeCloseTo(105, 1);
+    expect(hunsRam0.rows.find((r) => r.targetId === 109)?.variant?.gameSeconds).toBeCloseTo(75, 1);
+    expect(hunsRam4.rows.find((r) => r.targetId === 487)?.variant?.damage).toBe(170);
+    expect(hunsRam4.rows.find((r) => r.targetId === 487)?.variant?.gameSeconds).toBeCloseTo(80, 1);
+    expect(hunsRam4.rows.find((r) => r.targetId === 109)?.variant?.damage).toBe(190);
+    expect(hunsRam4.rows.find((r) => r.targetId === 109)?.variant?.gameSeconds).toBeCloseTo(60, 1);
+    expect(hunsRam6.rows.find((r) => r.targetId === 487)?.variant?.damage).toBe(190);
+    expect(hunsRam6.rows.find((r) => r.targetId === 109)?.variant?.damage).toBe(210);
+    const jurRam4 = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Jurchens'), plan: 'breach', btool: 'ram', bage: 3, bn: 1, bg: 4 }, 'Jurchens', 46.39);
+    expect(jurRam4.rows.find((r) => r.targetId === 487)?.variant?.damage).toBe(200);
+    expect(jurRam4.rows.find((r) => r.targetId === 109)?.variant?.damage).toBe(220);
 
     const gur = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Gurjaras'), plan: 'breach', btool: 'elephant', bn: 3 }, 'Gurjaras', 46.39);
     expect(gur.rows[0]?.catalogSec).toBeCloseTo(15, 1);
@@ -329,8 +382,21 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
         expect(ev.version).toBe('DE Update 188329');
       }
     }
-    // Danes & Khitans PRD checks
-    expect((ECO.civEco.Danes ?? []).some((r) => r.effects.some((e) => e.kind === 'res'))).toBe(true);
+    // R1 P2-3: lock Danes 25% (res:291=250) original-cost resource bounty (not pure gold) and Khitans missing 75/435/38
+    const danesRow = (ECO.civEco.Danes ?? []).find((r) => r.tech === 1485);
+    expect(danesRow?.name).toContain('Razing Bounty');
+    expect(danesRow?.effects.some((e) => e.kind === 'res' && e.res === 291 && e.v === 250)).toBe(true);
+    expect(JSON.stringify(rawEffects)).toContain('Razing Bounty');
+    const danesHl = topic.highlights.find((h) => h.civ === 'Danes')!;
+    expect(danesHl.summary).toContain('四分之一');
+    expect(danesHl.summary).toContain('木石金');
+    expect(danesHl.summary).toContain('非纯黄金');
+    expect(techUsableInAge(CORE, trees, 'Khitans', 75, 4)).toBe(false);
+    expect(techUsableInAge(CORE, trees, 'Khitans', 435, 4)).toBe(false);
+    expect(unitUsableInAge(CORE, trees, 'Khitans', 38, 4)).toBe(false);
+    expect(hasLitTreeNode(trees, 'Khitans', 't', 75)).toBe(false);
+    expect(hasLitTreeNode(trees, 'Khitans', 't', 435)).toBe(false);
+    expect(hasLitTreeNode(trees, 'Khitans', 'u', 38)).toBe(false);
     const khiAtk = simulate(simCtx, CORE.unitById[1370]!, 'Khitans', 3, new Set([67, 68]), new Set()).atk;
     expect(khiAtk).toBe(13);
 
