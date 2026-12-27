@@ -36,6 +36,7 @@ export const SIM2D_UNIT_FRAME_STRIDE = 5; // [x, y, facing, hpRatio, stateCode]
 export const SIM2D_UNIT_SPECIAL_STRIDE = 5; // [chargePct, shieldLeft, armorStrip, flags, statusFlags]
 export const SIM2D_SIDE_SPECIAL_STRIDE = 28; // [0..7 既有, 8..14 issue 2045, 15..24 issue 2046, 25..27 reserved]
 export const SIM2D_PROJ_STRIDE = 7; // [x, y, vx, vy, sideCode, kindCode, progress]
+export const SIM2D_PROJ_END_STRIDE = 2 as const; // [endX, endY]（实际终结坐标，非理论瞄准点）
 export const SIM2D_EFFECT_STRIDE = 6; // [x, y, radius, angle, kindCode, ageRatio]（PassThroughRay 时 radius 存射线长度）
 
 export const SIM2D_PHYSICS = {
@@ -297,6 +298,7 @@ export interface Sim2dUnitMeta {
   readonly name: string;
   readonly pic?: Unit['pic'];
   readonly maxHp: number;
+  readonly speed?: number;
   readonly collisionRadius: number;
   readonly outlineRadius: number;
   readonly ranged: boolean;
@@ -381,6 +383,12 @@ export interface Sim2dReplay {
   /** CSR 布局活跃弹道：帧 f 区间 [projFrameOffsets[f], projFrameOffsets[f + 1])，每条 7 float */
   readonly projFrameOffsets: Uint32Array;
   readonly projectiles: Float32Array;
+  /**
+   * 可选弹道真实终结坐标通道（与 projectiles 一一对应，stride = SIM2D_PROJ_END_STRIDE = 2：[endX, endY]）。
+   * 记录连续扫掠/护盾阻挡/穿透截断/终局残弹的实际终点，而非理论瞄准点 (landX, landY)。
+   * 零弹道对局（totalProjCount === 0）或附加后超过 SIM2D_MAX_REPLAY_BYTES 时优先省略为 undefined，绝不降低采样帧率。
+   */
+  readonly projEndPos?: Float32Array;
   /**
    * CSR 布局瞬态特效：帧 f 区间 [effectFrameOffsets[f], effectFrameOffsets[f + 1])，每条 6 float：[x, y, radius, angle, kindCode, ageRatio]。
    * 注意：当 kindCode === SIM2D_EFFECT_KIND.PassThroughRay 时，radius 存穿透射线长度（格）。

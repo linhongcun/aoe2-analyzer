@@ -9,6 +9,7 @@ import {
   SIM2D_MAX_REPLAY_BYTES,
   SIM2D_MAX_SNAPSHOT_FRAMES,
   SIM2D_PHYSICS,
+  SIM2D_PROJ_END_STRIDE,
   SIM2D_PROJ_STRIDE,
   SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_UNIT_FRAME_STRIDE,
@@ -89,6 +90,7 @@ interface RawFrame {
   rowAlive: Uint16Array;
   rowHp: Float64Array;
   projData: Float32Array;
+  projIds?: Uint32Array;
   effectData: Float32Array;
 }
 
@@ -105,6 +107,7 @@ export class Sim2dRecorder {
   private readonly frames: RawFrame[] = [];
   private readonly events: Sim2dEvent[] = [];
   private readonly effects: ActiveEffect[] = [];
+  private readonly projEndMap = new Map<number, readonly [number, number]>();
   private minX = -4;
   private maxX = 4;
   private minY = -4;
@@ -136,6 +139,12 @@ export class Sim2dRecorder {
 
   recordEvent(ev: Sim2dEvent): void {
     this.events.push(ev);
+  }
+
+  recordProjectileEnd(id: number, endX: number, endY: number): void {
+    if (!this.enabled) return;
+    if (!Number.isFinite(endX) || !Number.isFinite(endY)) return;
+    this.projEndMap.set(id, [endX, endY]);
   }
 
   /** 若事件时刻已与上一采样帧精确重合，则原地补记关键帧标记，避免追加非网格帧。 */
@@ -322,9 +331,11 @@ export class Sim2dRecorder {
 
     const projCount = Math.min(projectiles.length, SIM2D_PHYSICS.MAX_FRAME_PROJECTILES);
     const projData = new Float32Array(projCount * SIM2D_PROJ_STRIDE);
+    const projIds = projCount > 0 ? new Uint32Array(projCount) : undefined;
     for (let i = 0; i < projCount; i++) {
       const p = projectiles[i]!;
       const base = i * SIM2D_PROJ_STRIDE;
+      if (projIds) projIds[i] = p.id;
       projData[base] = p.x;
       projData[base + 1] = p.y;
       projData[base + 2] = p.dirX * p.speed;
@@ -356,6 +367,7 @@ export class Sim2dRecorder {
       rowAlive,
       rowHp,
       projData,
+      ...(projIds ? { projIds } : {}),
       effectData,
     };
     // 末帧若与前一采样时刻重合则原地覆写以保证单调与末帧严格对齐
@@ -470,6 +482,55 @@ export class Sim2dRecorder {
     projFrameOffsets[frameCount] = projCursor / SIM2D_PROJ_STRIDE;
     effectFrameOffsets[frameCount] = effCursor / SIM2D_EFFECT_STRIDE;
 
+    const totalProjCount = projCursor / SIM2D_PROJ_STRIDE;
+    const baseBytes =
+      times.byteLength +
+      unitFrames.byteLength +
+      (unitSpecialFrames?.byteLength ?? 0) +
+      (sideSpecialFrames?.byteLength ?? 0) +
+      rowAlive.byteLength +
+      rowHp.byteLength +
+      projFrameOffsets.byteLength +
+      projectiles.byteLength +
+      effectFrameOffsets.byteLength +
+      effects.byteLength;
+    let projEndPos: Float32Array | undefined;
+    if (totalProjCount > 0 && baseBytes + totalProjCount * SIM2D_PROJ_END_STRIDE * 4 <= SIM2D_MAX_REPLAY_BYTES) {
+      projEndPos = new Float32Array(totalProjCount * SIM2D_PROJ_END_STRIDE);
+      let outCursor = 0;
+      let fallbackLastPos: Map<number, readonly [number, number]> | null = null;
+      for (let f = 0; f < frameCount; f++) {
+        const fr = kept[f]!;
+        const ids = fr.projIds;
+        const pCount = fr.projData.length / SIM2D_PROJ_STRIDE;
+        for (let i = 0; i < pCount; i++) {
+          const id = ids ? ids[i]! : 0;
+          let end = this.projEndMap.get(id);
+          if (!end) {
+            if (!fallbackLastPos) {
+              fallbackLastPos = new Map();
+              for (let kf = 0; kf < frameCount; kf++) {
+                const kfr = kept[kf]!;
+                const kids = kfr.projIds;
+                if (!kids) continue;
+                const kpCount = kfr.projData.length / SIM2D_PROJ_STRIDE;
+                for (let ki = 0; ki < kpCount; ki++) {
+                  const ko = ki * SIM2D_PROJ_STRIDE;
+                  fallbackLastPos.set(kids[ki]!, [kfr.projData[ko]!, kfr.projData[ko + 1]!]);
+                }
+              }
+            }
+            const ko = i * SIM2D_PROJ_STRIDE;
+            end = fallbackLastPos.get(id) ?? [fr.projData[ko]!, fr.projData[ko + 1]!];
+          }
+          projEndPos[outCursor++] = end[0];
+          projEndPos[outCursor++] = end[1];
+        }
+      }
+    }
+    this.projEndMap.clear();
+    this.frames.length = 0;
+
     const chokeBound = this.chokeHalfWidth !== undefined ? this.chokeHalfWidth + SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_BOUNDS_PAD_Y : undefined;
     const minY = chokeBound !== undefined ? Math.min(this.minY, -chokeBound) : this.minY;
     const maxY = chokeBound !== undefined ? Math.max(this.maxY, chokeBound) : this.maxY;
@@ -487,6 +548,7 @@ export class Sim2dRecorder {
       rowHp,
       projFrameOffsets,
       projectiles,
+      ...(projEndPos ? { projEndPos } : {}),
       effectFrameOffsets,
       effects,
       events: this.events,

@@ -179,6 +179,7 @@ export function toUnitMeta(u: Sim2dRuntimeUnit, rowSpecial?: Sim2dRowSpecialConf
     name: u.fighter.name,
     ...(u.pic !== undefined ? { pic: u.pic } : {}),
     maxHp: u.maxHp,
+    speed: u.speed,
     collisionRadius: u.collisionRadius,
     outlineRadius: u.outlineRadius,
     ranged: u.fighter.ranged,
