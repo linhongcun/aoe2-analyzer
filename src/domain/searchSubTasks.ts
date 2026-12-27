@@ -261,13 +261,13 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
   {
     kind: 'page',
     id: 'strategy-arena-castle-drop',
-    zh: '战略 · 竞技场隔墙拍堡与破墙攻防',
+    zh: '战略 · 竞技场隔墙拍堡与破墙',
     en: '',
-    py: 'zhanlvejingjichanggeqiangpaibaoyupoqianggongfang',
-    pyi: 'zljjcgqpbypqgf',
+    py: 'zhanlvejingjichanggeqiangpaibaoyupoqiang',
+    pyi: 'zljjcgqpbypq',
     href: '/strategy?map=arena&topic=castle-drop',
     sub: '算施工、压金与破墙时间',
-    aliases: ['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙攻防'],
+    aliases: ['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙'],
     badge: '战略',
   },
   // ── 战略模块竞技场直帝专题直达（issue 2661 单方自身工作台） ──

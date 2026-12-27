@@ -36,15 +36,15 @@ describe('strategyRoute & topic query lossless codecs (issue 2644 / issue 2645)'
   it('registers all four maps in order and prevents extra from overriding common keys', () => {
     expect(STRATEGY_MAP_REGISTRY.map((r) => r.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
     const href = buildStrategyHref({
-      map: 'arena',
-      topic: 'castle-drop',
+      map: 'arabia',
+      topic: 'hill-control',
       size: '4v4',
-      civ: 'Spanish',
-      opp: 'Teutons',
+      civ: 'Franks',
+      opp: 'Britons',
       age: 3,
       extra: { map: 'nomad', age: '4', topic: 'relics', task: 'none', rt: 'none' },
     });
-    expect(href).toBe('/strategy?map=arena&topic=castle-drop&size=4v4&civ=Spanish&opp=Teutons&age=3&task=none&rt=none');
+    expect(href).toBe('/strategy?map=arabia&topic=hill-control&size=4v4&civ=Franks&opp=Britons&age=3&task=none&rt=none');
   });
 
   it('rejects duplicate, blank, unknown, and cross-topic conflicting query params', () => {
@@ -74,7 +74,7 @@ describe('strategyRoute & topic query lossless codecs (issue 2644 / issue 2645)'
     const enc = encodeArenaCastleDropQuery(state, CORE, trees, 'Spanish', 3);
     expect(enc.task).toBe('none');
     expect(enc.rt).toBe('none');
-    const href = buildStrategyHref({ map: 'arena', topic: 'castle-drop', civ: 'Spanish', opp: 'Teutons', age: 3, extra: enc });
+    const href = buildStrategyHref({ map: 'arena', topic: 'castle-drop', civ: 'Spanish', age: 3, extra: enc });
     const parsed = parseArenaCastleDropQuery(new URLSearchParams(href.split('?')[1]), CORE, trees, 'Spanish', 3);
     expect(parsed.invalidFields).toEqual([]);
     expect(parsed.state).toMatchObject({ task: 'none', wk: 10, fm: 0.001, rt: [], sb: 1.5, builders: 10 });
@@ -85,41 +85,35 @@ describe('strategyRoute & topic query lossless codecs (issue 2644 / issue 2645)'
     expect(farmEnc.rt).toBe('199,200');
   });
 
-  it('handles mirror Hindustanis gtra/gtrb and mirror Huns atha/athb without guessing sides', () => {
-    const mirror = parseArenaRelicsQuery(
-      new URLSearchParams('civ=Hindustanis&opp=Hindustanis&gtr=1'),
+  it('accepts single-civ gtr=1 for Hindustanis and rejects all 14 retired dual relic keys', () => {
+    const ok = parseArenaRelicsQuery(
+      new URLSearchParams('civ=Hindustanis&gtr=1'),
       '1v1',
       null,
       'Hindustanis',
-      'Hindustanis',
+      { core: CORE, trees, age: 3 },
     );
-    expect(mirror.invalidFields.some((f) => f.param === 'gtr')).toBe(true);
+    expect(ok.invalidFields).toEqual([]);
+    expect(ok.state.gtr).toBe(true);
+    expect(encodeArenaRelicsQuery(ok.state, '1v1', null, 'Hindustanis')).toMatchObject({ gtr: '1' });
 
-    const explicit = parseArenaRelicsQuery(
-      new URLSearchParams('civ=Hindustanis&opp=Hindustanis&gtra=1&gtrb=0'),
+    const nonHin = parseArenaRelicsQuery(
+      new URLSearchParams('civ=Spanish&gtr=1'),
+      '1v1',
+      null,
+      'Spanish',
+      { core: CORE, trees, age: 3 },
+    );
+    expect(nonHin.invalidFields.some((f) => f.param === 'gtr')).toBe(true);
+
+    const retired = parseArenaRelicsQuery(
+      new URLSearchParams('gtra=1&gtrb=0&atha=one&athb=unknown&gift=self'),
       '1v1',
       null,
       'Hindustanis',
-      'Hindustanis',
+      { core: CORE, trees, age: 4 },
     );
-    expect(explicit.invalidFields).toEqual([]);
-    expect(explicit.state).toMatchObject({ gtra: true, gtrb: false });
-
-    const enc = encodeArenaRelicsQuery(explicit.state, '1v1', null, 'Hindustanis', 'Hindustanis');
-    expect(enc).toMatchObject({ gtra: '1' });
-    expect(enc.gtrb).toBeUndefined();
-
-    const hunsMirror = parseArenaRelicsQuery(
-      new URLSearchParams('civ=Huns&opp=Huns&age=4&atha=one&athb=unknown'),
-      '1v1',
-      null,
-      'Huns',
-      'Huns',
-      { age: 4 },
-    );
-    expect(hunsMirror.invalidFields).toEqual([]);
-    expect(hunsMirror.state).toMatchObject({ atha: 'one', athb: 'unknown' });
-    expect(encodeArenaRelicsQuery(hunsMirror.state, '1v1', null, 'Huns', 'Huns')).toMatchObject({ atha: 'one', athb: 'unknown' });
+    expect(retired.invalidFields.map((f) => f.param)).toEqual(expect.arrayContaining(['gtra', 'gtrb', 'atha', 'athb', 'gift']));
   });
 
   it('builds all 7 tool deep-links without /relic-income or #/maps/arena', () => {

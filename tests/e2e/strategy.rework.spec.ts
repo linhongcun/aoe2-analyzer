@@ -1,4 +1,4 @@
-/** PR 2652 R1 复核返修全量 E2E 回归（issue 2644：7 P1 + 1 P2 + 默认圣物手机浅深 Axe）。 */
+/** 竞技场圣物与拍堡纯单方重构全量 E2E（issue 2665：P1-1 / P1-2 / P2-2 / P2-3 / 幽灵红错 / 四宽双主题 Axe）。 */
 import AxeBuilder from '@axe-core/playwright';
 import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
@@ -11,179 +11,92 @@ async function pickCiv(page: import('@playwright/test').Page, pickerId: string, 
   await page.getByRole('option', { name: new RegExp(name) }).first().click();
 }
 
-test('P1-1: atomic civ switching updates URL and results on first click for both sides and matrix', async ({ page }) => {
+test('single-civ controls, retired opp/legacy keys fail-closed, reset focus & 56/56 matrix', async ({ page }) => {
   await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
+  await expect(page.locator('.st-pair-compare')).toHaveCount(0);
+  await expect(page.locator('.st-tool-link')).toHaveCount(4);
 
   await pickCiv(page, 'strategy-civ-self', '亚美尼亚');
   await expect(page).toHaveURL(/civ=Armenians/);
-  await expect(page.locator('#strategy-civ-self')).toContainText('亚美尼亚');
-  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
-  await expect(page.locator('#strategy-results')).toContainText('牧师战士');
+  await expect(page.locator('#strategy-results')).toContainText('牧师战士 2D 标靶对照');
+  await expect(page.locator('#strategy-results')).toContainText('通用标靶（以中国代入');
 
-  await pickCiv(page, 'strategy-civ-self', '法兰克');
-  await expect(page).toHaveURL(/civ=Franks/);
-  await expect(page.locator('#strategy-civ-self')).toContainText('法兰克');
-
-  await pickCiv(page, 'strategy-civ-opp', '匈奴');
-  await expect(page).toHaveURL(/opp=Huns/);
-  await expect(page.locator('#strategy-civ-opp')).toContainText('匈奴');
-
-  await page.getByRole('button', { name: '将西班牙设为己方' }).click();
+  await pickCiv(page, 'strategy-civ-self', '西班牙');
   await expect(page).toHaveURL(/civ=Spanish/);
-  await expect(page.locator('#strategy-civ-self')).toContainText('西班牙');
+
+  // 4 opp states + legacy keys fail-closed with single role="alert", copy/tools disabled, reset focuses #strategy-civ-self
+  for (const qs of [
+    'opp=Britons',
+    'opp=',
+    'opp=Britons&opp=Teutons',
+    'ca=2&gift=self&gtra=1&atha=one',
+    'topic=castle-drop&opp=Teutons',
+  ]) {
+    await openRoute(page, `/strategy?map=arena&topic=relics&${qs}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), qs).toHaveCount(1);
+    await expect(page.locator('#strategy-results'), qs).toContainText('已暂停');
+    await expect(page.getByRole('button', { name: '复制方案' }), qs).toBeDisabled();
+    await expect(page.locator('a.st-tool-link'), qs).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: '恢复默认条件' }).first().click();
+  await nextFrames(page, 4);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('strategy-civ-self');
+
+  // Matrix 56/56 evidence & zero redemption in castle-drop
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop', '#strategy-civ-matrix', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-tool-link')).toHaveCount(5);
+  await expect(page.locator('#strategy-civ-matrix')).not.toContainText('救赎');
+  await page.getByRole('button', { name: /逐国核对 · 56 国/ }).click();
+  await expect(page.locator('#strategy-56-table .st-56-card')).toHaveCount(56);
+  await expect(page.locator('#strategy-56-table .st-56-card button[aria-controls]')).toHaveCount(56);
 });
 
-test('P1-2: invalid params and unselected Armenian mirror fail closed without misleading numbers', async ({ page }) => {
-  for (const url of [
-    '/strategy?atha=one',
-    '/strategy?opp=Huns&age=3&ath=one',
-    '/strategy?age=1&ta=99999&ea=99999:20',
-    '/strategy?own=6',
-    '/strategy?topic=castle-drop&task=food&wk=11',
-  ]) {
-    await openRoute(page, url, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-    await expect(page.locator('.st-banner-bad[role="alert"]'), url).toContainText('部分条件无效');
-    await expect(page.locator('#strategy-results'), url).toContainText('已暂停');
-    await expect(page.locator('#strategy-results'), url).not.toContainText('309.41');
-    await expect(page.locator('#strategy-results'), url).not.toContainText('多 900 金');
-    await expect(page.getByRole('button', { name: '复制方案' }), url).toBeDisabled();
+test('P1-1: atomic gtr/t=506 canonicalization, clipboard/manual copy, conflicts & team metric downgrade', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const [qs, expected] of [
+    ['civ=Hindustanis&t=506', /gtr=1/],
+    ['civ=Hindustanis&t=252,506', /t=252&gtr=1|gtr=1&t=252/],
+    ['civ=Hindustanis&t=506&gtr=1', /gtr=1/],
+  ] as const) {
+    await openRoute(page, `/strategy?map=arena&topic=relics&${qs}`, '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page).toHaveURL(expected);
+    await expect(page).not.toHaveURL(/506/);
+    await expect(page.locator('#strategy-results')).toContainText('2,970 金');
+    await expect(page.locator('#strategy-results')).toContainText('250 食');
+    await expect(page.locator('#strategy-results')).toContainText('200 木');
+    await page.getByRole('button', { name: '复制方案' }).click();
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    expect(clip).toBe(page.url());
   }
 
-  // Armenian mirror unselected pauses KPI AND investment/payback
-  await openRoute(page, '/strategy?civ=Armenians&opp=Armenians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('请选择赠送圣物归属后再计算');
-  await expect(page.locator('#strategy-results')).not.toContainText('2.14 分');
-});
+  // Team metric=straight canonicalizes and keeps downgrade notice once
+  await openRoute(page, '/strategy?map=arena&topic=relics&size=2v2&metric=straight', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page).not.toHaveURL(/metric=straight/);
+  await expect(page.locator('#strategy-page')).toContainText('团战仅提供可通行距离。');
+  await expect(page.locator('.st-relic-solo-note')).toHaveCount(0);
 
-test('P1-3, P1-4, P1-5, P1-6 & P2: discounts, mirror PK/food, controls, su=280, topic state memory, evidence values', async ({ page }) => {
-  // P1-3 Burmese Fervor 170G / 1.89m
-  await openRoute(page, '/strategy?civ=Burmese&ta=252', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('170 金');
-  await expect(page.locator('#strategy-results')).toContainText('1.89 分');
-
-  // P2 concrete evidence disclosure (Burmese discount)
-  await page.getByRole('button', { name: 'A 抢点与生存' }).click();
-  await page.getByRole('button', { name: '查看缅甸依据' }).click();
-  await expect(page.locator('.st-evidence-dl')).toContainText('70 金');
-  await expect(page.locator('.st-evidence-dl')).toContainText('237.5 金');
-
-  // P1-4 Lithuanians mirror PK passes BOTH ra=3 & rb=2
-  await openRoute(page, '/strategy?civ=Lithuanians&opp=Lithuanians&age=4&own=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('己方（立陶宛）');
-  await expect(page.locator('#strategy-results')).toContainText('对手（立陶宛）');
-  const pkHref = await page.locator('.st-tool-link', { hasText: '单位 PK' }).getAttribute('href');
-  expect(pkHref).toContain('ra=3');
-  expect(pkHref).toContain('rb=2');
-
-  // P1-4 Burgundians mirror shows both sides food
-  await openRoute(page, '/strategy?civ=Burgundians&opp=Burgundians&own=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('1,800 食');
-  await expect(page.locator('#strategy-results')).toContainText('1,200 食');
-
-  // P1-5 relics escort controls & 1/2 payback table
-  await page.getByRole('button', { name: '路程、科技与护送' }).click();
-  await expect(page.getByRole('group', { name: '己方护送' })).toBeVisible();
-  await expect(page.locator('#strategy-results')).toContainText('己方 1 人');
-  await expect(page.locator('#strategy-results')).toContainText('己方 2 人');
-
-  // P1-6 topic switch preserves 4:1
-  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '4:1' }).click();
-  await expect(page).toHaveURL(/own=4/);
-  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
-  await expect(page).toHaveURL(/topic=castle-drop/);
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
-  await expect(page).toHaveURL(/own=4/);
-  await expect(page.locator('#strategy-results')).toContainText('2,700 金');
-
-  // P1-5 castle-drop ct controls & su=280 cost/travel retained
-  await openRoute(page, '/strategy?topic=castle-drop&su=280', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
-  await expect(page.getByRole('group', { name: '采集、施工与移速科技' })).toBeVisible();
-  await expect(page.locator('#strategy-results')).toContainText('160 木');
-  await expect(page.locator('#strategy-results')).toContainText('135 金');
-  await expect(page.locator('#strategy-results')).toContainText('未核实');
-});
-
-test('P1-7: default relics mobile 360x800 and 390x844 pass full Axe WCAG 2.1 AA with zero card overflow', async ({ page }) => {
-  for (const vp of [
-    { width: 360, height: 800 },
-    { width: 390, height: 844 },
-  ]) {
-    await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: vp, waitFonts: true });
-    for (const theme of ['light', 'dark'] as const) {
-      await applyTheme(page, theme);
-      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-      await nextFrames(page, 2);
-      await expectNoHorizontalOverflow(page, `relics-${theme}@${vp.width}`);
-
-      const cellOverflows = await page.locator('.st-phys-cell').evaluateAll((els) =>
-        els.map((el) => Math.max(0, el.scrollWidth - el.clientWidth)),
-      );
-      expect(cellOverflows, `phys-cell overflow ${theme}@${vp.width}`).toEqual([0, 0, 0, 0]);
-
-      const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
-      expect(axe.violations, `default relics axe ${theme}@${vp.width}`).toEqual([]);
-    }
+  // Conflicts & duplicates block canonicalization
+  for (const bad of ['civ=Hindustanis&t=506&gtr=0', 'civ=Hindustanis&gtr=1&gtr=1']) {
+    await openRoute(page, `/strategy?map=arena&topic=relics&${bad}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), bad).toHaveCount(1);
+    await expect(page.getByRole('button', { name: '复制方案' }), bad).toBeDisabled();
   }
+
+  // Badkey preserved across atomic toggle & age patch
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Hindustanis&t=252&gtr=1&badkey=1', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  await page.getByRole('button', { name: /大干道/ }).click();
+  await expect(page).not.toHaveURL(/gtr=1/);
+  await expect(page).toHaveURL(/t=252/);
+  await expect(page).toHaveURL(/badkey=1/);
+  await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '帝王时代' }).click();
+  await expect(page).toHaveURL(/age=4/);
+  await expect(page).toHaveURL(/badkey=1/);
 });
 
-test('R2 P1-1..3 & P2-1..3: cross-topic sanitize, unified Grand Trunk Road, Hand Cart prereq, adapter retry, empty draft, manual copy sync', async ({ page }) => {
-  // R2 P1-1: Spanish missionary armor -> castle-drop -> Franks -> back to relics drops ta=81,82
-  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '路程、科技与护送' }).click();
-  await page.getByRole('button', { name: '骑兵锁甲' }).click();
-  await expect(page).toHaveURL(/ta=81%2C82/);
-  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
-  await pickCiv(page, 'strategy-civ-self', '法兰克');
-  await expect(page).toHaveURL(/civ=Franks/);
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
-  await expect(page).not.toHaveURL(/ta=/);
-  await expect(page.locator('#strategy-results')).toContainText('175 木 / 100 金');
-  await expect(page.locator('#strategy-results')).toContainText('1.11 分');
-
-  // R2 P1-1: Direct URL monk with missionary armor fails closed
-  await openRoute(page, '/strategy?civ=Franks&ta=81,82', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('当前载体不适用');
-  await expect(page.locator('#strategy-results')).toContainText('已暂停');
-
-  // R2 P1-2: Hindustanis single unified Grand Trunk Road toggle (single cost + +10% gold)
-  await openRoute(page, '/strategy?civ=Hindustanis', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '路程、科技与护送' }).click();
-  const gtrButtons = page.getByRole('button', { name: /大干道/ });
-  await expect(gtrButtons).toHaveCount(1);
-  await gtrButtons.click();
-  await expect(page).toHaveURL(/gtra=1/);
-  await expect(page).not.toHaveURL(/ta=506/);
-  await expect(page.locator('#strategy-results')).toContainText('1,170 金');
-  await expect(page.locator('#strategy-results')).toContainText('1.01 分');
-  await expect(page.locator('#strategy-results')).toContainText('250 食');
-  await expect(page.locator('#strategy-results')).toContainText('200 木');
-
-  // R2 P1-3: Castle-drop Hand Cart auto-selects Wheelbarrow & syncs URL/travel/total/forgone
-  await openRoute(page, '/strategy?topic=castle-drop', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
-  await page.getByRole('button', { name: '手推车' }).click();
-  await expect(page).toHaveURL(/ct=213%2C249/);
-  await expect(page.getByRole('button', { name: '独轮推车' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#strategy-results')).toContainText('67.79 秒');
-  await expect(page.locator('#strategy-results')).toContainText('113.94 秒');
-  await expect(page.locator('#strategy-results')).toContainText('315.46 木');
-  await page.getByRole('button', { name: '独轮推车' }).click();
-  await expect(page.getByRole('button', { name: '手推车' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page).not.toHaveURL(/ct=/);
-
-  // R2 P2-2: Clearing minutes retains blank draft without submitting min=0
-  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  const minInput = page.locator('#relic-minutes');
-  await minInput.fill('');
-  await minInput.blur();
-  await expect(minInput).toHaveValue('');
-  await expect(page).not.toHaveURL(/min=0/);
-  await expect(page.locator('#strategy-results')).not.toContainText('双方产金相同');
-});
-
-test('R2 P2-3: manual copy box closes immediately when scheme changes from 3:2 to 4:1', async ({ page }) => {
+test('manual copy box closes immediately when scheme changes from 3 件 to 4 件', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: () => Promise.reject(new Error('denied')) },
@@ -193,20 +106,113 @@ test('R2 P2-3: manual copy box closes immediately when scheme changes from 3:2 t
   await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.getByRole('button', { name: '复制方案' }).click();
   await expect(page.getByLabel('方案链接')).toBeVisible();
-  await page.getByRole('button', { name: '4:1' }).click();
+  await page.getByRole('button', { name: '4 件' }).click();
   await expect(page).toHaveURL(/own=4/);
   await expect(page.getByLabel('方案链接')).toHaveCount(0);
 });
 
-test.describe('R2 P2-1 adapter retry', () => {
+test('P1-2: castle-drop 280/440/1904 unverified gate-64 hidden & sn=40 true 0.0s + dciv omitted', async ({ page }) => {
+  for (const [civ, su] of [['Spanish', 280], ['Spanish', 440], ['Chinese', 1904]] as const) {
+    await openRoute(page, `/strategy?map=arena&topic=castle-drop&civ=${civ}&su=${su}`, '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('#strategy-results'), `${civ} ${su}`).toContainText('未核实');
+    await expect(page.locator('.st-cd-gate64-note'), `${civ} ${su}`).toHaveCount(0);
+    await expect(page.locator('.st-tool-link[href*="/siege"]'), `${civ} ${su}`).toHaveCount(0);
+  }
+
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish&su=1258&sn=40', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-cd-breach-pair')).toContainText('0.0 秒');
+  await expect(page.locator('.st-cd-gate64-note')).toContainText('实闭门 · 护甲 6/6 · 0.0 秒');
+  const siegeHref = await page.locator('.st-tool-link[href*="/siege"]').first().getAttribute('href');
+  expect(siegeHref).not.toContain('dciv=');
+});
+
+test('P2-2/P2-3/#2645: 4 widths layout, Axe, decimal round-trip, custom echo, folded focus & zero ghost alert', async ({ page }) => {
+  // #2645 ghost alert fix at 390px via Ctrl+K switch and top tab return
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  const minInput = page.locator('#relic-minutes');
+  await minInput.fill('');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('combobox', { name: '全局搜索', exact: true });
+  await search.fill('隔墙拍堡');
+  await page.locator('.cmdk-list li').filter({ hasText: '战略 · 竞技场隔墙拍堡与破墙' }).click();
+  await expect(page).toHaveURL(/topic=castle-drop/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await expect(page).toHaveURL(/topic=relics/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('#relic-minutes')).toHaveValue('30');
+
+  // P2-3 decimals & custom unit echoes
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Hindustanis&min=0.0000001&e=83:2', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#relic-minutes')).toHaveValue('0.0000001');
+  await page.getByRole('button', { name: '路程、科技与护送' }).click();
+  await expect(page.getByRole('button', { name: '村民' })).toHaveAttribute('aria-pressed', 'true');
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish&sb=0.0000001&su=38', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
+  await expect(page.locator('#cd-setback')).toHaveValue('0.0000001');
+  await expect(page.getByRole('button', { name: '骑士' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Folded error auto-expand & focus targets
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#cd-setback')).toBeVisible();
+  await page.locator('[data-dock-action^="action-3:"]').click();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('cd-setback');
+
+  await openRoute(page, '/strategy?map=arena&topic=relics&e=bad', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#relic-escort-group')).toBeVisible();
+  await page.locator('[data-dock-action^="action-3:"]').click();
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('relic-escort-group');
+
+  // Castle-drop gp=back incremental patch keeps badkey=1 (controls chip) and valid results button clears gp
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&gp=back&badkey=1', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '目标主金朝向' }).getByRole('button', { name: '朝前' }).click();
+  await expect(page).not.toHaveURL(/gp=back/);
+  await expect(page).toHaveURL(/badkey=1/);
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&gp=back', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '改看朝前主金' }).click();
+  await expect(page).not.toHaveURL(/gp=back/);
+  await expect(page.locator('#strategy-results')).toContainText('朝前主金射程覆盖判定');
+
+  // 4 widths x 2 themes responsive grid columns, zero overflow & Axe
+  for (const [w, h, expMs, expPc, expPt] of [
+    [360, 800, 2, 2, 1],
+    [390, 844, 2, 2, 1],
+    [1280, 900, 4, 4, 2],
+    [1440, 900, 4, 4, 2],
+  ] as const) {
+    await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: w, height: h }, waitFonts: true });
+    const cols = await page.evaluate(() => {
+      const countCols = (sel: string) => {
+        const el = document.querySelector(sel);
+        if (!el) return 0;
+        const v = getComputedStyle(el).gridTemplateColumns.trim();
+        return v ? v.split(/\s+/).length : 0;
+      };
+      return {
+        ms: countCols('.st-relic-milestones'),
+        ps: countCols('.st-relic-presets'),
+        pc: countCols('.st-relic-payback-costs'),
+        pt: countCols('.st-relic-payback-times'),
+      };
+    });
+    expect(cols, `relics grid@${w}`).toEqual({ ms: expMs, ps: 4, pc: expPc, pt: expPt });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 2);
+      await expectNoHorizontalOverflow(page, `relics-${theme}@${w}`);
+      expect((await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze()).violations, `axe relics ${theme}@${w}`).toEqual([]);
+    }
+  }
+});
+
+test.describe('adapter retry', () => {
   test.use({ allowConsoleErrors: true });
-  test('R2 P2-1: adapter load failure shows error banner with working retry button', async ({ page }) => {
+  test('adapter load failure shows error banner with working retry button', async ({ page }) => {
     let block = true;
     await page.route(/arenaCastleDropAdapter-.*\.js(\?|$)/, async (route) => {
-      if (block) {
-        await route.abort('failed');
-        return;
-      }
+      if (block) { await route.abort('failed'); return; }
       await route.continue();
     });
     await openRoute(page, '/strategy?map=arena&topic=castle-drop', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
@@ -217,51 +223,173 @@ test.describe('R2 P2-1 adapter retry', () => {
   });
 });
 
-test('R3 P1-1..3 & P2: Saxons 1491, task=none speed, Burgundians 221, blank draft pauses results & reset clears draft', async ({ page }) => {
-  // R3 P1-1: Saxons clerical recruitment (1491) works cleanly
-  await openRoute(page, '/strategy?civ=Saxons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '路程、科技与护送' }).click();
-  await page.getByRole('button', { name: '神职人员招募' }).click();
-  await expect(page).toHaveURL(/ta=1491/);
-  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
-  await expect(page.locator('#strategy-results')).not.toContainText('已暂停');
+test('Armenians mixed duel link & Lithuanians knight link land cleanly', async ({ page }) => {
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Lithuanians&age=4&own=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const litHref = await page.getByRole('link', { name: /立陶宛骑士对通用标靶/ }).getAttribute('href');
+  expect(litHref).toContain('ra=3');
+  expect(litHref).toContain('Chinese');
+  expect(litHref).not.toContain('rb=');
 
-  // R3 P1-1: Armenians warrior priest infantry mail armor (74,76) works cleanly
-  await openRoute(page, '/strategy?civ=Armenians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  const armToggle = page.getByRole('button', { name: '路程、科技与护送' });
-  if ((await armToggle.getAttribute('aria-expanded')) !== 'true') await armToggle.click();
-  await page.getByRole('button', { name: '步兵锁甲' }).click();
-  await expect(page).toHaveURL(/ta=74%2C76/);
-  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Armenians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const mixLink = page.getByRole('link', { name: '去 PK 复算' }).first();
+  await mixLink.click();
+  await expect(page).toHaveURL(/#\/duel\?/);
+  await expect(page.locator('[role="alert"]')).toHaveCount(0);
+});
 
-  // R3 P1-2: Castle-drop task=none retains Wheelbarrow + Hand Cart speed & construction link
-  await openRoute(page, '/strategy?topic=castle-drop&ct=213,249', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '不采集' }).click();
-  await expect(page).toHaveURL(/task=none/);
-  await expect(page.locator('#strategy-results')).toContainText('67.79 秒');
-  await expect(page.locator('#strategy-results')).toContainText('113.94 秒');
-  const consHref = await page.locator('.st-tool-link', { hasText: '多人施工' }).getAttribute('href');
-  expect(consHref).toContain('techs=213%2C249');
+test('R1 P1-1: switching age keeps prior invalid/conflict/duplicate params blocked', async ({ page }) => {
+  for (const qs of [
+    'topic=relics&civ=Hindustanis&t=506&gtr=0',
+    'topic=relics&civ=Hindustanis&t=506&gtr=1&gtr=1',
+    'topic=relics&civ=Hindustanis&t=506&gtr=7',
+    'topic=castle-drop&civ=Gurjaras&su=1258',
+    'topic=castle-drop&civ=Spanish&ct=99999',
+    'topic=castle-drop&civ=Spanish&rt=99999',
+  ]) {
+    await openRoute(page, `/strategy?map=arena&${qs}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), `${qs} before`).toHaveCount(1);
+    await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '帝王时代' }).click();
+    await expect(page, `${qs} age`).toHaveURL(/age=4/);
+    await expect(page.locator('.st-banner-bad[role="alert"]'), `${qs} after`).toHaveCount(1);
+    await expect(page.locator('#strategy-results'), `${qs} paused`).toContainText('已暂停');
+    await expect(page.getByRole('button', { name: '复制方案' }), `${qs} copy`).toBeDisabled();
+    await expect(page.locator('a.st-tool-link'), `${qs} links`).toHaveCount(0);
+  }
+});
 
-  // R3 P1-3: Burgundians Castle Age Two-Man Saw (221) stays selected with 479.66 wood forgone
-  await openRoute(page, '/strategy?topic=castle-drop&civ=Burgundians&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '墙外退距、步距与采集科技' }).click();
-  await page.getByRole('button', { name: '双人锯' }).click();
-  await expect(page).toHaveURL(/ct=202%2C203%2C221/);
-  await expect(page.getByRole('button', { name: '双人锯' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#strategy-results')).toContainText('479.66 木');
+test('R1 P1-2 & P2-1..4: carrier click preserves techs, 360 batch table no scroll, notices, raw error echo & Sicilians stone', async ({ page }) => {
+  // P1-2: clicking active Monk keeps t=252 (240G / 3.95m); Missionary <-> Monk preserves shared Fervor
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=125&t=252', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await expect(page.locator('#strategy-results')).toContainText('3.95 分');
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '传教士' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&t=81,82,252', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  await expect(page).toHaveURL(/t=252/);
+  await expect(page).not.toHaveURL(/81|82/);
+  await expect(page.locator('.st-controls')).toContainText('已同步清理不适用条件：己方科技。');
 
-  // R3 P2: Blank draft pauses results, disables copy & links, and reset clears blank draft
-  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  const minInput = page.locator('#relic-minutes');
-  await minInput.fill('');
-  await minInput.blur();
-  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('部分条件无效');
-  await expect(page.locator('#strategy-results')).toContainText('已暂停');
+  // P2-2: 360px batch deposit table fits inside container with zero horizontal scroll
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  const batchFit = await page.locator('.st-relic-batch-table').evaluate((tbl) => {
+    const wrap = tbl.closest('.st-table-wrap') as HTMLElement | null;
+    return { wrapClient: wrap?.clientWidth ?? 0, wrapScroll: wrap?.scrollWidth ?? 0 };
+  });
+  expect(batchFit.wrapScroll).toBeLessThanOrEqual(batchFit.wrapClient + 1);
+
+  // P2-3: Celts Imperial su=548 -> Castle emits notice; Spanish default -> Gurjaras emits notice
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Celts&age=4&su=548', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('radiogroup', { name: '时代' }).getByRole('radio', { name: '城堡时代' }).click();
+  await expect(page).not.toHaveURL(/su=548/);
+  await expect(page.locator('.st-controls')).toContainText('已同步清理不适用条件：攻城单位。');
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await pickCiv(page, 'strategy-civ-self', '瞿折罗');
+  await expect(page.locator('#strategy-page')).toContainText('已同步清理不适用条件：攻城单位。');
+
+  // P2-4: sb=999 echoes raw value 999; Sicilians shows starting 300 stone & 1,750 denominator
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#cd-setback')).toHaveValue('999');
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Sicilians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('起始 300 石');
+  await expect(page.locator('#strategy-results')).toContainText('1,750');
+});
+
+test.describe('P2-1 missing map chunk', () => {
+  test.use({ allowConsoleErrors: true });
+  test('shows 暂无法判断 instead of 未覆盖 when arena 1v1 model fails to load', async ({ page }) => {
+    await page.route(/mapModel-arena-1v1-.*\.js(\?|$)/, (route) => route.abort('failed'));
+    await openRoute(page, '/strategy?map=arena&topic=castle-drop', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('#strategy-results')).toContainText('暂无法判断');
+    await expect(page.locator('#strategy-results')).not.toContainText('未覆盖');
+    await expect(page.locator('#strategy-results')).toContainText('65.0 秒');
+  });
+});
+
+test('R2 P1-1: auto-expanded disclosure stays latched during key-by-key edits and preserves clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // 390px sb=999 -> click 修正条件 -> type 0.9 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  const sbInput = page.locator('#cd-setback');
+  await expect(sbInput).toBeFocused();
+  await expect(sbInput).toHaveValue('999');
+  await sbInput.press('ControlOrMeta+a');
+  await page.keyboard.type('0.9');
+  await expect(sbInput).toBeFocused();
+  await expect(sbInput).toHaveValue('0.9');
+  await expect(page).toHaveURL(/sb=0\.9/);
+  await expect(page.locator('#strategy-results')).toContainText('9.40 格');
+  await expect(page.locator('#strategy-results')).toContainText('未覆盖');
+  await page.getByRole('button', { name: '复制方案' }).click();
+  const sbClip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sbClip).toContain('sb=0.9');
+
+  // 390px sb=999 -> type 12 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  await expect(page.locator('#cd-setback')).toBeFocused();
+  await page.locator('#cd-setback').press('ControlOrMeta+a');
+  await page.keyboard.type('12');
+  await expect(page.locator('#cd-setback')).toBeFocused();
+  await expect(page.locator('#cd-setback')).toHaveValue('12');
+  await expect(page).toHaveURL(/sb=12/);
+
+  // 1280px wk=999 -> click 修正条件 -> type 0.625 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&wk=999', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  const wkInput = page.locator('#cd-walk');
+  await expect(wkInput).toBeFocused();
+  await wkInput.press('ControlOrMeta+a');
+  await page.keyboard.type('0.625');
+  await expect(wkInput).toBeFocused();
+  await expect(wkInput).toHaveValue('0.625');
+  await expect(page).toHaveURL(/wk=0\.625/);
+  await page.getByRole('button', { name: '复制方案' }).click();
+  const wkClip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(wkClip).toContain('wk=0.625');
+});
+
+test('R2 P1-2 & P2-1: bad t/gtr survive carrier switches; Britons invalid cu=775 fixes in-place', async ({ page }) => {
+  const readHashParams = async () => new URLSearchParams((await page.evaluate(() => location.hash)).split('?')[1] ?? '');
+
+  // P1-2a: duplicate t=252&t=252 survives Spanish 775 -> 125
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&t=252&t=252', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).getAll('t')).toEqual(['252', '252']);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
   await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
   await expect(page.locator('a.st-tool-link')).toHaveCount(0);
-  await page.getByRole('button', { name: '重置' }).click();
-  await expect(minInput).toHaveValue('30');
-  await expect(page.locator('.st-banner-bad')).toHaveCount(0);
+
+  // P1-2b: Hindustanis conflict t=506&gtr=0 -> switch civ Spanish -> click Monk keeps conflict blocked
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Hindustanis&t=506&gtr=0', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await pickCiv(page, 'strategy-civ-self', '西班牙');
+  expect((await readHashParams()).get('t')).toBe('506');
+  expect((await readHashParams()).get('gtr')).toBe('0');
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).get('t')).toBe('506');
+  expect((await readHashParams()).get('gtr')).toBe('0');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.locator('a.st-tool-link')).toHaveCount(0);
+
+  // P1-2c: invalid gtr=7 survives Spanish 775 -> 125
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&gtr=7', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).get('gtr')).toBe('7');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+
+  // P2-1: Britons invalid cu=775 with own=4&min=25 fixes in-place by clicking Monk
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Britons&cu=775&own=4&min=25', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  const fixed = await readHashParams();
+  expect(fixed.has('cu')).toBe(false);
+  expect(fixed.get('own')).toBe('4');
+  expect(fixed.get('min')).toBe('25');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
 });

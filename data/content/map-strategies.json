@@ -10,12 +10,11 @@
       "topics": [
         {
           "slug": "relics",
-          "title": "墙外圣物争夺与千金滚雪球",
+          "title": "墙外圣物争夺",
           "shortTitle": "墙外圣物争夺",
           "searchTitle": "战略 · 竞技场墙外 5 圣物争夺",
           "searchSub": "算交存收益、投入与回本",
           "defaultCiv": "Spanish",
-          "defaultOpp": "Britons",
           "supportedAges": [
             3,
             4
@@ -24,8 +23,8 @@
           "columns": [
             {
               "key": "A",
-              "title": "抢点与生存",
-              "subtitle": "看载体、视野、训练与到场",
+              "title": "载体、移速与狂热",
+              "subtitle": "看自身载体、双速、建筑与狂热",
               "representativeCivs": [
                 "Spanish",
                 "Armenians"
@@ -50,8 +49,8 @@
             },
             {
               "key": "C",
-              "title": "控图与反制",
-              "subtitle": "看轻骑、鹰勇士、抗招降与例外",
+              "title": "护送、抗招降与异教",
+              "subtitle": "看自身护送主力、抗招降与异教",
               "representativeCivs": [
                 "Turks",
                 "Teutons"
@@ -157,8 +156,8 @@
             {
               "civ": "Slavs",
               "column": "A",
-              "summary": "僧侣移动速度提升，已核实同时作用于空手与携圣物状态。",
-              "condition": "城堡时代起自动生效，可与狂热叠加。",
+              "summary": "僧侣空手和携带均为 0.84 格/秒。",
+              "condition": "移速加成已计入，无法研究狂热。",
               "evidenceRef": {
                 "kind": "effect",
                 "sourceLabel": "斯拉夫僧侣移速效应",
@@ -313,8 +312,8 @@
             {
               "civ": "Aztecs",
               "column": "B",
-              "summary": "团队加成使每件已存放圣物产金显著高于通用基础值。",
-              "condition": "本方全程自动生效，不从对手产金扣除。",
+              "summary": "团队加成使每件已存放圣物产金升至 39.9 金/分/件（基础 30 金/分/件）。",
+              "condition": "己方全程自动生效。",
               "evidenceRef": {
                 "kind": "team-bonus",
                 "sourceLabel": "阿兹特克团队圣物产金加成",
@@ -328,8 +327,8 @@
             {
               "civ": "Burgundians",
               "column": "B",
-              "summary": "团队加成使每件已存放圣物额外产出食物，独立于黄金差核算。",
-              "condition": "本方全程自动生效，按每件每游戏分钟二十食物计入。",
+              "summary": "团队加成使每件已存放圣物额外产出 20 食/分，独立于黄金主账核算。",
+              "condition": "己方全程自动生效。",
               "evidenceRef": {
                 "kind": "team-bonus",
                 "sourceLabel": "勃艮第团队圣物产食加成",
@@ -365,8 +364,8 @@
             {
               "civ": "Hindustanis",
               "column": "B",
-              "summary": "研究大干道后本方圣物黄金收益额外提高。",
-              "condition": "城堡时代研究独特科技后全程生效。",
+              "summary": "研究大干道（250 食 / 200 木）后己方圣物产金提高 10%（升至 33 金/分/件）。",
+              "condition": "城堡时代起可研究，与科技列表大干道原子联动仅计费一次。",
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "印度斯坦大干道圣物加成",
@@ -383,8 +382,8 @@
             {
               "civ": "Armenians",
               "column": "B",
-              "summary": "首座强化教堂免费赠送一件圣物，计入本方且不占墙外圣物池。",
-              "condition": "双方同为亚美尼亚时按本期模型仅额外计一件并需选定归属。",
+              "summary": "首座强化教堂免费赠送 1 件圣物，自动计入己方总持有且不占墙外圣物池。",
+              "condition": "纯单方视角自动 +1 件，无需镜像归属选择。",
               "evidenceRef": {
                 "kind": "building",
                 "sourceLabel": "亚美尼亚强化教堂赠送圣物",
@@ -401,8 +400,8 @@
             {
               "civ": "Huns",
               "column": "B",
-              "summary": "帝王时代研究无神论后使敌方与中立圣物黄金和食物产量减半。",
-              "condition": "按施加侧作用；状态未知或变化时暂停相关合计。",
+              "summary": "帝王时代研究无神论（500 食 / 300 木）后可令敌方与中立圣物标准产金降至 15 金/分，仅作只读参考。",
+              "condition": "仅帝王时代显示只读参考卡，不改动己方圣物主账。",
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "匈奴无神论圣物衰减",
@@ -414,7 +413,8 @@
                 ],
                 "minAge": 4
               },
-              "participates": "calculated"
+              "participates": "reference-only",
+              "uncalculatedReason": "单方视角下不扣减己方圣物产金，仅作独科效果披露。"
             },
             {
               "civ": "Turks",
@@ -543,12 +543,12 @@
             }
           ],
           "boundaries": [
-            "第 2、4 件独立分位、相邻圣物步距、双方到第 3 件的距离差和墙内修道院到己门的路程均未建模。",
+            "第 2、4 件独立分位、相邻圣物步距与墙内修道院到己门的路程均未建模。",
             "团战没有单挑的分布样本；商路可补充黄金，本账只算圣物。",
-            "护送只计费用，不推算交战损失；不把牧师战士互疗当作已模拟。"
+            "护送只计投入费用，不推算交战损失；不把牧师战士互疗当作已模拟。"
           ],
           "methodologyNotes": [
-            "按侧计算每件基础三十金每游戏分钟，净差等于己方收入减对手收入，切视角变号。",
+            "纯己方按每件基础 30 金/游戏分钟计算；1v1 卡底仅附单行余池参考（赠件不占余池），团战不展示。",
             "等效金农与农夫实时调用采集模型，按所选文明满科与指定步距求值，不计人口。",
             "端到端回本按每次分批交存事件分段累加至黄金投入总额，不以稳态近似替代。"
           ],
@@ -563,11 +563,6 @@
               "label": "沙盘推演"
             },
             {
-              "tool": "duel",
-              "label": "单位 PK",
-              "presetKey": "wp-vs-scout"
-            },
-            {
               "tool": "formations",
               "label": "阵容推荐"
             },
@@ -575,16 +570,16 @@
               "tool": "production",
               "label": "生产与费用"
             }
-          ]
+          ],
+          "civMode": "single"
         },
         {
           "slug": "castle-drop",
-          "title": "隔墙前置拍堡与破墙攻防账",
+          "title": "隔墙拍堡破墙",
           "shortTitle": "隔墙拍堡破墙",
-          "searchTitle": "战略 · 竞技场隔墙拍堡与破墙攻防",
+          "searchTitle": "战略 · 竞技场隔墙拍堡与破墙",
           "searchSub": "算施工、压金与破墙时间",
           "defaultCiv": "Spanish",
-          "defaultOpp": "Teutons",
           "supportedAges": [
             3,
             4
@@ -593,29 +588,35 @@
           "columns": [
             {
               "key": "A",
-              "title": "前置执行",
-              "subtitle": "看石料、村民、建造",
+              "title": "前置建堡与石料",
+              "subtitle": "看 8 民施工、石费与起石",
               "representativeCivs": [
                 "Spanish",
-                "Sicilians"
+                "Sicilians",
+                "Franks",
+                "Poles"
               ]
             },
             {
               "key": "B",
-              "title": "破墙与压制",
-              "subtitle": "看可用单位、城堡射程、对建筑攻击",
+              "title": "破墙攻城与强拆",
+              "subtitle": "看攻城锤或装甲战象单台破墙",
               "representativeCivs": [
-                "Spanish",
-                "Turks"
+                "Celts",
+                "Gurjaras",
+                "Slavs",
+                "Jurchens"
               ]
             },
             {
               "key": "C",
-              "title": "守墙与救赎",
-              "subtitle": "看防线、维修、招降等条件",
+              "title": "城堡压制与后续推进",
+              "subtitle": "看城堡射程与独兵衔接推进",
               "representativeCivs": [
-                "Teutons",
-                "Byzantines"
+                "Turks",
+                "Saxons",
+                "Spanish",
+                "Burgundians"
               ]
             }
           ],
@@ -714,19 +715,81 @@
               "uncalculatedReason": "不把直城优势虚构为固定拍堡领先秒数。"
             },
             {
-              "civ": "Spanish",
+              "civ": "Celts",
               "column": "B",
-              "summary": "拥有箭羽与锥子箭完整射程科技，并可训练攻城锤破开石墙与城门。",
-              "condition": "城堡时代默认纳入箭羽判定主金压制余量。",
+              "summary": "攻城单位攻击速度更快，城堡时代单台攻城锤破通用石墙约 52.0 秒。",
+              "condition": "城堡时代默认攻城锤，已按自身攻速加成实时计入。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "凯尔特攻城锤破墙加速",
+                "unitIds": [
+                  1258
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "B",
+              "summary": "额外伤害加成显著提升装甲战象破墙效率，城堡时代单台破通用石墙约 51.0 秒。",
+              "condition": "南亚默认选用装甲战象替代攻城锤。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瞿折罗装甲战象破墙",
+                "unitIds": [
+                  1744
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Slavs",
+              "column": "B",
+              "summary": "攻城单位黄金与木材造价更低，便于在前置城堡后批量续出攻城锤。",
+              "condition": "造价折扣已计入训练总造价。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "斯拉夫攻城单位造价折扣",
+                "unitIds": [
+                  1258
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Jurchens",
+              "column": "B",
+              "summary": "城堡时代提前解锁攻城技师（本页未设该开关，引擎校验例单台攻城锤破石墙 50.0 秒）。",
+              "condition": "默认未研究攻城技师时仍按 65.0 秒计算，提前可研不等于默认已研。",
               "evidenceRef": {
                 "kind": "tech",
-                "sourceLabel": "西班牙城堡射程与攻城锤",
+                "sourceLabel": "女真提前攻城技师与攻城锤",
                 "techIds": [
-                  199,
-                  200
+                  377
                 ],
                 "unitIds": [
                   1258
+                ],
+                "minAge": 3
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "拍堡参数不包含攻城技师开关，仅作领域校验与参考提示。"
+            },
+            {
+              "civ": "Turks",
+              "column": "C",
+              "summary": "箭羽与锥子箭完整且帝王免费化学，前置城堡压制后可直接衔接火药推进。",
+              "condition": "城堡时代按射程科技计算主金覆盖，帝王自动拥有化学。",
+              "evidenceRef": {
+                "kind": "tech",
+                "sourceLabel": "土耳其城堡射程与化学",
+                "techIds": [
+                  199,
+                  200,
+                  47
                 ],
                 "buildingIds": [
                   82
@@ -736,120 +799,66 @@
               "participates": "calculated"
             },
             {
-              "civ": "Turks",
-              "column": "B",
-              "summary": "帝王时代免费获得化学并解锁火炮推进，城堡时代亦可用攻城锤破口。",
-              "condition": "城堡时代按攻城锤计算，帝王时代自动拥有化学。",
+              "civ": "Saxons",
+              "column": "C",
+              "summary": "城堡可衔接独特科技强化后续部队推进，兼顾阵地控制与中后期扩张。",
+              "condition": "城堡时代起建造城堡后可研究相关体系。",
               "evidenceRef": {
-                "kind": "tech",
-                "sourceLabel": "土耳其免费化学与攻城锤",
-                "techIds": [
-                  47
-                ],
-                "unitIds": [
-                  1258
-                ],
-                "minAge": 3
-              },
-              "participates": "reference-only",
-              "uncalculatedReason": "帝王火炮推进未并入城堡时代默认破口表。"
-            },
-            {
-              "civ": "Saracens",
-              "column": "B",
-              "summary": "团队加成使步弓与掷矛手对建筑额外造成伤害，辅助压制前置防线。",
-              "condition": "仅作协同压制参考，不替代攻城锤破墙计时。",
-              "evidenceRef": {
-                "kind": "team-bonus",
-                "sourceLabel": "萨拉森步弓对建筑加成",
+                "kind": "building",
+                "sourceLabel": "撒克逊城堡压制与后续推进",
                 "buildingIds": [
                   82
                 ],
                 "minAge": 3
               },
               "participates": "reference-only",
-              "uncalculatedReason": "未将步弓集火折入标准攻城破墙秒数。"
+              "uncalculatedReason": "后续兵种交战收益未并入施工或破墙秒数。"
             },
             {
-              "civ": "Teutons",
+              "civ": "Spanish",
               "column": "C",
-              "summary": "兼具团队抗招降与救赎科技，可稳妥反制前置攻城单位并保住防线。",
-              "condition": "救赎须在城堡时代于修道院研究。",
+              "summary": "拥有完整射程科技与高机动城堡独兵征服者，压金同时可快速衔接骚扰推进。",
+              "condition": "城堡时代默认纳入箭羽判定朝前主金覆盖。",
               "evidenceRef": {
                 "kind": "tech",
-                "sourceLabel": "条顿救赎与团队抗招降",
+                "sourceLabel": "西班牙城堡射程与独兵衔接",
                 "techIds": [
-                  316
+                  199,
+                  200
                 ],
-                "minAge": 3
-              },
-              "participates": "reference-only",
-              "uncalculatedReason": "救赎只说明资格与费用，不猜招降概率。"
-            },
-            {
-              "civ": "Byzantines",
-              "column": "C",
-              "summary": "建筑生命值随时代大幅提高并拥有救赎，显著增加对手破墙难度。",
-              "condition": "建筑血量加成以守方警示单独列示，不自动改写通用破口秒数。",
-              "evidenceRef": {
-                "kind": "civ-bonus",
-                "sourceLabel": "拜占庭建筑生命与救赎",
                 "buildingIds": [
                   82
                 ],
-                "techIds": [
-                  316
-                ],
                 "minAge": 3
               },
-              "participates": "reference-only",
-              "uncalculatedReason": "攻城耗时仍按通用墙血估算，避免混算。"
+              "participates": "calculated"
             },
             {
-              "civ": "Bohemians",
+              "civ": "Burgundians",
               "column": "C",
-              "summary": "拥有救赎并可由修道院科技强化村民，提升应对拍堡时的机动与反制。",
-              "condition": "救赎需城堡时代于修道院研究。",
+              "summary": "城堡压制期间可衔接经济升级提前与火枪/重骑推进，放大前置控场节奏。",
+              "condition": "经济科技节奏优势不直接缩短施工秒数。",
               "evidenceRef": {
-                "kind": "tech",
-                "sourceLabel": "波希米亚救赎与修道院科技",
-                "techIds": [
-                  316,
-                  231,
-                  252
+                "kind": "building",
+                "sourceLabel": "勃艮第城堡后续推进",
+                "buildingIds": [
+                  82
                 ],
                 "minAge": 3
               },
               "participates": "reference-only",
-              "uncalculatedReason": "招降概率与村民微操未纳入施工或破墙秒数。"
-            },
-            {
-              "civ": "Saracens",
-              "column": "C",
-              "summary": "同时具备救赎与穆斯林诊所群疗科技，守城时兼顾反招与续航。",
-              "condition": "城堡时代于修道院与城堡分别研究。",
-              "evidenceRef": {
-                "kind": "tech",
-                "sourceLabel": "萨拉森救赎与穆斯林诊所",
-                "techIds": [
-                  316,
-                  28
-                ],
-                "minAge": 3
-              },
-              "participates": "reference-only",
-              "uncalculatedReason": "只展示科技资格与费用，不推测守城胜负。"
+              "uncalculatedReason": "未将后续出兵节奏折算为拍堡秒数。"
             }
           ],
           "boundaries": [
-            "不含返程、遇敌、卡位、落点可建性、守方文明墙血加成、维修或二次补墙。",
-            "破墙与拆门单独算攻城单位出发后的时间，不与拍堡工期相加。",
+            "不含返程、遇敌、卡位、落点可建性、敌方墙血科技、维修或二次补墙。",
+            "破墙与拆门按通用建筑生命值估算，单独算攻城单位出发后的时间，不与拍堡工期相加。",
             "团战缺少前置攻城厂至敌墙的实测距离，只保留纯攻击时间并撤掉行军与总计。"
           ],
           "methodologyNotes": [
-            "可通行路径距离用于前置跑图，压金覆盖按主金内距加一次墙厚与墙外退距判定。",
+            "可通行路径距离用于前置跑图，压金覆盖按朝前主金内距加一次墙厚与墙外退距判定。",
             "停采资源按跑图与施工两段人秒分别乘所选任务的实时采集速率。",
-            "未核实破墙规则的攻城单位仅展示费用、移速与行军，不输出零秒。"
+            "仅已核实且支持复算的攻城单位附加实闭门护甲 6/6 副注；未核实单位仅展示造价、移速与行军。"
           ],
           "toolLinks": [
             {
@@ -862,18 +871,18 @@
             },
             {
               "tool": "siege",
-              "label": "攻城拆建筑"
+              "label": "复算破石墙"
+            },
+            {
+              "tool": "siege",
+              "label": "复算拆城门"
             },
             {
               "tool": "sandbox",
               "label": "沙盘推演"
-            },
-            {
-              "tool": "duel",
-              "label": "单位 PK",
-              "presetKey": "castle-drop-knight"
             }
-          ]
+          ],
+          "civMode": "single"
         },
         {
           "slug": "fast-imperial",
@@ -1395,8 +1404,12 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "高丽采石加成与瞭望箭塔",
-                "buildingIds": [79],
-                "techIds": [278],
+                "buildingIds": [
+                  79
+                ],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1409,7 +1422,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "西班牙施工加速",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1422,8 +1437,12 @@
               "evidenceRef": {
                 "kind": "building",
                 "sourceLabel": "西西里城楼与起始石料",
-                "buildingIds": [1665],
-                "techIds": [278],
+                "buildingIds": [
+                  1665
+                ],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1436,8 +1455,12 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "库曼封建攻城厂与冲车",
-                "unitIds": [1258],
-                "buildingIds": [49],
+                "unitIds": [
+                  1258
+                ],
+                "buildingIds": [
+                  49
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1450,7 +1473,10 @@
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "勃艮第封建双层采石",
-                "techIds": [278, 279],
+                "techIds": [
+                  278,
+                  279
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1463,7 +1489,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "印加省石与村民时代边界",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1476,7 +1504,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "波兰采石副产黄金",
-                "techIds": [278],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1489,7 +1519,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "撒克逊营地石料与双箭时代边界",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1503,7 +1535,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "图皮起始石料与箭塔人口",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1516,7 +1550,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "条顿高驻军箭塔",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1530,7 +1566,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "萨拉森封建步弓破墙",
-                "unitIds": [4],
+                "unitIds": [
+                  4
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1543,7 +1581,9 @@
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "亚美尼亚骡车采石效率",
-                "techIds": [278],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1556,7 +1596,9 @@
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "波希米亚免费石矿开采",
-                "techIds": [278],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1569,7 +1611,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "阿兹特克农民携量加成",
-                "techIds": [278],
+                "techIds": [
+                  278
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1582,7 +1626,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "玛雅资源持久主石",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1595,7 +1641,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "马里建筑木材折扣",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1608,7 +1656,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "拜占庭建筑生命值加成",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1621,7 +1671,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "罗马农民效率加成",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "calculated"
@@ -1634,7 +1686,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "日本早期经济建筑省木",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1648,7 +1702,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "高棉免前置升代",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1662,7 +1718,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "马来加速升代",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1676,7 +1734,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "蒙古打猎开局节奏",
-                "buildingIds": [79],
+                "buildingIds": [
+                  79
+                ],
                 "minAge": 2
               },
               "participates": "reference-only",
@@ -1690,8 +1750,19 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "匈奴答刺罕骑兵与掠夺者",
-                "unitIds": [755, 886],
-                "techIds": [483, 67, 68, 81, 82, 435, 39],
+                "unitIds": [
+                  755,
+                  886
+                ],
+                "techIds": [
+                  483,
+                  67,
+                  68,
+                  81,
+                  82,
+                  435,
+                  39
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1704,8 +1775,14 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "西班牙征服者与爆破兵",
-                "unitIds": [771, 440],
-                "techIds": [211, 212],
+                "unitIds": [
+                  771,
+                  440
+                ],
+                "techIds": [
+                  211,
+                  212
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1718,7 +1795,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "瞿折罗装甲战象与骑手",
-                "unitIds": [1744, 1751],
+                "unitIds": [
+                  1744,
+                  1751
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1731,8 +1811,16 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "勃艮第城堡重装骑士",
-                "unitIds": [283],
-                "techIds": [67, 68, 81, 82, 39],
+                "unitIds": [
+                  283
+                ],
+                "techIds": [
+                  67,
+                  68,
+                  81,
+                  82,
+                  39
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1745,7 +1833,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "孟加拉装甲战象",
-                "unitIds": [1744, 1132],
+                "unitIds": [
+                  1744,
+                  1132
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1758,7 +1849,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "达罗毗荼装甲战象",
-                "unitIds": [1744, 1132],
+                "unitIds": [
+                  1744,
+                  1132
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1771,7 +1865,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "印度斯坦装甲战象与骆驼兵",
-                "unitIds": [1744, 329],
+                "unitIds": [
+                  1744,
+                  329
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1784,7 +1881,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "丹麦拆建掠夺对应资源",
-                "unitIds": [38],
+                "unitIds": [
+                  38
+                ],
                 "minAge": 3
               },
               "participates": "reference-only",
@@ -1798,8 +1897,14 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "瓦兰吉高血量城堡骑士",
-                "unitIds": [38],
-                "techIds": [435, 81, 82],
+                "unitIds": [
+                  38
+                ],
+                "techIds": [
+                  435,
+                  81,
+                  82
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1812,8 +1917,13 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "契丹双倍近攻草原枪兵",
-                "unitIds": [1370],
-                "techIds": [67, 68],
+                "unitIds": [
+                  1370
+                ],
+                "techIds": [
+                  67,
+                  68
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1826,8 +1936,14 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "埃塞俄比亚弯刀勇士",
-                "unitIds": [1016],
-                "techIds": [67, 68, 215],
+                "unitIds": [
+                  1016
+                ],
+                "techIds": [
+                  67,
+                  68,
+                  215
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1840,7 +1956,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "凯尔特靛蓝突袭者与冲车",
-                "unitIds": [232, 1258],
+                "unitIds": [
+                  232,
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1853,7 +1972,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "马里飞刀女兵与高远甲步兵",
-                "unitIds": [1013, 77],
+                "unitIds": [
+                  1013,
+                  77
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1866,7 +1988,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "阿兹特克鹰勇士与僧侣",
-                "unitIds": [753, 125],
+                "unitIds": [
+                  753,
+                  125
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1879,7 +2004,9 @@
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "缅甸修道院折扣",
-                "unitIds": [125],
+                "unitIds": [
+                  125
+                ],
                 "minAge": 3
               },
               "participates": "reference-only",
@@ -1893,7 +2020,10 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "斯拉夫省价攻城武器",
-                "unitIds": [1258, 280],
+                "unitIds": [
+                  1258,
+                  280
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1906,7 +2036,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "凯尔特高速冲车前压",
-                "unitIds": [1258],
+                "unitIds": [
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1919,7 +2051,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "萨拉森市场与攻城锤",
-                "unitIds": [1258],
+                "unitIds": [
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "reference-only",
@@ -1933,7 +2067,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "亚美尼亚冲车前压",
-                "unitIds": [1258],
+                "unitIds": [
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1946,7 +2082,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "波希米亚采矿支撑与冲车",
-                "unitIds": [1258],
+                "unitIds": [
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1959,7 +2097,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "保加利亚快速升级与冲车",
-                "unitIds": [1258],
+                "unitIds": [
+                  1258
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1972,8 +2112,12 @@
               "evidenceRef": {
                 "kind": "tech",
                 "sourceLabel": "女真城堡提前攻城技师",
-                "techIds": [377],
-                "unitIds": [440],
+                "techIds": [
+                  377
+                ],
+                "unitIds": [
+                  440
+                ],
                 "minAge": 3
               },
               "participates": "calculated"
@@ -1986,7 +2130,9 @@
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "穆伊斯卡蔷琵战士前压",
-                "unitIds": [2552],
+                "unitIds": [
+                  2552
+                ],
                 "minAge": 3
               },
               "participates": "calculated"

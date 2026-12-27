@@ -20,7 +20,17 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '看板')).toHaveLength(7);
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(10);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
-    expect(byId.get('strategy-arena-castle-drop')?.href).toBe('/strategy?map=arena&topic=castle-drop');
+    expect(byId.get('strategy-arena-castle-drop')).toMatchObject({
+      zh: '战略 · 竞技场隔墙拍堡与破墙',
+      py: 'zhanlvejingjichanggeqiangpaibaoyupoqiang',
+      pyi: 'zljjcgqpbypq',
+      href: '/strategy?map=arena&topic=castle-drop',
+      sub: '算施工、压金与破墙时间',
+    });
+    expect(byId.get('strategy-arena-castle-drop')?.aliases).toEqual(
+      expect.arrayContaining(['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙']),
+    );
+    expect(byId.get('strategy-arena-castle-drop')?.aliases).not.toContain('破墙攻防');
     expect(byId.get('strategy-arena-fast-imperial')).toMatchObject({
       zh: '战略 · 竞技场直帝火药推进',
       py: 'zhanlvejingjichangzhidihuoyaotuijin',

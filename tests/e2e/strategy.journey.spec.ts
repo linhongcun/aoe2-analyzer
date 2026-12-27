@@ -1,4 +1,4 @@
-/** 战略模块（issue 2644）全链路 E2E：首页 5 卡三列防挤压、窄桌面顶栏、地图导流与 POP 回焦、双专题与双主题 Axe。 */
+/** 战略模块（issue 2665）全链路 E2E：首页 5 卡三列防挤压、窄桌面顶栏、地图导流与 POP 回焦、纯单方双专题与双主题 Axe。 */
 import AxeBuilder from '@axe-core/playwright';
 import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
@@ -59,8 +59,10 @@ test('map strategy card navigates from arena and restores focus/scroll on browse
   expect(focusedId).toBe('map-strategy-link');
 });
 
-test('strategy workbench switches topics, sizes, handles bad query recovery, and passes Axe in light/dark', async ({ page }) => {
+test('strategy workbench switches single-civ topics, sizes, handles bad query recovery, and passes Axe in light/dark', async ({ page }) => {
   await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
+  await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
     await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
@@ -70,23 +72,28 @@ test('strategy workbench switches topics, sizes, handles bad query recovery, and
     expect(axe.violations, `relics ${theme} axe`).toEqual([]);
   }
 
-  // Switch to 4:1 preset and verify net gold difference 2,700
-  await page.getByRole('button', { name: '4:1' }).click();
-  await expect(page.locator('#strategy-results')).toContainText('2,700 金');
+  // Switch to 4 件 preset and verify 3,600 gold & 1v1 light ref
+  await page.getByRole('button', { name: '4 件' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('3,600 金');
+  await expect(page.locator('.st-relic-solo-note')).toContainText('1v1 控图参考');
 
-  // Switch to castle-drop topic and verify forward drop ledger & breach table
+  // Switch to castle-drop topic and verify forward drop ledger & breach cards + gate 64
   await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
   await expect(page.locator('#strategy-results')).toContainText('128.18 秒');
-  await expect(page.locator('#strategy-results')).toContainText('65.00 秒');
+  await expect(page.locator('#strategy-results')).toContainText('65.0 秒');
+  await expect(page.locator('#strategy-results')).toContainText('实闭门 · 护甲 6/6 · 105.0 秒');
 
-  // Verify 4v4 drops workshop travel total
+  // Verify 4v4 hides 1v1 note in relics and drops workshop travel total in castle-drop
   await page.getByRole('button', { name: '4v4' }).click();
   await expect(page.locator('#strategy-results')).toContainText('缺实测距离，暂不合计');
+  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await expect(page.locator('.st-relic-solo-note')).toHaveCount(0);
 
   // Bad query shows single alert banner
   await openRoute(page, '/strategy?map=arena&topic=castle-drop&task=food&wk=11', '#strategy-page', { viewport: { width: 390, height: 844 }, waitFonts: true });
   await expectNoHorizontalOverflow(page, 'strategy-mobile@390');
-  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('部分条件无效');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('已保留有效条件，暂停复制方案和工具链接。');
   const axeMob = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
   expect(axeMob.violations, 'castle-drop mobile axe').toEqual([]);
 });

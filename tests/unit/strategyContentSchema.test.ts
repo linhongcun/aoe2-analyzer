@@ -89,24 +89,35 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     expect(mapStrategiesSkeletonProblems(badSlice).some((p) => p.message.includes('missing-physical-slice'))).toBe(true);
 
     // Invalid Ajv2020 schema: reference-only without uncalculatedReason
-    const badSchema = structuredClone(rawStrategies);
-    const refItem = badSchema.maps[0]!.topics[0]!.highlights.find((h) => h.participates === 'reference-only')!;
-    delete (refItem as { uncalculatedReason?: string }).uncalculatedReason;
+    const badSchema = structuredClone(rawStrategies as unknown as Record<string, unknown>);
+    const badSchemaMaps = badSchema.maps as { topics: { highlights: { participates: string; uncalculatedReason?: string }[] }[] }[];
+    const refItem = badSchemaMaps[0]!.topics[0]!.highlights.find((h) => h.participates === 'reference-only')!;
+    delete refItem.uncalculatedReason;
     expect(validateDocument('data/content/map-strategies.json', badSchema).valid).toBe(false);
 
     // Single-civ contract (issue 2661): single forbids defaultOpp (including empty string); dual requires valid defaultOpp
-    const singleWithOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[2]!).defaultOpp = 'Italians';
     expect(validateDocument('data/content/map-strategies.json', singleWithOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const singleWithEmptyOpp = structuredClone(rawStrategies) as Record<string, unknown>;
+    const singleWithEmptyOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     ((singleWithEmptyOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[2]!).defaultOpp = '';
     expect(validateDocument('data/content/map-strategies.json', singleWithEmptyOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleWithEmptyOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
 
-    const dualMissingOpp = structuredClone(rawStrategies) as Record<string, unknown>;
-    delete ((dualMissingOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[0]!).defaultOpp;
+    const singleRelicsWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
+    ((singleRelicsWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[0]!).defaultOpp = 'Britons';
+    expect(validateDocument('data/content/map-strategies.json', singleRelicsWithOpp).valid).toBe(false);
+    expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleRelicsWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
+
+    const singleCdWithOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
+    ((singleCdWithOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[0]!.topics[1]!).defaultOpp = 'Teutons';
+    expect(validateDocument('data/content/map-strategies.json', singleCdWithOpp).valid).toBe(false);
+    expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: singleCdWithOpp }).some((p) => p.message.includes('single-civ-default-opp'))).toBe(true);
+
+    const dualMissingOpp = structuredClone(rawStrategies as unknown as Record<string, unknown>);
+    delete ((dualMissingOpp as { maps: { topics: Record<string, unknown>[] }[] }).maps[1]!.topics[0]!).defaultOpp;
     expect(validateDocument('data/content/map-strategies.json', dualMissingOpp).valid).toBe(false);
     expect(mapStrategiesSkeletonProblems({ ...baseArgs(), strategies: dualMissingOpp }).some((p) => p.message.includes('unknown-civ'))).toBe(true);
   });
@@ -155,16 +166,23 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 264
     expect([...castleDrop].some((f) => f.startsWith('src/features/relicIncome/'))).toBe(false);
     expect([...castleDrop].some((f) => f.includes('MixedDuel'))).toBe(false);
 
-    // 3. Relic panel must not statically import mapModels / MixedDuel / features/relicIncome
+    // 3. Relic panel must not statically import mapModels / MixedDuel / features/relicIncome / sim2d engine
     const relicPanel = walkStaticClosure([
       'src/features/strategy/adapters/arenaRelicsAdapter.tsx',
       'src/domain/strategyArenaRelics.ts',
     ]);
-    for (const forbidden of ['src/data/mapModels.ts', 'data/game/mapModels.json']) {
+    for (const forbidden of [
+      'src/data/mapModels.ts',
+      'data/game/mapModels.json',
+      'src/domain/sim2d/engine.ts',
+      'src/domain/sim2d/workerClient.ts',
+      'src/domain/sim2d/index.ts',
+    ]) {
       expect(relicPanel.has(forbidden), `relic panel leaked ${forbidden}`).toBe(false);
     }
     expect([...relicPanel].some((f) => f.startsWith('src/features/relicIncome/'))).toBe(false);
     expect([...relicPanel].some((f) => f.includes('MixedDuel'))).toBe(false);
+    expect([...castleDrop].some((f) => f.includes('strategyArenaAntiFastImperial'))).toBe(false);
 
     // Verify no #/relic-income links in strategy source
     const deepLinksSrc = readFileSync('src/domain/strategyDeepLinks.ts', 'utf8');

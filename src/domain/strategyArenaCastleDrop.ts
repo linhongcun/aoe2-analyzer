@@ -1,14 +1,15 @@
-/** 竞技场专题二「隔墙前置拍堡与破墙攻防账」纯领域引擎（issue 2644，零 relicIncome / mapModel 静态边）。 */
+/** 竞技场专题二「隔墙拍堡破墙」纯单方领域引擎（issue 2665，零 relicIncome / 反直帝依赖）。 */
 import type { Core } from '../data';
 import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
 import { constructionTechs, type ConstructionTask } from './construction';
+import { mainAttackType } from './duelFighter';
 import { calculateBreachLedger, evaluateRangeCoverage } from './mapAnalysisCombat';
 import type { BreachLedgerResult, ForwardDropLedgerResult, RangeCoverageResult } from './mapAnalysisTypes';
-import { dedupeDefenderCaveats, type DedupedDefenderCaveat } from './mapDefenderCaveats';
 import { calculateForwardDropLedger } from './mapForwardDrop';
 import type { DistanceMetric, DistanceTier, MapEnemyGoldPosition, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import { createMapAnalysisContext } from './mapTravelCore';
 import { productionTechAge } from './productionTechAge';
+import { makeSimContext, simulate } from './simulator';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 
@@ -16,15 +17,71 @@ export type CastleDropFrom = 'tc' | 'gate';
 export type CastleDropTaskParam = 'wood' | 'farm' | 'gold' | 'stone' | 'none';
 
 export interface ArenaCastleDropState {
-  readonly from: CastleDropFrom; readonly tier: DistanceTier; readonly builders: number;
-  readonly task: CastleDropTaskParam; readonly wk: number; readonly fm: number; readonly sb: number;
-  readonly ct: readonly number[]; readonly gp: MapEnemyGoldPosition; readonly rt: readonly number[];
-  readonly su: number; readonly sn: number;
+  readonly from: CastleDropFrom;
+  readonly tier: DistanceTier;
+  readonly builders: number;
+  readonly task: CastleDropTaskParam;
+  readonly wk: number;
+  readonly fm: number;
+  readonly sb: number;
+  readonly ct: readonly number[];
+  readonly gp: MapEnemyGoldPosition;
+  readonly rt: readonly number[];
+  readonly su: number;
+  readonly sn: number;
 }
 
 export const CASTLE_OWN_QUERY_KEYS = ['from', 'tier', 'b', 'task', 'wk', 'fm', 'sb', 'ct', 'gp', 'rt', 'su', 'sn'] as const;
+const COMMON_QUERY_KEYS: ReadonlySet<string> = new Set(['map', 'topic', 'size', 'civ', 'opp', 'age']);
 const CASTLE_OWN_KEY_SET: ReadonlySet<string> = new Set(CASTLE_OWN_QUERY_KEYS);
 export const CASTLE_SIEGE_UNIT_OPTIONS = [1258, 422, 548, 1746, 1744, 440, 280, 1904] as const;
+
+/** DE 188329 实闭石城门 64 护甲（独立内建，严禁导入反直帝模块）。 */
+export const CASTLE_DROP_GATE_64_ARMS: Readonly<Record<number, number>> = {
+  3: 6, 4: 6, 11: 20, 13: 0, 21: 0, 22: 0, 31: 6,
+};
+
+const ATK_CLASS_BY_LABEL: Readonly<Record<string, number>> = {
+  穿刺: 3, 近战: 4, 所有建筑: 11, 建筑: 11, 石质防御: 13, 标准建筑: 21,
+  '城墙/城门': 22, 城墙与城门: 22, 城堡: 26, 特殊近战: 31,
+};
+
+export function fmtPlainDec(n: number): string {
+  if (!Number.isFinite(n) || n === 0) return '0';
+  const s = String(n);
+  if (!/[eE]/.test(s)) return s;
+  const neg = s.startsWith('-');
+  const [mant = '0', expRaw = '0'] = (neg ? s.slice(1) : s).split(/[eE]/);
+  const exp = Number(expRaw);
+  const [intPart = '0', fracPart = ''] = mant.split('.');
+  const digits = intPart + fracPart;
+  const pointPos = intPart.length + exp;
+  const raw = pointPos <= 0
+    ? `0.${'0'.repeat(-pointPos)}${digits}`
+    : pointPos >= digits.length
+      ? `${digits}${'0'.repeat(pointPos - digits.length)}`
+      : `${digits.slice(0, pointPos)}.${digits.slice(pointPos)}`;
+  const out = raw.replace(/\.?0+$/, '') || '0';
+  return neg && out !== '0' ? `-${out}` : out;
+}
+
+function isSiegeUnitTrainable(core: Core, trees: Trees, civ: string, unitId: number, age: StrategyAge): boolean {
+  const u = core.unitById[unitId];
+  if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', unitId)) return false;
+  return availableUnitAge(civ, unitId, u.age, treeNodeEarliestAge(trees, civ, 'u', unitId)) <= age;
+}
+
+/** 统一默认攻城单位：52 国取攻城锤 1258，4 南亚国取装甲战象 1744。 */
+export function defaultSiegeUnitForCiv(core: Core | undefined, trees: Trees | undefined, civ: string, age: StrategyAge): number {
+  if (core && trees) {
+    if (isSiegeUnitTrainable(core, trees, civ, 1258, age)) return 1258;
+    if (isSiegeUnitTrainable(core, trees, civ, 1744, age)) return 1744;
+    for (const id of CASTLE_SIEGE_UNIT_OPTIONS) {
+      if (isSiegeUnitTrainable(core, trees, civ, id, age)) return id;
+    }
+  }
+  return civ === 'Bengalis' || civ === 'Dravidians' || civ === 'Gurjaras' || civ === 'Hindustanis' ? 1744 : 1258;
+}
 
 export function defaultRangeTechsForCiv(core: Core, trees: Trees, civ: string, age: StrategyAge): number[] {
   const fletching = core.techById[199];
@@ -36,8 +93,18 @@ export function defaultRangeTechsForCiv(core: Core, trees: Trees, civ: string, a
 
 export function createDefaultArenaCastleDropState(core?: Core, trees?: Trees, civ = 'Spanish', age: StrategyAge = 3): ArenaCastleDropState {
   return {
-    from: 'tc', tier: 'typical', builders: 8, task: 'wood', wk: 3, fm: 0, sb: 0,
-    ct: [], gp: 'forward', rt: core && trees ? defaultRangeTechsForCiv(core, trees, civ, age) : [199], su: 1258, sn: 1,
+    from: 'tc',
+    tier: 'typical',
+    builders: 8,
+    task: 'wood',
+    wk: 3,
+    fm: 0,
+    sb: 0,
+    ct: [],
+    gp: 'forward',
+    rt: core && trees ? defaultRangeTechsForCiv(core, trees, civ, age) : [199],
+    su: defaultSiegeUnitForCiv(core, trees, civ, age),
+    sn: 1,
   };
 }
 
@@ -71,38 +138,45 @@ const parseTechCsv = (raw: string): number[] | null => {
 export function availableCastleDropTechsForCiv(
   core: Core, trees: Trees, civ: string, age: StrategyAge, task: CastleDropTaskParam = 'wood',
 ): readonly { id: number; zh: string }[] {
-  const cCtx = { core, trees };
-  const probe = constructionTechs(cCtx, {
+  const probe = constructionTechs({ core, trees }, {
     buildingId: 82, civ, age, techs: [], builders: '8', baseline: '1', hasTownCenter: true,
     task: taskParamToConstructionTask(task === 'none' ? 'wood' : task), walk: '3', farm: '0',
   });
   const ids = new Set<number>(probe.map((t) => t.id));
   for (const id of [54, 213, 249]) {
     const t = core.techById[id];
-    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && productionTechAge(t, civ) <= age) {
-      ids.add(id);
-    }
+    if (t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', id) && productionTechAge(t, civ) <= age) ids.add(id);
   }
-  return [...ids].sort((a, b) => a - b).flatMap((id) => {
+  return [...ids].sort((a, b) => a - b).flatMap((id) => (core.techById[id] ? [{ id, zh: core.techById[id]!.zh }] : []));
+}
+
+export function availableRangeTechsForCiv(core: Core, trees: Trees, civ: string, age: StrategyAge): readonly { id: number; zh: string }[] {
+  return [199, 200].flatMap((id) => {
     const t = core.techById[id];
-    return t ? [{ id, zh: t.zh }] : [];
+    if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', id) || militaryTechAge(civ, id, t.age) > age) return [];
+    return [{ id, zh: t.zh }];
   });
 }
 
-function isSiegeUnitTrainable(core: Core, trees: Trees, civ: string, unitId: number, age: StrategyAge): boolean {
-  const u = core.unitById[unitId];
-  if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', unitId)) return false;
-  return availableUnitAge(civ, unitId, u.age, treeNodeEarliestAge(trees, civ, 'u', unitId)) <= age;
+export function availableSiegeUnitsForCiv(
+  core: Core, trees: Trees, civ: string, age: StrategyAge, extraUnitId?: number | null,
+): readonly { id: number; zh: string; supported: boolean }[] {
+  const seen = new Set<number>();
+  const out: { id: number; zh: string; supported: boolean }[] = [];
+  const push = (id: number) => {
+    if (seen.has(id) || !isSiegeUnitTrainable(core, trees, civ, id, age)) return;
+    const u = core.unitById[id];
+    if (!u) return;
+    seen.add(id);
+    out.push({ id, zh: u.zh, supported: id !== 440 && id !== 280 && id !== 1904 });
+  };
+  for (const id of CASTLE_SIEGE_UNIT_OPTIONS) push(id);
+  if (extraUnitId !== undefined && extraUnitId !== null) push(extraUnitId);
+  return out;
 }
 
-/** 递归展开并校验采集/施工/移速科技前置链（如手推车 249 补独轮推车 213，issue 2644 R2 P1-3）。 */
 export function expandCastleDropTechPrereqs(
-  core: Core,
-  trees: Trees,
-  civ: string,
-  age: StrategyAge,
-  ids: readonly number[],
-  allowedSet?: ReadonlySet<number>,
+  core: Core, trees: Trees, civ: string, age: StrategyAge, ids: readonly number[], allowedSet?: ReadonlySet<number>,
 ): { readonly expanded: number[]; readonly invalidIds: number[] } {
   const allowed = allowedSet ?? new Set([
     ...availableCastleDropTechsForCiv(core, trees, civ, age, 'wood').map((t) => t.id),
@@ -121,10 +195,7 @@ export function expandCastleDropTechPrereqs(
     }
     if (t.pre !== null && t.pre !== undefined) {
       visit(t.pre);
-      if (invalid.has(t.pre)) {
-        invalid.add(id);
-        return;
-      }
+      if (invalid.has(t.pre)) { invalid.add(id); return; }
     }
     out.add(id);
   };
@@ -132,34 +203,22 @@ export function expandCastleDropTechPrereqs(
   return { expanded: [...out].sort((a, b) => a - b), invalidIds: [...invalid].sort((a, b) => a - b) };
 }
 
-/** 原子切换文明或时代时清理拍堡失效科技与攻城单位（issue 2644）。 */
 export function sanitizeArenaCastleDropForCivOrAge(
-  prev: ArenaCastleDropState,
-  prevCiv: string,
-  nextCiv: string,
-  nextAge: StrategyAge,
-  core: Core,
-  trees: Trees,
+  prev: ArenaCastleDropState, prevCiv: string, nextCiv: string, nextAge: StrategyAge, core: Core, trees: Trees,
 ): { readonly state: ArenaCastleDropState; readonly removedLabels: readonly string[] } {
   const removed: string[] = [];
   const validRange = new Set(availableRangeTechsForCiv(core, trees, nextCiv, nextAge).map((t) => t.id));
   const rt = prev.rt.filter((id) => validRange.has(id));
-  if (!(prevCiv !== nextCiv && prev.rt.length === 0) && rt.length !== prev.rt.length) {
-    removed.push('射程科技');
-  }
+  if (!(prevCiv !== nextCiv && prev.rt.length === 0) && rt.length !== prev.rt.length) removed.push('射程科技');
   const finalRt = prevCiv !== nextCiv && prev.rt.length > 0 && rt.length === 0
-    ? defaultRangeTechsForCiv(core, trees, nextCiv, nextAge)
-    : rt;
+    ? defaultRangeTechsForCiv(core, trees, nextCiv, nextAge) : rt;
   const validCt = new Set(availableCastleDropTechsForCiv(core, trees, nextCiv, nextAge, prev.task).map((t) => t.id));
   const ct = prev.ct.filter((id) => validCt.has(id));
   if (ct.length !== prev.ct.length) removed.push('采集与移速科技');
   let su = prev.su;
   if (!isSiegeUnitTrainable(core, trees, nextCiv, su, nextAge)) {
-    const first = availableSiegeUnitsForCiv(core, trees, nextCiv, nextAge)[0];
-    if (first) {
-      su = first.id;
-      removed.push('攻城单位');
-    }
+    su = defaultSiegeUnitForCiv(core, trees, nextCiv, nextAge);
+    removed.push('攻城单位');
   }
   return { state: { ...prev, rt: finalRt, ct, su }, removedLabels: removed };
 }
@@ -169,17 +228,17 @@ export function parseArenaCastleDropQuery(
 ): { state: ArenaCastleDropState; invalidFields: StrategyInvalidField[]; droppedNotices: string[] } {
   const def = createDefaultArenaCastleDropState(core, trees, civ, age);
   const invalid: StrategyInvalidField[] = [];
-  const readOne = (k: string, label: string): string | null => {
+  const readOne = (k: string, label: string, fieldId?: string): string | null => {
     const vals = sp.getAll(k);
     if (vals.length === 0) return null;
-    if (vals.length > 1) { invalid.push({ param: k, label, reason: `参数 ${k} 重复。` }); return null; }
+    if (vals.length > 1) { invalid.push({ param: k, ...(fieldId ? { fieldId } : {}), label, reason: `参数 ${k} 重复。` }); return null; }
     const v = vals[0] ?? '';
-    if (!v.trim()) { invalid.push({ param: k, label, reason: `参数 ${k} 不能为空。` }); return null; }
+    if (!v.trim()) { invalid.push({ param: k, ...(fieldId ? { fieldId } : {}), label, reason: `参数 ${k} 不能为空。` }); return null; }
     return v;
   };
   for (const k of new Set(sp.keys())) {
-    if (['map', 'topic', 'size', 'civ', 'opp', 'age'].includes(k)) continue;
-    if (!CASTLE_OWN_KEY_SET.has(k)) invalid.push({ param: k, label: k, reason: `拍堡专题不支持参数 ${k}。` });
+    if (COMMON_QUERY_KEYS.has(k)) continue;
+    if (!CASTLE_OWN_KEY_SET.has(k)) invalid.push({ param: k, label: k, reason: `参数 ${k} 不适用于本专题。` });
   }
   let from = def.from;
   const rawFrom = readOne('from', '村民出发点');
@@ -194,38 +253,38 @@ export function parseArenaCastleDropQuery(
     else invalid.push({ param: 'tier', label: '距离分位', reason: `无效分位 ${rawTier}。` });
   }
   let builders = def.builders;
-  const rawB = readOne('b', '施工村民');
+  const rawB = readOne('b', '施工村民', 'cd-builders');
   if (rawB !== null) {
     const n = parseIntInRange(rawB, 1, 200);
     if (n !== null) builders = n;
     else invalid.push({ param: 'b', fieldId: 'cd-builders', label: '施工村民', reason: '施工人数须为 1 至 200 的整数。' });
   }
   let task = def.task;
-  const rawTask = readOne('task', '原采集任务');
+  const rawTask = readOne('task', '原采集任务', 'cd-task');
   if (rawTask !== null) {
     if (rawTask === 'wood' || rawTask === 'farm' || rawTask === 'gold' || rawTask === 'stone' || rawTask === 'none') task = rawTask;
     else invalid.push({ param: 'task', fieldId: 'cd-task', label: '原采集任务', reason: `无效采集任务 ${rawTask}（请使用 wood/farm/gold/stone/none）。` });
   }
   let wk = def.wk;
-  const rawWk = readOne('wk', '木金石步距');
+  const rawWk = readOne('wk', '木金石步距', 'cd-walk');
   if (rawWk !== null) {
     const n = parseTileStep(rawWk);
     if (n !== null) wk = n;
     else invalid.push({ param: 'wk', fieldId: 'cd-walk', label: '木金石步距', reason: '步距须为 0–10 格且最多 3 位小数。' });
   }
   let fm = def.fm;
-  const rawFm = readOne('fm', '农田步距');
+  const rawFm = readOne('fm', '农田步距', 'cd-farm');
   if (rawFm !== null) {
     const n = parseTileStep(rawFm);
     if (n !== null) fm = n;
     else invalid.push({ param: 'fm', fieldId: 'cd-farm', label: '农田步距', reason: '农田步距须为 0–10 格且最多 3 位小数。' });
   }
   let sb = def.sb;
-  const rawSb = readOne('sb', '墙外退距');
+  const rawSb = readOne('sb', '墙外退距', 'cd-setback');
   if (rawSb !== null) {
     const n = parseNonNeg(rawSb);
     if (n !== null) sb = n;
-    else invalid.push({ param: 'sb', fieldId: 'cd-setback', label: '墙外退距', reason: '格数不能小于 0。' });
+    else invalid.push({ param: 'sb', fieldId: 'cd-setback', label: '墙外退距', reason: '格数须为 0–100。' });
   }
   let ct: number[] = [];
   const rawCt = readOne('ct', '采集与移速科技');
@@ -234,18 +293,16 @@ export function parseArenaCastleDropQuery(
     if (parsed === null) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `无效科技列表 ${rawCt}。` });
     else {
       const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, civ, age, parsed);
-      if (invalidIds.length > 0) {
-        invalid.push({ param: 'ct', label: '采集与移速科技', reason: `当前文明或时代不可用科技或其前置：${invalidIds.join('、')}。` });
-      }
+      if (invalidIds.length > 0) invalid.push({ param: 'ct', label: '采集与移速科技', reason: `当前文明或时代不可用科技或其前置：${invalidIds.join('、')}。` });
       ct = expanded;
     }
   }
   let gp: MapEnemyGoldPosition = def.gp;
-  const rawGp = readOne('gp', '敌方主金位置');
+  const rawGp = readOne('gp', '目标主金朝向');
   if (rawGp !== null) {
     if (rawGp === 'front') gp = 'forward';
     else if (rawGp === 'unknown' || rawGp === 'forward' || rawGp === 'back') gp = rawGp;
-    else invalid.push({ param: 'gp', label: '敌方主金位置', reason: `无效主金位置 ${rawGp}。` });
+    else invalid.push({ param: 'gp', label: '目标主金朝向', reason: `无效主金朝向 ${rawGp}。` });
   }
   let rt: number[] = [...def.rt];
   const rawRt = readOne('rt', '射程科技');
@@ -256,32 +313,28 @@ export function parseArenaCastleDropQuery(
       const allowedRt = new Set(availableRangeTechsForCiv(core, trees, civ, age).map((t) => t.id));
       const badRt = parsed.filter((id) => !allowedRt.has(id));
       if (badRt.length > 0) invalid.push({ param: 'rt', label: '射程科技', reason: `当前文明或时代不可用射程科技：${badRt.join('、')}。` });
-      else if (parsed.includes(200) && !parsed.includes(199)) {
-        invalid.push({ param: 'rt', label: '射程科技', reason: '锥子箭须先研究前置科技箭羽。' });
-      }
+      else if (parsed.includes(200) && !parsed.includes(199)) invalid.push({ param: 'rt', label: '射程科技', reason: '锥子箭须先研究前置科技箭羽。' });
       rt = parsed.filter((id) => allowedRt.has(id));
     }
   }
   let su = def.su;
-  const rawSu = readOne('su', '攻城单位');
+  const rawSu = readOne('su', '攻城单位', 'cd-siege-unit');
   if (rawSu !== null) {
     const id = parseIntInRange(rawSu, 1, 100_000);
     if (id !== null && core.unitById[id]) {
       if (!isSiegeUnitTrainable(core, trees, civ, id, age)) {
         invalid.push({ param: 'su', fieldId: 'cd-siege-unit', label: '攻城单位', reason: `当前文明或时代无法训练 ${core.unitById[id]!.zh}。` });
-      } else {
-        su = id;
-      }
+      } else su = id;
     } else invalid.push({ param: 'su', fieldId: 'cd-siege-unit', label: '攻城单位', reason: `无效攻城单位 ${rawSu}。` });
   }
   let sn = def.sn;
-  const rawSn = readOne('sn', '攻城数量');
+  const rawSn = readOne('sn', '攻城数量', 'cd-siege-qty');
   if (rawSn !== null) {
     const n = parseIntInRange(rawSn, 1, 40);
     if (n !== null) sn = n;
     else invalid.push({ param: 'sn', fieldId: 'cd-siege-qty', label: '攻城数量', reason: '请输入 1–40 的整数。' });
   }
-  return { state: { from, tier, builders, task, wk, fm, sb, ct, gp: gp === 'forward' ? 'forward' : gp, rt, su, sn }, invalidFields: invalid, droppedNotices: [] };
+  return { state: { from, tier, builders, task, wk, fm, sb, ct, gp, rt, su, sn }, invalidFields: invalid, droppedNotices: [] };
 }
 
 export function encodeArenaCastleDropQuery(
@@ -289,30 +342,160 @@ export function encodeArenaCastleDropQuery(
 ): Record<string, string | undefined> {
   const defRt = defaultRangeTechsForCiv(core, trees, civ, age).sort((a, b) => a - b).join(',');
   const normRt = [...new Set(state.rt)].sort((a, b) => a - b).join(',');
-  const gpParam = state.gp === 'forward' ? undefined : state.gp;
+  const defSu = defaultSiegeUnitForCiv(core, trees, civ, age);
   const effCt = state.ct.length ? expandCastleDropTechPrereqs(core, trees, civ, age, state.ct).expanded : [];
   return {
     from: state.from !== 'tc' ? state.from : undefined,
     tier: state.tier !== 'typical' ? state.tier : undefined,
     b: state.builders !== 8 ? String(state.builders) : undefined,
     task: state.task !== 'wood' ? state.task : undefined,
-    wk: state.wk !== 3 ? String(state.wk) : undefined,
-    fm: state.fm !== 0 ? String(state.fm) : undefined,
-    sb: state.sb !== 0 ? String(state.sb) : undefined,
+    wk: state.wk !== 3 ? fmtPlainDec(state.wk) : undefined,
+    fm: state.fm !== 0 ? fmtPlainDec(state.fm) : undefined,
+    sb: state.sb !== 0 ? fmtPlainDec(state.sb) : undefined,
     ct: effCt.length ? effCt.join(',') : undefined,
-    gp: gpParam,
+    gp: state.gp === 'forward' ? undefined : state.gp,
     rt: normRt === '' ? 'none' : normRt !== defRt ? normRt : undefined,
-    su: state.su !== 1258 ? String(state.su) : undefined,
+    su: state.su !== defSu ? String(state.su) : undefined,
     sn: state.sn !== 1 ? String(state.sn) : undefined,
   };
 }
 
+/** 按键增量补丁，绝不洗掉无关坏参。 */
+export function patchArenaCastleDropQuery(
+  currentSp: URLSearchParams,
+  nextState: ArenaCastleDropState,
+  changedKeys: readonly (typeof CASTLE_OWN_QUERY_KEYS)[number][],
+  core: Core, trees: Trees, civ: string, age: StrategyAge,
+): URLSearchParams {
+  const nextSp = new URLSearchParams(currentSp);
+  const enc = encodeArenaCastleDropQuery(nextState, core, trees, civ, age);
+  for (const k of changedKeys) {
+    const val = enc[k];
+    if (val === undefined) nextSp.delete(k);
+    else nextSp.set(k, val);
+  }
+  return nextSp;
+}
+
+function pruneCastleDropParams(
+  nextSp: URLSearchParams,
+  nextCiv: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+  prevInvalid: ReadonlySet<string>,
+  effectivePrevSu: number,
+  normalizeDefaultSu: boolean,
+): readonly string[] {
+  const removed: string[] = [];
+  if (!prevInvalid.has('rt')) {
+    const rtVals = nextSp.getAll('rt');
+    if (rtVals.length === 1 && rtVals[0] && rtVals[0] !== 'none') {
+      const parsed = parseTechCsv(rtVals[0]);
+      if (parsed !== null) {
+        const allowed = new Set(availableRangeTechsForCiv(core, trees, nextCiv, nextAge).map((t) => t.id));
+        const kept = parsed.filter((id) => allowed.has(id));
+        if (kept.length !== parsed.length) removed.push('射程科技');
+        if (kept.length > 0) nextSp.set('rt', kept.join(','));
+        else nextSp.delete('rt');
+      }
+    }
+  }
+  if (!prevInvalid.has('ct')) {
+    const ctVals = nextSp.getAll('ct');
+    if (ctVals.length === 1 && ctVals[0] && ctVals[0] !== 'none') {
+      const parsed = parseTechCsv(ctVals[0]);
+      if (parsed !== null) {
+        const { expanded, invalidIds } = expandCastleDropTechPrereqs(core, trees, nextCiv, nextAge, parsed);
+        if (invalidIds.length > 0) removed.push('采集与移速科技');
+        if (expanded.length > 0) nextSp.set('ct', expanded.join(','));
+        else nextSp.delete('ct');
+      }
+    }
+  }
+  // P1-1: 切换前原本非法的 su（如 Gurjaras&su=1258）原样保留；原本合法（含默认省略）但在新条件不可训练时重选并提示。
+  if (!prevInvalid.has('su')) {
+    const defSu = defaultSiegeUnitForCiv(core, trees, nextCiv, nextAge);
+    if (!isSiegeUnitTrainable(core, trees, nextCiv, effectivePrevSu, nextAge)) {
+      nextSp.delete('su');
+      removed.push('攻城单位');
+    } else if (normalizeDefaultSu) {
+      const suVals = nextSp.getAll('su');
+      if (suVals.length === 1 && suVals[0] && parseIntInRange(suVals[0], 1, 100_000) === defSu) {
+        nextSp.delete('su');
+      }
+    }
+  }
+  return removed;
+}
+
+/** 增量切换文明：保留仍可用的合法 su，否则重选并提示；原样保留未修正坏参。 */
+export function patchArenaCastleDropCiv(
+  currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees, prevCiv?: string,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevCiv = prevCiv ?? currentSp.get('civ') ?? 'Spanish';
+  const prevParsed = parseArenaCastleDropQuery(currentSp, core, trees, effPrevCiv, age);
+  const prevInvalid = new Set(prevParsed.invalidFields.map((f) => f.param));
+  const nextSp = new URLSearchParams(currentSp);
+  nextSp.set('civ', nextCiv);
+  return {
+    nextSp,
+    removedLabels: pruneCastleDropParams(nextSp, nextCiv, age, core, trees, prevInvalid, prevParsed.state.su, true),
+  };
+}
+
+/** 增量切换时代：仅清理原本合法但新时代失效的 rt/ct/su，原样保留未修正坏参。 */
+export function patchArenaCastleDropAge(
+  currentSp: URLSearchParams, nextAge: StrategyAge, civ: string, core: Core, trees: Trees, prevAge?: StrategyAge,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const effPrevAge: StrategyAge = prevAge ?? (currentSp.get('age') === '4' ? 4 : 3);
+  const prevParsed = parseArenaCastleDropQuery(currentSp, core, trees, civ, effPrevAge);
+  const prevInvalid = new Set(prevParsed.invalidFields.map((f) => f.param));
+  const nextSp = new URLSearchParams(currentSp);
+  if (nextAge === 3) nextSp.delete('age');
+  else nextSp.set('age', String(nextAge));
+  return {
+    nextSp,
+    removedLabels: pruneCastleDropParams(nextSp, civ, nextAge, core, trees, prevInvalid, prevParsed.state.su, false),
+  };
+}
+
+/** 独立内建实闭石城门 64 攻击秒数计算（仅由 supported 门控调用，支持 +377 引擎校验）。 */
+export function computeGate64BreachSeconds(
+  core: Core, trees: Trees, unitId: number, civ: string, age: StrategyAge,
+  appliedTechIds: readonly number[], count: number, targetHp: number,
+): number | null {
+  const u = core.unitById[unitId];
+  if (!u || count < 1 || !Number.isFinite(targetHp) || targetHp <= 0) return null;
+  const simCtx = makeSimContext(core.techs, trees);
+  const stats = simulate(simCtx, u, civ, age, new Set(appliedTechIds), new Set());
+  const atkMap: Record<number, number> = {};
+  for (const [lbl, amt] of u.atks ?? []) {
+    const cid = ATK_CLASS_BY_LABEL[lbl];
+    if (cid !== undefined) atkMap[cid] = amt;
+  }
+  atkMap[mainAttackType(u) === '穿刺' ? 3 : 4] = stats.atk;
+  for (const [lbl, val] of Object.entries(stats.bonus)) {
+    const cid = ATK_CLASS_BY_LABEL[lbl];
+    if (cid !== undefined) atkMap[cid] = val;
+  }
+  let rawDmg = 0;
+  for (const [k, arm] of Object.entries(CASTLE_DROP_GATE_64_ARMS)) {
+    const cid = Number(k);
+    if (atkMap[cid] !== undefined) rawDmg += Math.max(0, atkMap[cid]! - arm);
+  }
+  const damage = Math.max(1, Math.round(rawDmg));
+  const hits = Math.ceil(targetHp / damage);
+  const volleys = Math.ceil(hits / count);
+  const rof = stats.rof > 0 ? stats.rof : u.rof;
+  return (volleys - 1) * rof;
+}
+
 function walkableMetric(raw: DistanceMetric): DistanceMetric {
   if (raw.status !== 'known') return raw;
-  if (raw.walkableCompanion?.range) {
-    return { ...raw, range: raw.walkableCompanion.range, measurementBasis: 'walkable_path_bfs' };
-  }
-  return raw;
+  return raw.walkableCompanion?.range
+    ? { ...raw, range: raw.walkableCompanion.range, measurementBasis: 'walkable_path_bfs' }
+    : raw;
 }
 
 export interface ArenaCastleDropLedger {
@@ -324,13 +507,13 @@ export interface ArenaCastleDropLedger {
   readonly goldExposure: { readonly forwardCount: number; readonly totalSpawns: number; readonly forwardRatioPct: number; readonly within10Count: number; readonly within10Total: number } | null;
   readonly breachWall: BreachLedgerResult;
   readonly breachGate: BreachLedgerResult;
+  readonly breachGate64Seconds: number | null;
   readonly workshopTravelUnknown: boolean;
-  readonly defenderCaveats: readonly DedupedDefenderCaveat[];
   readonly travelMetricUsed: DistanceMetric | null;
 }
 
 export function computeArenaCastleDropLedger(
-  state: ArenaCastleDropState, _size: MapMatchSize, civ: string, opp: string, age: StrategyAge,
+  state: ArenaCastleDropState, _size: MapMatchSize, civ: string, age: StrategyAge,
   model: MapPhysicalModel | null, core: Core, trees: Trees,
 ): ArenaCastleDropLedger {
   const analysisCtx = createMapAnalysisContext(core, trees);
@@ -351,19 +534,17 @@ export function computeArenaCastleDropLedger(
   const stoneUsed = forwardDrop.effectiveBuildingCost?.Stone ?? 0;
   const stoneSharePct = insideStoneTotal > 0 && stoneUsed > 0 ? (stoneUsed / insideStoneTotal) * 100 : null;
 
-  // 压金覆盖仅传 mainGoldToWallTiles（未含墙厚），仅加一次墙厚 1 + 外退 sb。
   const targetGoldMetric: DistanceMetric = state.gp === 'forward' && model
     ? model.distances.mainGoldToWallTiles
     : {
         status: 'unknown', range: null, unit: 'tiles',
-        reason: state.gp === 'back' ? '后置主金缺少可用的对敌墙距离，无法判定覆盖。切回前置主金可查看参考。' : '主金位置未知，暂无法判定覆盖。',
-        provenance: { kind: 'unknown', version: 'DE Update 188329', sourceRef: 'gold_pos', unit: 'tiles', conditions: '', summary: '主金方位未前置。' },
+        reason: state.gp === 'back' ? '朝后主金缺少可用隔墙距离，无法判定覆盖。改看朝前主金可查看参考。' : '主金朝向未知，暂无法判定覆盖。',
+        provenance: { kind: 'unknown', version: 'DE Update 188329', sourceRef: 'gold_pos', unit: 'tiles', conditions: '', summary: '主金朝向未前置。' },
       };
   const rangeCoverage = evaluateRangeCoverage(analysisCtx, {
     buildingId: 82, civ, age, techIds: state.rt, targetDistanceInsideWall: targetGoldMetric,
     wallThicknessTiles: 1, wallExternalSetbackTiles: state.sb,
   });
-
   const goldExposure = model?.goldExposureStats && model.enclosureProfile
     ? {
         forwardCount: model.goldExposureStats.sectorCounts.forward,
@@ -376,35 +557,26 @@ export function computeArenaCastleDropLedger(
 
   const workshopDist = model ? model.distances.forwardWorkshopToEnemyWallTiles : unknownDist;
   const workshopTravelUnknown = workshopDist.status === 'unknown';
+  // 纯通用建筑口径：defenderCiv 固定传 ''，出站 #/siege 自动省略 dciv。
   const breachWall = calculateBreachLedger(analysisCtx, {
-    attackerCiv: civ, attackerAge: age, defenderCiv: opp, defenderAge: age,
+    attackerCiv: civ, attackerAge: age, defenderCiv: '', defenderAge: age,
     targetBuildingId: 117, unitId: state.su, count: state.sn, travelDistance: workshopDist, attackerTechIds: state.ct,
   });
   const breachGate = calculateBreachLedger(analysisCtx, {
-    attackerCiv: civ, attackerAge: age, defenderCiv: opp, defenderAge: age,
+    attackerCiv: civ, attackerAge: age, defenderCiv: '', defenderAge: age,
     targetBuildingId: 487, unitId: state.su, count: state.sn, travelDistance: workshopDist, attackerTechIds: state.ct,
   });
+  // P1-2 严格门控：仅 supported + verified + siegeConfig !== null + targetHp !== null 才计算实闭门 64 副注。
+  const breachGate64Seconds =
+    breachGate.breachStatus === 'supported' &&
+    breachGate.siegeResult?.verified === true &&
+    breachGate.siegeConfig !== null &&
+    breachGate.targetHp !== null
+      ? computeGate64BreachSeconds(core, trees, state.su, civ, age, breachGate.appliedSiegeTechIds, state.sn, breachGate.targetHp)
+      : null;
+
   return {
     forwardDrop, travelTierSeconds, totalTierSeconds, stoneSharePct, rangeCoverage, goldExposure,
-    breachWall, breachGate, workshopTravelUnknown,
-    defenderCaveats: dedupeDefenderCaveats([breachWall, breachGate], core.buildingById),
-    travelMetricUsed: model ? travelMetric : null,
+    breachWall, breachGate, breachGate64Seconds, workshopTravelUnknown, travelMetricUsed: model ? travelMetric : null,
   };
-}
-
-export function availableSiegeUnitsForCiv(core: Core, trees: Trees, civ: string, age: StrategyAge): readonly { id: number; zh: string; supported: boolean }[] {
-  return CASTLE_SIEGE_UNIT_OPTIONS.flatMap((id) => {
-    const u = core.unitById[id];
-    if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', id)) return [];
-    if (availableUnitAge(civ, id, u.age, treeNodeEarliestAge(trees, civ, 'u', id)) > age) return [];
-    return [{ id, zh: u.zh, supported: id !== 440 && id !== 280 && id !== 1904 }];
-  });
-}
-
-export function availableRangeTechsForCiv(core: Core, trees: Trees, civ: string, age: StrategyAge): readonly { id: number; zh: string }[] {
-  return [199, 200].flatMap((id) => {
-    const t = core.techById[id];
-    if (!t || !t.civs.includes(civ) || !hasLitTreeNode(trees, civ, 't', id) || militaryTechAge(civ, id, t.age) > age) return [];
-    return [{ id, zh: t.zh }];
-  });
 }

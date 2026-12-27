@@ -1,4 +1,4 @@
-/** 竞技场专题二「隔墙拍堡破墙」冻结适配器实现（issue 2644 P1-6，零 relicIncome 依赖）。 */
+/** 竞技场专题二「隔墙拍堡破墙」纯单方懒加载适配器（issue 2665，零 relicIncome / 反直帝依赖）。 */
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -8,13 +8,16 @@ import {
   createDefaultArenaCastleDropState,
   encodeArenaCastleDropQuery,
   parseArenaCastleDropQuery,
+  patchArenaCastleDropCiv,
   sanitizeArenaCastleDropForCivOrAge,
   type ArenaCastleDropState,
 } from '../../../domain/strategyArenaCastleDrop';
-import { buildArenaCastleDropMatrix56 } from '../../../domain/strategyArenaMatrix';
+import {
+  buildArenaCastleDropMatrix56,
+  buildArenaCastleDropRowEvidence,
+} from '../../../domain/strategyArenaMatrix';
 import {
   buildStrategyConstructionLink,
-  buildStrategyDuelLink,
   buildStrategyMapsLink,
   buildStrategySandboxHref,
   buildStrategySiegeLink,
@@ -44,9 +47,9 @@ function buildCastleDropModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, opp, age } = shared;
+  const { size, civ, age } = shared;
   const topicContent = getTopicContent('arena', 'castle-drop')!;
-  const ledger = computeArenaCastleDropLedger(state, size, civ, opp, age, model, core, trees);
+  const ledger = computeArenaCastleDropLedger(state, size, civ, age, model, core, trees);
   const matrixRaw = buildArenaCastleDropMatrix56(core, trees, age, state.builders);
   const evidenceByCiv = new Map<string, ReturnType<typeof resolveHighlightEvidence>[]>();
   for (const h of topicContent.highlights) {
@@ -54,12 +57,15 @@ function buildCastleDropModel(
     list.push(resolveHighlightEvidence(h, core, trees, age, null));
     evidenceByCiv.set(h.civ, list);
   }
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn,
-    civZh: r.civZh,
-    cols: r.cols,
-    evidenceItems: evidenceByCiv.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hl = evidenceByCiv.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn,
+      civZh: r.civZh,
+      cols: r.cols,
+      evidenceItems: hl.length > 0 ? hl : [buildArenaCastleDropRowEvidence(r, age)],
+    };
+  });
 
   const insideStone = model ? model.zones.inside.stone.clusters.reduce((s, c) => s + c.tiles * model.zones.inside.stone.perTileAmount, 0) : 1750;
   const tcRaw = model?.distances.ownTcToEnemyWallTiles;
@@ -85,27 +91,12 @@ function buildCastleDropModel(
   const siegeWall = buildStrategySiegeLink(ledger.breachWall.siegeConfig, ledger.breachWall.siegeToolSupported);
   const siegeGate = buildStrategySiegeLink(ledger.breachGate.siegeConfig, ledger.breachGate.siegeToolSupported);
   const sandbox = buildStrategySandboxHref({ mapId: 'arena', civ, size, buildingId: 82, buildingCount: 1 });
-  const duel = buildStrategyDuelLink(core, trees, {
-    a: { uid: 38, civ, age, techs: [] },
-    b: { uid: 93, civ: opp, age, techs: [] },
-    note: '示例：单位对战不含城堡火力。',
-  });
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（竞技场）', ...maps },
     { key: 'construction', tool: 'construction', label: `多人施工（${state.builders} 名村民 · 不含跑图）`, ...cons },
     { key: 'siege-wall', tool: 'siege', label: '复算破石墙', ...siegeWall },
     { key: 'siege-gate', tool: 'siege', label: '复算拆城门', ...siegeGate },
     { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${selfZh} · 拍堡）` : `沙盘（${selfZh} · 改用 1v1）`, ...sandbox },
-    { key: 'duel', tool: 'duel', label: '单位 PK（骑士对长枪兵）', ...duel },
-  ];
-
-  const fd = ledger.forwardDrop;
-  const oppRow = matrixRaw.find((r) => r.civEn === opp);
-  const selfRow = matrixRaw.find((r) => r.civEn === civ);
-  const pairSummary = [
-    { label: `建堡 · ${state.builders} 名村民`, selfValue: fd.buildSeconds !== null ? `约 ${fmt2(fd.buildSeconds)} 秒` : '不可建造', oppValue: oppRow?.cols[0] ?? '—' },
-    { label: '城堡射程', selfValue: ledger.rangeCoverage.effectiveRange !== null ? `${ledger.rangeCoverage.effectiveRange} 格` : '—', oppValue: '按通用墙血估算' },
-    { label: '救赎', selfValue: selfRow?.cols[2] ?? '—', oppValue: oppRow?.cols[2] ?? '—' },
   ];
 
   return {
@@ -117,8 +108,9 @@ function buildCastleDropModel(
         ? '单挑主金朝前的 16 个出生位均在墙外缘 10 格内。'
         : '团战前置攻城厂至敌墙距离尚缺实测，破墙表仅保留纯攻击时间。',
     ],
-    pairSummary,
+    pairSummary: [],
     matrixRows56,
+    matrixSummaryLine: '全 56 国均已派生前置建堡工期与石费、默认单台破墙秒数、城堡射程与独兵真实依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,
@@ -127,32 +119,32 @@ function buildCastleDropModel(
   };
 }
 
-function CastleDropControlsSlot({ shared, state, deps, invalidFields, onChangeShared, onChangeState }: StrategyTopicSlotProps<ArenaCastleDropState>) {
+function CastleDropControlsSlot({ shared, state, deps, invalidFields, onChangeShared }: StrategyTopicSlotProps<ArenaCastleDropState>) {
   return (
     <StrategyCastleDropControls
       core={deps.core}
       trees={deps.trees}
       civ={shared.civ}
-      opp={shared.opp}
       age={shared.age}
       state={state}
       invalidFields={invalidFields}
       onChangeShared={onChangeShared}
-      onChangeState={onChangeState}
     />
   );
 }
 
-function CastleDropResultsSlot({ shared, state, deps, invalidFields, onChangeState, onResetTopic }: StrategyTopicSlotProps<ArenaCastleDropState>) {
+function CastleDropResultsSlot({ shared, state, deps, invalidFields, onResetTopic }: StrategyTopicSlotProps<ArenaCastleDropState>) {
   const blocked = invalidFields.length > 0;
-  const ledger = computeArenaCastleDropLedger(state, shared.size, shared.civ, shared.opp, shared.age, deps.model, deps.core, deps.trees);
+  const ledger = computeArenaCastleDropLedger(state, shared.size, shared.civ, shared.age, deps.model, deps.core, deps.trees);
   return (
     <StrategyCastleDropResults
       core={deps.core}
+      trees={deps.trees}
+      civ={shared.civ}
+      age={shared.age}
       ledger={ledger}
       state={state}
       blocked={blocked}
-      onChangeState={onChangeState}
       onResetTopic={onResetTopic}
     />
   );
@@ -162,10 +154,10 @@ export const arenaCastleDropAdapter: StrategyTopicAdapter<ArenaCastleDropState> 
   mapId: 'arena',
   topicSlug: 'castle-drop',
   requiresRelicData: false,
+  civMode: 'single',
   supportedAges: [3, 4],
   defaultAge: 3,
   defaultCiv: 'Spanish',
-  defaultOpp: 'Teutons',
   ownQueryKeys: CASTLE_OWN_QUERY_KEYS,
   createDefaultState(_size: MapMatchSize, _model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
     const rt = getStrategyAdapterRuntimeCtx();
@@ -190,6 +182,21 @@ export const arenaCastleDropAdapter: StrategyTopicAdapter<ArenaCastleDropState> 
     const rt = getStrategyAdapterRuntimeCtx();
     const prevCiv = rt.prevShared?.civ ?? nextShared.civ;
     return sanitizeArenaCastleDropForCivOrAge(prev, prevCiv, nextShared.civ, nextShared.age, deps.core, deps.trees);
+  },
+  patchSharedUrl(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp'>>, deps: StrategyTopicDataDeps) {
+    if (patch.civ !== undefined) {
+      const rawAge = currentSp.get('age');
+      const age: 3 | 4 = rawAge === '4' ? 4 : 3;
+      const prevCiv = currentSp.get('civ') ?? 'Spanish';
+      return patchArenaCastleDropCiv(currentSp, patch.civ, age, deps.core, deps.trees, prevCiv);
+    }
+    return { nextSp: new URLSearchParams(currentSp), removedLabels: [] };
+  },
+  patchSizeUrl(currentSp: URLSearchParams, nextSize: MapMatchSize) {
+    const nextSp = new URLSearchParams(currentSp);
+    if (nextSize === '1v1') nextSp.delete('size');
+    else nextSp.set('size', nextSize);
+    return { nextSp, removedLabels: [] };
   },
   compute: buildCastleDropModel,
   renderControls: (props) => <CastleDropControlsSlot {...props} />,

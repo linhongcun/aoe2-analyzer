@@ -1,12 +1,17 @@
-/** 竞技场拍堡专题左侧前置条件控制区（含采集与移速科技 ct 控件，issue 2644）。 */
-import { useMemo, useState } from 'react';
+/** 竞技场拍堡专题纯单方左侧前置条件控制区（5 框统一 CdNumField + 增量补丁，issue 2665）。 */
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { DistanceTier, MapEnemyGoldPosition } from '../../../domain/mapModelTypes';
 import {
   availableCastleDropTechsForCiv,
   availableRangeTechsForCiv,
   availableSiegeUnitsForCiv,
+  fmtPlainDec,
+  patchArenaCastleDropAge,
+  patchArenaCastleDropQuery,
   type ArenaCastleDropState,
+  type CASTLE_OWN_QUERY_KEYS,
   type CastleDropTaskParam,
 } from '../../../domain/strategyArenaCastleDrop';
 import type { StrategyAge, StrategyInvalidField } from '../../../domain/strategyRoute';
@@ -14,112 +19,223 @@ import type { Trees } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
+import { StrategyDraftContext } from '../strategyDraftContext';
+import { useStrategyNumericDraft } from '../strategyNumericDraft';
 
 export interface StrategyCastleDropControlsProps {
   readonly core: Core;
   readonly trees: Trees;
   readonly civ: string;
-  readonly opp: string;
   readonly age: StrategyAge;
   readonly state: ArenaCastleDropState;
   readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: { civ?: string; opp?: string; age?: StrategyAge }) => void;
-  readonly onChangeState: (next: ArenaCastleDropState) => void;
+  readonly onChangeShared: (patch: { civ?: string; age?: StrategyAge }) => void;
 }
 
 const TIER_LABEL: Readonly<Record<DistanceTier, string>> = { min: '偏近 P10', typical: '典型 P50', max: '偏远 P90' };
 const TASK_OPTIONS: readonly [CastleDropTaskParam, string][] = [
-  ['wood', '伐木'],
-  ['farm', '农田食物'],
-  ['gold', '采金'],
-  ['stone', '采石'],
-  ['none', '不采集'],
+  ['wood', '伐木'], ['farm', '农田食物'], ['gold', '采金'], ['stone', '采石'], ['none', '不采集'],
 ];
 const GP_OPTIONS: readonly [MapEnemyGoldPosition, string][] = [
-  ['unknown', '未知'],
-  ['forward', '前置'],
-  ['back', '后置'],
+  ['unknown', '未知'], ['forward', '朝前'], ['back', '朝后'],
 ];
 
-export function StrategyCastleDropControls({
-  core, trees, civ, opp, age, state, invalidFields, onChangeShared, onChangeState,
-}: StrategyCastleDropControlsProps) {
-  const [detailOpen, setDetailOpen] = useState(false);
+function CdNumField({
+  draftKey,
+  param,
+  fieldId,
+  label,
+  value,
+  displayValue,
+  min,
+  max,
+  integer,
+  maxDecimals,
+  externalErr,
+  stepper,
+  onCommit,
+}: {
+  readonly draftKey: string;
+  readonly param: string;
+  readonly fieldId: string;
+  readonly label: string;
+  readonly value: number;
+  readonly displayValue?: string;
+  readonly min: number;
+  readonly max: number;
+  readonly integer?: boolean;
+  readonly maxDecimals?: number;
+  readonly externalErr: string | null;
+  readonly stepper?: boolean;
+  readonly onCommit: (next: number) => void;
+}) {
+  const draft = useStrategyNumericDraft({
+    key: draftKey,
+    param,
+    fieldId,
+    label,
+    value,
+    displayValue,
+    min,
+    max,
+    integer,
+    maxDecimals,
+    onCommit,
+  });
+  const errText = externalErr ?? (draft.invalid
+    ? (integer ? `${label}须为 ${min}–${max} 的整数。` : `${label}须为 ${min}–${max} 的数字。`)
+    : null);
+  const errId = errText ? `${fieldId}-err` : undefined;
+  return (
+    <div className="st-field">
+      <label className="st-label" htmlFor={fieldId}>{label}</label>
+      <div className={stepper ? 'st-stepper-row' : undefined}>
+        {stepper && (
+          <button
+            type="button"
+            className="st-step-btn"
+            aria-label={`减少${label}`}
+            disabled={value <= min}
+            onClick={() => { draft.clear(); onCommit(Math.max(min, value - 1)); }}
+          >
+            <Icon name="minus" className="ic" />
+          </button>
+        )}
+        <input
+          id={fieldId}
+          type="text"
+          inputMode={integer ? 'numeric' : 'decimal'}
+          className="st-num-input num"
+          value={draft.text}
+          aria-invalid={errText ? 'true' : undefined}
+          aria-describedby={errId}
+          onChange={(e) => draft.onChange(e.target.value)}
+          onBlur={draft.onBlur}
+        />
+        {stepper && (
+          <button
+            type="button"
+            className="st-step-btn"
+            aria-label={`增加${label}`}
+            disabled={value >= max}
+            onClick={() => { draft.clear(); onCommit(Math.min(max, value + 1)); }}
+          >
+            <Icon name="plus" className="ic" />
+          </button>
+        )}
+      </div>
+      {errText && <p id={errId} className="st-relic-field-err">{errText}</p>}
+    </div>
+  );
+}
 
-  const siegeUnits = useMemo(() => availableSiegeUnitsForCiv(core, trees, civ, age), [core, trees, civ, age]);
+export function StrategyCastleDropControls({
+  core, trees, civ, age, state, invalidFields, onChangeShared,
+}: StrategyCastleDropControlsProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { scopeKey, resetSeq } = useContext(StrategyDraftContext);
+  const [navSeq, setNavSeq] = useState(0);
+  useEffect(() => {
+    const onHash = () => setNavSeq((n) => n + 1);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const discKey = `${scopeKey}:${resetSeq}:${navSeq}`;
+  const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
+
+  const hasFoldedErr = invalidFields.some((f) => ['sb', 'wk', 'fm', 'ct'].includes(f.param));
+  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasFoldedErr, seenErr: hasFoldedErr }));
+  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: false, seenErr: false };
+  const autoExpandDisc = hasFoldedErr && !scopedDisc.seenErr;
+  if (scopedDisc !== disclosure || hasFoldedErr !== scopedDisc.seenErr) {
+    setDisclosure({ discKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasFoldedErr });
+  }
+  const effectiveDetailOpen = autoExpandDisc || scopedDisc.open;
+  const fieldErr = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
+  const rawInvalidFor = (param: string): string | undefined => {
+    if (!fieldErr(param)) return undefined;
+    const vals = searchParams.getAll(param);
+    return vals.length === 1 && vals[0] && vals[0].trim() !== '' ? vals[0] : undefined;
+  };
+  const activeCleanupText = cleanupNotice && cleanupNotice.scopeKey === scopeKey ? cleanupNotice.text : null;
+
+  const patchKeys = useCallback((nextState: ArenaCastleDropState, changedKeys: readonly (typeof CASTLE_OWN_QUERY_KEYS)[number][]) => {
+    const nextSp = patchArenaCastleDropQuery(searchParams, nextState, changedKeys, core, trees, civ, age);
+    setSearchParams(nextSp, { replace: true });
+  }, [searchParams, core, trees, civ, age, setSearchParams]);
+
+  const siegeUnits = useMemo(() => availableSiegeUnitsForCiv(core, trees, civ, age, state.su), [core, trees, civ, age, state.su]);
   const rangeTechs = useMemo(() => availableRangeTechsForCiv(core, trees, civ, age), [core, trees, civ, age]);
   const ecoTechs = useMemo(() => availableCastleDropTechsForCiv(core, trees, civ, age, state.task), [core, trees, civ, age, state.task]);
+  const ecoTechSet = useMemo(() => new Set(ecoTechs.map((t) => t.id)), [ecoTechs]);
 
   const toggleRangeTech = (id: number) => {
     const has = state.rt.includes(id);
     if (id === 199 && has) {
-      onChangeState({ ...state, rt: state.rt.filter((x) => x !== 199 && x !== 200) });
+      patchKeys({ ...state, rt: state.rt.filter((x) => x !== 199 && x !== 200) }, ['rt']);
       return;
     }
     if (id === 200 && !has) {
-      onChangeState({ ...state, rt: [...new Set([...state.rt, 199, 200])].sort((a, b) => a - b) });
+      patchKeys({ ...state, rt: [...new Set([...state.rt, 199, 200])].sort((a, b) => a - b) }, ['rt']);
       return;
     }
-    onChangeState({ ...state, rt: has ? state.rt.filter((x) => x !== id) : [...state.rt, id].sort((a, b) => a - b) });
+    patchKeys({ ...state, rt: has ? state.rt.filter((x) => x !== id) : [...state.rt, id].sort((a, b) => a - b) }, ['rt']);
   };
-
-  const ecoTechSet = useMemo(() => new Set(ecoTechs.map((t) => t.id)), [ecoTechs]);
 
   const toggleCtTech = (id: number) => {
     const next = new Set(state.ct);
     if (next.has(id)) {
       next.delete(id);
-      // 取消前置时级联清除依赖它的高阶科技（如取消独轮推车 213 同时取消手推车 249）
       let changed = true;
       while (changed) {
         changed = false;
         for (const tid of [...next]) {
           const pre = core.techById[tid]?.pre;
-          if (pre !== null && pre !== undefined && !next.has(pre) && ecoTechSet.has(pre)) {
-            next.delete(tid);
-            changed = true;
-          }
+          if (pre !== null && pre !== undefined && !next.has(pre) && ecoTechSet.has(pre)) { next.delete(tid); changed = true; }
         }
       }
     } else {
       next.add(id);
-      // 勾选高阶科技时递归补齐前置链（如勾选手推车 249 自动勾选独轮推车 213）
       let pre = core.techById[id]?.pre;
-      while (pre !== null && pre !== undefined && ecoTechSet.has(pre) && !next.has(pre)) {
-        next.add(pre);
-        pre = core.techById[pre]?.pre;
-      }
+      while (pre !== null && pre !== undefined && ecoTechSet.has(pre) && !next.has(pre)) { next.add(pre); pre = core.techById[pre]?.pre; }
     }
-    onChangeState({ ...state, ct: [...next].sort((a, b) => a - b) });
+    patchKeys({ ...state, ct: [...next].sort((a, b) => a - b) }, ['ct']);
   };
-
-  const hasErr = (param: string) => invalidFields.some((f) => f.param === param);
 
   return (
     <aside className="st-card st-controls" aria-label="前置条件">
       <h2>前置条件</h2>
+      {activeCleanupText && (
+        <p className="st-note-info" role="status">{activeCleanupText}</p>
+      )}
 
-      <div className="st-field-pair">
-        <div className="st-field">
-          <span className="st-label">进攻方文明</span>
-          <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
-        </div>
-        <div className="st-field">
-          <span className="st-label">防守方文明</span>
-          <CivPicker id="strategy-civ-opp" label="对手文明" value={opp} onChange={(nextOpp) => onChangeShared({ opp: nextOpp })} />
-        </div>
+      <div className="st-field">
+        <span className="st-label">己方文明</span>
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
       </div>
 
       <div className="st-field">
         <span className="st-label">时代</span>
-        <AgePicker id="strategy-age" label="时代" variant="inline" value={String(age)} options={buildAgeOptions([3, 4])} onChange={(v) => onChangeShared({ age: Number(v) as StrategyAge })} />
+        <AgePicker
+          id="strategy-age"
+          label="时代"
+          variant="inline"
+          value={String(age)}
+          options={buildAgeOptions([3, 4])}
+          onChange={(v) => {
+            const nextAge = Number(v) as StrategyAge;
+            const { nextSp, removedLabels } = patchArenaCastleDropAge(searchParams, nextAge, civ, core, trees, age);
+            setCleanupNotice(removedLabels.length ? { scopeKey, text: `已同步清理不适用条件：${removedLabels.join('、')}。` } : null);
+            setSearchParams(nextSp, { replace: true });
+          }}
+        />
       </div>
 
       <div className="st-field">
         <span className="st-label">村民出发点</span>
         <div className="st-seg-row" role="group" aria-label="村民出发点">
-          <button type="button" className="st-chip" aria-pressed={state.from === 'tc'} onClick={() => onChangeState({ ...state, from: 'tc' })}>城镇中心</button>
-          <button type="button" className="st-chip" aria-pressed={state.from === 'gate'} onClick={() => onChangeState({ ...state, from: 'gate' })}>己门</button>
+          <button type="button" className="st-chip" aria-pressed={state.from === 'tc'} onClick={() => patchKeys({ ...state, from: 'tc' }, ['from'])}>城镇中心</button>
+          <button type="button" className="st-chip" aria-pressed={state.from === 'gate'} onClick={() => patchKeys({ ...state, from: 'gate' }, ['from'])}>己门</button>
         </div>
       </div>
 
@@ -127,51 +243,40 @@ export function StrategyCastleDropControls({
         <span className="st-label">可通行距离</span>
         <div className="st-seg-row" role="group" aria-label="可通行距离">
           {(['min', 'typical', 'max'] as const).map((t) => (
-            <button key={t} type="button" className="st-chip" aria-pressed={state.tier === t} onClick={() => onChangeState({ ...state, tier: t })}>{TIER_LABEL[t]}</button>
+            <button key={t} type="button" className="st-chip" aria-pressed={state.tier === t} onClick={() => patchKeys({ ...state, tier: t }, ['tier'])}>{TIER_LABEL[t]}</button>
           ))}
         </div>
       </div>
 
-      <div className="st-field">
-        <label className="st-label" htmlFor="cd-builders">施工村民（人）</label>
-        <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => onChangeState({ ...state, builders: Math.max(1, state.builders - 1) })}>
-            <Icon name="minus" className="ic" />
-          </button>
-          <input
-            id="cd-builders"
-            type="number"
-            className="st-num-input num"
-            min={1}
-            max={200}
-            step={1}
-            value={state.builders}
-            aria-invalid={hasErr('b') ? 'true' : undefined}
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isInteger(n)) onChangeState({ ...state, builders: n });
-            }}
-          />
-          <button type="button" className="st-step-btn" aria-label="增加施工村民" disabled={state.builders >= 200} onClick={() => onChangeState({ ...state, builders: Math.min(200, state.builders + 1) })}>
-            <Icon name="plus" className="ic" />
-          </button>
-        </div>
-      </div>
+      <CdNumField
+        draftKey="cd-builders"
+        param="b"
+        fieldId="cd-builders"
+        label="施工村民（人）"
+        value={state.builders}
+        displayValue={rawInvalidFor('b')}
+        min={1}
+        max={200}
+        integer
+        stepper
+        externalErr={fieldErr('b')}
+        onCommit={(builders) => patchKeys({ ...state, builders }, ['b'])}
+      />
 
       <div className="st-field">
         <span className="st-label">原采集任务</span>
-        <div className="st-chip-wrap" role="group" aria-label="原采集任务">
+        <div className="st-chip-wrap" id="cd-task" tabIndex={-1} role="group" aria-label="原采集任务">
           {TASK_OPTIONS.map(([val, lbl]) => (
-            <button key={val} type="button" className="st-chip" aria-pressed={state.task === val} onClick={() => onChangeState({ ...state, task: val })}>{lbl}</button>
+            <button key={val} type="button" className="st-chip" aria-pressed={state.task === val} onClick={() => patchKeys({ ...state, task: val }, ['task'])}>{lbl}</button>
           ))}
         </div>
       </div>
 
       <div className="st-field">
-        <span className="st-label">敌方主金位置</span>
-        <div className="st-seg-row" role="group" aria-label="敌方主金位置">
+        <span className="st-label">目标主金朝向</span>
+        <div className="st-seg-row" role="group" aria-label="目标主金朝向">
           {GP_OPTIONS.map(([val, lbl]) => (
-            <button key={val} type="button" className="st-chip" aria-pressed={state.gp === val} onClick={() => onChangeState({ ...state, gp: val })}>{lbl}</button>
+            <button key={val} type="button" className="st-chip" aria-pressed={state.gp === val} onClick={() => patchKeys({ ...state, gp: val }, ['gp'])}>{lbl}</button>
           ))}
         </div>
       </div>
@@ -185,25 +290,52 @@ export function StrategyCastleDropControls({
         </div>
       </div>
 
-      <button type="button" className="st-disclosure-btn" aria-expanded={detailOpen} onClick={() => setDetailOpen((v) => !v)}>
+      <button type="button" className="st-disclosure-btn" aria-expanded={effectiveDetailOpen} onClick={() => setDisclosure({ discKey, open: !effectiveDetailOpen, seenErr: hasFoldedErr })}>
         <span>墙外退距、步距与采集科技</span>
-        <Icon name={detailOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
+        <Icon name={effectiveDetailOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
       </button>
-      {detailOpen && (
+      {effectiveDetailOpen && (
         <div className="st-disclosure-body">
-          <div className="st-field">
-            <label className="st-label" htmlFor="cd-setback">墙外退距（格）</label>
-            <input id="cd-setback" type="number" className="st-num-input num" min={0} max={100} step="any" value={state.sb} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0) onChangeState({ ...state, sb: n }); }} />
-          </div>
+          <CdNumField
+            draftKey="cd-setback"
+            param="sb"
+            fieldId="cd-setback"
+            label="墙外退距（格）"
+            value={state.sb}
+            displayValue={rawInvalidFor('sb') ?? fmtPlainDec(state.sb)}
+            min={0}
+            max={100}
+            maxDecimals={12}
+            externalErr={fieldErr('sb')}
+            onCommit={(sb) => patchKeys({ ...state, sb }, ['sb'])}
+          />
           <div className="st-field-pair">
-            <div className="st-field">
-              <label className="st-label" htmlFor="cd-walk">木金石步距（0–10）</label>
-              <input id="cd-walk" type="number" className="st-num-input num" min={0} max={10} step="0.5" value={state.wk} aria-invalid={hasErr('wk') ? 'true' : undefined} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 10) onChangeState({ ...state, wk: n }); }} />
-            </div>
-            <div className="st-field">
-              <label className="st-label" htmlFor="cd-farm">农田步距（0–10）</label>
-              <input id="cd-farm" type="number" className="st-num-input num" min={0} max={10} step="0.5" value={state.fm} aria-invalid={hasErr('fm') ? 'true' : undefined} onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 10) onChangeState({ ...state, fm: n }); }} />
-            </div>
+            <CdNumField
+              draftKey="cd-walk"
+              param="wk"
+              fieldId="cd-walk"
+              label="木金石步距（0–10）"
+              value={state.wk}
+              displayValue={rawInvalidFor('wk')}
+              min={0}
+              max={10}
+              maxDecimals={3}
+              externalErr={fieldErr('wk')}
+              onCommit={(wk) => patchKeys({ ...state, wk }, ['wk'])}
+            />
+            <CdNumField
+              draftKey="cd-farm"
+              param="fm"
+              fieldId="cd-farm"
+              label="农田步距（0–10）"
+              value={state.fm}
+              displayValue={rawInvalidFor('fm')}
+              min={0}
+              max={10}
+              maxDecimals={3}
+              externalErr={fieldErr('fm')}
+              onCommit={(fm) => patchKeys({ ...state, fm }, ['fm'])}
+            />
           </div>
           <div className="st-field">
             <span className="st-label">采集、施工与移速科技</span>
@@ -220,20 +352,25 @@ export function StrategyCastleDropControls({
 
       <div className="st-field">
         <span className="st-label">攻城单位与数量</span>
-        <div className="st-chip-wrap" id="cd-siege-unit">
+        <div className="st-chip-wrap" id="cd-siege-unit" tabIndex={-1}>
           {siegeUnits.map((u) => (
-            <button key={u.id} type="button" className="st-chip" aria-pressed={state.su === u.id} onClick={() => onChangeState({ ...state, su: u.id })}>{u.zh}</button>
+            <button key={u.id} type="button" className="st-chip" aria-pressed={state.su === u.id} onClick={() => patchKeys({ ...state, su: u.id }, ['su'])}>{u.zh}</button>
           ))}
         </div>
-        <div className="st-stepper-row">
-          <button type="button" className="st-step-btn" aria-label="减少攻城数量" disabled={state.sn <= 1} onClick={() => onChangeState({ ...state, sn: Math.max(1, state.sn - 1) })}>
-            <Icon name="minus" className="ic" />
-          </button>
-          <input id="cd-siege-qty" type="number" className="st-num-input num" min={1} max={40} step={1} value={state.sn} aria-label="攻城单位数量" onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n)) onChangeState({ ...state, sn: n }); }} />
-          <button type="button" className="st-step-btn" aria-label="增加攻城数量" disabled={state.sn >= 40} onClick={() => onChangeState({ ...state, sn: Math.min(40, state.sn + 1) })}>
-            <Icon name="plus" className="ic" />
-          </button>
-        </div>
+        <CdNumField
+          draftKey="cd-siege-qty"
+          param="sn"
+          fieldId="cd-siege-qty"
+          label="攻城数量（1–40）"
+          value={state.sn}
+          displayValue={rawInvalidFor('sn')}
+          min={1}
+          max={40}
+          integer
+          stepper
+          externalErr={fieldErr('sn')}
+          onCommit={(sn) => patchKeys({ ...state, sn }, ['sn'])}
+        />
       </div>
     </aside>
   );

@@ -1,15 +1,25 @@
-/** 竞技场拍堡专题右侧结果区（fail-closed、su=280 复用造价/行军、键盘可聚焦表区，issue 2644）。 */
+/** 竞技场拍堡专题纯单方右侧结果区（通用墙门双卡 + P1-2 严格门控实闭门 64 + 真 0.0 秒，issue 2665）。 */
+import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { DistanceTier } from '../../../domain/mapModelTypes';
-import type { ArenaCastleDropLedger, ArenaCastleDropState, CastleDropTaskParam } from '../../../domain/strategyArenaCastleDrop';
-import type { Cost } from '../../../domain/types';
+import {
+  patchArenaCastleDropQuery,
+  type ArenaCastleDropLedger,
+  type ArenaCastleDropState,
+  type CastleDropTaskParam,
+} from '../../../domain/strategyArenaCastleDrop';
+import type { StrategyAge } from '../../../domain/strategyRoute';
+import type { Cost, Trees } from '../../../domain/types';
+import '../strategy-arena-single.css';
 
 export interface StrategyCastleDropResultsProps {
   readonly core: Core;
+  readonly trees: Trees;
+  readonly civ: string;
+  readonly age: StrategyAge;
   readonly ledger: ArenaCastleDropLedger;
   readonly state: ArenaCastleDropState;
   readonly blocked: boolean;
-  readonly onChangeState: (next: ArenaCastleDropState) => void;
   readonly onResetTopic: () => void;
 }
 
@@ -30,9 +40,13 @@ function formatCostSummary(cost: Cost | null | undefined): string {
   return parts.length ? parts.join(' / ') : '0';
 }
 
+const isValidSec = (sec: number | null | undefined): sec is number => sec !== null && sec !== undefined && Number.isFinite(sec);
+
 export function StrategyCastleDropResults({
-  core, ledger, state, blocked, onChangeState, onResetTopic,
+  core, trees, civ, age, ledger, state, blocked, onResetTopic,
 }: StrategyCastleDropResultsProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   if (blocked) {
     return (
       <section className="st-card st-hero-result" aria-label="拍堡时间账">
@@ -52,6 +66,9 @@ export function StrategyCastleDropResults({
   const siegeTravelSec = !ledger.workshopTravelUnknown && bw.travel?.status === 'known' && bw.travel.gameSeconds
     ? bw.travel.gameSeconds[state.tier]
     : null;
+  const wallSecOk = bw.breachStatus === 'supported' && isValidSec(bw.breachSeconds);
+  const gateSecOk = bg.breachStatus === 'supported' && isValidSec(bg.breachSeconds);
+  const gate64Ok = bg.breachStatus === 'supported' && isValidSec(ledger.breachGate64Seconds);
 
   return (
     <>
@@ -63,15 +80,18 @@ export function StrategyCastleDropResults({
           <>
             <div className="st-kpi-main">
               <span className="st-kpi-kicker">从出发到完工（{TIER_LABEL[state.tier]}）</span>
-              <strong className="st-kpi-val num nw">{ledger.totalTierSeconds !== null ? `${fmt2(ledger.totalTierSeconds)} 秒` : '—'}</strong>
+              <strong className="st-kpi-val num nw">{isValidSec(ledger.totalTierSeconds) ? `${fmt2(ledger.totalTierSeconds)} 秒` : '—'}</strong>
               <span className="st-kpi-sub num nw">
-                跑图 {ledger.travelTierSeconds !== null ? `${fmt2(ledger.travelTierSeconds)} 秒` : '—'} · 施工 {fd.buildSeconds !== null ? `${fmt2(fd.buildSeconds)} 秒` : '—'}
+                跑图 {isValidSec(ledger.travelTierSeconds) ? `${fmt2(ledger.travelTierSeconds)} 秒` : '—'} · 施工 {isValidSec(fd.buildSeconds) ? `${fmt2(fd.buildSeconds)} 秒` : '—'}
               </span>
             </div>
             <div className="st-eq-grid">
               <div className="st-eq-cell">
-                <span className="st-muted-xs">城堡石费 / 占比</span>
+                <span className="st-muted-xs">城堡石费 / 占墙内主石（<span className="num nw">1,750</span>）</span>
                 <strong className="num nw">{fd.effectiveBuildingCost?.Stone ?? 650} 石 · {ledger.stoneSharePct !== null ? `${fmt1(ledger.stoneSharePct)}%` : '—'}</strong>
+                {civ === 'Sicilians' && (
+                  <span className="st-muted-xs">起始 <span className="num nw">300 石</span>（基础 <span className="num nw">200</span> + 文明 <span className="num nw">100</span>）</span>
+                )}
               </div>
               <div className="st-eq-cell">
                 <span className="st-muted-xs">停采工时</span>
@@ -91,13 +111,22 @@ export function StrategyCastleDropResults({
         <h2>能否压住主金</h2>
         {state.gp !== 'forward' ? (
           <div className="st-empty-box">
-            <p>{rc.reason ?? '主金位置未前置，暂无法判定覆盖。'}</p>
-            <button type="button" className="st-btn st-btn-secondary" onClick={() => onChangeState({ ...state, gp: 'forward' })}>改看前置主金</button>
+            <p>{rc.reason ?? '主金朝向未前置，暂无法判定覆盖。'}</p>
+            <button
+              type="button"
+              className="st-btn st-btn-secondary"
+              onClick={() => {
+                const nextSp = patchArenaCastleDropQuery(searchParams, { ...state, gp: 'forward' }, ['gp'], core, trees, civ, age);
+                setSearchParams(nextSp, { replace: true });
+              }}
+            >
+              改看朝前主金
+            </button>
           </div>
         ) : (
-          <div className="st-table-wrap" tabIndex={0} role="region" aria-label="前置主金射程覆盖判定">
+          <div className="st-table-wrap" tabIndex={0} role="region" aria-label="朝前主金射程覆盖判定">
             <table className="st-table">
-              <caption>前置主金射程覆盖判定（当前射程 {rc.effectiveRange ?? '—'} 格）</caption>
+              <caption>朝前主金射程覆盖判定（当前射程 {rc.effectiveRange ?? '—'} 格）</caption>
               <thead>
                 <tr>
                   <th scope="col">距离档位</th>
@@ -112,7 +141,13 @@ export function StrategyCastleDropResults({
                     <th scope="row">{TIER_LABEL[tier]}</th>
                     <td className="num nw">{rc.effectiveShotDistance ? `${fmt2(rc.effectiveShotDistance[tier])} 格` : '—'}</td>
                     <td className="num nw">{rc.marginByDistanceTier ? `${fmtSigned2(rc.marginByDistanceTier[tier])} 格` : '—'}</td>
-                    <td>{rc.coveredByDistanceTier?.[tier] ? '可覆盖' : '未覆盖'}</td>
+                    <td>
+                      {!rc.marginByDistanceTier
+                        ? '暂无法判断'
+                        : rc.coveredByDistanceTier?.[tier]
+                          ? '可覆盖'
+                          : '未覆盖'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -133,7 +168,7 @@ export function StrategyCastleDropResults({
             )}
             <div className="st-eq-grid">
               <div className="st-eq-cell">
-                <span className="st-muted-xs">训练总造价（{state.sn} 个）</span>
+                <span className="st-muted-xs">训练总造价（<span className="num nw">{state.sn} 个</span>）</span>
                 <strong className="num">{formatCostSummary(bw.totalTrainingCost)}</strong>
               </div>
               <div className="st-eq-cell">
@@ -142,58 +177,43 @@ export function StrategyCastleDropResults({
               </div>
               <div className="st-eq-cell">
                 <span className="st-muted-xs">行军耗时（{TIER_LABEL[state.tier]}）</span>
-                <strong className="num nw">{siegeTravelSec !== null ? `${fmt2(siegeTravelSec)} 秒` : '缺实测距离'}</strong>
+                <strong className="num nw">{isValidSec(siegeTravelSec) ? `${fmt2(siegeTravelSec)} 秒` : '缺实测距离'}</strong>
               </div>
             </div>
-            <div className="st-table-wrap" tabIndex={0} role="region" aria-label="破墙与拆门时间表">
-              <table className="st-table">
-                <caption>按通用墙血估算（{core.unitById[state.su]?.zh} × {state.sn}）</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">目标</th>
-                    <th scope="col">生命值</th>
-                    <th scope="col">攻击时间</th>
-                    <th scope="col">连同行军</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <th scope="row">石墙</th>
-                    <td className="num nw">{bw.targetHp !== null ? fmt0(bw.targetHp) : '—'}</td>
-                    <td className="num nw">{bw.breachStatus === 'supported' && bw.breachSeconds !== null ? `${fmt2(bw.breachSeconds)} 秒` : '未核实'}</td>
-                    <td className="num nw">
-                      {bw.breachStatus !== 'supported'
-                        ? '—'
-                        : !ledger.workshopTravelUnknown && bw.totalSeconds
-                          ? `${fmt2(bw.totalSeconds[state.tier])} 秒`
-                          : '缺实测距离，暂不合计'}
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">城门</th>
-                    <td className="num nw">{bg.targetHp !== null ? fmt0(bg.targetHp) : '—'}</td>
-                    <td className="num nw">{bg.breachStatus === 'supported' && bg.breachSeconds !== null ? `${fmt2(bg.breachSeconds)} 秒` : '未核实'}</td>
-                    <td className="num nw">
-                      {bg.breachStatus !== 'supported'
-                        ? '—'
-                        : !ledger.workshopTravelUnknown && bg.totalSeconds
-                          ? `${fmt2(bg.totalSeconds[state.tier])} 秒`
-                          : '缺实测距离，暂不合计'}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+
+            <div className="st-cd-breach-pair" aria-label="通用石墙与城门破墙耗时">
+              <div className="st-cd-breach-card">
+                <h3>石墙（<span className="num nw">{bw.targetHp !== null ? `${fmt0(bw.targetHp)} HP` : '—'}</span>）</h3>
+                <strong className="st-fi-kv-val num nw">{wallSecOk ? `${fmt1(bw.breachSeconds!)} 秒` : '未核实'}</strong>
+                <span className="st-muted-xs">
+                  含行军：{!wallSecOk
+                    ? '—'
+                    : !ledger.workshopTravelUnknown && bw.totalSeconds && isValidSec(bw.totalSeconds[state.tier])
+                      ? <span className="num nw">{fmt2(bw.totalSeconds[state.tier])} 秒</span>
+                      : '缺实测距离，暂不合计'}
+                </span>
+              </div>
+
+              <div className="st-cd-breach-card">
+                <h3>目录城门（<span className="num nw">{bg.targetHp !== null ? `${fmt0(bg.targetHp)} HP` : '—'}</span>）</h3>
+                <strong className="st-fi-kv-val num nw">{gateSecOk ? `${fmt1(bg.breachSeconds!)} 秒` : '未核实'}</strong>
+                <span className="st-muted-xs">
+                  含行军：{!gateSecOk
+                    ? '—'
+                    : !ledger.workshopTravelUnknown && bg.totalSeconds && isValidSec(bg.totalSeconds[state.tier])
+                      ? <span className="num nw">{fmt2(bg.totalSeconds[state.tier])} 秒</span>
+                      : '缺实测距离，暂不合计'}
+                </span>
+                {gate64Ok && (
+                  <p className="st-cd-gate64-note">
+                    实闭门 · 护甲 <span className="num nw">6/6</span> · <strong className="num nw">{fmt1(ledger.breachGate64Seconds!)} 秒</strong>
+                  </p>
+                )}
+              </div>
             </div>
           </>
         )}
-        {ledger.defenderCaveats.length > 0 && (
-          <ul className="st-bullet-list">
-            {ledger.defenderCaveats.map((c) => (
-              <li key={c.key}>{c.caveat.message}</li>
-            ))}
-          </ul>
-        )}
-        <p className="st-muted-xs">单独算攻城单位出发后的时间，不与拍堡工期相加。未计守方文明墙血加成、维修或二次补墙。</p>
+        <p className="st-muted-xs">按通用建筑生命值估算，单独算攻城单位出发后的时间，不与拍堡工期相加。不含守方墙血科技、维修或二次补墙。</p>
       </section>
     </>
   );
