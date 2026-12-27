@@ -10,8 +10,8 @@ import {
   basePoolForSize,
   canonicalizeArenaRelicsInboundSp,
   formatPlainDecimal,
-  getRelicAllowedTechIds,
   patchArenaRelicsAge,
+  patchArenaRelicsCarrier,
   patchArenaRelicsQuery,
   type ArenaRelicsLedger,
   type ArenaRelicsState,
@@ -138,8 +138,14 @@ export function StrategyRelicControls({
   core, trees, model, ledger, size, civ, age, state, invalidFields, onChangeShared,
 }: StrategyRelicControlsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { scopeKey } = useContext(StrategyDraftContext);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const { scopeKey, resetSeq } = useContext(StrategyDraftContext);
+  const [navSeq, setNavSeq] = useState(0);
+  useEffect(() => {
+    const onHash = () => setNavSeq((n) => n + 1);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const discKey = `${scopeKey}:${resetSeq}:${navSeq}`;
   const [downgradeNotice, setDowngradeNotice] = useState<{ scopeKey: string; text: string } | null>(null);
   const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
 
@@ -148,7 +154,13 @@ export function StrategyRelicControls({
   const hasAnyInvalid = invalidFields.length > 0;
   const fieldErr = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
   const hasFoldedErr = invalidFields.some((f) => ['metric', 'dist', 'tier', 't', 'e', 'gtr'].includes(f.param));
-  const effectiveDetailOpen = detailOpen || hasFoldedErr;
+  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasFoldedErr, seenErr: hasFoldedErr }));
+  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: false, seenErr: false };
+  const autoExpandDisc = hasFoldedErr && !scopedDisc.seenErr;
+  if (scopedDisc !== disclosure || hasFoldedErr !== scopedDisc.seenErr) {
+    setDisclosure({ discKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasFoldedErr });
+  }
+  const effectiveDetailOpen = autoExpandDisc || scopedDisc.open;
 
   // P1-1：仅在数据就绪且合并错误数为 0 时幂等规范化有效非规范入站（t=506 / t=506&gtr=1 / 团战 metric=straight）。
   const canon = useMemo(
@@ -266,25 +278,12 @@ export function StrategyRelicControls({
               className="st-chip"
               aria-pressed={state.cu === uid}
               onClick={() => {
-                // P1-2: 重复点击当前载体保持原状；切换载体按新载体准入与前置过滤保留共有科技（如狂热 252）。
-                if (uid === state.cu) return;
-                const allowed = getRelicAllowedTechIds(core, trees, civ, age, uid, { includeGtr: false });
-                const kept = new Set(state.t.filter((id) => allowed.has(id)));
-                let changed = true;
-                while (changed) {
-                  changed = false;
-                  for (const tid of [...kept]) {
-                    const pre = core.techById[tid]?.pre;
-                    if (pre !== null && pre !== undefined && (core.techById[pre]?.age ?? 0) >= 2 && allowed.has(pre) && !kept.has(pre)) {
-                      kept.delete(tid);
-                      changed = true;
-                    }
-                  }
-                }
-                const nextT = [...kept].sort((a, b) => a - b);
-                const removed = nextT.length < state.t.length;
-                setCleanupNotice(removed ? { scopeKey, text: '已同步清理不适用条件：己方科技。' } : null);
-                patchKeys({ ...state, cu: uid, t: nextT }, ['cu', 't']);
+                const { nextSp, removedLabels, changed } = patchArenaRelicsCarrier(
+                  searchParams, uid, size, model, civ, age, core, trees,
+                );
+                if (!changed) return;
+                setCleanupNotice(removedLabels.length ? { scopeKey, text: `已同步清理不适用条件：${removedLabels.join('、')}。` } : null);
+                setSearchParams(nextSp, { replace: true });
               }}
             >
               {CARRIER_LABEL[uid]}
@@ -430,7 +429,7 @@ export function StrategyRelicControls({
         type="button"
         className="st-disclosure-btn"
         aria-expanded={effectiveDetailOpen}
-        onClick={() => setDetailOpen((v) => !v)}
+        onClick={() => setDisclosure({ discKey, open: !effectiveDetailOpen, seenErr: hasFoldedErr })}
       >
         <span>路程、科技与护送</span>
         <Icon name={effectiveDetailOpen ? 'chevron-up' : 'chevron-down'} className="ic" />

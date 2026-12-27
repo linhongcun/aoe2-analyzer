@@ -306,3 +306,90 @@ test.describe('P2-1 missing map chunk', () => {
     await expect(page.locator('#strategy-results')).toContainText('65.0 秒');
   });
 });
+
+test('R2 P1-1: auto-expanded disclosure stays latched during key-by-key edits and preserves clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // 390px sb=999 -> click 修正条件 -> type 0.9 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  const sbInput = page.locator('#cd-setback');
+  await expect(sbInput).toBeFocused();
+  await expect(sbInput).toHaveValue('999');
+  await sbInput.press('ControlOrMeta+a');
+  await page.keyboard.type('0.9');
+  await expect(sbInput).toBeFocused();
+  await expect(sbInput).toHaveValue('0.9');
+  await expect(page).toHaveURL(/sb=0\.9/);
+  await expect(page.locator('#strategy-results')).toContainText('9.40 格');
+  await expect(page.locator('#strategy-results')).toContainText('未覆盖');
+  await page.getByRole('button', { name: '复制方案' }).click();
+  const sbClip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(sbClip).toContain('sb=0.9');
+
+  // 390px sb=999 -> type 12 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&sb=999', '#strategy-page', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  await expect(page.locator('#cd-setback')).toBeFocused();
+  await page.locator('#cd-setback').press('ControlOrMeta+a');
+  await page.keyboard.type('12');
+  await expect(page.locator('#cd-setback')).toBeFocused();
+  await expect(page.locator('#cd-setback')).toHaveValue('12');
+  await expect(page).toHaveURL(/sb=12/);
+
+  // 1280px wk=999 -> click 修正条件 -> type 0.625 key by key
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&wk=999', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '修正条件' }).click();
+  const wkInput = page.locator('#cd-walk');
+  await expect(wkInput).toBeFocused();
+  await wkInput.press('ControlOrMeta+a');
+  await page.keyboard.type('0.625');
+  await expect(wkInput).toBeFocused();
+  await expect(wkInput).toHaveValue('0.625');
+  await expect(page).toHaveURL(/wk=0\.625/);
+  await page.getByRole('button', { name: '复制方案' }).click();
+  const wkClip = await page.evaluate(() => navigator.clipboard.readText());
+  expect(wkClip).toContain('wk=0.625');
+});
+
+test('R2 P1-2 & P2-1: bad t/gtr survive carrier switches; Britons invalid cu=775 fixes in-place', async ({ page }) => {
+  const readHashParams = async () => new URLSearchParams((await page.evaluate(() => location.hash)).split('?')[1] ?? '');
+
+  // P1-2a: duplicate t=252&t=252 survives Spanish 775 -> 125
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&t=252&t=252', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).getAll('t')).toEqual(['252', '252']);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.locator('a.st-tool-link')).toHaveCount(0);
+
+  // P1-2b: Hindustanis conflict t=506&gtr=0 -> switch civ Spanish -> click Monk keeps conflict blocked
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Hindustanis&t=506&gtr=0', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await pickCiv(page, 'strategy-civ-self', '西班牙');
+  expect((await readHashParams()).get('t')).toBe('506');
+  expect((await readHashParams()).get('gtr')).toBe('0');
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).get('t')).toBe('506');
+  expect((await readHashParams()).get('gtr')).toBe('0');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.locator('a.st-tool-link')).toHaveCount(0);
+
+  // P1-2c: invalid gtr=7 survives Spanish 775 -> 125
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish&cu=775&gtr=7', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  expect((await readHashParams()).get('gtr')).toBe('7');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+
+  // P2-1: Britons invalid cu=775 with own=4&min=25 fixes in-place by clicking Monk
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Britons&cu=775&own=4&min=25', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.getByRole('group', { name: '己方载体' }).getByRole('button', { name: '僧侣' }).click();
+  const fixed = await readHashParams();
+  expect(fixed.has('cu')).toBe(false);
+  expect(fixed.get('own')).toBe('4');
+  expect(fixed.get('min')).toBe('25');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
+});

@@ -441,6 +441,52 @@ function getPrevInvalidRelicParams(
   return new Set(prevParsed.invalidFields.map((f) => f.param));
 }
 
+/** 增量切换己方载体：cu 合法同值幂等；cu 非法可就地纠错；t/gtr 已有坏参时原样保留绝不清洗。 */
+export function patchArenaRelicsCarrier(
+  currentSp: URLSearchParams,
+  nextCu: RelicCarrierUnitId,
+  size: MapMatchSize,
+  model: MapPhysicalModel | null,
+  civ: string,
+  age: StrategyAge,
+  core: Core,
+  trees: Trees,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[]; readonly changed: boolean } {
+  const prevInvalid = getPrevInvalidRelicParams(currentSp, civ, age, core, trees);
+  const prevParsed = parseArenaRelicsQuery(currentSp, size, model, civ, { core, trees, age });
+  // P2-1: 仅当 cu 本身无入站错误时，重复点击当前已选载体才幂等短路。
+  if (nextCu === prevParsed.state.cu && !prevInvalid.has('cu')) {
+    return { nextSp: new URLSearchParams(currentSp), removedLabels: [], changed: false };
+  }
+  const nextSp = new URLSearchParams(currentSp);
+  if (nextCu === defaultCarrierForCiv(civ)) nextSp.delete('cu');
+  else nextSp.set('cu', String(nextCu));
+
+  const removedLabels: string[] = [];
+  // P1-2: t 或 gtr 已有重复、冲突或非法值时仅更新 cu，原样保留两键及重复项交由解析器重新阻断。
+  if (!prevInvalid.has('t') && !prevInvalid.has('gtr')) {
+    const allowed = getRelicAllowedTechIds(core, trees, civ, age, nextCu, { includeGtr: false });
+    const kept = new Set(prevParsed.state.t.filter((id) => allowed.has(id)));
+    let changedPre = true;
+    while (changedPre) {
+      changedPre = false;
+      for (const tid of [...kept]) {
+        const pre = core.techById[tid]?.pre;
+        if (pre !== null && pre !== undefined && (core.techById[pre]?.age ?? 0) >= 2 && allowed.has(pre) && !kept.has(pre)) {
+          kept.delete(tid);
+          changedPre = true;
+        }
+      }
+    }
+    const nextT = [...kept].sort((a, b) => a - b);
+    if (nextT.length < prevParsed.state.t.length) removedLabels.push('己方科技');
+    if (nextT.length > 0) nextSp.set('t', nextT.join(','));
+    else nextSp.delete('t');
+    if (civ === 'Hindustanis' && age >= 3 && prevParsed.state.gtr) nextSp.set('gtr', '1');
+  }
+  return { nextSp, removedLabels, changed: true };
+}
+
 /** 增量切换文明，仅清理原本合法但新文明失效的 cu/t/e/gtr，原样保留未修正坏参。 */
 export function patchArenaRelicsCiv(
   currentSp: URLSearchParams, nextCiv: string, age: StrategyAge, core: Core, trees: Trees, prevCiv?: string,

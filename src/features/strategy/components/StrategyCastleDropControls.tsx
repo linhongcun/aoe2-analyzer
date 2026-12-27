@@ -1,5 +1,5 @@
 /** 竞技场拍堡专题纯单方左侧前置条件控制区（5 框统一 CdNumField + 增量补丁，issue 2665）。 */
-import { useCallback, useContext, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { DistanceTier, MapEnemyGoldPosition } from '../../../domain/mapModelTypes';
@@ -133,12 +133,24 @@ export function StrategyCastleDropControls({
   core, trees, civ, age, state, invalidFields, onChangeShared,
 }: StrategyCastleDropControlsProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { scopeKey } = useContext(StrategyDraftContext);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const { scopeKey, resetSeq } = useContext(StrategyDraftContext);
+  const [navSeq, setNavSeq] = useState(0);
+  useEffect(() => {
+    const onHash = () => setNavSeq((n) => n + 1);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const discKey = `${scopeKey}:${resetSeq}:${navSeq}`;
   const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
 
   const hasFoldedErr = invalidFields.some((f) => ['sb', 'wk', 'fm', 'ct'].includes(f.param));
-  const effectiveDetailOpen = detailOpen || hasFoldedErr;
+  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasFoldedErr, seenErr: hasFoldedErr }));
+  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: false, seenErr: false };
+  const autoExpandDisc = hasFoldedErr && !scopedDisc.seenErr;
+  if (scopedDisc !== disclosure || hasFoldedErr !== scopedDisc.seenErr) {
+    setDisclosure({ discKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasFoldedErr });
+  }
+  const effectiveDetailOpen = autoExpandDisc || scopedDisc.open;
   const fieldErr = (param: string) => invalidFields.find((f) => f.param === param)?.reason ?? null;
   const rawInvalidFor = (param: string): string | undefined => {
     if (!fieldErr(param)) return undefined;
@@ -278,7 +290,7 @@ export function StrategyCastleDropControls({
         </div>
       </div>
 
-      <button type="button" className="st-disclosure-btn" aria-expanded={effectiveDetailOpen} onClick={() => setDetailOpen((v) => !v)}>
+      <button type="button" className="st-disclosure-btn" aria-expanded={effectiveDetailOpen} onClick={() => setDisclosure({ discKey, open: !effectiveDetailOpen, seenErr: hasFoldedErr })}>
         <span>墙外退距、步距与采集科技</span>
         <Icon name={effectiveDetailOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
       </button>

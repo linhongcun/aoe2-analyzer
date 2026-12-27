@@ -22,6 +22,7 @@ import {
   formatPlainDecimal,
   parseArenaRelicsQuery,
   patchArenaRelicsAge,
+  patchArenaRelicsCarrier,
   patchArenaRelicsCiv,
   patchArenaRelicsQuery,
   patchArenaRelicsSize,
@@ -283,5 +284,48 @@ describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665
       expect(readConversionResistance(CORE.unitById[id])).toEqual({ chanceMod: 0, minTimeMod: 0, maxTimeMod: 0 });
     }
     expect(readConversionResistance(CORE.unitById[546])).toEqual({ chanceMod: 2, minTimeMod: 3, maxTimeMod: 1 });
+  });
+
+  it('R2 P1-2 & P2-1: patchArenaRelicsCarrier preserves bad/duplicate t/gtr and allows in-place fix of invalid cu', () => {
+    const m1 = arenaModel('1v1');
+    // P1-2a: duplicate t=252&t=252 stays intact when switching Spanish 775 -> 125
+    const dupSp = new URLSearchParams('map=arena&topic=relics&civ=Spanish&cu=775&t=252&t=252');
+    const dupRes = patchArenaRelicsCarrier(dupSp, 125, '1v1', m1, 'Spanish', 3, CORE, trees);
+    expect(dupRes.changed).toBe(true);
+    expect(dupRes.nextSp.get('cu')).toBe('125');
+    expect(dupRes.nextSp.getAll('t')).toEqual(['252', '252']);
+    expect(parseArenaRelicsQuery(dupRes.nextSp, '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 }).invalidFields.some((f) => f.param === 't')).toBe(true);
+
+    // P1-2b: Hindustanis conflict t=506&gtr=0 carried to Spanish stays intact on carrier switch
+    const conflictSp = new URLSearchParams('map=arena&topic=relics&civ=Hindustanis&t=506&gtr=0');
+    const switchedCiv = patchArenaRelicsCiv(conflictSp, 'Spanish', 3, CORE, trees, 'Hindustanis');
+    expect(switchedCiv.nextSp.get('t')).toBe('506');
+    expect(switchedCiv.nextSp.get('gtr')).toBe('0');
+    const conflictCarry = patchArenaRelicsCarrier(switchedCiv.nextSp, 125, '1v1', m1, 'Spanish', 3, CORE, trees);
+    expect(conflictCarry.nextSp.get('t')).toBe('506');
+    expect(conflictCarry.nextSp.get('gtr')).toBe('0');
+    expect(parseArenaRelicsQuery(conflictCarry.nextSp, '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 }).invalidFields.length).toBeGreaterThan(0);
+
+    // P1-2c: invalid gtr=7 stays intact when switching carrier
+    const badGtrSp = new URLSearchParams('map=arena&topic=relics&civ=Spanish&cu=775&gtr=7');
+    const badGtrRes = patchArenaRelicsCarrier(badGtrSp, 125, '1v1', m1, 'Spanish', 3, CORE, trees);
+    expect(badGtrRes.nextSp.get('cu')).toBe('125');
+    expect(badGtrRes.nextSp.get('gtr')).toBe('7');
+
+    // Valid carrier idempotency & shared tech preservation
+    const sameValidSp = new URLSearchParams('map=arena&topic=relics&civ=Spanish&cu=125&t=252');
+    expect(patchArenaRelicsCarrier(sameValidSp, 125, '1v1', m1, 'Spanish', 3, CORE, trees).changed).toBe(false);
+    const dropIncompat = patchArenaRelicsCarrier(new URLSearchParams('map=arena&topic=relics&civ=Spanish&cu=775&t=81,82,252'), 125, '1v1', m1, 'Spanish', 3, CORE, trees);
+    expect(dropIncompat.nextSp.get('t')).toBe('252');
+    expect(dropIncompat.removedLabels).toEqual(['己方科技']);
+
+    // P2-1: Britons invalid cu=775 can be fixed in-place by clicking Monk (125) while keeping own=4&min=25
+    const badCuSp = new URLSearchParams('map=arena&topic=relics&civ=Britons&cu=775&own=4&min=25');
+    const fixedCu = patchArenaRelicsCarrier(badCuSp, 125, '1v1', m1, 'Britons', 3, CORE, trees);
+    expect(fixedCu.changed).toBe(true);
+    expect(fixedCu.nextSp.has('cu')).toBe(false);
+    expect(fixedCu.nextSp.get('own')).toBe('4');
+    expect(fixedCu.nextSp.get('min')).toBe('25');
+    expect(parseArenaRelicsQuery(fixedCu.nextSp, '1v1', m1, 'Britons', { core: CORE, trees, age: 3 }).invalidFields).toHaveLength(0);
   });
 });
