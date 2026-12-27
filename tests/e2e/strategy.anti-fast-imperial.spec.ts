@@ -26,14 +26,14 @@ test('entries, 4-topic #/maps card, Ctrl+K aliases, and dual/single topic isolat
   await expect(page.locator('.is-opp')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /设为对手/ })).toHaveCount(0);
 
-  // Dual (relics) -> Single (anti-fast-imperial) -> Dual (relics) keeps opp intact and strips private params
-  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Teutons&opp=Italians', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  // Single (relics) -> Single (anti-fast-imperial) -> Single (relics) keeps zero opp leakage
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Teutons', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.getByRole('button', { name: '反直帝奇袭' }).click();
   await expect(page).toHaveURL(/topic=anti-fast-imperial/);
   expect(page.url()).not.toContain('opp=');
   await page.getByRole('button', { name: '墙外圣物争夺' }).click();
   await expect(page).toHaveURL(/topic=relics/);
-  expect(page.url()).toContain('opp=Italians');
+  expect(page.url()).not.toContain('opp=');
 });
 
 test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 0-alert, and 56/56 evidence', async ({ page }) => {

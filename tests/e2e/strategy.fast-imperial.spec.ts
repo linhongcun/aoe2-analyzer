@@ -177,44 +177,43 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
 });
 
 test('same-topic switch strips/restores opp, retired params fail-closed, reset focuses picker, and copy status stays cleared', async ({ page }) => {
-  // relics?opp=Teutons -> fast-imperial strips opp zero alert -> back to relics restores opp=Teutons
-  await openRoute(page, '/strategy?map=arena&topic=relics&opp=Teutons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  // Arena 4/4 single-civ roundtrips carry zero opp leakage
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.getByRole('button', { name: '直帝火药推进' }).click();
   await expect(page).toHaveURL(/topic=fast-imperial/);
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await page.getByRole('button', { name: '墙外圣物争夺' }).click();
   await expect(page).toHaveURL(/topic=relics/);
-  await expect(page).toHaveURL(/opp=Teutons/);
+  await expect(page).not.toHaveURL(/opp=/);
 
-  // castle-drop?opp=Franks -> fast-imperial strips opp zero alert -> back restores Franks
-  await openRoute(page, '/strategy?map=arena&topic=castle-drop&opp=Franks', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.getByRole('button', { name: '直帝火药推进' }).click();
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
-  await expect(page).toHaveURL(/opp=Franks/);
+  await expect(page).toHaveURL(/topic=castle-drop/);
+  await expect(page).not.toHaveURL(/opp=/);
 
-  // R1 P1-2 (cached): relics?opp=Teutons -> fast-imperial -> bad hash opp=Italians -> back to relics MUST keep Teutons
-  await openRoute(page, '/strategy?map=arena&topic=relics&opp=Teutons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-page')).toContainText('按图推演资源与攻防。');
+  // Bad hash opp=Italians on fast-imperial does NOT leak into relics
+  await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.getByRole('button', { name: '直帝火药推进' }).click();
   await expect(page).toHaveURL(/topic=fast-imperial/);
   await page.evaluate(() => { window.location.hash = '#/strategy?map=arena&topic=fast-imperial&opp=Italians'; });
   await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
   await page.getByRole('button', { name: '墙外圣物争夺' }).click();
   await expect(page).toHaveURL(/topic=relics/);
-  await expect(page).toHaveURL(/opp=Teutons/);
-  await expect(page).not.toHaveURL(/opp=Italians/);
+  await expect(page).not.toHaveURL(/opp=/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
 
-  // R1 P1-2 (cold-open uncached): full reload clears in-session cache -> castle-drop MUST use default Teutons
+  // Cold-open bad opp on fast-imperial -> castle-drop stays clean with zero opp leakage
   await openRoute(page, '/strategy?map=arena&topic=fast-imperial&opp=Italians', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.reload();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
   await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
   await expect(page).toHaveURL(/topic=castle-drop/);
-  await expect(page).not.toHaveURL(/opp=Italians/);
-  await expect(page.locator('#strategy-civ-opp')).toHaveAttribute('data-value', 'Teutons');
+  await expect(page).not.toHaveURL(/opp=/);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
 
   // R1 P1-1 & P2-2: Britons 800 gold workload (no chem) & Khmer whole-second 22:44
   await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Britons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });

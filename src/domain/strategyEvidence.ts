@@ -37,7 +37,7 @@ function fmtCost(cost: Cost | null | undefined): string {
 }
 
 const STATIC_EFFECT_SUMMARIES: Readonly<Record<number, string>> = {
-  488: '团队圣物产金 ×1.33（基础 30 升至 40 金/分/件）',
+  488: '团队圣物产金 ×1.33（基础 30 升至 39.9 金/分/件）',
   783: '团队圣物额外产食 +20 食/分/件',
   736: '立陶宛第 1 件圣物：骑士系与烈堤司攻击 +1',
   737: '立陶宛第 2 件圣物：累计攻击 +2',
@@ -145,7 +145,14 @@ export function resolveHighlightEvidence(
     const allCarriers = relicData?.carriers ? Object.values(relicData.carriers) : [];
     const hit = allCarriers.flatMap((c) => c.carryingSpeedEffects).find((e) => e.effectId === eid);
     if (hit) {
-      facts.push(`移速效应 ×${hit.displayMultiplier.toFixed(2)}（作用目标${hit.targetUnitId >= 0 ? `单位 ${hit.targetUnitId}` : `类别 ${hit.targetClassId}`}）`);
+      if (eid === 566) {
+        facts.push(`移速效应 ×${hit.displayMultiplier.toFixed(2)}（僧侣基础 0.70 格/秒，实际空手和携带均为 0.84 格/秒，无法研究狂热）`);
+      } else {
+        const targetLabel = hit.targetUnitId >= 0
+          ? (core.unitById[hit.targetUnitId]?.zh ?? '指定单位')
+          : '修道院单位';
+        facts.push(`移速效应 ×${hit.displayMultiplier.toFixed(2)}（作用于${targetLabel}）`);
+      }
     } else if (STATIC_EFFECT_SUMMARIES[eid]) {
       facts.push(STATIC_EFFECT_SUMMARIES[eid]!);
     }

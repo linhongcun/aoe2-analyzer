@@ -1,0 +1,24 @@
+/* 竞技场单文明圣物与拍堡局部懒加载样式（仅用设计令牌，零硬编码色值，issue 2665）。 */
+.st-relic-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.st-relic-presets .st-chip { width: 100%; min-width: 0; padding-inline: 6px; font-size: 13px; }
+.st-relic-milestones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.st-relic-ms-card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
+.st-relic-ms-card.is-selected { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.st-relic-ms-time { font-size: 12px; font-weight: 700; color: var(--color-muted); }
+.st-relic-ms-val { font-family: var(--font-num); font-size: 16px; font-weight: 800; color: var(--color-text); }
+.st-relic-solo-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--color-line); font-size: 13px; color: var(--color-text-2); line-height: 1.5; }
+.st-relic-bonus-list { display: flex; flex-direction: column; gap: 10px; }
+.st-relic-bonus-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
+.st-relic-payback-costs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.st-relic-payback-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-relic-pb-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
+.st-relic-pb-card.is-active { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.st-relic-field-err { margin: 0; font-size: 12px; font-weight: 700; color: var(--color-bad); }
+.st-relic-escort-group:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 10px; }
+.st-cd-breach-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.st-cd-breach-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
+.st-cd-gate64-note { margin: 0; padding-top: 6px; border-top: 1px dashed var(--color-line); font-size: 12px; color: var(--color-text-2); line-height: 1.45; }
+@media (max-width: 720px) {
+  .st-relic-milestones, .st-relic-payback-costs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-relic-payback-times, .st-cd-breach-pair { grid-template-columns: minmax(0, 1fr); }
+}

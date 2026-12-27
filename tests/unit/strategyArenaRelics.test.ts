@@ -1,120 +1,241 @@
-/** 竞技场圣物争夺引擎、分批交存、双回本、牧师战士实战例与 56 国矩阵测试（issue 2644）。 */
+/** 竞技场圣物争夺纯单方引擎、P1-1 原子规范化、5 组真 runSim2d 标靶与 56 国矩阵测试（issue 2665）。 */
 import { describe, expect, it } from 'vitest';
+import rawStrategies from '../../data/content/map-strategies.json';
 import rawMapModels from '../../data/game/mapModels.json';
 import rawRelicIncome from '../../data/game/relic_income.json';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import type { RelicIncomeData } from '../../src/domain/relicIncome';
+import { fighterFrom } from '../../src/domain/duel';
+import { runSim2d } from '../../src/domain/sim2d';
+import { makeSimContext, simulate } from '../../src/domain/simulator';
 import {
+  availableEscortUnitsForCiv,
   basePoolForSize,
+  canonicalizeArenaRelicsInboundSp,
   computeArenaRelicsLedger,
   computeCarrierSpeeds,
-  computeWarriorPriestBenchmarks,
   createDefaultArenaRelicsState,
+  encodeArenaRelicsQuery,
+  formatPlainDecimal,
+  parseArenaRelicsQuery,
+  patchArenaRelicsAge,
+  patchArenaRelicsCiv,
+  patchArenaRelicsQuery,
+  patchArenaRelicsSize,
+  RELIC_OWN_QUERY_KEYS,
+  RELIC_RETIRED_QUERY_KEYS,
+  WARRIOR_PRIEST_BENCHMARKS,
 } from '../../src/domain/strategyArenaRelics';
 import {
   buildArenaRelicsMatrix56,
+  buildArenaRelicsRowEvidence,
   readConversionResistance,
   verifyRelicsBColumnExactSet,
 } from '../../src/domain/strategyArenaMatrix';
-import rawStrategies from '../../data/content/map-strategies.json';
 import { trees } from './helpers';
 
 const relicData = rawRelicIncome as unknown as RelicIncomeData;
 const arenaModel = (size: '1v1' | '2v2' | '3v3' | '4v4') =>
   rawMapModels.maps.find((m) => m.mapId === 'arena' && m.matchSize === size) as unknown as MapPhysicalModel;
 
-describe('strategyArenaRelics domain & 56-civ matrix (issue 2644)', () => {
-  it('links relic pools 5/7/8/9, 1v1 split ratios, and zero-sum ledgers across durations', () => {
-    expect((['1v1', '2v2', '3v3', '4v4'] as const).map((sz) => basePoolForSize(sz, arenaModel(sz)))).toEqual([5, 7, 8, 9]);
-    const split = arenaModel('1v1').enclosureProfile!.relicSplit1v1!;
-    expect([split.split32Ratio.count, split.split41Ratio.count, split.split50Ratio.count]).toEqual([27, 5, 0]);
-    expect(arenaModel('4v4').enclosureProfile?.relicSplit1v1).toBeUndefined();
-
+describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665)', () => {
+  it('enforces exact 10 own keys and rejects all 14 retired private keys fail-closed', () => {
+    expect(RELIC_OWN_QUERY_KEYS).toEqual(['metric', 'dist', 'tier', 'own', 'min', 'c', 'cu', 't', 'e', 'gtr']);
+    expect(RELIC_RETIRED_QUERY_KEYS).toHaveLength(14);
     const m1 = arenaModel('1v1');
-    const st41 = { ...createDefaultArenaRelicsState('1v1', m1, 'Franks', 'Britons'), own: 4, minutes: 30 };
-    const ledger = computeArenaRelicsLedger(st41, '1v1', 'Franks', 'Britons', 3, m1, CORE, trees, relicData);
-    expect(ledger.netGoldPerMin).toBeCloseTo(90, 5);
-    expect(ledger.milestoneRows.filter((r) => [10, 20, 30, 40].includes(r.minutes)).map((r) => r.netGold)).toEqual([900, 1800, 2700, 3600]);
-    expect(ledger.insideGoldSharePct).toBeCloseTo(30.68, 1);
-    expect(ledger.mineBlocksEq).toBeCloseTo(3.375, 2);
-
-    // Perspective swap flips net sign
-    const swapped = computeArenaRelicsLedger({ ...st41, own: 1 }, '1v1', 'Britons', 'Franks', 3, m1, CORE, trees, relicData);
-    expect(swapped.netGoldPerMin).toBeCloseTo(-90, 5);
-
-    // Armenian mirror adds only +1 total and pauses until gift owner chosen
-    const armMirrorPending = computeArenaRelicsLedger(
-      { ...createDefaultArenaRelicsState('1v1', m1, 'Armenians', 'Armenians'), gift: null },
-      '1v1', 'Armenians', 'Armenians', 3, m1, CORE, trees, relicData,
-    );
-    expect(armMirrorPending.totalPool).toBe(6);
-    expect(armMirrorPending.mirrorGiftPending).toBe(true);
-    expect(armMirrorPending.netGoldAtSelected).toBeNull();
-
-    const armMirrorSelf = computeArenaRelicsLedger(
-      { ...createDefaultArenaRelicsState('1v1', m1, 'Armenians', 'Armenians'), own: 3, gift: 'self' },
-      '1v1', 'Armenians', 'Armenians', 3, m1, CORE, trees, relicData,
-    );
-    expect([armMirrorSelf.self.totalRelics, armMirrorSelf.opp.totalRelics]).toEqual([4, 2]);
-    expect(armMirrorSelf.netGoldPerMin).toBeCloseTo(60, 5);
+    for (const k of RELIC_RETIRED_QUERY_KEYS) {
+      const p = parseArenaRelicsQuery(new URLSearchParams(`${k}=1`), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+      expect(p.invalidFields.some((f) => f.param === k && f.reason === `参数 ${k} 不适用于本专题。`), k).toBe(true);
+    }
+    const unk = parseArenaRelicsQuery(new URLSearchParams('foo=bar'), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(unk.invalidFields.some((f) => f.param === 'foo' && f.reason === '参数 foo 不适用于本专题。')).toBe(true);
   });
 
-  it('computes dynamic gatherModel rates, staggered deposits, exact piecewise payback & carrying speeds', () => {
+  it('computes pure self-only gold, conversions, fixed 4 milestones, 1v1 light ref, and civ specials', () => {
+    expect((['1v1', '2v2', '3v3', '4v4'] as const).map((sz) => basePoolForSize(sz, arenaModel(sz)))).toEqual([5, 7, 8, 9]);
     const m1 = arenaModel('1v1');
-    const sp = computeArenaRelicsLedger(
-      { ...createDefaultArenaRelicsState('1v1', m1, 'Spanish', 'Britons'), own: 4, minutes: 30, ca: 1 },
-      '1v1', 'Spanish', 'Britons', 3, m1, CORE, trees, relicData,
-    );
-    // Spanish missionary round-trip at 15.54 tiles: 15.54/1.1 + 15.54/0.9 ≈ 31.393939s
-    expect(sp.self.roundTripSec).toBeCloseTo(31.393939, 3);
-    expect(sp.self.endToEndAtSelectedGold!.one).toBeCloseTo(3443.03, 1);
-    expect(sp.self.endToEndAtSelectedGold!.two).toBeCloseTo(3505.82, 1);
-    expect(sp.self.endToEndAtSelectedGold!.delta).toBeCloseTo(62.79, 1);
-    // Steady vs exact piecewise payback (4:1 default gold investment 100 / 200 / 100)
-    expect(sp.self.steadyPaybackMin).toBeCloseTo(0.83, 2);
-    expect(sp.self.endToEndPaybackMin).toBeCloseTo(2.14, 2);
-    expect(sp.opp.steadyPaybackMin).toBeCloseTo(3.33, 2);
-    expect(sp.opp.endToEndPaybackMin).toBeCloseTo(4.07, 2);
-    expect(sp.goldMinerRatePerMin).toBeCloseTo(22.954819, 3);
+    const m4 = arenaModel('4v4');
 
-    // 2 carriers payback
-    const sp2 = computeArenaRelicsLedger(
-      { ...createDefaultArenaRelicsState('1v1', m1, 'Spanish', 'Britons'), own: 4, minutes: 30, ca: 2 },
-      '1v1', 'Spanish', 'Britons', 3, m1, CORE, trees, relicData,
-    );
-    expect(sp2.self.steadyPaybackMin).toBeCloseTo(1.67, 2);
-    expect(sp2.self.endToEndPaybackMin).toBeCloseTo(2.45, 2);
+    const spDef = computeArenaRelicsLedger(createDefaultArenaRelicsState('1v1', m1, 'Spanish'), '1v1', 'Spanish', 3, m1, CORE, trees, relicData);
+    expect(spDef.self.goldPerMin).toBeCloseTo(90, 5);
+    expect(spDef.totalGoldAtSelected).toBeCloseTo(2700, 3);
+    expect(spDef.insideGoldSharePct).toBeCloseTo(30.68, 1);
+    expect(spDef.mineBlocksEq).toBeCloseTo(3.375, 2);
+    expect(spDef.goldMinerRatePerMin).toBeCloseTo(22.954819, 3);
+    expect(spDef.milestoneRows.map((r) => [r.minutes, Math.round(r.selfGold!)])).toEqual([[10, 900], [20, 1800], [30, 2700], [40, 3600]]);
+    expect(spDef.unitCostEqs).toHaveLength(2);
+    expect(spDef.soloControlRef).toEqual({ remainingRelics: 2, netGoldDelta: 900 });
+    expect(spDef.paybackComparison.map((r) => r.key)).toEqual(['self-1', 'self-2']);
+    expect(spDef.self.endToEndAtSelectedGold!.one).toBeCloseTo(2605.82, 1);
+    expect(spDef.self.endToEndAtSelectedGold!.two).toBeCloseTo(2637.21, 1);
+    expect(spDef.self.steadyPaybackMin).toBeCloseTo(1.11, 2);
+    expect(spDef.self.endToEndPaybackMin).toBeCloseTo(2.16, 2);
+    expect(spDef.paybackComparison[1]!.steadyPaybackMin).toBeCloseTo(2.22, 2);
+    expect(spDef.paybackComparison[1]!.endToEndPaybackMin).toBeCloseTo(2.92, 2);
 
-    // Armenian warrior priest carrying speeds with Squires (215) + Fervor (252)
+    // Team games hide soloControlRef
+    const sp4 = computeArenaRelicsLedger(createDefaultArenaRelicsState('4v4', m4, 'Spanish'), '4v4', 'Spanish', 3, m4, CORE, trees, relicData);
+    expect(sp4.soloControlRef).toBeNull();
+
+    // Aztecs effect 488: 39.9/min/relic -> 119.7/min for 3 relics
+    const az = computeArenaRelicsLedger(createDefaultArenaRelicsState('1v1', m1, 'Aztecs'), '1v1', 'Aztecs', 3, m1, CORE, trees, relicData);
+    expect(az.self.goldPerMin).toBeCloseTo(119.7, 3);
+    expect(az.totalGoldAtSelected).toBeCloseTo(3591, 1);
+
+    // Hindustanis Grand Trunk Road: 99.0/min, single cost 250F / 200W
+    const hin = computeArenaRelicsLedger({ ...createDefaultArenaRelicsState('1v1', m1, 'Hindustanis'), gtr: true }, '1v1', 'Hindustanis', 3, m1, CORE, trees, relicData);
+    expect(hin.self.goldPerMin).toBeCloseTo(99, 3);
+    expect(hin.totalGoldAtSelected).toBeCloseTo(2970, 1);
+    expect(hin.self.investment.techCost.Food).toBe(250);
+    expect(hin.self.investment.techCost.Wood).toBe(200);
+
+    // Burgundians food independent of gold
+    const bg = computeArenaRelicsLedger(createDefaultArenaRelicsState('1v1', m1, 'Burgundians'), '1v1', 'Burgundians', 3, m1, CORE, trees, relicData);
+    expect(bg.self.foodPerMin).toBeCloseTo(60, 5);
+    expect(bg.self.burgundianBonus!.totalFood).toBeCloseTo(1800, 1);
+    expect(bg.burgundianFarmersEq).toBeCloseTo(1.89, 2);
+
+    // Armenians auto +1 without mirror blocking; own=2 gives 0 net diff vs remaining 3
+    const arm0 = computeArenaRelicsLedger({ ...createDefaultArenaRelicsState('1v1', m1, 'Armenians'), own: 0 }, '1v1', 'Armenians', 3, m1, CORE, trees, relicData);
+    expect(arm0.self.totalRelics).toBe(1);
+    expect(arm0.self.steadyPaybackMin).toBeCloseTo(1.67, 2);
+    expect(arm0.paybackComparison[1]!.steadyPaybackMin).toBeCloseTo(3.33, 2);
+    const arm2 = computeArenaRelicsLedger({ ...createDefaultArenaRelicsState('1v1', m1, 'Armenians'), own: 2 }, '1v1', 'Armenians', 3, m1, CORE, trees, relicData);
+    expect(arm2.soloControlRef?.remainingRelics).toBe(3);
+    expect(arm2.soloControlRef?.netGoldDelta).toBeCloseTo(0, 5);
+
+    // Huns Atheism read-only card only at age 4
+    const huns3 = computeArenaRelicsLedger(createDefaultArenaRelicsState('1v1', m1, 'Huns'), '1v1', 'Huns', 3, m1, CORE, trees, relicData);
+    expect(huns3.atheismRef).toBeNull();
+    const huns4 = computeArenaRelicsLedger(createDefaultArenaRelicsState('1v1', m1, 'Huns'), '1v1', 'Huns', 4, m1, CORE, trees, relicData);
+    expect(huns4.atheismRef).toEqual({ foodCost: 500, woodCost: 300, standardBeforePerMin: 30, standardAfterPerMin: 15 });
+    expect(huns4.self.goldPerMin).toBeCloseTo(90, 5);
+
+    // Armenian warrior priest speeds with Squires (215) + Fervor (252)
     const wpSpd = computeCarrierSpeeds(relicData, 1811, 'Armenians', 3, [215, 252]);
     expect(wpSpd.buildingId).toBe(1806);
     expect(wpSpd.carryingSpeed).toBeCloseTo(1.07525, 4);
-
-    // Burgundians food rate (20/min/relic) & dynamic farmers
-    const bg = computeArenaRelicsLedger(
-      { ...createDefaultArenaRelicsState('1v1', m1, 'Burgundians', 'Britons'), own: 1, minutes: 30 },
-      '1v1', 'Burgundians', 'Britons', 3, m1, CORE, trees, relicData,
-    );
-    expect(bg.self.foodPerMin).toBeCloseTo(20, 5);
-    expect(bg.burgundianFarmRatePerMin).toBeCloseTo(31.8, 1);
-    expect(bg.burgundianFarmersEq).toBeCloseTo(0.63, 2);
   });
 
-  it('verifies warrior priest combat showcase口径 without mixing sim2d (112) and groupFight (96)', () => {
-    const rows = computeWarriorPriestBenchmarks(CORE, trees);
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    expect(byId.get('wp-vs-scout')?.duelRemainingHp).toBe(30);
-    expect(byId.get('wp-vs-scout-up')?.duelRemainingHp).toBe(3);
-    expect(byId.get('wp-vs-lightcav')?.outcome).toBe('loss');
-    expect(byId.get('wp-vs-lightcav')?.duelRemainingHp).toBe(5);
-    expect(byId.get('wp-2v1-lightcav')?.sim2dRemainingHp).toBe(112);
-    expect(byId.get('wp-2v1-lightcav')?.groupRemainingHp).toBe(96);
-    expect(byId.get('wp-2v1-lightcav')?.summary).toContain('存活 2 人');
+  it('P1-1: atomically links t=506/gtr, canonicalizes valid inbound URLs, and blocks conflicts/bad params', () => {
+    const m1 = arenaModel('1v1');
+    const m2 = arenaModel('2v2');
+    // Valid non-canonical inbound canonicalizes when zero invalid fields
+    for (const [qs, expT, expGtr] of [
+      ['civ=Hindustanis&t=506', null, '1'],
+      ['civ=Hindustanis&t=252,506', '252', '1'],
+      ['civ=Hindustanis&t=506&gtr=1', null, '1'],
+    ] as const) {
+      const sp = new URLSearchParams(qs);
+      const p = parseArenaRelicsQuery(sp, '1v1', m1, 'Hindustanis', { core: CORE, trees, age: 3 });
+      expect(p.invalidFields, qs).toEqual([]);
+      expect(p.state.gtr, qs).toBe(true);
+      expect(p.state.t, qs).not.toContain(506);
+      const canon = canonicalizeArenaRelicsInboundSp(sp, '1v1', 'Hindustanis', 3, false);
+      expect(canon, qs).not.toBeNull();
+      expect(canon!.nextSp.get('t'), qs).toBe(expT);
+      expect(canon!.nextSp.get('gtr'), qs).toBe(expGtr);
+      // Idempotent second pass
+      expect(canonicalizeArenaRelicsInboundSp(canon!.nextSp, '1v1', 'Hindustanis', 3, false)).toBeNull();
+    }
+
+    // Team metric=straight canonicalizes and preserves downgrade notice
+    const spTeam = new URLSearchParams('size=2v2&metric=straight');
+    const pt = parseArenaRelicsQuery(spTeam, '2v2', m2, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(pt.invalidFields).toEqual([]);
+    expect(pt.state.metric).toBe('walk');
+    const ct = canonicalizeArenaRelicsInboundSp(spTeam, '2v2', 'Spanish', 3, false);
+    expect(ct?.nextSp.get('metric')).toBeNull();
+    expect(ct?.droppedMetricNotice).toBe('团战仅提供可通行距离。');
+
+    // Conflict t=506&gtr=0 and duplicate gtr block canonicalization
+    for (const badQs of ['civ=Hindustanis&t=506&gtr=0', 'civ=Hindustanis&gtr=1&gtr=1', 'civ=Hindustanis&t=506&badkey=1']) {
+      const sp = new URLSearchParams(badQs);
+      const p = parseArenaRelicsQuery(sp, '1v1', m1, 'Hindustanis', { core: CORE, trees, age: 3 });
+      const hasErr = p.invalidFields.length > 0 || badQs.includes('badkey');
+      expect(hasErr, badQs).toBe(true);
+      expect(canonicalizeArenaRelicsInboundSp(sp, '1v1', 'Hindustanis', 3, true), badQs).toBeNull();
+    }
+
+    // Atomic patch keeps unrelated badkey=1 intact
+    const dirty = new URLSearchParams('civ=Hindustanis&t=252&gtr=1&badkey=1');
+    const offSp = patchArenaRelicsQuery(dirty, { ...createDefaultArenaRelicsState('1v1', m1, 'Hindustanis'), t: [252], gtr: false }, ['gtr', 't'], '1v1', m1, 'Hindustanis');
+    expect(offSp.get('t')).toBe('252');
+    expect(offSp.get('gtr')).toBeNull();
+    expect(offSp.get('badkey')).toBe('1');
+    const ageSp = patchArenaRelicsAge(dirty, 4, 'Hindustanis', CORE, trees);
+    expect(ageSp.nextSp.get('age')).toBe('4');
+    expect(ageSp.nextSp.get('badkey')).toBe('1');
+    const civSp = patchArenaRelicsCiv(dirty, 'Franks', 3, CORE, trees);
+    expect(civSp.nextSp.get('gtr')).toBeNull();
+    expect(civSp.nextSp.get('badkey')).toBe('1');
   });
 
-  it('builds 56-civ relics matrix with exact B-column set and conversionResistance 3-field audit', () => {
+  it('validates source-pool bounds in patchArenaRelicsSize and P2-3 decimal/custom escort round-trip', () => {
+    const m1 = arenaModel('1v1');
+    const m2 = arenaModel('2v2');
+    expect(patchArenaRelicsSize(new URLSearchParams('size=2v2&own=5'), '1v1', m1, '2v2', m2).nextSp.get('own')).toBe('5');
+    const shrunk = patchArenaRelicsSize(new URLSearchParams('size=2v2&own=6'), '1v1', m1, '2v2', m2);
+    expect(shrunk.nextSp.get('own')).toBeNull();
+    expect(shrunk.removedLabels).toContain('墙外分配');
+    // Out-of-bounds source value 12 stays untouched fail-closed
+    expect(patchArenaRelicsSize(new URLSearchParams('size=2v2&own=12'), '1v1', m1, '2v2', m2).nextSp.get('own')).toBe('12');
+
+    // P2-3: tiny decimal minutes stays plain decimal without 1e-7 rejection
+    expect(formatPlainDecimal(1e-7)).toBe('0.0000001');
+    const tiny = parseArenaRelicsQuery(new URLSearchParams('min=0.0000001'), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(tiny.invalidFields).toEqual([]);
+    expect(encodeArenaRelicsQuery(tiny.state, '1v1', m1, 'Spanish').min).toBe('0.0000001');
+    const tinyLed = computeArenaRelicsLedger(tiny.state, '1v1', 'Spanish', 3, m1, CORE, trees, relicData);
+    expect(tinyLed.totalGoldAtSelected).toBeCloseTo(0.000009, 9);
+
+    // P2-3: custom inbound escort e=83:2 echoes in options
+    const esc = parseArenaRelicsQuery(new URLSearchParams('civ=Hindustanis&e=83:2'), '1v1', m1, 'Hindustanis', { core: CORE, trees, age: 3 });
+    expect(esc.invalidFields).toEqual([]);
+    expect(availableEscortUnitsForCiv(CORE, trees, 'Hindustanis', 3, esc.state.e?.unitId).some((u) => u.id === 83)).toBe(true);
+  });
+
+  it('verifies all 5 WARRIOR_PRIEST_BENCHMARKS constants against live runSim2d & decodeMixedDuel', () => {
+    expect(WARRIOR_PRIEST_BENCHMARKS).toHaveLength(5);
+    const simCtx = makeSimContext(CORE.techs, trees);
+    const wp = CORE.unitById[1811]!;
+    const wpF = fighterFrom(wp, simulate(simCtx, wp, 'Armenians', 3, new Set(), new Set()));
+
+    const expected: Record<string, { winner: 'a' | 'b'; sec: number; hp: number }> = {
+      'wp-vs-scout': { winner: 'a', sec: 8.5, hp: 30 },
+      'wp-vs-scout-up': { winner: 'a', sec: 12.5, hp: 3 },
+      'wp-vs-lightcav': { winner: 'b', sec: 8.55, hp: 5 },
+      'wp-2v1-lightcav-bare': { winner: 'a', sec: 4.6, hp: 112 },
+      'wp-2v1-lightcav-full': { winner: 'a', sec: 8.55, hp: 80 },
+    };
+
+    for (const row of WARRIOR_PRIEST_BENCHMARKS) {
+      expect(row.href, row.id).toBeTruthy();
+      const dec = decodeMixedDuel(new URLSearchParams(row.href!.split('?')[1]));
+      expect(dec.errors, row.id).toEqual([]);
+
+      const targetU = CORE.unitById[row.targetUid]!;
+      const targetF = fighterFrom(targetU, simulate(simCtx, targetU, 'Chinese', 3, new Set(row.targetTechs.map(Number)), new Set()));
+      const res = runSim2d({
+        a: [{ uid: 1811, count: row.wpQty, fighter: wpF }],
+        b: [{ uid: row.targetUid, count: 1, fighter: targetF }],
+        options: { recordReplay: false },
+      });
+      expect(res.status, row.id).toBe('ok');
+      if (res.status === 'ok') {
+        const exp = expected[row.id]!;
+        expect(res.summary.winner, row.id).toBe(exp.winner);
+        expect(res.summary.duration, row.id).toBeCloseTo(exp.sec, 1);
+        const remHp = exp.winner === 'a' ? res.summary.a.total.hp : res.summary.b.total.hp;
+        expect(Math.round(remHp), row.id).toBe(exp.hp);
+      }
+    }
+  });
+
+  it('builds 56-civ pure self matrix (Fervor 48/8, Heresy 32/24, Slavs 0.84 no Fervor, 56/56 evidence)', () => {
     const rows = buildArenaRelicsMatrix56(CORE, trees, 3, relicData);
     expect(rows).toHaveLength(civs.length);
     expect(new Set(rows.map((r) => r.civEn)).size).toBe(56);
@@ -122,6 +243,20 @@ describe('strategyArenaRelics domain & 56-civ matrix (issue 2644)', () => {
     expect(rows.filter((r) => r.flags.hasMissionary)).toHaveLength(1);
     expect(rows.filter((r) => r.flags.hasWarriorPriest)).toHaveLength(1);
     expect(rows.filter((r) => r.flags.hasLightCav)).toHaveLength(49);
+    expect(rows.filter((r) => r.flags.hasFervor)).toHaveLength(48);
+    expect(rows.filter((r) => !r.flags.hasFervor)).toHaveLength(8);
+    expect(rows.filter((r) => r.flags.hasHeresy)).toHaveLength(32);
+    expect(rows.filter((r) => !r.flags.hasHeresy)).toHaveLength(24);
+
+    const slavs = rows.find((r) => r.civEn === 'Slavs')!;
+    expect(slavs.flags.hasFervor).toBe(false);
+    expect(slavs.cols[0]).toContain('0.84');
+    expect(slavs.cols[0]).toContain('无法研究狂热');
+
+    for (const r of rows) {
+      const ev = buildArenaRelicsRowEvidence(r, 3);
+      expect(ev.dataBasis).not.toMatch(/\b(?:125|252|439|506|510|566|775|1811)\b/);
+    }
 
     const bHighlights = rawStrategies.maps[0]!.topics[0]!.highlights.filter((h) => h.column === 'B').map((h) => h.civ);
     expect(verifyRelicsBColumnExactSet(bHighlights).ok).toBe(true);
