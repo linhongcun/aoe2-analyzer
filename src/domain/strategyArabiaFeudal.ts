@@ -10,6 +10,7 @@ import {
   findSpatialRouteMetric,
   parseStrictIntParam,
   readKnownWalkableMetric,
+  rejectUnknownQueryParams,
   toWalkableOnlyDistance,
   unitUsableInAge,
 } from './strategyMatrixHelpers';
@@ -19,6 +20,7 @@ import type { Trees, Unit } from './types';
 
 export type FeudalActionKind = 'relocate' | 'hide';
 export const ARABIA_FEUDAL_OWN_QUERY_KEYS = ['raider', 'miners', 'act', 'hide', 'gm'] as const;
+const ARABIA_FEUDAL_OWN_KEY_SET: ReadonlySet<string> = new Set(ARABIA_FEUDAL_OWN_QUERY_KEYS);
 export const ARABIA_FEUDAL_CANDIDATE_RAIDERS = [448, 751, 2550, 4, 93, 75] as const; // 斥候、鹰斥、蔷琵、步弓、长矛、武士（退役民兵 74）
 const ARABIA_FEUDAL_CANDIDATE_SET: ReadonlySet<number> = new Set(ARABIA_FEUDAL_CANDIDATE_RAIDERS);
 
@@ -101,6 +103,7 @@ export function parseArabiaFeudalQuery(
   civ: string,
 ): { readonly state: ArabiaFeudalState; readonly invalidFields: readonly StrategyInvalidField[]; readonly droppedNotices: readonly string[] } {
   const invalid: StrategyInvalidField[] = [];
+  rejectUnknownQueryParams(sp, ARABIA_FEUDAL_OWN_KEY_SET, invalid);
   const defaultRaider = defaultArabiaRaiderForCiv(core, trees, civ);
   const raiderId = parseStrictIntParam(sp, 'raider', '快攻兵种', 1, 9999, defaultRaider, invalid, 'st-feudal-raider');
   const miners = parseStrictIntParam(sp, 'miners', '受扰矿工', 1, 200, 4, invalid, 'st-feudal-miners');

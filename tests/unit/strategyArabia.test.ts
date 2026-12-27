@@ -108,6 +108,29 @@ describe('Arabia hill-control & feudal-pressure pure single-civ engines (issue 2
     expect(matrix.every((r) => buildArabiaHillRowEvidence(r).dataBasis.length > 10)).toBe(true);
     expect(matrix.filter((r) => r.highDmgMul > 1.25).map((r) => r.civEn)).toEqual(['Tatars']);
     expect(matrix.filter((r) => r.highDefMul < 0.75).map((r) => r.civEn)).toEqual(['Georgians']);
+
+    // R1 P1-1: unknown / cross-topic keys rejected once; opp left to dedicated single alert
+    const badHill = parseArabiaHillQuery(new URLSearchParams('age=2&u=4&miners=999&bogus=1&bogus=2&opp=Britons'), CORE, trees, 'Tatars', 2);
+    expect(badHill.invalidFields.filter((f) => f.param === 'miners')).toHaveLength(1);
+    expect(badHill.invalidFields.filter((f) => f.param === 'bogus')).toHaveLength(1);
+    expect(badHill.invalidFields[0]!.reason).toContain('不适用于本专题');
+    expect(badHill.invalidFields.some((f) => f.param === 'opp')).toBe(false);
+
+    // R1 P1-2: unverified target scenarios expose exact position multipliers (flat=1.00, low=0.75/1.25)
+    const geoMilitiaLow = computeArabiaHill({ unitId: 74, hillPos: 'low', techTier: 'full' }, 'Georgians', 3, CORE, trees);
+    expect(geoMilitiaLow.targetCheck.neutral).toBe(false);
+    expect(geoMilitiaLow.activeScenario).toMatchObject({ kAB: 0.75, kBA: 1.25 });
+    const chiCknFlat = computeArabiaHill({ unitId: 73, hillPos: 'flat', techTier: 'full' }, 'Chinese', 3, CORE, trees);
+    expect(chiCknFlat.targetCheck.neutral).toBe(false);
+    expect(chiCknFlat.activeScenario).toMatchObject({ kAB: 1, kBA: 1 });
+
+    // R1 P2-2: non-attackable / static-only units disable 2D duel & random accuracy notice
+    for (const uid of [125, 13, 128, 1105, 440, 527]) {
+      const civEn = uid === 527 ? 'Britons' : 'Chinese';
+      const nonDuel = computeArabiaHill({ unitId: uid, hillPos: 'high', techTier: 'full' }, civEn, 3, CORE, trees);
+      expect(nonDuel.canRun2dDuel, `u=${uid}`).toBe(false);
+      expect(nonDuel.hasRandomAccuracy, `u=${uid}`).toBe(false);
+    }
   });
 
   it('computes single-civ feudal pressure, free eco techs, Celts/Berbers speed, and retires Militia 74', () => {
@@ -164,9 +187,16 @@ describe('Arabia hill-control & feudal-pressure pure single-civ engines (issue 2
     expect(defaultArabiaRaiderForCiv(CORE, trees, 'Mayans')).toBe(751);
     expect(defaultArabiaRaiderForCiv(CORE, trees, 'Incas')).toBe(2550);
 
-    // 56/56 matrix & real evidence
+    // R1 P1-1: unknown key rejected on feudal-pressure
+    const badFeudal = parseArabiaFeudalQuery(new URLSearchParams('bogus=1&u=24'), CORE, trees, 'Franks');
+    expect(badFeudal.invalidFields.map((f) => f.param)).toEqual(['bogus', 'u']);
+
+    // 56/56 matrix & real evidence (R1 P1-3 fixed 1v1 baseline for Armenians)
     const matrix = buildArabiaFeudalMatrix56(CORE, trees, m1);
     expect(matrix).toHaveLength(56);
     expect(matrix.every((r) => buildArabiaFeudalRowEvidence(r).dataBasis.length > 10)).toBe(true);
+    const arm = matrix.find((r) => r.civEn === 'Armenians')!;
+    expect(arm.marchP50Sec).toBeCloseTo(47.52, 2);
+    expect(buildArabiaFeudalRowEvidence(arm).dataBasis).toContain('单挑中位接敌 47.52 秒');
   });
 });

@@ -12,6 +12,8 @@ import type { MapPhysicalModel } from './mapModelTypes';
 import {
   parseStrictIntParam,
   parseSourcedNumberParam,
+  rejectUnknownQueryParams,
+  techUsableInAge,
   unitUsableInAge,
   type StrategySourcedValue,
 } from './strategyMatrixHelpers';
@@ -22,6 +24,7 @@ import { unitCost } from './unitCost';
 
 export type FishDistanceTier = 'nearest1' | 'nearest2' | 'nearest3';
 export const NOMAD_DOCK_OWN_QUERY_KEYS = ['boats', 'ftier', 'fdist', 'fsrc', 'min'] as const;
+const NOMAD_DOCK_OWN_KEY_SET: ReadonlySet<string> = new Set(NOMAD_DOCK_OWN_QUERY_KEYS);
 const EPS = 1e-9;
 
 export interface NomadDockState {
@@ -92,6 +95,14 @@ export interface NomadDockMatrixRow {
   readonly payback4Min: number | null;
   readonly hasDemoRaft: boolean;
   readonly hasFireGalley: boolean;
+  readonly uniqueWarships: readonly string[];
+  readonly uniqueWarshipsFull: readonly string[];
+  readonly hasGalleon: boolean;
+  readonly hasFastFireShip: boolean;
+  readonly hasHeavyDemoShip: boolean;
+  readonly hasShipwright: boolean;
+  readonly hasDryDock: boolean;
+  readonly warshipBonusNote: string | null;
 }
 
 /** 独立首圈标准农田有效采集速率（food/min），零导入 buildSimPhysics。 */
@@ -151,6 +162,7 @@ export function parseNomadDockQuery(
   model: MapPhysicalModel | null,
 ): { readonly state: NomadDockState; readonly invalidFields: readonly StrategyInvalidField[]; readonly droppedNotices: readonly string[] } {
   const invalid: StrategyInvalidField[] = [];
+  rejectUnknownQueryParams(sp, NOMAD_DOCK_OWN_KEY_SET, invalid);
   const boats = parseStrictIntParam(sp, 'boats', '渔船数量', 1, 12, 4, invalid, 'st-dock-boats');
   const minutes = parseStrictIntParam(sp, 'min', '观察时长', 1, 60, 10, invalid, 'st-dock-min');
 
@@ -368,6 +380,38 @@ export function computeNomadDock(
   };
 }
 
+function deriveDockUniqueWarships(
+  core: Core,
+  trees: Trees,
+  civEn: string,
+): { readonly base: readonly string[]; readonly full: readonly string[] } {
+  const dock = (Object.hasOwn(trees.t, civEn) ? trees.t[civEn] : undefined)?.find((b) => b[0] === 45);
+  if (!dock) return { base: [], full: [] };
+  const base: string[] = [];
+  const full: string[] = [];
+  const seen = new Set<number>();
+  for (const cell of dock[3]) {
+    if (cell[2] !== 'u' || cell[4] !== 1) continue;
+    const uid = cell[3];
+    if (seen.has(uid) || uid === 1302) continue;
+    const u = core.unitById[uid];
+    if (!u || u.civs.length > 4) continue;
+    seen.add(uid);
+    const ageZh = u.age === 2 ? '封建' : u.age === 3 ? '城堡' : '帝王';
+    const label = `${u.zh}（${ageZh}）`;
+    full.push(label);
+    if (u.age <= 3 || uid === 1750) base.push(label);
+  }
+  return { base, full };
+}
+
+function resolveWarshipBonusNote(civEn: string): string | null {
+  const c = civByEn(civEn);
+  if (!c) return null;
+  const hit = [...c.bon, c.tb].filter((s) => /战船|船只|长船|箭船|炮舰|投石战舰|码头|修船|船坞/u.test(s) && !/捕鱼船|渔船/u.test(s));
+  return hit.length > 0 ? hit.join('；') : null;
+}
+
 export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: number | null = 3.71): readonly NomadDockMatrixRow[] {
   const farmFoodRes = evaluateFarmFoodForKnown({ core, trees }, '', new Set());
   const farmFood = farmFoodRes.value !== null && farmFoodRes.value > 0 ? farmFoodRes.value : 175;
@@ -383,18 +427,30 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
     const payback4Min = rates ? solveDockWoodPaybackMinutes(4, trainTimeSec, rates.foodPerShipPerMin, farmWood, farmFood, totalWood4) : null;
     const hasDemoRaft = unitUsableInAge(core, trees, c.en, 1104, 2);
     const hasFireGalley = unitUsableInAge(core, trees, c.en, 1103, 2);
+    const unique = deriveDockUniqueWarships(core, trees, c.en);
+    const hasGalleon = unitUsableInAge(core, trees, c.en, 442, 4);
+    const hasFastFireShip = unitUsableInAge(core, trees, c.en, 532, 4);
+    const hasHeavyDemoShip = unitUsableInAge(core, trees, c.en, 528, 4);
+    const hasShipwright = techUsableInAge(core, trees, c.en, 373, 4);
+    const hasDryDock = techUsableInAge(core, trees, c.en, 375, 4);
+    const warshipBonusNote = resolveWarshipBonusNote(c.en);
 
     const colA = `坞 ${dockWood} / 船 ${boatWood} · 4 船 ${totalWood4} 木`;
     const colB = rates
       ? `${rates.foodPerShipPerMin.toFixed(2)} 食/分${payback4Min !== null ? ` · 回本 ${payback4Min.toFixed(2)} 分` : ''}${rates.goldPerShipPerMin > 0 ? ` · 副产 ${rates.goldPerShipPerMin.toFixed(2)} 金/分` : ''}`
       : '待加载水路距离';
-    const colC = `爆破筏${hasDemoRaft ? '有' : '无'} · 火艨艟${hasFireGalley ? '有' : '无'}`;
+    const colC = !hasDemoRaft && unique.base.length > 0
+      ? `爆破筏无 · ${unique.base.join('、')} · 大型战舰${hasGalleon ? '有' : '无'} · 快速喷火船${hasFastFireShip ? '有' : '无'}`
+      : `爆破筏${hasDemoRaft ? '有' : '无'} · 火艨艟${hasFireGalley ? '有' : '无'}${unique.base.length > 0 ? ` · ${unique.base[0]}` : ''} · 造船匠${hasShipwright ? '有' : '无'}`;
     return {
       civEn: c.en, civZh: c.zh, cols: [colA, colB, colC],
       dockWood, boatWood, totalWood4, trainTimeSec,
       foodPerShipPerMin: rates?.foodPerShipPerMin ?? null,
       goldPerShipPerMin: rates?.goldPerShipPerMin ?? 0,
       payback4Min, hasDemoRaft, hasFireGalley,
+      uniqueWarships: unique.base,
+      uniqueWarshipsFull: unique.full,
+      hasGalleon, hasFastFireShip, hasHeavyDemoShip, hasShipwright, hasDryDock, warshipBonusNote,
     };
   });
 }
@@ -403,11 +459,14 @@ export function buildNomadDockRowEvidence(row: NomadDockMatrixRow): ResolvedEvid
   const goldTxt = row.goldPerShipPerMin > 0 ? `，单船副产 ${row.goldPerShipPerMin.toFixed(2)} 金/分（不计入回本）` : '';
   const pbTxt = row.payback4Min !== null ? `，4 船折木回本 ${row.payback4Min.toFixed(2)} 分` : '';
   const demoTxt = row.hasDemoRaft ? '有爆破筏' : '无爆破筏';
+  const uniqueTxt = row.uniqueWarshipsFull.length > 0 ? `；独舰：${row.uniqueWarshipsFull.join('、')}` : '';
+  const impTxt = `帝王水军：大型战舰${row.hasGalleon ? '有' : '无'}、快速喷火船${row.hasFastFireShip ? '有' : '无'}、重型爆破船${row.hasHeavyDemoShip ? '有' : '无'}、造船匠${row.hasShipwright ? '有' : '无'}、干船坞${row.hasDryDock ? '有' : '无'}`;
+  const bonusTxt = row.warshipBonusNote ? `；战船加成：${row.warshipBonusNote}` : '';
   return {
     id: `row:${row.civEn}`,
     subject: `${row.civZh}黑暗抢海与水战护海`,
-    condition: '黑暗时代单船坞 4 艘渔船与封建基础水军线核对',
-    dataBasis: `船坞 ${row.dockWood} 木、渔船 ${row.boatWood} 木（4 船 ${row.totalWood4} 木），单船训练 ${row.trainTimeSec.toFixed(2)} 秒${row.foodPerShipPerMin !== null ? `，单船鱼食 ${row.foodPerShipPerMin.toFixed(2)} 食/分` : ''}${goldTxt}${pbTxt}；封建水军：${demoTxt}、火艨艟${row.hasFireGalley ? '有' : '无'}。`,
+    condition: '黑暗时代单船坞 4 艘渔船、封建基础水军与帝王水军准入核对',
+    dataBasis: `船坞 ${row.dockWood} 木、渔船 ${row.boatWood} 木（4 船 ${row.totalWood4} 木），单船训练 ${row.trainTimeSec.toFixed(2)} 秒${row.foodPerShipPerMin !== null ? `，单船鱼食 ${row.foodPerShipPerMin.toFixed(2)} 食/分` : ''}${goldTxt}${pbTxt}；封建水军：${demoTxt}、火艨艟${row.hasFireGalley ? '有' : '无'}${uniqueTxt}；${impTxt}${bonusTxt}。`,
     version: 'DE Update 188329',
     sourceLabel: '游戏数据船坞费用、渔船采集与科技树',
     participates: 'calculated',

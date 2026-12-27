@@ -45,7 +45,7 @@ function buildModel(
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('black-forest', 'chokepoint')!;
   const comp = computeBfChoke(state, civ, age, model, core, trees);
-  const matrixRaw = buildBfChokeMatrix56(core, trees, age, state.builders);
+  const matrixRaw = buildBfChokeMatrix56(core, trees, age, 3);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
   const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
     const hl = evMap.get(r.civEn) ?? [];
@@ -141,7 +141,10 @@ export const blackForestChokeAdapter: StrategyTopicAdapter<BfChokeState> = {
   defaultCiv: 'Celts',
   ownQueryKeys: BF_CHOKE_OWN_QUERY_KEYS,
   createDefaultState: (_size: MapMatchSize, model: MapPhysicalModel | null) => createDefaultBfChokeState(model),
-  parseQuery: (sp, _size, model) => parseBfChokeQuery(sp, model),
+  parseQuery: (sp, _size, model, shared) => {
+    const rt = getStrategyAdapterRuntimeCtx();
+    return parseBfChokeQuery(sp, model, { core: rt.core, trees: rt.trees, civ: shared.civ, age: shared.age });
+  },
   encodeQuery: (state) => encodeBfChokeQuery(state),
   onSizeChange: (prev, _nextSize, nextModel) => {
     if (prev.width.source === 'custom') return prev;
@@ -159,6 +162,7 @@ export const blackForestChokeAdapter: StrategyTopicAdapter<BfChokeState> = {
   compute: buildModel,
   renderControls: (props) => (
     <StrategyBlackForestChokeControls
+      core={props.deps.core} trees={props.deps.trees}
       civ={props.shared.civ} age={props.shared.age}
       state={props.state} invalidFields={props.invalidFields} model={props.deps.model}
       onChangeShared={props.onChangeShared} onChangeState={props.onChangeState}

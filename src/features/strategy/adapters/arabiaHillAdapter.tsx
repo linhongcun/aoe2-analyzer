@@ -90,14 +90,23 @@ function buildModel(
   const calMeta = buildCalibrationMeta('阿拉伯', size, model, '三扇区前露与高地统计');
   const maps = buildStrategyMapsLink('arabia', size, 'hill-control');
   const techSpec = state.techTier === 'full' ? ('c' as const) : [];
-  const duel = comp.ok && comp.selfUnit && comp.targetCheck.neutral
+  const duel = comp.ok && comp.selfUnit && comp.canRun2dDuel
     ? buildStrategyDuelLink(core, trees, {
         a: { uid: comp.selfUnit.id, civ, age, techs: techSpec },
         b: { uid: comp.selfUnit.id, civ: HILL_NEUTRAL_TARGET_CIV, age, techs: techSpec },
         elevation: hillPosToElevation(state.hillPos),
-        note: '同兵种对通用标靶（中国，100% 双零加成），可运行 10 局蒙特卡洛复验。',
+        note: comp.hasRandomAccuracy
+          ? '同兵种对通用标靶（中国，100% 双零加成），可运行 10 局蒙特卡洛复验。'
+          : '同兵种对通用标靶（中国，100% 双零加成），可进入单位 PK 复验。',
       })
-    : { href: null, disabledReason: comp.targetCheck.reason ?? comp.unavailableReason ?? '此组合尚未核实通用标靶，暂不复验。' };
+    : {
+        href: null,
+        disabledReason: !comp.targetCheck.neutral
+          ? (comp.targetCheck.reason ?? comp.unavailableReason ?? '此组合尚未核实通用标靶，暂不复验。')
+          : comp.activeScenario?.simStatus === 'both-no-attack'
+            ? '双方均无法普攻，无法进行 2D 战斗复核。'
+            : '当前单位无法进行 2D 战斗复核。',
+      };
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
 
   const toolLinks: readonly StrategyToolLinkItem[] = [

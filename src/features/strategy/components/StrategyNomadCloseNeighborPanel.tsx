@@ -18,6 +18,9 @@ import { fmt1, fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
 
+const fmtGap = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(2))));
+const fmtDmg = (n: number) => String(Number(n.toFixed(2)));
+
 export interface StrategyNomadCloseProps {
   readonly core: Core;
   readonly trees: Trees;
@@ -230,7 +233,7 @@ export function StrategyNomadCloseResults({
     <section className="st-card" aria-label="落基节奏、施工与拆城">
       <h2>落基节奏、施工与拆城</h2>
       <div className="st-kpi-main">
-        <span className="st-kpi-kicker">{selfZh} · 预设近邻间距 <span className="num nw">{fmt1(state.gapTiles)} 格</span> · 相对同规模 P50</span>
+        <span className="st-kpi-kicker">{selfZh} · 预设近邻间距 <span className="num nw">{fmtGap(state.gapTiles)} 格</span> · 相对同规模 P50</span>
         <span className="st-kpi-val num nw">{deltaText}</span>
         <span className="st-kpi-sub">{bucketText}</span>
       </div>
@@ -283,7 +286,7 @@ export function StrategyNomadCloseResults({
             <strong>{selfZh} {res.siegeExample.unitZh}</strong>{' '}
             <span className="num nw">1 台</span>约{' '}
             <strong className="num nw">{res.siegeExample.seconds !== null ? `${fmt1(res.siegeExample.seconds)} 秒` : '—'}</strong>
-            （<span className="num nw">{res.siegeExample.dmgPerHit ?? '—'} × {res.siegeExample.hits ?? '—'}</span> 下，不含塔或城堡火力）。
+            （<span className="num nw">{res.siegeExample.dmgPerHit !== null ? fmtDmg(res.siegeExample.dmgPerHit) : '—'} × {res.siegeExample.hits ?? '—'}</span> 下，不含塔或城堡火力）。
           </span>
         ) : res.cumanFeudalRamSec !== null ? (
           <span>库曼封建时代可用攻城锤，单台拆通用封建城镇中心约需 <strong className="num nw">{fmt1(res.cumanFeudalRamSec)} 秒</strong>。</span>

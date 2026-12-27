@@ -6,12 +6,13 @@ import { civs, type Core } from '../data';
 import { ARMY_RESEARCH } from '../data/armyResearch';
 import { evaluateArmyCost, type ArmyCostResult } from './armyCost';
 import { DAT } from './datEffects';
-import { fmtCostShort, parseStrictIntParam, unitUsableInAge } from './strategyMatrixHelpers';
+import { fmtCostShort, parseStrictIntParam, rejectUnknownQueryParams, unitUsableInAge } from './strategyMatrixHelpers';
 import type { ResolvedEvidenceDetail } from './strategyEvidence';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Cost, Trees, Unit } from './types';
 
 export const BF_TREE_CUT_OWN_QUERY_KEYS = ['u'] as const;
+const BF_TREE_CUT_OWN_KEY_SET: ReadonlySet<string> = new Set(BF_TREE_CUT_OWN_QUERY_KEYS);
 const TREE_CUT_DISPLAY_ORDER = [550, 588, 1907, 1942, 331, 1120, 1122] as const;
 const BREAKTHROUGH_CANDIDATE_UNITS = [
   569, 1813, 283, 1946, 1944, // 游侠/萨瓦尔/重骑/重装黑光铠/黑光铠
@@ -199,6 +200,7 @@ export function parseBfTreeCutQuery(
   age: StrategyAge,
 ): { readonly state: BfTreeCutState; readonly invalidFields: readonly StrategyInvalidField[]; readonly droppedNotices: readonly string[] } {
   const invalid: StrategyInvalidField[] = [];
+  rejectUnknownQueryParams(sp, BF_TREE_CUT_OWN_KEY_SET, invalid);
   if (!sp.has('u')) return { state: { unitId: null }, invalidFields: invalid, droppedNotices: [] };
   const unitId = parseStrictIntParam(sp, 'u', '切林单位', 1, 9999, 0, invalid, 'st-treecut-u');
   if (invalid.length > 0) return { state: { unitId: null }, invalidFields: invalid, droppedNotices: [] };
@@ -273,14 +275,16 @@ export function buildBfTreeCutMatrix56(core: Core, trees: Trees, age: StrategyAg
 
 export function buildBfTreeCutRowEvidence(row: BfTreeCutMatrixRow): ResolvedEvidenceDetail {
   const routesTxt = row.routeLabels.length > 0 ? row.routeLabels.join('、') : '当前时代无已核实切林单位';
-  const upgTxt = Object.values(row.primaryUpgradeCost).some((v) => (v ?? 0) > 0)
-    ? `${fmtCostShort(row.primaryUpgradeCost)}（约 ${row.primaryUpgradeTimeSec.toFixed(1)} 秒）`
-    : '无需升级';
+  const thresholdTxt = row.routeCount === 0
+    ? '主力升级门槛：当前时代无可用切林路线（费用不适用）'
+    : `主力升级门槛：${Object.values(row.primaryUpgradeCost).some((v) => (v ?? 0) > 0)
+        ? `${fmtCostShort(row.primaryUpgradeCost)}（约 ${row.primaryUpgradeTimeSec.toFixed(1)} 秒）`
+        : '无需升级'}，单台 ${fmtCostShort(row.primarySingleCost)}`;
   return {
     id: `row:${row.civEn}`,
     subject: `${row.civZh}切林路线与突入主力`,
     condition: '基于目录切林属性与帝王突入兵种准入核对（后林切深未知）',
-    dataBasis: `切林路线：${routesTxt}；主力升级门槛：${upgTxt}，单台 ${fmtCostShort(row.primarySingleCost)}；帝王突入主力：${row.breakthroughUnits.join('、') || '无'}。`,
+    dataBasis: `切林路线：${routesTxt}；${thresholdTxt}；帝王突入主力：${row.breakthroughUnits.join('、') || '无'}。`,
     version: 'DE Update 188329',
     sourceLabel: '游戏数据攻城属性、升级链与科技树',
     participates: 'calculated',

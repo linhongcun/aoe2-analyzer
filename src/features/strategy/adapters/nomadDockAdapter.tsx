@@ -44,7 +44,7 @@ function buildModel(
     const hl = evMap.get(r.civEn) ?? [];
     return {
       civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildNomadDockRowEvidence(r)],
+      evidenceItems: [...hl, buildNomadDockRowEvidence(r)],
     };
   });
 
@@ -94,7 +94,7 @@ function buildModel(
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
     matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生黑暗船坞与渔船木费、单船鱼食与 4 船折木回本及封建爆破筏准入依据。',
+    matrixSummaryLine: '全 56 国均已派生黑暗船坞与渔船木费、单船鱼食与 4 船折木回本、无爆破筏 6 国独舰及帝王水军准入依据。',
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     firstErrorFieldId: null,

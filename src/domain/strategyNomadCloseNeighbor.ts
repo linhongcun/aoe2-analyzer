@@ -12,6 +12,7 @@ import {
   parseStrictDecimalParam,
   parseStrictIntParam,
   parseSourcedNumberParam,
+  rejectUnknownQueryParams,
   unitUsableInAge,
   type StrategySourcedValue,
 } from './strategyMatrixHelpers';
@@ -23,6 +24,8 @@ import { unitCost } from './unitCost';
 export type NomadBuildingKind = 'tower' | 'castle';
 export type NomadGapBucket = 'under18' | 'under25' | 'beyond25';
 export const NOMAD_CLOSE_OWN_QUERY_KEYS = ['gap', 'd1', 'd1src', 'bldg', 'b'] as const;
+const NOMAD_CLOSE_OWN_KEY_SET: ReadonlySet<string> = new Set(NOMAD_CLOSE_OWN_QUERY_KEYS);
+const NOMAD_CLOSE_DEDICATED_KEYS: ReadonlySet<string> = new Set(['d2', 'd2src']);
 export const NOMAD_GAP_PRESETS = [18, 25, 33] as const;
 
 export interface NomadCloseState {
@@ -133,6 +136,7 @@ export function parseNomadCloseQuery(
   if (sp.has('d2') || sp.has('d2src')) {
     invalid.push({ param: 'd2', label: '已停用参数', reason: '链接（已停用第二个落基时刻及其来源，请恢复默认条件。）' });
   }
+  rejectUnknownQueryParams(sp, NOMAD_CLOSE_OWN_KEY_SET, invalid, NOMAD_CLOSE_DEDICATED_KEYS);
   const gapParsed = parseStrictDecimalParam(sp, 'gap', '预设近邻间距', 0, 300, 2, 18, invalid, 'st-close-gap');
   const win = resolveDropWindow(model);
   const minSec = win?.min ?? 0;

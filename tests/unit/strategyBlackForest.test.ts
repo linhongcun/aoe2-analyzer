@@ -24,6 +24,7 @@ import {
   computeTreeCutCoverageStats,
   deriveTreeCutUnitEntries,
   listTreeCutRoutesForCivAge,
+  parseBfTreeCutQuery,
 } from '../../src/domain/strategyBlackForestTreeCut';
 import { trees } from './helpers';
 
@@ -89,6 +90,17 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     expect(matrix).toHaveLength(56);
     expect(matrix.filter((r) => !r.hasStoneWall).map((r) => r.civEn)).toEqual(['Cumans', 'Goths']);
     expect(matrix.every((r) => buildBfChokeRowEvidence(r).dataBasis.length > 10)).toBe(true);
+    // R1 P1-3: fixed 3-vil baseline for Armenians
+    const armChoke = matrix.find((r) => r.civEn === 'Armenians')!;
+    expect(armChoke.wallSecPerTile).toBeCloseTo(6.0, 2);
+    expect(buildBfChokeRowEvidence(armChoke).dataBasis).toContain('6.00 秒');
+
+    // R1 P1-1 & P2-1: unknown keys rejected & Goths/Cumans explicit wall=stone rejected
+    expect(parseBfChokeQuery(new URLSearchParams('bogus=1&miners=10'), m4).invalidFields.map((f) => f.param)).toEqual(['bogus', 'miners']);
+    for (const noStone of ['Goths', 'Cumans']) {
+      const badStone = parseBfChokeQuery(new URLSearchParams('wall=stone'), m4, { core: CORE, trees, civ: noStone, age: 4 });
+      expect(badStone.invalidFields.some((f) => f.param === 'wall'), noStone).toBe(true);
+    }
   });
 
   it('derives exact 7 tree-cut units, real upgrade times, and covers 56/56 civs in C breakthrough including Danes', () => {
@@ -131,6 +143,17 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     const danesRow = matrix.find((r) => r.civEn === 'Danes')!;
     expect(danesRow.breakthroughUnits).toEqual(expect.arrayContaining(['骑士', '轻型骑兵']));
     expect(matrix.every((r) => buildBfTreeCutRowEvidence(r).dataBasis.length > 10)).toBe(true);
+
+    // R1 P1-1 & P1-3: unknown key rejected & empty castle route distinguishes N/A cost vs free upgrade
+    expect(parseBfTreeCutQuery(new URLSearchParams('bogus=1'), CORE, trees, 'Khmer', 3).invalidFields.map((f) => f.param)).toEqual(['bogus']);
+    const castleMatrix = buildBfTreeCutMatrix56(CORE, trees, 3);
+    const armCastle = castleMatrix.find((r) => r.civEn === 'Armenians')!;
+    expect(armCastle.routeCount).toBe(0);
+    const armEv = buildBfTreeCutRowEvidence(armCastle).dataBasis;
+    expect(armEv).toContain('当前时代无可用切林路线（费用不适用）');
+    expect(armEv).not.toContain('无需升级');
+    const khmCastle = castleMatrix.find((r) => r.civEn === 'Khmer')!;
+    expect(buildBfTreeCutRowEvidence(khmCastle).dataBasis).toContain('无需升级');
   });
 
   it('preserves calibrated BF 1v1 unranked source guard and reveal breakdown', () => {

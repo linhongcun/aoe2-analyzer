@@ -12,6 +12,7 @@ import {
   buildingUsableInAge,
   parseStrictIntParam,
   parseSourcedNumberParam,
+  rejectUnknownQueryParams,
   techUsableInAge,
   unitUsableInAge,
   type StrategySourcedValue,
@@ -23,6 +24,7 @@ import { unitCost } from './unitCost';
 
 export type ChokeWallKind = 'palisade' | 'stone';
 export const BF_CHOKE_OWN_QUERY_KEYS = ['w', 'wsrc', 'wall', 'b'] as const;
+const BF_CHOKE_OWN_KEY_SET: ReadonlySet<string> = new Set(BF_CHOKE_OWN_QUERY_KEYS);
 export const BF_CHOKE_WIDTH_PRESETS = [5, 7, 8, 12] as const;
 
 export interface BfChokeState {
@@ -99,8 +101,10 @@ export function createDefaultBfChokeState(model: MapPhysicalModel | null): BfCho
 export function parseBfChokeQuery(
   sp: URLSearchParams,
   model: MapPhysicalModel | null,
+  ctx?: { readonly core: Core | null; readonly trees: Trees | null; readonly civ: string; readonly age: StrategyAge },
 ): { readonly state: BfChokeState; readonly invalidFields: readonly StrategyInvalidField[]; readonly droppedNotices: readonly string[] } {
   const invalid: StrategyInvalidField[] = [];
+  rejectUnknownQueryParams(sp, BF_CHOKE_OWN_KEY_SET, invalid);
   const sampleDefault = resolveChokeSampleWidth(model);
   const hasWidthInput = sp.has('w') || sp.has('wsrc');
   const widthParsed = hasWidthInput
@@ -118,8 +122,14 @@ export function parseBfChokeQuery(
     invalid.push({ param: 'wall', fieldId: 'st-choke-wall', label: '墙种', reason: '墙种重复出现，请只保留一个值。' });
   } else if (wallVals.length === 1) {
     const v = (wallVals[0] ?? '').trim();
-    if (v === 'palisade' || v === 'stone') wall = v;
-    else invalid.push({ param: 'wall', fieldId: 'st-choke-wall', label: '墙种', reason: '墙种超出可用范围，请重新选择。' });
+    if (v === 'palisade' || v === 'stone') {
+      wall = v;
+      if (v === 'stone' && ctx?.core && ctx.trees && !buildingUsableInAge(ctx.core, ctx.trees, ctx.civ, 117, ctx.age)) {
+        invalid.push({ param: 'wall', fieldId: 'st-choke-wall', label: '墙种', reason: '本文明不能修建石墙，请改选木栅栏或恢复默认。' });
+      }
+    } else {
+      invalid.push({ param: 'wall', fieldId: 'st-choke-wall', label: '墙种', reason: '墙种超出可用范围，请重新选择。' });
+    }
   }
 
   const builders = parseStrictIntParam(sp, 'b', '施工村民数', 1, 200, 3, invalid, 'st-choke-b');

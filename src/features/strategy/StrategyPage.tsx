@@ -8,7 +8,7 @@ import { useLocation, useNavigationType, useSearchParams } from 'react-router-do
 import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
-import { getLoadedMapModel, loadMapModel } from '../../data/mapModelsLoader';
+import { getLoadedMapModel, loadMapModel, useMapPhysicalModel } from '../../data/mapModelsLoader';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import {
   buildStrategyHref,
@@ -181,7 +181,7 @@ export default function StrategyPage({
     return () => { alive = false; };
   }, [activeMap, activeTopic, activeSize, modelKey, syncHit, modelRetrySeq]);
 
-  const model = modelState.key === modelKey ? modelState.model : syncHit ?? null;
+  const model = (modelState.key === modelKey ? modelState.model : null) ?? syncHit ?? null;
   const modelError = modelState.key === modelKey && modelState.error && !model;
   const modelStatus: StrategyLoadStatus = modelError ? 'error' : model ? 'ready' : 'loading';
   const mapShortTitle = mapContent.title.replace(/战略$/u, '');
@@ -193,6 +193,7 @@ export default function StrategyPage({
 
   const needsFormations = topicNeedsFormations(aKey);
   const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
+  const feudalBaseline = useMapPhysicalModel(activeMap === 'arabia' && activeTopic === 'feudal-pressure' && activeSize !== '1v1' ? 'arabia' : null, '1v1');
 
   const deps: StrategyTopicDataDeps | null = useMemo(() => {
     if (!core || !trees) return null;
@@ -361,14 +362,12 @@ export default function StrategyPage({
       applyPatchedSp(nextSp, `已按 ${nextSize} 更新样本和默认条件。${tail}`);
       return;
     }
-    setManualCopyState(null);
-    const nextModel = getLoadedMapModel(activeMap, nextSize) ?? null;
-    const nextState = adapter.onSizeChange(parsed.state, nextSize, nextModel, { ...shared, size: nextSize });
-    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
-    const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
-    savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, age, extra: nextExtra });
-    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, age, nextExtra, 'replace', `已按 ${nextSize} 更新样本和默认条件。`);
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, age, baseParsed.state.civ, aKey, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp, commitUrl]);
+    const nextSp = new URLSearchParams(searchParams);
+    const defaultSize = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === activeMap)?.defaultSize ?? '1v1';
+    if (nextSize === defaultSize) nextSp.delete('size');
+    else nextSp.set('size', nextSize);
+    applyPatchedSp(nextSp, `已按 ${nextSize} 更新样本和默认条件。`);
+  }, [activeSize, activeMap, adapter, parsed, core, trees, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
@@ -436,9 +435,9 @@ export default function StrategyPage({
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
-    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared, formationRoutes: formationsLoad.routes, invalidFields });
+    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared, baselineModel: feudalBaseline.model ?? null, formationRoutes: formationsLoad.routes, invalidFields });
     return adapter.compute(parsed.state, shared, deps);
-  }, [adapter, parsed, deps, core, trees, shared, formationsLoad.routes, invalidFields]);
+  }, [adapter, parsed, deps, core, trees, shared, feudalBaseline.model, formationsLoad.routes, invalidFields]);
 
   // P1-2 fail-closed：非法条件时停用出站链接与分享复制
   const renderModel: StrategyTopicRenderModel = useMemo(() => {

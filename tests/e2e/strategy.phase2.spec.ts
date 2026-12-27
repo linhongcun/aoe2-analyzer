@@ -201,3 +201,121 @@ test('key-by-key numeric drafts, cross-scope clearing, and same-value custom per
   await expect(fdist).toHaveValue('3.05');
   expect(page.url()).toContain('fdist=3.05');
 });
+
+async function ensureMatrixOpen(page: import('@playwright/test').Page) {
+  const btn = page.getByRole('button', { name: '逐国核对 · 56 国' });
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+  await expect(page.locator('#strategy-56-table .st-56-card').first()).toBeVisible();
+}
+
+async function ensureEvidenceOpen(card: import('@playwright/test').Locator) {
+  const btn = card.locator('button[aria-controls]');
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+}
+
+test('R1 regressions: size switch preserves bad params and unknown keys blocked across all 6 topics', async ({ page }) => {
+  // P1-1a: switching size preserves unfixed bad/duplicate/retired params across all 6 topics
+  const sizeCases = [
+    { url: '/strategy?map=arabia&topic=hill-control&opp=Britons', target: '2v2', keep: /opp=Britons/ },
+    { url: '/strategy?map=arabia&topic=hill-control&hi=wrong', target: '2v2', keep: /hi=wrong/ },
+    { url: '/strategy?map=arabia&topic=feudal-pressure&miners=999', target: '2v2', keep: /miners=999/ },
+    { url: '/strategy?map=black-forest&topic=chokepoint&w=0&wsrc=custom', target: '2v2', keep: /w=0.*wsrc=custom/ },
+    { url: '/strategy?map=nomad&topic=dock-boom&boats=2&boats=3', target: '2v2', keep: /boats=2.*boats=3/ },
+    { url: '/strategy?map=nomad&topic=close-neighbor&d2=30&d2src=custom', target: '2v2', keep: /d2=30.*d2src=custom/ },
+  ] as const;
+  for (const c of sizeCases) {
+    await openRoute(page, c.url, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await page.getByRole('button', { name: c.target }).click();
+    await expect(page, c.url).toHaveURL(c.keep);
+    await expect(page.locator('.st-banner-bad[role="alert"]'), c.url).toBeVisible();
+    await expect(page.getByRole('button', { name: '复制方案' }), c.url).toBeDisabled();
+    await expect(page.locator('.st-tool-links a[href]'), c.url).toHaveCount(0);
+  }
+
+  // P1-1b: unknown / cross-topic keys rejected across all 6 topics
+  for (const u of [
+    '/strategy?map=arabia&topic=hill-control&age=2&u=4&miners=999',
+    '/strategy?map=arabia&topic=feudal-pressure&bogus=1',
+    '/strategy?map=black-forest&topic=chokepoint&bogus=1',
+    '/strategy?map=black-forest&topic=tree-cut&bogus=1',
+    '/strategy?map=nomad&topic=dock-boom&bogus=1',
+    '/strategy?map=nomad&topic=close-neighbor&bogus=1',
+  ]) {
+    await openRoute(page, u, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), u).toContainText('不适用于本专题');
+    await expect(page.getByRole('button', { name: '复制方案' }), u).toBeDisabled();
+    await expect(page.locator('.st-tool-links a[href]'), u).toHaveCount(0);
+  }
+});
+
+test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique ships, and P2 fixes', async ({ page }) => {
+  // P1-2: hill-control unverified static KPI matches selected position & fits 360px
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Georgians&u=74&hi=low', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  const kpiGeo = page.locator('#strategy-results .st-kpi-main');
+  await expect(kpiGeo).toContainText('输出 ×0.75');
+  await expect(kpiGeo).toContainText('承伤 ×1.25');
+  const geoOverflow = await kpiGeo.evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(geoOverflow).toBeLessThanOrEqual(1);
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&u=73&hi=flat', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  await expect(page.locator('#strategy-results .st-kpi-main')).toContainText('输出 ×1.00');
+  await expect(page.locator('#strategy-results .st-kpi-main')).toContainText('承伤 ×1.00');
+
+  // P2-2: non-attackable monk hides 2D duel link & Monte Carlo note
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&age=3&u=125', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('无法进行 2D 战斗复核');
+  await expect(page.locator('#strategy-results')).not.toContainText('蒙特卡洛');
+  await expect(page.locator('#strategy-page a', { hasText: '在单位 PK 复验' })).toHaveCount(0);
+
+  // P1-3: fixed-baseline row evidence under non-default inputs
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&b=1', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await ensureMatrixOpen(page);
+  const armChokeCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
+  await ensureEvidenceOpen(armChokeCard);
+  await expect(armChokeCard).toContainText('6.00 秒');
+
+  await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&b=1', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await ensureMatrixOpen(page);
+  const armCloseCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
+  await ensureEvidenceOpen(armCloseCard);
+  await expect(armCloseCard).toContainText('24.00 秒');
+  await expect(armCloseCard).toContainText('60.00 秒');
+
+  await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&size=4v4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await ensureMatrixOpen(page);
+  const armFeudalCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
+  await ensureEvidenceOpen(armFeudalCard);
+  await expect(armFeudalCard).toContainText('单挑中位接敌 47.52 秒');
+
+  await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Franks&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await ensureMatrixOpen(page);
+  const armTcCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
+  await ensureEvidenceOpen(armTcCard);
+  await expect(armTcCard).toContainText('费用不适用');
+
+  // P1-4: nomad dock-boom Vikings & Saxons show unique ship + imperial navy & merge highlight + row evidence
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await ensureMatrixOpen(page);
+  for (const zh of ['维京', '撒克逊人']) {
+    const card = page.locator('#strategy-56-table .st-56-card').filter({ has: page.getByText(zh, { exact: true }) });
+    await expect(card).toContainText('维京长船（城堡）');
+    await expect(card).toContainText('大型战舰');
+    await ensureEvidenceOpen(card);
+    await expect(card).toContainText('帝王水军：');
+    await expect(card).toContainText('战船加成：');
+  }
+
+  // P2-1: Goths stone wall disabled; direct wall=stone fails closed & clicking palisade fixes in-place
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Goths&wall=stone', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#st-choke-wall button', { hasText: '石墙' })).toBeDisabled();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不能修建石墙');
+  await page.locator('#st-choke-wall button', { hasText: '木栅栏' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+
+  // P2-3: nomad close-neighbor keeps 17.99 / 24.99 precision & formats Gurjaras siege dmg
+  await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&gap=17.99', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('17.99 格');
+  await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&civ=Gurjaras&gap=24.99', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('24.99 格');
+  await expect(page.locator('#strategy-results')).toContainText('120.88 × 20');
+  await expect(page.locator('#strategy-results')).not.toContainText('120.880000');
+});

@@ -180,3 +180,20 @@ export function formatPct(ratio: number | undefined | null, digits = 1): string 
   if (ratio === undefined || ratio === null || !Number.isFinite(ratio)) return '—';
   return `${(ratio * 100).toFixed(digits)}%`;
 }
+
+const STRATEGY_COMMON_PARAM_KEYS: ReadonlySet<string> = new Set(['map', 'topic', 'size', 'civ', 'opp', 'age']);
+
+/** 拦截公共键与当前专题私有白名单之外的未知/异题参数（每键仅报一次；专用退役键由调用方单次处理）。 */
+export function rejectUnknownQueryParams(
+  sp: URLSearchParams,
+  ownKeySet: ReadonlySet<string>,
+  invalid: StrategyInvalidField[],
+  dedicatedKeys?: ReadonlySet<string>,
+): void {
+  const seen = new Set<string>();
+  for (const k of sp.keys()) {
+    if (seen.has(k) || STRATEGY_COMMON_PARAM_KEYS.has(k) || ownKeySet.has(k) || dedicatedKeys?.has(k)) continue;
+    seen.add(k);
+    invalid.push({ param: k, label: k, reason: `参数 ${k} 不适用于本专题。` });
+  }
+}

@@ -42,9 +42,11 @@ function buildModel(
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
   const { size, civ } = shared;
+  const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arabia', 'feudal-pressure')!;
   const comp = computeArabiaFeudal(state, size, civ, model, core, trees);
-  const matrixRaw = buildArabiaFeudalMatrix56(core, trees, model);
+  const matrixModel = size === '1v1' ? model : (rt.baselineModel ?? null);
+  const matrixRaw = buildArabiaFeudalMatrix56(core, trees, matrixModel);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 2);
   const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
     const hl = evMap.get(r.civEn) ?? [];

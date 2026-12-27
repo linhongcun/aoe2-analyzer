@@ -8,6 +8,7 @@ import {
   type BfChokeState,
   type ChokeWallKind,
 } from '../../../domain/strategyBlackForestChoke';
+import { buildingUsableInAge } from '../../../domain/strategyMatrixHelpers';
 import type { StrategyAge, StrategyInvalidField } from '../../../domain/strategyRoute';
 import type { Trees } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
@@ -40,10 +41,11 @@ const WALL_OPTIONS: readonly [ChokeWallKind, string][] = [
 const fmtCost = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function StrategyBlackForestChokeControls({
-  civ, age, state, invalidFields, model, onChangeShared, onChangeState, onPatchQuery,
-}: Omit<StrategyBlackForestChokeProps, 'core' | 'trees' | 'size' | 'onResetTopic'>) {
+  core, trees, civ, age, state, invalidFields, model, onChangeShared, onChangeState, onPatchQuery,
+}: Omit<StrategyBlackForestChokeProps, 'size' | 'onResetTopic'>) {
   const sampleW = model?.chokepointProfile?.mainChokeWidthTiles?.p50;
   const shownW = state.width.source === 'custom' ? state.width.value : (typeof sampleW === 'number' ? Math.min(12, Math.max(5, Math.round(sampleW))) : null);
+  const stoneUsable = buildingUsableInAge(core, trees, civ, 117, age);
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
 
   const patchWidth = (w: number | null) => {
@@ -138,18 +140,23 @@ export function StrategyBlackForestChokeControls({
       <div className="st-field">
         <span className="st-label">墙体类型</span>
         <div id="st-choke-wall" className="st-seg-row" role="group" aria-label="墙体类型">
-          {WALL_OPTIONS.map(([val, label]) => (
-            <button
-              key={val}
-              type="button"
-              className="st-chip"
-              aria-pressed={!hasErr('wall') && state.wall === val}
-              onClick={() => patchWall(val)}
-            >
-              {label}
-            </button>
-          ))}
+          {WALL_OPTIONS.map(([val, label]) => {
+            const disabled = val === 'stone' && !stoneUsable;
+            return (
+              <button
+                key={val}
+                type="button"
+                className="st-chip"
+                disabled={disabled}
+                aria-pressed={!hasErr('wall') && state.wall === val}
+                onClick={() => { if (!disabled) patchWall(val); }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
+        {!stoneUsable && <p className="st-muted-xs">本文明不能修建石墙，仅可选木栅栏。</p>}
       </div>
 
       <div className="st-field">
@@ -226,7 +233,7 @@ export function StrategyBlackForestChokeResults({
         </span>
         <span className="st-kpi-sub">
           {!sel.usable
-            ? '本文明不能修建石墙，已选木栅栏。'
+            ? '本文明不能修建石墙，请改选木栅栏。'
             : sel.secPerTile !== null
               ? `单段约 ${fmt2(sel.secPerTile)} 秒 · 单段 ${fmtCost(sel.unitResourceAmount)} ${resUnitZh}`
               : '等待当前规模窄口宽度样本'}

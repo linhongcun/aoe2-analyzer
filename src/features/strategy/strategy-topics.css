@@ -1,5 +1,6 @@
 /* 战略二期与单方直帝样式（仅用设计令牌，零硬编码色值，issue 2661）。 */
 .st-source-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: 12px; font-weight: 700; }
+.st-hill-mul-pair { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .st-source-badge.is-sample { background: var(--color-tag); color: var(--color-text-2); }
 .st-label-row, .st-route-head, .st-fi-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
 .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-duel-samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }

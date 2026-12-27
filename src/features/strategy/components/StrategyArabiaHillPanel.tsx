@@ -168,7 +168,7 @@ export function StrategyArabiaHillResults({
 
   const active = res.activeScenario;
   const techLabel = state.techTier === 'full' ? '满时代科技' : '零科技';
-  const duelRes = res.targetCheck.neutral && res.selfUnit
+  const duelRes = res.canRun2dDuel && res.selfUnit
     ? buildStrategyDuelLink(core, trees, {
         a: { uid: res.selfUnit.id, civ, age, techs: state.techTier === 'full' ? 'c' : [] },
         b: { uid: res.selfUnit.id, civ: HILL_NEUTRAL_TARGET_CIV, age, techs: state.techTier === 'full' ? 'c' : [] },
@@ -176,18 +176,23 @@ export function StrategyArabiaHillResults({
       })
     : { href: null };
 
-  const kpiMainText = !res.targetCheck.neutral
-    ? `输出 ×${fmt2(res.selfHighDmgMul)} / 承伤 ×${fmt2(res.selfHighDefMul)}`
-    : active.simStatus === 'win' && active.hpLeftA !== null && active.hpLeftB !== null
-      ? `${fmt2(active.winner === 'a' ? active.hpLeftA : active.hpLeftB)} HP`
-      : active.summaryText;
+  const kpiMainText = active.simStatus === 'win' && active.hpLeftA !== null && active.hpLeftB !== null
+    ? `${fmt2(active.winner === 'a' ? active.hpLeftA : active.hpLeftB)} HP`
+    : active.summaryText;
 
   return (
     <section className="st-card" aria-label="高地控坡三档对比">
       <h2>高地控坡三档对比</h2>
       <div className="st-kpi-main">
         <span className="st-kpi-kicker">{ELEV_TITLE[state.hillPos]} · {selfZh} {res.selfUnit?.zh}（{techLabel}）</span>
-        <span className="st-kpi-val num nw">{kpiMainText}</span>
+        {!res.targetCheck.neutral ? (
+          <span className="st-kpi-val st-hill-mul-pair">
+            <span className="num nw">输出 ×{fmt2(active.kAB)}</span>
+            <span className="num nw">承伤 ×{fmt2(active.kBA)}</span>
+          </span>
+        ) : (
+          <span className="st-kpi-val num nw">{kpiMainText}</span>
+        )}
         <span className="st-kpi-sub">{res.targetCheck.neutral ? active.summaryText : '此组合尚未核实通用标靶，暂不复验。'}</span>
       </div>
 
@@ -196,10 +201,18 @@ export function StrategyArabiaHillResults({
       )}
       <p className="st-note-info">{res.flatBaselineDiffNote}</p>
       {res.targetCheck.neutral ? (
-        <p className="st-muted-xs" style={{ marginTop: 8 }}>
-          通用标靶（以中国代入，该兵种与时代科技下 100% 无文明战斗与造价加成）
-          {res.hasRandomAccuracy ? ' · 默认单局（种子 188329），随机弹道样本请点入单位 PK 运行 10 局蒙特卡洛复验。' : ''}
-        </p>
+        res.canRun2dDuel ? (
+          <p className="st-muted-xs" style={{ marginTop: 8 }}>
+            通用标靶（以中国代入，该兵种与时代科技下 100% 无文明战斗与造价加成）
+            {res.hasRandomAccuracy ? ' · 默认单局（种子 188329），随机弹道样本请点入单位 PK 运行 10 局蒙特卡洛复验。' : ''}
+          </p>
+        ) : (
+          <p className="st-note-warn" style={{ marginTop: 8 }}>
+            {active.simStatus === 'both-no-attack'
+              ? '双方均无法普攻，无法进行 2D 战斗复核。'
+              : '当前单位仅支持静态伤害，无法进行 2D 战斗复核。'}
+          </p>
+        )
       ) : (
         <p className="st-note-warn" style={{ marginTop: 8 }}>此组合尚未核实通用标靶，暂不复验。</p>
       )}

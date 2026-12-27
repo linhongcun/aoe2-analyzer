@@ -86,8 +86,32 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
 
     const matrix = buildNomadDockMatrix56(CORE, trees, 3.71);
     expect(matrix).toHaveLength(56);
-    expect(matrix.filter((r) => !r.hasDemoRaft)).toHaveLength(6);
+    const noDemo = matrix.filter((r) => !r.hasDemoRaft);
+    expect(noDemo.map((r) => r.civEn)).toEqual(['Danes', 'Koreans', 'Portuguese', 'Saxons', 'Varangians', 'Vikings']);
     expect(matrix.every((r) => buildNomadDockRowEvidence(r).dataBasis.length > 10)).toBe(true);
+
+    // R1 P1-4: all 6 no-demo-raft civs expose exact unique warships, ages, imperial navy & warship bonus
+    const expectedUnique: Readonly<Record<string, string>> = {
+      Danes: '维京长船（城堡）',
+      Saxons: '维京长船（城堡）',
+      Varangians: '维京长船（城堡）',
+      Vikings: '维京长船（城堡）',
+      Koreans: '龟甲船（城堡）',
+      Portuguese: '卡拉维尔战舰（城堡）',
+    };
+    for (const row of noDemo) {
+      const ship = expectedUnique[row.civEn]!;
+      expect(row.cols[2], row.civEn).toContain(ship);
+      expect(row.cols[2], row.civEn).toContain('大型战舰');
+      const ev = buildNomadDockRowEvidence(row).dataBasis;
+      expect(ev, row.civEn).toContain(ship);
+      expect(ev, row.civEn).toContain('帝王水军：');
+      expect(ev, row.civEn).toContain('造船匠');
+      expect(ev, row.civEn).toContain('战船加成：');
+    }
+
+    // R1 P1-1: unknown key rejected on dock-boom
+    expect(parseNomadDockQuery(new URLSearchParams('bogus=1'), m1).invalidFields.map((f) => f.param)).toEqual(['bogus']);
   });
 
   it('retires d2/d2src, compares dropDeltaVsP50, distinguishes first vs next TC, and checks 52+4 siege vs generic TC', () => {
@@ -142,5 +166,14 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
     expect(matrix.filter((r) => !r.towerUsable).map((r) => r.civEn)).toEqual(['Sicilians']);
     expect(matrix.filter((r) => r.hasBatteringRam)).toHaveLength(52);
     expect(matrix.every((r) => buildNomadCloseRowEvidence(r).dataBasis.length > 10)).toBe(true);
+
+    // R1 P1-3: fixed 8-vil baseline for Armenians & P1-1 unknown keys rejected without duplicating d2/d2src
+    const armClose = matrix.find((r) => r.civEn === 'Armenians')!;
+    expect(armClose.towerSec).toBeCloseTo(24.0, 2);
+    expect(armClose.castleSec).toBeCloseTo(60.0, 2);
+    expect(buildNomadCloseRowEvidence(armClose).dataBasis).toContain('24.00 秒');
+    expect(buildNomadCloseRowEvidence(armClose).dataBasis).toContain('60.00 秒');
+    const badClose = parseNomadCloseQuery(new URLSearchParams('d2=30&d2src=custom&bogus=1&boats=2'), m1, 3);
+    expect(badClose.invalidFields.map((f) => f.param)).toEqual(['d2', 'bogus', 'boats']);
   });
 });

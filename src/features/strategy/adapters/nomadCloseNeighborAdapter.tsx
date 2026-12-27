@@ -40,7 +40,7 @@ function buildModel(
   const { size, civ, age } = shared;
   const topicContent = getTopicContent('nomad', 'close-neighbor')!;
   const comp = computeNomadClose(state, civ, age, model, core, trees);
-  const matrixRaw = buildNomadCloseMatrix56(core, trees, age, state.builders);
+  const matrixRaw = buildNomadCloseMatrix56(core, trees, age, 8);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
   const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
     const hl = evMap.get(r.civEn) ?? [];

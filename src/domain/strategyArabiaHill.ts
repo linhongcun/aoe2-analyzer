@@ -11,7 +11,7 @@ import { applicableTrainingTechs } from './duelTrainingCost';
 import { runSim2d, type Sim2dOutcome, type Sim2dStatus } from './sim2d';
 import { createElevationContext } from './sim2d/battleEnv';
 import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
-import { parseStrictIntParam, techUsableInAge, unitUsableInAge } from './strategyMatrixHelpers';
+import { parseStrictIntParam, rejectUnknownQueryParams, techUsableInAge, unitUsableInAge } from './strategyMatrixHelpers';
 import type { ResolvedEvidenceDetail } from './strategyEvidence';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees, Unit } from './types';
@@ -19,6 +19,8 @@ import type { Trees, Unit } from './types';
 export type HillPosition = 'high' | 'flat' | 'low';
 export type HillTechTier = 'full' | 'none';
 export const ARABIA_HILL_OWN_QUERY_KEYS = ['u', 'hi', 't'] as const;
+const ARABIA_HILL_OWN_KEY_SET: ReadonlySet<string> = new Set(ARABIA_HILL_OWN_QUERY_KEYS);
+const ARABIA_HILL_DEDICATED_KEYS: ReadonlySet<string> = new Set(['ou']);
 export const ARABIA_HILL_DEFAULT_UNIT_ID = 24; // 弩手
 export const HILL_NEUTRAL_TARGET_CIV = 'Chinese';
 const HILL_SEED = 188329;
@@ -77,6 +79,7 @@ export interface ArabiaHillComputation {
   readonly scenarios: readonly [HillScenarioOutcome, HillScenarioOutcome, HillScenarioOutcome] | null;
   readonly activeScenario: HillScenarioOutcome | null;
   readonly isGeorgians: boolean;
+  readonly canRun2dDuel: boolean;
   readonly hasRandomAccuracy: boolean;
   readonly selfHighDmgMul: number;
   readonly selfHighDefMul: number;
@@ -116,6 +119,7 @@ export function parseArabiaHillQuery(
   if (sp.has('ou')) {
     invalid.push({ param: 'ou', label: '对手单位', reason: '高地控坡已停用对手单位参数，请恢复默认条件。' });
   }
+  rejectUnknownQueryParams(sp, ARABIA_HILL_OWN_KEY_SET, invalid, ARABIA_HILL_DEDICATED_KEYS);
   const rawU = parseStrictIntParam(sp, 'u', '己方单位', 1, 9999, ARABIA_HILL_DEFAULT_UNIT_ID, invalid, 'st-hill-u');
 
   let hillPos: HillPosition = 'high';
@@ -336,7 +340,7 @@ export function computeArabiaHill(
       ok: false,
       unavailableReason: selfUnit ? `当前文明或时代无法训练「${selfUnit.zh}」，未自动替换为其他单位。` : '所选单位不存在，请重新选择或恢复默认。',
       selfUnit, targetCheck: { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' },
-      scenarios: null, activeScenario: null, isGeorgians, hasRandomAccuracy: false,
+      scenarios: null, activeScenario: null, isGeorgians, canRun2dDuel: false, hasRandomAccuracy: false,
       selfHighDmgMul, selfHighDefMul, selfLowDefMul, flatBaselineDiffNote: '',
     };
   }
@@ -356,7 +360,6 @@ export function computeArabiaHill(
   const sB = simulate(simCtx, selfUnit, targetCheck.neutral ? HILL_NEUTRAL_TARGET_CIV : civ, age, selB, selB);
   const fB = fighterFrom(selfUnit, sB);
   const canB = fighterCanAttack(fB);
-  const hasRandomAccuracy = targetCheck.neutral && ((fA.acc ?? 1) < 1 || (fB.acc ?? 1) < 1);
   const baseDmgAB = damagePerHit(fA, fB);
   const baseDmgBA = damagePerHit(fB, fA);
   const elevationModifiers = { a: modA, b: modB };
@@ -382,6 +385,11 @@ export function computeArabiaHill(
   const sFlat = evalOne('flat');
   const sLow = evalOne('low');
   const activeScenario = state.hillPos === 'high' ? sHigh : state.hillPos === 'low' ? sLow : sFlat;
+  const canRun2dDuel = targetCheck.neutral
+    && (canA || canB)
+    && activeScenario.simStatus !== 'both-no-attack'
+    && activeScenario.simStatus !== 'fallback';
+  const hasRandomAccuracy = canRun2dDuel && ((fA.acc ?? 1) < 1 || (fB.acc ?? 1) < 1);
   const flatBaselineDiffNote = state.hillPos === 'high'
     ? `己方居高相对平地：输出 ×${activeScenario.kAB.toFixed(2)}，承伤 ×${activeScenario.kBA.toFixed(2)}。`
     : state.hillPos === 'low'
@@ -391,7 +399,7 @@ export function computeArabiaHill(
   return {
     ok: true, unavailableReason: null,
     selfUnit, targetCheck, scenarios: [sHigh, sFlat, sLow], activeScenario,
-    isGeorgians, hasRandomAccuracy,
+    isGeorgians, canRun2dDuel, hasRandomAccuracy,
     selfHighDmgMul, selfHighDefMul, selfLowDefMul, flatBaselineDiffNote,
   };
 }
