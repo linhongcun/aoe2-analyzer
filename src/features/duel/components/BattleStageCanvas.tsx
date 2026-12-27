@@ -51,7 +51,7 @@ const SPECIAL_LEGEND_META: Readonly<Partial<Record<Sim2dSpecialMechId, readonly 
 
 const trajectoryCache = new WeakMap<Sim2dReplay, Map<string, Sim2dCameraTrajectory>>();
 
-function getOrBuildTrajectory(replay: Sim2dReplay, width: number, height: number): Sim2dCameraTrajectory {
+function getOrBuildTrajectory(replay: Sim2dReplay, width: number, height: number, onBuild?: () => void): Sim2dCameraTrajectory {
   const key = `${width}x${height}`;
   let bySize = trajectoryCache.get(replay);
   if (!bySize) {
@@ -62,11 +62,13 @@ function getOrBuildTrajectory(replay: Sim2dReplay, width: number, height: number
   if (hit) return hit;
   const traj = buildSim2dCameraTrajectory(replay, width / Math.max(1, height));
   bySize.set(key, traj);
+  onBuild?.();
   return traj;
 }
 
 export interface Sim2dStageDebugSnapshot {
   draws: number;
+  trajBuilds: number;
   lastDrawMs: number;
   drawMsSamples: number[];
   lastTime: number;
@@ -117,7 +119,7 @@ export function BattleStageCanvas({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const readoutRef = useRef<HTMLSpanElement | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number }>(() => ({ width: 640, height: largeScale ? 340 : 300 }));
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [themeTick, setThemeTick] = useState(0);
 
   const stateRef = useRef({ vm, size, cameraMode, manualRect, reducedMotion, showBuildingRanges });
@@ -132,6 +134,7 @@ export function BattleStageCanvas({
   const pendingIconRafRef = useRef<number | null>(null);
   const debugRef = useRef<Sim2dStageDebugSnapshot>({
     draws: 0,
+    trajBuilds: 0,
     lastDrawMs: 0,
     drawMsSamples: [],
     lastTime: 0,
@@ -157,6 +160,7 @@ export function BattleStageCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const { vm: curVm, size: curSize, cameraMode: curMode, manualRect: curManual, reducedMotion: rm, showBuildingRanges: showRanges } = stateRef.current;
+    if (!curSize) return;
     const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
     const targetW = Math.max(1, Math.round(curSize.width * dpr));
     const targetH = Math.max(1, Math.round(curSize.height * dpr));
@@ -168,14 +172,14 @@ export function BattleStageCanvas({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const traj = getOrBuildTrajectory(curVm.replay, curSize.width, curSize.height);
+    const dbg = debugRef.current;
+    const traj = getOrBuildTrajectory(curVm.replay, curSize.width, curSize.height, () => { dbg.trajBuilds += 1; });
     trajRef.current = traj;
     const effMode: Sim2dCameraMode = rm && curMode === 'focus' ? 'overview' : curMode;
     const camRect = sampleSim2dCamera(curVm.replay.times, traj, t, effMode, curManual);
     lastRectRef.current = camRect;
 
     const palette = readSim2dPalette(null, hostRef.current);
-    const dbg = debugRef.current;
     const s = dbg.shapes;
     s.meleeRow0 = 0; s.meleeRow1 = 0; s.meleeRow2 = 0;
     s.rangedRow0 = 0; s.rangedRow1 = 0; s.rangedRow2 = 0;
@@ -219,8 +223,8 @@ export function BattleStageCanvas({
     drawFrameRef.current = drawFrame;
   }, [drawFrame]);
 
-  // 首次挂载同步首算（0ms 延迟）；ResizeObserver 100ms 尾沿防抖
-  useEffect(() => {
+  // 首次挂载在绘制前同步量取真实容器尺寸（避免用占位 640×340 多算一次轨迹）；ResizeObserver 100ms 尾沿防抖
+  useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -228,7 +232,7 @@ export function BattleStageCanvas({
       const w = Math.max(240, Math.floor(host.clientWidth));
       const h = stageHeightForWidth(w, largeScale);
       setSize((prev) => {
-        if (prev.width === w && prev.height === h) return prev;
+        if (prev && prev.width === w && prev.height === h) return prev;
         return { width: w, height: h };
       });
     };
@@ -250,7 +254,8 @@ export function BattleStageCanvas({
 
   // 尺寸变化且处于 manual 模式时按新 overview 重新钳制
   useEffect(() => {
-    const traj = getOrBuildTrajectory(vm.replay, size.width, size.height);
+    if (!size) return;
+    const traj = getOrBuildTrajectory(vm.replay, size.width, size.height, () => { debugRef.current.trajBuilds += 1; });
     trajRef.current = traj;
     if (cameraMode === 'manual' && manualRect) {
       const clamped = clampManualOverride(manualRect, traj.overview);
@@ -262,7 +267,7 @@ export function BattleStageCanvas({
         onManualChange(clamped);
       }
     }
-  }, [vm.replay, size.width, size.height, cameraMode, manualRect, onManualChange]);
+  }, [vm.replay, size, cameraMode, manualRect, onManualChange]);
 
   useEffect(() => observeSim2dTheme(() => {
     clearSim2dStampCache();
@@ -294,9 +299,10 @@ export function BattleStageCanvas({
 
   // 当静态属性（尺寸、模式、主题、射程圈）变更时立即重绘当前帧
   useEffect(() => {
+    if (!size) return;
     const snap = clock.getSnapshot();
     drawFrame(snap.t, snap.f0);
-  }, [size.width, size.height, vm, cameraMode, manualRect, reducedMotion, showBuildingRanges, themeTick, clock, drawFrame]);
+  }, [size, vm, cameraMode, manualRect, reducedMotion, showBuildingRanges, themeTick, clock, drawFrame]);
 
   // 手势绑定（Ctrl/⌘+滚轮、左键拖拽平移、双指捏合平移；普通滚轮与单指绝不劫持）
   useEffect(() => {
@@ -304,13 +310,19 @@ export function BattleStageCanvas({
     if (!canvas) return;
     return attachSim2dCameraGestures(canvas, {
       getRect: () => lastRectRef.current,
-      getOverview: () => (trajRef.current ?? getOrBuildTrajectory(stateRef.current.vm.replay, stateRef.current.size.width, stateRef.current.size.height)).overview,
+      getOverview: () => {
+        if (trajRef.current) return trajRef.current.overview;
+        const curSize = stateRef.current.size;
+        if (!curSize) return lastRectRef.current;
+        return getOrBuildTrajectory(stateRef.current.vm.replay, curSize.width, curSize.height, () => { debugRef.current.trajBuilds += 1; }).overview;
+      },
       onManualChange,
     });
   }, [onManualChange]);
 
   const handleStepZoom = (factor: number) => {
-    const traj = trajRef.current ?? getOrBuildTrajectory(vm.replay, size.width, size.height);
+    if (!size) return;
+    const traj = trajRef.current ?? getOrBuildTrajectory(vm.replay, size.width, size.height, () => { debugRef.current.trajBuilds += 1; });
     onManualChange(applyCameraZoomAt(lastRectRef.current, traj.overview, factor, 0.5, 0.5));
   };
 
@@ -339,14 +351,14 @@ export function BattleStageCanvas({
       data-env-tf={env?.effectiveTerrain ?? 'open'}
       data-env-sf={env?.effectiveStaggered ?? 'none'}
     >
-      <div className="br-canvas-host" ref={hostRef} style={{ height: size.height }}>
+      <div className="br-canvas-host" ref={hostRef} style={{ height: size?.height ?? (largeScale ? 340 : 300) }}>
         <canvas
           ref={canvasRef}
           className="br-stage-canvas"
           data-t="replay-stage-canvas"
           role="img"
           aria-label={ariaLabel}
-          style={{ width: size.width, height: size.height }}
+          style={size ? { width: size.width, height: size.height } : undefined}
         />
         {showPendingOverlay && (
           <div className="br-pending-overlay" data-t="replay-pending-overlay" role="status">

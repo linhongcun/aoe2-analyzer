@@ -14,6 +14,7 @@ const MIXED_3ROW_HASH = buildMixedDuelHash(
 
 interface DebugSnap {
   draws: number;
+  trajBuilds: number;
   lastRect: { cx: number; cy: number; halfW: number; halfH: number };
 }
 
@@ -159,7 +160,7 @@ test('P1-3: 矮屏与 390px 在自定义长种子 1234567890 下零重叠且按�
 });
 
 test.describe('P1-4 CDP touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 } });
 
   test('P1-4: 真触摸双指非对称捏合保持原中点世界锚点跟随新中点', async ({ page, context }) => {
     await openRoute(page, MIXED_3ROW_HASH, '[data-t="replay-stage-canvas"]', {
@@ -170,7 +171,9 @@ test.describe('P1-4 CDP touch', () => {
     await page.locator('[data-t="replay-cam-mobile-toggle"]').click();
     await expect(page.locator('.br-stage-wrap')).toHaveAttribute('data-cam-mode', 'overview');
 
-    const box = (await page.locator('[data-t="replay-stage-canvas"]').boundingBox())!;
+    const stageCanvas = page.locator('[data-t="replay-stage-canvas"]');
+    await stageCanvas.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const box = (await stageCanvas.boundingBox())!;
     const rectBefore = await page.evaluate(() =>
       document.querySelector<HTMLCanvasElement & { __sim2dDebug?: DebugSnap }>('[data-t="replay-stage-canvas"]')!.__sim2dDebug!.lastRect,
     );
@@ -210,5 +213,99 @@ test.describe('P1-4 CDP touch', () => {
     const pxErr = Math.abs((resolvedWx - anchorWx) / (2 * rectAfter.halfW)) * box.width;
     expect(rectAfter.halfW).toBeLessThan(rectBefore.halfW * 0.7);
     expect(pxErr).toBeLessThan(1.0);
+  });
+
+  test('R2 P1/P2-2/P2-3: 跨路径与跨主题整画布零像素差、冷启动单次轨迹构建与减少动态手动回全景', async ({ page, context }) => {
+    await openRoute(page, MIXED_3ROW_HASH, '[data-t="replay-stage-canvas"]', {
+      viewport: { width: 390, height: 844 },
+      theme: 'light',
+    });
+    // P2-3: cold mount must build camera trajectory exactly ONCE (no wasted 640x340 placeholder build)
+    const coldBuilds = await page.evaluate(() =>
+      document.querySelector<HTMLCanvasElement & { __sim2dDebug?: DebugSnap }>('[data-t="replay-stage-canvas"]')!.__sim2dDebug?.trajBuilds ?? -1,
+    );
+    expect(coldBuilds).toBe(1);
+
+    // R2 P1: 0s->4s vs 0s->2.5s->4s vs 0s->7s->4s across light/dark cache clears -> 0 diff pixels
+    const jumpAndWait = async (t: string) => {
+      await page.locator('.br-range').evaluate((el, v) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, t);
+      await page.waitForTimeout(180);
+    };
+    const flipTheme = async (to: 'dark' | 'light') => {
+      await page.evaluate((theme) => {
+        localStorage.setItem('aoe2-theme', theme);
+        document.documentElement.dataset.theme = theme;
+      }, to);
+      await page.waitForTimeout(120);
+    };
+    const diffAgainstBaseline = async (saveBase: boolean) =>
+      page.evaluate((save) => {
+        const c = document.querySelector<HTMLCanvasElement & { __sim2dDebug?: DebugSnap }>('[data-t="replay-stage-canvas"]')!;
+        const data = new Uint32Array(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.buffer);
+        const w = window as unknown as { __r2Base?: Uint32Array };
+        if (save) {
+          w.__r2Base = data;
+          return { diffPixels: 0, rect: c.__sim2dDebug!.lastRect };
+        }
+        const base = w.__r2Base!;
+        let diffPixels = 0;
+        for (let i = 0; i < data.length; i++) if (data[i] !== base[i]) diffPixels++;
+        return { diffPixels, rect: c.__sim2dDebug!.lastRect };
+      }, saveBase);
+
+    await jumpAndWait('4');
+    const base = await diffAgainstBaseline(true);
+    await flipTheme('dark');
+    await jumpAndWait('2.5');
+    await flipTheme('light');
+    await jumpAndWait('4');
+    const via25 = await diffAgainstBaseline(false);
+    await flipTheme('dark');
+    await jumpAndWait('7');
+    await flipTheme('light');
+    await jumpAndWait('4');
+    const via7 = await diffAgainstBaseline(false);
+    expect(via25.rect).toEqual(base.rect);
+    expect(via7.rect).toEqual(base.rect);
+    expect(via25.diffPixels).toBe(0);
+    expect(via7.diffPixels).toBe(0);
+
+    // P2-2: prefers-reduced-motion disables toggle only in overview; after manual pinch it enables one-tap return to overview
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoute(page, MIXED_3ROW_HASH, '[data-t="replay-cam-mobile-toggle"]', {
+      viewport: { width: 390, height: 844 },
+      theme: 'dark',
+    });
+    const mobToggle = page.locator('[data-t="replay-cam-mobile-toggle"]');
+    await expect(mobToggle).toBeDisabled();
+    await expect(page.locator('.br-stage-wrap')).toHaveAttribute('data-cam-mode', 'overview');
+
+    const stageCanvas = page.locator('[data-t="replay-stage-canvas"]');
+    await stageCanvas.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const box = (await stageCanvas.boundingBox())!;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [
+        { x: box.x + box.width * 0.35, y: box.y + box.height * 0.5, id: 1 },
+        { x: box.x + box.width * 0.65, y: box.y + box.height * 0.5, id: 2 },
+      ],
+    });
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [
+        { x: box.x + box.width * 0.2, y: box.y + box.height * 0.5, id: 1 },
+        { x: box.x + box.width * 0.8, y: box.y + box.height * 0.5, id: 2 },
+      ],
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('.br-stage-wrap')).toHaveAttribute('data-cam-mode', 'manual');
+    await expect(mobToggle).toBeEnabled();
+    await mobToggle.click();
+    await expect(page.locator('.br-stage-wrap')).toHaveAttribute('data-cam-mode', 'overview');
+    await expect(mobToggle).toBeDisabled();
   });
 });

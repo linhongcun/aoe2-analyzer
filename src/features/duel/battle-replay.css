@@ -67,7 +67,15 @@
   width: 12px; height: 0; border-radius: 0;
 }
 #duel .br-dot.is-proj { border-top: 2px solid var(--color-warn); }
-#duel .br-dot.is-dead { background: transparent; border: 1.5px dashed var(--color-muted); }
+#duel .br-dot.is-dead {
+  position: relative; width: 10px; height: 10px; border: 0; border-radius: 0; background: transparent;
+}
+#duel .br-dot.is-dead::before, #duel .br-dot.is-dead::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 1.5px;
+  border-radius: 1px; background: var(--color-muted);
+}
+#duel .br-dot.is-dead::before { transform: translate(-50%, -50%) rotate(45deg); }
+#duel .br-dot.is-dead::after { transform: translate(-50%, -50%) rotate(-45deg); }
 #duel .br-dot.is-retreat-cap { border-top: 2px dashed var(--color-muted); }
 #duel .br-dot.is-retreat-cap.is-hit { border-top-color: var(--color-warn); }
 #duel .br-dot.is-mech-dismount { background: transparent; border: 1.8px dashed var(--color-good); }

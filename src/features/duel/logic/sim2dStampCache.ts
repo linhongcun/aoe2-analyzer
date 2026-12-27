@@ -3,7 +3,7 @@
  * 按 (side, ranged, rowBucket, quantizedRadiusHalfPx, compact, ringOnly, sideColor, surfaceColor, dpr) 缓存，
  * 单次 drawImage 贴回主画布/离屏条带；最大 512 项 LRU，切换主题自动隔离或清空。
  */
-import { drawMixedUnitShape, type Sim2dShapeCounters } from './sim2dCanvasShapes';
+import { drawMixedUnitShape, MIXED_SHAPE_MIN_R, type Sim2dShapeCounters } from './sim2dCanvasShapes';
 import type { Sim2dUnitMeta } from '../../../domain/sim2d/types';
 
 const TWO_PI = Math.PI * 2;
@@ -13,6 +13,16 @@ export interface Sim2dUnitStamp {
   readonly canvas: HTMLCanvasElement;
   readonly sizeCss: number;
   readonly halfCss: number;
+}
+
+/** 唯一决定图章缓存键与绘制形状的判定函数（杜绝量化半径跨越 MIXED_SHAPE_MIN_R 引发二次分支污染）。 */
+export function resolveSim2dStampShape(
+  u: Pick<Sim2dUnitMeta, 'rowIndex'>,
+  sideRowCount: number,
+  rPx: number,
+): { readonly useRowShape: boolean; readonly rowBucket: number } {
+  const useRowShape = sideRowCount > 1 && u.rowIndex >= 0 && rPx >= MIXED_SHAPE_MIN_R;
+  return { useRowShape, rowBucket: useRowShape ? Math.min(2, u.rowIndex) : -1 };
 }
 
 const stampCache = new Map<string, Sim2dUnitStamp>();
@@ -46,8 +56,7 @@ export function getSim2dUnitStamp(
 ): Sim2dUnitStamp | null {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
   const qRad = Math.max(4, Math.round(rPx * 2));
-  const useRowShape = sideRowCount > 1 && u.rowIndex >= 0 && rPx >= 4.5;
-  const rowBucket = useRowShape ? Math.min(2, u.rowIndex) : -1;
+  const { useRowShape, rowBucket } = resolveSim2dStampShape(u, sideRowCount, rPx);
   const dprKey = dpr >= 1.5 ? 2 : 1;
   const key = `${u.side}|${u.ranged ? 1 : 0}|${rowBucket}|${qRad}|${compact ? 1 : 0}|${ringOnly ? 1 : 0}|${sideColor}|${surfaceColor}|${dprKey}`;
   const hit = stampCache.get(key);
@@ -68,7 +77,19 @@ export function getSim2dUnitStamp(
   c.setTransform(dprKey, 0, 0, dprKey, 0, 0);
 
   if (!ringOnly) {
-    drawMixedUnitShape(c, halfCss, halfCss, rad, u, sideRowCount, sideColor, surfaceColor, null, compact);
+    // 严格复用已锁定的 useRowShape，防止量化 rad >= 4.5 在 drawMixedUnitShape 内重启行形状分支
+    drawMixedUnitShape(
+      c,
+      halfCss,
+      halfCss,
+      rad,
+      useRowShape ? u : { ...u, rowIndex: -1 },
+      useRowShape ? sideRowCount : 1,
+      sideColor,
+      surfaceColor,
+      null,
+      compact,
+    );
   }
   if (u.side === 'a') {
     c.strokeStyle = sideColor;
@@ -101,8 +122,7 @@ export function recordShapeCounter(
   rPx: number,
   stats: Sim2dShapeCounters,
 ): void {
-  const useRowShape = sideRowCount > 1 && u.rowIndex >= 0 && rPx >= 4.5;
-  const rowBucket = useRowShape ? Math.min(2, u.rowIndex) : -1;
+  const { rowBucket } = resolveSim2dStampShape(u, sideRowCount, rPx);
   if (u.ranged) {
     if (rowBucket === 1) stats.rangedRow1++;
     else if (rowBucket === 2) stats.rangedRow2++;

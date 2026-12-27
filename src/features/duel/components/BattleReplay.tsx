@@ -169,9 +169,7 @@ function BattleReplay2DStage({
     setCameraState({ sig: activeSig, mode: defaultCamMode, manual: null });
   }, [activeSig, defaultCamMode]);
 
-  const handleMobileToggle = () => {
-    handleCameraModeChange(effCamMode === 'overview' ? 'focus' : 'overview');
-  };
+  const mobileToggleDisabled = reducedMotion && effCamMode === 'overview';
 
   return (
     <section
@@ -186,11 +184,11 @@ function BattleReplay2DStage({
             type="button"
             className={`br-cam-mobile-toggle${effCamMode === 'overview' ? ' is-overview' : ''}`}
             data-t="replay-cam-mobile-toggle"
-            disabled={reducedMotion}
-            title={reducedMotion ? '已开启减少动态效果，固定全景显示' : undefined}
-            aria-label={reducedMotion ? '已开启减少动态效果，固定全景显示' : (effCamMode === 'overview' ? '切换聚焦镜头' : '切换全景镜头')}
+            disabled={mobileToggleDisabled}
+            title={mobileToggleDisabled ? '已开启减少动态效果，固定全景显示' : (reducedMotion && effCamMode === 'manual' ? '返回全景镜头' : undefined)}
+            aria-label={mobileToggleDisabled ? '已开启减少动态效果，固定全景显示' : (effCamMode === 'overview' ? '切换聚焦镜头' : '切换全景镜头')}
             aria-pressed={effCamMode === 'focus'}
-            onClick={handleMobileToggle}
+            onClick={() => handleCameraModeChange(effCamMode === 'overview' ? 'focus' : 'overview')}
           >
             {reducedMotion ? '全景' : (effCamMode === 'overview' ? '聚焦' : '全景')}
           </button>

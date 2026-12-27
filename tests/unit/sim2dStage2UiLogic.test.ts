@@ -14,6 +14,8 @@ import { runSim2d, SIM2D_BATTLE_ENV_PHYSICS, SIM2D_DEFAULT_SEED, SIM2D_UNIT_FRAM
 import { positionChokeHpBar } from '../../src/features/duel/logic/sim2dCanvasShapes';
 import { readSim2dPalette, SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
 import { createSim2dPlaybackClock, type Sim2dClockSnapshot } from '../../src/features/duel/logic/sim2dPlaybackClock';
+import { clearSim2dStampCache, getSim2dUnitStamp, resolveSim2dStampShape } from '../../src/features/duel/logic/sim2dStampCache';
+import type { Sim2dUnitMeta } from '../../src/domain/sim2d/types';
 // @ts-expect-error 纯 JS 分层脚本
 import { parseImports, ROOT } from '../../scripts/check-layers.mjs';
 import { makeCivFighter, row } from './sim2dFixtures';
@@ -272,5 +274,77 @@ describe('sim2d R1 fixes: asymmetric pinch anchor & lazy recorder map', () => {
     const map = (enabled as unknown as { projEndMap: Map<number, readonly [number, number]> | null }).projEndMap;
     expect(map).toBeInstanceOf(Map);
     expect(map?.get(7)).toEqual([3, 4]);
+  });
+});
+
+describe('sim2d R2 fix: stamp cache radius quantization boundary & shape parity', () => {
+  it('never leaks row 1/2 shapes into the two-state fallback key across r=4.25/4.4/4.49/4.5 regardless of draw order', () => {
+    for (const r of [4.25, 4.4, 4.49]) {
+      for (const rowIndex of [0, 1, 2]) {
+        expect(resolveSim2dStampShape({ rowIndex }, 3, r)).toEqual({ useRowShape: false, rowBucket: -1 });
+      }
+    }
+    expect(resolveSim2dStampShape({ rowIndex: 0 }, 3, 4.5)).toEqual({ useRowShape: true, rowBucket: 0 });
+    expect(resolveSim2dStampShape({ rowIndex: 1 }, 3, 4.5)).toEqual({ useRowShape: true, rowBucket: 1 });
+    expect(resolveSim2dStampShape({ rowIndex: 2 }, 3, 4.5)).toEqual({ useRowShape: true, rowBucket: 2 });
+
+    const opsByCanvas = new WeakMap<object, string[]>();
+    vi.stubGlobal('document', {
+      createElement: () => {
+        const ops: string[] = [];
+        const canvas = {
+          width: 0,
+          height: 0,
+          getContext: () => ({
+            setTransform: () => undefined,
+            beginPath: () => { ops.push('begin'); },
+            moveTo: () => { ops.push('move'); },
+            lineTo: () => { ops.push('line'); },
+            rect: () => { ops.push('rect'); },
+            arc: () => { ops.push('arc'); },
+            closePath: () => { ops.push('close'); },
+            fill: () => { ops.push('fill'); },
+            stroke: () => { ops.push('stroke'); },
+            fillStyle: '',
+            strokeStyle: '',
+            lineWidth: 0,
+          }),
+        };
+        opsByCanvas.set(canvas, ops);
+        return canvas;
+      },
+    });
+    try {
+      const makeUnit = (rowIndex: number, ranged: boolean): Sim2dUnitMeta => ({
+        id: rowIndex, side: 'a', rowIndex, uid: 500 + rowIndex, name: `u${rowIndex}`, ranged, rng: ranged ? 5 : 0,
+        collisionRadius: 0.2, outlineRadius: 0.25, maxHp: 60, cost: { food: 60 }, costTotal: 60,
+      });
+
+      // Draw row 1 (square) and row 2 (pentagon) FIRST at r=4.4 & r=4.49; must still produce diamond (4-vertex move+3 line+close)
+      clearSim2dStampCache();
+      for (const r of [4.25, 4.4, 4.49]) {
+        const firstRow2 = getSim2dUnitStamp(makeUnit(2, false), 3, r, true, false, '#0f766e', '#fff', 2)!;
+        const thenRow0 = getSim2dUnitStamp(makeUnit(0, false), 3, r, true, false, '#0f766e', '#fff', 2)!;
+        expect(thenRow0).toBe(firstRow2); // shared fallback key
+        const ops = opsByCanvas.get(firstRow2.canvas)!;
+        expect(ops).not.toContain('rect'); // never square (row 1)
+        expect(ops.filter((o) => o === 'line').length).toBe(3); // diamond = 1 moveTo + 3 lineTo (never pentagon = 4 lineTo)
+      }
+
+      // Draw row 1 (square) and row 2 (pentagon) at r=4.5; must be isolated keys with distinct geometry
+      clearSim2dStampCache();
+      const s0 = getSim2dUnitStamp(makeUnit(0, false), 3, 4.5, true, false, '#0f766e', '#fff', 2)!;
+      const s1 = getSim2dUnitStamp(makeUnit(1, false), 3, 4.5, true, false, '#0f766e', '#fff', 2)!;
+      const s2 = getSim2dUnitStamp(makeUnit(2, false), 3, 4.5, true, false, '#0f766e', '#fff', 2)!;
+      expect(s0).not.toBe(s1);
+      expect(s1).not.toBe(s2);
+      expect(opsByCanvas.get(s0.canvas)!).not.toContain('rect');
+      expect(opsByCanvas.get(s0.canvas)!.filter((o) => o === 'line').length).toBe(3);
+      expect(opsByCanvas.get(s1.canvas)!).toContain('rect');
+      expect(opsByCanvas.get(s2.canvas)!.filter((o) => o === 'line').length).toBe(4);
+    } finally {
+      clearSim2dStampCache();
+      vi.unstubAllGlobals();
+    }
   });
 });
