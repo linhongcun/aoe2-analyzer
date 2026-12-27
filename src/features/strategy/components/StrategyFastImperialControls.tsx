@@ -122,6 +122,19 @@ export function StrategyFastImperialControls({
     const nextState: FastImperialState = { ...state, [key]: value };
     setSearchParams((prev) => patchFastImperialQuery(prev, nextState, [key], size, civ), { replace: true });
   };
+  const segField = <T extends string | number>(id: string, param: FastImperialEditableKey, label: string, cur: T, opts: readonly (readonly [T, string])[], wrap = false) => (
+    <div className="st-field">
+      <span className="st-label">{label}</span>
+      <div id={id} tabIndex={-1} className={wrap ? 'st-chip-wrap' : 'st-seg-row'} role="group" aria-label={label}>
+        {opts.map(([v, txt]) => (
+          <button key={String(v)} type="button" className="st-chip" aria-pressed={cur === v} onClick={() => commitField(param, v as FastImperialState[typeof param])}>
+            {wrap ? txt : <span className="nw">{txt}</span>}
+          </button>
+        ))}
+      </div>
+      {fieldError(param) && <p className="st-fi-field-err">{fieldError(param)}</p>}
+    </div>
+  );
 
   return (
     <aside className="st-card st-controls" aria-label="推演条件">
@@ -208,53 +221,13 @@ export function StrategyFastImperialControls({
         </div>
       )}
 
-      {(size === '3v3' || size === '4v4') && (
-        <div className="st-field">
-          <span className="st-label">团战位置</span>
-          <div id="fi-drole" tabIndex={-1} className="st-seg-row" role="group" aria-label="团战位置">
-            <button type="button" className="st-chip" aria-pressed={state.drole === 'flank'} onClick={() => commitField('drole', 'flank')}>边家</button>
-            <button type="button" className="st-chip" aria-pressed={state.drole === 'pocket'} onClick={() => commitField('drole', 'pocket')}>内家</button>
-          </div>
-          {fieldError('drole') && <p className="st-fi-field-err">{fieldError('drole')}</p>}
-        </div>
-      )}
+      {(size === '3v3' || size === '4v4') && segField('fi-drole', 'drole', '团战位置', state.drole, [['flank', '边家'], ['pocket', '内家']])}
 
       {access.hasBbc && (
         <>
-          <div className="st-field">
-            <span className="st-label">推进距离</span>
-            <div id="fi-dtier" tabIndex={-1} className="st-seg-row" role="group" aria-label="推进距离">
-              {TIER_OPTIONS.map(([val, label]) => (
-                <button key={val} type="button" className="st-chip" aria-pressed={state.dtier === val} onClick={() => commitField('dtier', val)}>
-                  <span className="nw">{label}</span>
-                </button>
-              ))}
-            </div>
-            {fieldError('dtier') && <p className="st-fi-field-err">{fieldError('dtier')}</p>}
-          </div>
-
-          <div className="st-field">
-            <span className="st-label">拆除目标</span>
-            <div id="fi-gtgt" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="拆除目标">
-              {FAST_IMPERIAL_TARGETS.map((t) => (
-                <button key={t.id} type="button" className="st-chip" aria-pressed={state.gtgt === t.id} onClick={() => commitField('gtgt', t.id)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-            {fieldError('gtgt') && <p className="st-fi-field-err">{fieldError('gtgt')}</p>}
-          </div>
-
-          {access.hasBombard && (
-            <div className="st-field">
-              <span className="st-label">齐射炮型</span>
-              <div id="fi-gsu" tabIndex={-1} className="st-seg-row" role="group" aria-label="齐射炮型">
-                <button type="button" className="st-chip" aria-pressed={state.gsu === 36} onClick={() => commitField('gsu', 36)}>手推炮</button>
-                <button type="button" className="st-chip" aria-pressed={state.gsu === 1709} onClick={() => commitField('gsu', 1709)}>榴弹炮</button>
-              </div>
-              {fieldError('gsu') && <p className="st-fi-field-err">{fieldError('gsu')}</p>}
-            </div>
-          )}
+          {segField('fi-dtier', 'dtier', '推进距离', state.dtier, TIER_OPTIONS)}
+          {segField('fi-gtgt', 'gtgt', '拆除目标', state.gtgt, FAST_IMPERIAL_TARGETS.map((t) => [t.id, t.label] as const), true)}
+          {access.hasBombard && segField('fi-gsu', 'gsu', '齐射炮型', state.gsu, [[36, '手推炮'], [1709, '榴弹炮']])}
 
           <FiNumField
             draftKey="fi-gsn" param="gsn" fieldId="fi-gsn" label="齐射炮数（门）"

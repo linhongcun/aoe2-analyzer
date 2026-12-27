@@ -2,7 +2,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { searchShortcutLabel } from '../../../domain/platform';
 import { HOME_GROUPS, HOME_QUICK_SECTIONS, TOPBAR_DIRECT_KEY_SET, TOPBAR_DIRECT_SECTIONS, WIKI_MENU_SECTIONS } from '../../../shared/nav/sections';
 import { preloadGlobalSearch, requestGlobalSearch } from '../../../shared/search/globalSearch';
-import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { Icon } from '../../../shared/ui/Icon';
 import { DATA_SOURCES, REPO } from '../../../shared/utils/dataInfo';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { homeWikiStats } from '../heroStats';
@@ -12,8 +12,9 @@ import '../home.css';
 
 const HOT_TERMS = ['蒙古', '游侠', '双刃斧', '箭塔'] as const;
 const STRATEGY_CARD_DESC = '算圣物收益、拍堡耗时与直帝推进';
+const PROD_CARD_DESC = '估算持续生产所需村民和费用';
 
-type TaskCardCopy = { desc?: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean; icon?: IconName };
+type TaskCardCopy = { desc?: string; descParts?: readonly [string, string]; mobileDesc?: string; gold?: boolean };
 
 const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
   sandbox: {
@@ -27,7 +28,7 @@ const TASK_CARD_COPY: Record<string, TaskCardCopy> = {
   },
   formations: { desc: '选择我方文明，查看配兵建议。', mobileDesc: '按我方文明查看配兵建议', gold: true },
   strategy: { desc: `${STRATEGY_CARD_DESC}。`, mobileDesc: STRATEGY_CARD_DESC, gold: true },
-  production: { desc: '估算持续生产所需村民和费用。', mobileDesc: '估算持续生产所需村民和费用' },
+  production: { desc: `${PROD_CARD_DESC}。`, mobileDesc: PROD_CARD_DESC },
 };
 
 function renderTaskDesc(copy: TaskCardCopy) {
@@ -41,7 +42,7 @@ function renderTaskDesc(copy: TaskCardCopy) {
 }
 
 function taskCopy(key: string): TaskCardCopy {
-  return TASK_CARD_COPY[key] ?? { desc: '' };
+  return TASK_CARD_COPY[key] ?? {};
 }
 
 function wikiSection(key: string) {
@@ -109,9 +110,7 @@ function HomeContent() {
             const copy = taskCopy(section.key);
             return (
               <Link key={section.key} to={section.path} className="home-mobile-task" data-k={section.key}>
-                <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
-                  <Icon name={copy.icon ?? section.icon} />
-                </span>
+                <span className={copy.gold ? 'home-task-ic is-gold' : 'home-task-ic'} aria-hidden="true"><Icon name={section.icon} /></span>
                 <span className="home-task-copy">
                   <span className="home-task-title">{section.label}</span>
                   <span className="home-task-desc">{copy.mobileDesc ?? copy.desc}</span>
@@ -163,9 +162,7 @@ function HomeContent() {
               const copy = taskCopy(section.key);
               return (
                 <Link key={section.key} to={section.path} className="home-bento-card home-task-card" data-k={section.key}>
-                  <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
-                    <Icon name={copy.icon ?? section.icon} />
-                  </span>
+                  <span className={copy.gold ? 'home-task-ic is-gold' : 'home-task-ic'} aria-hidden="true"><Icon name={section.icon} /></span>
                   <div className="home-task-copy">
                     <h2>{section.label}</h2>
                     <p>{renderTaskDesc(copy)}</p>
@@ -182,9 +179,7 @@ function HomeContent() {
             const copy = taskCopy(section.key);
             return (
               <Link key={section.key} to={section.path} className="home-quick-card" data-k={section.key}>
-                <span className={`home-task-ic${copy.gold ? ' is-gold' : ''}`} aria-hidden="true">
-                  <Icon name={copy.icon ?? section.icon} />
-                </span>
+                <span className={copy.gold ? 'home-task-ic is-gold' : 'home-task-ic'} aria-hidden="true"><Icon name={section.icon} /></span>
                 <span className="home-task-copy">
                   <span className="home-task-title">{section.label}</span>
                   <span className="home-task-desc">{isCompact ? (copy.mobileDesc ?? copy.desc) : copy.desc}</span>

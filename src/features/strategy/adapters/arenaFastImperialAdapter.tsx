@@ -22,6 +22,7 @@ import {
 } from '../../../domain/strategyArenaFastImperial';
 import {
   buildFastImperialMatrix56,
+  buildFastImperialRowEvidence,
   computeSelfVillagerRef,
   computeWallGoldLedger,
 } from '../../../domain/strategyArenaFastImperialEco';
@@ -97,12 +98,15 @@ function buildRenderModel(
   const calc = computeAll(state, shared, deps, invalidParams);
   const matrixRaw = buildFastImperialMatrix56(core, trees);
   const evByCiv = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => ({
-    civEn: r.civEn,
-    civZh: r.civZh,
-    cols: r.cols,
-    evidenceItems: evByCiv.get(r.civEn) ?? [],
-  }));
+  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
+    const hlItems = evByCiv.get(r.civEn) ?? [];
+    return {
+      civEn: r.civEn,
+      civZh: r.civZh,
+      cols: r.cols,
+      evidenceItems: hlItems.length > 0 ? hlItems : [buildFastImperialRowEvidence(r, core, trees)],
+    };
+  });
 
   const gs = calc.goldSources;
   const ge = calc.goldExp;

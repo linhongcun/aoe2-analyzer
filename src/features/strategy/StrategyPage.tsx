@@ -360,14 +360,15 @@ export default function StrategyPage({
     const targetKey = strategyAdapterKey(activeMap, nextTopic);
     const payload = resolveTopicSwitchPayload({
       map: activeMap, nextTopic, size: activeSize, age,
-      explicitCiv: baseParsed.state.civ, explicitOpp: baseParsed.state.opp,
+      // 单方专题地址中残留的 opp 属退役无效键，切换时一律不透传，避免覆盖目标 cached 或 defaultOpp（issue 2661 R1 P1-2）。
+      explicitCiv: baseParsed.state.civ, explicitOpp: isSingleCiv ? null : baseParsed.state.opp,
       nextContent: getTopicContent(activeMap, nextTopic),
       targetAdapter: adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null,
       saved: savedExtraByTopicRef.current.get(targetKey),
       deps, core, trees, model,
     });
     commitUrl(activeMap, nextTopic, activeSize, payload.keepCiv, payload.keepOpp, payload.keepAge, payload.restoreExtra, 'push', payload.topicNote);
-  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
+  }, [activeTopic, activeMap, activeSize, age, isSingleCiv, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
@@ -566,6 +567,7 @@ export default function StrategyPage({
       highlights={topicContent.highlights}
       boundaries={topicContent.boundaries}
       sourceSummaryLine={sourceSummaryLine}
+      headerDescription={isSingleCiv ? `${topicContent.searchSub}。` : undefined}
     />
     </StrategyDraftContext.Provider>
   );

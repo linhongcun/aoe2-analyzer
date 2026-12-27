@@ -133,7 +133,7 @@ export function StrategyCivMatrix({
           </button>
           {columns.map((col) => (
             <button key={col.key} type="button" className="st-chip" aria-pressed={filter === col.key} onClick={() => setFilter(col.key)}>
-              {col.key} {col.title}
+              {col.key} {isSingle ? (col.shortTitle ?? col.title) : col.title}
             </button>
           ))}
         </div>

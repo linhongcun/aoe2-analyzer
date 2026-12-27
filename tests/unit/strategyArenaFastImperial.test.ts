@@ -45,6 +45,7 @@ import {
 } from '../../src/domain/strategyArenaFastImperial';
 import {
   buildFastImperialMatrix56,
+  buildFastImperialRowEvidence,
   computeSelfVillagerRef,
   computeWallGoldLedger,
   FAST_IMPERIAL_SELF_CHECK_SCENARIOS,
@@ -352,5 +353,42 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
     const ev = resolveHighlightEvidence(turHl as Parameters<typeof resolveHighlightEvidence>[0], CORE, trees, 4, null);
     expect(ev.dataBasis).toContain('50 HP');
     expect(ev.dataBasis).toContain('100 HP');
+  });
+
+  it('closes R1 regressions: dual-none chem gold exclusion, 56-civ fallback evidence, and whole-second formatMmSs', () => {
+    // P1-1: all 27 dual-none civs must exclude Chemistry gold from requiredGold
+    const matrix = buildFastImperialMatrix56(CORE, trees);
+    const dualNone = matrix.filter((r) => !r.hasHc && !r.hasBbc);
+    expect(dualNone).toHaveLength(27);
+    for (const row of dualNone) {
+      const ageUp = computeAgeUpLedger(row.civEn);
+      const chem = computeChemAndGoldLedger(row.civEn, CORE, trees, ageUp);
+      expect(chem.requiredGold, row.civEn).toBe(ageUp.imperial.gold);
+    }
+    expect(computeChemAndGoldLedger('Britons', CORE, trees, computeAgeUpLedger('Britons')).requiredGold).toBe(800);
+    expect(runFull('Britons').wallGold.totalUsedGold).toBe(1000);
+    expect(computeChemAndGoldLedger('Chinese', CORE, trees, computeAgeUpLedger('Chinese')).requiredGold).toBe(800);
+    expect(computeChemAndGoldLedger('Muisca', CORE, trees, computeAgeUpLedger('Muisca')).requiredGold).toBe(400);
+    expect(computeChemAndGoldLedger('Khmer', CORE, trees, computeAgeUpLedger('Khmer')).requiredGold).toBe(1000);
+    expect(computeChemAndGoldLedger('Malay', CORE, trees, computeAgeUpLedger('Malay')).requiredGold).toBe(1225);
+    expect(computeChemAndGoldLedger('Turks', CORE, trees, computeAgeUpLedger('Turks')).requiredGold).toBe(1025);
+    expect(computeChemAndGoldLedger('Franks', CORE, trees, computeAgeUpLedger('Franks')).requiredGold).toBe(1225);
+
+    // P1-4: all 56 civs produce non-empty evidence without bare numeric IDs
+    for (const row of matrix) {
+      const fb = buildFastImperialRowEvidence(row, CORE, trees);
+      expect(fb.subject.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.condition.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.dataBasis.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.version, row.civEn).toBe('DE Update 188329');
+      expect(fb.dataBasis, row.civEn).not.toMatch(/(?:科技|单位|ID)\s*\d+/u);
+    }
+    expect(buildFastImperialRowEvidence(matrix.find((r) => r.civEn === 'Britons')!, CORE, trees).participates).toBe('reference-only');
+    expect(buildFastImperialRowEvidence(matrix.find((r) => r.civEn === 'Teutons')!, CORE, trees).participates).toBe('calculated');
+
+    // P2-2: whole-second formatMmSs drops .0 while keeping non-zero decimals
+    expect(formatMmSs(1364, 1)).toBe('22:44');
+    expect(formatMmSs(59.96, 1)).toBe('1:00');
+    expect(formatMmSs(1341.07, 1)).toBe('22:21.1');
   });
 });

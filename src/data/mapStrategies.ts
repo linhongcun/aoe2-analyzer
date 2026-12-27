@@ -32,6 +32,7 @@ export interface StrategyCivHighlight {
 export interface StrategyColumnMeta {
   readonly key: StrategyContentColumnKey;
   readonly title: string;
+  readonly shortTitle?: string;
   readonly subtitle: string;
   readonly exactCivSet?: readonly string[];
   readonly representativeCivs: readonly string[];

@@ -7,6 +7,13 @@ export interface StrategyFastImperialSelfChecksProps {
   readonly disabled: boolean;
 }
 
+const TOKEN_RE = /(\d+A–\d+B|\d+\/\d+|\d+\.\d+\s*秒|\d+\.\d+)/gu;
+
+/** 仅给独立数值与单位组加 .num.nw，允许句内自然换行以免窄屏双列互盖（issue 2661 R1 P1-3）。 */
+function renderResultText(text: string) {
+  return text.split(TOKEN_RE).map((part, i) => (i % 2 === 1 ? <span key={i} className="num nw">{part}</span> : part));
+}
+
 export function StrategyFastImperialSelfChecks({ disabled }: StrategyFastImperialSelfChecksProps) {
   return (
     <section className="st-card" aria-labelledby="fi-selfcheck-heading">
@@ -29,7 +36,7 @@ export function StrategyFastImperialSelfChecks({ disabled }: StrategyFastImperia
                     {[['默认单局', v.s], ['10 局蒙特卡洛', v.b]].map(([k, val]) => (
                       <div key={k} className="st-fi-sample-cell">
                         <span className="st-fi-kv-label">{k}</span>
-                        <strong className="num">{val}</strong>
+                        <strong>{renderResultText(val!)}</strong>
                       </div>
                     ))}
                   </div>

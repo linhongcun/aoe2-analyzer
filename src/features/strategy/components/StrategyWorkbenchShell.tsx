@@ -25,6 +25,7 @@ export interface StrategyShellMetaProps {
   readonly highlights?: readonly StrategyCivHighlight[];
   readonly boundaries?: readonly string[];
   readonly sourceSummaryLine?: string;
+  readonly headerDescription?: string;
   readonly onBackToWorkbench?: () => void;
 }
 
@@ -52,6 +53,7 @@ export function StrategyWorkbenchShell({
   highlights,
   boundaries,
   sourceSummaryLine,
+  headerDescription,
   onBackToWorkbench,
 }: StrategyWorkbenchShellProps & StrategyShellMetaProps) {
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
@@ -103,7 +105,7 @@ export function StrategyWorkbenchShell({
       <ToolPageHeader
         title="战略"
         crumb="战略"
-        description="按图推演资源与攻防。依据 DE 188329，持续扩充。"
+        description={headerDescription ?? '按图推演资源与攻防。依据 DE 188329，持续扩充。'}
         dock={
           <CalcDock
             actions={[

@@ -383,3 +383,49 @@ export function buildFastImperialMatrix56(core: Core, trees: Trees): readonly Fa
     return { civEn: c.en, civZh: c.zh, cols: [colA, colB, colC], hasHc: access.hasHc, hasBbc: access.hasBbc, hasSe: access.hasSe };
   });
 }
+
+export interface FastImperialFallbackEvidence {
+  readonly id: string;
+  readonly subject: string;
+  readonly condition: string;
+  readonly dataBasis: string;
+  readonly version: string;
+  readonly sourceLabel: string;
+  readonly participates: 'calculated' | 'reference-only';
+  readonly uncalculatedReason?: string;
+}
+
+/** 为逐国核对表中 37 个非亮点文明生成完整可核查依据（零裸数字 ID，issue 2661 R1 P1-4）。 */
+export function buildFastImperialRowEvidence(row: FastImperialMatrix56Row, core: Core, trees: Trees): FastImperialFallbackEvidence {
+  const ageUp = computeAgeUpLedger(row.civEn);
+  const prereq = computePrereqWoodLedger(row.civEn, core, trees);
+  const chem = computeChemAndGoldLedger(row.civEn, core, trees, ageUp);
+  const hasAnyGp = row.hasHc || row.hasBbc;
+  const ageText = `三时代升代 ${Math.round(ageUp.totalFood)} 食 + ${Math.round(ageUp.totalGold)} 金（${ageUp.totalResearchSec.toFixed(1)} 秒）`;
+  const woodText = `前置木税 ${Math.round(prereq.effectiveWood)} 木`;
+  if (!hasAnyGp) {
+    return {
+      id: `fi-56:${row.civEn}`,
+      subject: `${row.civZh}直帝升代门槛`,
+      condition: '帝王时代科技树无火枪手与手推炮',
+      dataBasis: `${ageText}；${woodText}。非火药直帝变体，不推算火药队列与到墙时刻。`,
+      version: 'DE Update 188329',
+      sourceLabel: '科技树与升代数据',
+      participates: 'reference-only',
+      uncalculatedReason: '非火药直帝变体，无火枪手和手推炮队列。',
+    };
+  }
+  const chemGold = chem.isFree ? 0 : (chem.cost?.Gold ?? 0);
+  const gunText = row.hasHc && row.hasBbc ? '双火药完备' : row.hasHc ? '仅火枪手（无手推炮）' : '仅手推炮（无火枪手）';
+  const seText = row.hasBbc ? (row.hasSe ? '，可研攻城技师' : '，无攻城技师') : '';
+  const chemText = chem.isFree ? '化学免费' : `化学 ${chemGold} 金 · 等待 ${chem.waitAfterImpSec.toFixed(1)} 秒`;
+  return {
+    id: `fi-56:${row.civEn}`,
+    subject: `${row.civZh}火药准入与推进参数`,
+    condition: `帝王时代科技树准入与基础面板（${gunText}${seText}）`,
+    dataBasis: `${ageText}；${woodText}；${chemText}；${row.cols[2]}。`,
+    version: 'DE Update 188329',
+    sourceLabel: '科技树与基础面板',
+    participates: 'calculated',
+  };
+}

@@ -891,6 +891,7 @@
             {
               "key": "A",
               "title": "化学直达与起跑提速",
+              "shortTitle": "化学起跑",
               "subtitle": "抵帝等待化学小于百秒的四文明",
               "exactCivSet": [
                 "Turks",
@@ -908,6 +909,7 @@
             {
               "key": "B",
               "title": "升代门槛、提速与变体",
+              "shortTitle": "升代门槛",
               "subtitle": "升代省费、提速、免前置与变体",
               "representativeCivs": [
                 "Italians",
@@ -919,6 +921,7 @@
             {
               "key": "C",
               "title": "火药强度与持续产出",
+              "shortTitle": "火药与续航",
               "subtitle": "火药攻速、攻击、射程与续航",
               "representativeCivs": [
                 "Burgundians",

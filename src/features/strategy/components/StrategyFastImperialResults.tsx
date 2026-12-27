@@ -40,6 +40,13 @@ const fmt1 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 1
 const fmt2 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDiff = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 const nw = (v: ReactNode) => <span className="num nw">{v}</span>;
+const kvCard = (label: string, val: ReactNode, sub: ReactNode) => (
+  <div className="st-fi-kv">
+    <span className="st-fi-kv-label">{label}</span>
+    <span className="st-fi-kv-val num nw">{val}</span>
+    <span className="st-fi-kv-sub">{sub}</span>
+  </div>
+);
 
 function fmtCost(cost: Cost | null, zeroLabel = '0 资源'): string {
   if (!cost) return '—';
@@ -159,29 +166,26 @@ export function StrategyFastImperialResults({
       <section className="st-card" aria-labelledby="fi-cost-heading">
         <h2 id="fi-cost-heading">抢帝要付多少</h2>
         <div className="st-fi-ledger-grid">
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">升封建 / 升城堡 / 升帝王</span>
-            <span className="st-fi-kv-val num nw">{fmt0(ageUp.totalFood)} 食 + {fmt0(ageUp.totalGold)} 金</span>
-            <span className="st-fi-kv-sub">
-              封 {nw(`${fmt0(ageUp.feudal.food)} 食`)} · 城 {nw(`${fmt0(ageUp.castle.food)} 食 ${fmt0(ageUp.castle.gold)} 金`)} · 帝 {nw(`${fmt0(ageUp.imperial.food)} 食 ${fmt0(ageUp.imperial.gold)} 金`)}<br />
-              耗时 {nw(`${fmt2(ageUp.totalResearchSec)} 秒`)}{(ageUp.savedFood > 0 || ageUp.savedGold > 0) && <> · 省 {nw(`${fmt0(ageUp.savedFood)} 食 ${fmt0(ageUp.savedGold)} 金`)}</>}{ageUp.savedResearchSec > 0.5 && <> · 快 {nw(`${fmt2(ageUp.savedResearchSec)} 秒`)}</>}
-            </span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">常规前置木税</span>
-            <span className="st-fi-kv-val num nw">{fmt0(prereqWood.effectiveWood)} 木</span>
-            <span className="st-fi-kv-sub">{prereqWood.savedWood > 0 ? <>较基准 {nw(`${fmt0(prereqWood.baseWood)} 木`)}省 {nw(`${fmt0(prereqWood.savedWood)} 木`)}</> : '标准前置建筑木费'}</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">化学价格与等待</span>
-            <span className="st-fi-kv-val num nw">{dualNone ? '不适用' : chem.isFree ? '免费' : fmtCost(chem.cost, '免费')}</span>
-            <span className="st-fi-kv-sub">{dualNone ? '无火药队列' : chemWaitSub}</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">采金工作量</span>
-            <span className="st-fi-kv-val num nw">{chem.goldVillagerMinutes !== null ? `${fmt2(chem.goldVillagerMinutes)} 农分` : '—'}</span>
-            <span className="st-fi-kv-sub">凑齐升帝{dualNone ? '' : '、化学'}{access.hasBbc ? '和首炮' : ''}所需的 {nw(`${fmt0(chem.requiredGold)} 金`)}，约需 {nw(`${chem.goldVillagerMinutes !== null ? fmt2(chem.goldVillagerMinutes) : '—'} 农分`)}（金速 {nw(`${fmt2(chem.goldRatePerMin)} 金/分`)}）。</span>
-          </div>
+          {kvCard(
+            '升封建 / 升城堡 / 升帝王',
+            `${fmt0(ageUp.totalFood)} 食 + ${fmt0(ageUp.totalGold)} 金`,
+            <>封 {nw(`${fmt0(ageUp.feudal.food)} 食`)} · 城 {nw(`${fmt0(ageUp.castle.food)} 食 ${fmt0(ageUp.castle.gold)} 金`)} · 帝 {nw(`${fmt0(ageUp.imperial.food)} 食 ${fmt0(ageUp.imperial.gold)} 金`)}<br />耗时 {nw(`${fmt2(ageUp.totalResearchSec)} 秒`)}{(ageUp.savedFood > 0 || ageUp.savedGold > 0) && <> · 省 {nw(`${fmt0(ageUp.savedFood)} 食 ${fmt0(ageUp.savedGold)} 金`)}</>}{ageUp.savedResearchSec > 0.5 && <> · 快 {nw(`${fmt2(ageUp.savedResearchSec)} 秒`)}</>}</>,
+          )}
+          {kvCard(
+            '常规前置木税',
+            `${fmt0(prereqWood.effectiveWood)} 木`,
+            prereqWood.savedWood > 0 ? <>较基准 {nw(`${fmt0(prereqWood.baseWood)} 木`)}省 {nw(`${fmt0(prereqWood.savedWood)} 木`)}</> : '标准前置建筑木费',
+          )}
+          {kvCard(
+            '化学价格与等待',
+            dualNone ? '不适用' : chem.isFree ? '免费' : fmtCost(chem.cost, '免费'),
+            dualNone ? '无火药队列' : chemWaitSub,
+          )}
+          {kvCard(
+            '采金工作量',
+            chem.goldVillagerMinutes !== null ? `${fmt2(chem.goldVillagerMinutes)} 农分` : '—',
+            <>凑齐升帝{dualNone ? '' : '、化学'}{access.hasBbc ? '和首炮' : ''}所需的 {nw(`${fmt0(chem.requiredGold)} 金`)}，约需 {nw(`${chem.goldVillagerMinutes !== null ? fmt2(chem.goldVillagerMinutes) : '—'} 农分`)}（金速 {nw(`${fmt2(chem.goldRatePerMin)} 金/分`)}）。</>,
+          )}
         </div>
         {prereqWood.disclosure && <p className="st-note-warn st-fi-mt">{prereqWood.disclosure}</p>}
       </section>
@@ -191,24 +195,20 @@ export function StrategyFastImperialResults({
         {(bbcOnly || hcOnly) && <p className="st-note-info st-fi-mt">{bbcOnly ? `${selfZh}没有火枪手，仅计手推炮。` : '没有手推炮，仅保留火枪手账。'}</p>}
         {!dualNone && (
           <div className="st-fi-ledger-grid">
-            <div className="st-fi-kv">
-              <span className="st-fi-kv-label">成型兵力</span>
-              <span className="st-fi-kv-val num nw">{postBlocked ? '—' : armyParts.join(' + ')}</span>
-              <span className="st-fi-kv-sub">
-                {preBlocked ? '预攒参数无效，已暂停火枪产出'
-                  : civ === 'Bohemians' && state.pre && access.hasHc && !arBlocked && !postBlocked ? <>预攒 {nw(timeline.hcPreBuiltCount)} 火枪 + 新增 {nw(timeline.hcAfterImpAddedCount)} 火枪，连续训练只记一次。</>
-                    : civ === 'Bohemians' && !state.pre && access.hasHc ? '已关闭预攒。火枪从抵帝时开始训练。'
-                      : access.teamSpeedApplied ? <>已计团队火药训速（火枪 {nw(`${fmt1(timeline.hcCycleSec ?? 0)} 秒`)} / 炮 {nw(`${fmt1(timeline.bbcCycleSec ?? 0)} 秒`)}）</> : '按已出营的单位计费'}
-              </span>
-            </div>
-            <div className="st-fi-kv">
-              <span className="st-fi-kv-label">产兵支出</span>
-              <span className="st-fi-kv-val num nw">{armyBlocked ? '—' : fmtCost(timeline.armyCost, '0 资源')}</span>
-              <span className="st-fi-kv-sub">
-                {armyBlocked ? '请修正观察时长、建筑数或预攒参数'
-                  : timeline.armyNoPreCost && noPreTotalGold !== null ? <>关闭预攒为 {nw(`${timeline.hcNoPreCompareCount} 火枪 + ${timeline.bbcTotalCount} 炮`)}，累计 {nw(`${fmt0(noPreTotalGold)} 金`)}。</> : '按已出营的单位计费'}
-              </span>
-            </div>
+            {kvCard(
+              '成型兵力',
+              postBlocked ? '—' : armyParts.join(' + '),
+              preBlocked ? '预攒参数无效，已暂停火枪产出'
+                : civ === 'Bohemians' && state.pre && access.hasHc && !arBlocked && !postBlocked ? <>预攒 {nw(timeline.hcPreBuiltCount)} 火枪 + 新增 {nw(timeline.hcAfterImpAddedCount)} 火枪，连续训练只记一次。</>
+                  : civ === 'Bohemians' && !state.pre && access.hasHc ? '已关闭预攒。火枪从抵帝时开始训练。'
+                    : access.teamSpeedApplied ? <>已计团队火药训速（火枪 {nw(`${fmt1(timeline.hcCycleSec ?? 0)} 秒`)} / 炮 {nw(`${fmt1(timeline.bbcCycleSec ?? 0)} 秒`)}）</> : '按已出营的单位计费',
+            )}
+            {kvCard(
+              '产兵支出',
+              armyBlocked ? '—' : fmtCost(timeline.armyCost, '0 资源'),
+              armyBlocked ? '请修正观察时长、建筑数或预攒参数'
+                : timeline.armyNoPreCost && noPreTotalGold !== null ? <>关闭预攒为 {nw(`${timeline.hcNoPreCompareCount} 火枪 + ${timeline.bbcTotalCount} 炮`)}，累计 {nw(`${fmt0(noPreTotalGold)} 金`)}。</> : '按已出营的单位计费',
+            )}
           </div>
         )}
         <div className="st-fi-kv st-fi-mt">

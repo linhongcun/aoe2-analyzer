@@ -200,9 +200,12 @@ export function computeChemAndGoldLedger(civ: string, core: Core, trees: Trees, 
   const goldTechIds = [...new Set<number>([55, ...freeMiningTechIds(civ, 3)])].sort((a, b) => a - b);
   const gm = gatherModel(3, civ, { walkTiles: 3, farmTiles: 1, techIds: new Set(goldTechIds) });
   const goldRatePerMin = gm.rate.gold * 60;
+  const hasHc = unitUsableInAge(core, trees, civ, 5, 4);
   const hasBbc = unitUsableInAge(core, trees, civ, 36, 4);
+  const hasAnyGp = hasHc || hasBbc;
   const firstBbcGold = hasBbc ? (unitCost(core.unitById[36]!, civ, 4, []).cost.Gold ?? 0) : 0;
-  const chemGold = isFree ? 0 : (quote?.cost?.Gold ?? 0);
+  // 双无火药文明不研究化学，采金工作量仅计升帝实付金（issue 2661 R1 P1-1）。
+  const chemGold = hasAnyGp && !isFree ? (quote?.cost?.Gold ?? 0) : 0;
   const requiredGold = ageUp.imperial.gold + chemGold + firstBbcGold;
   return {
     unlockAge, isFree, cost: isFree ? {} : (quote?.cost ?? null), researchSec, waitAfterImpSec,
@@ -494,6 +497,7 @@ export function formatMmSs(totalSec: number, decimals = 1): string {
   const rounded = Math.round(Math.abs(totalSec) * factor) / factor;
   const mins = Math.floor(rounded / 60);
   const secs = rounded - mins * 60;
-  const secStr = decimals > 0 ? secs.toFixed(decimals).padStart(3 + decimals, '0') : String(Math.round(secs)).padStart(2, '0');
+  const showDecimals = decimals > 0 && Math.abs(secs - Math.round(secs)) > 1e-9;
+  const secStr = showDecimals ? secs.toFixed(decimals).padStart(3 + decimals, '0') : String(Math.round(secs)).padStart(2, '0');
   return `${sign}${mins}:${secStr}`;
 }

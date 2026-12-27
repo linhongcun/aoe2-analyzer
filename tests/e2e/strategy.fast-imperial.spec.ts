@@ -46,6 +46,7 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
     waitFonts: true,
   });
   await expect(page.locator('#strategy-page')).toHaveAttribute('data-civ-mode', 'single');
+  await expect(page.locator('#strategy-page')).toContainText('算首炮何时到墙、能出多少兵、墙内金够用多久。');
   await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
   await expect(page.locator('.st-pair-compare')).toHaveCount(0);
   await expect(page.locator('.is-opp')).toHaveCount(0);
@@ -53,10 +54,16 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   await expect(page.locator('#strategy-results')).toContainText('3,450');
   await expect(page.locator('#strategy-results')).toContainText('39.2%');
   await expect(page.locator('#strategy-results')).toContainText('已超次金');
-  await expect(page.locator('#strategy-results')).toContainText('37.30 秒').catch(() => {}); // lives in self-check card below
-  await expect(page.locator('#fi-selfcheck-heading')).toBeVisible();
-  await expect(page.locator('#strategy-page')).toContainText('8A–2B');
-  await expect(page.locator('#strategy-page')).toContainText('9A–1B');
+
+  // R1 P1-3: assert self-check values directly inside the self-check section
+  const selfCheckSection = page.locator('section[aria-labelledby="fi-selfcheck-heading"]');
+  await expect(selfCheckSection).toContainText('37.30 秒');
+  await expect(selfCheckSection).toContainText('8A–2B');
+  await expect(selfCheckSection).toContainText('9A–1B');
+
+  // R1 P2-2: short verbatim filter labels
+  const filterLabels = await page.locator('.st-filter-group button').allTextContents();
+  expect(filterLabels).toEqual(['全部', 'A 化学起跑', 'B 升代门槛', 'C 火药与续航']);
 
   // 5 tool links (no dciv, no tech 10 in /siege)
   await expect(page.locator('.st-tool-link')).toHaveCount(5);
@@ -84,12 +91,24 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   expect(cpSizes.oh).toBeGreaterThanOrEqual(44);
   await page.keyboard.press('Escape');
 
-  // Matrix single-button assign & inline evidence aria-controls
+  // Matrix single-button assign & inline evidence aria-controls (all 56/56 civs have evidence button)
   await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
   await expect(page.locator('#strategy-56-table .st-56-card')).toHaveCount(56);
+  await expect(page.locator('#strategy-56-table .st-56-card button[aria-controls]')).toHaveCount(56);
   await expect(page.locator('#strategy-56-table')).toContainText('双火药 19 国 · 仅火枪 4 国 · 仅手推炮 6 国 · 双无 27 国');
   await expect(page.locator('#strategy-civ-matrix')).not.toContainText('设为守方');
   await expect(page.locator('#strategy-civ-matrix')).not.toContainText('设为对手');
+  // R1 P1-4: verify non-highlight civs (Teutons & Britons) expand/collapse evidence cleanly and keep focus
+  for (const zh of ['条顿', '不列颠']) {
+    const btn = page.locator('#strategy-56-table .st-56-card', { hasText: zh }).getByRole('button', { name: `查看${zh}依据` });
+    await btn.click();
+    await expect(btn).toHaveAttribute('aria-expanded', 'true');
+    const panelId = await btn.getAttribute('aria-controls');
+    await expect(page.locator(`#${panelId}`)).toContainText('DE Update 188329');
+    await btn.click();
+    await expect(btn).toHaveAttribute('aria-expanded', 'false');
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls'))).toBe(panelId);
+  }
   const malCard = page.locator('#strategy-56-table .st-56-card', { hasText: '马里' });
   await malCard.getByRole('button', { name: '将马里代入推演' }).click();
   await expect(page.locator('#strategy-results')).toContainText('2,800');
@@ -105,9 +124,48 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   await expect(page.locator('#strategy-results')).toContainText('127.8%');
   await expect(page.locator('#strategy-results')).toContainText('缺口 2,450 金');
 
-  // 4 widths x light/dark Axe check
+  // 4 widths x light/dark Axe check + R1 P1-3 zero text overlap in 2D self-check sample columns at 360/390
   for (const [w, h] of [[1440, 900], [1280, 900], [390, 844], [360, 800]] as const) {
     await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', { viewport: { width: w, height: h }, waitFonts: true });
+    if (w <= 390) {
+      const overlaps = await page.evaluate(() => {
+        const out: string[] = [];
+        const maxRight = (el: Element) => {
+          let mr = 0;
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let n: Node | null;
+          while ((n = walker.nextNode())) {
+            if (!n.textContent?.trim()) continue;
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            for (const rect of Array.from(r.getClientRects())) mr = Math.max(mr, rect.right);
+          }
+          return mr;
+        };
+        const minLeft = (el: Element) => {
+          let ml = Infinity;
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let n: Node | null;
+          while ((n = walker.nextNode())) {
+            if (!n.textContent?.trim()) continue;
+            const r = document.createRange();
+            r.selectNodeContents(n);
+            for (const rect of Array.from(r.getClientRects())) ml = Math.min(ml, rect.left);
+          }
+          return ml;
+        };
+        for (const pair of Array.from(document.querySelectorAll('.st-fi-duel-samples'))) {
+          const cells = pair.querySelectorAll('.st-fi-sample-cell');
+          if (cells.length === 2) {
+            const lr = maxRight(cells[0]!);
+            const rl = minLeft(cells[1]!);
+            if (lr > rl + 0.5) out.push(`leftRight=${lr.toFixed(1)} > rightLeft=${rl.toFixed(1)}`);
+          }
+        }
+        return out;
+      });
+      expect(overlaps, `self-check column overlap@${w}`).toEqual([]);
+    }
     for (const theme of ['light', 'dark'] as const) {
       await applyTheme(page, theme);
       await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
@@ -136,6 +194,36 @@ test('same-topic switch strips/restores opp, retired params fail-closed, reset f
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
   await expect(page).toHaveURL(/opp=Franks/);
+
+  // R1 P1-2 (cached): relics?opp=Teutons -> fast-imperial -> bad hash opp=Italians -> back to relics MUST keep Teutons
+  await openRoute(page, '/strategy?map=arena&topic=relics&opp=Teutons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-page')).toContainText('按图推演资源与攻防。');
+  await page.getByRole('button', { name: '直帝火药推进' }).click();
+  await expect(page).toHaveURL(/topic=fast-imperial/);
+  await page.evaluate(() => { window.location.hash = '#/strategy?map=arena&topic=fast-imperial&opp=Italians'; });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
+  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await expect(page).toHaveURL(/topic=relics/);
+  await expect(page).toHaveURL(/opp=Teutons/);
+  await expect(page).not.toHaveURL(/opp=Italians/);
+
+  // R1 P1-2 (cold-open uncached): full reload clears in-session cache -> castle-drop MUST use default Teutons
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&opp=Italians', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.reload();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
+  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await expect(page).toHaveURL(/topic=castle-drop/);
+  await expect(page).not.toHaveURL(/opp=Italians/);
+  await expect(page.locator('#strategy-civ-opp')).toHaveAttribute('data-value', 'Teutons');
+
+  // R1 P1-1 & P2-2: Britons 800 gold workload (no chem) & Khmer whole-second 22:44
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Britons', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#fi-cost-heading').locator('..')).toContainText('凑齐升帝所需的 800 金');
+  await expect(page.locator('#fi-cost-heading').locator('..')).not.toContainText('凑齐升帝所需的 1,000 金');
+  await expect(page.locator('#fi-army-heading').locator('..')).toContainText('1,000 金');
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Khmer', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).toContainText('22:44');
+  await expect(page.locator('#strategy-results')).not.toContainText('22:44.0');
 
   // Retired opp + dimp + dtcs + ctr -> single merged alert, keeps valid Malians & post=3, disables copy/tools/self-checks
   await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Malians&post=3&opp=Britons&dimp=29&dtcs=3&ctr=6', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
