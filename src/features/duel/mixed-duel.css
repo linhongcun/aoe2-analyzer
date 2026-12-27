@@ -53,7 +53,7 @@
   box-shadow: var(--shadow-1);
 }
 #duel .mix-side.side-a { border-top: 3px solid var(--color-accent-graphic); }
-#duel .mix-side.side-b { border-top: 3px solid var(--color-link); }
+#duel .mix-side.side-b { border-top: 3px solid var(--duel-side-b); }
 #duel .mix-side-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 #duel .mix-side-head-main, #duel .mix-side-summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 #duel .mix-side-head h2, #duel .mix-side-head h3 { margin: 0; }
@@ -382,7 +382,7 @@
   border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2);
 }
 #duel .mix-steady-side.is-a { border-top: 3px solid var(--color-accent-graphic); }
-#duel .mix-steady-side.is-b { border-top: 3px solid var(--color-link); }
+#duel .mix-steady-side.is-b { border-top: 3px solid var(--duel-side-b); }
 #duel .mix-steady-field { display: grid; gap: 4px; min-width: 0; }
 #duel .mix-steady-field label { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 700; }
 #duel .mix-steady-field .civpick, #duel .mix-steady-field .cp-trigger, #duel .mix-steady-field .eop-pick { width: 100%; min-width: 0; }

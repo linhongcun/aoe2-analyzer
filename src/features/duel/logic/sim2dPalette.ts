@@ -1,6 +1,6 @@
 /**
- * issue 2016 / issue 2047：2D 战场 Canvas 双主题纯语义令牌调色板解析器。
- * 严禁出现任何硬编码色值（#hex / rgb / rgba / hsl / hsla），全部读取 tokens.css 的 20 个设计令牌。
+ * 2D 战场 Canvas 双主题纯语义令牌调色板解析器。
+ * 保持 SIM2D_PALETTE_TOKENS 20 个根令牌键与值不变；暗色 B 方优先从 #duel 作用域读 --duel-side-b。
  */
 export const SIM2D_PALETTE_TOKENS = {
   bg: '--color-surface-2',
@@ -26,19 +26,34 @@ export const SIM2D_PALETTE_TOKENS = {
 } as const;
 
 export type Sim2dPaletteKey = keyof typeof SIM2D_PALETTE_TOKENS;
-export type Sim2dPalette = Readonly<Record<Sim2dPaletteKey, string>> & { readonly fontSans: string; readonly fontNum: string };
+export type Sim2dPalette = Readonly<Record<Sim2dPaletteKey, string>> & {
+  readonly fontSans: string;
+  readonly fontNum: string;
+  readonly hpCasing: string;
+  readonly isDark: boolean;
+};
 
-let cachedTheme: string | null = null;
+let cachedKey: string | null = null;
 let cachedPalette: Sim2dPalette | null = null;
 
-/** 从根元素计算样式读取全部 20 个设计令牌（自动按 data-theme 缓存）。 */
-export function readSim2dPalette(root?: Element | null): Sim2dPalette {
+/** 从根元素与可选 #duel 作用域元素读取双主题语义调色板（按主题与作用域缓存）。 */
+export function readSim2dPalette(root?: Element | null, scopeEl?: Element | null): Sim2dPalette {
   const el = root ?? (typeof document !== 'undefined' ? document.documentElement : null);
   const theme = el?.getAttribute('data-theme') ?? 'light';
-  if (cachedPalette && cachedTheme === theme && !root) return cachedPalette;
+  const isDark = theme === 'dark';
+  const cacheable = !root && !scopeEl;
+  const key = theme;
+  if (cacheable && cachedPalette && cachedKey === key) return cachedPalette;
 
   const style = el && typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+  const scopeStyle = scopeEl && typeof getComputedStyle === 'function' ? getComputedStyle(scopeEl) : null;
   const read = (cssVar: string) => style?.getPropertyValue(cssVar).trim() || '';
+  const readScoped = (cssVar: string) => scopeStyle?.getPropertyValue(cssVar).trim() || '';
+
+  const sideBFromScope = readScoped('--duel-side-b');
+  const sideB = sideBFromScope || (isDark ? read('--color-tree-unit-rg') || read(SIM2D_PALETTE_TOKENS.sideB) : read(SIM2D_PALETTE_TOKENS.sideB));
+  const hpGood = isDark ? read('--color-text') || read(SIM2D_PALETTE_TOKENS.hpGood) : read(SIM2D_PALETTE_TOKENS.hpGood);
+  const hpCasing = isDark ? read('--color-bg') : '';
 
   const palette: Sim2dPalette = {
     bg: read(SIM2D_PALETTE_TOKENS.bg),
@@ -51,9 +66,9 @@ export function readSim2dPalette(root?: Element | null): Sim2dPalette {
     sideA: read(SIM2D_PALETTE_TOKENS.sideA),
     sideASoft: read(SIM2D_PALETTE_TOKENS.sideASoft),
     accentBorder: read(SIM2D_PALETTE_TOKENS.accentBorder),
-    sideB: read(SIM2D_PALETTE_TOKENS.sideB),
-    sideBSoft: read(SIM2D_PALETTE_TOKENS.sideBSoft),
-    hpGood: read(SIM2D_PALETTE_TOKENS.hpGood),
+    sideB,
+    sideBSoft: readScoped('--duel-side-b-soft') || read(SIM2D_PALETTE_TOKENS.sideBSoft),
+    hpGood,
     goodSoft: read(SIM2D_PALETTE_TOKENS.goodSoft),
     hpWarn: read(SIM2D_PALETTE_TOKENS.hpWarn),
     warnSoft: read(SIM2D_PALETTE_TOKENS.warnSoft),
@@ -63,10 +78,12 @@ export function readSim2dPalette(root?: Element | null): Sim2dPalette {
     killStack: read(SIM2D_PALETTE_TOKENS.killStack),
     fontSans: read('--font-sans') || 'sans-serif',
     fontNum: read('--font-num') || 'sans-serif',
+    hpCasing,
+    isDark,
   };
 
-  if (!root) {
-    cachedTheme = theme;
+  if (cacheable) {
+    cachedKey = key;
     cachedPalette = palette;
   }
   return palette;
@@ -76,7 +93,7 @@ export function readSim2dPalette(root?: Element | null): Sim2dPalette {
 export function observeSim2dTheme(onThemeChange: () => void): () => void {
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => undefined;
   const observer = new MutationObserver(() => {
-    cachedTheme = null;
+    cachedKey = null;
     cachedPalette = null;
     onThemeChange();
   });

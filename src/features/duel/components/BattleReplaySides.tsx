@@ -7,6 +7,7 @@ import { effectiveOneMaxHp, formatMixedDismountTag, formatMountedShort } from '.
 import { BUILDING_PLACEMENT_META } from '../logic/mixedBuildingMeta';
 import { costBreakdownParts, getSim2dFrameLossBreakdown } from '../logic/sim2dFrameCost';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
+import { RowFormationShapeIcon } from './RowFormationShapeIcon';
 
 const r1 = (v: number) => String(Math.round(v * 10) / 10);
 const clampPct = (num: number, den: number) => (den > 0 ? Math.max(0, Math.min(100, (num / den) * 100)) : 0);
@@ -169,7 +170,12 @@ export function BattleReplaySides({
                   return (
                     <div key={`${key}-${rm.uid}`} className={`ds-stack-md br-mix-row${rowCleared ? ' is-cleared' : ''}`}>
                       <div className="br-mix-row-top ds-row-between">
-                        <span className="br-mix-row-name ds-row-sm"><span className="br-row-idx num nw">{idx + 1}</span>{u && <UnitIcon u={u} />}<span>{rm.name}</span></span>
+                        <span className="br-mix-row-name ds-row-sm">
+                          <span className="br-row-idx num nw">{idx + 1}</span>
+                          {rowMetas.length > 1 && <RowFormationShapeIcon rowIndex={idx} ranged={Boolean(rm.ranged)} side={key} />}
+                          {u && <UnitIcon u={u} />}
+                          <span>{rm.name}</span>
+                        </span>
                         <span className="br-mix-row-meta">
                           {rowCleared ? <span className="num nw">0 / {rm.initial} · 已清空</span> : rowHasDis && rs ? (
                             <><span className="num nw">{rowAlive} / {rm.initial}</span> <span className="br-mix-dismount is-good num nw">（{formatMountedShort(rowAlive, rs.dismountedAlive)}）</span> <span className="num nw">· 交战 {rowEngaged}</span></>

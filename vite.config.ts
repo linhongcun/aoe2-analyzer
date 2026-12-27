@@ -278,6 +278,17 @@ const DUEL_SHARED_FILES = new Set([
   'src/domain/duelSideContract.ts',
 ]);
 
+const SIM2D_CLIENT_FILES = new Set([
+  'src/domain/duelCapCompare.ts',
+  'src/domain/sim2d/client.ts',
+  'src/domain/sim2d/eligibility.ts',
+  'src/domain/sim2d/workerClient.ts',
+  'src/domain/sim2d/formation.ts',
+  'src/domain/sim2d/buildingPlacement.ts',
+  'src/domain/sim2d/rng.ts',
+  'src/domain/sim2d/targeting.ts',
+]);
+
 const ROOT_PREFIX = `${process.cwd().replace(/\\/g, '/')}/`;
 const relOf = (id: string) => {
   const norm = id.replace(/\\/g, '/').split('?')[0]!;
@@ -317,7 +328,9 @@ function manualChunks(id: string): string | undefined {
   if (rel === 'src/data/simResearchPrices.ts' || rel === 'data/game/sim_research_prices.json') return 'datEffects';
   if (DUEL_CORE_FILES.has(rel)) return 'duel-core';
   if (DUEL_SHARED_FILES.has(rel)) return 'duel-shared';
-  if (rel === 'src/domain/duelCapCompare.ts' || rel.startsWith('src/domain/sim2d/')) return 'sim2d-runtime';
+  if (SIM2D_CLIENT_FILES.has(rel)) return 'sim2d-client';
+  if (rel === 'src/domain/sim2d/camera.ts' || rel === 'src/domain/sim2d/interpolation.ts') return 'duel-helpers';
+  if (rel.startsWith('src/domain/sim2d/')) return 'sim2d-runtime';
   if (rel === 'src/domain/duelToSimulator.ts' || rel === 'src/domain/civUnitFallback.ts') return 'duel-helpers';
   if (rel.startsWith('src/domain/duel') || rel === 'src/domain/relicParams.ts') return 'duel-engine';
   if (rel.startsWith('src/features/duel/logic/') && !rel.includes('mixed')) return 'duel-helpers';

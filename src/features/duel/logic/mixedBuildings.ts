@@ -31,7 +31,7 @@ import {
 import {
   SIM2D_DEFENSE_BUILDING_IDS,
   type Sim2dBuildingSlotInput,
-} from '../../../domain/sim2d/index';
+} from '../../../domain/sim2d/client';
 import {
   compileSim2dBuildingSlot,
   type Sim2dBuildingCompilePreview,

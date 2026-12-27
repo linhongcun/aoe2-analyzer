@@ -1,4 +1,6 @@
 /* 单位 PK 页头、模式条、对战设置、单兵/混编对照卡头、编辑卡与基础造价/校验样式；全部限定 #duel。 */
+#duel { --duel-side-b: var(--color-link); --duel-side-b-soft: var(--color-link-soft); }
+#duel:where([data-theme='dark'] *) { --duel-side-b: var(--color-tree-unit-rg); --duel-side-b-soft: var(--color-link-soft); }
 /* —— 页头与模式切换 —— */
 #duel .lhead { padding-bottom: 0; margin-bottom: 0; }
 #duel span.nw, #duel b.nw, #duel strong.nw { display: inline-block; }
@@ -203,7 +205,7 @@
   position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: 12px 16px;
   border: 2px solid var(--color-accent-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-sm);
 }
-#duel.pane .duel-compare-b, #duel.pane .mix-compare-b { border-color: var(--color-link); }
+#duel.pane .duel-compare-b, #duel.pane .mix-compare-b { border-color: var(--duel-side-b); }
 #duel.pane .duel-compare-top {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--space-2) var(--space-3); min-width: 0;
 }
@@ -280,7 +282,7 @@
   background: var(--color-surface); box-shadow: var(--shadow-1);
 }
 #duel .side-a { border-top: 3px solid var(--color-accent-graphic); }
-#duel .side-b { border-top: 3px solid var(--color-link); }
+#duel .side-b { border-top: 3px solid var(--duel-side-b); }
 #duel.pane .duel-side button, #duel.pane .mix-side button { min-width: 44px; min-height: 44px; }
 #duel.pane .duel-side input:not([type='checkbox']), #duel.pane .duel-side select, #duel.pane .mix-side input:not([type='checkbox']),
 #duel.pane .mix-side select {
@@ -291,7 +293,7 @@
   width: 56px; height: 56px; flex: none; margin: 0; border: 2px solid var(--color-accent-border); border-radius: var(--radius-md);
   background: var(--color-surface-2);
 }
-#duel.pane .side-b .duel-head .uico.big { border-color: var(--color-link); }
+#duel.pane .side-b .duel-head .uico.big { border-color: var(--duel-side-b); }
 #duel .duel-head-main { min-width: 0; flex: 1; }
 #duel.pane .duel-side-title {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; color: var(--color-text); font-family: var(--font-sans);

@@ -15,7 +15,7 @@ import {
   type Sim2dFallback,
   type Sim2dInput,
   type Sim2dOutcome,
-} from '../../../domain/sim2d/index';
+} from '../../../domain/sim2d/client';
 import { DUEL_SIM2D_BATCH_RUNS } from '../logic/sim2dAdapter';
 
 const PENDING_OVERLAY_MS = 120;

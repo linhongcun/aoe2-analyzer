@@ -68,8 +68,8 @@
 }
 
 #duel .duel-ledger-side-tag.is-b {
-  border-color: var(--color-link);
-  color: var(--color-link);
+  border-color: var(--duel-side-b);
+  color: var(--color-text);
 }
 
 #duel .duel-ledger-chip-list {

@@ -92,7 +92,7 @@ for (const width of [1280, 390, 360]) {
             const root = document.querySelector<HTMLElement>('.duel-hit-timeline')!;
             return ['a', 'b'].map((side) => {
               const token = getComputedStyle(root)
-                .getPropertyValue(side === 'a' ? '--color-accent' : '--color-link')
+                .getPropertyValue(side === 'a' ? '--color-accent' : '--duel-side-b')
                 .trim();
               const rgb = token
                 .slice(1)
