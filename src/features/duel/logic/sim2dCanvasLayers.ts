@@ -1,9 +1,9 @@
 /** 2D 战场 Canvas 绘制原语与特效/弹道/HUD 层（纯令牌、零 Unicode 箭头）。 */
+import { sampleSim2dProjectile, type Sim2dSampledProjectile } from '../../../domain/sim2d/interpolation';
 import {
   SIM2D_EFFECT_KIND,
   SIM2D_EFFECT_STRIDE,
   SIM2D_PROJ_KIND,
-  SIM2D_PROJ_STRIDE,
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dReplay,
@@ -11,6 +11,7 @@ import {
 } from '../../../domain/sim2d/types';
 import { drawBuildingEffect } from './sim2dCanvasBuildings';
 import { drawStatusAndChargeEffect } from './sim2dCanvasStatus';
+import type { Sim2dShapeCounters } from './sim2dCanvasShapes';
 import type { Sim2dPalette } from './sim2dPalette';
 
 export interface Sim2dCamera {
@@ -217,7 +218,18 @@ function hasNearbyEnemy(replay: Sim2dReplay, frameBase: number, sideCode: number
   return false;
 }
 
-export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay: Sim2dReplay, f: number, cam: Sim2dCamera, palette: Sim2dPalette) {
+const projSampleScratch: Sim2dSampledProjectile = { x: 0, y: 0, vx: 0, vy: 0, sideCode: 0, kindCode: 0, progress: 0, visible: true };
+
+export function drawEffectsAndProjectiles(
+  ctx: CanvasRenderingContext2D,
+  replay: Sim2dReplay,
+  f: number,
+  cam: Sim2dCamera,
+  palette: Sim2dPalette,
+  sampleDt = 0,
+  interpolate = false,
+  stats?: Sim2dShapeCounters,
+) {
   const effStart = replay.effectFrameOffsets[f] ?? 0;
   const effEnd = replay.effectFrameOffsets[f + 1] ?? effStart;
   for (let e = effStart; e < effEnd; e++) {
@@ -225,6 +237,8 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
     const ex = cam.toX(replay.effects[off]!);
     const ey = cam.toY(replay.effects[off + 1]!);
     const radWorld = replay.effects[off + 2]!;
+    const effPad = Math.max(36, radWorld * cam.scale + 12);
+    if (ex < -effPad || ex > cam.width + effPad || ey < -effPad || ey > cam.height + effPad) continue;
     const angle = replay.effects[off + 3]!;
     const kindCode = replay.effects[off + 4]!;
     const ageRatio = Math.max(0, Math.min(1, replay.effects[off + 5]!));
@@ -283,12 +297,14 @@ export function drawEffectsAndProjectiles(ctx: CanvasRenderingContext2D, replay:
   const pStart = replay.projFrameOffsets[f] ?? 0;
   const pEnd = replay.projFrameOffsets[f + 1] ?? pStart;
   for (let p = pStart; p < pEnd; p++) {
-    const off = p * SIM2D_PROJ_STRIDE;
-    const wx = replay.projectiles[off]!, wy = replay.projectiles[off + 1]!;
-    const vx = replay.projectiles[off + 2]!, vy = replay.projectiles[off + 3]!;
-    const sideCode = replay.projectiles[off + 4]!, kindCode = replay.projectiles[off + 5]!;
-    const progress = Math.max(0, Math.min(1, replay.projectiles[off + 6]!));
+    const ps = sampleSim2dProjectile(replay, p, sampleDt, interpolate, projSampleScratch);
+    if (!ps.visible) continue;
+    const wx = ps.x, wy = ps.y, vx = ps.vx, vy = ps.vy;
+    const sideCode = ps.sideCode, kindCode = ps.kindCode;
+    const progress = Math.max(0, Math.min(1, ps.progress));
     const sx = cam.toX(wx), sy = cam.toY(wy);
+    if (sx < -28 || sx > cam.width + 28 || sy < -36 || sy > cam.height + 28) continue;
+    if (stats) stats.drawnProjs++;
     const arcLift = kindCode === SIM2D_PROJ_KIND.Stone ? 18 : kindCode === SIM2D_PROJ_KIND.Bolt || kindCode === SIM2D_PROJ_KIND.Bullet ? 0 : 7;
     const liftPx = arcLift * Math.sin(Math.PI * progress);
     const color = sideCode === 0 ? palette.sideA : palette.sideB;

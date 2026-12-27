@@ -114,6 +114,8 @@ export interface CombatContext {
   onRamDestroyed?: (victim: Sim2dRuntimeUnit) => void;
   onDamageOccurred: () => void;
   recordStochasticRoll?: () => void;
+  /** 仅 recordReplay === true 时挂接：在弹道退出时上报真实连续扫掠终结坐标 */
+  onProjectileEnd?: (id: number, endX: number, endY: number) => void;
 }
 
 function buildRangedChargeHost(ctx: CombatContext): RangedChargeFireHost {

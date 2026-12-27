@@ -256,6 +256,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
       p.traveled = nextTraveled;
       if (nextTraveled >= p.flightDist - 1e-6) {
         resolveRangedSplashDetonation(ctx, p, attacker);
+        ctx.onProjectileEnd?.(p.id, p.landX, p.landY);
         p.active = false;
       }
       continue;
@@ -276,6 +277,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const rawDmg = resolveProjScaledDamage(p, k, attacker, mult, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
         const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k, { estimatedDamage: rawDmg });
         if (ic.blocked) {
+          const ht = hits[h]!.t;
+          ctx.onProjectileEnd?.(p.id, prevX + (nextX - prevX) * ht, prevY + (nextY - prevY) * ht);
           p.active = false;
           break;
         }
@@ -318,6 +321,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           angle: Math.atan2(p.dirY, p.dirX),
           duration: 0.25,
         });
+        ctx.onProjectileEnd?.(p.id, nextX, nextY);
         p.active = false;
       }
       continue;
@@ -336,6 +340,7 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
           const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, primary.side);
           const rawDmg = resolveProjScaledDamage(p, primary, attacker, 1, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
           const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, primary, { estimatedDamage: rawDmg });
+          ctx.onProjectileEnd?.(p.id, prevX + (nextX - prevX) * seg.t, prevY + (nextY - prevY) * seg.t);
           p.active = false;
           if (!ic.blocked) {
             const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
@@ -397,6 +402,12 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
             });
           }
         }
+        if (strayHits.length > 0) {
+          const st = strayHits[0]!.t;
+          ctx.onProjectileEnd?.(p.id, wx + (p.landX - wx) * st, wy + (p.landY - wy) * st);
+        } else {
+          ctx.onProjectileEnd?.(p.id, p.landX, p.landY);
+        }
         p.active = false;
         continue;
       }
@@ -410,6 +421,8 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
         const eleMult = p.exemptFromElevation || !ctx.elevation ? 1 : ctx.elevation.mult(p.attackerSide, k.side);
         const rawDmg = resolveProjScaledDamage(p, k, attacker, strayFactor, eleMult, ctx.baseDamageCache, ctx.overrideFighterCache);
         const ic = runInterceptHooks(ctx.hooks, ctx.hookCtx, p, k, { estimatedDamage: rawDmg });
+        const ht = hits[0]!.t;
+        ctx.onProjectileEnd?.(p.id, prevX + (nextX - prevX) * ht, prevY + (nextY - prevY) * ht);
         p.active = false;
         if (!ic.blocked) {
           const dmg = ic.mult < 1 ? Math.max(1, Math.round(rawDmg * ic.mult)) : rawDmg;
@@ -442,7 +455,10 @@ export function runPhase3Projectiles(ctx: CombatContext): void {
     p.x = nextX;
     p.y = nextY;
     p.traveled = nextTraveled;
-    if (reachedLand) p.active = false;
+    if (reachedLand) {
+      ctx.onProjectileEnd?.(p.id, nextX, nextY);
+      p.active = false;
+    }
   }
 
   let write = 0;

@@ -107,7 +107,7 @@ test.describe('构建产物与入口包体预算', () => {
       ['#/maps?map=arena', [idx, mustOne(/^Maps-/, 'Maps'), mustOne(/^MapPhysicalWorkbench-/, 'MapPhysicalWorkbench'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')], [18, 1100, 320], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
       ['#/sandbox', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner')], [24, 2350, 665], /mapModel-|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
       ['#/sandbox?map=arena', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1'), mustOne(/^SandboxMapStrategySlot-/, 'SandboxMapStrategySlot')], [26, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
-      ['#/duel', [idx, mustOne(/^Duel-/, 'Duel'), core, trees], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-/],
+      ['#/duel', [idx, mustOne(/^Duel-/, 'Duel'), core, trees], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-|sim2d-runtime/],
     ];
     for (const [label, roots, [maxCh, maxRawK, maxGzK], forbidden] of routes) {
       const list = closure(roots);

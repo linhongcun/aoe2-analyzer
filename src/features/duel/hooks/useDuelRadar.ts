@@ -23,7 +23,7 @@ import {
   type Sim2dOutcome,
   type Sim2dSide,
   type Sim2dSummary,
-} from '../../../domain/sim2d/index';
+} from '../../../domain/sim2d/client';
 import type { Sim2dCommittedSnapshot } from './useSim2dEngine';
 
 export interface RadarCommittedBundle<TMeta> {

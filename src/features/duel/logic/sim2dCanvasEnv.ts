@@ -37,15 +37,73 @@ function drawCapsule(
 }
 
 /** 地层环境叠加：高地坡区洗底/等高线/下坡脊线 + 窄口 ±2.0 格壁面与外侧 45 度暗纹。 */
+export function drawChokepointWalls(
+  ctx: CanvasRenderingContext2D,
+  cam: Sim2dCamera,
+  palette: Sim2dPalette,
+): void {
+  const { width, height, toY } = cam;
+  const hw = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH;
+  const topWallY = Math.max(0, Math.min(height, toY(-hw)));
+  const botWallY = Math.max(0, Math.min(height, toY(hw)));
+
+  const drawBlockedBand = (bandY: number, bandH: number) => {
+    if (bandH <= 0.5) return;
+    ctx.save();
+    // 100% 不透明底色先遮盖壁外溢出像素（替代主画布矢量 ctx.clip() 与离屏条带 flush）
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = palette.bg;
+    ctx.fillRect(0, bandY, width, bandH);
+    ctx.fillStyle = palette.surface;
+    ctx.globalAlpha = 0.76;
+    ctx.fillRect(0, bandY, width, bandH);
+    ctx.strokeStyle = palette.border;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 1.1;
+    const step = 12;
+    ctx.beginPath();
+    for (let x = -bandH; x < width + bandH; x += step) {
+      const t0 = Math.max(0, -x / bandH);
+      const t1 = Math.min(1, (width - x) / bandH);
+      if (t1 > t0) {
+        ctx.moveTo(x + t0 * bandH, bandY + t0 * bandH);
+        ctx.lineTo(x + t1 * bandH, bandY + t1 * bandH);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawBlockedBand(0, topWallY);
+  drawBlockedBand(botWallY, height - botWallY);
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = palette.text2;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (topWallY > 0 && topWallY < height) {
+    ctx.moveTo(0, topWallY);
+    ctx.lineTo(width, topWallY);
+  }
+  if (botWallY > 0 && botWallY < height) {
+    ctx.moveTo(0, botWallY);
+    ctx.lineTo(width, botWallY);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawEnvTerrainLayer(
   ctx: CanvasRenderingContext2D,
   cam: Sim2dCamera,
   midScreenX: number,
   palette: Sim2dPalette,
   envView?: DuelBattleEnvView,
+  deferChokeWalls = false,
 ): void {
   if (!envView || envView.isDefault) return;
-  const { width, height, toY } = cam;
+  const { width, height } = cam;
 
   // 高地坡度视觉层
   if (envView.highSide) {
@@ -101,51 +159,9 @@ export function drawEnvTerrainLayer(
     ctx.restore();
   }
 
-  // 窄口隘口 ±2.0 格对称壁面与外侧不可通行 45 度斜纹
-  if (envView.effectiveTerrain === 'chokepoint') {
-    const hw = SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_HALF_WIDTH;
-    const topWallY = Math.max(0, Math.min(height, toY(-hw)));
-    const botWallY = Math.max(0, Math.min(height, toY(hw)));
-
-    const drawBlockedBand = (bandY: number, bandH: number) => {
-      if (bandH <= 1) return;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, bandY, width, bandH);
-      ctx.clip();
-      ctx.fillStyle = palette.surface;
-      ctx.globalAlpha = 0.76;
-      ctx.fillRect(0, bandY, width, bandH);
-      ctx.strokeStyle = palette.border;
-      ctx.globalAlpha = 0.6;
-      ctx.lineWidth = 1.1;
-      const step = 12;
-      ctx.beginPath();
-      for (let x = -bandH; x < width + bandH; x += step) {
-        ctx.moveTo(x, bandY);
-        ctx.lineTo(x + bandH, bandY + bandH);
-      }
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    drawBlockedBand(0, topWallY);
-    drawBlockedBand(botWallY, height - botWallY);
-
-    ctx.save();
-    ctx.strokeStyle = palette.text2;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (topWallY > 0 && topWallY < height) {
-      ctx.moveTo(0, topWallY);
-      ctx.lineTo(width, topWallY);
-    }
-    if (botWallY > 0 && botWallY < height) {
-      ctx.moveTo(0, botWallY);
-      ctx.lineTo(width, botWallY);
-    }
-    ctx.stroke();
-    ctx.restore();
+  // 窄口隘口 ±2.0 格对称壁面与外侧不可通行 45 度斜纹（支持延后到单位层之上遮盖，零越壁且零 clip 开销）
+  if (!deferChokeWalls && envView.effectiveTerrain === 'chokepoint') {
+    drawChokepointWalls(ctx, cam, palette);
   }
 }
 

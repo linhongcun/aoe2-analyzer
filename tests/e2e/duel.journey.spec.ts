@@ -154,7 +154,7 @@ test('1v1 hit timeline explicit review scroll, keyboard focus, playback cut-in &
   expect(state.headTop).toBeGreaterThanOrEqual(72);
   expect(state.canvasBottom).toBeLessThanOrEqual(state.viewportHeight - 8);
   await page.keyboard.press('Tab');
-  await expect(replay.locator('[data-t="replay-marker-start"]')).toBeFocused();
+  await expect(replay.locator('[data-t="replay-cam-focus"]')).toBeFocused();
 
   await midHit.scrollIntoViewIfNeeded();
   await midHit.focus();
@@ -185,7 +185,7 @@ test('1v1 hit timeline explicit review scroll, keyboard focus, playback cut-in &
   await playButton.click();
   await expect(playButton).toContainText('播放');
 
-  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.setViewportSize({ width: 1280, height: 1700 });
   const scrollTargetY = await page.evaluate(() => Math.max(0, Math.round(window.scrollY + (document.querySelector('[data-t="duel-outcome-head"]')?.getBoundingClientRect().top ?? 0) - 120)));
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'auto' }), scrollTargetY);
   await expect.poll(async () => (await replayViewState(page)).scrollY).toBe(scrollTargetY);

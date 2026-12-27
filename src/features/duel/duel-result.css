@@ -49,7 +49,7 @@
 }
 #duel .duel-outcome-mainline { display: flex; align-items: center; gap: var(--space-3) var(--space-4); min-width: 0; }
 #duel .duel-outcome-head.is-a { --winner-color: var(--color-accent); }
-#duel .duel-outcome-head.is-b { --winner-color: var(--color-link); }
+#duel .duel-outcome-head.is-b { --winner-color: var(--duel-side-b); }
 #duel .duel-winner {
   display: inline-grid; place-items: center; width: 1.48em; height: 1.48em; border-radius: 30%; vertical-align: middle;
   background: var(--winner-color); color: var(--color-surface);
@@ -112,7 +112,7 @@
 #duel .duel-key-clash-prefix { color: var(--color-text-2); font-weight: 500; }
 #duel .duel-key-clash-stat { font-weight: 800; }
 #duel .duel-key-clash-stat.is-a { color: var(--color-accent); }
-#duel .duel-key-clash-stat.is-b { color: var(--color-link); }
+#duel .duel-key-clash-stat.is-b { color: var(--duel-side-b); }
 @media (min-width: 721px) {
   #duel .duel-duration-melee-mobile { display: none; }
 }
@@ -161,7 +161,7 @@
 #duel .tl-track { position: relative; flex: 1; height: 18px; background: var(--color-control); border-radius: 4px; }
 #duel .tl-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; opacity: 0.35; }
 #duel .tl-a .tl-fill { background: var(--color-accent-graphic); }
-#duel .tl-b .tl-fill { background: var(--color-link); }
+#duel .tl-b .tl-fill { background: var(--duel-side-b); }
 #duel .tl-hit { position: absolute; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--color-text); }
 #duel .tl-hit.is-button {
   top: -13px; width: 10px; height: 10px; min-width: 44px; min-height: 44px; margin-left: -22px; padding: 17px; border: 0; background: transparent;
@@ -179,13 +179,13 @@
 #duel .duel-chart { width: 100%; height: 130px; background: var(--color-control); border-radius: 6px; }
 #duel .duel-chart path { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
 #duel .ln-a { stroke: var(--color-accent-graphic); }
-#duel .ln-b { stroke: var(--color-link); }
+#duel .ln-b { stroke: var(--duel-side-b); }
 /* —— 终局战损与配置分享 —— */
 #duel .duel-collapse-notes { display: grid; gap: 3px; margin: 0 0 10px; }
 #duel .duel-loss-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
 #duel .duel-loss-side { min-width: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
 #duel .duel-loss-side.is-a { border-top: 3px solid var(--color-accent); }
-#duel .duel-loss-side.is-b { border-top: 3px solid var(--color-link); }
+#duel .duel-loss-side.is-b { border-top: 3px solid var(--duel-side-b); }
 #duel .duel-loss-title {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--color-text); font-weight: 800;
 }
@@ -290,7 +290,7 @@
 #duel .pk-unm-row { min-width: 0; }
 #duel .pk-unm-side { justify-content: center; min-width: 24px; padding: 2px var(--space-2); font-weight: 700; line-height: 1.3; white-space: nowrap; }
 #duel .pk-unm-side.is-a { background: var(--color-accent); color: var(--color-on-accent); }
-#duel .pk-unm-side.is-b { background: var(--color-link-soft); color: var(--color-link); }
+#duel .pk-unm-side.is-b { background: var(--duel-side-b-soft); color: var(--color-text); }
 #duel .pk-unm-unit { gap: var(--space-1); min-width: 0; color: var(--color-text); font-size: var(--fs-sm); font-weight: 600; }
 #duel .pk-unm-pill, #duel .pk-unm-rec-badge, #duel .pk-mod-badge { padding: 2px var(--space-2); font-size: var(--fs-xs); line-height: 1.35; white-space: nowrap; }
 #duel .pk-mod-badge { background: var(--color-good-soft); color: var(--color-good); font-weight: 700; }
@@ -405,7 +405,7 @@
 /* —— 标题层次、训练造价与等采集时间读数（自包含原 base.css） —— */
 #duel .duel-win { margin: 0 0 var(--space-2); }
 #duel .duel-win.w-a { color: var(--color-accent); }
-#duel .duel-win.w-b { color: var(--color-link); }
+#duel .duel-win.w-b { color: var(--duel-side-b); }
 #duel .duel-win > small { display: block; margin-top: var(--space-1); font-size: var(--fs-sm); font-weight: 400; }
 #duel .duel-mech-notes { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0; }
 #duel .duel-mech-notes > .note { margin: 0; }

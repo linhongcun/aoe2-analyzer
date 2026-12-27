@@ -314,6 +314,7 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     recordStochasticRoll: () => {
       stochasticRolls++;
     },
+    ...(recordReplay ? { onProjectileEnd: (id: number, endX: number, endY: number) => recorder.recordProjectileEnd(id, endX, endY) } : {}),
   };
 
   recorder.capture(0, units, projectiles, true, resolvedSpecial.telemetry);
@@ -503,6 +504,12 @@ export function runSim2d(input: Sim2dInput, runtime?: Sim2dRuntimeOptions): Sim2
     computeMs: Math.max(0, nowMs() - t0),
   };
 
+  if (recordReplay) {
+    for (let i = 0; i < projectiles.length; i++) {
+      const p = projectiles[i]!;
+      if (p.active) recorder.recordProjectileEnd(p.id, p.x, p.y);
+    }
+  }
   const replay = recorder.finalize(metas);
   return replay ? { status: 'ok', summary, replay } : { status: 'ok', summary };
 }

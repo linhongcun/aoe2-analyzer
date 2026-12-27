@@ -297,7 +297,7 @@ test('鼠标操作后原生合成激活在首个焦点事件即给滑块完整�
   await withIsolatedPage(
     browser,
     async (page) => {
-      await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 1600 } });
+      await openRoute(page, PAL_HALB_1V1, '[data-t="battle-replay"]', { viewport: { width: 1280, height: 1700 } });
       await installRangeFocusProbe(page);
       const scrollTargetY = await page.evaluate(() => Math.max(0, Math.round(window.scrollY + (document.querySelector('[data-t="duel-outcome-head"]')?.getBoundingClientRect().top ?? 0) - 120)));
       await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'auto' }), scrollTargetY);
@@ -326,6 +326,6 @@ test('鼠标操作后原生合成激活在首个焦点事件即给滑块完整�
       expect(disabledRange.outlineStyle).toBe('none');
       expect(disabledRange.className).not.toContain('br-range-review-focus');
     },
-    { width: 1280, height: 1600 },
+    { width: 1280, height: 1700 },
   );
 });

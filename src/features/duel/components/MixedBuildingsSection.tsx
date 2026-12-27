@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import type { Core } from '../../../data';
 import { MIXED_MAX_BUILDINGS_PER_SIDE, type MixedBuildingInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
-import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/index';
+import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/client';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { availableDefenseBuildings, defaultDefenseBuildingId, type MixedResolvedBuildingSlot, type MixedSideEntityCounts } from '../logic/mixedBuildings';

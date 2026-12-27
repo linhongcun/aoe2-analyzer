@@ -18,7 +18,7 @@
   display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; padding: var(--space-3);
   border: 1px solid var(--color-line); border-top: 3px solid var(--color-accent); border-radius: var(--radius-md); background: var(--color-surface-2);
 }
-#duel .mix-deploy-side.is-b { border-top-color: var(--color-link); }
+#duel .mix-deploy-side.is-b { border-top-color: var(--duel-side-b); }
 @media (max-width: 720px) {
   #duel .mix-deploy-grid { grid-template-columns: minmax(0, 1fr); }
 }
