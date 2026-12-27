@@ -19,10 +19,12 @@ import {
 import type { Sim2dReplay, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { attachSim2dCameraGestures } from '../logic/sim2dCameraGestures';
-import { drawSim2dCanvas } from '../logic/sim2dCanvasRenderer';
+import { drawSim2dCanvas, releaseSim2dRendererBuffers } from '../logic/sim2dCanvasRenderer';
 import { createSim2dShapeCounters, type Sim2dShapeCounters } from '../logic/sim2dCanvasShapes';
+import { removeSim2dIconListener } from '../logic/sim2dIconCache';
 import { observeSim2dTheme, readSim2dPalette } from '../logic/sim2dPalette';
 import type { Sim2dPlaybackClock } from '../logic/sim2dPlaybackClock';
+import { clearSim2dStampCache } from '../logic/sim2dStampCache';
 import type { Sim2dFrameMetrics, Sim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { formatBuildingCanvasAria } from '../logic/sim2dViewModelBuildings';
 import { RowFormationShapeIcon } from './RowFormationShapeIcon';
@@ -126,6 +128,8 @@ export function BattleStageCanvas({
   const lastRectRef = useRef<Sim2dCameraRect>({ cx: 0, cy: 0, halfW: 10, halfH: 6 });
   const trajRef = useRef<Sim2dCameraTrajectory | null>(null);
   const drawFrameRef = useRef<(t: number, f0: number) => void>(() => undefined);
+  const mountedRef = useRef(true);
+  const pendingIconRafRef = useRef<number | null>(null);
   const debugRef = useRef<Sim2dStageDebugSnapshot>({
     draws: 0,
     lastDrawMs: 0,
@@ -135,6 +139,19 @@ export function BattleStageCanvas({
     lastRect: { cx: 0, cy: 0, halfW: 10, halfH: 6 },
     shapes: createSim2dShapeCounters(),
   });
+
+  // 单画布唯一稳定图标就绪监听：播放中 0 额外重绘（由下一帧 rAF 自然画出）；暂停态合并至多 1 次 rAF
+  const onIconReady = useCallback(() => {
+    if (!mountedRef.current || clock.isPlaying()) return;
+    if (pendingIconRafRef.current !== null) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    pendingIconRafRef.current = requestAnimationFrame(() => {
+      pendingIconRafRef.current = null;
+      if (!mountedRef.current || clock.isPlaying()) return;
+      const snap = clock.getSnapshot();
+      drawFrameRef.current(snap.t, snap.f0);
+    });
+  }, [clock]);
 
   const drawFrame = useCallback((t: number, f0: number) => {
     const canvas = canvasRef.current;
@@ -171,14 +188,12 @@ export function BattleStageCanvas({
       ctx,
       width: curSize.width,
       height: curSize.height,
+      dpr,
       vm: curVm,
       frameIndex: f0,
       palette,
       showBuildingRanges: showRanges,
-      onIconReady: () => {
-        const snap = clock.getSnapshot();
-        drawFrameRef.current(snap.t, snap.f0);
-      },
+      onIconReady,
       cameraRect: camRect,
       time: t,
       interpolate: !rm,
@@ -198,7 +213,7 @@ export function BattleStageCanvas({
     if (readoutRef.current) {
       readoutRef.current.textContent = `${cameraModeLabel(effMode)} · ${zoom.toFixed(1)}×`;
     }
-  }, [clock]);
+  }, [onIconReady]);
 
   useLayoutEffect(() => {
     drawFrameRef.current = drawFrame;
@@ -249,7 +264,30 @@ export function BattleStageCanvas({
     }
   }, [vm.replay, size.width, size.height, cameraMode, manualRect, onManualChange]);
 
-  useEffect(() => observeSim2dTheme(() => setThemeTick((n) => n + 1)), []);
+  useEffect(() => observeSim2dTheme(() => {
+    clearSim2dStampCache();
+    setThemeTick((n) => n + 1);
+  }), []);
+
+  // 卸载及对局切换时取消待执行图标 rAF 并移除画布级稳定监听；卸载时释放窄口离屏条带
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      if (pendingIconRafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pendingIconRafRef.current);
+        pendingIconRafRef.current = null;
+      }
+      removeSim2dIconListener(onIconReady);
+    };
+  }, [vm.replay, onIconReady]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      releaseSim2dRendererBuffers();
+    };
+  }, []);
 
   // 60Hz 直绘订阅（不经 React setState）
   useEffect(() => clock.subscribeFrame((snap) => drawFrame(snap.t, snap.f0)), [clock, drawFrame]);
@@ -327,6 +365,8 @@ export function BattleStageCanvas({
             className={`br-cam-btn is-mode${effMode === 'focus' ? ' is-active' : ''}`}
             data-t="replay-cam-focus"
             aria-pressed={effMode === 'focus'}
+            disabled={reducedMotion}
+            title={reducedMotion ? '已开启减少动态效果，固定全景显示' : undefined}
             onClick={() => onCameraModeChange('focus')}
           >
             <Icon name="crosshair" />聚焦

@@ -107,7 +107,7 @@ export class Sim2dRecorder {
   private readonly frames: RawFrame[] = [];
   private readonly events: Sim2dEvent[] = [];
   private readonly effects: ActiveEffect[] = [];
-  private readonly projEndMap = new Map<number, readonly [number, number]>();
+  private projEndMap: Map<number, readonly [number, number]> | null = null;
   private minX = -4;
   private maxX = 4;
   private minY = -4;
@@ -144,6 +144,7 @@ export class Sim2dRecorder {
   recordProjectileEnd(id: number, endX: number, endY: number): void {
     if (!this.enabled) return;
     if (!Number.isFinite(endX) || !Number.isFinite(endY)) return;
+    if (!this.projEndMap) this.projEndMap = new Map();
     this.projEndMap.set(id, [endX, endY]);
   }
 
@@ -505,7 +506,7 @@ export class Sim2dRecorder {
         const pCount = fr.projData.length / SIM2D_PROJ_STRIDE;
         for (let i = 0; i < pCount; i++) {
           const id = ids ? ids[i]! : 0;
-          let end = this.projEndMap.get(id);
+          let end = this.projEndMap?.get(id);
           if (!end) {
             if (!fallbackLastPos) {
               fallbackLastPos = new Map();
@@ -528,7 +529,8 @@ export class Sim2dRecorder {
         }
       }
     }
-    this.projEndMap.clear();
+    this.projEndMap?.clear();
+    this.projEndMap = null;
     this.frames.length = 0;
 
     const chokeBound = this.chokeHalfWidth !== undefined ? this.chokeHalfWidth + SIM2D_BATTLE_ENV_PHYSICS.CHOKEPOINT_BOUNDS_PAD_Y : undefined;

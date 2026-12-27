@@ -24,6 +24,7 @@ export interface Sim2dPlaybackClockOptions {
 
 export interface Sim2dPlaybackClock {
   getSnapshot(): Sim2dClockSnapshot;
+  isPlaying(): boolean;
   getGeneration(): number;
   getSignature(): string;
   subscribeFrame(fn: (snap: Sim2dClockSnapshot) => void): () => void;
@@ -159,6 +160,7 @@ export function createSim2dPlaybackClock(
 
   return {
     getSnapshot: snapshot,
+    isPlaying: () => playing,
     getGeneration: () => gen,
     getSignature: () => sig,
     subscribeFrame(fn) {

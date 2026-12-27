@@ -8,7 +8,8 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { buildSim2dCameraTrajectory } from '../../src/domain/sim2d/camera';
+import { applyCameraPinch, buildSim2dCameraTrajectory, SIM2D_CAMERA_DEFAULTS, type Sim2dCameraRect } from '../../src/domain/sim2d/camera';
+import { Sim2dRecorder } from '../../src/domain/sim2d/recorder';
 import { runSim2d, SIM2D_BATTLE_ENV_PHYSICS, SIM2D_DEFAULT_SEED, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE } from '../../src/domain/sim2d';
 import { positionChokeHpBar } from '../../src/features/duel/logic/sim2dCanvasShapes';
 import { readSim2dPalette, SIM2D_PALETTE_TOKENS } from '../../src/features/duel/logic/sim2dPalette';
@@ -214,5 +215,62 @@ describe('sim2d Stage 2: chokepoint HP bar flip, clamp & ultra-narrow fallback',
       expect(lost).toBe(0);
       expect(overlapWall).toBe(0);
     }
+  });
+});
+
+describe('sim2d R1 fixes: asymmetric pinch anchor & lazy recorder map', () => {
+  it('keeps the world point under the previous midpoint anchored to the next midpoint across 1/4/8/16 steps', () => {
+    const overview: Sim2dCameraRect = { cx: 0, cy: 0, halfW: 30, halfH: 18 };
+    const start: Sim2dCameraRect = { cx: 0, cy: 0, halfW: 15, halfH: 9 }; // zoom 2×, plenty of slack before clamping
+    const fx1 = 0.35;
+    const fy1 = 0.45;
+    const fx2Start = 0.55;
+    const fx2End = 0.75; // distance doubles (0.20 -> 0.40), midpoint shifts right by +0.10
+    const fy2 = 0.45;
+
+    for (const steps of [1, 4, 8, 16]) {
+      let cur = start;
+      let prevDist = Math.hypot(fx2Start - fx1, fy2 - fy1);
+      let prevMidX = (fx1 + fx2Start) * 0.5;
+      let prevMidY = (fy1 + fy2) * 0.5;
+
+      for (let i = 1; i <= steps; i++) {
+        const fx2Next = fx2Start + ((fx2End - fx2Start) * i) / steps;
+        const nextDist = Math.hypot(fx2Next - fx1, fy2 - fy1);
+        const nextMidX = (fx1 + fx2Next) * 0.5;
+        const nextMidY = (fy1 + fy2) * 0.5;
+
+        const anchorWx = cur.cx + (prevMidX - 0.5) * 2 * cur.halfW;
+        const anchorWy = cur.cy + (prevMidY - 0.5) * 2 * cur.halfH;
+
+        const next = applyCameraPinch(cur, overview, nextDist / prevDist, prevMidX, prevMidY, nextMidX, nextMidY);
+        const resolvedWx = next.cx + (nextMidX - 0.5) * 2 * next.halfW;
+        const resolvedWy = next.cy + (nextMidY - 0.5) * 2 * next.halfH;
+
+        expect(Math.abs(resolvedWx - anchorWx)).toBeLessThan(1e-4);
+        expect(Math.abs(resolvedWy - anchorWy)).toBeLessThan(1e-4);
+        expect(next.halfW).toBeGreaterThanOrEqual(overview.halfW / SIM2D_CAMERA_DEFAULTS.MAX_MANUAL_ZOOM - 1e-6);
+
+        cur = next;
+        prevDist = nextDist;
+        prevMidX = nextMidX;
+        prevMidY = nextMidY;
+      }
+      // Total zoom after distance doubles from 2× -> 4× (unclamped inside overview)
+      expect(overview.halfW / cur.halfW).toBeCloseTo(4, 4);
+    }
+  });
+
+  it('allocates projEndMap lazily only when recording is enabled and a projectile ends', () => {
+    const disabled = new Sim2dRecorder(false, 1, 1, 10);
+    disabled.recordProjectileEnd(7, 3, 4);
+    expect((disabled as unknown as { projEndMap: unknown }).projEndMap).toBeNull();
+
+    const enabled = new Sim2dRecorder(true, 1, 1, 10);
+    expect((enabled as unknown as { projEndMap: unknown }).projEndMap).toBeNull();
+    enabled.recordProjectileEnd(7, 3, 4);
+    const map = (enabled as unknown as { projEndMap: Map<number, readonly [number, number]> | null }).projEndMap;
+    expect(map).toBeInstanceOf(Map);
+    expect(map?.get(7)).toEqual([3, 4]);
   });
 });

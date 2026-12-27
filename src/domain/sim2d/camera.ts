@@ -421,6 +421,33 @@ export function applyCameraZoomAt(rect: Sim2dCameraRect, overview: Sim2dCameraRe
   return clampManualOverride({ cx: anchorX - fx * 2 * nextHalfW, cy: anchorY - fy * 2 * nextHalfH, halfW: nextHalfW, halfH: nextHalfH }, overview);
 }
 
+/**
+ * 双指同时缩放与平移：先以 current 和上一帧中点 prevAnchorNorm 取世界锚点，
+ * 按 zoomFactor 缩放后反算中心使该世界锚点精确落在 nextAnchorNorm，最后统一钳制在 overview 内。
+ */
+export function applyCameraPinch(
+  current: Sim2dCameraRect,
+  overview: Sim2dCameraRect,
+  zoomFactor: number,
+  prevAnchorNormX: number,
+  prevAnchorNormY: number,
+  nextAnchorNormX: number,
+  nextAnchorNormY: number,
+): Sim2dCameraRect {
+  const safeZoom = Number.isFinite(zoomFactor) && zoomFactor > EPS ? zoomFactor : 1;
+  const pfx = Number.isFinite(prevAnchorNormX) ? prevAnchorNormX - 0.5 : 0;
+  const pfy = Number.isFinite(prevAnchorNormY) ? prevAnchorNormY - 0.5 : 0;
+  const nfx = Number.isFinite(nextAnchorNormX) ? nextAnchorNormX - 0.5 : 0;
+  const nfy = Number.isFinite(nextAnchorNormY) ? nextAnchorNormY - 0.5 : 0;
+  const ar = overview.halfH > EPS ? overview.halfW / overview.halfH : 16 / 9;
+  const minHalfW = Math.max(Math.min(SIM2D_CAMERA_DEFAULTS.MIN_HALF_W, overview.halfW), overview.halfW / SIM2D_CAMERA_DEFAULTS.MAX_MANUAL_ZOOM);
+  const anchorWx = current.cx + pfx * 2 * current.halfW;
+  const anchorWy = current.cy + pfy * 2 * current.halfH;
+  const nextHalfW = Math.min(overview.halfW, Math.max(minHalfW, current.halfW / safeZoom));
+  const nextHalfH = nextHalfW / ar;
+  return clampManualOverride({ cx: anchorWx - nfx * 2 * nextHalfW, cy: anchorWy - nfy * 2 * nextHalfH, halfW: nextHalfW, halfH: nextHalfH }, overview);
+}
+
 /** 按世界坐标偏移平移手动镜头并钳制在 overview 内。 */
 export function applyCameraPan(rect: Sim2dCameraRect, overview: Sim2dCameraRect, deltaWorldX: number, deltaWorldY: number): Sim2dCameraRect {
   const dx = Number.isFinite(deltaWorldX) ? deltaWorldX : 0;

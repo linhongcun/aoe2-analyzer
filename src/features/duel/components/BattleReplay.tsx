@@ -186,11 +186,13 @@ function BattleReplay2DStage({
             type="button"
             className={`br-cam-mobile-toggle${effCamMode === 'overview' ? ' is-overview' : ''}`}
             data-t="replay-cam-mobile-toggle"
-            aria-label={effCamMode === 'overview' ? '切换聚焦镜头' : '切换全景镜头'}
+            disabled={reducedMotion}
+            title={reducedMotion ? '已开启减少动态效果，固定全景显示' : undefined}
+            aria-label={reducedMotion ? '已开启减少动态效果，固定全景显示' : (effCamMode === 'overview' ? '切换聚焦镜头' : '切换全景镜头')}
             aria-pressed={effCamMode === 'focus'}
             onClick={handleMobileToggle}
           >
-            {effCamMode === 'overview' ? '聚焦' : '全景'}
+            {reducedMotion ? '全景' : (effCamMode === 'overview' ? '聚焦' : '全景')}
           </button>
         </div>
         <div className="br-meta ds-row-wrap">

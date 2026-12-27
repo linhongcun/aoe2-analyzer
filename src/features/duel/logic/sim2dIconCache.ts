@@ -94,3 +94,10 @@ export function getSim2dCircularUnitIcon(pic: Unit['pic'] | undefined, onReady?:
 export function getSim2dBuildingIcon(pic: Building['pic'] | Unit['pic'] | undefined, onReady?: () => void): HTMLImageElement | null {
   return getOrLoadEntry('buildings', pic, onReady)?.imgEl ?? null;
 }
+
+/** 从全部待加载图标的回调集合中移除指定画布级稳定监听（组件卸载或切换对局时调用）。 */
+export function removeSim2dIconListener(listener: () => void): void {
+  for (const entry of cache.values()) {
+    entry.listeners.delete(listener);
+  }
+}

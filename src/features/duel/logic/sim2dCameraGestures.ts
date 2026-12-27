@@ -3,7 +3,7 @@
  * - 桌面端：仅 Ctrl/⌘ + wheel 以指针为中心缩放，普通滚轮绝对不 preventDefault；放大态左键拖拽平移。
  * - 移动端：仅双指捏合缩放 + 双指平移，单指滑动绝对不 preventDefault。
  */
-import { applyCameraPan, applyCameraZoomAt, type Sim2dCameraRect } from '../../../domain/sim2d/camera';
+import { applyCameraPan, applyCameraPinch, applyCameraZoomAt, type Sim2dCameraRect } from '../../../domain/sim2d/camera';
 
 export interface Sim2dCameraGestureOptions {
   readonly getRect: () => Sim2dCameraRect;
@@ -107,13 +107,12 @@ export function attachSim2dCameraGestures(canvas: HTMLCanvasElement, options: Si
     }
     const ov = getOverview();
     const cur = getRect();
-    const normX = Math.max(0, Math.min(1, (pair.midX - bounds.left) / bounds.width));
-    const normY = Math.max(0, Math.min(1, (pair.midY - bounds.top) / bounds.height));
+    const prevNormX = Math.max(0, Math.min(1, (lastPair.midX - bounds.left) / bounds.width));
+    const prevNormY = Math.max(0, Math.min(1, (lastPair.midY - bounds.top) / bounds.height));
+    const nextNormX = Math.max(0, Math.min(1, (pair.midX - bounds.left) / bounds.width));
+    const nextNormY = Math.max(0, Math.min(1, (pair.midY - bounds.top) / bounds.height));
     const zoomFactor = Math.max(0.5, Math.min(2.0, pair.dist / lastPair.dist));
-    const zoomed = applyCameraZoomAt(cur, ov, zoomFactor, normX, normY);
-    const dxPx = pair.midX - lastPair.midX;
-    const dyPx = pair.midY - lastPair.midY;
-    const next = applyCameraPan(zoomed, ov, -(dxPx / bounds.width) * zoomed.halfW * 2, -(dyPx / bounds.height) * zoomed.halfH * 2);
+    const next = applyCameraPinch(cur, ov, zoomFactor, prevNormX, prevNormY, nextNormX, nextNormY);
     lastPair = pair;
     onManualChange(next);
   };
