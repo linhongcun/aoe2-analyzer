@@ -4,7 +4,7 @@ import { civByEn } from '../../../data';
 import type { StrategyCivHighlight, StrategyColumnMeta } from '../../../data/mapStrategies';
 import { CivIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
-import type { StrategyColumnKey, StrategyMatrixCivRow, StrategyPairSummaryRow } from '../strategyWorkbenchContract';
+import type { StrategyCivMode, StrategyColumnKey, StrategyMatrixCivRow, StrategyPairSummaryRow } from '../strategyWorkbenchContract';
 
 export interface StrategyCivMatrixProps {
   readonly columns: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];
@@ -13,6 +13,8 @@ export interface StrategyCivMatrixProps {
   readonly pairSummary: readonly StrategyPairSummaryRow[];
   readonly selfCiv: string;
   readonly oppCiv: string;
+  readonly civMode?: StrategyCivMode;
+  readonly matrixSummaryLine?: string;
   readonly roleLabels?: { readonly self: string; readonly opp: string };
   readonly onAssignCiv: (role: 'self' | 'opp', civEn: string) => void;
   readonly onBackToWorkbench: () => void;
@@ -46,10 +48,13 @@ export function StrategyCivMatrix({
   pairSummary,
   selfCiv,
   oppCiv,
+  civMode = 'dual',
+  matrixSummaryLine,
   roleLabels = { self: '己方', opp: '对手' },
   onAssignCiv,
   onBackToWorkbench,
 }: StrategyCivMatrixProps) {
+  const isSingle = civMode === 'single';
   const [filter, setFilter] = useState<ColFilter>('all');
   const [query, setQuery] = useState('');
   const [expandedCols, setExpandedCols] = useState<Record<StrategyColumnKey, boolean>>({ A: false, B: false, C: false });
@@ -83,8 +88,13 @@ export function StrategyCivMatrix({
 
   const assign = (role: 'self' | 'opp', civEn: string) => {
     const zh = civByEn(civEn)?.zh ?? civEn;
+    if (isSingle && civEn === selfCiv) return;
     onAssignCiv(role, civEn);
-    setAnnounce(`已将${zh}设为${role === 'self' ? roleLabels.self : roleLabels.opp}，结果已更新。`);
+    setAnnounce(
+      isSingle
+        ? `已将${zh}代入推演，结果已更新。`
+        : `已将${zh}设为${role === 'self' ? roleLabels.self : roleLabels.opp}，结果已更新。`,
+    );
   };
 
   const clearFilters = () => {
@@ -103,7 +113,11 @@ export function StrategyCivMatrix({
         <div>
           <h2 id="st-matrix-heading" tabIndex={-1}>文明机制</h2>
           <p className="st-muted">
-            <span className="num nw">56 国</span> · 按机制对照。同一文明可出现在多栏，没有专项加成也能选入对照，未核实的效果不参与计算。
+            {isSingle ? (
+              '按自身机制选文明，代入后更新推演。未核实的效果不参与计算。'
+            ) : (
+              <><span className="num nw">56 国</span> · 按机制对照。同一文明可出现在多栏，没有专项加成也能选入对照，未核实的效果不参与计算。</>
+            )}
           </p>
         </div>
         <button type="button" className="st-btn st-btn-ghost" onClick={onBackToWorkbench}>
@@ -119,7 +133,7 @@ export function StrategyCivMatrix({
           </button>
           {columns.map((col) => (
             <button key={col.key} type="button" className="st-chip" aria-pressed={filter === col.key} onClick={() => setFilter(col.key)}>
-              {col.key} {col.title}
+              {col.key} {isSingle ? (col.shortTitle ?? col.title) : col.title}
             </button>
           ))}
         </div>
@@ -144,13 +158,17 @@ export function StrategyCivMatrix({
       </div>
 
       <div className="st-matrix-status" role="status" aria-live="polite">
-        找到 <span className="num nw">{matchedCivCount}</span> 个文明{announce ? ` · ${announce}` : ''}
+        {isSingle ? (
+          <>找到 <span className="num nw">{matchedCivCount}</span> 个亮点文明 · 当前文明为{selfZh}{announce ? ` · ${announce}` : ''}</>
+        ) : (
+          <>找到 <span className="num nw">{matchedCivCount}</span> 个文明{announce ? ` · ${announce}` : ''}</>
+        )}
       </div>
 
       {matchedCivCount === 0 ? (
         <div className="st-empty-box">
-          <p>没有匹配的文明机制。</p>
-          <button type="button" className="st-btn st-btn-secondary" onClick={clearFilters}>清除筛选</button>
+          <p>{isSingle ? '没有匹配的文明亮点。试试其他名称或机制。' : '没有匹配的文明机制。'}</p>
+          <button type="button" className="st-btn st-btn-secondary" onClick={clearFilters}>{isSingle ? '清空筛选' : '清除筛选'}</button>
         </div>
       ) : (
         <div className={`st-cols-grid${visibleCols.length === 1 ? ' is-single' : ''}`}>
@@ -179,8 +197,9 @@ export function StrategyCivMatrix({
                     const zh = civ?.zh ?? item.civ;
                     const cardKey = `${col.key}:${item.civ}`;
                     const evOpen = openEvidenceKey === cardKey;
+                    const evId = `st-ev-card-${col.key}-${item.civ}`;
                     const isSelf = item.civ === selfCiv;
-                    const isOpp = item.civ === oppCiv;
+                    const isOpp = !isSingle && item.civ === oppCiv;
                     return (
                       <article key={cardKey} className={`st-civ-card${isSelf ? ' is-self' : ''}${isOpp ? ' is-opp' : ''}`}>
                         <div className="st-civ-card-head">
@@ -189,23 +208,38 @@ export function StrategyCivMatrix({
                             <strong>{zh}</strong>
                           </span>
                           <span className="st-civ-tags">
-                            {isSelf && <span className="st-role-tag is-self">{roleLabels.self}</span>}
+                            {isSelf && <span className="st-role-tag is-self">{isSingle ? '当前文明' : roleLabels.self}</span>}
                             {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
                           </span>
                         </div>
                         <p className="st-civ-summary">{item.summary}</p>
                         <p className="st-civ-cond">{item.condition}</p>
                         <div className="st-civ-actions">
-                          <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${zh}设为${roleLabels.self}`} onClick={() => assign('self', item.civ)}>
-                            设为{roleLabels.self}
-                          </button>
-                          <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${zh}设为${roleLabels.opp}`} onClick={() => assign('opp', item.civ)}>
-                            设为{roleLabels.opp}
-                          </button>
+                          {isSingle ? (
+                            <button
+                              type="button"
+                              className="st-mini-btn"
+                              aria-pressed={isSelf}
+                              aria-label={isSelf ? `${zh}，已代入` : `将${zh}代入推演`}
+                              onClick={() => assign('self', item.civ)}
+                            >
+                              {isSelf ? '已代入' : '代入推演'}
+                            </button>
+                          ) : (
+                            <>
+                              <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${zh}设为${roleLabels.self}`} onClick={() => assign('self', item.civ)}>
+                                设为{roleLabels.self}
+                              </button>
+                              <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${zh}设为${roleLabels.opp}`} onClick={() => assign('opp', item.civ)}>
+                                设为{roleLabels.opp}
+                              </button>
+                            </>
+                          )}
                           <button
                             type="button"
                             className="st-mini-btn"
                             aria-expanded={evOpen}
+                            aria-controls={evId}
                             aria-label={`查看${zh}依据`}
                             onClick={() => setOpenEvidenceKey(evOpen ? null : cardKey)}
                           >
@@ -216,7 +250,7 @@ export function StrategyCivMatrix({
                           const rowHit = rows56.find((r) => r.civEn === item.civ);
                           const evDetail = rowHit?.evidenceItems.find((e) => e.id === cardKey);
                           return (
-                            <dl className="st-evidence-dl">
+                            <dl id={evId} className="st-evidence-dl">
                               {evDetail ? (
                                 <>
                                   <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>
@@ -268,18 +302,20 @@ export function StrategyCivMatrix({
         </div>
       )}
 
-      <div className="st-pair-compare" aria-label="当前双方对照">
-        <h3>双方对照：{selfZh} 与 {oppZh}</h3>
-        <div className="st-pair-grid">
-          {pairSummary.map((row) => (
-            <div key={row.label} className="st-pair-row">
-              <span className="st-pair-label">{row.label}</span>
-              <span className="st-pair-val"><strong>{selfZh}：</strong>{row.selfValue}</span>
-              <span className="st-pair-val"><strong>{oppZh}：</strong>{row.oppValue}</span>
-            </div>
-          ))}
+      {!isSingle && (
+        <div className="st-pair-compare" aria-label="当前双方对照">
+          <h3>双方对照：{selfZh} 与 {oppZh}</h3>
+          <div className="st-pair-grid">
+            {pairSummary.map((row) => (
+              <div key={row.label} className="st-pair-row">
+                <span className="st-pair-label">{row.label}</span>
+                <span className="st-pair-val"><strong>{selfZh}：</strong>{row.selfValue}</span>
+                <span className="st-pair-val"><strong>{oppZh}：</strong>{row.oppValue}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="st-56-wrap">
         <button
@@ -295,11 +331,14 @@ export function StrategyCivMatrix({
 
         {tableOpen && (
           <div id="strategy-56-table" className="st-56-grid-wrap">
-            <p className="st-muted-xs">按文明核对当前时代的准入和基础值，具体修正见依据。</p>
+            <p className="st-muted-xs">
+              {isSingle && matrixSummaryLine ? matrixSummaryLine : '按文明核对当前时代的准入和基础值，具体修正见依据。'}
+            </p>
             <div className="st-56-grid">
               {rows56.map((row) => {
                 const isSelf = row.civEn === selfCiv;
-                const isOpp = row.civEn === oppCiv;
+                const isOpp = !isSingle && row.civEn === oppCiv;
+                const rowEvId = `st-ev-row-${row.civEn}`;
                 return (
                   <article key={row.civEn} className={`st-56-card${isSelf ? ' is-self' : ''}${isOpp ? ' is-opp' : ''}`}>
                     <div className="st-civ-card-head">
@@ -308,7 +347,7 @@ export function StrategyCivMatrix({
                         <strong>{row.civZh}</strong>
                       </span>
                       <span className="st-civ-tags">
-                        {isSelf && <span className="st-role-tag is-self">{roleLabels.self}</span>}
+                        {isSelf && <span className="st-role-tag is-self">{isSingle ? '当前文明' : roleLabels.self}</span>}
                         {isOpp && <span className="st-role-tag is-opp">{roleLabels.opp}</span>}
                       </span>
                     </div>
@@ -318,13 +357,28 @@ export function StrategyCivMatrix({
                       <li><span className="st-col-key">{columns[2].key}</span> {row.cols[2]}</li>
                     </ul>
                     <div className="st-civ-actions">
-                      <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${row.civZh}设为${roleLabels.self}`} onClick={() => assign('self', row.civEn)}>设为{roleLabels.self}</button>
-                      <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${row.civZh}设为${roleLabels.opp}`} onClick={() => assign('opp', row.civEn)}>设为{roleLabels.opp}</button>
+                      {isSingle ? (
+                        <button
+                          type="button"
+                          className="st-mini-btn"
+                          aria-pressed={isSelf}
+                          aria-label={isSelf ? `${row.civZh}，已代入` : `将${row.civZh}代入推演`}
+                          onClick={() => assign('self', row.civEn)}
+                        >
+                          {isSelf ? '已代入' : '代入推演'}
+                        </button>
+                      ) : (
+                        <>
+                          <button type="button" className="st-mini-btn" aria-pressed={isSelf} aria-label={`将${row.civZh}设为${roleLabels.self}`} onClick={() => assign('self', row.civEn)}>设为{roleLabels.self}</button>
+                          <button type="button" className="st-mini-btn" aria-pressed={isOpp} aria-label={`将${row.civZh}设为${roleLabels.opp}`} onClick={() => assign('opp', row.civEn)}>设为{roleLabels.opp}</button>
+                        </>
+                      )}
                       {row.evidenceItems.length > 0 && (
                         <button
                           type="button"
                           className="st-mini-btn"
                           aria-expanded={openRowEvidenceCiv === row.civEn}
+                          aria-controls={rowEvId}
                           aria-label={`查看${row.civZh}依据`}
                           onClick={() => setOpenRowEvidenceCiv(openRowEvidenceCiv === row.civEn ? null : row.civEn)}
                         >
@@ -333,7 +387,7 @@ export function StrategyCivMatrix({
                       )}
                     </div>
                     {openRowEvidenceCiv === row.civEn && row.evidenceItems.length > 0 && (
-                      <div className="st-56-evidence">
+                      <div id={rowEvId} className="st-56-evidence">
                         {row.evidenceItems.map((evDetail) => (
                           <dl key={evDetail.id} className="st-evidence-dl">
                             <div><dt>对象</dt><dd>{evDetail.subject}</dd></div>

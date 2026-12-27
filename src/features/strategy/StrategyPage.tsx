@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
+import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
 import { getLoadedMapModel, loadMapModel } from '../../data/mapModelsLoader';
@@ -30,12 +31,16 @@ import {
 import { StrategyDraftContext } from './strategyDraftContext';
 import {
   formatStrategySourceSummaryLine,
+  mergeStrategyInvalidFields,
   PENDING_RENDER_MODEL,
   resolveStrategyFailureBanner,
+  resolveTopicSwitchPayload,
   topicNeedsFormations,
+  type SavedTopicEntry,
 } from './strategyPageHelpers';
 import { useLazyCivFormations } from './useLazyCivFormations';
 import type {
+  StrategyCivMode,
   StrategyLoadStatus,
   StrategyTopicAdapter,
   StrategyTopicDataDeps,
@@ -47,14 +52,6 @@ import './strategy.css';
 export interface StrategyPageProps {
   readonly adapterLoaders?: Readonly<Record<string, StrategyAdapterLoader>>;
   readonly adapterOverrides?: Readonly<Record<string, StrategyTopicAdapter<unknown>>>;
-}
-
-interface SavedTopicEntry {
-  readonly size: MapMatchSize;
-  readonly civ: string;
-  readonly opp: string;
-  readonly age: StrategyAge;
-  readonly extra: Readonly<Record<string, string | undefined>>;
 }
 
 interface AdapterSlotProps {
@@ -126,13 +123,15 @@ export default function StrategyPage({
     return () => { alive = false; };
   }, [aKey, adapterLoaders, overrideAdapter, loadedAdapters, adapterRetrySeq]);
 
+  const civMode: StrategyCivMode = adapter?.civMode ?? topicContent.civMode ?? 'dual';
+  const isSingleCiv = civMode === 'single';
   const supportedAges = adapter?.supportedAges ?? topicContent.supportedAges;
   const defaultAge = adapter?.defaultAge ?? topicContent.defaultAge;
   const defaultCiv = adapter?.defaultCiv ?? topicContent.defaultCiv;
-  const defaultOpp = adapter?.defaultOpp ?? topicContent.defaultOpp;
+  const defaultOpp = isSingleCiv ? '' : (adapter?.defaultOpp ?? topicContent.defaultOpp ?? 'Britons');
 
   const civ = baseParsed.state.civ ?? defaultCiv;
-  const opp = baseParsed.state.opp ?? defaultOpp;
+  const opp = isSingleCiv ? '' : (baseParsed.state.opp ?? defaultOpp);
   const rawAge = baseParsed.state.age;
   const ageInvalid = rawAge !== null && !supportedAges.includes(rawAge);
   const age: StrategyAge = rawAge !== null && supportedAges.includes(rawAge) ? rawAge : defaultAge;
@@ -145,8 +144,9 @@ export default function StrategyPage({
     opp,
     age,
     civExplicit: baseParsed.state.civ !== null,
-    oppExplicit: baseParsed.state.opp !== null,
-  }), [activeMap, activeTopic, activeSize, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp]);
+    oppExplicit: !isSingleCiv && baseParsed.state.opp !== null,
+    civMode,
+  }), [activeMap, activeTopic, activeSize, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, isSingleCiv, civMode]);
 
   // 双路异步加载与 (map, topic, size) + topicGen 慢响应防覆盖守卫
   const modelKey = `${activeMap}:${activeSize}`;
@@ -265,29 +265,29 @@ export default function StrategyPage({
   }, []);
   const draftCtxValue = useMemo(() => ({ scopeKey, resetSeq, reportDraftError }), [scopeKey, resetSeq, reportDraftError]);
 
-  const invalidFields: readonly StrategyInvalidField[] = useMemo(() => {
-    const list: StrategyInvalidField[] = [...baseParsed.invalidFields];
-    if (ageInvalid && !list.some((f) => f.param === 'age')) {
-      const ageLabel = (a: StrategyAge) => (a === 1 ? '黑暗时代' : a === 2 ? '封建时代' : a === 3 ? '城堡时代' : '帝王时代');
-      list.push({
-        param: 'age',
-        fieldId: 'strategy-age',
-        label: '时代',
-        reason: `当前专题仅支持${supportedAges.map(ageLabel).join('、')}。`,
-      });
-    }
-    if (parsed?.invalidFields.length) list.push(...parsed.invalidFields);
-    const activeBucket = draftErrorsByScope[scopeKey];
-    if (activeBucket) {
-      for (const f of Object.values(activeBucket)) list.push(f);
-    }
-    return list;
-  }, [baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
+  const invalidFields: readonly StrategyInvalidField[] = useMemo(() => mergeStrategyInvalidFields({
+    isSingleCiv,
+    hasOppParam: searchParams.has('opp'),
+    topicTitle: topicContent.title,
+    baseInvalid: baseParsed.invalidFields,
+    ageInvalid,
+    supportedAges,
+    parsedInvalid: parsed?.invalidFields,
+    draftBucket: draftErrorsByScope[scopeKey],
+  }), [isSingleCiv, searchParams, topicContent.title, baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
 
   const [statusState, setStatusState] = useState<{ note: string; qs: string } | null>(null);
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
   const currentSearchQs = searchParams.toString();
-  // URL 变化自动关闭旧状态提示（如已复制/复制失败）与手动复制框，避免跨方案残留。
+  const prevQsRef = useRef(currentSearchQs);
+  useEffect(() => {
+    if (prevQsRef.current !== currentSearchQs) {
+      prevQsRef.current = currentSearchQs;
+      setStatusState((prev) => (prev && prev.qs === currentSearchQs ? prev : null));
+      setManualCopyState((prev) => (prev && prev.qs === currentSearchQs ? prev : null));
+    }
+  }, [currentSearchQs]);
+  // URL 变化自动关闭旧状态提示（如已复制/复制失败）与手动复制框，避免 P50->P90->P50 旧提示复活。
   const statusNote = statusState && statusState.qs === currentSearchQs ? statusState.note : '';
   const manualCopyUrl = manualCopyState && manualCopyState.qs === currentSearchQs ? manualCopyState.url : '';
   const setStatusNote = useCallback((note: string, qs = currentSearchQs) => {
@@ -357,38 +357,18 @@ export default function StrategyPage({
     setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
-    const nextContent = getTopicContent(activeMap, nextTopic);
-    const keepCiv = baseParsed.state.civ ?? undefined;
-    const keepOpp = baseParsed.state.opp ?? undefined;
-    const keepAge = nextContent && nextContent.supportedAges.includes(age) ? age : (nextContent?.defaultAge ?? 3);
     const targetKey = strategyAdapterKey(activeMap, nextTopic);
-    const saved = savedExtraByTopicRef.current.get(targetKey);
-    let restoreExtra: Readonly<Record<string, string | undefined>> = {};
-    let topicNote = '';
-    if (saved && saved.size === activeSize) {
-      const targetAdapter = adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null;
-      const targetShared: StrategyTopicSharedContext = {
-        map: activeMap, topic: nextTopic, size: activeSize,
-        civ: keepCiv ?? (targetAdapter?.defaultCiv ?? nextContent?.defaultCiv ?? 'Spanish'),
-        opp: keepOpp ?? (targetAdapter?.defaultOpp ?? nextContent?.defaultOpp ?? 'Britons'),
-        age: keepAge, civExplicit: keepCiv !== undefined, oppExplicit: keepOpp !== undefined,
-      };
-      const sharedChanged = saved.civ !== targetShared.civ || saved.opp !== targetShared.opp || saved.age !== targetShared.age;
-      if (sharedChanged && targetAdapter && deps && core && trees) {
-        const oldShared: StrategyTopicSharedContext = { ...targetShared, civ: saved.civ, opp: saved.opp, age: saved.age };
-        const spOld = new URLSearchParams();
-        for (const [k, v] of Object.entries(saved.extra)) if (v !== undefined) spOld.set(k, v);
-        setStrategyAdapterRuntimeCtx({ core, trees, prevShared: oldShared });
-        const parsedOld = targetAdapter.parseQuery(spOld, activeSize, model, oldShared);
-        const cleaned = targetAdapter.onCivOrAgeChange(parsedOld.state, targetShared, deps);
-        restoreExtra = targetAdapter.encodeQuery(cleaned.state, activeSize, model, targetShared);
-        if (cleaned.removedLabels.length) topicNote = `已同步清理不适用条件：${cleaned.removedLabels.join('、')}。`;
-      } else if (!sharedChanged) {
-        restoreExtra = saved.extra;
-      }
-    }
-    commitUrl(activeMap, nextTopic, activeSize, keepCiv, keepOpp, keepAge, restoreExtra, 'push', topicNote);
-  }, [activeTopic, activeMap, activeSize, age, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
+    const payload = resolveTopicSwitchPayload({
+      map: activeMap, nextTopic, size: activeSize, age,
+      // 单方专题地址中残留的 opp 属退役无效键，切换时一律不透传，避免覆盖目标 cached 或 defaultOpp（issue 2661 R1 P1-2）。
+      explicitCiv: baseParsed.state.civ, explicitOpp: isSingleCiv ? null : baseParsed.state.opp,
+      nextContent: getTopicContent(activeMap, nextTopic),
+      targetAdapter: adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null,
+      saved: savedExtraByTopicRef.current.get(targetKey),
+      deps, core, trees, model,
+    });
+    commitUrl(activeMap, nextTopic, activeSize, payload.keepCiv, payload.keepOpp, payload.keepAge, payload.restoreExtra, 'push', payload.topicNote);
+  }, [activeTopic, activeMap, activeSize, age, isSingleCiv, baseParsed.state.civ, baseParsed.state.opp, adapterOverrides, loadedAdapters, deps, core, trees, model, saveCurrentTopicExtra, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   const handleSelectSize = useCallback((nextSize: MapMatchSize) => {
     if (nextSize === activeSize || !adapter || !parsed || !core || !trees) return;
@@ -406,43 +386,52 @@ export default function StrategyPage({
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, nextSize, nextModel, { ...shared, size: nextSize });
     savedExtraByTopicRef.current.set(aKey, { size: nextSize, civ, opp, age, extra: nextExtra });
-    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace', `已按 ${nextSize} 更新样本和默认条件。`);
-  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, aKey, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp, commitUrl]);
+    commitUrl(activeMap, activeTopic, nextSize, baseParsed.state.civ ?? undefined, isSingleCiv ? undefined : (baseParsed.state.opp ?? undefined), age, nextExtra, 'replace', `已按 ${nextSize} 更新样本和默认条件。`);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, shared, civ, opp, age, baseParsed.state.civ, baseParsed.state.opp, isSingleCiv, aKey, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp, commitUrl]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
-    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace', '已恢复默认条件。');
-  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, clearScopeDraftErrors, scopeKey, commitUrl]);
+    const resetNote = isSingleCiv
+      ? `已恢复默认条件，当前文明为${civByEn(defaultCiv)?.zh ?? defaultCiv}。`
+      : '已恢复默认条件。';
+    commitUrl(activeMap, activeTopic, activeSize, undefined, undefined, defaultAge, {}, 'replace', resetNote);
+    if (isSingleCiv) {
+      window.requestAnimationFrame(() => {
+        document.getElementById('strategy-civ-self')?.focus({ preventScroll: false });
+      });
+    }
+  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, defaultCiv, isSingleCiv, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   // 原子共享字段变更（P1-1）：文明/时代与联动清理合并为单次 URL 提交；按键补丁适配器绝不误清未修复坏参。
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'opp' | 'age'>>) => {
     if (!adapter || !parsed || !deps || !core || !trees) return;
-    if (adapter.patchSharedUrl && patch.age === undefined && (patch.civ !== undefined || patch.opp !== undefined)) {
-      const { nextSp, removedLabels } = adapter.patchSharedUrl(searchParams, patch, deps);
+    const effectivePatch = isSingleCiv ? { ...patch, opp: undefined } : patch;
+    if (adapter.patchSharedUrl && effectivePatch.age === undefined && (effectivePatch.civ !== undefined || effectivePatch.opp !== undefined)) {
+      const { nextSp, removedLabels } = adapter.patchSharedUrl(searchParams, effectivePatch, deps);
       applyPatchedSp(nextSp, removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '');
       return;
     }
-    const nextCiv = patch.civ ?? civ;
-    const nextOpp = patch.opp ?? opp;
-    const nextAge = patch.age ?? age;
+    const nextCiv = effectivePatch.civ ?? civ;
+    const nextOpp = isSingleCiv ? '' : (effectivePatch.opp ?? opp);
+    const nextAge = effectivePatch.age ?? age;
     const nextShared: StrategyTopicSharedContext = {
       ...shared,
       civ: nextCiv,
       opp: nextOpp,
       age: nextAge,
-      civExplicit: patch.civ !== undefined ? true : shared.civExplicit,
-      oppExplicit: patch.opp !== undefined ? true : shared.oppExplicit,
+      civExplicit: effectivePatch.civ !== undefined ? true : shared.civExplicit,
+      oppExplicit: !isSingleCiv && effectivePatch.opp !== undefined ? true : shared.oppExplicit,
     };
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const { state: nextState, removedLabels } = adapter.onCivOrAgeChange(parsed.state, nextShared, deps);
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, nextShared);
     savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ: nextCiv, opp: nextOpp, age: nextAge, extra: nextExtra });
     const note = removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '';
-    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextOpp, nextAge, nextExtra, 'replace', note);
-  }, [adapter, parsed, deps, core, trees, searchParams, applyPatchedSp, shared, civ, opp, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
+    commitUrl(activeMap, activeTopic, activeSize, nextCiv, isSingleCiv ? undefined : nextOpp, nextAge, nextExtra, 'replace', note);
+  }, [adapter, parsed, deps, core, trees, isSingleCiv, searchParams, applyPatchedSp, shared, civ, opp, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
 
   const handleChangeState = useCallback((nextState: unknown) => {
     if (!adapter || !core || !trees) return;
@@ -450,8 +439,8 @@ export default function StrategyPage({
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, shared);
     savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, opp, age, extra: nextExtra });
-    commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, baseParsed.state.opp ?? undefined, age, nextExtra, 'replace', '');
-  }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, civ, opp, baseParsed.state.civ, baseParsed.state.opp, age, commitUrl]);
+    commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, isSingleCiv ? undefined : (baseParsed.state.opp ?? undefined), age, nextExtra, 'replace', '');
+  }, [adapter, core, trees, shared, activeSize, model, aKey, activeMap, activeTopic, civ, opp, baseParsed.state.civ, baseParsed.state.opp, isSingleCiv, age, commitUrl]);
 
   const handleAssignCivFromMatrix = useCallback((role: 'self' | 'opp', civEn: string) => {
     handleChangeShared(role === 'self' ? { civ: civEn } : { opp: civEn });
@@ -536,6 +525,7 @@ export default function StrategyPage({
     <StrategyDraftContext.Provider value={draftCtxValue}>
     <StrategyWorkbenchShell
       shared={shared}
+      civMode={civMode}
       renderModel={renderModel}
       invalidFields={invalidFields}
       notices={notices}
@@ -577,6 +567,7 @@ export default function StrategyPage({
       highlights={topicContent.highlights}
       boundaries={topicContent.boundaries}
       sourceSummaryLine={sourceSummaryLine}
+      headerDescription={isSingleCiv ? `${topicContent.searchSub}。` : undefined}
     />
     </StrategyDraftContext.Provider>
   );

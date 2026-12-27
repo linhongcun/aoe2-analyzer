@@ -130,7 +130,13 @@ export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModel
       const tp = `${mp}/topics/${ti}`;
       for (const k of ['title', 'shortTitle', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
       if (!civSet.has(topic.defaultCiv)) add('unknown-civ', `defaultCiv 不存在：${topic.defaultCiv}`, `${tp}/defaultCiv`);
-      if (!civSet.has(topic.defaultOpp)) add('unknown-civ', `defaultOpp 不存在：${topic.defaultOpp}`, `${tp}/defaultOpp`);
+      if (topic.civMode === 'single') {
+        if (Object.prototype.hasOwnProperty.call(topic, 'defaultOpp')) {
+          add('single-civ-default-opp', 'civMode 为 single 时禁止填写 defaultOpp', `${tp}/defaultOpp`);
+        }
+      } else if (typeof topic.defaultOpp !== 'string' || !civSet.has(topic.defaultOpp)) {
+        add('unknown-civ', `defaultOpp 不存在：${topic.defaultOpp}`, `${tp}/defaultOpp`);
+      }
       if (!topic.supportedAges.includes(topic.defaultAge)) add('default-age-missing', `defaultAge 不在 supportedAges 中：${topic.defaultAge}`, `${tp}/defaultAge`);
       const colKeys = topic.columns.map((c) => c.key);
       if (colKeys.join(',') !== 'A,B,C') add('column-order', `columns 键序必须为 A,B,C，实际 ${colKeys.join(',')}`, `${tp}/columns`);

@@ -16,7 +16,6 @@ export interface PreviewResourceWorker {
 }
 
 export interface SandboxPreviewSample {
-  readonly key: 'sandbox';
   readonly condition: string;
   readonly arrivalLabel: string;
   readonly villagersLabel: string;
@@ -38,7 +37,6 @@ export interface DuelSideSample {
 }
 
 export interface DuelPreviewSample {
-  readonly key: 'duel';
   readonly condition: string;
   readonly left: DuelSideSample;
   readonly right: DuelSideSample;
@@ -51,19 +49,16 @@ export interface FormationUnitSample {
 }
 
 export interface FormationsPreviewSample {
-  readonly key: 'formations';
   readonly condition: string;
   readonly units: readonly [FormationUnitSample, FormationUnitSample];
 }
 
 export interface ProductionPreviewSample {
-  readonly key: 'production';
   readonly condition: string;
   readonly resources: readonly [PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker, PreviewResourceWorker];
 }
 
 export interface StrategyPreviewSample {
-  readonly key: 'strategy';
   readonly condition: string;
   readonly topics: readonly [string, string, ...string[]];
 }
@@ -89,7 +84,6 @@ export function previewResourcePath(resource: PreviewResourceWorker['resource'])
 
 export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
   sandbox: {
-    key: 'sandbox',
     condition: '到达城堡 17:51 · 33 村民',
     arrivalLabel: '到达城堡 17:51',
     villagersLabel: '33 村民',
@@ -107,7 +101,6 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
     },
   },
   duel: {
-    key: 'duel',
     condition: '近战接敌 · 0.5 秒',
     left: {
       icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' },
@@ -121,7 +114,6 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
     },
   },
   formations: {
-    key: 'formations',
     condition: '法兰克 · 帝王稳态',
     units: [
       { icon: { kind: 'unit', entityId: 569, pic: 2, fallback: '游' }, name: '游侠', count: 44 },
@@ -129,12 +121,10 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
     ],
   },
   strategy: {
-    key: 'strategy',
     condition: '竞技场',
     topics: ['墙外圣物', '隔墙拍堡', '直帝'],
   },
   production: {
-    key: 'production',
     condition: '持续生产村民和弩手',
     resources: [
       { resource: 'food', workers: 5, fallback: '食' },
@@ -146,5 +136,5 @@ export const TOOL_PREVIEW_SAMPLES: ToolPreviewSamples = {
 };
 
 export function isToolPreviewKey(key: string): key is ToolPreviewKey {
-  return key === 'sandbox' || key === 'duel' || key === 'formations' || key === 'strategy' || key === 'production';
+  return Object.hasOwn(TOOL_PREVIEW_SAMPLES, key);
 }

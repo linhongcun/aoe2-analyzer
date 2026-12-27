@@ -25,11 +25,13 @@ export interface StrategyShellMetaProps {
   readonly highlights?: readonly StrategyCivHighlight[];
   readonly boundaries?: readonly string[];
   readonly sourceSummaryLine?: string;
+  readonly headerDescription?: string;
   readonly onBackToWorkbench?: () => void;
 }
 
 export function StrategyWorkbenchShell({
   shared,
+  civMode,
   renderModel,
   invalidFields,
   notices,
@@ -51,27 +53,40 @@ export function StrategyWorkbenchShell({
   highlights,
   boundaries,
   sourceSummaryLine,
+  headerDescription,
   onBackToWorkbench,
 }: StrategyWorkbenchShellProps & StrategyShellMetaProps) {
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
+  const effectiveCivMode = civMode ?? shared.civMode ?? 'dual';
+  const isSingleCiv = effectiveCivMode === 'single';
   const copyDisabled = renderModel.copyDisabled || invalidFields.length > 0;
+  const scrollBehavior = (): ScrollBehavior =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
   const focusMatrix = () => {
     const el = document.getElementById('st-matrix-heading');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     el?.focus({ preventScroll: true });
   };
 
   const focusResults = () => {
-    const firstErr = renderModel.firstErrorFieldId ?? invalidFields.find((f) => f.fieldId)?.fieldId;
-    if (firstErr) {
-      const target = document.getElementById(firstErr);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target?.focus({ preventScroll: true });
+    if (invalidFields.length > 0) {
+      const candidateIds = [renderModel.firstErrorFieldId, ...invalidFields.map((f) => f.fieldId)].filter((x): x is string => Boolean(x));
+      for (const id of candidateIds) {
+        const target = document.getElementById(id);
+        if (target) {
+          target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+          target.focus({ preventScroll: true });
+          return;
+        }
+      }
+      const resetBtn = document.getElementById('st-banner-reset');
+      resetBtn?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      resetBtn?.focus({ preventScroll: true });
       return;
     }
     const el = document.getElementById('strategy-results');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     el?.focus({ preventScroll: true });
   };
 
@@ -86,11 +101,11 @@ export function StrategyWorkbenchShell({
   });
 
   return (
-    <section id="strategy-page" className="pane st-page">
+    <section id="strategy-page" className={`pane st-page${isSingleCiv ? ' is-single' : ''}`} data-civ-mode={effectiveCivMode}>
       <ToolPageHeader
         title="战略"
         crumb="战略"
-        description="按图推演资源与攻防。依据 DE 188329，持续扩充。"
+        description={headerDescription ?? '按图推演资源与攻防。依据 DE 188329，持续扩充。'}
         dock={
           <CalcDock
             actions={[
@@ -121,8 +136,17 @@ export function StrategyWorkbenchShell({
           <div className="st-banner-copy">
             {invalidFields.length > 0 && (
               <span>
-                部分条件无效：{invalidFields.map((f) => `${f.label}（${f.reason}）`).join(' ')}
-                已暂停受影响的计算、链接与分享。
+                {isSingleCiv ? (
+                  <>
+                    {invalidFields.map((f) => (f.reason.includes('不支持对手文明参数') || f.reason.startsWith('参数 ') ? f.reason : `${f.label}（${f.reason}）`)).join(' ')}
+                    {' '}已保留有效条件，暂停复制方案和工具链接。
+                  </>
+                ) : (
+                  <>
+                    部分条件无效：{invalidFields.map((f) => `${f.label}（${f.reason}）`).join(' ')}
+                    已暂停受影响的计算、链接与分享。
+                  </>
+                )}
               </span>
             )}
             {failureBanner && <span>{failureBanner.message}</span>}
@@ -131,7 +155,7 @@ export function StrategyWorkbenchShell({
             <button type="button" className="st-btn st-btn-secondary" onClick={failureBanner.onRetry}>重试</button>
           )}
           {(invalidFields.length > 0 || failureBanner?.onResetDefault) && (
-            <button type="button" className="st-btn st-btn-secondary" onClick={failureBanner?.onResetDefault ?? onResetTopic}>恢复默认条件</button>
+            <button id="st-banner-reset" type="button" className="st-btn st-btn-secondary" onClick={failureBanner?.onResetDefault ?? onResetTopic}>恢复默认条件</button>
           )}
         </div>
       )}
@@ -197,8 +221,9 @@ export function StrategyWorkbenchShell({
             rows56={renderModel.matrixRows56}
             pairSummary={renderModel.pairSummary}
             selfCiv={shared.civ}
-            oppCiv={shared.opp}
-            roleLabels={shared.topic === 'fast-imperial' ? { self: '攻方', opp: '守方' } : undefined}
+            oppCiv={isSingleCiv ? '' : shared.opp}
+            civMode={effectiveCivMode}
+            matrixSummaryLine={renderModel.matrixSummaryLine}
             onAssignCiv={onAssignCivFromMatrix}
             onBackToWorkbench={handleBack}
           />
@@ -210,6 +235,7 @@ export function StrategyWorkbenchShell({
           boundaries={boundaries ?? []}
           toolLinks={renderModel.toolLinks}
         />
+        {renderModel.footerExtra}
       </div>
     </section>
   );

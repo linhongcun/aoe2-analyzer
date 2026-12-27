@@ -1,6 +1,7 @@
 /**
- * 竞技场直帝专题 URL 编解码、类型定义与文明切换清洗（issue 2659）。
- * 从 strategyArenaFastImperial.ts 拆出以保持全部文件严格 <= 600 行。
+ * 竞技场直帝专题纯单方 URL 编解码、类型定义与文明切换清洗（issue 2661）。
+ * 移除全部对手与反制参数（dimp / dtcs / ctr），仅保留 12 个纯自身私有键；
+ * 严格保持全部文件 <= 600 物理行。
  */
 import type { Core } from '../data';
 import type { MapMatchSize, MapSpatialRouteId, TileRange } from './mapModelTypes';
@@ -18,10 +19,11 @@ export type FastImperialDistTier = 'p10' | 'p50' | 'p90';
 export type FastImperialRole = 'flank' | 'pocket';
 export type FastImperialTargetId = 117 | 155 | 487 | 82 | 109;
 export type FastImperialSiegeUnitId = 36 | 1709;
-export type FastImperialDtcs = 2 | 3 | 4;
+export type FastImperialRangeStatus = 'safe' | 'tie' | 'danger';
+export type FastImperialGoldThresholdState = 'under' | 'exact' | 'over' | 'deficit';
 
 export const FAST_IMPERIAL_OWN_QUERY_KEYS = [
-  'aimp', 'dimp', 'dtcs', 'post', 'ar', 'sw', 'pre', 'gtgt', 'gsu', 'gsn', 'se', 'gart', 'dtier', 'drole', 'ctr',
+  'aimp', 'post', 'ar', 'sw', 'pre', 'gtgt', 'gsu', 'gsn', 'se', 'gart', 'dtier', 'drole',
 ] as const;
 
 export const FAST_IMPERIAL_TARGETS: readonly { readonly id: FastImperialTargetId; readonly label: string }[] = [
@@ -44,14 +46,12 @@ export const FAST_IMPERIAL_BASE_PREREQ_BUILDINGS = [
 ] as const;
 
 const VALID_TARGET_IDS = new Set<number>([117, 155, 487, 82, 109]);
-const VALID_DTCS = new Set<number>([2, 3, 4]);
 const OWN_KEY_SET: ReadonlySet<string> = new Set(FAST_IMPERIAL_OWN_QUERY_KEYS);
+// 公共键含 opp：单文明专题的 opp 拒绝由工作台在通用校验前统一发出单条提示，此处不重复报未知键。
 const COMMON_KEY_SET: ReadonlySet<string> = new Set(['map', 'topic', 'size', 'civ', 'opp', 'age']);
 
 export interface FastImperialState {
   readonly aimp: number;
-  readonly dimp: number;
-  readonly dtcs: FastImperialDtcs;
   readonly post: number;
   readonly ar: number;
   readonly sw: number;
@@ -64,7 +64,6 @@ export interface FastImperialState {
   readonly gart: boolean;
   readonly dtier: FastImperialDistTier;
   readonly drole: FastImperialRole;
-  readonly ctr: number | null;
 }
 
 export interface FastImperialConflictFlag {
@@ -122,6 +121,13 @@ export interface FastImperialRouteSnapshot {
   readonly forwardWorkshopStatus: 'known' | 'unknown' | 'loading';
 }
 
+export interface FastImperialGoldSources {
+  readonly insideGold: number | null;
+  readonly mainGold: number | null;
+  readonly secondaryGold: number | null;
+  readonly insideStone: number | null;
+}
+
 export interface FastImperialGoldExposureSnapshot {
   readonly forwardCount: number;
   readonly totalSpawns: number;
@@ -137,7 +143,6 @@ export interface FastImperialGoldExposureSnapshot {
 
 export interface FastImperialTimelineLedger {
   readonly aimpSec: number;
-  readonly dimpSec: number;
   readonly chemReadySec: number;
   readonly hcCycleSec: number | null;
   readonly bbcCycleSec: number | null;
@@ -147,10 +152,9 @@ export interface FastImperialTimelineLedger {
   readonly firstBbcOutSec: number | null;
   readonly arriveWallSec: number | null;
   readonly secondBbcArriveWallSec: number | null;
+  readonly totalPrepAndMarchSec: number | null;
+  readonly rangeEarlyFireTiles: number;
   readonly rangeEarlyFireSec: number;
-  readonly ageLeadMin: number | null;
-  readonly effectivePushMin: number | null;
-  readonly windowExpired: boolean;
   readonly hcPreBuiltCount: number;
   readonly hcAfterImpAddedCount: number;
   readonly hcTotalCount: number;
@@ -160,23 +164,27 @@ export interface FastImperialTimelineLedger {
   readonly armyNoPreCost: Cost | null;
 }
 
+export interface FastImperialThreatRow {
+  readonly id: string;
+  readonly label: string;
+  readonly range: number;
+  readonly diff: number;
+  readonly status: FastImperialRangeStatus;
+  readonly isException?: boolean;
+}
+
 export interface FastImperialRangeDiffLedger {
   readonly cannonBaseRange: number;
   readonly cannonEffectiveRange: number;
   readonly seApplied: boolean;
   readonly gartApplied: boolean;
-  readonly castleCastleRange: number;
-  readonly castleImpRange: number;
-  readonly diffVsCastleCastle: number;
-  readonly diffVsCastleImp: number;
-  readonly oppHasRedemption: boolean;
-  readonly oppHasBlockPrinting: boolean;
-  readonly oppIsSaxons: boolean;
-  readonly monkCastleRange: number | null;
-  readonly monkImpRange: number | null;
-  readonly diffVsMonkCastle: number | null;
-  readonly diffVsMonkImp: number | null;
-  readonly monkWarning: string;
+  readonly threats: readonly FastImperialThreatRow[];
+}
+
+export interface FastImperialSiegeTargetRow {
+  readonly targetId: FastImperialTargetId;
+  readonly label: string;
+  readonly result: SiegeResult;
 }
 
 export interface FastImperialSiegeLedger {
@@ -184,6 +192,7 @@ export interface FastImperialSiegeLedger {
   readonly targetId: FastImperialTargetId;
   readonly count: number;
   readonly result: SiegeResult;
+  readonly allTargets: readonly FastImperialSiegeTargetRow[];
   readonly siegeConfig: SiegeConfig | null;
   readonly supported: boolean;
 }
@@ -199,9 +208,9 @@ export interface FastImperialAccess {
 
 export function createDefaultFastImperialState(): FastImperialState {
   return {
-    aimp: 20.5, dimp: 29, dtcs: 3, post: 5, ar: 2, sw: 1,
+    aimp: 20.5, post: 5, ar: 2, sw: 1,
     pre: true, preExplicit: false, gtgt: 82, gsu: 36, gsn: 2,
-    se: false, gart: false, dtier: 'p50', drole: 'flank', ctr: null,
+    se: false, gart: false, dtier: 'p50', drole: 'flank',
   };
 }
 
@@ -256,21 +265,14 @@ export function parseFastImperialQuery(
   const def = createDefaultFastImperialState();
   const access = getFastImperialAccess(core, trees, civ);
 
+  // 已退役参数（dimp / dtcs / ctr）及其他未知键逐键去重拒绝。
   for (const key of new Set(sp.keys())) {
     if (!COMMON_KEY_SET.has(key) && !OWN_KEY_SET.has(key)) {
-      invalid.push({ param: key, label: `未知参数 ${key}`, reason: `参数 ${key} 不适用于直帝专题。` });
+      invalid.push({ param: key, label: `参数 ${key}`, reason: `参数 ${key} 不适用于直帝专题。` });
     }
   }
 
-  const aimp = parseStrictDecimalParam(sp, 'aimp', '攻方抵帝', 18, 24, 2, def.aimp, invalid, 'fi-aimp').value;
-  const dimp = parseStrictDecimalParam(sp, 'dimp', '守方抵帝', 22, 35, 2, def.dimp, invalid, 'fi-dimp').value;
-  const rawDtcs = readSingleToken(sp, 'dtcs', '守方城镇中心', invalid, 'fi-dtcs');
-  let dtcs: FastImperialDtcs = def.dtcs;
-  if (rawDtcs !== null) {
-    const n = Number(rawDtcs);
-    if (/^\d+$/u.test(rawDtcs) && VALID_DTCS.has(n)) dtcs = n as FastImperialDtcs;
-    else invalid.push({ param: 'dtcs', fieldId: 'fi-dtcs', label: '守方城镇中心', reason: '守方城镇中心须为 2、3 或 4。' });
-  }
+  const aimp = parseStrictDecimalParam(sp, 'aimp', '抵帝时刻', 18, 24, 2, def.aimp, invalid, 'fi-aimp').value;
   const post = parseStrictDecimalParam(sp, 'post', '抵帝后观察', 0, 10, 2, def.post, invalid, 'fi-post').value;
   const ar = parseStrictIntParam(sp, 'ar', '靶场座数', 1, 4, def.ar, invalid, 'fi-ar');
   const sw = parseStrictIntParam(sp, 'sw', '攻城厂座数', 1, 2, def.sw, invalid, 'fi-sw');
@@ -334,7 +336,7 @@ export function parseFastImperialQuery(
     else invalid.push({ param: 'dtier', fieldId: 'fi-dtier', label: '推进距离', reason: '推进距离分位须为 p10、p50 或 p90。' });
   }
 
-  const rawDrole = readSingleToken(sp, 'drole', '攻方位置', invalid, 'fi-drole');
+  const rawDrole = readSingleToken(sp, 'drole', '团战位置', invalid, 'fi-drole');
   let drole: FastImperialRole = def.drole;
   if (rawDrole !== null) {
     if (rawDrole === 'flank' || rawDrole === 'pocket') {
@@ -345,20 +347,12 @@ export function parseFastImperialQuery(
         drole = rawDrole;
       }
     } else {
-      invalid.push({ param: 'drole', fieldId: 'fi-drole', label: '攻方位置', reason: '攻方位置须为 flank 或 pocket。' });
+      invalid.push({ param: 'drole', fieldId: 'fi-drole', label: '团战位置', reason: '团战位置须为 flank 或 pocket。' });
     }
   }
 
-  const rawCtr = readSingleToken(sp, 'ctr', '典型战局', invalid, 'fi-ctr');
-  let ctr: number | null = null;
-  if (rawCtr !== null) {
-    const n = Number(rawCtr);
-    if (/^[1-6]$/u.test(rawCtr)) ctr = n;
-    else invalid.push({ param: 'ctr', fieldId: 'fi-ctr', label: '典型战局', reason: '典型战局序号须为 1–6。' });
-  }
-
   return {
-    state: { aimp, dimp, dtcs, post, ar, sw, pre, preExplicit: preRes.present, gtgt, gsu, gsn, se, gart, dtier, drole, ctr },
+    state: { aimp, post, ar, sw, pre, preExplicit: preRes.present, gtgt, gsu, gsn, se, gart, dtier, drole },
     invalidFields: invalid,
     conflicts,
     droppedNotices,
@@ -368,8 +362,6 @@ export function parseFastImperialQuery(
 export function encodeFastImperialQuery(state: FastImperialState, size: MapMatchSize, civ: string): Readonly<Record<string, string | undefined>> {
   return {
     aimp: state.aimp !== 20.5 ? String(state.aimp) : undefined,
-    dimp: state.dimp !== 29 ? String(state.dimp) : undefined,
-    dtcs: state.dtcs !== 3 ? String(state.dtcs) : undefined,
     post: state.post !== 5 ? String(state.post) : undefined,
     ar: state.ar !== 2 ? String(state.ar) : undefined,
     sw: state.sw !== 1 ? String(state.sw) : undefined,
@@ -381,7 +373,6 @@ export function encodeFastImperialQuery(state: FastImperialState, size: MapMatch
     gart: state.gart ? '1' : undefined,
     dtier: state.dtier !== 'p50' ? state.dtier : undefined,
     drole: (size === '3v3' || size === '4v4') && state.drole !== 'flank' ? state.drole : undefined,
-    ctr: state.ctr !== null ? String(state.ctr) : undefined,
   };
 }
 
@@ -409,10 +400,7 @@ export function sanitizeFastImperialForCiv(
 
 export type FastImperialEditableKey = keyof Omit<FastImperialState, 'preExplicit'>;
 
-/**
- * 按键增量更新直帝专题 URL 查询参数：
- * 仅修改 changedKeys（若新值等于默认则 delete 以消除原非法值），完整保留其余未触碰的原始参数（含非法参数）。
- */
+/** 按键增量更新直帝专题 URL 查询参数，完整保留其余未触碰的原始参数（含未修复错误与退役参数）。 */
 export function patchFastImperialQuery(
   currentSp: URLSearchParams,
   nextState: FastImperialState,
@@ -430,24 +418,15 @@ export function patchFastImperialQuery(
   return next;
 }
 
-/**
- * 仅更新单侧攻方或守方文明（绝不触碰另一侧或无关原始非法参数），
- * 切攻方时仅清理对新攻方已不适用的合法标记（gsu=1709、se=1、gart=1、非波希米亚的合法 pre=0/1），
- * 并返回被清理项文案列表供统一提示。
- */
+/** 仅更新直帝文明（绝不写入 opp，也绝不误清未修复的原始非法或退役参数）。 */
 export function patchFastImperialCiv(
   currentSp: URLSearchParams,
-  role: 'civ' | 'opp',
   nextCivEn: string,
   core: Core,
   trees: Trees,
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
   const next = new URLSearchParams(currentSp);
   const removedLabels: string[] = [];
-  if (role === 'opp') {
-    next.set('opp', nextCivEn);
-    return { nextSp: next, removedLabels };
-  }
   next.set('civ', nextCivEn);
   const access = getFastImperialAccess(core, trees, nextCivEn);
   if (next.getAll('gsu').length === 1 && next.get('gsu') === '1709' && !access.hasBombard) {
@@ -472,9 +451,7 @@ export function patchFastImperialCiv(
   return { nextSp: next, removedLabels };
 }
 
-/**
- * 仅更新对局规模并在切回 1v1/2v2 时清理合法的攻方位置 drole（保留所有未修复的原始非法参数）。
- */
+/** 仅更新对局规模并在切回 1v1/2v2 时清理合法的团战位置 drole（保留未修复的原始非法参数）。 */
 export function patchFastImperialSize(
   currentSp: URLSearchParams,
   nextSize: MapMatchSize,
@@ -487,7 +464,7 @@ export function patchFastImperialSize(
     const raw = next.get('drole');
     if (raw === 'flank' || raw === 'pocket') {
       next.delete('drole');
-      removedLabels.push('攻方位置');
+      removedLabels.push('团战位置');
     }
   }
   return { nextSp: next, removedLabels };

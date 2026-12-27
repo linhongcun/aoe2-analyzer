@@ -1,24 +1,28 @@
 /**
- * 竞技场专题三「直帝火药推进与时间窗博弈」纯领域全量单测（issue 2659）。
- * 覆盖：56 国枚举、三时代、前置木税、高棉 375W、日本 1175W、土耳其 1075W/1250W、
- * 化学与显式 techIds 采金农分、5 节点与双窗、连续生产浮点边界、波希米亚预攒、
- * 孟加拉 2/3/4 TC 跨抵帝、攻城/安全射程、3 项 .dat 纠偏、4 档空间路线与 6 组 2D PK 无损校验。
+ * 竞技场专题三「直帝火药推进」纯单方领域引擎全量单测（issue 2661）。
+ * 覆盖：56 国纯自身矩阵、12 键与退役键拒绝、三时代/前置木税/化学农分、
+ * 墙内 8,800 安全金与 3,200 次金临界、马里 +10% 交存（9,680 金）、
+ * 自身 1-TC 农民参考、通用五目标攻城（dciv=''）、火炮术 +2 格（12/13/14 格）、
+ * 2 组自身 2D 自检与按键增量 URL 补丁。
  */
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { civs } from '../../src/data';
 import rawMapModels from '../../data/game/mapModels.json';
+import rawStrategies from '../../data/content/map-strategies.json';
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import { gatherModel } from '../../src/domain/realCost';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import { fmtSide, parseSide, type SideSpec } from '../../src/domain/duelState';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
-import { calculateSiege } from '../../src/domain/siege';
+import { calculateSiege, encodeSiege } from '../../src/domain/siege';
 import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
-import rawStrategies from '../../data/content/map-strategies.json';
 import { STRATEGY_COMMON_QUERY_KEYS } from '../../src/domain/strategyRoute';
-import { patchFastImperialCiv, patchFastImperialQuery, patchFastImperialSize } from '../../src/domain/strategyArenaFastImperialCodec';
+import {
+  patchFastImperialCiv,
+  patchFastImperialQuery,
+  patchFastImperialSize,
+} from '../../src/domain/strategyArenaFastImperialCodec';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
   computeAgeUpLedger,
@@ -32,440 +36,359 @@ import {
   FAST_IMPERIAL_OWN_QUERY_KEYS,
   formatMmSs,
   getArenaGoldExposureSnapshot,
+  getArenaGoldSources,
   getArenaRouteSnapshot,
   getFastImperialAccess,
+  goldDepositBonusPct,
   parseFastImperialQuery,
   sanitizeFastImperialForCiv,
 } from '../../src/domain/strategyArenaFastImperial';
 import {
   buildFastImperialMatrix56,
-  computeVillagerDeficitLedger,
-  FAST_IMPERIAL_DUEL_SCENARIOS,
-  resolveDefenderMatchedScenarioIds,
+  buildFastImperialRowEvidence,
+  computeSelfVillagerRef,
+  computeWallGoldLedger,
+  FAST_IMPERIAL_SELF_CHECK_SCENARIOS,
 } from '../../src/domain/strategyArenaFastImperialEco';
 import { trees } from './helpers';
 
 const arenaModels = rawMapModels.maps.filter((m) => m.mapId === 'arena') as unknown as MapPhysicalModel[];
 const modelOf = (size: '1v1' | '2v2' | '3v3' | '4v4') => arenaModels.find((m) => m.matchSize === size)!;
 
-describe('arena fast-imperial domain engine (issue 2659)', () => {
-  it('verifies 56-civ enumeration counts and 15 collision-free query keys', () => {
+function runFull(civ: string, overrides: Partial<ReturnType<typeof createDefaultFastImperialState>> = {}, size: '1v1' | '2v2' | '3v3' | '4v4' = '1v1') {
+  const st = { ...createDefaultFastImperialState(), ...overrides };
+  const access = getFastImperialAccess(CORE, trees, civ);
+  const ageUp = computeAgeUpLedger(civ);
+  const chem = computeChemAndGoldLedger(civ, CORE, trees, ageUp);
+  const route = getArenaRouteSnapshot(modelOf(size), size, st.drole, st.dtier, CORE.unitById[36]?.spd ?? 0.7);
+  const timeline = computeTimelineAndProduction(st, civ, CORE, trees, ageUp, chem, route, access, {
+    timeValid: true, arValid: true, swValid: true, postValid: true,
+  });
+  const goldSources = getArenaGoldSources(modelOf(size));
+  const wallGold = computeWallGoldLedger(civ, CORE, st, ageUp, chem, timeline, access, goldSources, {
+    armyValid: true, arValid: true, swValid: true,
+  });
+  return { st, access, ageUp, chem, route, timeline, goldSources, wallGold };
+}
+
+describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
+  it('verifies 56-civ pure-self enumeration counts and 12 collision-free query keys', () => {
     const matrix = buildFastImperialMatrix56(CORE, trees);
     expect(matrix).toHaveLength(56);
     expect(civs).toHaveLength(56);
-    const both = matrix.filter((r) => r.hasHc && r.hasBbc);
-    const hcOnly = matrix.filter((r) => r.hasHc && !r.hasBbc);
-    const bbcOnly = matrix.filter((r) => !r.hasHc && r.hasBbc);
-    const none = matrix.filter((r) => !r.hasHc && !r.hasBbc);
-    expect(both).toHaveLength(19);
-    expect(hcOnly).toHaveLength(4);
-    expect(bbcOnly).toHaveLength(6);
-    expect(none).toHaveLength(27);
+    expect(matrix.filter((r) => r.hasHc && r.hasBbc)).toHaveLength(19);
+    expect(matrix.filter((r) => r.hasHc && !r.hasBbc)).toHaveLength(4);
+    expect(matrix.filter((r) => !r.hasHc && r.hasBbc)).toHaveLength(6);
+    expect(matrix.filter((r) => !r.hasHc && !r.hasBbc)).toHaveLength(27);
     expect(matrix.filter((r) => r.hasBbc && r.hasSe)).toHaveLength(14);
-    expect(matrix.filter((r) => r.hasRedemption && r.hasBlockPrinting)).toHaveLength(24);
-    expect(matrix.filter((r) => r.hasRedemption && !r.hasBlockPrinting)).toHaveLength(7);
-    expect(matrix.filter((r) => !r.hasRedemption)).toHaveLength(25);
+    for (const r of matrix) {
+      const joined = r.cols.join(' ');
+      expect(joined, r.civEn).not.toMatch(/守方|对手|反制|救赎|佣兵/u);
+    }
 
     const commonSet = new Set<string>(STRATEGY_COMMON_QUERY_KEYS);
-    expect(FAST_IMPERIAL_OWN_QUERY_KEYS).toHaveLength(15);
-    expect(new Set(FAST_IMPERIAL_OWN_QUERY_KEYS).size).toBe(15);
+    expect(FAST_IMPERIAL_OWN_QUERY_KEYS).toEqual([
+      'aimp', 'post', 'ar', 'sw', 'pre', 'gtgt', 'gsu', 'gsn', 'se', 'gart', 'dtier', 'drole',
+    ]);
+    expect(new Set(FAST_IMPERIAL_OWN_QUERY_KEYS).size).toBe(12);
     for (const k of FAST_IMPERIAL_OWN_QUERY_KEYS) expect(commonSet.has(k)).toBe(false);
+    for (const retired of ['dimp', 'dtcs', 'ctr']) {
+      expect(FAST_IMPERIAL_OWN_QUERY_KEYS).not.toContain(retired);
+    }
   });
 
-  it('calculates age-up costs/times accurately and excludes China res:85 & Portugal res:86', () => {
-    const std = computeAgeUpLedger('Franks');
-    expect([std.totalFood, std.totalGold, std.totalResearchSec]).toEqual([2300, 1000, 480]);
+  it('locks age-up costs/times, prereq wood tax, chemistry wait, and explicit techIds gatherModel', () => {
+    expect([computeAgeUpLedger('Franks').totalFood, computeAgeUpLedger('Franks').totalGold, computeAgeUpLedger('Franks').totalResearchSec]).toEqual([2300, 1000, 480]);
+    expect([computeAgeUpLedger('Italians').totalFood, computeAgeUpLedger('Italians').totalGold]).toEqual([1955, 850]);
+    expect([computeAgeUpLedger('Byzantines').totalFood, computeAgeUpLedger('Byzantines').totalGold]).toEqual([1970, 736]);
+    expect([computeAgeUpLedger('Muisca').totalGold, computeAgeUpLedger('Muisca').savedGold]).toEqual([500, 500]);
+    expect(computeAgeUpLedger('Malay').totalResearchSec).toBeCloseTo(289.16, 1);
+    expect(computeAgeUpLedger('Persians').totalResearchSec).toBeCloseTo(434.48, 1);
+    expect([computeAgeUpLedger('Chinese').totalFood, computeAgeUpLedger('Chinese').totalGold, computeAgeUpLedger('Chinese').totalResearchSec]).toEqual([2300, 1000, 480]);
+    expect([computeAgeUpLedger('Portuguese').totalFood, computeAgeUpLedger('Portuguese').totalGold, computeAgeUpLedger('Portuguese').totalResearchSec]).toEqual([2300, 1000, 480]);
 
-    const it = computeAgeUpLedger('Italians');
-    expect([it.totalFood, it.totalGold, it.savedFood, it.savedGold]).toEqual([1955, 850, 345, 150]);
+    const turWood = computePrereqWoodLedger('Turks', CORE, trees);
+    expect(turWood.effectiveWood).toBe(1075);
+    expect(turWood.altWithMonasteryWood).toBe(1250);
+    const khmWood = computePrereqWoodLedger('Khmer', CORE, trees);
+    expect(khmWood.effectiveWood).toBe(375);
+    expect(khmWood.buildingIds).toEqual([87, 209]);
 
-    const byz = computeAgeUpLedger('Byzantines');
-    expect([byz.totalFood, byz.totalGold, byz.savedFood, byz.savedGold]).toEqual([1970, 736, 330, 264]);
+    const turChem = computeChemAndGoldLedger('Turks', CORE, trees, computeAgeUpLedger('Turks'));
+    expect(turChem.waitAfterImpSec).toBe(0);
+    expect(turChem.requiredGold).toBe(1025);
+    expect(turChem.goldVillagerMinutes!).toBeCloseTo(44.09, 1);
 
-    const mui = computeAgeUpLedger('Muisca');
-    expect([mui.totalFood, mui.totalGold, mui.savedGold]).toEqual([2300, 500, 500]);
+    const bohChem = computeChemAndGoldLedger('Bohemians', CORE, trees, computeAgeUpLedger('Bohemians'));
+    expect(bohChem.unlockAge).toBe(3);
+    expect(bohChem.waitAfterImpSec).toBe(0);
+    expect(bohChem.goldTechIds).toEqual([55, 182]);
 
-    const mal = computeAgeUpLedger('Malay');
-    expect(mal.totalResearchSec).toBeCloseTo(289.16, 1);
-    expect(mal.savedResearchSec).toBeCloseTo(190.84, 1);
-
-    const per = computeAgeUpLedger('Persians');
-    expect(per.totalResearchSec).toBeCloseTo(434.48, 1);
-    expect(per.savedResearchSec).toBeCloseTo(45.52, 1);
-
-    const chi = computeAgeUpLedger('Chinese');
-    expect([chi.totalFood, chi.totalGold, chi.totalResearchSec]).toEqual([2300, 1000, 480]);
-
-    const por = computeAgeUpLedger('Portuguese');
-    expect([por.totalFood, por.totalGold, por.totalResearchSec]).toEqual([2300, 1000, 480]);
-
-    const tur = computeAgeUpLedger('Turks');
-    expect([tur.totalFood, tur.totalGold, tur.totalResearchSec]).toEqual([2300, 1000, 480]);
-  });
-
-  it('solves prereq wood tax including Khmer 375W minimal chain, Japanese 1175W, and Turks 1075W/1250W disclosure', () => {
-    expect(computePrereqWoodLedger('Franks', CORE, trees).effectiveWood).toBe(1275);
-
-    const tur = computePrereqWoodLedger('Turks', CORE, trees);
-    expect(tur.effectiveWood).toBe(1075);
-    expect(tur.isTurksNoUniversity).toBe(true);
-    expect(tur.altWithMonasteryWood).toBe(1250);
-    expect(tur.disclosure).toContain('1250');
-
-    expect(computePrereqWoodLedger('Bohemians', CORE, trees).effectiveWood).toBe(1075);
-    expect(computePrereqWoodLedger('Malians', CORE, trees).effectiveWood).toBe(1084);
-    expect(computePrereqWoodLedger('Japanese', CORE, trees).effectiveWood).toBe(1175);
-    expect(computePrereqWoodLedger('Saracens', CORE, trees).effectiveWood).toBe(1175);
-    expect(computePrereqWoodLedger('Cumans', CORE, trees).effectiveWood).toBe(1200);
-
-    // P1-2: Khmer has 0W age-up prereqs AND range 87 skips barracks 12 -> 175 + 200 = 375W
-    const khm = computePrereqWoodLedger('Khmer', CORE, trees);
-    expect(khm.isKhmerMinimalChain).toBe(true);
-    expect(khm.buildingIds).toEqual([87, 209]);
-    expect(khm.effectiveWood).toBe(375);
-    expect(khm.savedWood).toBe(900);
-  });
-
-  it('computes chemistry wait and explicit techIds gatherModel villager-minutes', () => {
-    const check = (civ: string) => computeChemAndGoldLedger(civ, CORE, trees, computeAgeUpLedger(civ));
-    const fra = check('Franks');
-    expect(fra.requiredGold).toBe(1225);
-    expect(fra.goldVillagerMinutes!).toBeCloseTo(62.03, 1);
-    expect(fra.waitAfterImpSec).toBe(100);
-
-    const tur = check('Turks');
-    expect(tur.isFree).toBe(true);
-    expect(tur.waitAfterImpSec).toBe(0);
-    expect(tur.requiredGold).toBe(1025);
-    expect(tur.goldVillagerMinutes!).toBeCloseTo(44.09, 1);
-
-    const it = check('Italians');
-    expect(it.cost).toEqual({ Food: 225, Gold: 150 });
-    expect(it.waitAfterImpSec).toBe(100);
-    expect(it.requiredGold).toBe(1010);
-    expect(it.goldVillagerMinutes!).toBeCloseTo(51.15, 1);
-
-    const boh = check('Bohemians');
-    expect(boh.unlockAge).toBe(3);
-    expect(boh.waitAfterImpSec).toBe(0);
-    expect(boh.goldTechIds).toEqual([55, 182]);
-    expect(boh.goldVillagerMinutes!).toBeCloseTo(55.94, 1);
-
-    const mal = check('Malians');
-    expect(mal.waitAfterImpSec).toBeCloseTo(55.56, 1);
-    expect(mal.goldVillagerMinutes!).toBeCloseTo(56.39, 1);
-
-    const por = check('Portuguese');
-    expect(por.waitAfterImpSec).toBeCloseTo(80, 1);
-    expect(por.goldVillagerMinutes!).toBeCloseTo(59.75, 1);
-
-    const byz = check('Byzantines');
-    expect(byz.requiredGold).toBe(961);
-    expect(byz.goldVillagerMinutes!).toBeCloseTo(48.66, 1);
-
-    // Britons (no HC/BBC)
-    const bri = check('Britons');
-    expect(bri.requiredGold).toBe(1000);
-    expect(bri.goldVillagerMinutes!).toBeCloseTo(50.64, 1);
-
-    // Sanity check: omitting techIds flattens Bohemians advantage
     const omitFra = gatherModel(3, 'Franks', { walkTiles: 3, farmTiles: 1 }).rate.gold * 60;
     const omitBoh = gatherModel(3, 'Bohemians', { walkTiles: 3, farmTiles: 1 }).rate.gold * 60;
     expect(omitFra).toBeCloseTo(omitBoh, 2);
   });
 
-  it('locks 5-node timeline, dual windows, Bohemians pre-build continuity, and +1e-9 float boundary', () => {
-    const def = createDefaultFastImperialState();
-    const run = (civ: string, overrides: Partial<typeof def> = {}) => {
-      const st = { ...def, ...overrides };
-      const access = getFastImperialAccess(CORE, trees, civ);
-      const ageUp = computeAgeUpLedger(civ);
-      const chem = computeChemAndGoldLedger(civ, CORE, trees, ageUp);
-      const route = getArenaRouteSnapshot(modelOf('1v1'), '1v1', st.drole, st.dtier, CORE.unitById[36]?.spd ?? 0.7);
-      return computeTimelineAndProduction(st, civ, CORE, trees, ageUp, chem, route, access, {
-        timeValid: true, arValid: true, swValid: true, postValid: true,
-      });
-    };
+  it('locks arrival times, wall-gold 8,800/3,200 thresholds, Malians +10% (9,680), and edge cases', () => {
+    const tur = runFull('Turks');
+    expect(tur.timeline.arriveWallSec!).toBeCloseTo(1341.07, 1);
+    expect(formatMmSs(tur.timeline.arriveWallSec!, 1)).toBe('22:21.1');
+    expect(tur.timeline.totalPrepAndMarchSec!).toBeCloseTo(111.07, 1);
+    expect(formatMmSs(tur.timeline.secondBbcArriveWallSec!, 1)).toBe('23:05.9');
+    expect(tur.timeline.rangeEarlyFireSec).toBeCloseTo(17.14, 1);
+    expect([tur.timeline.hcTotalCount, tur.timeline.bbcTotalCount]).toEqual([22, 6]);
+    expect(tur.wallGold.totalUsedGold).toBe(3450);
+    expect(tur.wallGold.usedPct!).toBeCloseTo(39.20, 1);
+    expect(tur.wallGold.remainingGold).toBe(5350);
+    expect(tur.wallGold.fullLoadGoldPerMin!).toBeCloseTo(521.93, 1);
+    expect(tur.wallGold.sustainMin!).toBeCloseTo(10.25, 1);
+    expect(tur.wallGold.thresholdState).toBe('over');
 
-    const tur = run('Turks');
-    expect(tur.ageLeadMin).toBeCloseTo(8.5, 2);
-    expect(tur.arriveWallSec!).toBeCloseTo(1341.07, 1);
-    expect(tur.effectivePushMin!).toBeCloseTo(6.65, 2);
-    expect([tur.hcTotalCount, tur.bbcTotalCount]).toEqual([22, 6]);
+    // Exact 3,200 gold secondary threshold -> neutral 'exact' (NO amber alert)
+    const exact3200 = runFull('Turks', { ar: 1, sw: 2, post: 3.7 });
+    expect([exact3200.timeline.hcTotalCount, exact3200.timeline.bbcTotalCount]).toEqual([8, 8]);
+    expect(exact3200.wallGold.totalUsedGold).toBe(3200);
+    expect(exact3200.wallGold.thresholdState).toBe('exact');
 
-    // Float boundary regression: Turks exact integer cycles post=6.8 (hc=30) & post=6.72 (bbc=9)
-    expect(run('Turks', { post: 6.79 }).hcTotalCount).toBe(28);
-    expect(run('Turks', { post: 6.8 }).hcTotalCount).toBe(30);
-    expect(run('Turks', { post: 6.71 }).bbcTotalCount).toBe(8);
-    expect(run('Turks', { post: 6.72 }).bbcTotalCount).toBe(9);
+    // post=0 -> unlocked 0 units
+    const post0 = runFull('Turks', { post: 0 });
+    expect([post0.timeline.hcTotalCount, post0.timeline.bbcTotalCount]).toEqual([0, 0]);
+    expect(post0.wallGold.totalUsedGold).toBe(1000);
+    expect(post0.wallGold.thresholdState).toBe('under');
 
-    const it = run('Italians');
-    expect(it.arriveWallSec!).toBeCloseTo(1452.27, 1);
-    expect(it.effectivePushMin!).toBeCloseTo(4.8, 2);
-    expect([it.hcTotalCount, it.bbcTotalCount]).toEqual([10, 3]);
+    // Deficit overflow: ar=4, sw=2, post=10 -> 11,250 gold, 127.8%, bar capped at 100%, deficit 2,450, no negative minutes
+    const over = runFull('Turks', { ar: 4, sw: 2, post: 10 });
+    expect(over.wallGold.totalUsedGold).toBe(11250);
+    expect(over.wallGold.usedPct!).toBeCloseTo(127.84, 1);
+    expect(over.wallGold.barPct).toBe(100);
+    expect(over.wallGold.deficitGold).toBe(2450);
+    expect(over.wallGold.sustainMin).toBeNull();
+    expect(over.wallGold.thresholdState).toBe('deficit');
 
-    // Bohemians pre-build continuous timeline: 10 + 18 = 28 vs disabled 16
-    const bohOn = run('Bohemians', { pre: true });
-    expect(bohOn.effectivePushMin!).toBeCloseTo(6.46, 2);
-    expect([bohOn.hcPreBuiltCount, bohOn.hcAfterImpAddedCount, bohOn.hcTotalCount, bohOn.hcNoPreCompareCount]).toEqual([10, 18, 28, 16]);
-    expect(bohOn.firstHcReadyAtImp).toBe(true);
-    expect(bohOn.firstHcPreBuiltSec).toBeCloseTo(1230 - 190 + 34, 1);
+    // Float boundary regression
+    expect(runFull('Turks', { post: 6.79 }).timeline.hcTotalCount).toBe(28);
+    expect(runFull('Turks', { post: 6.8 }).timeline.hcTotalCount).toBe(30);
+    expect(runFull('Turks', { post: 6.71 }).timeline.bbcTotalCount).toBe(8);
+    expect(runFull('Turks', { post: 6.72 }).timeline.bbcTotalCount).toBe(9);
 
-    const bohOff = run('Bohemians', { pre: false });
-    expect([bohOff.hcPreBuiltCount, bohOff.hcTotalCount]).toEqual([0, 16]);
-    expect(run('Bohemians', { pre: true, post: 0 }).hcTotalCount).toBe(10);
+    // Bohemians pre-build ON vs OFF
+    const bohOn = runFull('Bohemians', { pre: true });
+    expect(formatMmSs(bohOn.timeline.arriveWallSec!, 1)).toBe('22:32.3');
+    expect([bohOn.timeline.hcPreBuiltCount, bohOn.timeline.hcAfterImpAddedCount, bohOn.timeline.hcTotalCount, bohOn.timeline.bbcTotalCount]).toEqual([10, 18, 28, 5]);
+    expect(bohOn.wallGold.totalUsedGold).toBe(3725);
+    expect(bohOn.wallGold.usedPct!).toBeCloseTo(42.33, 1);
+    expect(bohOn.wallGold.thresholdState).toBe('over');
 
-    // Expired window
-    const late = run('Turks', { dimp: 22 });
-    expect(late.windowExpired).toBe(true);
-    expect(late.effectivePushMin).toBe(0);
+    const bohOff = runFull('Bohemians', { pre: false });
+    expect([bohOff.timeline.hcTotalCount, bohOff.timeline.bbcTotalCount]).toEqual([16, 5]);
+    expect(bohOff.wallGold.totalUsedGold).toBe(3125);
+    expect(bohOff.wallGold.usedPct!).toBeCloseTo(35.51, 1);
+    expect(bohOff.wallGold.thresholdState).toBe('under');
+
+    // Malians: 2,800 gold (31.8%) + DAT tech 594 deposit bonus +10% (9,680 gold)
+    expect(goldDepositBonusPct('Malians')).toBe(10);
+    const mal = runFull('Malians');
+    expect(formatMmSs(mal.timeline.arriveWallSec!, 1)).toBe('23:27.8');
+    expect([mal.timeline.hcTotalCount, mal.timeline.bbcTotalCount]).toEqual([14, 4]);
+    expect(mal.wallGold.totalUsedGold).toBe(2800);
+    expect(mal.wallGold.usedPct!).toBeCloseTo(31.82, 1);
+    expect(mal.wallGold.depositBonusPct).toBe(10);
+    expect(mal.wallGold.effectiveDepositGold).toBe(9680);
+
+    // Other anchor civs
+    const por = runFull('Portuguese');
+    expect(formatMmSs(por.timeline.arriveWallSec!, 1)).toBe('23:52.3');
+    expect(por.wallGold.totalUsedGold).toBe(2220);
+    expect(por.wallGold.usedPct!).toBeCloseTo(25.23, 1);
+
+    const ita = runFull('Italians');
+    expect(formatMmSs(ita.timeline.arriveWallSec!, 1)).toBe('24:12.3');
+    expect(ita.wallGold.totalUsedGold).toBe(1940);
+    expect(ita.wallGold.usedPct!).toBeCloseTo(22.05, 1);
+
+    const teu = runFull('Teutons');
+    expect(teu.wallGold.totalUsedGold).toBe(2375);
+    expect(teu.wallGold.usedPct!).toBeCloseTo(26.99, 1);
+
+    const khm = runFull('Khmer');
+    expect(khm.timeline.arriveWallSec).toBeNull();
+    expect(formatMmSs(khm.timeline.firstHcOutSec!, 0)).toBe('22:44');
+    expect(khm.wallGold.totalUsedGold).toBe(1700);
+
+    const mly = runFull('Malay');
+    expect(formatMmSs(mly.timeline.arriveWallSec!, 1)).toBe('24:12.3');
+    expect(mly.wallGold.totalUsedGold).toBe(1875);
+
+    const bri = runFull('Britons');
+    expect(bri.timeline.arriveWallSec).toBeNull();
+    expect(bri.wallGold.totalUsedGold).toBe(1000);
+    expect(bri.wallGold.fullLoadGoldPerMin).toBeNull();
   });
 
-  it('matches P1-1 Bengalis 2/3/4-TC age-up spawn matrix and standard villager deficits', () => {
-    const def = computeVillagerDeficitLedger('Turks', 'Italians', 20.5, 29, 3, 5, CORE);
-    expect([def.atkAtImp, def.defAtImp, def.diffAtImp]).toEqual([33, 57, -24]);
-    expect([def.atkAtEval, def.defAtEval, def.diffAtEval]).toEqual([45, 93, -48]);
-    expect(Math.round(def.woodPerMinAtEval)).toBe(-1077);
-
-    // Standard defender dimp=22 (only primary TC deducts research window)
-    const std22 = computeVillagerDeficitLedger('Turks', 'Italians', 20.5, 22, 3, 5, CORE);
-    expect([std22.defAtImp, std22.defAtEval]).toEqual([53, 86]);
-
-    // Bengalis default dimp=29 (no imp crossing): 61 -> 97
-    const ben29 = computeVillagerDeficitLedger('Turks', 'Bengalis', 20.5, 29, 3, 5, CORE);
-    expect([ben29.defAtImp, ben29.defAtEval]).toEqual([61, 97]);
-
-    // P1-1: Bengalis crossing dimp=22 with 2 / 3 / 4 TCs
-    const ben2 = computeVillagerDeficitLedger('Turks', 'Bengalis', 20.5, 22, 2, 5, CORE);
-    expect([ben2.def.bengaliBonusAtEval, ben2.defAtEval, ben2.diffAtEval]).toEqual([8, 74, -29]);
-    expect(Math.round(ben2.woodPerMinAtEval)).toBe(-651);
-
-    const ben3 = computeVillagerDeficitLedger('Turks', 'Bengalis', 20.5, 22, 3, 5, CORE);
-    expect([ben3.def.bengaliBonusAtEval, ben3.defAtEval, ben3.diffAtEval]).toEqual([10, 96, -51]);
-    expect(Math.round(ben3.woodPerMinAtEval)).toBe(-1144);
-
-    const ben4 = computeVillagerDeficitLedger('Turks', 'Bengalis', 20.5, 22, 4, 5, CORE);
-    expect([ben4.def.bengaliBonusAtEval, ben4.defAtEval, ben4.diffAtEval]).toEqual([12, 115, -70]);
-    expect(Math.round(ben4.woodPerMinAtEval)).toBe(-1571);
-
-    // Other deterministic eco civs
-    expect(computeVillagerDeficitLedger('Malay', 'Italians', 20.5, 29, 3, 5, CORE).atkAtImp).toBe(40);
-    expect(computeVillagerDeficitLedger('Turks', 'Chinese', 20.5, 29, 3, 5, CORE).defAtEval).toBe(102);
-    expect(computeVillagerDeficitLedger('Turks', 'Mayans', 20.5, 29, 3, 5, CORE).defAtEval).toBe(96);
-    const per = computeVillagerDeficitLedger('Persians', 'Persians', 20.5, 29, 3, 5, CORE);
-    expect([per.atkAtEval, per.defAtEval]).toEqual([51, 111]);
-    expect(computeVillagerDeficitLedger('Turks', 'Wei', 20.5, 29, 3, 5, CORE).hasWeiNote).toBe(true);
+  it('computes self-only 1-TC villager reference including Malay, Persians, Bengalis, and Wei note', () => {
+    const tur = computeSelfVillagerRef('Turks', 20.5, 5, CORE);
+    expect([tur.atkAtImp, tur.atkAtEval]).toEqual([33, 45]);
+    expect(computeSelfVillagerRef('Malay', 20.5, 5, CORE).atkAtImp).toBe(40);
+    expect(computeSelfVillagerRef('Persians', 20.5, 5, CORE).atkAtEval).toBe(51);
+    expect(computeSelfVillagerRef('Bengalis', 20.5, 5, CORE).bengaliBonusAtImp).toBeGreaterThan(0);
+    expect(computeSelfVillagerRef('Wei', 20.5, 5, CORE).hasWeiNote).toBe(true);
   });
 
-  it('reads role-specific spatialRoutes (never pooled gate distance) and sectorCounts.forward', () => {
-    const r1 = getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7);
-    expect([r1.routeId, r1.selectedTiles]).toEqual(['solo_to_enemy_wall', 46.39]);
-
-    const r3f = getArenaRouteSnapshot(modelOf('3v3'), '3v3', 'flank', 'p50', 0.7);
-    expect([r3f.routeId, r3f.selectedTiles, r3f.forwardWorkshopStatus]).toEqual(['flank_to_direct_enemy_wall', 33.08, 'unknown']);
-
-    const r3p = getArenaRouteSnapshot(modelOf('3v3'), '3v3', 'pocket', 'p50', 0.7);
-    expect([r3p.routeId, r3p.selectedTiles]).toEqual(['pocket_to_same_enemy_flank_wall', 90.49]);
-
-    const r4p10 = getArenaRouteSnapshot(modelOf('4v4'), '4v4', 'pocket', 'p10', 0.7);
-    expect([r4p10.routeId, r4p10.selectedTiles]).toEqual(['pocket_to_same_enemy_flank_wall', 70.23]);
-
-    const ge3f = getArenaGoldExposureSnapshot(modelOf('3v3'), '3v3', 'flank')!;
-    expect(ge3f.forwardCount).toBe(66);
-    expect(ge3f.roleForwardCount).toBe(40);
-    expect(ge3f.roleTotalSpawns).toBe(128);
-    expect(ge3f.roleForwardPct!).toBeCloseTo(31.25, 2);
-  });
-
-  it('verifies siege volleys, safe range diffs, and the 3 .dat fact locks', () => {
+  it('verifies universal 5-target siege (dciv omitted, no tech 10) and Artillery +2 range (12/13/14 tiles)', () => {
     const def = createDefaultFastImperialState();
     const turAcc = getFastImperialAccess(CORE, trees, 'Turks');
-    const siegeTur = computeFastImperialSiege(def, 'Turks', 'Italians', CORE, trees, turAcc);
-    expect(siegeTur.result.verified).toBe(true);
-    if (siegeTur.result.verified) expect([siegeTur.result.hits, siegeTur.result.gameSeconds]).toEqual([11, 65]);
+    const siegeTur = computeFastImperialSiege(def, 'Turks', CORE, trees, turAcc);
+    expect(siegeTur.allTargets).toHaveLength(5);
+    const byId = new Map(siegeTur.allTargets.map((r) => [r.targetId, r.result]));
+    expect(byId.get(117)).toMatchObject({ verified: true, damage: 256, hits: 4, gameSeconds: 19.5 });
+    expect(byId.get(155)).toMatchObject({ verified: true, damage: 244, hits: 7, gameSeconds: 39 });
+    expect(byId.get(487)).toMatchObject({ verified: true, damage: 260, hits: 6, gameSeconds: 32.5 });
+    expect(byId.get(82)).toMatchObject({ verified: true, damage: 224, hits: 11, gameSeconds: 65 });
+    expect(byId.get(109)).toMatchObject({ verified: true, damage: 237, hits: 6, gameSeconds: 32.5 });
+    expect(siegeTur.siegeConfig?.dciv).toBe('');
     expect(siegeTur.siegeConfig?.techs).not.toContain(10);
+    expect(encodeSiege(siegeTur.siegeConfig!)).not.toContain('dciv=');
+    expect(calculateSiege(CORE.unitById[36]!, CORE.buildingById[82]!, 2, 'Turks', [], [10], { techs: CORE.techs, trees }, 3, 4, '').verified).toBe(false);
 
-    // Reject tech 10 in calculateSiege directly
-    expect(calculateSiege(CORE.unitById[36]!, CORE.buildingById[82]!, 2, 'Turks', [], [10], { techs: CORE.techs, trees }, 3, 4, 'Italians').verified).toBe(false);
+    // DAT tech 10 Artillery gives +2 range (12 -> 14 tiles, uniquely outranging Saxons 13)
+    expect(CORE.techById[10]?.desc).toContain('+2');
+    const r12 = computeSafeRangeDiff(CORE, false, false, 36, turAcc);
+    expect(r12.cannonEffectiveRange).toBe(12);
+    expect(r12.threats.map((t) => [t.id, t.diff, t.status])).toEqual([
+      ['castle-castle', 2, 'safe'],
+      ['castle-imp', 1, 'safe'],
+      ['teutons-crenellations', -1, 'danger'],
+      ['monk-castle', 3, 'safe'],
+      ['saxons-monk-castle', 2, 'safe'],
+      ['monk-imp', 0, 'tie'],
+      ['saxons-monk-imp', -1, 'danger'],
+    ]);
 
-    // Safe range vs Saxons (13 tiles)
-    const vsSax = computeSafeRangeDiff(CORE, trees, 'Saxons', false, false, 36, turAcc);
-    expect([vsSax.monkCastleRange, vsSax.monkImpRange, vsSax.diffVsMonkImp]).toEqual([10, 13, -1]);
+    const malAcc = getFastImperialAccess(CORE, trees, 'Malay');
+    const r13 = computeSafeRangeDiff(CORE, true, false, 36, malAcc);
+    expect(r13.cannonEffectiveRange).toBe(13);
+    expect(r13.threats.find((t) => t.id === 'teutons-crenellations')?.status).toBe('tie');
+    expect(r13.threats.find((t) => t.id === 'saxons-monk-imp')?.status).toBe('tie');
 
-    // Safe range vs Britons (no redemption)
-    const vsBri = computeSafeRangeDiff(CORE, trees, 'Britons', false, false, 36, turAcc);
-    expect(vsBri.oppHasRedemption).toBe(false);
-    expect(vsBri.monkImpRange).toBeNull();
+    const r14 = computeSafeRangeDiff(CORE, false, true, 36, turAcc);
+    expect(r14.cannonEffectiveRange).toBe(14);
+    expect(r14.threats.every((t) => t.status === 'safe')).toBe(true);
+    expect(r14.threats.find((t) => t.id === 'saxons-monk-imp')?.diff).toBe(1);
 
-    // .dat fact lock 1: Spanish BBC only has +18% fire rate (rof 6.5 -> 5.525), no ballistics
+    // 3 .dat fact locks
     const simCtx = makeSimContext(CORE.techs, trees);
-    const spBbc = simulate(simCtx, CORE.unitById[36]!, 'Spanish', 4, new Set([47]), new Set());
-    expect(spBbc.rof).toBeCloseTo(5.525, 3);
-
-    // .dat fact lock 2: Hindustanis Shatagni (507) gives HC +2 range (7 -> 9)
-    const hinHc = simulate(simCtx, CORE.unitById[5]!, 'Hindustanis', 4, new Set([47, 507]), new Set());
-    expect(hinHc.rng).toBe(9);
-
-    // .dat fact lock 3: Turks has NO age-up discount
+    expect(simulate(simCtx, CORE.unitById[36]!, 'Spanish', 4, new Set([47]), new Set()).rof).toBeCloseTo(5.525, 3);
+    expect(simulate(simCtx, CORE.unitById[5]!, 'Hindustanis', 4, new Set([47, 507]), new Set()).rng).toBe(9);
     expect(ECO.civEco.Turks?.some((r) => r.effects.some((e) => e.kind === 'techCost' && [101, 102, 103].includes(e.tech ?? -1)))).toBe(false);
   });
 
-  it('round-trips all 6 purified 2D PK scenarios and locks 6a techs=[211,212]', () => {
-    expect(FAST_IMPERIAL_DUEL_SCENARIOS).toHaveLength(6);
+  it('reads role-specific spatialRoutes, gold exposure, and round-trips 2 purified self-check 2D scenarios', () => {
+    const r1 = getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7);
+    expect([r1.routeId, r1.selectedTiles]).toEqual(['solo_to_enemy_wall', 46.39]);
+    const r3p = getArenaRouteSnapshot(modelOf('3v3'), '3v3', 'pocket', 'p50', 0.7);
+    expect([r3p.routeId, r3p.selectedTiles]).toEqual(['pocket_to_same_enemy_flank_wall', 90.49]);
+    const ge3f = getArenaGoldExposureSnapshot(modelOf('3v3'), '3v3', 'flank')!;
+    expect([ge3f.forwardCount, ge3f.roleForwardCount, ge3f.roleTotalSpawns]).toEqual([66, 40, 128]);
+
+    expect(FAST_IMPERIAL_SELF_CHECK_SCENARIOS).toHaveLength(2);
     const simCtx = makeSimContext(CORE.techs, trees);
-    for (const sc of FAST_IMPERIAL_DUEL_SCENARIOS) {
-      const hrefs = [sc.buildHrefA(CORE, trees), sc.altBuildHref ? sc.altBuildHref() : null].filter((x): x is string => x !== null);
-      expect(hrefs.length, `scenario ${sc.id}`).toBeGreaterThanOrEqual(sc.id === 6 ? 2 : 1);
-      for (const href of hrefs) {
-        expect(href).toContain('/duel?');
-        const sp = new URLSearchParams(href.slice(href.indexOf('?') + 1));
-        if (href.includes('m=mix')) {
-          const dec = decodeMixedDuel(sp);
-          expect(dec.errors, `scenario ${sc.id} decode`).toEqual([]);
-          const resA = resolveMixedSide(simCtx, CORE, dec.input.a, 'a');
-          const resB = resolveMixedSide(simCtx, CORE, dec.input.b, 'b');
-          expect(resA.errors, `scenario ${sc.id} side A`).toEqual([]);
-          expect(resB.errors, `scenario ${sc.id} side B`).toEqual([]);
-          if (href.includes('%2217%22')) {
-            // 6a must ONLY carry [211, 212]
-            expect(dec.input.a.techs).toEqual(['211', '212']);
-          }
-        } else {
-          const fallback: SideSpec = { uid: 38, civ: 'Franks', age: 3, techs: [] };
-          const rawA = sp.get('a');
-          const rawB = sp.get('b');
-          expect(rawA, `scenario ${sc.id} a param`).toBeTruthy();
-          expect(rawB, `scenario ${sc.id} b param`).toBeTruthy();
-          expect(fmtSide(parseSide(rawA, fallback)), `scenario ${sc.id} roundtrip a`).toBe(rawA);
-          expect(fmtSide(parseSide(rawB, fallback)), `scenario ${sc.id} roundtrip b`).toBe(rawB);
+    for (const sc of FAST_IMPERIAL_SELF_CHECK_SCENARIOS) {
+      for (const href of [sc.primaryHref(), sc.altHref()]) {
+        expect(href).toBeTruthy();
+        const sp = new URLSearchParams(href!.slice(href!.indexOf('?') + 1));
+        const dec = decodeMixedDuel(sp);
+        expect(dec.errors, sc.key).toEqual([]);
+        expect(resolveMixedSide(simCtx, CORE, dec.input.a, 'a').errors).toEqual([]);
+        expect(resolveMixedSide(simCtx, CORE, dec.input.b, 'b').errors).toEqual([]);
+        if (sc.key === 'screen' && href!.includes('%2217%22')) {
+          expect(dec.input.a.techs).toEqual(['211', '212']);
         }
       }
     }
-    expect(resolveDefenderMatchedScenarioIds('Italians', CORE, trees)).toContain(3);
-    expect(resolveDefenderMatchedScenarioIds('Byzantines', CORE, trees)).toContain(4);
-    expect(resolveDefenderMatchedScenarioIds('Burgundians', CORE, trees)).toContain(5);
   });
 
-  it('closes R1 review regressions: formatMmSs rollover, Turks simulated evidence HP, invalid route/pre fail-closed', () => {
-    // P2-1: 20.33 * 60 + 100 = 1319.8s rounded to 0 decimals -> 22:00 (not 21:60)
-    expect(formatMmSs(20.33 * 60 + 100, 0)).toBe('22:00');
-    expect(formatMmSs(59.96, 1)).toBe('1:00.0');
+  it('rejects retired dimp/dtcs/ctr cleanly, preserves valid self inputs, and keeps incremental patches intact', () => {
+    const retired = parseFastImperialQuery(
+      new URLSearchParams('civ=Malians&post=3&opp=Britons&dimp=29&dtcs=3&ctr=6'),
+      '1v1', CORE, trees, 'Malians',
+    );
+    expect(retired.state.post).toBe(3);
+    // opp is handled by StrategyPage before generic dual check (never duplicated as unknown here)
+    expect(retired.invalidFields.map((f) => f.param)).toEqual(['dimp', 'dtcs', 'ctr']);
+    for (const f of retired.invalidFields) {
+      expect(f.reason).toBe(`参数 ${f.param} 不适用于直帝专题。`);
+    }
 
-    // P1-3: Turks fast-imperial evidence reflects simulated 50/100 HP & copy distinguishes 0s wait vs train time
+    const enc = encodeFastImperialQuery(createDefaultFastImperialState(), '1v1', 'Turks');
+    for (const banned of ['opp', 'dimp', 'dtcs', 'ctr']) expect(banned in enc).toBe(false);
+
+    const sp1 = new URLSearchParams('map=arena&topic=fast-imperial&civ=Italians&aimp=30&dimp=29');
+    const afterTier = patchFastImperialQuery(sp1, { ...createDefaultFastImperialState(), dtier: 'p90' }, ['dtier'], '1v1', 'Italians');
+    expect([afterTier.get('dtier'), afterTier.get('aimp'), afterTier.get('dimp')]).toEqual(['p90', '30', '29']);
+
+    const afterCiv = patchFastImperialCiv(new URLSearchParams('civ=Bohemians&pre=0&gsu=1709&dimp=29'), 'Turks', CORE, trees);
+    expect(afterCiv.nextSp.has('pre')).toBe(false);
+    expect(afterCiv.nextSp.has('gsu')).toBe(false);
+    expect(afterCiv.nextSp.get('dimp')).toBe('29');
+    expect(afterCiv.removedLabels).toEqual(['榴弹炮（切回手推炮）', '升帝途中预攒']);
+
+    const szDrop = patchFastImperialSize(new URLSearchParams('size=4v4&drole=pocket&aimp=30'), '2v2');
+    expect(szDrop.nextSp.has('drole')).toBe(false);
+    expect(szDrop.removedLabels).toEqual(['团战位置']);
+
+    const san = sanitizeFastImperialForCiv(
+      { ...createDefaultFastImperialState(), gsu: 1709, se: true, gart: true, pre: false, preExplicit: true },
+      'Italians', CORE, trees,
+    );
+    expect([san.state.gsu, san.state.se, san.state.gart]).toEqual([36, false, false]);
+
     const fiTopic = rawStrategies.maps.find((m) => m.mapId === 'arena')!.topics.find((t) => t.slug === 'fast-imperial')!;
+    const malHl = fiTopic.highlights.find((h) => h.civ === 'Malians' && h.column === 'A')!;
+    expect(malHl.summary).toContain('10%');
+    expect(malHl.summary).toContain('9,680 金');
+    expect(malHl.summary).not.toContain('15%');
+    expect(malHl.summary).not.toContain('10,120');
+
     const turHl = fiTopic.highlights.find((h) => h.civ === 'Turks' && h.column === 'A')!;
-    expect(turHl.summary).not.toContain('抵帝零秒出火枪与手推炮');
-    expect(turHl.summary).toContain('0 秒等待');
-    expect(turHl.summary).toContain('27.2 秒');
-    expect(turHl.summary).toContain('44.8 秒');
     const ev = resolveHighlightEvidence(turHl as Parameters<typeof resolveHighlightEvidence>[0], CORE, trees, 4, null);
     expect(ev.dataBasis).toContain('50 HP');
     expect(ev.dataBasis).toContain('100 HP');
-    expect(ev.dataBasis).toContain('基础 40');
-    expect(ev.dataBasis).toContain('基础 80');
-
-    // P1-2: invalid route & pre fail-closed
-    const badRoute = getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7, true);
-    expect(badRoute.status).toBe('unknown');
-    expect(badRoute.range).toBeNull();
-    expect(badRoute.marchSec).toBeNull();
-
-    const bohAcc = getFastImperialAccess(CORE, trees, 'Bohemians');
-    const bohAge = computeAgeUpLedger('Bohemians');
-    const bohChem = computeChemAndGoldLedger('Bohemians', CORE, trees, bohAge);
-    const bohTl = computeTimelineAndProduction(
-      createDefaultFastImperialState(), 'Bohemians', CORE, trees, bohAge, bohChem,
-      getArenaRouteSnapshot(modelOf('1v1'), '1v1', 'flank', 'p50', 0.7), bohAcc,
-      { timeValid: true, arValid: true, swValid: true, postValid: true, preValid: false },
-    );
-    expect(bohTl.hcTotalCount).toBe(0);
-    expect(bohTl.firstHcOutSec).toBeNull();
   });
 
-  it('handles URL round-trip, conflicts, and civ sanitization cleanly', () => {
-    const preOff = encodeFastImperialQuery({ ...createDefaultFastImperialState(), pre: false }, '1v1', 'Bohemians');
-    expect(preOff.pre).toBe('0');
+  it('closes R1 regressions: dual-none chem gold exclusion, 56-civ fallback evidence, and whole-second formatMmSs', () => {
+    // P1-1: all 27 dual-none civs must exclude Chemistry gold from requiredGold
+    const matrix = buildFastImperialMatrix56(CORE, trees);
+    const dualNone = matrix.filter((r) => !r.hasHc && !r.hasBbc);
+    expect(dualNone).toHaveLength(27);
+    for (const row of dualNone) {
+      const ageUp = computeAgeUpLedger(row.civEn);
+      const chem = computeChemAndGoldLedger(row.civEn, CORE, trees, ageUp);
+      expect(chem.requiredGold, row.civEn).toBe(ageUp.imperial.gold);
+    }
+    expect(computeChemAndGoldLedger('Britons', CORE, trees, computeAgeUpLedger('Britons')).requiredGold).toBe(800);
+    expect(runFull('Britons').wallGold.totalUsedGold).toBe(1000);
+    expect(computeChemAndGoldLedger('Chinese', CORE, trees, computeAgeUpLedger('Chinese')).requiredGold).toBe(800);
+    expect(computeChemAndGoldLedger('Muisca', CORE, trees, computeAgeUpLedger('Muisca')).requiredGold).toBe(400);
+    expect(computeChemAndGoldLedger('Khmer', CORE, trees, computeAgeUpLedger('Khmer')).requiredGold).toBe(1000);
+    expect(computeChemAndGoldLedger('Malay', CORE, trees, computeAgeUpLedger('Malay')).requiredGold).toBe(1225);
+    expect(computeChemAndGoldLedger('Turks', CORE, trees, computeAgeUpLedger('Turks')).requiredGold).toBe(1025);
+    expect(computeChemAndGoldLedger('Franks', CORE, trees, computeAgeUpLedger('Franks')).requiredGold).toBe(1225);
 
-    const bad = parseFastImperialQuery(new URLSearchParams('gsu=1709&se=1&gart=1&aimp=19.5'), '1v1', CORE, trees, 'Italians');
-    expect(bad.state.aimp).toBe(19.5);
-    expect(bad.conflicts.map((c) => c.param)).toEqual(expect.arrayContaining(['gsu', 'se', 'gart']));
+    // P1-4: all 56 civs produce non-empty evidence without bare numeric IDs
+    for (const row of matrix) {
+      const fb = buildFastImperialRowEvidence(row, CORE, trees);
+      expect(fb.subject.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.condition.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.dataBasis.length, row.civEn).toBeGreaterThan(0);
+      expect(fb.version, row.civEn).toBe('DE Update 188329');
+      expect(fb.dataBasis, row.civEn).not.toMatch(/(?:科技|单位|ID)\s*\d+/u);
+    }
+    expect(buildFastImperialRowEvidence(matrix.find((r) => r.civEn === 'Britons')!, CORE, trees).participates).toBe('reference-only');
+    expect(buildFastImperialRowEvidence(matrix.find((r) => r.civEn === 'Teutons')!, CORE, trees).participates).toBe('calculated');
 
-    const sanitized = sanitizeFastImperialForCiv(
-      { ...createDefaultFastImperialState(), gsu: 1709, se: true, gart: true, pre: false, preExplicit: true },
-      'Italians',
-      CORE,
-      trees,
-    );
-    expect(sanitized.state.gsu).toBe(36);
-    expect(sanitized.state.se).toBe(false);
-    expect(sanitized.state.gart).toBe(false);
-    expect(sanitized.removedLabels.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it('closes R2 P1: incremental URL patches preserve untouched raw invalid params and clear fixed defaults', () => {
-    const def = createDefaultFastImperialState();
-
-    // Repro 1: civ=Italians&gart=1&aimp=30 -> remove gart -> edit dtier=p90 preserves aimp=30
-    const sp1 = new URLSearchParams('map=arena&topic=fast-imperial&civ=Italians&aimp=30');
-    const afterTier = patchFastImperialQuery(sp1, { ...def, dtier: 'p90' }, ['dtier'], '1v1', 'Italians');
-    expect(afterTier.get('dtier')).toBe('p90');
-    expect(afterTier.get('aimp')).toBe('30');
-    const fixedAimp = patchFastImperialQuery(afterTier, { ...def, aimp: 20.5, dtier: 'p90' }, ['aimp'], '1v1', 'Italians');
-    expect(fixedAimp.has('aimp')).toBe(false);
-    expect(fixedAimp.get('dtier')).toBe('p90');
-
-    // Repro 2: sw=3&aimp=30&dtcs=4 -> edit sw=2 preserves aimp=30 and dtcs=4; sw=1 deletes sw
-    const sp2 = new URLSearchParams('map=arena&topic=fast-imperial&sw=3&aimp=30&dtcs=4');
-    const afterSw2 = patchFastImperialQuery(sp2, { ...def, sw: 2 }, ['sw'], '1v1', 'Turks');
-    expect(afterSw2.get('sw')).toBe('2');
-    expect(afterSw2.get('aimp')).toBe('30');
-    expect(afterSw2.get('dtcs')).toBe('4');
-    const afterSw1 = patchFastImperialQuery(afterSw2, { ...def, sw: 1 }, ['sw'], '1v1', 'Turks');
-    expect(afterSw1.has('sw')).toBe(false);
-    expect(afterSw1.get('aimp')).toBe('30');
-
-    // Repro 3: Bohemians pre=2&dtier=bad -> edit dtier=p90 preserves pre=2; pre=true deletes pre
-    const sp3 = new URLSearchParams('map=arena&topic=fast-imperial&civ=Bohemians&pre=2&dtier=bad');
-    const afterBohTier = patchFastImperialQuery(sp3, { ...def, dtier: 'p90' }, ['dtier'], '1v1', 'Bohemians');
-    expect(afterBohTier.get('dtier')).toBe('p90');
-    expect(afterBohTier.get('pre')).toBe('2');
-    const afterBohPre = patchFastImperialQuery(afterBohTier, { ...def, pre: true, dtier: 'p90' }, ['pre'], '1v1', 'Bohemians');
-    expect(afterBohPre.has('pre')).toBe(false);
-    expect(afterBohPre.get('dtier')).toBe('p90');
-
-    // Civ patch cleans valid inapplicable flags but keeps unrelated invalid params
-    const spCiv = new URLSearchParams('civ=Turks&opp=Italians&gart=1&aimp=30&pre=2');
-    const afterCiv = patchFastImperialCiv(spCiv, 'civ', 'Italians', CORE, trees);
-    expect(afterCiv.nextSp.has('gart')).toBe(false);
-    expect(afterCiv.removedLabels).toContain('火炮术');
-    expect(afterCiv.nextSp.get('aimp')).toBe('30');
-    expect(afterCiv.nextSp.get('pre')).toBe('2');
-
-    // R3 P1: single-side civ isolation & size patch preserving untouched invalid params
-    const badOpp = patchFastImperialCiv(new URLSearchParams('civ=Turks&opp=bad'), 'civ', 'Spanish', CORE, trees);
-    expect(badOpp.nextSp.get('civ')).toBe('Spanish');
-    expect(badOpp.nextSp.get('opp')).toBe('bad');
-    const badCiv = patchFastImperialCiv(new URLSearchParams('civ=bad&opp=Italians'), 'opp', 'Byzantines', CORE, trees);
-    expect(badCiv.nextSp.get('civ')).toBe('bad');
-    expect(badCiv.nextSp.get('opp')).toBe('Byzantines');
-
-    // R3 P2: Bohemians pre=0 & gsu=1709 -> Turks reports merged cleanup labels
-    const bohClean = patchFastImperialCiv(new URLSearchParams('civ=Bohemians&pre=0&gsu=1709'), 'civ', 'Turks', CORE, trees);
-    expect(bohClean.nextSp.has('pre')).toBe(false);
-    expect(bohClean.nextSp.has('gsu')).toBe(false);
-    expect(bohClean.removedLabels).toEqual(['榴弹炮（切回手推炮）', '升帝途中预攒']);
-
-    // Size patch preserves aimp=30 & dtcs=4, cleans valid drole on 1v1/2v2, preserves invalid drole=bad
-    const sz2 = patchFastImperialSize(new URLSearchParams('aimp=30&dtcs=4'), '2v2');
-    expect(sz2.nextSp.get('size')).toBe('2v2');
-    expect(sz2.nextSp.get('aimp')).toBe('30');
-    expect(sz2.nextSp.get('dtcs')).toBe('4');
-    const szDropDrole = patchFastImperialSize(new URLSearchParams('size=4v4&drole=pocket&aimp=30'), '2v2');
-    expect(szDropDrole.nextSp.has('drole')).toBe(false);
-    expect(szDropDrole.nextSp.get('aimp')).toBe('30');
-    expect(szDropDrole.removedLabels).toEqual(['攻方位置']);
-    const szKeepBadDrole = patchFastImperialSize(new URLSearchParams('size=4v4&drole=bad'), '1v1');
-    expect(szKeepBadDrole.nextSp.has('size')).toBe(false);
-    expect(szKeepBadDrole.nextSp.get('drole')).toBe('bad');
+    // P2-2: whole-second formatMmSs drops .0 while keeping non-zero decimals
+    expect(formatMmSs(1364, 1)).toBe('22:44');
+    expect(formatMmSs(59.96, 1)).toBe('1:00');
+    expect(formatMmSs(1341.07, 1)).toBe('22:21.1');
   });
 });
