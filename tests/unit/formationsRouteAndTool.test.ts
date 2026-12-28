@@ -421,8 +421,8 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect(findFormationRoute('Koreans', 'koreans-fun-fire-lancer-keep')?.style).toBe('fun');
     expect(await projectFormationBundle('Koreans', findFormationRoute('Koreans', 'koreans-fun-fire-lancer-keep')!, CORE_CATALOG)).toBeNull();
     // 最大余数缩放保证每行 >= 1 与总数守恒
-    const bohemRows = [{ uid: 1706, qty: 15 }, { uid: 5, qty: 25 }, { uid: 1709, qty: 5 }];
-    for (const target of [3, 4, 17, 45, 120, 200]) {
+    const bohemRows = [{ uid: 359, qty: 50 }, { uid: 1706, qty: 14 }, { uid: 1709, qty: 4 }];
+    for (const target of [3, 4, 17, 68, 120, 200]) {
       const scaled = scaleFunFieldRows(bohemRows, target);
       expect(scaled.reduce((s, r) => s + r.qty, 0), `target=${target}`).toBe(target);
       expect(scaled.every((r) => r.qty >= 1)).toBe(true);
@@ -432,7 +432,7 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
 
     const expectedTechCounts: Record<string, number> = {
       Malians: 26, Koreans: 18, Saxons: 18, Sicilians: 19, Bulgarians: 18,
-      Georgians: 18, Teutons: 16, Spanish: 15, Bohemians: 5, Byzantines: 15,
+      Georgians: 18, Teutons: 16, Spanish: 15, Bohemians: 10, Byzantines: 15,
     };
     const entries = allFunFormationEntries();
     expect(entries).toHaveLength(10);
@@ -474,9 +474,22 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect(decodeMixedDuel(new URL(`https://test.local${kr109.scalePlan.duelHref}`).searchParams).input.a.rows).toEqual([{ uid: '1903', qty: '108' }]);
 
     const bhRoute = findFormationRoute('Bohemians', 'bohemians-fun-hussite-fortress')!;
+    const bhBase = await projectFunFormation('Bohemians', bhRoute, CORE_CATALOG);
+    expect(bhRoute.title).toBe('长戟战车榴弹炮移动堡垒');
+    expect(bhBase.targetFieldTotal).toBe(68);
+    expect(bhBase.fieldRows.map(({ uid, qty }) => ({ uid, qty }))).toEqual([{ uid: 359, qty: 50 }, { uid: 1706, qty: 14 }, { uid: 1709, qty: 4 }]);
+    expect(bhBase.trainTotal?.total).toEqual({ Food: 1750, Wood: 3690, Gold: 2020 });
+    expect(bhBase.includesChemistryAuto).toBe(true);
+    expect(bhBase.hasBuildings).toBe(false);
+    expect(bhBase.aTechIds).toEqual([67, 68, 74, 75, 76, 77, 215, 377, 602, 784]);
+    const bhStd = findFormationRoute('Bohemians', 'bohemians-hussite-wagon-handcannon-houfnice')!;
+    expect(bhStd.weakness).toBe('缺反骑前排，被纯重骑或波兰翼骑正面强冲易崩且贴脸混战榴弹炮友伤极重；战车受城堡产能约束且推进偏慢。');
+    expect(bhStd.when).toBe('黄金充裕且对手以步兵、弓兵为主时启用，严格战车居前、火枪居中、榴弹炮殿后并防多线绕袭；资源吃紧或遇重骑、翼骑强冲先转长戟护炮。');
+
     const bh200 = await projectFunFormation('Bohemians', bhRoute, CORE_CATALOG, 200);
     expect(bh200.scalePlan.beforeTotal).toBe(200);
-    expect(bh200.scalePlan.beforeRows.map((r) => r.qty)).toEqual([67, 111, 22]);
+    expect(bh200.scalePlan.beforeRows.map((r) => r.qty)).toEqual([147, 41, 12]);
+    expect(bh200.scalePlan.afterRows.map((r) => r.qty)).toEqual([88, 25, 7]);
     expect(bh200.scalePlan.afterTotal).toBe(120);
     expect(bh200.scalePlan.afterEntityTotal).toBe(120);
     const bhDecoded = decodeMixedDuel(new URL(`https://test.local${bh200.scalePlan.duelHref}`).searchParams).input.a.rows;

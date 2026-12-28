@@ -45,18 +45,18 @@ test('issue 2635 R1 P1-2: 高丽 201/109 与波希米亚 200 缩编预览前后�
   await page.getByTestId('fm-fun-scale-preview-btn').click();
   await expect(page.getByTestId('fm-fun-scale-row-1903')).toContainText('当前 109 名，缩至 108 名');
 
-  // 波希米亚 n=200：预览前数 67/111/22（非 15/25/5），确认后 ma.rows 严格匹配缩后目标行
+  // 波希米亚 n=200：预览前数 147/41/12（非 50/14/4），确认后 ma.rows 严格匹配缩后目标行
   await page.goto('/#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress&n=200');
   await page.getByTestId('fm-fun-scale-preview-btn').click();
-  await expect(page.getByTestId('fm-fun-scale-row-1706')).toContainText('当前 67 名，缩至 40 名');
-  await expect(page.getByTestId('fm-fun-scale-row-5')).toContainText('当前 111 名，缩至 67 名');
-  await expect(page.getByTestId('fm-fun-scale-row-1709')).toContainText('当前 22 名，缩至 13 名');
+  await expect(page.getByTestId('fm-fun-scale-row-359')).toContainText('当前 147 名，缩至 88 名');
+  await expect(page.getByTestId('fm-fun-scale-row-1706')).toContainText('当前 41 名，缩至 25 名');
+  await expect(page.getByTestId('fm-fun-scale-row-1709')).toContainText('当前 12 名，缩至 7 名');
   await page.getByTestId('fm-fun-scale-confirm').click();
   await expect(page).toHaveURL(/#\/duel\?.*m=mix/);
   expect(decodeMaRows(page.url())).toEqual([
-    { uid: '1706', qty: '40' },
-    { uid: '5', qty: '67' },
-    { uid: '1709', qty: '13' },
+    { uid: '359', qty: '88' },
+    { uid: '1706', qty: '25' },
+    { uid: '1709', qty: '7' },
   ]);
 });
 
@@ -135,5 +135,61 @@ test('issue 2635 R1 P2-1/P2-2/P2-3: 筛选提示保留、未收录文明显式�
   // P2-3：常规同题链接跳回趣味版时焦点落到趣味标题
   await page.goto('/#/formations?civ=Koreans&age=4&route=koreans-fire-lancer-garrison');
   await page.getByTestId('fm-standard-fun-link-anchor').click();
+  await expect(page.getByTestId('fm-fun-detail-title')).toBeFocused();
+});
+
+test('issue 2671: 波希米亚趣味版 68 人编制、PK 往返零清理及常规高金版弱点互链与口径分离', async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress');
+    await expect(page.getByTestId('fm-fun-detail-title')).toHaveText('长戟战车榴弹炮移动堡垒');
+    await expect(page.getByTestId('fm-fun-field-row-359')).toContainText('50 名');
+    await expect(page.getByTestId('fm-fun-field-row-1706')).toContainText('14 名');
+    await expect(page.getByTestId('fm-fun-field-row-1709')).toContainText('4 名');
+    await expect(page.getByTestId('fm-fun-train-total')).toContainText('1,750 食、3,690 木、2,020 金');
+    await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('68 / 120');
+    await expect(page.getByTestId('fm-fun-no-buildings')).toBeVisible();
+    await expect(page.getByTestId('fm-fun-chem-note')).toBeVisible();
+    await expect(page.locator('[data-testid="fm-fun-tech-list"] li')).toHaveCount(10);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.goto('/#/formations?civ=Bohemians&age=4&route=bohemians-hussite-wagon-handcannon-houfnice&unlock=47');
+    await expect(page.getByTestId('fm-weakness-bar')).toContainText('缺反骑前排，被纯重骑或波兰翼骑正面强冲易崩且贴脸混战榴弹炮友伤极重；战车受城堡产能约束且推进偏慢。');
+    await expect(page.getByTestId('fm-standard-fun-link')).toContainText('长戟战车榴弹炮移动堡垒');
+    await expect(page.getByTestId('fm-steady-remaining')).toContainText('72 人口');
+    await expect(page.getByTestId('fm-roster-qty-1706')).toContainText('11');
+    await expect(page.getByTestId('fm-roster-qty-5')).toContainText('56');
+    await expect(page.getByTestId('fm-roster-qty-1709')).toContainText('5');
+    await page.getByTestId('fm-details-toggle').click();
+    await expect(page.locator('[id$="-details-body"]')).toContainText('黄金充裕且对手以步兵、弓兵为主时启用，严格战车居前、火枪居中、榴弹炮殿后并防多线绕袭；资源吃紧或遇重骑、翼骑强冲先转长戟护炮。');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+
+  // 趣味版进 PK 零清理横幅且往返幂等
+  await page.goto('/#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress');
+  await page.getByTestId('fm-fun-duel-link').click();
+  await expect(page).toHaveURL(/#\/duel\?.*m=mix/);
+  const firstDuelUrl = page.url();
+  await expect(page.locator('[data-t="duel-buildings-cleaned"]')).toHaveCount(0);
+  expect(decodeMaRows(firstDuelUrl)).toEqual([
+    { uid: '359', qty: '50' },
+    { uid: '1706', qty: '14' },
+    { uid: '1709', qty: '4' },
+  ]);
+  await page.goBack();
+  await expect(page.getByTestId('fm-fun-detail-title')).toHaveText('长戟战车榴弹炮移动堡垒');
+  await page.getByTestId('fm-fun-duel-link').click();
+  await expect(page).toHaveURL(firstDuelUrl);
+
+  // 常规高金版 70 人单批试算与 72 人稳态口径分离 + 反向互链切换
+  await page.goto('/#/formations?civ=Bohemians&age=4&route=bohemians-hussite-wagon-handcannon-houfnice&n=70&unlock=47');
+  await expect(page.getByTestId('fm-steady-remaining')).toContainText('72 人口');
+  const trialBody = page.getByTestId('fm-trial-body');
+  await expect(trialBody).toBeVisible();
+  await expect(trialBody).toContainText('11');
+  await expect(trialBody).toContainText('54');
+  await expect(trialBody).toContainText('5');
+  await page.getByTestId('fm-standard-fun-link-anchor').click();
+  await expect(page.getByTestId('fm-fun-detail-title')).toHaveText('长戟战车榴弹炮移动堡垒');
   await expect(page.getByTestId('fm-fun-detail-title')).toBeFocused();
 });
