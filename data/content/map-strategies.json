@@ -2174,7 +2174,7 @@
     {
       "mapId": "arabia",
       "title": "阿拉伯战略",
-      "cardSummary": "算高地控坡、开放快攻与边路步弓压制。",
+      "cardSummary": "算高地控坡、开放快攻、边路步弓与中路骑兵支援。",
       "defaultSize": "1v1",
       "defaultTopic": "hill-control",
       "topics": [
@@ -3323,12 +3323,760 @@
               "label": "地图资料（阿拉伯）"
             },
             {
+              "tool": "strategy",
+              "label": "中路骑兵",
+              "note": "保留规模、己方文明和时代。"
+            },
+            {
               "tool": "production",
               "label": "持续生产（步弓 / 弩手）"
             },
             {
               "tool": "sandbox",
               "label": "沙盘（1v1 标准开局）"
+            }
+          ]
+        },
+        {
+          "slug": "pocket-cavalry",
+          "title": "中路斥候与骑兵支援",
+          "shortTitle": "中路骑兵",
+          "searchTitle": "阿拉伯 · 中路斥候与骑兵支援",
+          "searchSub": "算驰援己边、合击敌边的用时和持续出兵所需村民",
+          "defaultCiv": "Magyars",
+          "defaultSize": "4v4",
+          "supportedAges": [
+            2,
+            3
+          ],
+          "defaultAge": 2,
+          "columns": [
+            {
+              "key": "A",
+              "title": "封建斥候",
+              "shortTitle": "封建斥候",
+              "subtitle": "折扣、出兵和支援速度",
+              "representativeCivs": [
+                "Franks",
+                "Magyars",
+                "Mongols",
+                "Cumans"
+              ]
+            },
+            {
+              "key": "B",
+              "title": "城堡主力",
+              "shortTitle": "城堡主力",
+              "subtitle": "骑士和区域替代",
+              "representativeCivs": [
+                "Franks",
+                "Persians",
+                "Berbers",
+                "Varangians"
+              ]
+            },
+            {
+              "key": "C",
+              "title": "经济与缺项",
+              "shortTitle": "经济与缺项",
+              "subtitle": "农田、缺科技和无马厩",
+              "representativeCivs": [
+                "Khmer",
+                "Persians",
+                "Teutons",
+                "Poles"
+              ]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Franks",
+              "column": "A",
+              "summary": "骑兵生命值自动增加 20%，封建零科技斥候达 54 血。",
+              "condition": "封建及以后骑兵系自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Magyars",
+              "column": "A",
+              "summary": "斥候系造价降低 15%（68 食），并免费获得锻造与铸铁。",
+              "condition": "封建自动享锻造，城堡自动享铸铁。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "techIds": [
+                  67
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mongols",
+              "column": "A",
+              "summary": "打猎效率高助推早封斥候，城堡起轻骑系生命值更高。",
+              "condition": "封建偏开局狩猎节奏；轻骑血量自城堡生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "狩猎提速受野猪与鹿群开局差异影响，未计入持续出兵公式。"
+            },
+            {
+              "civ": "Cumans",
+              "column": "A",
+              "summary": "骑兵封建移速加 5%，城堡叠乘达 10.25%，缺畜牧仍具机动优势。",
+              "condition": "封建及以后骑兵系自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Huns",
+              "column": "A",
+              "summary": "团队加成使马厩训练效率提升，封建斥候 25.00 秒出兵。",
+              "condition": "马厩生产骑兵时自动生效。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "团队加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Varangians",
+              "column": "A",
+              "summary": "血统加生命提升至 30 点，封建满科斥候可达 75 血。",
+              "condition": "研究血统后生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "techIds": [
+                  435
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Turks",
+              "column": "A",
+              "summary": "斥候系远甲额外加 1 点，封建零科技即具 3 点远甲抗步弓。",
+              "condition": "封建及以后斥候系自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Jurchens",
+              "column": "A",
+              "summary": "斥候与草原枪兵攻击间隔缩短至 1.6000 秒，输出频率更高。",
+              "condition": "封建及以后近战骑兵自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khitans",
+              "column": "A",
+              "summary": "近战攻击科技双倍生效，斥候训练提速 15%（26.09 秒）。",
+              "condition": "提速在中路骑兵体系内仅限斥候系，不加速草原枪兵。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  448
+                ],
+                "techIds": [
+                  67
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Franks",
+              "column": "B",
+              "summary": "缺血统但自带骑兵生命加成，城堡满科骑士 120 血。",
+              "condition": "城堡时代骑士自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Persians",
+              "column": "B",
+              "summary": "完整骑士科技树，团队加成对射手额外伤害助推中路反边路。",
+              "condition": "城堡满科骑士 120 血，对步弓系含团队附加伤害。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "团队加成",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Berbers",
+              "column": "B",
+              "summary": "城堡时代马厩单位造价降低 15%，骑士仅 51 食 64 金。",
+              "condition": "城堡时代起马厩单位自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Varangians",
+              "column": "B",
+              "summary": "血统额外生命使城堡满科骑士达 130 血，正面坦度突出。",
+              "condition": "城堡时代研究血统后生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "techIds": [
+                  435
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burgundians",
+              "column": "B",
+              "summary": "可于城堡提前升级重装骑士，马厩科技研究费减半。",
+              "condition": "需另付重装骑士升级费 150 食 150 金，用时 80 秒。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  283
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Portuguese",
+              "column": "B",
+              "summary": "全单位金价降低 20%，城堡骑士 60 食 60 金，省金压力小。",
+              "condition": "城堡时代起自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Lithuanians",
+              "column": "B",
+              "summary": "收集圣物可额外提升骑士攻击，本页基础账本不含圣物计数。",
+              "condition": "城堡及以后每件圣物加攻击（上限 4 件）。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "本专题不含圣物回收变量，攻击力按未收集圣物基准计算。"
+            },
+            {
+              "civ": "Wei",
+              "column": "B",
+              "summary": "无骑士线改用黑光铠骑兵，城堡满科精确 92 血、13 攻。",
+              "condition": "基础 60 血先乘 1.2 再加血统 20 点。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  1944
+                ],
+                "techIds": [
+                  435
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Wu",
+              "column": "B",
+              "summary": "无骑士线改用黑光铠骑兵，满科 80 血、13 攻。",
+              "condition": "城堡时代黑光铠骑兵。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  1944
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Shu",
+              "column": "B",
+              "summary": "黑光铠骑兵缺血统和铸铁，满科仅 60 血、12 攻。",
+              "condition": "城堡时代受限于缺科。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  1944
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "B",
+              "summary": "城堡默认施里瓦姆沙骑手，满科移速 1.76 格/秒并带躲箭盾，可切骆驼兵。",
+              "condition": "护盾挡 5 枚投射物、20 秒回满。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  1751,
+                  329
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Hindustanis",
+              "column": "B",
+              "summary": "无骑士线改用骆驼兵，满科攻击间隔 1.6667 秒，远甲仅 2 点。",
+              "condition": "反骑优势明显，需注意敌方弩手。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  329
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khitans",
+              "column": "B",
+              "summary": "城堡草原枪兵双倍近攻达 13 攻，但缺血统仅 60 血且不享产速加成。",
+              "condition": "训练仍需 24.00 秒，可切换骆驼兵。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  1370,
+                  329
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bengalis",
+              "column": "B",
+              "summary": "无骑士线改用象兵，拥有畜牧可达 0.99 格/秒与 270 血，可切轻型骑兵。",
+              "condition": "城堡象兵支援偏慢。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  1132,
+                  546
+                ],
+                "techIds": [
+                  39
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Dravidians",
+              "column": "B",
+              "summary": "无骑士线改用象兵，拥有畜牧可达 0.99 格/秒，缺血统仅 250 血。",
+              "condition": "可切换轻型骑兵查看机动用时。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  1132,
+                  546
+                ],
+                "techIds": [
+                  39
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khmer",
+              "column": "C",
+              "summary": "农夫免磨坊交存并无需建磨坊，封建铺田爆斥候效率突出。",
+              "condition": "封建期持续出斥候农田经济优势。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "buildingIds": [
+                  50
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Persians",
+              "column": "C",
+              "summary": "城镇中心工作更快，但持续生产页需留意加速造民的额外耗食。",
+              "condition": "封建与城堡持续补民期间生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "buildingIds": [
+                  109
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Teutons",
+              "column": "C",
+              "summary": "农田造价仅 36 木大幅降低补种木耗，但缺畜牧使骑士移速停在 1.35 格/秒。",
+              "condition": "城堡骑士满科 5 点近甲，支援慢于有畜牧骑士。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  38
+                ],
+                "buildingIds": [
+                  50
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Poles",
+              "column": "C",
+              "summary": "血统食物费减半（75 食 100 金），城堡金冠贵族特权可大幅降骑士金价。",
+              "condition": "贵族特权需另研 500 食 300 金，本页未计折扣。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "techIds": [
+                  435
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Sicilians",
+              "column": "C",
+              "summary": "磨坊农田科技额外提供 125% 容量增幅，重犁后单田达 625 食。",
+              "condition": "研究马轭或重犁后生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "buildingIds": [
+                  50
+                ],
+                "techIds": [
+                  14,
+                  13
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Slavs",
+              "column": "C",
+              "summary": "农夫采集效率更高，封建单厩斥候加造民仅需 9 名农夫。",
+              "condition": "连续农田模型下生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "buildingIds": [
+                  50
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Chinese",
+              "column": "C",
+              "summary": "团队农田食物容量乘 1.10 倍，并降低科技研究费 5%（封建）/ 10%（城堡）。",
+              "condition": "农田增容与研究费折扣自动计入。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "团队加成",
+                "buildingIds": [
+                  50
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khitans",
+              "column": "C",
+              "summary": "缺失马轭与重犁，改建 110 木牧场（封建 460 食 / 城堡 690 食）。",
+              "condition": "牧场产食率暂按通用农田代理，生产页过滤农田科技。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malay",
+              "column": "C",
+              "summary": "骑士缺失血统与骑兵锁甲，城堡正面坦度与抗箭明显低于满科骑士。",
+              "condition": "城堡时代骑士受限于缺科。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Vikings",
+              "column": "C",
+              "summary": "骑士缺失血统与畜牧，生命与支援速度双受限。",
+              "condition": "城堡时代骑士受限于缺科。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  38
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "C",
+              "summary": "无马厩改走兵营鹰斥候至鹰勇士，封建移速 1.10 格/秒慢于斥候。",
+              "condition": "进封自动启用鹰斥候，城堡升鹰勇士另备费用。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  751,
+                  753
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "C",
+              "summary": "无马厩走兵营鹰系，且受资源延长机制影响农田耗尽前实收待核。",
+              "condition": "保留第 1、2 层供给，暂停估算第 3 层补种木耗。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  751,
+                  753
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "unverified",
+              "uncalculatedReason": "资源持续更久，耗尽前实收待核，暂不估算补种木耗和伐木人数。"
+            },
+            {
+              "civ": "Incas",
+              "column": "C",
+              "summary": "无马厩改走兵营蔷琵系，单位享食物减价但封建须手动升级蔷琵步兵。",
+              "condition": "升级蔷琵步兵需 90 食 60 金、40 秒，未升为蔷琵斥候。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  2588,
+                  2552
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mapuche",
+              "column": "C",
+              "summary": "蔷琵战士城堡满科达 65 血，但缺护卫移速停留在 1.10 格/秒。",
+              "condition": "封建升级蔷琵步兵需 90 食 60 金、40 秒。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  2588,
+                  2552
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Muisca",
+              "column": "C",
+              "summary": "蔷琵系近甲较高（城堡满科 4/5 甲），但封建须手动研究升级。",
+              "condition": "升级蔷琵步兵需 90 食 60 金、40 秒。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "单位数据",
+                "unitIds": [
+                  2588,
+                  2552
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Tupi",
+              "column": "C",
+              "summary": "兵营科技食物减半，蔷琵步兵升级仅需 45 食 60 金（城堡 75 食 175 金）。",
+              "condition": "城堡单步升级依赖前置封建升级。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  2588,
+                  2552
+                ],
+                "buildingIds": [
+                  12
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "仅计算己方单一文明，不提供双文明对抗或主观强度评级。",
+            "从城镇中心边缘起算，只计可通行路线行军，不含训练、集结和交战时间。",
+            "持续生产页不计农田补种木耗；农田或牧场补种与一次性研究升级费均独立分层列示。",
+            "页尾五组实景复跑为固定中性标靶样本，不随上方文明选择改变。"
+          ],
+          "methodologyNotes": [
+            "直达本题缺规模时默认取四对四，三对三与四对四同时展示驰援同侧己边与合击同侧敌边两条独立路线，禁用团战混池。",
+            "免费军事科技自动并入战力与行军计算，不重复计入第四层研究费用；南美蔷琵步兵与图皮折价由固定数据实时派生。",
+            "逐国矩阵始终消费独立的四对四固定基线模型，切换一二三对三浏览时不会将当前档位泄漏进基线。"
+          ],
+          "toolLinks": [
+            {
+              "tool": "maps",
+              "label": "阿拉伯地图",
+              "note": "查看当前规模的地形与路线。"
+            },
+            {
+              "tool": "strategy",
+              "label": "边路步弓",
+              "note": "保留规模、己方文明和时代。"
+            },
+            {
+              "tool": "production",
+              "label": "持续生产",
+              "note": "带入当前主力与 1 座城镇中心不断造村民，不含补种木耗。"
+            },
+            {
+              "tool": "sandbox",
+              "label": "开局沙盘",
+              "note": "仅按阿拉伯 1v1 标准开局推演，不代表团战中路支援节奏。"
             }
           ]
         }

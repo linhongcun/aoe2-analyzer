@@ -54,7 +54,7 @@ const FUN_NON_CANONICAL_GARRISON_IDS = new Set([1255]);
 
 const MAP_TOPIC_SLUGS = {
   arena: ['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial'],
-  arabia: ['hill-control', 'feudal-pressure', 'flank-archer'],
+  arabia: ['hill-control', 'feudal-pressure', 'flank-archer', 'pocket-cavalry'],
   'black-forest': ['chokepoint', 'tree-cut'],
   nomad: ['dock-boom', 'close-neighbor'],
 };
@@ -130,6 +130,9 @@ export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModel
       const tp = `${mp}/topics/${ti}`;
       for (const k of ['title', 'shortTitle', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
       if (!civSet.has(topic.defaultCiv)) add('unknown-civ', `defaultCiv 不存在：${topic.defaultCiv}`, `${tp}/defaultCiv`);
+      if (topic.defaultSize !== undefined && !modelKeySet.has(`${mapEntry.mapId}:${topic.defaultSize}`)) {
+        add('missing-physical-slice', `mapModels 中不存在专题默认物理切片：${mapEntry.mapId}:${topic.defaultSize}`, `${tp}/defaultSize`);
+      }
       if (Object.prototype.hasOwnProperty.call(topic, 'defaultOpp')) {
         add('retired-default-opp', '全站战略均为纯单方，禁止填写已退役的 defaultOpp', `${tp}/defaultOpp`);
       }

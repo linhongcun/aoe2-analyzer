@@ -14,6 +14,7 @@ export type StrategyTopicSlug =
   | 'hill-control'
   | 'feudal-pressure'
   | 'flank-archer'
+  | 'pocket-cavalry'
   | 'chokepoint'
   | 'tree-cut'
   | 'dock-boom'
@@ -24,6 +25,7 @@ export interface StrategyMapRegistration {
   readonly mapId: StrategyMapId;
   readonly defaultSize: MapMatchSize;
   readonly defaultTopic: StrategyTopicSlug;
+  readonly topicDefaultSizes?: Readonly<Partial<Record<StrategyTopicSlug, MapMatchSize>>>;
   readonly topics: readonly [StrategyTopicSlug, StrategyTopicSlug, ...StrategyTopicSlug[]];
   readonly title: string;
   readonly cardSummary: string;
@@ -48,9 +50,10 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     mapId: 'arabia',
     defaultSize: '1v1',
     defaultTopic: 'hill-control',
-    topics: ['hill-control', 'feudal-pressure', 'flank-archer'] as const,
+    topicDefaultSizes: { 'pocket-cavalry': '4v4' },
+    topics: ['hill-control', 'feudal-pressure', 'flank-archer', 'pocket-cavalry'] as const,
     title: '阿拉伯战略',
-    cardSummary: '算高地控坡、开放快攻与边路步弓压制。',
+    cardSummary: '算高地控坡、开放快攻、边路步弓与中路骑兵支援。',
   },
   {
     mapId: 'black-forest',
@@ -111,6 +114,11 @@ export function isActiveStrategyTopic(mapId: string, topic: string): topic is St
   return reg !== null && (reg.topics as readonly string[]).includes(topic);
 }
 
+export function resolveStrategyDefaultSize(mapId: StrategyMapId, topic: StrategyTopicSlug): MapMatchSize {
+  const reg = strategyMapSummary(mapId);
+  return reg?.topicDefaultSizes?.[topic] ?? reg?.defaultSize ?? '1v1';
+}
+
 export function isValidStrategySize(raw: string): raw is MapMatchSize {
   return (VALID_SIZES as readonly string[]).includes(raw);
 }
@@ -158,7 +166,7 @@ export function parseStrategyBaseParams(sp: URLSearchParams): StrategyBaseParseR
   }
 
   const rawSize = readSingleCommon(sp, 'size', '对局规模', invalidFields);
-  let size: MapMatchSize = reg.defaultSize;
+  let size: MapMatchSize = resolveStrategyDefaultSize(reg.mapId, topic);
   if (rawSize !== null) {
     if (isValidStrategySize(rawSize)) size = rawSize;
     else invalidFields.push({ param: 'size', label: '对局规模', reason: `规模「${rawSize}」无效。` });
@@ -197,7 +205,8 @@ export function buildStrategyHref(input: BuildStrategyHrefInput): string {
   sp.set('map', reg.mapId);
   const topic = input.topic && isActiveStrategyTopic(reg.mapId, input.topic) ? input.topic : reg.defaultTopic;
   sp.set('topic', topic);
-  if (input.size && input.size !== reg.defaultSize) sp.set('size', input.size);
+  const effDefaultSize = resolveStrategyDefaultSize(reg.mapId, topic);
+  if (input.size && input.size !== effDefaultSize) sp.set('size', input.size);
   if (input.civ) sp.set('civ', input.civ);
   if (input.age !== undefined) sp.set('age', String(input.age));
   if (input.extra) {

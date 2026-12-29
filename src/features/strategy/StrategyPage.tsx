@@ -13,6 +13,7 @@ import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes'
 import {
   buildStrategyHref,
   parseStrategyBaseParams,
+  resolveStrategyDefaultSize,
   STRATEGY_MAP_REGISTRY,
   type StrategyAge,
   type StrategyInvalidField,
@@ -193,7 +194,18 @@ export default function StrategyPage({
 
   const needsFormations = topicNeedsFormations(aKey);
   const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
-  const feudalBaseline = useMapPhysicalModel(activeMap === 'arabia' && activeTopic === 'feudal-pressure' && activeSize !== '1v1' ? 'arabia' : null, '1v1');
+  const baselineSize: MapMatchSize | null =
+    activeMap !== 'arabia'
+      ? null
+      : activeTopic === 'feudal-pressure' && activeSize !== '1v1'
+        ? '1v1'
+        : activeTopic === 'pocket-cavalry' && activeSize !== '4v4'
+          ? '4v4'
+          : null;
+  const topicBaseline = useMapPhysicalModel(baselineSize ? 'arabia' : null, baselineSize ?? '1v1');
+  const baselineStatus: StrategyLoadStatus = baselineSize
+    ? (topicBaseline.error ? 'error' : topicBaseline.model ? 'ready' : 'loading')
+    : (activeMap === 'arabia' && activeTopic === 'pocket-cavalry' ? modelStatus : 'idle');
 
   const deps: StrategyTopicDataDeps | null = useMemo(() => {
     if (!core || !trees) return null;
@@ -241,7 +253,7 @@ export default function StrategyPage({
   }, []);
   const draftCtxValue = useMemo(() => ({ scopeKey, resetSeq, reportDraftError }), [scopeKey, resetSeq, reportDraftError]);
 
-  const invalidFields: readonly StrategyInvalidField[] = useMemo(() => mergeStrategyInvalidFields({
+  const rawInvalidFields: readonly StrategyInvalidField[] = useMemo(() => mergeStrategyInvalidFields({
     hasOppParam: searchParams.has('opp'),
     topicTitle: topicContent.title,
     baseInvalid: baseParsed.invalidFields,
@@ -250,6 +262,11 @@ export default function StrategyPage({
     parsedInvalid: parsed?.invalidFields,
     draftBucket: draftErrorsByScope[scopeKey],
   }), [searchParams, topicContent.title, baseParsed.invalidFields, ageInvalid, supportedAges, parsed, draftErrorsByScope, scopeKey]);
+  const invalidFields: readonly StrategyInvalidField[] = useMemo(() => (
+    activeMap === 'arabia' && activeTopic === 'pocket-cavalry'
+      ? rawInvalidFields.map((f) => (f.param === 'opp' || f.reason === '当前文明或时代不支持这项选择，请重新选择。' ? f : { ...f, label: '参数条件', reason: '当前文明或时代不支持这项选择，请重新选择。' }))
+      : rawInvalidFields
+  ), [activeMap, activeTopic, rawInvalidFields]);
 
   const [statusState, setStatusState] = useState<{ note: string; qs: string } | null>(null);
   const [manualCopyState, setManualCopyState] = useState<{ url: string; qs: string } | null>(null);
@@ -363,21 +380,22 @@ export default function StrategyPage({
       return;
     }
     const nextSp = new URLSearchParams(searchParams);
-    const defaultSize = STRATEGY_MAP_REGISTRY.find((r) => r.mapId === activeMap)?.defaultSize ?? '1v1';
+    const defaultSize = resolveStrategyDefaultSize(activeMap, activeTopic);
     if (nextSize === defaultSize) nextSp.delete('size');
     else nextSp.set('size', nextSize);
     applyPatchedSp(nextSp, `已按 ${nextSize} 更新样本和默认条件。`);
-  }, [activeSize, activeMap, adapter, parsed, core, trees, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp]);
+  }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp]);
 
   const handleResetTopic = useCallback(() => {
     savedExtraByTopicRef.current.delete(aKey);
     setManualCopyState(null);
     clearScopeDraftErrors(scopeKey);
     setResetSeq((n) => n + 1);
+    const resetSize = topicContent.defaultSize ?? activeSize;
     const resetNote = `已恢复默认条件，当前文明为${civByEn(defaultCiv)?.zh ?? defaultCiv}。`;
-    commitUrl(activeMap, activeTopic, activeSize, undefined, defaultAge, {}, 'replace', resetNote);
+    commitUrl(activeMap, activeTopic, resetSize, undefined, defaultAge, {}, 'replace', resetNote);
     window.requestAnimationFrame(() => document.getElementById('strategy-civ-self')?.focus({ preventScroll: false }));
-  }, [aKey, activeMap, activeTopic, activeSize, defaultAge, defaultCiv, clearScopeDraftErrors, scopeKey, commitUrl]);
+  }, [aKey, activeMap, activeTopic, activeSize, topicContent.defaultSize, defaultAge, defaultCiv, clearScopeDraftErrors, scopeKey, commitUrl]);
 
   // 原子共享字段变更（P1-1 / issue 2666）：文明/时代与联动清理合并为单次 URL 提交；按键补丁绝不误清未修复坏参。
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>) => {
@@ -435,9 +453,18 @@ export default function StrategyPage({
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
-    setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared, baselineModel: feudalBaseline.model ?? null, formationRoutes: formationsLoad.routes, invalidFields });
+    setStrategyAdapterRuntimeCtx({
+      core,
+      trees,
+      prevShared: shared,
+      baselineModel: topicBaseline.model ?? null,
+      baselineStatus,
+      onRetryBaseline: topicBaseline.retry,
+      formationRoutes: formationsLoad.routes,
+      invalidFields,
+    });
     return adapter.compute(parsed.state, shared, deps);
-  }, [adapter, parsed, deps, core, trees, shared, feudalBaseline.model, formationsLoad.routes, invalidFields]);
+  }, [adapter, parsed, deps, core, trees, shared, topicBaseline.model, topicBaseline.retry, baselineStatus, formationsLoad.routes, invalidFields]);
 
   // P1-2 fail-closed：非法条件时停用出站链接与分享复制
   const renderModel: StrategyTopicRenderModel = useMemo(() => {

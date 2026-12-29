@@ -15,7 +15,7 @@ import rawRelicIncome from '../../data/game/relic_income.json';
 import rawMapCatalog from '../../data/game/mapCatalog.json';
 import rawMapModels from '../../data/game/mapModels.json';
 import { getDefaultMatchSizeForMap } from '../../src/domain/mapMatchSizeSpecs';
-import { STRATEGY_MAP_REGISTRY } from '../../src/domain/strategyRoute';
+import { resolveStrategyDefaultSize, STRATEGY_MAP_REGISTRY, type StrategyMapId } from '../../src/domain/strategyRoute';
 import { civs } from '../../src/data';
 import { ECO } from '../../src/data/eco';
 import { resolveCivElevationModifiers } from '../../src/domain/datEffects';
@@ -115,6 +115,7 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
       'src/features/strategy/strategyPageHelpers.ts',
       'src/features/strategy/adapters/arabiaFeudalAdapter.tsx',
       'src/features/strategy/adapters/arabiaFlankAdapter.tsx',
+      'src/features/strategy/adapters/arabiaPocketAdapter.tsx',
       'src/features/strategy/adapters/blackForestChokeAdapter.tsx',
       'src/features/strategy/adapters/blackForestTreeCutAdapter.tsx',
       'src/features/strategy/adapters/nomadDockAdapter.tsx',
@@ -147,6 +148,12 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
       expect(m.defaultSize).toBe(getDefaultMatchSizeForMap(m.mapId));
       expect(m.defaultTopic).toBe(reg.defaultTopic);
       expect(m.topics.map((t) => t.slug)).toEqual([...reg.topics]);
+      for (const t of m.topics as readonly { slug: typeof reg.topics[number]; defaultSize?: string }[]) {
+        if (t.defaultSize !== undefined) {
+          expect(t.defaultSize, `${m.mapId}:${t.slug}`).toBe(resolveStrategyDefaultSize(m.mapId as StrategyMapId, t.slug));
+          expect(rawMapModels.maps.some((mm) => mm.mapId === m.mapId && mm.matchSize === t.defaultSize)).toBe(true);
+        }
+      }
     }
     expect(civs).toHaveLength(56);
     expect(civs.filter((c) => resolveCivElevationModifiers(c.en, 4, []).highAttackBonus !== 0).map((c) => c.en)).toEqual(['Tatars']);
