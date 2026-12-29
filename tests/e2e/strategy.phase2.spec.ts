@@ -1,4 +1,5 @@
 /** 战略模块纯单方 2/2 核心交互、10 专题 ?opp= 拦截、冷切与延迟加载 E2E。 */
+import { pickEntityOption } from './helpers/entityPicker';
 import { expect, nextFrames, openRoute, test } from './helpers/journey';
 
 test('all 4 maps link bi-directionally with #/maps and restore focus on Back', async ({ page }) => {
@@ -40,7 +41,7 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await expect(page.locator('#strategy-results')).toContainText('11.00 HP');
 
   // Arabia feudal-pressure single-civ self ledger
-  await page.getByRole('button', { name: '快攻转金' }).click();
+  await pickEntityOption(page, '#st-topic', 'feudal-pressure');
   await expect(page.locator('#strategy-results')).toContainText('损失相同的停采时长');
   await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&civ=Berbers', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('41.42 金');
@@ -58,7 +59,7 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await expect(page.locator('#strategy-results')).toContainText('4.00 秒');
 
   // Black Forest 1v1 source disclosure
-  await page.getByRole('button', { name: '1v1' }).click();
+  await pickEntityOption(page, '#st-size', '1v1');
   await expect(page.locator('.st-meta-text')).toContainText('非排位标准 2 人局');
   await expect(page.locator('#strategy-page a', { hasText: '地图资料（黑森林）' })).toHaveAttribute('href', '#/maps?map=black-forest&size=1v1');
 
@@ -140,20 +141,31 @@ test('cold topic switch generates valid defaults, delayed core/trees disables ta
     await route.continue();
   });
   await page.goto('/#/strategy?map=arabia&topic=feudal-pressure', { waitUntil: 'domcontentloaded' });
-  const hillTab = page.locator('.st-topic-tab', { hasText: '高地控坡' });
-  await expect(hillTab).toBeVisible();
-  await expect(hillTab).toBeDisabled();
+  const topicTrigger = page.locator('#st-topic');
+  await expect(topicTrigger).toBeVisible();
+  await expect(topicTrigger).toBeDisabled();
+  await expect(topicTrigger).toHaveCSS('cursor', 'not-allowed');
+  await expect(topicTrigger).toHaveCSS('opacity', '1');
+  const disabledColors = await topicTrigger.evaluate((el) => {
+    const labelEl = el.querySelector('.eop-trigger-zh');
+    return {
+      btnColor: getComputedStyle(el).color,
+      labelColor: labelEl ? getComputedStyle(labelEl).color : '',
+    };
+  });
+  expect(disabledColors.labelColor).toBe(disabledColors.btnColor);
+  await expect(page.locator('.cp-panel.eop-panel')).toHaveCount(0);
   releaseCore();
-  await expect(hillTab).toBeEnabled();
-  await hillTab.click();
+  await expect(topicTrigger).toBeEnabled();
+  await pickEntityOption(page, '#st-topic', 'hill-control');
   await expect(page).toHaveURL(/age=2/);
   await expect(page).toHaveURL(/u=4/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
 
   // 2) Switch size 1v1 -> 2v2 -> hill-control (no snapshot for 2v2)
   await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '2v2' }).click();
-  await page.locator('.st-topic-tab', { hasText: '高地控坡' }).click();
+  await pickEntityOption(page, '#st-size', '2v2');
+  await pickEntityOption(page, '#st-topic', 'hill-control');
   await expect(page).toHaveURL(/size=2v2/);
   await expect(page).toHaveURL(/age=2/);
   await expect(page).toHaveURL(/u=4/);
@@ -161,7 +173,7 @@ test('cold topic switch generates valid defaults, delayed core/trees disables ta
 
   // 3) Goths cold switch tree-cut -> chokepoint selects wall=palisade with 0 alert
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Goths', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.locator('.st-topic-tab', { hasText: '窄口封墙' }).click();
+  await pickEntityOption(page, '#st-topic', 'chokepoint');
   await expect(page).toHaveURL(/wall=palisade/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
 
@@ -177,7 +189,7 @@ test('key-by-key numeric drafts, cross-scope clearing, and same-value custom per
   await wInput.selectText();
   await wInput.pressSequentially('8', { delay: 100 });
   expect(page.url()).toContain('wsrc=custom');
-  await page.getByRole('button', { name: '1v1' }).click();
+  await pickEntityOption(page, '#st-size', '1v1');
   await expect(wInput).toHaveValue('8');
 
   // Backspace clear gap -> Ctrl+K switch to hill-control clears draft bucket
@@ -226,7 +238,7 @@ test('R1 regressions: size switch preserves bad params and unknown keys blocked 
   ] as const;
   for (const c of sizeCases) {
     await openRoute(page, c.url, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-    await page.getByRole('button', { name: c.target }).click();
+    await pickEntityOption(page, '#st-size', c.target);
     await expect(page, c.url).toHaveURL(c.keep);
     await expect(page.locator('.st-banner-bad[role="alert"]'), c.url).toBeVisible();
     await expect(page.getByRole('button', { name: '复制方案' }), c.url).toBeDisabled();

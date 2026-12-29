@@ -2,6 +2,7 @@
  * 阿拉伯第 3 专题「边路步弓体系与封建压制」端到端验收（issue 2673）。
  */
 import AxeBuilder from '@axe-core/playwright';
+import { pickEntityOption } from './helpers/entityPicker';
 import { expect, nextFrames, openRoute, test } from './helpers/journey';
 
 test('entry flow from maps preserves 3v3, search resolves flank-archer, and core interactions work', async ({ page }) => {
@@ -12,7 +13,7 @@ test('entry flow from maps preserves 3v3, search resolves flank-archer, and core
   await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('4 个专题');
   await page.locator('[data-testid="map-strategy-link"]').click();
   await expect(page).toHaveURL(/size=3v3/);
-  await page.locator('.st-topic-tab', { hasText: '边路步弓' }).click();
+  await pickEntityOption(page, '#st-topic', 'flank-archer');
   await expect(page).toHaveURL(/topic=flank-archer/);
   await expect(page).toHaveURL(/size=3v3/);
   // From hill-control (default age 3), flank-archer preserves supported age 3 (24 villagers), then switching to feudal gives 20.
@@ -75,9 +76,9 @@ test('entry flow from maps preserves 3v3, search resolves flank-archer, and core
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await page.locator('.st-topic-tab', { hasText: '高地控坡' }).click();
+  await pickEntityOption(page, '#st-topic', 'hill-control');
   await page.getByRole('radio', { name: '城堡时代' }).click();
-  await page.locator('.st-topic-tab', { hasText: '边路步弓' }).click();
+  await pickEntityOption(page, '#st-topic', 'flank-archer');
   await expect(page.locator('#strategy-results')).toContainText('23 人');
   expect(page.url()).toBe(directUrl);
   expect(page.url()).not.toContain('etech=');
@@ -208,12 +209,18 @@ test('mobile 360px keeps 3 tabs single row and preserves focus on keyboard Enter
     viewport: { width: 360, height: 830 },
     waitFonts: true,
   });
-  // Verify 4 topic tabs wrap cleanly into 2+2 rows at 360px
-  const tops = await page.locator('.st-topic-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops).toHaveLength(4);
-  expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThanOrEqual(2);
-  expect(Math.abs(tops[2]! - tops[3]!)).toBeLessThanOrEqual(2);
-  expect(tops[2]!).toBeGreaterThan(tops[0]!);
+  // Verify 3 top dropdowns form compact 2-row grid (<= 160px) at 360px
+  const topGeom = await page.evaluate(() => {
+    const strip = document.querySelector('.st-card.st-top-strip')!.getBoundingClientRect();
+    const mapR = document.getElementById('st-map')!.getBoundingClientRect();
+    const sizeR = document.getElementById('st-size')!.getBoundingClientRect();
+    const topicR = document.getElementById('st-topic')!.getBoundingClientRect();
+    return { stripH: Math.round(strip.height), mapTop: Math.round(mapR.top), sizeTop: Math.round(sizeR.top), topicTop: Math.round(topicR.top), topicW: topicR.width, row1Sum: mapR.width + sizeR.width };
+  });
+  expect(topGeom.stripH).toBeLessThanOrEqual(160);
+  expect(Math.abs(topGeom.mapTop - topGeom.sizeTop)).toBeLessThanOrEqual(1);
+  expect(topGeom.topicTop).toBeGreaterThan(topGeom.mapTop);
+  expect(topGeom.topicW).toBeGreaterThan(topGeom.row1Sum);
 
   // P2-4: disclosure auto-expanded on ctech=999; arrow displays unchecked, Enter selects it (aria-pressed="true") and retains focus
   const cBtn = page.locator('#af-ctech button').first();
@@ -280,7 +287,7 @@ test.describe('P2-5 model loading guard', () => {
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(4);
     await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
 
-    await page.getByRole('button', { name: '4v4' }).click();
+    await pickEntityOption(page, '#st-size', '4v4');
     await expect.poll(() => Boolean(release4v4)).toBe(true);
     await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);

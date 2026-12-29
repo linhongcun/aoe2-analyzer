@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
 import rawMapModels from '../../data/game/mapModels.json';
 import { civs } from '../../src/data';
@@ -11,6 +12,7 @@ import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTy
 import { parseArabiaHillQuery } from '../../src/domain/strategyArabiaHill';
 import { parseBfChokeQuery } from '../../src/domain/strategyBlackForestChoke';
 import { STRATEGY_MAP_REGISTRY } from '../../src/domain/strategyRoute';
+import { StrategyTopSelectors } from '../../src/features/strategy/components/StrategyTopSelectors';
 import { StrategyWorkbenchShell } from '../../src/features/strategy/components/StrategyWorkbenchShell';
 import {
   dropDraftErrorBuckets,
@@ -25,7 +27,7 @@ const mapModelList = (rawMapModels as unknown as { maps: readonly MapPhysicalMod
 const getModel = (mapId: string, size: MapMatchSize) => mapModelList.find((m) => m.mapId === mapId && m.matchSize === size) ?? null;
 
 describe('strategy workbench pure single-civ shell, draft buckets & cold-switch (issue 2666)', () => {
-  it('renders single-civ shell without data-civ-mode or pair compare and disables topic tabs while pending', () => {
+  it('renders single-civ shell without data-civ-mode or pair compare and disables topic selector while pending', async () => {
     interface FakeState { readonly note: string }
     const fakeAdapter: StrategyTopicAdapter<FakeState> = {
       mapId: 'arabia',
@@ -62,15 +64,15 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
 
     const shared = { map: 'arabia' as const, topic: 'hill-control' as const, size: '1v1' as MapMatchSize, civ: 'Franks', age: 2 as const, civExplicit: false };
     const st = fakeAdapter.parseQuery(new URLSearchParams('note=alpha'), '1v1', null, shared).state;
-    const html = renderToStaticMarkup(
+    const makeShell = (pending: boolean, invalidFields: readonly { param: string; label: string; reason: string }[] = []) =>
       createElement(
         MemoryRouter,
         { initialEntries: ['/strategy?map=arabia&topic=hill-control&note=alpha'] },
         createElement(StrategyWorkbenchShell, {
           shared,
-          topicPending: true,
+          topicPending: pending,
           renderModel: fakeAdapter.compute(st, shared, { core: CORE, trees, model: null, modelStatus: 'ready', relicData: null, relicStatus: 'idle' }),
-          invalidFields: [],
+          invalidFields,
           notices: [],
           busyMessage: null,
           failureBanner: null,
@@ -89,14 +91,90 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
           onCopyShareUrl: async () => true,
           shareUrlForManualCopy: '',
           onResetTopic: () => {},
-          mapTitle: '阿拉伯测试',
-          topicOptions: [{ slug: 'hill-control', shortTitle: '测试高地' }],
+          mapTitle: '阿拉伯战略',
+          mapOptions: STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })),
+          topicOptions: [
+            { slug: 'hill-control', shortTitle: '测试高地', title: '高地控坡与洼地主金' },
+            { slug: 'relics', shortTitle: '墙外圣物争夺', title: '墙外圣物争夺' },
+          ],
         }),
-      ),
+      );
+
+    // 1) Verify SSR Suspense placeholder on StrategyTopSelectors before lazy chunk resolves (no Router context leak)
+    const fallbackHtml = renderToStaticMarkup(
+      createElement(StrategyTopSelectors, {
+        map: 'arabia',
+        topic: 'hill-control',
+        size: '1v1',
+        mapTitle: '阿拉伯战略',
+        mapOptions: STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })),
+        topicOptions: [{ slug: 'hill-control', shortTitle: '测试高地', title: '高地控坡与洼地主金' }],
+        topicPending: true,
+        invalidParams: { map: false, topic: false, size: false },
+        onSelectMap: () => {},
+        onSelectTopic: () => {},
+        onSelectSize: () => {},
+      }),
     );
+    expect(fallbackHtml).toContain('aria-busy="true"');
+    expect(fallbackHtml).not.toContain('<select');
+    expect(fallbackHtml).not.toContain('<button');
+    expect(fallbackHtml).toContain('地图');
+    expect(fallbackHtml).toContain('专题');
+    expect(fallbackHtml).toContain('对局规模');
+
+    // 2) Verify resolved async EntityOptionPicker controls, label associations, dialog ARIA, and topicPending gating
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(makeShell(true));
+      await import('../../src/shared/ui/EntityOptionPicker');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const waitForButtons = async () => {
+      for (let i = 0; i < 20; i += 1) {
+        if (renderer.root.findAllByProps({ id: 'st-topic' }).some((n) => n.type === 'button')) return;
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+      }
+    };
+    await waitForButtons();
+
+    expect(renderer.root.findAllByType('select')).toHaveLength(0);
+    for (const [id, text] of [['st-map', '地图'], ['st-topic', '专题'], ['st-size', '对局规模']] as const) {
+      const labelNode = renderer.root.findAllByType('label').find((n) => n.props.htmlFor === id);
+      expect(labelNode?.children.join(''), `label htmlFor=${id}`).toBe(text);
+      const btn = renderer.root.findAllByProps({ id }).find((n) => n.type === 'button')!;
+      expect(btn.props['aria-haspopup'], id).toBe('dialog');
+      expect(btn.props['aria-expanded'], id).toBe(false);
+    }
+
+    const mapBtn = renderer.root.findAllByProps({ id: 'st-map' }).find((n) => n.type === 'button')!;
+    const topicBtn = renderer.root.findAllByProps({ id: 'st-topic' }).find((n) => n.type === 'button')!;
+    const sizeBtn = renderer.root.findAllByProps({ id: 'st-size' }).find((n) => n.type === 'button')!;
+    expect(mapBtn.props.disabled).toBe(false);
+    expect(topicBtn.props.disabled).toBe(true);
+    expect(sizeBtn.props.disabled).toBe(false);
+    expect(mapBtn.props['aria-label']).toBe('地图：阿拉伯');
+    expect(topicBtn.props['aria-label']).toBe('专题：测试高地');
+    expect(sizeBtn.props['aria-label']).toBe('对局规模：1v1');
+    const mapImg = mapBtn.findByType('img');
+    expect(mapImg.props.alt).toBe('');
+    expect(mapImg.props.src).toContain('img/maps/arabia.webp');
+
+    // Ready state unblocks st-topic in place and invalidFields reflects aria-invalid
+    await act(async () => {
+      renderer.update(makeShell(false, [{ param: 'topic', label: '专题', reason: '无效' }]));
+    });
+    const topicReady = renderer.root.findAllByProps({ id: 'st-topic' }).find((n) => n.type === 'button')!;
+    expect(topicReady.props.disabled).toBe(false);
+    expect(topicReady.props['aria-invalid']).toBe(true);
+    await act(async () => { renderer.unmount(); });
+
+    // 3) Verify resolved SSR HTML keeps single-civ shell invariants and disables st-topic when pending
+    const html = renderToStaticMarkup(makeShell(true));
     expect(html).not.toContain('data-civ-mode');
     expect(html).not.toContain('st-pair-compare');
     expect(html).not.toContain('is-single');
+    expect(html).not.toContain('<select');
     expect(html).toContain('disabled=""');
     expect(html).toContain('控制:alpha');
     expect(html).toContain('结果:alpha');

@@ -4,7 +4,6 @@
  */
 import { useRef } from 'react';
 import type { StrategyCivHighlight, StrategyColumnMeta } from '../../../data/mapStrategies';
-import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import type { StrategyMapId, StrategyTopicSlug } from '../../../domain/strategyRoute';
 import { CalcDock } from '../../../shared/ui/CalcDock';
 import { Icon } from '../../../shared/ui/Icon';
@@ -13,14 +12,13 @@ import type { StrategyWorkbenchShellProps } from '../strategyWorkbenchContract';
 import { StrategyCivMatrix } from './StrategyCivMatrix';
 import { StrategyEvidenceFooter } from './StrategyEvidenceFooter';
 import { StrategyPhysicalStrip } from './StrategyPhysicalStrip';
+import { StrategyTopSelectors } from './StrategyTopSelectors';
 import '../strategy-topics.css';
-
-const SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 
 export interface StrategyShellMetaProps {
   readonly mapTitle: string;
   readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string }[];
-  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string }[];
+  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string; readonly title?: string }[];
   readonly columns?: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];
   readonly highlights?: readonly StrategyCivHighlight[];
   readonly boundaries?: readonly string[];
@@ -155,38 +153,23 @@ export function StrategyWorkbenchShell({
         </p>
       )}
 
-      <section className="st-card st-top-strip" aria-label="地图与专题选择">
-        <div className="st-map-id">
-          <Icon name="map" className="ic" />
-          {mapOptions && mapOptions.length > 1 ? (
-            <div className="st-seg-row" role="group" aria-label="选择地图">
-              {mapOptions.map((m) => (
-                <button key={m.mapId} type="button" className="st-chip" aria-pressed={shared.map === m.mapId} onClick={() => onSelectMap(m.mapId)}>
-                  {m.title}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <strong>{mapTitle}</strong>
-          )}
-        </div>
-
-        <div className="st-seg-row" role="group" aria-label="选择专题">
-          {topicOptions.map((t) => (
-            <button key={t.slug} type="button" className="st-chip st-topic-tab" disabled={topicPending} aria-pressed={shared.topic === t.slug} onClick={() => onSelectTopic(t.slug)}>
-              {t.shortTitle}
-            </button>
-          ))}
-        </div>
-
-        <div className="st-seg-row" role="group" aria-label="选择对局规模">
-          {SIZES.map((sz) => (
-            <button key={sz} type="button" className="st-chip" aria-pressed={shared.size === sz} onClick={() => onSelectSize(sz)}>
-              <span className="num nw">{sz}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <StrategyTopSelectors
+        map={shared.map}
+        topic={shared.topic}
+        size={shared.size}
+        mapTitle={mapTitle}
+        mapOptions={mapOptions}
+        topicOptions={topicOptions}
+        topicPending={topicPending}
+        invalidParams={{
+          map: invalidFields.some((f) => f.param === 'map'),
+          topic: invalidFields.some((f) => f.param === 'topic'),
+          size: invalidFields.some((f) => f.param === 'size'),
+        }}
+        onSelectMap={onSelectMap}
+        onSelectTopic={onSelectTopic}
+        onSelectSize={onSelectSize}
+      />
 
       <div className="st-topic-wrap">
         <StrategyPhysicalStrip

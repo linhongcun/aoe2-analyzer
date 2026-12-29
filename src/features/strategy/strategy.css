@@ -13,15 +13,30 @@
 .st-banner-warn { background: var(--color-warn-soft); color: var(--color-warn); border: 1px solid var(--color-warn); }
 .st-manual-copy { flex: 1 1 240px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-control-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font-size: 13px; }
 
-.st-top-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
-.st-map-id { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--color-text); }
-.st-map-id .ic { width: 18px; height: 18px; color: var(--color-accent); }
+/* 顶部三联下拉栏（issue 2677）：桌面单排 3:4:2.5，<=720px 两行 7:5 + 专题通栏。 */
+.st-card.st-top-strip { display: block; padding: var(--space-3) var(--space-5); }
+.st-top-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 2.5fr); gap: var(--space-4); align-items: start; }
+.st-top-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.st-top-label { font-size: var(--fs-sm); line-height: 16px; font-weight: 700; color: var(--color-text-2); }
+.st-top-slot { height: 44px; min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-2); }
+.st-top-map-thumb { display: block; width: 26px; height: 26px; border-radius: 6px; object-fit: cover; flex: none; }
+.st-top-map-fallback { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface-2); color: var(--color-muted); flex: none; }
+.st-top-map-fallback .ic { width: 15px; height: 15px; }
+.st-card.st-top-strip .st-top-field.is-size .eop-trigger-zh,
+.cp-opt.eop-opt[data-st-size-opt] .eop-opt-zh { font-family: var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-card.st-top-strip .cp-trigger.eop-trigger:disabled {
+  background-color: var(--color-surface-2);
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+.st-card.st-top-strip .eop-trigger:disabled :is(.eop-trigger-zh, .eop-placeholder-ico, .eop-chevron) { color: inherit; }
 
 .st-seg-row, .st-chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .st-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text-2); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .st-chip:hover { border-color: var(--color-accent-border); color: var(--color-text); }
 .st-chip[aria-pressed='true'] { background: var(--color-selected); border-color: var(--color-selected); color: var(--color-on-selected); }
-.st-topic-tab { font-size: 14px; padding-inline: 16px; }
 
 .st-btn, .st-mini-btn, .st-expand-btn, .st-link-btn, .st-disclosure-btn, .st-step-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .st-btn-secondary { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }
@@ -142,6 +157,12 @@
 @media (max-width: 720px) {
   .st-page { gap: 12px; }
   .st-card { padding: 14px; border-radius: 16px; }
+  .st-card.st-top-strip { padding: var(--space-2) var(--space-3); }
+  .st-top-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-2); }
+  .st-top-field.is-map { grid-column: 1; grid-row: 1; }
+  .st-top-field.is-size { grid-column: 2; grid-row: 1; }
+  .st-top-field.is-topic { grid-column: 1 / -1; grid-row: 2; }
+  .st-card.st-top-strip .cp-trigger.eop-trigger { padding-inline: var(--space-2); }
   .st-eq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-eq-grid > :last-child { grid-column: 1 / -1; }
   .st-kpi-val { font-size: 26px; }

@@ -1,5 +1,6 @@
 /** 竞技场直帝第 3 专题纯单方自身工作台（issue 2661）全链路 E2E。 */
 import AxeBuilder from '@axe-core/playwright';
+import { pickEntityOption } from './helpers/entityPicker';
 import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -179,29 +180,29 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
 test('same-topic switch strips/restores opp, retired params fail-closed, reset focuses picker, and copy status stays cleared', async ({ page }) => {
   // Arena 4/4 single-civ roundtrips carry zero opp leakage
   await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '直帝火药推进' }).click();
+  await pickEntityOption(page, '#st-topic', 'fast-imperial');
   await expect(page).toHaveURL(/topic=fast-imperial/);
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await pickEntityOption(page, '#st-topic', 'relics');
   await expect(page).toHaveURL(/topic=relics/);
   await expect(page).not.toHaveURL(/opp=/);
 
   await openRoute(page, '/strategy?map=arena&topic=castle-drop&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '直帝火药推进' }).click();
+  await pickEntityOption(page, '#st-topic', 'fast-imperial');
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
-  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await pickEntityOption(page, '#st-topic', 'castle-drop');
   await expect(page).toHaveURL(/topic=castle-drop/);
   await expect(page).not.toHaveURL(/opp=/);
 
   // Bad hash opp=Italians on fast-imperial does NOT leak into relics
   await openRoute(page, '/strategy?map=arena&topic=relics&civ=Spanish', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '直帝火药推进' }).click();
+  await pickEntityOption(page, '#st-topic', 'fast-imperial');
   await expect(page).toHaveURL(/topic=fast-imperial/);
   await page.evaluate(() => { window.location.hash = '#/strategy?map=arena&topic=fast-imperial&opp=Italians'; });
   await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await pickEntityOption(page, '#st-topic', 'relics');
   await expect(page).toHaveURL(/topic=relics/);
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
@@ -210,7 +211,7 @@ test('same-topic switch strips/restores opp, retired params fail-closed, reset f
   await openRoute(page, '/strategy?map=arena&topic=fast-imperial&opp=Italians', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await page.reload();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数');
-  await page.getByRole('button', { name: '隔墙拍堡破墙' }).click();
+  await pickEntityOption(page, '#st-topic', 'castle-drop');
   await expect(page).toHaveURL(/topic=castle-drop/);
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
