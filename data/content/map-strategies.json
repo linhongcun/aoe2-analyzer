@@ -2174,7 +2174,7 @@
     {
       "mapId": "arabia",
       "title": "阿拉伯战略",
-      "cardSummary": "算高地控坡、封建出击与主金转矿损失。",
+      "cardSummary": "算高地控坡、开放快攻与边路步弓压制。",
       "defaultSize": "1v1",
       "defaultTopic": "hill-control",
       "topics": [
@@ -2681,6 +2681,654 @@
             {
               "tool": "production",
               "label": "持续生产（快攻兵训练）"
+            }
+          ]
+        },
+        {
+          "slug": "flank-archer",
+          "title": "边路步弓体系与封建压制",
+          "shortTitle": "边路步弓",
+          "searchTitle": "阿拉伯边路步弓压制",
+          "searchSub": "算集火秒民、持续供给、断线缺甲预警与实景复跑",
+          "defaultCiv": "Britons",
+          "supportedAges": [
+            2,
+            3
+          ],
+          "defaultAge": 2,
+          "columns": [
+            {
+              "key": "A",
+              "title": "封建步弓战力、折扣与产速",
+              "shortTitle": "封建战力",
+              "subtitle": "对比步弓造价、训练周期、攻速、生命与护甲（含萨拉森建筑参考）。",
+              "representativeCivs": [
+                "Ethiopians",
+                "Mayans",
+                "Britons",
+                "Vietnamese"
+              ]
+            },
+            {
+              "key": "B",
+              "title": "城堡弩手延续性与满科峰值",
+              "shortTitle": "升弩延续",
+              "subtitle": "A1 仅看弩手、扳指与劲弩三项；帝王护腕或射手锁甲缺失另行注明。",
+              "representativeCivs": [
+                "Ethiopians",
+                "Britons",
+                "Mayans",
+                "Italians"
+              ]
+            },
+            {
+              "key": "C",
+              "title": "木金经济引擎与边路断线预警",
+              "shortTitle": "木金与风险",
+              "subtitle": "列出影响持续供给、农田牧场与转兵断线的文明机制。",
+              "representativeCivs": [
+                "Koreans",
+                "Shu",
+                "Dravidians",
+                "Vikings"
+              ]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Ethiopians",
+              "column": "A",
+              "summary": "步弓系攻击速度 +18%，封建箭羽步弓集火轮次更快。",
+              "condition": "封建及以后步弓系生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "A",
+              "summary": "步弓手在封建/城堡/帝王费用 −10%/20%/30%，持续暴兵门槛更低。",
+              "condition": "封建期起步弓费用随时代递减。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Britons",
+              "column": "A",
+              "summary": "团队加成使己方靶场训练效率更快，封建双场产能领先。",
+              "condition": "靶场生产步弓系时生效。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "团队加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Vietnamese",
+              "column": "A",
+              "summary": "步弓手生命值 +20%，封建对射容错更高。",
+              "condition": "封建起步弓系自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Koreans",
+              "column": "A",
+              "summary": "步弓木材费用 −50% 且免费获得弓兵护甲，节省木费与铁匠费。",
+              "condition": "封建起自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "techIds": [
+                  211
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Portuguese",
+              "column": "A",
+              "summary": "步弓黄金费用 −20%，采金采集位需求低于白板文明。",
+              "condition": "所有单位黄金费用均享折扣。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Italians",
+              "column": "A",
+              "summary": "步弓近战与远程护甲均 +1，封建满科可达 2/2 甲。",
+              "condition": "封建起步弓自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Muisca",
+              "column": "A",
+              "summary": "靶场单位封建/城堡/帝王近战护甲 +1/2/3，封建满科近甲高于白板。",
+              "condition": "仅提高近战护甲，不提供远程护甲加成。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saxons",
+              "column": "A",
+              "summary": "每控 1 座城镇中心或城堡，步弓造价 −5%（上限 −20%）。",
+              "condition": "可通过控城滑块切换并独立于是否叠加出民。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Aztecs",
+              "column": "A",
+              "summary": "军事单位训练速度 +15%，双靶场持续产出密度高。",
+              "condition": "封建期靶场训练步弓生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saracens",
+              "column": "A",
+              "summary": "团队加成使步弓对标准建筑攻击 +3，对石质防御 +0。",
+              "condition": "拆木墙与建筑参考，不计入秒民或持续供给主账。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "团队加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "仅作对标准建筑拆迁参考，不混入秒织布机村民与持续供给主账。"
+            },
+            {
+              "civ": "Ethiopians",
+              "column": "B",
+              "summary": "属满配档，城堡弩手叠加扳指与射速加成后攻速全游最快。",
+              "condition": "城堡升弩并研究扳指后生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "techIds": [
+                  437
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Britons",
+              "column": "B",
+              "summary": "属 A2 缺扳指档，但城堡期弩手射程 +1 格、帝王期 +2 格。",
+              "condition": "城堡期自动提升射程，无扳指。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "B",
+              "summary": "属满配档，城堡弩手享受更高造价折扣，集群成型速度快。",
+              "condition": "城堡期弩手折扣提升至两成。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "techIds": [
+                  437
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Italians",
+              "column": "B",
+              "summary": "属 A1 满配档，大学科技费用 −25% 且城堡满科弩手 3/3 甲。",
+              "condition": "城堡期满可用科技弩手达近甲 3 / 远甲 3。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "techIds": [
+                  93
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Tatars",
+              "column": "B",
+              "summary": "升至城堡时代免费获得扳指，但帝王无劲弩升级。",
+              "condition": "城堡期自动免费锁定扳指。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "techIds": [
+                  437
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Tupi",
+              "column": "B",
+              "summary": "靶场升弩与升劲弩食物费用 −50%，但城堡缺少扳指。",
+              "condition": "升弩实付食物减半且黄金仍按标准价计算。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  24
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "B",
+              "summary": "属 A1（弩手/扳指/劲弩全齐），但帝王期缺护腕，射程与伤害封顶落后。",
+              "condition": "帝王科技树缺失护腕。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  492
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mongols",
+              "column": "B",
+              "summary": "属 A1（弩手/扳指/劲弩全齐），但帝王期缺射手锁甲。",
+              "condition": "帝王劲弩手满可用科技为近甲 2 / 远甲 2。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  492
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Muisca",
+              "column": "B",
+              "summary": "属于 A1，帝王缺射手锁甲。文明加成仅提高靶场近战护甲，帝王劲弩手满可用科技近甲 5 / 远甲 2。",
+              "condition": "远甲与蒙古、波兰同为 2，无远程护甲加成。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成与科技树",
+                "unitIds": [
+                  492
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Poles",
+              "column": "B",
+              "summary": "属 A1（弩手/扳指/劲弩全齐），但帝王期缺射手锁甲。",
+              "condition": "帝王劲弩手满可用科技为近甲 2 / 远甲 2。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  492
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Koreans",
+              "column": "C",
+              "summary": "步弓木材减半叠加免费弓兵护甲，双靶场木民负担显著低于常规文明。",
+              "condition": "封建期起自动生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "techIds": [
+                  211
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Shu",
+              "column": "C",
+              "summary": "弓科在铁匠铺与靶场费用 −25%，伐木副产 7% 食物。",
+              "condition": "伐木副产仅在持续生产开启副产口径时抵减农夫需求。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "techIds": [
+                  199,
+                  211
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Dravidians",
+              "column": "C",
+              "summary": "每次升级至下一时代额外获得 200 木，缓解起靶场与农田木耗压力。",
+              "condition": "升时代一次性赠木，不改稳态每分钟消耗率。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "升时代一次性赠木属于阶段启动资源，未计入每分钟稳态持续供给主账。"
+            },
+            {
+              "civ": "Vikings",
+              "column": "C",
+              "summary": "独轮推车与手推车免费，封建即可零研发时间享受更高农木效率。",
+              "condition": "封建期自动免费启用独轮推车。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "techIds": [
+                  213
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Varangians",
+              "column": "C",
+              "summary": "牧羊、捕鱼和狩猎同时产出黄金，前期起弓可少分矿工采金。",
+              "condition": "仅适用于天然食源采集，不纳入农田稳态主账。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 1
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "牧羊与狩猎副产金依赖开局有限资源，未计入开环持续供给主账。"
+            },
+            {
+              "civ": "Bulgarians",
+              "column": "C",
+              "summary": "城堡时代无弩手升级，本专题自动回落按步弓手估算并标红预警。",
+              "condition": "边路步弓线无法升弩延续，需提前转兵。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Spanish",
+              "column": "C",
+              "summary": "城堡时代无弩手升级，本专题自动回落按步弓手估算并标红预警。",
+              "condition": "边路步弓线无法升弩延续，需提前转兵。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Burmese",
+              "column": "C",
+              "summary": "全游唯一缺失射手皮甲，城堡期护甲封顶 1/1。",
+              "condition": "对射脆弱，即便拥有弩手亦标红提示风险。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "科技树",
+                "unitIds": [
+                  24
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Chinese",
+              "column": "C",
+              "summary": "科技在封建/城堡/帝王费用 −5%/10%/15%，且团队加成使农田食物 +10%。",
+              "condition": "封建科技折价与农田储量提高均已按数据实算。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "文明与团队加成",
+                "techIds": [
+                  199,
+                  202
+                ],
+                "minAge": 2
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Japanese",
+              "column": "C",
+              "summary": "磨坊、伐木场与采矿场费用 −50%，开局省下大量前期木材。",
+              "condition": "属于一次性建营省木，不改持续生产每分钟采集位。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 1
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "三类经济建筑半价属于一次性建造成本，未计入持续供给主账。"
+            },
+            {
+              "civ": "Malians",
+              "column": "C",
+              "summary": "村民采金交存 +10% 且建筑木材费用 −15%，兼顾黄金产速与起建筑省木。",
+              "condition": "采金交存 +10% 已由生产主账实算；仅建筑省木 −15% 未入主账。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "采金交存 +10% 已由生产引擎计入主账；本卡仅参考限定为未计入的建筑省木 −15%。"
+            },
+            {
+              "civ": "Khmer",
+              "column": "C",
+              "summary": "农民免回仓存放食物且免建筑前置即可升时代，农田效率与转型更灵活。",
+              "condition": "农田免回仓 −5% 在农距大于零且有农食需求时已入主账；仅免建筑前置未入主账。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "农田免回仓 −5% 惩罚已由生产引擎计入主账；本卡仅参考限定为未计入的免建筑前置。"
+            },
+            {
+              "civ": "Wu",
+              "column": "C",
+              "summary": "每座军事生产建筑与码头建成后赠送 55 食，起双靶场额外获启动食粮。",
+              "condition": "每座建成一次性获赠食物，不计入稳态每分钟产食。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "buildingIds": [
+                  87
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "军事建筑建成赠食属于一次性收益，未计入每分钟稳态持续供给主账。"
+            },
+            {
+              "civ": "Wei",
+              "column": "C",
+              "summary": "每研究一次经济升级免费获得 1 位村民，点经济科技同步补充人口。",
+              "condition": "随每次经济科技完成一次性生效。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "techIds": [
+                  202
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "研究经济升级赠民属于一次性人口收益，未计入持续供给主账。"
+            },
+            {
+              "civ": "Tupi",
+              "column": "C",
+              "summary": "开局每种资源 +25 且战败单位返还 15% 成本。",
+              "condition": "影响启动曲线与损耗回收，不改每分钟持续生产需求。",
+              "evidenceRef": {
+                "kind": "civ-bonus",
+                "sourceLabel": "文明加成",
+                "unitIds": [
+                  4
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "开局额外资源 +25 与战败单位返还 15% 未计入开环持续供给主账。"
+            },
+            {
+              "civ": "Muisca",
+              "column": "C",
+              "summary": "升级时代所需黄金直接减少 50%（升城实付 800 食 100 金）；团队天然黄金资源持续时间 +15%。",
+              "condition": "直接减免黄金成本，两项均为宏观经济参考。",
+              "evidenceRef": {
+                "kind": "team-bonus",
+                "sourceLabel": "文明与团队加成",
+                "techIds": [
+                  102
+                ],
+                "minAge": 2
+              },
+              "participates": "reference-only",
+              "uncalculatedReason": "升代黄金直接减少 50% 与团队天然金矿持续时间 +15% 均未计入开环持续供给主账。"
+            }
+          ],
+          "boundaries": [
+            "仅计算己方单一文明，不提供双文明对抗或主观强度评级。",
+            "持续生产页不计农田补种木耗；农田补种、一次性科技与误区对照均独立分层列示。",
+            "契丹牧场未闭环稳态补种木耗，已研储量与时代满牧场科技参考严格分离。",
+            "页尾五组实景复跑为固定中性标靶样本，不随上方文明选择改变。"
+          ],
+          "methodologyNotes": [
+            "升弩费用经军队研究报价引擎按数据实时计算，标准价为一百七十五食一百金。",
+            "团战三对三与四对四优先读取边家分组的正前扇暴露、低洼比例与资源位距离。",
+            "非契丹农田补种分子取建筑有效木价，条顿按折价实算，其余文明按标准价计算。"
+          ],
+          "toolLinks": [
+            {
+              "tool": "maps",
+              "label": "地图资料（阿拉伯）"
+            },
+            {
+              "tool": "production",
+              "label": "持续生产（步弓 / 弩手）"
+            },
+            {
+              "tool": "sandbox",
+              "label": "沙盘（1v1 标准开局）"
             }
           ]
         }

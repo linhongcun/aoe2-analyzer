@@ -13,6 +13,7 @@ export type StrategyTopicSlug =
   | 'anti-fast-imperial'
   | 'hill-control'
   | 'feudal-pressure'
+  | 'flank-archer'
   | 'chokepoint'
   | 'tree-cut'
   | 'dock-boom'
@@ -47,9 +48,9 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     mapId: 'arabia',
     defaultSize: '1v1',
     defaultTopic: 'hill-control',
-    topics: ['hill-control', 'feudal-pressure'] as const,
+    topics: ['hill-control', 'feudal-pressure', 'flank-archer'] as const,
     title: '阿拉伯战略',
-    cardSummary: '算高地控坡、封建出击与主金转矿损失。',
+    cardSummary: '算高地控坡、开放快攻与边路步弓压制。',
   },
   {
     mapId: 'black-forest',

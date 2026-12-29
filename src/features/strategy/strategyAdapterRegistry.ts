@@ -40,6 +40,7 @@ export const DEFAULT_STRATEGY_ADAPTER_LOADERS: Readonly<Record<string, StrategyA
   'arena:anti-fast-imperial': () => import('./adapters/arenaAntiFastImperialAdapter').then((m) => m.arenaAntiFastImperialAdapter as StrategyTopicAdapter<unknown>),
   'arabia:hill-control': () => import('./adapters/arabiaHillAdapter').then((m) => m.arabiaHillAdapter as StrategyTopicAdapter<unknown>),
   'arabia:feudal-pressure': () => import('./adapters/arabiaFeudalAdapter').then((m) => m.arabiaFeudalAdapter as StrategyTopicAdapter<unknown>),
+  'arabia:flank-archer': () => import('./adapters/arabiaFlankAdapter').then((m) => m.arabiaFlankAdapter as StrategyTopicAdapter<unknown>),
   'black-forest:chokepoint': () => import('./adapters/blackForestChokeAdapter').then((m) => m.blackForestChokeAdapter as StrategyTopicAdapter<unknown>),
   'black-forest:tree-cut': () => import('./adapters/blackForestTreeCutAdapter').then((m) => m.blackForestTreeCutAdapter as StrategyTopicAdapter<unknown>),
   'nomad:dock-boom': () => import('./adapters/nomadDockAdapter').then((m) => m.nomadDockAdapter as StrategyTopicAdapter<unknown>),

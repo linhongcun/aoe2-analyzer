@@ -72,11 +72,29 @@
 .st-afi-duel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .st-afi-duel-head h3 { margin: 0; font-size: 15px; }
 .st-afi-duel-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 1099px) { .st-page .st-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 阿拉伯边路步弓专题局部样式（仅用设计令牌，零硬编码色值，issue 2673）。 */
+.st-af-quick-civs, .st-af-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.st-af-stc-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.st-af-stc-row .st-chip, .st-af-quick-civs .st-chip, .st-af-quick-grid .st-chip { width: 100%; padding-inline: 6px; font-size: 13px; }
+.st-af-tech-chip { font-size: 13px; }
+.st-af-results { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.st-af-alert { display: flex; align-items: flex-start; gap: 8px; padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.5; border: 1px solid var(--color-warn); background: var(--color-warn-soft); color: var(--color-warn); }
+.st-af-alert.is-danger { border-color: var(--color-bad); background: var(--color-bad-soft); color: var(--color-bad); }
+.st-af-alert .ic { flex-shrink: 0; margin-top: 2px; }
+.st-af-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.st-af-volley-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.st-af-reseed-box, .st-af-myth-list { display: flex; flex-direction: column; gap: 8px; }
+.st-af-one-time-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.st-af-one-time-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px dashed var(--color-line); }
+.st-af-duel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+@media (max-width: 1099px) {
+  .st-page .st-tool-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-af-duel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 720px) {
   .st-split-cards, .st-fi-dual-kpi, .st-fi-ledger-grid, .st-fi-timeline, .st-page .st-tool-links,
   .st-afi-deltas, .st-afi-siege-grid, .st-afi-bench-grid, .st-afi-rain-grid, .st-afi-petard-grid,
-  .st-afi-duel-grid, .st-afi-duel-split { grid-template-columns: minmax(0, 1fr); }
+  .st-afi-duel-grid, .st-afi-duel-split, .st-af-duel-grid, .st-af-volley-grid { grid-template-columns: minmax(0, 1fr); }
   .st-afi-duel-grid .is-wide { grid-column: auto; }
   .st-fi-kpi-val { font-size: 26px; }
   .st-fi-sep-dashed { width: auto; height: 0; border-left: 0; border-top: 2px dashed var(--color-control-border); margin: 2px 0; }
@@ -87,4 +105,6 @@
   .st-map-id .st-chip { width: 100%; padding-inline: 8px; font-size: 13px; }
   .st-topic-tab { flex: 1 1 calc(50% - 6px); }
   .st-topic-tab:last-child:nth-child(odd) { flex: 1 1 100%; }
+  .st-topic-tab:first-child:nth-last-child(3),
+  .st-topic-tab:first-child:nth-last-child(3) ~ .st-topic-tab { flex: 1 1 0; min-width: 0; padding-inline: 6px; font-size: 13px; white-space: nowrap; }
 }

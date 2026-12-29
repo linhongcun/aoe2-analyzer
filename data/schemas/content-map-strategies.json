@@ -18,7 +18,7 @@
     "mapId": { "type": "string", "enum": ["arena", "arabia", "black-forest", "nomad"] },
     "topicSlug": {
       "type": "string",
-      "enum": ["relics", "castle-drop", "fast-imperial", "anti-fast-imperial", "hill-control", "feudal-pressure", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
+      "enum": ["relics", "castle-drop", "fast-imperial", "anti-fast-imperial", "hill-control", "feudal-pressure", "flank-archer", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
     },
     "matchSize": { "type": "string", "enum": ["1v1", "2v2", "3v3", "4v4"] },
     "ageNum": { "type": "integer", "enum": [1, 2, 3, 4] },
