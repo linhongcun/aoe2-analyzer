@@ -2,6 +2,7 @@
 
 给接手产品判断与需求评审的人。本文说明如何看待这个站、怎么裁范围、怎样算验收，以及按主题归档的踩坑清单。它不是路线图，也不是开工授权；Issue 生命周期、角色职责与授权以 [CONTRIBUTING「Issue 生命周期」](../CONTRIBUTING.md#issue-lifecycle) 为准。
 
+- **唯一需求入口（2026-12-29 撤除产品运营Bot）**：维护者、游戏分析师、游戏资讯及体验设计主动巡检提出的新需求/问题 Issue 一律直接进入 `阶段:产品经理`（3 阶段流水线：产品经理 → 体验设计 → 软件开发）；明确需求免写 BRD，需要时由产品经理直接结合现网复现/只读源码与领域核查完成 PRD。
 - **事实与判断分开**：具体数值、默认值、单位编号和允许列表以当前 `origin/main` 源码及 [data_sources.json](../data/sources/data_sources.json) 为准，写规格前先读对应文件，不凭记忆照抄。
 - **版本三列分读**：应用号（`package.json`）、数据版本（`data_sources.json`）与线上页脚「构建」（7 位 SHA）各算各的；带 UI 改动只有页脚构建对上提交才算玩家已可用（纯领域零 UI 底座单按 2026-12-05 规范以合入 `main` 且远端 CI 绿灯为交付标准）。
 
@@ -72,6 +73,12 @@
 | 功能建议 | 现有任务做不到，需要新能力                   | 文明页兵种行是否预填文明（须先裁语义）       |
 | 数据待核 | 数字或公式未对上固定数据                     | 经济/开局公式未核实前不写成「已证实算错」    |
 
+<a id="用好工具再提需求"></a>
+
+### 用好工具再提需求（直收证据与口径）
+
+提单与核实先查 [讨论前先用的站内工具](game-strategy.md#讨论前先用的站内工具) 并查重开放/近期关闭 Issue。记录现网实见须分开写**页脚三行**（站点版本、数据版本、构建短 SHA）、最终规范化 URL、操作输入、实际结果与显式未验证项（禁混入 PUP 数值），截图一律走 [GitHub Issue 原生附件](experience-design.md#issue-design-images)。核对结果前分清四组口径：目录基础值 vs 有效值、训练单价 vs 研究费 vs 转型总投入、固定总价 vs 持续每分钟、单兵 PK 近似 vs 混编。源码组件排查、既有 Vitest 单测核查、静态门禁、代码文件碰撞与底层公式/`.dat` 深核按 2026-12-06 分工由软件开发在 TRD/实现/独立复核承接，交接时不退回上游补源码核查。
+
 已关闭 Issue 不重开；明确 `Hold`、维护者标待其决定的 `待确认` 与真实外部数据/依赖 `阻塞` 不越权解除。
 
 ## 4. 设计先行，授权与交接
@@ -96,7 +103,7 @@
 
 ### 需求定界与自主拍板
 
-- **常规取舍先查先例再自主拍板，正文留痕**：收到运营「待拍板」清单先分三类——代码规则或已关闭先例已有答案的直接引用定案（如 `presetUpTo`、[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296) 未建模可勾选、[#271](https://github.com/linhongcun/aoe2-analyzer/issues/271) `unitOptionLabel`），设计细节交 UX，真正产品取舍按 2026-11-26 授权核清最新源码、`.dat` 与连带消费端后直拍。严守 [AGENTS「开发执行」](../AGENTS.md#dev-exec-2026-11-10) 不为保旧加兼容层，在「决定与依据」写明定案、放弃方案、事实依据与已知边界，不碰 Hold/阻塞/偏离主题红线。反例：早期误推保旧方案、未核方案事实句（风琴炮/掷弹兵）或把 21 题全抛维护者。[#1054](https://github.com/linhongcun/aoe2-analyzer/issues/1054) · [#1263](https://github.com/linhongcun/aoe2-analyzer/issues/1263) · [#1322](https://github.com/linhongcun/aoe2-analyzer/issues/1322) · [#1364](https://github.com/linhongcun/aoe2-analyzer/issues/1364)–[#1369](https://github.com/linhongcun/aoe2-analyzer/issues/1369)
+- **常规取舍先查先例再自主拍板，正文留痕**：处理提单或巡检中的待拍板项先分三类——代码规则或已关闭先例已有答案的直接引用定案（如 `presetUpTo`、[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296) 未建模可勾选、[#271](https://github.com/linhongcun/aoe2-analyzer/issues/271) `unitOptionLabel`），设计细节交 UX，真正产品取舍按 2026-11-26 授权核清最新源码、`.dat` 与连带消费端后直拍。严守 [AGENTS「开发执行」](../AGENTS.md#dev-exec-2026-11-10) 不为保旧加兼容层，在「决定与依据」写明定案、放弃方案、事实依据与已知边界，不碰 Hold/阻塞/偏离主题红线。反例：早期误推保旧方案、未核方案事实句（风琴炮/掷弹兵）或把 21 题全抛维护者。[#1054](https://github.com/linhongcun/aoe2-analyzer/issues/1054) · [#1263](https://github.com/linhongcun/aoe2-analyzer/issues/1263) · [#1322](https://github.com/linhongcun/aoe2-analyzer/issues/1322) · [#1364](https://github.com/linhongcun/aoe2-analyzer/issues/1364)–[#1369](https://github.com/linhongcun/aoe2-analyzer/issues/1369)
 - **覆盖范围按数据规则写，先分清「死路」与「缺口」**：范围写「凡数据满足某条件都算」并要求全目录遍历单测，排除也写规则而非手写 ID 名单（篇幅问题交 UX 不靠砍范围）；归类缺陷或功能建议前先查对象在其他入口能否计算。反例：[#1325](https://github.com/linhongcun/aoe2-analyzer/issues/1325) 手工表错 1 漏 2、[#1339](https://github.com/linhongcun/aoe2-analyzer/issues/1339) 漏 76 步兵、[#1340](https://github.com/linhongcun/aoe2-analyzer/issues/1340) 马普切聚落仅缺额外地点而非不可生产。
 - **判断上线看页脚构建，资料片/实拍/提示不越界外推**：应用号改过不能证明或否认部署，上线结论只对页脚构建 SHA（[#978](https://github.com/linhongcun/aoe2-analyzer/issues/978) / [PR #979](https://github.com/linhongcun/aoe2-analyzer/pull/979)）；购买目录收录不等于支持该玩法（[#1222](https://github.com/linhongcun/aoe2-analyzer/issues/1222) 编年史）；无版本号实拍仅采可辨色系不取官方色号、不外推他类（[#1216](https://github.com/linhongcun/aoe2-analyzer/issues/1216)）；文明提示按实际决策步骤归并，不按文明名整组搬迁（[#1200](https://github.com/linhongcun/aoe2-analyzer/issues/1200)）。
 

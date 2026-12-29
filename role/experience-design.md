@@ -1,6 +1,6 @@
 # 体验设计接手指南
 
-给接手界面设计、状态规格与完成态设计图交付的人。本文统一维护全站可复用[体验设计原则](#体验设计原则)、源码速查、验收边界与按主题归档的[可迁移案例](#可迁移案例)。Issue 生命周期、角色职责与授权以 [CONTRIBUTING「Issue 生命周期」](../CONTRIBUTING.md#issue-lifecycle) 为准，游戏数据以 [data_sources.json](../data/sources/data_sources.json) 及生成数据为准。
+给接手界面设计、状态规格与完成态设计图交付的人。本文统一维护全站可复用[体验设计原则](#体验设计原则)、源码速查、正式站主动体验巡检、验收边界与按主题归档的[可迁移案例](#可迁移案例)。Issue 生命周期、角色职责与授权以 [CONTRIBUTING「Issue 生命周期」](../CONTRIBUTING.md#issue-lifecycle) 为准，游戏数据以 [data_sources.json](../data/sources/data_sources.json) 及生成数据为准。
 
 ## 体验设计原则
 
@@ -85,6 +85,13 @@
 - **完成态设计图一律用 GitHub Issue 原生附件上传（禁止提交到代码仓库或纯图片 PR）**：[#1216](https://github.com/linhongcun/aoe2-analyzer/issues/1216) 确立禁把二进制设计稿合入仓库。网页端直接在原 Issue 正文编辑框粘贴/拖入 PNG；命令行先 `gh issue view ISSUE-URL --json body --jq .body > body.md`，正文写入相对图片引用（如 `![说明](./desktop.png)`），保存前核对远端无人更新再运行 `gh issue edit ISSUE-URL --body-file body.md --attach ./desktop.png`（报错先重读仅补失败图，不把令牌写进脚本日志）。**保存后以读者身份验收**：正文只留稳定 `github.com/user-attachments/assets/…` 引用，匿名访问或带退避重试确认返回 `image/png` 且尺寸/字节与原图一致（参考 [#1051](https://github.com/linhongcun/aoe2-analyzer/issues/1051)、[#1220](https://github.com/linhongcun/aoe2-analyzer/issues/1220)、[#1340](https://github.com/linhongcun/aoe2-analyzer/issues/1340#体验设计)）。
 - **无改代码预览截稿数据注入**：体验设计严禁改应用代码出图（[#1340](https://github.com/linhongcun/aoe2-analyzer/issues/1340#体验设计)）。按场景选：动态 `import()` 领域函数算新值（[#1339](https://github.com/linhongcun/aoe2-analyzer/issues/1339#体验设计)）、`structuredClone` 传数据参数（[#1409](https://github.com/linhongcun/aoe2-analyzer/issues/1409#体验设计)）、对按需读模块注入字段（[#1410](https://github.com/linhongcun/aoe2-analyzer/issues/1410#体验设计)）或用 `context.route('**/data/game/*.json*')` 内存变换（重命名类别同步改 `atks`/`armc`/`arms`/`.form.*` [#1445](https://github.com/linhongcun/aoe2-analyzer/issues/1445#体验设计)）；复杂结果卡用页面同源 Vite React 实例 `createRoot` 渲染真实组件（[#1402](https://github.com/linhongcun/aoe2-analyzer/issues/1402#体验设计)），姊妹功能复挂上线 CSS（[#1393](https://github.com/linhongcun/aoe2-analyzer/issues/1393#体验设计)），Lucide 图标由 Node 读 `__iconData.node` 拼 SVG（[#1387](https://github.com/linhongcun/aoe2-analyzer/issues/1387#体验设计)）。
 - **批量截稿与裁切防坑**：每状态独立 `context.newPage()`，模拟缺失用显式哨兵不写 `??`（[#1225](https://github.com/linhongcun/aoe2-analyzer/issues/1225)、[#1227](https://github.com/linhongcun/aoe2-analyzer/issues/1227)）；借底图换对象用 `TreeWalker` 替换页眉/页脚上下文（跳过 `<option>`，`select.size` 示意展开 [#1410](https://github.com/linhongcun/aoe2-analyzer/issues/1410#体验设计)）；整页/局部裁切前隐藏 `position: fixed` 底栏、将纵向吸顶 `position: sticky` 置 `static`（保留横向时代列）、先滚入目标区将懒加载 `<img>` 置 `eager` 等全部 `complete && naturalWidth > 0` 再 `window.scrollTo(0, 0)` 取 `clip`（[#1364](https://github.com/linhongcun/aoe2-analyzer/issues/1364#体验设计)、[#1404](https://github.com/linhongcun/aoe2-analyzer/issues/1404#体验设计)、[#1478](https://github.com/linhongcun/aoe2-analyzer/issues/1478#体验设计)）；无法重画区块分段截并注明略去（[#1366](https://github.com/linhongcun/aoe2-analyzer/issues/1366#体验设计)）。
+
+## 正式站主动体验巡检
+
+2026-12-29 撤除产品运营Bot 后，正式站玩家视角主动体验巡检并入体验设计角色（非发版或关单门禁，纯领域零 UI 底座单免线上浏览器验收规则不变）：
+
+- **巡检时机与范围**：按需或在大版本上线后，结合既有全站桌面/手机与浅/暗双主题只读巡检口径，沿真实玩家动线走查正式站入口、跨页衔接、文案直观度与窄屏可读可点状态。
+- **取证与提单出口**：先查重开放及近期关闭 Issue，再按仓库模板直提新 Issue 进入 **`阶段:产品经理`**（免写 BRD；写清页脚三行、规范化最终 URL、操作输入、实显结果、显式未验证项，并经 [GitHub Issue 原生附件](#issue-design-images)附按需截图）。不替产品定范围或贴优先级标签，不修改应用代码、`data/` 或流程规范。
 
 ## 开始和交付清单
 
