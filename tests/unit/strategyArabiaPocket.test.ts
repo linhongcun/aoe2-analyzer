@@ -36,15 +36,14 @@ import {
 } from '../../src/domain/strategyArabiaPocketMatrix';
 import { buildStrategyMapsLink, buildStrategyProductionMultiLink } from '../../src/domain/strategyDeepLinks';
 import { buildStrategyHref, parseStrategyBaseParams, resolveStrategyDefaultSize, STRATEGY_COMMON_QUERY_KEYS, STRATEGY_MAP_REGISTRY } from '../../src/domain/strategyRoute';
+import { getTopicContent } from '../../src/data/mapStrategies';
+import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
+import { SANDBOX_CUSTOM_TARGET_KEYS } from '../../src/features/builds/sandboxLegacyKeys';
 import { techUsableInAge } from '../../src/domain/strategyMatrixHelpers';
 import { trees } from './helpers';
 
 const mapModelList = (JSON.parse(readFileSync('data/game/mapModels.json', 'utf8')) as { maps: readonly MapPhysicalModel[] }).maps;
 const getModel = (mapId: string, size: MapMatchSize) => mapModelList.find((m) => m.mapId === mapId && m.matchSize === size) ?? null;
-
-const SANDBOX_CUSTOM_TARGET_KEYS = [
-  'v', 'age', 'prod', 'bld', 'target', 'vils', 'loom', 'deer', 'boar', 'push', 'tc', 'goal',
-] as const;
 
 describe('strategyArabiaPocket routing, defaultSize=4v4 & free tech union (issue 2674)', () => {
   it('keeps STRATEGY_COMMON_QUERY_KEYS at 6 and resolves topic-level defaultSize=4v4 only for pocket-cavalry', () => {
@@ -236,6 +235,25 @@ describe('strategyArabiaPocket DE 188329 calibrations, 4-size routes & 56-civ pa
     expect([teu.panel.ma, teu.panel.spd]).toEqual([5, 1.35]);
     expect(teu.mapMetrics.primaryRoute.travelSec).toBeCloseTo(44.08, 2);
     expect(calcOf('Gurjaras', 3).mapMetrics.primaryRoute.travelSec).toBeCloseTo(33.81, 2);
+    const gurCamel = calcOf('Gurjaras', 3, 329);
+    expect(gurCamel.panel.unitId).toBe(329);
+    expect(gurCamel.panel.alerts.some((a) => a.text.includes('护盾可挡'))).toBe(false);
+    expect(calcOf('Gurjaras', 3, 1751).panel.alerts.some((a) => a.text.includes('护盾可挡 5 枚投射物'))).toBe(true);
+    for (const civ of ['Bengalis', 'Dravidians'] as const) {
+      expect(calcOf(civ, 3, 1132).panel.alerts.some((a) => a.text.includes('可切换轻型骑兵'))).toBe(true);
+      expect(calcOf(civ, 3, 546).panel.alerts.some((a) => a.text.includes('可切换轻型骑兵'))).toBe(false);
+    }
+
+    // P1-1: cross-age evidence uses each object effective age consistently
+    const pocketHl = getTopicContent('arabia', 'pocket-cavalry')!.highlights;
+    const berbersEv = resolveHighlightEvidence(pocketHl.find((h) => h.civ === 'Berbers' && h.column === 'B')!, CORE, trees, 2, null);
+    expect(berbersEv.dataBasis).toContain('51 食 / 64 金');
+    expect(berbersEv.dataBasis).not.toContain('60 食 / 75 金');
+    const incasEv = resolveHighlightEvidence(pocketHl.find((h) => h.civ === 'Incas' && h.column === 'C')!, CORE, trees, 2, null);
+    expect(incasEv.dataBasis).toContain('蔷琵步兵（封建时代）');
+    expect(incasEv.dataBasis).toContain('40 食 / 25 金');
+    expect(incasEv.dataBasis).toContain('蔷琵战士（城堡时代）');
+    expect(incasEv.dataBasis).toContain('37.5 食 / 25 金');
     const varF = computeArabiaPocket({ ...createDefaultArabiaPocketState(CORE, trees, 'Varangians', 2), paidTechs: [435] }, 'Varangians', 2, '4v4', m4, CORE, trees);
     expect([varF.panel.hp, calcOf('Varangians', 3).panel.hp]).toEqual([75, 130]);
     expect(quoteUnitUpgradeCost(CORE, 'Burgundians', 283)).toMatchObject({ cost: { Food: 150, Gold: 150 }, timeSec: 80 });
@@ -314,12 +332,14 @@ describe('strategyArabiaPocket 4-layer supply, deep-links, matrix56 & P1-P5 real
     expect(negCalc.panel.unitId).toBe(753); // coerced safely inside computeArabiaPocket
     expect(getPocketBuildingId('Mayans')).toBe(12);
 
-    // Sandbox: 56 x 4 = 224 links with zero v=1 or custom target keys
+    // Sandbox: 56 x 4 = 224 links with zero v or any of the real 12 SANDBOX_CUSTOM_TARGET_KEYS
+    expect(SANDBOX_CUSTOM_TARGET_KEYS).toHaveLength(12);
     let sbCount = 0;
     for (const c of civs) {
       for (const sz of ['1v1', '2v2', '3v3', '4v4'] as const) {
         const calc = computeArabiaPocket(createDefaultArabiaPocketState(CORE, trees, c.en, 2), c.en, 2, sz, getModel('arabia', sz), CORE, trees);
         const sp = new URLSearchParams(calc.links.sandbox.href!.split('?')[1]);
+        expect(sp.has('v'), `${c.en}:${sz}:v`).toBe(false);
         for (const key of SANDBOX_CUSTOM_TARGET_KEYS) expect(sp.has(key), `${c.en}:${sz}:${key}`).toBe(false);
         sbCount += 1;
       }

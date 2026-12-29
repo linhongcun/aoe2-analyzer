@@ -111,6 +111,55 @@ test('representative civs, calibrations, South American dynamic warnings, Mayans
   });
   await expect(page.locator('#strategy-results')).toContainText('0.99 格/秒');
   await expect(page.locator('#st-pocket-unit button', { hasText: '轻型骑兵' })).toBeVisible();
+  await expect(page.locator('#strategy-results')).toContainText('可切换轻型骑兵');
+  await page.locator('#st-pocket-unit button', { hasText: '轻型骑兵' }).click();
+  await expect(page).toHaveURL(/u=546/);
+  await expect(page.locator('#strategy-results')).not.toContainText('可切换轻型骑兵');
+  await page.locator('#st-pocket-unit button', { hasText: '象兵' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('可切换轻型骑兵');
+
+  // Bengalis direct light cavalry link stops switch-to-light-cav prompt
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Bengalis&age=3&u=546', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-results')).not.toContainText('可切换轻型骑兵');
+  await page.locator('#st-pocket-unit button', { hasText: '象兵' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('可切换轻型骑兵');
+
+  // Gurjaras Shrivamsha <-> Camel bidirectional toggle & direct u=329 hides shield alert
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Gurjaras&age=3', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-results')).toContainText('护盾可挡 5 枚投射物');
+  await page.locator('#st-pocket-unit button', { hasText: '骆驼兵' }).click();
+  await expect(page).toHaveURL(/u=329/);
+  await expect(page.locator('#strategy-results')).not.toContainText('护盾可挡 5 枚投射物');
+  await page.locator('#st-pocket-unit button', { hasText: '施里瓦姆沙骑手' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('护盾可挡 5 枚投射物');
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Gurjaras&age=3&u=329', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-results')).not.toContainText('护盾可挡 5 枚投射物');
+
+  // P1-1: default Feudal perspective evidence shows exact Castle/cross-age prices (Berbers 51/64, Incas 40 & 37.5)
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const evSearch = page.locator('#strategy-page input[type="search"]').first();
+  await evSearch.fill('柏柏尔');
+  await page.getByRole('button', { name: '查看柏柏尔依据' }).click();
+  await expect(page.locator('#st-ev-card-B-Berbers')).toContainText('51 食 / 64 金');
+  await expect(page.locator('#st-ev-card-B-Berbers')).not.toContainText('60 食 / 75 金');
+  await evSearch.fill('印加');
+  await page.getByRole('button', { name: '查看印加依据' }).click();
+  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('蔷琵步兵（封建时代）');
+  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('40 食 / 25 金');
+  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('蔷琵战士（城堡时代）');
+  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('37.5 食 / 25 金');
 
   await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Cumans&age=3', '#strategy-results', {
     viewport: { width: 1280, height: 900 },

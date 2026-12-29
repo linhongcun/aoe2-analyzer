@@ -38,6 +38,7 @@ import {
   isBarracksPocketCiv,
   normalizePocketAge,
   POCKET_BARRACKS_ID,
+  POCKET_BATTLE_ELEPHANT_ID,
   POCKET_CAVALIER_ID,
   POCKET_CHAMPI_RUNNER_ID,
   POCKET_CHAMPI_SCOUT_ID,
@@ -46,6 +47,7 @@ import {
   POCKET_FARM_ID,
   POCKET_LIGHT_CAV_ID,
   POCKET_SCOUT_ID,
+  POCKET_SHRIVAMSHA_ID,
   POCKET_SOUTH_AMERICAN_CIVS,
   POCKET_TC_ID,
   POCKET_TECH_BLOODLINES,
@@ -258,11 +260,21 @@ function computePocketAlerts(
   } else if (civ === 'Shu' && pAge === 3) {
     alerts.push({ tone: 'warn', text: '缺血统和铸铁，近战输出受限。' });
   } else if (civ === 'Gurjaras' && pAge === 3) {
-    alerts.push({ tone: 'info', text: '护盾可挡 5 枚投射物，20 秒回满。反骑可切换骆驼兵。' });
+    alerts.push({
+      tone: 'info',
+      text: unitId === POCKET_SHRIVAMSHA_ID
+        ? '护盾可挡 5 枚投射物，20 秒回满。反骑可切换骆驼兵。'
+        : '骆驼兵擅长反骑，无躲箭护盾；可切回施里瓦姆沙骑手查看机动与护盾。',
+    });
   } else if (civ === 'Hindustanis' && pAge === 3) {
     alerts.push({ tone: 'warn', text: '骆驼兵擅长反骑，远甲较低，注意弩手。' });
   } else if ((civ === 'Bengalis' || civ === 'Dravidians') && pAge === 3) {
-    alerts.push({ tone: 'info', text: '象兵支援较慢，可切换轻型骑兵查看用时。' });
+    alerts.push({
+      tone: 'info',
+      text: unitId === POCKET_BATTLE_ELEPHANT_ID
+        ? '象兵支援较慢，可切换轻型骑兵查看用时。'
+        : '当前为轻型骑兵机动对照；可切回象兵查看重甲推进面板。',
+    });
   } else if (pAge === 3 && unitId === 38) {
     const missBl = !techUsableInAge(core, trees, civ, POCKET_TECH_BLOODLINES, 3);
     const missChain = !techUsableInAge(core, trees, civ, POCKET_TECH_CHAIN_BARDING, 3);

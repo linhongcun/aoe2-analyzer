@@ -39,9 +39,13 @@ function refinePocketHighlightEvidence(
 ): StrategyEvidenceDisclosureItem {
   const hasUnit = (hl.evidenceRef.unitIds?.length ?? 0) > 0;
   if (!hasUnit || item.dataBasis.includes('基础面板')) return item;
+  const mixedAges = item.dataBasis.includes('（封建时代）') && item.dataBasis.includes('（城堡时代）');
+  const prefix = mixedAges
+    ? '基础面板（未研铁匠与马厩/兵营科技，按各对象适用时代取数）：'
+    : '基础面板（未研铁匠与马厩/兵营科技）：';
   return {
     ...item,
-    dataBasis: `基础面板（未研铁匠与马厩/兵营科技）：${item.dataBasis}`,
+    dataBasis: `${prefix}${item.dataBasis}`,
   };
 }
 
