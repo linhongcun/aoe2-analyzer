@@ -1,5 +1,6 @@
 /** 竞技场第 4 专题「反直帝：塔爆与破墙奇袭」全链路 E2E（issue 2662）。 */
 import AxeBuilder from '@axe-core/playwright';
+import { pickEntityOption } from './helpers/entityPicker';
 import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -28,10 +29,10 @@ test('entries, 4-topic #/maps card, Ctrl+K aliases, and dual/single topic isolat
 
   // Single (relics) -> Single (anti-fast-imperial) -> Single (relics) keeps zero opp leakage
   await openRoute(page, '/strategy?map=arena&topic=relics&civ=Teutons', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await page.getByRole('button', { name: '反直帝奇袭' }).click();
+  await pickEntityOption(page, '#st-topic', 'anti-fast-imperial');
   await expect(page).toHaveURL(/topic=anti-fast-imperial/);
   expect(page.url()).not.toContain('opp=');
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await pickEntityOption(page, '#st-topic', 'relics');
   await expect(page).toHaveURL(/topic=relics/);
   expect(page.url()).not.toContain('opp=');
 });
@@ -217,16 +218,18 @@ test('4 opp states fail-closed with stripped duel hrefs, reset focus, and respon
       await expectNoHorizontalOverflow(page);
 
       if (width <= 390) {
-        const tabs = await page.evaluate(() =>
-          [...document.querySelectorAll('.st-topic-tab')].map((el) => {
-            const r = el.getBoundingClientRect();
-            return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
-          }),
-        );
-        expect(tabs).toHaveLength(4);
-        const rows = [...new Set(tabs.map((t) => t.top))];
-        expect(rows).toHaveLength(2);
-        for (const t of tabs) expect(t.height).toBeGreaterThanOrEqual(44);
+        const topGeom = await page.evaluate(() => {
+          const strip = document.querySelector('.st-card.st-top-strip')!.getBoundingClientRect();
+          const btns = ['st-map', 'st-size', 'st-topic'].map((id) => {
+            const r = document.getElementById(id)!.getBoundingClientRect();
+            return { id, top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), height: Math.round(r.height) };
+          });
+          return { stripH: Math.round(strip.height), btns };
+        });
+        expect(topGeom.stripH).toBeLessThanOrEqual(160);
+        expect(Math.abs(topGeom.btns[0]!.top - topGeom.btns[1]!.top)).toBeLessThanOrEqual(1);
+        expect(topGeom.btns[2]!.top).toBeGreaterThan(topGeom.btns[0]!.top);
+        for (const t of topGeom.btns) expect(t.height).toBeGreaterThanOrEqual(44);
 
         // Zero text overlap across sibling duel/ledger grid cells
         const overlaps = await page.evaluate(() => {

@@ -518,7 +518,10 @@ export default function StrategyPage({
   const sourceSummaryLine = useMemo(() => formatStrategySourceSummaryLine(deps?.model ?? null), [deps]);
 
   const mapOptions = useMemo(() => STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })), []);
-  const topicOptions = useMemo(() => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle })), [mapContent.topics]);
+  const topicOptions = useMemo(
+    () => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle, title: t.title })),
+    [mapContent.topics],
+  );
 
   const topicPending = !core || !trees;
 

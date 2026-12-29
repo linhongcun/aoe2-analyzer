@@ -1,5 +1,6 @@
 /** 竞技场圣物与拍堡纯单方重构全量 E2E（issue 2665：P1-1 / P1-2 / P2-2 / P2-3 / 幽灵红错 / 四宽双主题 Axe）。 */
 import AxeBuilder from '@axe-core/playwright';
+import { pickEntityOption } from './helpers/entityPicker';
 import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -138,7 +139,7 @@ test('P2-2/P2-3/#2645: 4 widths layout, Axe, decimal round-trip, custom echo, fo
   await page.locator('.cmdk-list li').filter({ hasText: '战略 · 竞技场隔墙拍堡与破墙' }).click();
   await expect(page).toHaveURL(/topic=castle-drop/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
-  await page.getByRole('button', { name: '墙外圣物争夺' }).click();
+  await pickEntityOption(page, '#st-topic', 'relics');
   await expect(page).toHaveURL(/topic=relics/);
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await expect(page.locator('#relic-minutes')).toHaveValue('30');

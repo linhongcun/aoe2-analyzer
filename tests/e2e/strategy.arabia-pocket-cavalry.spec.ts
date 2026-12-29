@@ -182,16 +182,22 @@ test('representative civs, calibrations, South American dynamic warnings, Mayans
   await page.locator('#st-pocket-unit button', { hasText: '重装骑士' }).click();
   await expect(page.locator('#strategy-results')).toContainText('150 食 150 金');
 
-  // 360px 4 tabs 2+2 & keyboard Enter fix inside mt=999 preserves focus and checks clicked chip
+  // 360px 3 dropdowns form compact 2-row grid (<= 160px) & keyboard Enter fix inside mt=999 preserves focus and checks clicked chip
   await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&mt=999', '#strategy-page', {
     viewport: { width: 360, height: 820 },
     waitFonts: true,
   });
-  const tops = await page.locator('.st-topic-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops).toHaveLength(4);
-  expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThanOrEqual(2);
-  expect(Math.abs(tops[2]! - tops[3]!)).toBeLessThanOrEqual(2);
-  expect(tops[2]!).toBeGreaterThan(tops[0]!);
+  const topGeom = await page.evaluate(() => {
+    const strip = document.querySelector('.st-card.st-top-strip')!.getBoundingClientRect();
+    const mapR = document.getElementById('st-map')!.getBoundingClientRect();
+    const sizeR = document.getElementById('st-size')!.getBoundingClientRect();
+    const topicR = document.getElementById('st-topic')!.getBoundingClientRect();
+    return { stripH: Math.round(strip.height), mapTop: Math.round(mapR.top), sizeTop: Math.round(sizeR.top), topicTop: Math.round(topicR.top), topicW: topicR.width, row1Sum: mapR.width + sizeR.width };
+  });
+  expect(topGeom.stripH).toBeLessThanOrEqual(160);
+  expect(Math.abs(topGeom.mapTop - topGeom.sizeTop)).toBeLessThanOrEqual(1);
+  expect(topGeom.topicTop).toBeGreaterThan(topGeom.mapTop);
+  expect(topGeom.topicW).toBeGreaterThan(topGeom.row1Sum);
 
   const chip = page.locator('#st-pocket-techs button:not(:disabled)').first();
   await expect(chip).toBeVisible();
