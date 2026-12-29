@@ -37,7 +37,7 @@ import { trees } from './helpers';
 describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 2666)', () => {
   it('registers all four maps in order, updates cardSummaries, and prevents extra from overriding common keys', () => {
     expect(STRATEGY_MAP_REGISTRY.map((r) => r.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
-    expect(STRATEGY_MAP_REGISTRY[1]!.cardSummary).toBe('算高地控坡、封建出击与主金转矿损失。');
+    expect(STRATEGY_MAP_REGISTRY[1]!.cardSummary).toBe('算高地控坡、开放快攻与边路步弓压制。');
     expect(STRATEGY_MAP_REGISTRY[3]!.cardSummary).toBe('算抢海回本、落基节奏和前置施工。');
     const href = buildStrategyHref({
       map: 'arabia',
@@ -50,7 +50,7 @@ describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 266
     expect(href).toBe('/strategy?map=arabia&topic=hill-control&size=4v4&civ=Franks&age=3&task=none&rt=none');
   });
 
-  it('rejects all 6 ?opp= variants with strictly 1 single-civ error across all 10 topics', () => {
+  it('rejects all 6 ?opp= variants with strictly 1 single-civ error across all 11 topics', () => {
     const variants = ['opp=Britons', 'opp=BadCiv', 'opp=', 'opp', 'opp=%20', 'opp=Franks&opp=Britons'];
     let checks = 0;
     for (const reg of STRATEGY_MAP_REGISTRY) {
@@ -75,7 +75,7 @@ describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 266
         }
       }
     }
-    expect(checks).toBe(60);
+    expect(checks).toBe(66);
   });
 
   it('rejects duplicate, blank, unknown, and cross-topic conflicting query params', () => {

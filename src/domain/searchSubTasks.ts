@@ -322,6 +322,18 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
   },
   {
     kind: 'page',
+    id: 'strategy-arabia-flank-archer',
+    zh: '战略 · 阿拉伯半岛边路步弓压制',
+    en: '',
+    py: 'zhanlvealabobandaobianlubugongyazhi',
+    pyi: 'zlalbbdblbgyz',
+    href: '/strategy?map=arabia&topic=flank-archer',
+    sub: '算集火秒民、持续供给、断线缺甲预警与实景复跑',
+    aliases: ['边路步弓', '阿拉伯边路', 'Flank', '封建步弓', '步弓压制', '弩手延续'],
+    badge: '战略',
+  },
+  {
+    kind: 'page',
     id: 'strategy-black-forest-chokepoint',
     zh: '战略 · 黑森林窄口封墙决战',
     en: '',

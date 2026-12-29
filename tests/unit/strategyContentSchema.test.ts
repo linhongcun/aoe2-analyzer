@@ -58,7 +58,7 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     expect(dirRes.problems).toEqual([]);
   });
 
-  it('forbids defaultOpp and civMode on ALL 10 topics and catches bad schema/content cases', () => {
+  it('forbids defaultOpp and civMode on ALL 11 topics and catches bad schema/content cases', () => {
     for (const [mi, m] of rawStrategies.maps.entries()) {
       for (const [ti] of m.topics.entries()) {
         const withOpp = structuredClone(rawStrategies) as unknown as { maps: { topics: Record<string, unknown>[] }[] };
@@ -114,6 +114,7 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
       'src/features/strategy/StrategyPage.tsx',
       'src/features/strategy/strategyPageHelpers.ts',
       'src/features/strategy/adapters/arabiaFeudalAdapter.tsx',
+      'src/features/strategy/adapters/arabiaFlankAdapter.tsx',
       'src/features/strategy/adapters/blackForestChokeAdapter.tsx',
       'src/features/strategy/adapters/blackForestTreeCutAdapter.tsx',
       'src/features/strategy/adapters/nomadDockAdapter.tsx',
