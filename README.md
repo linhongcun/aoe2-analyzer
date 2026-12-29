@@ -94,7 +94,7 @@ npm run test:py      # Python 测试：补丁号识别、差异摘要、标记�
 
 其余细分校验、地图生成与发版脚本（如 `lint:layers`、`content:check`、`metadata:check`、`pinyin:check`、`introductions:check`、`bo:check`、`release` 及 `scripts/map_*.py`）见 [`package.json`](package.json)、[docs/TESTING.md](docs/TESTING.md) 与 [docs/RELEASING.md](docs/RELEASING.md)。
 
-技术栈：Vite + React 18 + TypeScript（strict）+ react-router `HashRouter` + lucide-react。架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。五阶段流水线四角色交接与独立的游戏分析师角色指南见 [role/README.md](role/README.md)。软件开发交接（改哪里、游戏数字边界、最小验证、何时算上线）见 [role/software-development.md](role/software-development.md)。
+技术栈：Vite + React 18 + TypeScript（strict）+ react-router `HashRouter` + lucide-react。架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。3 阶段主流水线三角色交接与独立的游戏分析师角色指南见 [role/README.md](role/README.md)。软件开发交接（改哪里、游戏数字边界、最小验证、何时算上线）见 [role/software-development.md](role/software-development.md)。
 
 ## 部署 / Deploy
 
