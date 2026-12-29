@@ -403,7 +403,7 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
       expect([new Set(keys).size, keys[0], keys.includes('pages'), keys.at(-1)], q).toEqual([keys.length, 'entities', true, 'bonuses']);
     }
     const knight = searchGrouped(fullIndex, '骑士');
-    expect([knight.groups.map((g) => g.key), knight.bonusMore]).toEqual([['entities', 'bonuses'], null]);
+    expect([knight.groups.map((g) => g.key), knight.bonusMore]).toEqual([['entities', 'pages', 'bonuses'], null]);
     expect(knight.groups[0]!.items.map((x) => x.zh)).toEqual(expect.arrayContaining(['骑士', '骑士精神', '条顿骑士', '重装骑士', '游侠']));
     for (const q of ['推荐阵容', '阵容推荐', '配兵']) expect(search(fullIndex, q)[0], q).toMatchObject({ id: 'formations', href: '/formations' });
     for (const q of ['趣味玩法', '趣味阵容']) expect(search(fullIndex, q)[0], q).toMatchObject({ id: 'formations-fun', href: '/formations?mode=fun' });
@@ -419,7 +419,7 @@ describe('Grouped global search: unique groups, dynamic order, primary priority 
         bonusGroup.items.length, true, { href: `/bonuses?q=${encodeURIComponent(q)}`, total: bonusGroup.total, shown: bonusGroup.shown, query: q, queryFiltered: true },
       ]);
     }
-    for (const [q, expectedEntities] of [['步兵', 30], ['骑兵', 29]] as const) {
+    for (const [q, expectedEntities] of [['步兵', 30], ['骑兵', 28]] as const) {
       const res = searchGrouped(fullIndex, q);
       const [entities, bonuses] = [res.groups.find((g) => g.key === 'entities')!, res.groups.find((g) => g.key === 'bonuses')!];
       expect([entities.shown, entities.total > 30, bonuses.items, bonuses.shown, bonuses.total > 0], q).toEqual([expectedEntities, true, [], 0, true]);

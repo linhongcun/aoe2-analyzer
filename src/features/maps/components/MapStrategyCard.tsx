@@ -1,19 +1,24 @@
 /** 地图详情页轻量只读战略导流卡（仅导入 strategyRoute，零跨 feature 引用，issue 2644）。 */
 import { Link } from 'react-router-dom';
-import type { MapMatchSize } from '../../../domain/mapModelTypes';
-import { buildStrategyHref, saveStrategyMapReturnSnapshot, strategyMapSummary } from '../../../domain/strategyRoute';
+import type { MapMatchSize, MapPlayerRole } from '../../../domain/mapModelTypes';
+import { buildStrategyHref, saveStrategyMapReturnSnapshot, strategyMapSummary, type StrategyTopicSlug } from '../../../domain/strategyRoute';
 import { Icon } from '../../../shared/ui/Icon';
 
 export interface MapStrategyCardProps {
   readonly mapId: string;
   readonly size: MapMatchSize;
   readonly originKey: string;
+  readonly role?: MapPlayerRole;
 }
 
-export function MapStrategyCard({ mapId, size, originKey }: MapStrategyCardProps) {
+export function MapStrategyCard({ mapId, size, originKey, role }: MapStrategyCardProps) {
   const reg = strategyMapSummary(mapId);
   if (!reg) return null;
-  const href = buildStrategyHref({ map: reg.mapId, topic: reg.defaultTopic, size });
+  const targetTopic: StrategyTopicSlug =
+    reg.mapId === 'arabia' && (size === '3v3' || size === '4v4') && role === 'pocket'
+      ? 'pocket-cavalry'
+      : reg.defaultTopic;
+  const href = buildStrategyHref({ map: reg.mapId, topic: targetTopic, size });
 
   const handleClick = () => {
     saveStrategyMapReturnSnapshot({

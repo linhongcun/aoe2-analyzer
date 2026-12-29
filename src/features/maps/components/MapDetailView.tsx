@@ -324,7 +324,7 @@ export function MapDetailView({ target }: MapDetailViewProps) {
         role={effectiveParamsState.role} route={effectiveParamsState.route} seed={effectiveParamsState.seed}
         herd={effectiveParamsState.herd} calibrationState={calibration.state} testIdPrefix="map-detail"
       />
-      {hasStrategyCard && <MapStrategyCard mapId={selected.id} size={effectiveParamsState.size} originKey={location.key} />}
+      {hasStrategyCard && <MapStrategyCard mapId={selected.id} size={effectiveParamsState.size} role={effectiveParamsState.role} originKey={location.key} />}
     </>
   ) : null;
 

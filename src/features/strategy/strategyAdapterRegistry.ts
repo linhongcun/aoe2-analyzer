@@ -6,7 +6,7 @@ import type { Core } from '../../data';
 import type { MapPhysicalModel } from '../../domain/mapModelTypes';
 import type { StrategyInvalidField, StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
 import type { Trees } from '../../domain/types';
-import type { StrategyTopicAdapter, StrategyTopicSharedContext } from './strategyWorkbenchContract';
+import type { StrategyLoadStatus, StrategyTopicAdapter, StrategyTopicSharedContext } from './strategyWorkbenchContract';
 
 export type StrategyAdapterLoader = () => Promise<StrategyTopicAdapter<unknown>>;
 
@@ -15,6 +15,8 @@ export interface StrategyAdapterRuntimeCtx {
   readonly trees: Trees | null;
   readonly prevShared: StrategyTopicSharedContext | null;
   readonly baselineModel?: MapPhysicalModel | null;
+  readonly baselineStatus?: StrategyLoadStatus;
+  readonly onRetryBaseline?: () => void;
   readonly formationRoutes?: readonly { readonly id: string }[] | null;
   readonly invalidFields?: readonly StrategyInvalidField[];
 }
@@ -41,6 +43,7 @@ export const DEFAULT_STRATEGY_ADAPTER_LOADERS: Readonly<Record<string, StrategyA
   'arabia:hill-control': () => import('./adapters/arabiaHillAdapter').then((m) => m.arabiaHillAdapter as StrategyTopicAdapter<unknown>),
   'arabia:feudal-pressure': () => import('./adapters/arabiaFeudalAdapter').then((m) => m.arabiaFeudalAdapter as StrategyTopicAdapter<unknown>),
   'arabia:flank-archer': () => import('./adapters/arabiaFlankAdapter').then((m) => m.arabiaFlankAdapter as StrategyTopicAdapter<unknown>),
+  'arabia:pocket-cavalry': () => import('./adapters/arabiaPocketAdapter').then((m) => m.arabiaPocketAdapter as StrategyTopicAdapter<unknown>),
   'black-forest:chokepoint': () => import('./adapters/blackForestChokeAdapter').then((m) => m.blackForestChokeAdapter as StrategyTopicAdapter<unknown>),
   'black-forest:tree-cut': () => import('./adapters/blackForestTreeCutAdapter').then((m) => m.blackForestTreeCutAdapter as StrategyTopicAdapter<unknown>),
   'nomad:dock-boom': () => import('./adapters/nomadDockAdapter').then((m) => m.nomadDockAdapter as StrategyTopicAdapter<unknown>),

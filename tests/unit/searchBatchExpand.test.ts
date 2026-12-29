@@ -13,11 +13,11 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
 
     const initial = searchGrouped(fullIndex, '骑');
     const initialEntities = group(initial, 'entities');
-    expect([initialEntities.shown, initialEntities.total]).toEqual([30, 67]);
+    expect([initialEntities.shown, initialEntities.total]).toEqual([29, 67]);
     const once = extra('骑', 'entities', SEARCH_EXPAND_STEP);
     const onceEntities = group(once, 'entities');
-    expect([onceEntities.shown, onceEntities.total]).toEqual([60, 67]);
-    expect(ids(onceEntities.items.slice(0, 30))).toEqual(ids(initialEntities.items));
+    expect([onceEntities.shown, onceEntities.total]).toEqual([59, 67]);
+    expect(ids(onceEntities.items.slice(0, 29))).toEqual(ids(initialEntities.items));
     expect(onceEntities.items[30]?.zh).toBe('重装黑光铠骑兵');
     expect(onceEntities.items.slice(31, 35).map((x) => x.zh)).toEqual(['西帕希骑兵', '斡鲁朵骑兵', '王家敕令骑兵', '阿兹瑙里骑兵']);
     expect(onceEntities.items.filter((x) => x.zh === '战车').map((x) => x.href)).toEqual(['/unit/1962', '/unit/1759']);
@@ -29,7 +29,7 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     const twiceEntities = group(twice, 'entities');
     expect([twiceEntities.shown, twiceEntities.total]).toEqual([67, 67]);
     expect(twiceEntities.items[60]?.zh).toBe('攻城战象');
-    expect(ids(twiceEntities.items.slice(0, 60))).toEqual(ids(onceEntities.items));
+    expect(ids(twiceEntities.items.slice(0, 59))).toEqual(ids(onceEntities.items));
     expect(group(twice, 'bonuses')).toEqual(group(initial, 'bonuses'));
     expect(twice.bonusMore).toEqual(initial.bonusMore);
 
@@ -43,7 +43,7 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
       expect([entities.shown, entities.total], q).toEqual([total, total]);
     }
     const war = extra('战', 'entities', SEARCH_EXPAND_STEP);
-    expect([group(war, 'entities').shown, group(war, 'entities').total]).toEqual([47, 169]);
+    expect([group(war, 'entities').shown, group(war, 'entities').total]).toEqual([46, 169]);
     const a = extra('a', 'entities', SEARCH_EXPAND_STEP);
     expect([group(a, 'entities').shown, group(a, 'entities').total]).toEqual([59, 411]);
     for (const [q, total] of [
@@ -90,13 +90,14 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
 
     const bing = searchGrouped(fullIndex, '兵');
     expect(bing.groups.map((g) => g.key)).toEqual(['entities', 'pages', 'bonuses']);
-    expect([group(bing, 'pages').shown, group(bing, 'pages').total]).toEqual([3, 9]);
-    expect([group(bing, 'entities').shown, group(bing, 'entities').total]).toEqual([27, 115]);
+    expect([group(bing, 'pages').shown, group(bing, 'pages').total]).toEqual([4, 10]);
+    expect([group(bing, 'entities').shown, group(bing, 'entities').total]).toEqual([26, 115]);
     const bingOpen = extra('兵', 'pages', SEARCH_EXPAND_STEP);
     expect(group(bingOpen, 'pages').items.map((x) => x.zh)).toEqual([
       '回本与爆兵',
       '双建筑爆兵对比',
       '无粮兵与免金科技',
+      '战略 · 阿拉伯半岛中路斥候与骑兵支援',
       '阵容推荐',
       '训练总价',
       '混编对战',
@@ -104,7 +105,7 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
       '时代与缺金模型',
       '战略 · 竞技场反直帝：塔爆与破墙奇袭',
     ]);
-    expect([group(bingOpen, 'pages').shown, group(bingOpen, 'pages').total]).toEqual([9, 9]);
+    expect([group(bingOpen, 'pages').shown, group(bingOpen, 'pages').total]).toEqual([10, 10]);
     expect(group(bingOpen, 'entities')).toEqual(group(bing, 'entities'));
     expect(group(bingOpen, 'bonuses')).toEqual(group(bing, 'bonuses'));
     expect(bingOpen.bonusMore).toEqual(bing.bonusMore);

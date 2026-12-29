@@ -9,7 +9,7 @@ test('entry flow from maps preserves 3v3, search resolves flank-archer, and core
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('3 个专题');
+  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('4 个专题');
   await page.locator('[data-testid="map-strategy-link"]').click();
   await expect(page).toHaveURL(/size=3v3/);
   await page.locator('.st-topic-tab', { hasText: '边路步弓' }).click();
@@ -208,10 +208,12 @@ test('mobile 360px keeps 3 tabs single row and preserves focus on keyboard Enter
     viewport: { width: 360, height: 830 },
     waitFonts: true,
   });
-  // Verify 3 topic tabs share single horizontal row
+  // Verify 4 topic tabs wrap cleanly into 2+2 rows at 360px
   const tops = await page.locator('.st-topic-tab').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops).toHaveLength(3);
-  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(2);
+  expect(tops).toHaveLength(4);
+  expect(Math.abs(tops[0]! - tops[1]!)).toBeLessThanOrEqual(2);
+  expect(Math.abs(tops[2]! - tops[3]!)).toBeLessThanOrEqual(2);
+  expect(tops[2]!).toBeGreaterThan(tops[0]!);
 
   // P2-4: disclosure auto-expanded on ctech=999; arrow displays unchecked, Enter selects it (aria-pressed="true") and retains focus
   const cBtn = page.locator('#af-ctech button').first();
@@ -275,7 +277,7 @@ test.describe('P2-5 model loading guard', () => {
       viewport: { width: 1280, height: 900 },
       waitFonts: true,
     });
-    await expect(page.locator('.st-tool-links a[href]')).toHaveCount(3);
+    await expect(page.locator('.st-tool-links a[href]')).toHaveCount(4);
     await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
 
     await page.getByRole('button', { name: '4v4' }).click();
@@ -296,7 +298,7 @@ test.describe('P2-5 model loading guard', () => {
     await expect.poll(() => Boolean(release4v4)).toBe(true);
     release4v4();
     await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
-    await expect(page.locator('.st-tool-links a[href]')).toHaveCount(3);
+    await expect(page.locator('.st-tool-links a[href]')).toHaveCount(4);
     await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
   });
 });

@@ -51,6 +51,7 @@ export interface StrategyTopicContent {
   readonly searchTitle: string;
   readonly searchSub: string;
   readonly defaultCiv: string;
+  readonly defaultSize?: MapMatchSize;
   readonly supportedAges: readonly StrategyAge[];
   readonly defaultAge: StrategyAge;
   readonly columns: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];

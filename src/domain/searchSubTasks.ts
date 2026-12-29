@@ -15,7 +15,7 @@ export const PAGE_SEARCH_EXTRAS: Readonly<Record<string, PageSearchExtra>> = Obj
     aliases: ['开局', 'Build Orders', 'build order', 'build-orders', 'kaiju', 'kjlc', '自由推演', '新手', '快攻'],
   },
   strategy: {
-    sub: '按地图算圣物、拍堡、直帝与反直帝时机',
+    sub: '按地图算圣物、拍堡、直帝、边路步弓与中路骑兵支援',
     aliases: ['战略', '战术', '打法', '地图战略', '圣物争夺', '直帝', '反直帝', 'strategy'],
   },
   simulator: {
@@ -330,6 +330,18 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     href: '/strategy?map=arabia&topic=flank-archer',
     sub: '算集火秒民、持续供给、断线缺甲预警与实景复跑',
     aliases: ['边路步弓', '阿拉伯边路', 'Flank', '封建步弓', '步弓压制', '弩手延续'],
+    badge: '战略',
+  },
+  {
+    kind: 'page',
+    id: 'strategy-arabia-pocket-cavalry',
+    zh: '战略 · 阿拉伯半岛中路斥候与骑兵支援',
+    en: '',
+    py: 'zhanlvealabobandaozhongluchihouyuqibingzhiyuan',
+    pyi: 'zlalbbdzlchyqbzy',
+    href: '/strategy?map=arabia&topic=pocket-cavalry',
+    sub: '查驰援己边和合击敌边的用时，算持续出兵要多少人。',
+    aliases: ['中路斥候', '中路骑兵', '阿拉伯中路', 'Pocket', '斥候骑兵', '城堡骑士'],
     badge: '战略',
   },
   {

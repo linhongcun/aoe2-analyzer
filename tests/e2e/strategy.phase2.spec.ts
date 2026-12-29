@@ -90,10 +90,10 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await expect(page.locator('#strategy-results')).toContainText('57.0 秒');
 });
 
-test('all 11 topics reject ?opp= with 1 alert, retired keys fail-closed, local edits preserve bad params, and reset focuses picker', async ({ page }) => {
+test('all 12 topics reject ?opp= with 1 alert, retired keys fail-closed, local edits preserve bad params, and reset focuses picker', async ({ page }) => {
   const allTopics = [
     ['arena', 'relics'], ['arena', 'castle-drop'], ['arena', 'fast-imperial'], ['arena', 'anti-fast-imperial'],
-    ['arabia', 'hill-control'], ['arabia', 'feudal-pressure'], ['arabia', 'flank-archer'],
+    ['arabia', 'hill-control'], ['arabia', 'feudal-pressure'], ['arabia', 'flank-archer'], ['arabia', 'pocket-cavalry'],
     ['black-forest', 'chokepoint'], ['black-forest', 'tree-cut'],
     ['nomad', 'dock-boom'], ['nomad', 'close-neighbor'],
   ] as const;
@@ -189,6 +189,7 @@ test('key-by-key numeric drafts, cross-scope clearing, and same-value custom per
   const searchInput = page.locator('[role="dialog"] input[type="search"], [role="dialog"] input').first();
   await expect(searchInput).toBeVisible();
   await searchInput.fill('高地控坡');
+  await expect(page.locator('[role="dialog"] .cmdk-list li[role="option"]').first()).toContainText('高地控坡');
   await searchInput.press('Enter');
   await expect(page.locator('#strategy-results')).toContainText('16.25 HP');
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);

@@ -12,13 +12,13 @@ const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
   it('registers all 25 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(25);
+    expect(SEARCH_SUB_TASKS).toHaveLength(26);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
     const byId = new Map(SEARCH_SUB_TASKS.map((it) => [it.id, it]));
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '看板')).toHaveLength(7);
-    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(11);
+    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(12);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
     expect(byId.get('strategy-arena-castle-drop')).toMatchObject({
       zh: '战略 · 竞技场隔墙拍堡与破墙',
@@ -61,6 +61,15 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     });
     expect(byId.get('strategy-arabia-flank-archer')?.aliases).toEqual(
       expect.arrayContaining(['边路步弓', '阿拉伯边路', 'Flank', '封建步弓']),
+    );
+    expect(byId.get('strategy-arabia-pocket-cavalry')).toMatchObject({
+      zh: '战略 · 阿拉伯半岛中路斥候与骑兵支援',
+      py: 'zhanlvealabobandaozhongluchihouyuqibingzhiyuan',
+      pyi: 'zlalbbdzlchyqbzy',
+      href: '/strategy?map=arabia&topic=pocket-cavalry',
+    });
+    expect(byId.get('strategy-arabia-pocket-cavalry')?.aliases).toEqual(
+      expect.arrayContaining(['中路斥候', '中路骑兵', '阿拉伯中路', 'Pocket']),
     );
     expect(byId.get('strategy-black-forest-chokepoint')?.href).toBe('/strategy?map=black-forest&topic=chokepoint');
     expect(byId.get('strategy-black-forest-tree-cut')?.href).toBe('/strategy?map=black-forest&topic=tree-cut');

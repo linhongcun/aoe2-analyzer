@@ -19,6 +19,7 @@ import {
 import { buildArabiaFlankMatrix56, buildArabiaFlankRowEvidence } from '../../../domain/strategyArabiaFlankMatrix';
 import { makeSimContext, simulate } from '../../../domain/simulator';
 import { techUsableInAge } from '../../../domain/strategyMatrixHelpers';
+import { buildStrategyHref } from '../../../domain/strategyRoute';
 import type { StrategyCivHighlight } from '../../../data/mapStrategies';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyArabiaFlankControls } from '../components/StrategyArabiaFlankControls';
@@ -141,6 +142,13 @@ function buildModel(
   const selfZh = civByEn(civ)?.zh ?? civ;
   const toolLinks: readonly StrategyToolLinkItem[] = [
     guardLink({ key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...calc.links.maps }),
+    guardLink({
+      key: 'pocket',
+      tool: 'strategy',
+      label: '中路骑兵',
+      href: buildStrategyHref({ map: 'arabia', topic: 'pocket-cavalry', size, civ, age }),
+      note: '保留规模、己方文明和时代。',
+    }),
     guardLink({
       key: 'production',
       tool: 'production',

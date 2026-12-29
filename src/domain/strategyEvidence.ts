@@ -71,21 +71,24 @@ export function resolveHighlightEvidence(
   const facts: string[] = [];
 
   const simCtx = makeSimContext(core.techs, trees);
-  for (const uid of ref.unitIds ?? []) {
-    const u = core.unitById[uid];
-    if (!u) continue;
+  const unitEntries = (ref.unitIds ?? [])
+    .map((uid) => core.unitById[uid])
+    .filter((u): u is NonNullable<typeof u> => Boolean(u))
+    .map((u) => ({ u, effAge: Math.min(4, Math.max(u.age, age, minAge)) as 1 | 2 | 3 | 4 }));
+  const hasMixedUnitAges = new Set(unitEntries.map((e) => e.effAge)).size > 1;
+  for (const { u, effAge } of unitEntries) {
     subjects.push(u.zh);
-    const ck = carrierKey(uid);
+    const unitAgeNote = hasMixedUnitAges ? `（${AGE_ZH[effAge] ?? `时代 ${effAge}`}）` : '';
+    const ck = carrierKey(u.id);
     const spec = ck ? relicData?.carriers?.[ck] : undefined;
     if (spec) {
-      const siteId = spec.effectiveTrainingBuildingByCiv[civ] ?? (uid === 1811 ? 1806 : 104);
+      const siteId = spec.effectiveTrainingBuildingByCiv[civ] ?? (u.id === 1811 ? 1806 : 104);
       const siteZh = core.buildingById[siteId]?.zh ?? '修道院';
       facts.push(
-        `${u.zh}：空手 ${spec.emptySpeed.toFixed(2)} / 携带 ${spec.carryingSpeed.toFixed(2)} 格/秒，` +
-        `${spec.hp} HP，护甲 ${spec.meleeArmor}/${spec.pierceArmor}，${siteZh}训练（${fmtCost(unitCost(u, civ, age, []).cost)}）`,
+        `${u.zh}${unitAgeNote}：空手 ${spec.emptySpeed.toFixed(2)} / 携带 ${spec.carryingSpeed.toFixed(2)} 格/秒，` +
+        `${spec.hp} HP，护甲 ${spec.meleeArmor}/${spec.pierceArmor}，${siteZh}训练（${fmtCost(unitCost(u, civ, effAge, []).cost)}）`,
       );
     } else {
-      const effAge = Math.min(4, Math.max(u.age, age, minAge)) as 1 | 2 | 3 | 4;
       const sim = simulate(simCtx, u, civ, effAge, new Set(), new Set());
       const hpText = sim.hp !== u.hp ? `${sim.hp} HP（基础 ${u.hp}）` : `${u.hp} HP`;
       const baseMa = u.ma ?? 0;
@@ -95,7 +98,7 @@ export function resolveHighlightEvidence(
         : `护甲 ${baseMa}/${basePa}`;
       const cr = u.conversionResistance;
       const crText = cr ? `，抗招降 ${cr.chanceMod ?? 0}/${cr.minTimeMod ?? 0}/${cr.maxTimeMod ?? 0}` : '';
-      facts.push(`${u.zh}：${hpText}，${armorText}，${fmtCost(unitCost(u, civ, age, []).cost)}${crText}`);
+      facts.push(`${u.zh}${unitAgeNote}：${hpText}，${armorText}，${fmtCost(unitCost(u, civ, effAge, []).cost)}${crText}`);
     }
   }
 
@@ -103,7 +106,8 @@ export function resolveHighlightEvidence(
     const b = core.buildingById[bid];
     if (!b) continue;
     subjects.push(b.zh);
-    const eff = unitCost(b, civ, age, []).cost;
+    const bEffAge = Math.min(4, Math.max(b.age, age, minAge)) as 1 | 2 | 3 | 4;
+    const eff = unitCost(b, civ, bEffAge, []).cost;
     const baseTxt = fmtCost(b.cost);
     const effTxt = fmtCost(eff);
     facts.push(
@@ -118,8 +122,9 @@ export function resolveHighlightEvidence(
     if (!t) continue;
     subjects.push(t.zh);
     const tAge = militaryTechAge(civ, tid, t.age);
+    const tEffAge = Math.min(4, Math.max(tAge, age, minAge)) as 1 | 2 | 3 | 4;
     const tAgeZh = AGE_ZH[tAge] ?? `时代 ${tAge}`;
-    const q = quoteSimTechPrice(t, civ, age);
+    const q = quoteSimTechPrice(t, civ, tEffAge);
     const costTxt = q.cost === null
       ? '费用待核实'
       : q.discounted

@@ -18,7 +18,7 @@
     "mapId": { "type": "string", "enum": ["arena", "arabia", "black-forest", "nomad"] },
     "topicSlug": {
       "type": "string",
-      "enum": ["relics", "castle-drop", "fast-imperial", "anti-fast-imperial", "hill-control", "feudal-pressure", "flank-archer", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
+      "enum": ["relics", "castle-drop", "fast-imperial", "anti-fast-imperial", "hill-control", "feudal-pressure", "flank-archer", "pocket-cavalry", "chokepoint", "tree-cut", "dock-boom", "close-neighbor"]
     },
     "matchSize": { "type": "string", "enum": ["1v1", "2v2", "3v3", "4v4"] },
     "ageNum": { "type": "integer", "enum": [1, 2, 3, 4] },
@@ -93,6 +93,7 @@
         "searchTitle": { "type": "string", "minLength": 1, "maxLength": 48 },
         "searchSub": { "type": "string", "minLength": 1, "maxLength": 60 },
         "defaultCiv": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "defaultSize": { "$ref": "#/$defs/matchSize" },
         "supportedAges": { "type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": true, "items": { "$ref": "#/$defs/ageNum" } },
         "defaultAge": { "$ref": "#/$defs/ageNum" },
         "columns": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/columnMeta" } },
