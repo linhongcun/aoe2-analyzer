@@ -5,6 +5,8 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { civByEn, type Core } from '../../../data';
 import {
+  FLANK_COMBAT_TECHS_BY_AGE,
+  FLANK_ECO_TECHS_BY_AGE,
   availableFlankCombatTechs,
   availableFlankEcoTechs,
   defaultFlankCombatTechs,
@@ -12,6 +14,7 @@ import {
   encodeFlankTechParam,
   freeFlankCombatTechs,
   freeFlankEcoTechs,
+  normalizeFlankAge,
   toggleFlankTech,
   type ArabiaFlankState,
   type FlankDistanceTier,
@@ -40,6 +43,7 @@ const MORE_QUICK_CIVS = [
   'Vietnamese', 'Koreans', 'Portuguese',
   'Italians', 'Muisca', 'Saxons',
   'Aztecs', 'Shu', 'Dravidians',
+  'Bulgarians', 'Spanish', 'Burmese',
 ] as const;
 
 const TIER_OPTIONS: readonly [FlankDistanceTier, string][] = [
@@ -75,20 +79,31 @@ export function StrategyArabiaFlankControls({
   const badEtech = badParams.has('etech');
   const hasTechErr = badCtech || badEtech;
 
-  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasTechErr, seenErr: hasTechErr }));
-  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: false, seenErr: false };
+  const desktopDefaultOpen = typeof window !== 'undefined' && window.innerWidth > 900;
+  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasTechErr || desktopDefaultOpen, seenErr: hasTechErr }));
+  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: desktopDefaultOpen, seenErr: false };
   const autoExpandDisc = hasTechErr && !scopedDisc.seenErr;
   if (scopedDisc !== disclosure || hasTechErr !== scopedDisc.seenErr) {
     setDisclosure({ discKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasTechErr });
   }
   const effectiveTechsOpen = autoExpandDisc || scopedDisc.open;
 
+  const fAge = normalizeFlankAge(age);
+  const combatPool = FLANK_COMBAT_TECHS_BY_AGE[fAge];
+  const ecoPool = FLANK_ECO_TECHS_BY_AGE[fAge];
   const combatAvail = useMemo(() => availableFlankCombatTechs(core, trees, civ, age), [core, trees, civ, age]);
+  const combatAvailSet = useMemo(() => new Set(combatAvail), [combatAvail]);
   const combatFree = useMemo(() => new Set(freeFlankCombatTechs(core, trees, civ, age)), [core, trees, civ, age]);
   const combatDef = useMemo(() => defaultFlankCombatTechs(core, trees, civ, age), [core, trees, civ, age]);
   const ecoAvail = useMemo(() => availableFlankEcoTechs(core, trees, civ, age), [core, trees, civ, age]);
+  const ecoAvailSet = useMemo(() => new Set(ecoAvail), [ecoAvail]);
   const ecoFree = useMemo(() => new Set(freeFlankEcoTechs(core, trees, civ, age)), [core, trees, civ, age]);
   const ecoDef = useMemo(() => defaultFlankEcoTechs(core, trees, civ, age), [core, trees, civ, age]);
+
+  const activeTechNames = useMemo(() => {
+    const ids = [...(badCtech ? [] : state.ctech), ...(badEtech ? [] : state.etech)];
+    return ids.map((tid) => core.techById[tid]?.zh ?? String(tid));
+  }, [badCtech, badEtech, state.ctech, state.etech, core]);
 
   const patchParam = (key: string, val: string | undefined, next: ArabiaFlankState) => {
     if (onPatchQuery) onPatchQuery({ [key]: val });
@@ -96,13 +111,13 @@ export function StrategyArabiaFlankControls({
   };
 
   const handleToggleCombat = (id: number) => {
-    const base = badCtech ? combatDef : state.ctech;
+    const base = badCtech ? [...combatFree] : state.ctech;
     const nextIds = toggleFlankTech(base, id, 'combat', core, trees, civ, age);
     patchParam('ctech', encodeFlankTechParam(nextIds, combatDef), { ...state, ctech: nextIds });
   };
 
   const handleToggleEco = (id: number) => {
-    const base = badEtech ? ecoDef : state.etech;
+    const base = badEtech ? [...ecoFree] : state.etech;
     const nextIds = toggleFlankTech(base, id, 'eco', core, trees, civ, age);
     patchParam('etech', encodeFlankTechParam(nextIds, ecoDef), { ...state, etech: nextIds });
   };
@@ -135,7 +150,7 @@ export function StrategyArabiaFlankControls({
           aria-expanded={moreCivsOpen}
           onClick={() => setMoreCivsOpen((v) => !v)}
         >
-          <span>{moreCivsOpen ? '收起其余代表文明' : '展开更多代表文明（9 国）'}</span>
+          <span>{moreCivsOpen ? '收起其余代表文明' : '展开更多代表文明（12 国）'}</span>
           <Icon name={moreCivsOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
         </button>
         {moreCivsOpen && (
@@ -244,7 +259,10 @@ export function StrategyArabiaFlankControls({
         aria-controls="af-techs-panel"
         onClick={() => setDisclosure({ discKey, open: !effectiveTechsOpen, seenErr: hasTechErr })}
       >
-        <span>战斗与经济科技</span>
+        <span>
+          战斗与经济科技
+          {activeTechNames.length > 0 && !effectiveTechsOpen && `（已选：${activeTechNames.join('、')}）`}
+        </span>
         <Icon name={effectiveTechsOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
       </button>
       {effectiveTechsOpen && (
@@ -252,20 +270,21 @@ export function StrategyArabiaFlankControls({
           <div className="st-field">
             <span className="st-label">战斗科技</span>
             <div id="af-ctech" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="战斗科技">
-              {combatAvail.map((tid) => {
-                const locked = combatFree.has(tid);
-                const pressed = !badCtech && state.ctech.includes(tid);
+              {combatPool.map((tid) => {
+                const avail = combatAvailSet.has(tid);
+                const locked = avail && combatFree.has(tid);
+                const pressed = avail && !badCtech && state.ctech.includes(tid);
                 return (
                   <button
                     key={tid}
                     type="button"
                     className="st-chip st-af-tech-chip"
                     aria-pressed={pressed}
-                    aria-disabled={locked || undefined}
-                    disabled={locked}
+                    aria-disabled={!avail || locked || undefined}
+                    disabled={!avail || locked}
                     onClick={() => handleToggleCombat(tid)}
                   >
-                    {core.techById[tid]?.zh ?? tid}{locked ? '（免费）' : ''}
+                    {core.techById[tid]?.zh ?? tid}{!avail ? '（缺失）' : locked ? '（免费）' : ''}
                   </button>
                 );
               })}
@@ -276,20 +295,21 @@ export function StrategyArabiaFlankControls({
           <div className="st-field">
             <span className="st-label">经济科技</span>
             <div id="af-etech" tabIndex={-1} className="st-chip-wrap" role="group" aria-label="经济科技">
-              {ecoAvail.map((tid) => {
-                const locked = ecoFree.has(tid);
-                const pressed = !badEtech && state.etech.includes(tid);
+              {ecoPool.map((tid) => {
+                const avail = ecoAvailSet.has(tid);
+                const locked = avail && ecoFree.has(tid);
+                const pressed = avail && !badEtech && state.etech.includes(tid);
                 return (
                   <button
                     key={tid}
                     type="button"
                     className="st-chip st-af-tech-chip"
                     aria-pressed={pressed}
-                    aria-disabled={locked || undefined}
-                    disabled={locked}
+                    aria-disabled={!avail || locked || undefined}
+                    disabled={!avail || locked}
                     onClick={() => handleToggleEco(tid)}
                   >
-                    {core.techById[tid]?.zh ?? tid}{locked ? '（免费）' : ''}
+                    {core.techById[tid]?.zh ?? tid}{!avail ? '（缺失）' : locked ? '（免费）' : ''}
                   </button>
                 );
               })}

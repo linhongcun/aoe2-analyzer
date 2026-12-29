@@ -103,6 +103,20 @@ describe('arabia flank-archer codec, patching & fail-closed guards (issue 2673)'
 
     expect(patchArabiaFlankShared(new URLSearchParams('civ=Chinese&age=2&ctech=199'), { age: 3 }, 'Chinese', 2, CORE, trees).nextSp.get('ctech')).toBe('93,199,200,437');
 
+    // P1-4: 经济科技升城不得擅自启用弓锯 203（直切与跨题升城返回一致）；缅甸免费 203 仍自动并入
+    const ecoAgeUp = patchArabiaFlankShared(new URLSearchParams('civ=Chinese&age=2'), { age: 3 }, 'Chinese', 2, CORE, trees);
+    expect(ecoAgeUp.nextSp.has('etech')).toBe(false);
+    const sanEco = sanitizeArabiaFlankTransition(
+      { ranges: 2, tc: true, dtier: 'p50', ctech: FEUD_C, etech: [202], stc: 0 },
+      new Set(), 'Chinese', 2, 'Chinese', 3, CORE, trees, false,
+    );
+    expect(sanEco.state.etech.join(',')).toBe('202');
+    const burmAgeUp = sanitizeArabiaFlankTransition(
+      { ranges: 2, tc: true, dtier: 'p50', ctech: FEUD_C, etech: [202], stc: 0 },
+      new Set(), 'Burmese', 2, 'Burmese', 3, CORE, trees, false,
+    );
+    expect(burmAgeUp.state.etech.join(',')).toBe('202,203');
+
     const toKhitan = patchArabiaFlankShared(new URLSearchParams('civ=Britons&etech=14,202'), { civ: 'Khitans' }, 'Britons', 2, CORE, trees);
     expect(toKhitan.nextSp.has('etech')).toBe(false);
     expect(toKhitan.removedLabels.includes('马轭')).toBe(true);
@@ -173,6 +187,35 @@ describe('DE 188329 calibration, UX errata, Teutons reseed & Khitans pasture (is
     expect(shu.ledger.shuWoodFoodPerMin).toBeCloseTo(6.0, 2);
     expect(shu.ledger.shuWoodFoodFarmersBase).toBeCloseTo(4.27, 2);
     expect(shu.ledger.shuWoodFoodFarmersWithSup).toBeCloseTo(4.06, 2);
+
+    // P1-1: sim.acc 命中率（无扳指、有扳指、免费扳指鞑靼、无弩手回落保/西）
+    expect(runFlank('Chinese', 3, [199, 211, 200, 212, 93]).panel.acc).toBe(85);
+    expect(runFlank('Chinese', 3, FULL_C).panel.acc).toBe(100);
+    expect(runFlank('Tatars', 3, [199, 211, 200, 212, 93, 437]).panel.acc).toBe(100);
+    expect(runFlank('Bulgarians', 3, [199, 211, 200, 212, 93]).panel.acc).toBe(80);
+    expect(runFlank('Bulgarians', 3, [199, 211, 200, 212, 93, 437]).panel.acc).toBe(100);
+    expect(runFlank('Spanish', 3, [199, 211, 200, 212, 93, 437]).panel.acc).toBe(100);
+
+    // P1-2: 第 4 层通用混编补种必须使用通用 175 食农田（109.90 / 93.65），不随玩家文明漂移
+    for (const civ of ['Britons', 'Chinese', 'Teutons', 'Khitans']) {
+      const myth = runFlank(civ, 2, FEUD_C).mythRows;
+      expect(myth[1]?.reseedWoodPerMin, `${civ} maa+skirm`).toBeCloseTo(109.9, 2);
+      expect(myth[2]?.reseedWoodPerMin, `${civ} skirm+spear`).toBeCloseTo(93.65, 2);
+    }
+
+    // P1-3: 第 1 层逐资源分工 rounded（默认不列颠封建双场 + 单场城堡）
+    const britSplit = (prod: ArabiaFlankComputation['ledger']['prodWithTc']) =>
+      ['Food', 'Wood', 'Gold'].map((k) => prod.resources.find((r) => r.key === k)?.rounded ?? 0).join('/');
+    expect(britSplit(britF.ledger.prodRangesOnly)).toBe('0/5/10');
+    expect(britSplit(britF.ledger.prodWithTc)).toBe('5/5/10');
+    const britC1 = computeArabiaFlank({ ranges: 1, tc: true, dtier: 'p50', ctech: [199, 211, 200, 212, 93], etech: [202], stc: 0 }, 'Britons', 3, '1v1', arabiaModels.get('1v1') ?? null, CORE, trees);
+    expect(britSplit(britC1.ledger.prodRangesOnly)).toBe('0/3/7');
+    expect(britSplit(britC1.ledger.prodWithTc)).toBe('5/3/7');
+
+    // P2-1: 撒克逊 stc=1/3 精确价 66.5 / 59.5
+    expect(runFlank('Saxons', 2, FEUD_C, 1).panel.exactCostTotal).toBe(66.5);
+    expect(runFlank('Saxons', 2, FEUD_C, 3).panel.exactCostTotal).toBe(59.5);
+    expect(runFlank('Saxons', 2, FEUD_C, 2).panel.exactCostTotal).toBeUndefined();
 
     for (const c of civs) {
       for (const age of AGES) expect(effectiveFarmWoodCost(CORE, c.en, age), `${c.en}@${age}`).toBe(c.en === 'Teutons' ? 36 : 60);

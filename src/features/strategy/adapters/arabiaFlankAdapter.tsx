@@ -17,12 +17,16 @@ import {
   type ArabiaFlankState,
 } from '../../../domain/strategyArabiaFlank';
 import { buildArabiaFlankMatrix56, buildArabiaFlankRowEvidence } from '../../../domain/strategyArabiaFlankMatrix';
+import { makeSimContext, simulate } from '../../../domain/simulator';
+import { techUsableInAge } from '../../../domain/strategyMatrixHelpers';
+import type { StrategyCivHighlight } from '../../../data/mapStrategies';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyArabiaFlankControls } from '../components/StrategyArabiaFlankControls';
 import { StrategyArabiaFlankDuelCases } from '../components/StrategyArabiaFlankDuelCases';
 import { StrategyArabiaFlankResults } from '../components/StrategyArabiaFlankResults';
 import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
+  StrategyEvidenceDisclosureItem,
   StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
@@ -31,6 +35,33 @@ import type {
   StrategyTopicSharedContext,
   StrategyToolLinkItem,
 } from '../strategyWorkbenchContract';
+
+function refineFlankHighlightEvidence(
+  item: StrategyEvidenceDisclosureItem,
+  hl: StrategyCivHighlight,
+  deps: Pick<StrategyTopicDataDeps, 'core' | 'trees'>,
+): StrategyEvidenceDisclosureItem {
+  const { core, trees } = deps;
+  const hasUnit = (hl.evidenceRef.unitIds?.length ?? 0) > 0;
+  let dataBasis = item.dataBasis;
+  if (hl.civ === 'Burmese' && hl.column === 'C') {
+    dataBasis = dataBasis.replace(/；?缅甸修道院科技实付：.*$/u, '').replace(/^；/u, '').trim();
+    const basePart = hasUnit && dataBasis ? `基础面板（未研铁匠与靶场科技）：${dataBasis}` : dataBasis;
+    dataBasis = `${basePart ? `${basePart}；` : ''}未点射手软甲时为 0/0，城堡满可用科技上限 1/1（缺射手皮甲）`;
+  } else if (hasUnit && !dataBasis.includes('未研铁匠')) {
+    dataBasis = `基础面板（未研铁匠与靶场科技）：${dataBasis}`;
+  }
+  if (hl.civ === 'Muisca' && hl.column === 'B') {
+    const simCtx = makeSimContext(core.techs, trees);
+    const impTechs = [211, 212, 219].filter((id) => techUsableInAge(core, trees, 'Muisca', id, 4));
+    const arb = core.unitById[492];
+    if (arb) {
+      const s = simulate(simCtx, arb, 'Muisca', 4, new Set(impTechs), new Set());
+      dataBasis = `${dataBasis}；满可用科技（缺射手锁甲）：近甲 ${s.ma} / 远甲 ${s.pa}`;
+    }
+  }
+  return { ...item, dataBasis };
+}
 
 function buildModel(
   state: ArabiaFlankState,
@@ -47,8 +78,12 @@ function buildModel(
 
   const matrixRaw = buildArabiaFlankMatrix56(core, trees);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, normalizeFlankAge(age));
+  const hlByKey = new Map(topicContent.highlights.map((h) => [`${h.column}:${h.civ}`, h]));
   const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
+    const hl = (evMap.get(r.civEn) ?? []).map((ev) => {
+      const meta = hlByKey.get(ev.id);
+      return meta ? refineFlankHighlightEvidence(ev, meta, { core, trees }) : ev;
+    });
     const baseEv = buildArabiaFlankRowEvidence(r);
     return {
       civEn: r.civEn,
@@ -97,29 +132,34 @@ function buildModel(
     },
   ];
 
+  const modelNotReady = modelStatus !== 'ready';
+  const modelWaitReason = modelStatus === 'error' ? '地图物理数据加载失败，请重试后使用。' : '等待地图物理模型就绪后可用。';
+  const guardLink = (link: StrategyToolLinkItem): StrategyToolLinkItem =>
+    modelNotReady ? { ...link, href: null, disabledReason: modelWaitReason } : link;
+
   const calMeta = buildCalibrationMeta('阿拉伯', size, model, size === '1v1' ? '单挑可通行路线' : '边家接敌与资源位');
   const selfZh = civByEn(civ)?.zh ?? civ;
   const toolLinks: readonly StrategyToolLinkItem[] = [
-    { key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...calc.links.maps },
-    {
+    guardLink({ key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...calc.links.maps }),
+    guardLink({
       key: 'production',
       tool: 'production',
       label: `持续生产（${calc.panel.zh}）`,
       ...calc.links.production,
-    },
-    {
+    }),
+    guardLink({
       key: 'sandbox',
       tool: 'sandbox',
       label: size === '1v1' ? `沙盘（${selfZh}）` : `沙盘（${selfZh} · 改用 1v1）`,
       ...calc.links.sandbox,
-    },
+    }),
   ];
 
-  const duelDisabled = invalidFields.length > 0 || modelStatus !== 'ready';
+  const duelDisabled = invalidFields.length > 0 || modelNotReady;
   const duelDisabledReason = invalidFields.length > 0
     ? '请先修正或重置无效条件。'
-    : modelStatus !== 'ready'
-      ? '等待地图物理模型就绪后可用。'
+    : modelNotReady
+      ? modelWaitReason
       : undefined;
 
   return {
@@ -133,7 +173,7 @@ function buildModel(
     footerExtra: <StrategyArabiaFlankDuelCases disabled={duelDisabled} disabledReason={duelDisabledReason} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
-    copyDisabled: false,
+    copyDisabled: modelNotReady,
   };
 }
 

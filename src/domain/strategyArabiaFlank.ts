@@ -321,6 +321,12 @@ export function computeArabiaFlank(
     vilSim.pa,
     volleyCounts,
   );
+  const panelCost = activeLine?.cost ?? unitEffCost;
+  const costTotal = sumCost(panelCost);
+  const rawExactSum = civ === 'Saxons' && state.stc > 0
+    ? roundCostVal(sumCost(rangeRow.cost) * Math.max(0.8, 1 - 0.05 * Math.min(4, state.stc)))
+    : undefined;
+  const exactCostTotal = rawExactSum !== undefined && Math.abs(rawExactSum - costTotal) > 1e-6 ? rawExactSum : undefined;
   const panel: FlankUnitPanel = {
     unitId: effectiveUnitId,
     zh: unit.zh,
@@ -332,12 +338,13 @@ export function computeArabiaFlank(
     range: sim.rng,
     rof: sim.rof,
     spd: sim.spd,
-    acc: unit.acc ?? 80,
+    acc: Number.isFinite(sim.acc) ? sim.acc : (unit.acc ?? 80),
     attackDelaySec: unit.attackDelaySeconds ?? 0.35,
     projectileSpeed: unit.projectileSpeed ?? 7,
     trainTimeSec: activeLine?.seconds ?? unit.tt,
-    cost: activeLine?.cost ?? unitEffCost,
-    costTotal: sumCost(activeLine?.cost ?? unitEffCost),
+    cost: panelCost,
+    costTotal,
+    ...(exactCostTotal !== undefined ? { exactCostTotal } : {}),
     volleyVsLoomVil,
     volleyVsPlainVilOneShot: plainOneShot,
   };
@@ -391,7 +398,7 @@ export function computeArabiaFlank(
   const mythSelfReseed = evaluateFlankFarmReseed(core, trees, civ, 2, mythSelfFood, new Set([202]));
   const mythMaaSkirm = calculateProduction({ core, trees }, { civ: 'Chinese', age: 2, walk: 3, farm: 1, techs: [202], rows: [{ unit: 75, building: 12, count: '1' }, { unit: 7, building: 87, count: '1' }, { unit: 83, building: 109, count: '1' }] });
   const mythSkirmSpear = calculateProduction({ core, trees }, { civ: 'Chinese', age: 2, walk: 3, farm: 1, techs: [202], rows: [{ unit: 7, building: 87, count: '1' }, { unit: 93, building: 12, count: '1' }, { unit: 83, building: 109, count: '1' }] });
-  const genericFarmReseed = (food: number) => evaluateFlankFarmReseed(core, trees, 'Chinese', 2, food, new Set([202])).woodPerMin;
+  const genericFarmReseed = (food: number) => evaluateFlankFarmReseed(core, trees, '', 2, food, new Set([202])).woodPerMin;
   const mythRows: FlankMythRow[] = [
     {
       key: 'self-archer',

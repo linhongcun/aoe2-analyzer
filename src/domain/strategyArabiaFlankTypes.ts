@@ -36,6 +36,7 @@ export interface FlankUnitPanel {
   readonly trainTimeSec: number;
   readonly cost: Cost;
   readonly costTotal: number;
+  readonly exactCostTotal?: number;
   readonly volleyVsLoomVil: readonly FlankVolleyRow[];
   readonly volleyVsPlainVilOneShot: number;
 }

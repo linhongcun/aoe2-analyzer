@@ -15,14 +15,42 @@ export interface StrategyArabiaFlankResultsProps {
   readonly onResetTopic: () => void;
 }
 
+function fmtExact(n: number): string {
+  if (Number.isInteger(n)) return String(n);
+  return String(Number(n.toFixed(2)));
+}
+
 function formatCostZh(cost: Cost | null | undefined): string {
   if (!cost) return '—';
   const parts: string[] = [];
-  if ((cost.Food ?? 0) > 0) parts.push(`${Number.isInteger(cost.Food) ? cost.Food : fmt1(cost.Food!)} 食`);
-  if ((cost.Wood ?? 0) > 0) parts.push(`${Number.isInteger(cost.Wood) ? cost.Wood : fmt1(cost.Wood!)} 木`);
-  if ((cost.Gold ?? 0) > 0) parts.push(`${Number.isInteger(cost.Gold) ? cost.Gold : fmt1(cost.Gold!)} 金`);
-  if ((cost.Stone ?? 0) > 0) parts.push(`${Number.isInteger(cost.Stone) ? cost.Stone : fmt1(cost.Stone!)} 石`);
+  if ((cost.Food ?? 0) > 0) parts.push(`${fmtExact(cost.Food!)} 食`);
+  if ((cost.Wood ?? 0) > 0) parts.push(`${fmtExact(cost.Wood!)} 木`);
+  if ((cost.Gold ?? 0) > 0) parts.push(`${fmtExact(cost.Gold!)} 金`);
+  if ((cost.Stone ?? 0) > 0) parts.push(`${fmtExact(cost.Stone!)} 石`);
   return parts.length ? parts.join(' ') : '免费';
+}
+
+const RES_ROLE_ZH: Readonly<Record<'Food' | 'Wood' | 'Gold', string>> = {
+  Food: '农夫',
+  Wood: '伐木',
+  Gold: '采金',
+};
+
+function renderVillagerSplit(prod: ArabiaFlankComputation['ledger']['prodWithTc']) {
+  const parts = (['Food', 'Wood', 'Gold'] as const)
+    .map((k) => ({ k, n: prod.resources.find((r) => r.key === k)?.rounded ?? 0 }))
+    .filter((x) => x.n > 0);
+  if (parts.length === 0) return <span className="st-muted-xs">无需采集村民</span>;
+  return (
+    <span className="st-muted-xs">
+      {parts.map((x, idx) => (
+        <span key={x.k}>
+          {idx > 0 ? ' · ' : ''}
+          <span className="num nw">{x.n} {RES_ROLE_ZH[x.k]}</span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function renderResInfo(info: ArabiaFlankComputation['ledger']['reseedActive']) {
@@ -102,7 +130,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
       {calc.missingPaddedArmor && (
         <div className="st-af-alert is-danger" role="status">
           <Icon name="shield-half" className="ic" />
-          <span>{civZh}缺失射手皮甲，城堡期仅 <span className="num nw">1/1 甲</span>，对射脆皮风险极高。</span>
+          <span>{civZh}缺失射手皮甲，城堡期满可用科技上限仅 <span className="num nw">1/1 甲</span>（未点射手软甲时 <span className="num nw">0/0</span>），对射脆皮风险极高。</span>
         </div>
       )}
 
@@ -120,8 +148,9 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
           </div>
           <div className="st-fi-kv">
             <span className="st-fi-kv-label">单兵造价 / 产速</span>
-            <span className="st-fi-kv-val num nw">{fmt1(panel.costTotal)} 资</span>
+            <span className="st-fi-kv-val num nw">{fmtExact(panel.costTotal)} 资</span>
             <span className="st-fi-kv-sub">
+              {panel.exactCostTotal !== undefined && <><span className="num nw">精确 {fmtExact(panel.exactCostTotal)} 资</span> · </>}
               <span className="num nw">{formatCostZh(panel.cost)}</span> · <span className="num nw">{fmt2(panel.trainTimeSec)} 秒</span>
             </span>
           </div>
@@ -153,7 +182,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
         {volleyOpen && (
           <div className="st-disclosure-body">
             <p className="st-muted-xs">
-              织布机村民 <span className="num nw">40 HP</span>（<span className="num nw">1/2 甲</span>）；当前单箭 <span className="num nw">{panel.volleyVsLoomVil[0]?.damagePerArrow ?? 0} 伤</span>，
+              当前命中 <span className="num nw">{panel.acc}%</span>；织布机村民 <span className="num nw">40 HP</span>（<span className="num nw">1/2 甲</span>）；当前单箭 <span className="num nw">{panel.volleyVsLoomVil[0]?.damagePerArrow ?? 0} 伤</span>，
               前摇 <span className="num nw">{fmt2(panel.attackDelaySec)} 秒</span>，<span className="num nw">5 格</span>飞行另加 <span className="num nw">{fmt2(panel.volleyVsLoomVil[0]?.flightTimeSec ?? 0)} 秒</span>。
               无织布机村民仅需 <span className="num nw">{panel.volleyVsPlainVilOneShot} 弓</span>一轮秒杀。
             </p>
@@ -163,7 +192,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
                   <span className="st-fi-kv-label"><span className="num nw">{row.count} {panel.unitId === 24 ? '弩' : '弓'}</span></span>
                   <span className="st-fi-kv-val num nw">{row.timeSec % 0.01 ? row.timeSec.toFixed(3) : fmt2(row.timeSec)} 秒</span>
                   <span className="st-fi-kv-sub">
-                    <span className="num nw">{row.volleys} 轮</span>全中 · 80% 命中下两轮期望约 <span className="num nw">{row.expected80TwoVolleyCount} 人</span>
+                    <span className="num nw">{row.volleys} 轮</span>全中 · 固定 80% 命中情景下两轮期望约 <span className="num nw">{row.expected80TwoVolleyCount} 人</span>
                   </span>
                 </div>
               ))}
@@ -181,6 +210,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
               {!state.tc && <span className="st-source-badge">当前口径</span>}
             </div>
             <strong><span className="num nw">{ledger.prodRangesOnly.total} 人</span></strong>
+            {renderVillagerSplit(ledger.prodRangesOnly)}
             <span className="st-muted-xs">
               木 <span className="num nw">{fmt1(ledger.prodRangesOnly.resources.find((r) => r.key === 'Wood')?.spend ?? 0)}/分</span> ·
               金 <span className="num nw">{fmt1(ledger.prodRangesOnly.resources.find((r) => r.key === 'Gold')?.spend ?? 0)}/分</span> ·
@@ -194,6 +224,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
               {state.tc && <span className="st-source-badge">当前口径</span>}
             </div>
             <strong><span className="num nw">{ledger.prodWithTc.total} 人</span></strong>
+            {renderVillagerSplit(ledger.prodWithTc)}
             <span className="st-muted-xs">
               食 <span className="num nw">{fmt1(ledger.prodWithTc.resources.find((r) => r.key === 'Food')?.spend ?? 0)}/分</span> ·
               木 <span className="num nw">{fmt1(ledger.prodWithTc.resources.find((r) => r.key === 'Wood')?.spend ?? 0)}/分</span> ·

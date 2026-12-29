@@ -292,7 +292,7 @@ function sanitizeTechList(
   nextAvail: readonly number[],
   nextFree: readonly number[],
   prereqs: Readonly<Record<number, number>>,
-  ageUp: boolean,
+  autoAddOnAgeUp: boolean,
   core: Core,
   removedLabels: string[],
 ): number[] {
@@ -303,7 +303,7 @@ function sanitizeTechList(
     if (nextAvailSet.has(id)) nextSet.add(id);
     else removedLabels.push(core.techById[id]?.zh ?? String(id));
   }
-  if (ageUp) {
+  if (autoAddOnAgeUp) {
     for (const id of nextAvail) {
       if (prevAvailSet.has(id)) continue;
       const pre = prereqs[id];
@@ -340,7 +340,7 @@ export function sanitizeArabiaFlankTransition(
   const eNextFree = freeTechsFromPool(eNextAvail, core, nextCiv, nextAge);
   const etech = prevBadParams.has('etech')
     ? [...prevState.etech]
-    : sanitizeTechList(prevState.etech, ePrevAvail, eNextAvail, eNextFree, ECO_PREREQ, ageUp, core, removedLabels);
+    : sanitizeTechList(prevState.etech, ePrevAvail, eNextAvail, eNextFree, ECO_PREREQ, false, core, removedLabels);
 
   let stc = prevState.stc;
   if (!prevBadParams.has('stc')) {
