@@ -1,0 +1,263 @@
+/* 升级断点看板专属样式（issue 2691）。
+ * 全部选择器限定于 .combat-bp-section 子树，以 (0,2,0)+ 特异性覆盖共享 combat-view.css，
+ * 不依赖加载顺序，不改动任何共享样式文件；颜色严格消费 tokens.css。 */
+.dash-combat .combat-bp-section {
+  display: grid; gap: var(--space-3); margin: 0; padding: 0; border: 0;
+  background: transparent; box-shadow: none; scroll-margin-top: calc(var(--nav-h) + var(--space-3));
+}
+
+/* —— 顶部常显公用说明区 —— */
+.combat-bp-section .combat-bp-intro {
+  display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface); box-shadow: var(--shadow-1);
+}
+.combat-bp-section .combat-bp-intro-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); min-width: 0;
+}
+.combat-bp-section .combat-bp-intro-head h2 {
+  margin: 0; min-width: 0; color: var(--color-text); font-family: var(--font-sans);
+  font-size: 18px; font-weight: 700; line-height: 1.25; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-cta {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: auto; min-width: 44px; min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  background: var(--color-surface); color: var(--color-link);
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.2;
+  text-decoration: none; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-cta:hover {
+  border-color: var(--color-accent-border); background: var(--color-surface-2);
+}
+.combat-bp-section .combat-bp-guide {
+  display: grid; gap: 2px; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.5;
+}
+.combat-bp-section .combat-bp-guide p { margin: 0; }
+.combat-bp-section .combat-bp-guide-lead { color: var(--color-warn); font-weight: 700; }
+
+/* —— 筛选条（桌面单行，窄屏每组各一行 + 计数独立一行） —— */
+.combat-bp-section .combat-bp-filters {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);
+  margin: 0; padding: 0; border-radius: 0; background: transparent;
+}
+.combat-bp-section .combat-bp-filters .dash-segmented-wrap {
+  display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0;
+}
+.combat-bp-section .combat-bp-filters .dash-control-label {
+  flex: 0 0 auto; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-filters .agep-inline.is-segmented,
+.combat-bp-section .combat-bp-filters .dash-segmented {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface);
+}
+.combat-bp-section .combat-bp-filters .agep-inline.is-segmented .agep-radio,
+.combat-bp-section .combat-bp-filters .dash-segmented button {
+  min-width: 44px; min-height: 44px; padding: 0 12px; gap: 5px;
+  border: 1px solid transparent; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text-2); font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; box-shadow: none; cursor: pointer;
+}
+.combat-bp-section .combat-bp-filters .agep-inline.is-segmented .agep-radio:not(:disabled):not(.is-on):hover,
+.combat-bp-section .combat-bp-filters .dash-segmented button:not(:disabled):not(.on):hover {
+  background: var(--color-surface-2); color: var(--color-text);
+}
+.combat-bp-section .combat-bp-filters .agep-inline.is-segmented .agep-radio.is-on,
+.combat-bp-section .combat-bp-filters .agep-inline.is-segmented .agep-radio.is-on:hover,
+.combat-bp-section .combat-bp-filters .dash-segmented button.on,
+.combat-bp-section .combat-bp-filters .dash-segmented button.on:hover {
+  border-color: var(--color-selected); background: var(--color-selected);
+  color: var(--color-on-selected); font-weight: 700; box-shadow: none;
+}
+.combat-bp-section .combat-bp-filters .dash-segmented button.on:focus-visible,
+.combat-bp-section .combat-bp-filters .agep-radio.is-on:focus-visible {
+  outline: 2px solid var(--color-on-selected); outline-offset: -5px; box-shadow: none;
+}
+.combat-bp-section .combat-bp-count {
+  margin: 0 0 0 auto; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.4; white-space: nowrap;
+}
+
+/* —— 17 卡连续平铺网格与单卡容器查询 —— */
+.combat-bp-section .combat-breakpoint-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: stretch;
+}
+.combat-bp-section .combat-breakpoint-card {
+  container-type: inline-size; container-name: combat-bp-card;
+  display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface); box-shadow: var(--shadow-1);
+}
+
+/* —— 卡头 —— */
+.combat-bp-section .combat-bp-head { display: grid; gap: var(--space-1); min-width: 0; }
+.combat-bp-section .combat-bp-head-top {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0;
+}
+.combat-bp-section .combat-bp-title-row {
+  display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex: 1 1 auto;
+}
+.combat-bp-section .combat-bp-era {
+  display: inline-flex; align-items: center; flex: 0 0 auto; padding: 2px var(--space-2);
+  border-radius: var(--radius-sm); background: var(--color-control); color: var(--color-text-2);
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-title {
+  margin: 0; min-width: 0; color: var(--color-text); font-family: var(--font-sans);
+  font-size: 18px; font-weight: 700; line-height: 1.28;
+}
+.combat-bp-section .combat-bp-icons { display: flex; align-items: center; gap: var(--space-1); flex: 0 0 auto; }
+.combat-bp-section .combat-bp-icons .uico { width: 34px; height: 34px; }
+.combat-bp-section .combat-bp-subhead {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px var(--space-3); min-width: 0;
+}
+.combat-bp-section .combat-bp-attacker {
+  margin: 0; min-width: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.4;
+}
+.combat-bp-section .combat-bp-attacker strong { color: var(--color-text); font-size: var(--fs-body); font-weight: 700; }
+.combat-bp-section .combat-bp-acc {
+  margin: 0; flex: 0 0 auto; color: var(--color-text-2); font-size: 14px; line-height: 1.4; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-acc-visual { display: inline-flex; align-items: center; gap: 4px; }
+
+/* —— 浅底读数区 —— */
+.combat-bp-section .combat-bp-metrics {
+  display: grid; gap: 0; padding: 0 var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-2);
+}
+.combat-bp-section .combat-bp-main-row,
+.combat-bp-section .combat-bp-alt-row {
+  display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); min-width: 0;
+}
+.combat-bp-section .combat-bp-main-row { padding: 10px 0; }
+.combat-bp-section .combat-bp-alt-row { padding: 8px 0; border-top: 1px solid var(--color-line); }
+.combat-bp-section .combat-bp-main-left,
+.combat-bp-section .combat-bp-alt-left {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px var(--space-3); flex: 1 1 auto; min-width: 0;
+}
+.combat-bp-section .combat-bp-target { margin: 0; min-width: 0; color: var(--color-text-2); font-size: 14px; line-height: 1.38; }
+.combat-bp-section .combat-bp-target strong,
+.combat-bp-section .combat-bp-target-hp { color: var(--color-text); font-weight: 700; }
+.combat-bp-section .combat-bp-target-hp { display: inline-flex; align-items: center; gap: 4px; }
+.combat-bp-section .combat-bp-conclusion { margin: 0; color: var(--color-accent); font-size: 16px; font-weight: 700; line-height: 1.35; }
+.combat-bp-section .combat-bp-conclusion.is-neutral { color: var(--color-text); }
+.combat-bp-section .combat-bp-conclusion.is-warn { color: var(--color-warn); }
+.combat-bp-section .combat-bp-alt-target { margin: 0; color: var(--color-text); font-size: 14px; font-weight: 700; line-height: 1.38; }
+.combat-bp-section .combat-bp-alt-note { margin: 0; color: var(--color-accent); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.combat-bp-section .combat-bp-dmg-row {
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 2px var(--space-3); min-width: 0; padding: 8px 0; border-top: 1px solid var(--color-line);
+}
+.combat-bp-section .combat-bp-label { color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.4; }
+.combat-bp-section .combat-bp-vals { display: inline-flex; flex-wrap: nowrap; align-items: baseline; gap: 5px; flex: 0 0 auto; min-width: 0; }
+.combat-bp-section .combat-bp-val-before { color: var(--color-text); font-size: 21px; font-weight: 700; line-height: 1.15; }
+.combat-bp-section .combat-bp-val-after { color: var(--color-accent); font-size: 24px; font-weight: 800; line-height: 1.1; }
+.combat-bp-section .combat-bp-val-after.is-unknown { color: var(--color-text-2); font-size: 20px; font-weight: 700; }
+.combat-bp-section .combat-bp-val-after.is-infinite { color: var(--color-text-2); font-size: 16px; font-weight: 700; }
+.combat-bp-section .combat-bp-unit { font-size: 18px; font-weight: 700; }
+.combat-bp-section .combat-bp-dmg-val { color: var(--color-text); font-size: 16px; font-weight: 700; line-height: 1.25; }
+.combat-bp-section .combat-bp-dmg-val.is-unknown { color: var(--color-text-2); }
+.combat-bp-section .combat-bp-arrow { width: 15px; height: 15px; color: var(--color-text-2); flex: 0 0 auto; align-self: center; }
+.combat-bp-section .combat-bp-arrow-sm { width: 13px; height: 13px; color: var(--color-text-2); flex: 0 0 auto; align-self: center; }
+
+/* —— 远程与分列四格读数 —— */
+.combat-bp-section .combat-bp-split {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4);
+  margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--color-line); list-style: none;
+}
+.combat-bp-section .combat-bp-split-item { min-width: 0; }
+.combat-bp-section .combat-bp-split-visual { display: grid; gap: 2px; min-width: 0; }
+.combat-bp-section .combat-bp-delta { color: var(--color-accent); font-size: var(--fs-sm); font-weight: 700; line-height: 1.35; }
+.combat-bp-section .combat-bp-delta.is-muted { color: var(--color-text-2); font-weight: 600; }
+
+/* —— 例外说明 + 证据链接 + 轻量口径提示 —— */
+.combat-bp-section .combat-bp-control-note {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-1) var(--space-3); margin: 0; color: var(--color-text); font-size: 14px; line-height: 1.5;
+}
+.combat-bp-section .combat-bp-control-text { min-width: 0; flex: 1 1 auto; }
+.combat-bp-section .combat-bp-evidence-link {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-width: 44px; min-height: 44px; margin: 0; padding: 0 var(--space-1);
+  color: var(--color-link); font-size: var(--fs-sm); font-weight: 700;
+  text-decoration: underline; text-underline-offset: 3px; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-evidence-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.combat-bp-section .combat-bp-hint { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
+
+/* —— 双方条件表 —— */
+.combat-bp-section .combat-bp-cond-table {
+  width: 100%; border-collapse: collapse; border-top: 1px solid var(--color-line);
+  margin-top: 2px; font-size: 14px; line-height: 1.4;
+}
+.combat-bp-section .combat-bp-cond-table :is(th, td) { padding: 2px 0; border: 0; vertical-align: middle; font-size: 14px; }
+.combat-bp-section .combat-bp-cond-table thead th {
+  padding-top: 6px; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-cond-table thead th:first-child,
+.combat-bp-section .combat-bp-cond-table tbody th { color: var(--color-text); font-weight: 700; text-align: left; white-space: nowrap; }
+.combat-bp-section .combat-bp-cond-table tbody th { font-size: 14px; }
+.combat-bp-section .combat-bp-cond-table :is(th, td):nth-child(2) { text-align: center; color: var(--color-text-2); }
+.combat-bp-section .combat-bp-cond-table :is(th, td):nth-child(3) { text-align: right; color: var(--color-text-2); white-space: nowrap; }
+.combat-bp-section .combat-bp-tech-head,
+.combat-bp-section .combat-bp-tech-pair { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; }
+
+/* —— 底部 5 项验算动作（宽卡单排，窄卡上二下三） —— */
+.combat-bp-section .combat-bp-actions {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 2px;
+}
+.combat-bp-section .combat-bp-actions .combat-action {
+  flex: 1 1 auto; width: auto; min-width: 44px; min-height: 44px; padding: 0 10px;
+  border-radius: var(--radius-pill); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap;
+}
+.combat-bp-section .combat-bp-actions .combat-action:nth-child(5) { grid-column: auto; }
+.combat-bp-section .combat-bp-actions .combat-action.primary { flex: 1.05 1 auto; }
+
+/* —— 按卡片内容宽 <= 520 px 容器查询切换窄排 —— */
+@container combat-bp-card (max-width: 520px) {
+  .combat-bp-section .combat-bp-head-top,
+  .combat-bp-section .combat-bp-title-row { gap: 6px; }
+  .combat-bp-section .combat-bp-era { padding: 2px 6px; }
+  .combat-bp-section .combat-bp-icons { gap: 2px; }
+  .combat-bp-section .combat-bp-icons .uico { width: 28px; height: 28px; }
+  .combat-bp-section .combat-bp-metrics { padding: 0 10px; }
+  .combat-bp-section .combat-bp-main-row,
+  .combat-bp-section .combat-bp-alt-row { gap: var(--space-1) var(--space-2); }
+  .combat-bp-section .combat-bp-main-left,
+  .combat-bp-section .combat-bp-alt-left { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .combat-bp-section .combat-bp-actions { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
+  .combat-bp-section .combat-bp-actions .combat-action { width: 100%; padding: 0 var(--space-2); }
+  .combat-bp-section .combat-bp-actions .combat-action:nth-child(-n + 2) { grid-column: span 3; }
+  .combat-bp-section .combat-bp-actions .combat-action:nth-child(n + 3) { grid-column: span 2; }
+}
+
+/* —— 视口断点 —— */
+@media (max-width: 1100px) {
+  .combat-bp-section .combat-breakpoint-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .combat-bp-section :is(.combat-breakpoint-card, .combat-bp-intro) { padding: var(--space-3); }
+  .combat-bp-section .combat-bp-count { margin-left: 0; }
+}
+@media (max-width: 720px) {
+  .dash-combat .combat-bp-section { padding: 0; }
+  .combat-bp-section .combat-bp-filters { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+  .combat-bp-section .combat-bp-cta { width: auto; padding: 0 var(--space-3); }
+  .combat-bp-section .combat-bp-icons { display: flex; }
+  .combat-bp-section .combat-bp-split { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+}
+@media (max-width: 480px) {
+  .combat-bp-section .combat-bp-intro { padding: 10px var(--space-3); }
+  .combat-bp-section .combat-bp-intro-head { gap: 6px; }
+  .combat-bp-section .combat-bp-intro-head h2 { font-size: 17px; }
+  .combat-bp-section .combat-bp-cta { padding: 0 10px; font-size: var(--fs-sm); }
+  .combat-bp-section .combat-bp-filters { gap: 6px; }
+  .combat-bp-section .combat-bp-filters .dash-segmented-wrap { gap: 6px; max-width: 100%; }
+  .combat-bp-section .combat-bp-filters .agep-inline.is-segmented,
+  .combat-bp-section .combat-bp-filters .dash-segmented { flex-wrap: nowrap; gap: 1px; padding: 2px; }
+  .combat-bp-section .combat-bp-filters .agep-inline.is-segmented .agep-radio { padding: 0 8px; gap: 3px; font-size: var(--fs-sm); }
+  .combat-bp-section .combat-bp-filters .dash-segmented button { padding: 0 7px; font-size: var(--fs-sm); }
+}

@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import type { BreakpointCard } from '../../../domain/dashboardCombatBreakpoints';
 import { buildAgeOptions } from '../../../shared/ui/AgePicker';
 import { UnitIcon } from '../../../shared/ui/art';
-import { SectionFrame } from '../../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../../shared/ui/Icon';
 import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
 import {
@@ -12,8 +11,10 @@ import {
   isBreakpointCrossed,
   type BreakpointCardViewModel,
   type BreakpointMetricDisplay,
+  type BreakpointTechDisplay,
   type TextSegment,
 } from './combatBreakpointsModel';
+import './combat-breakpoints.css';
 
 type EraFilter = 0 | 2 | 3 | 4;
 type ResultFilter = 'all' | 'crossed' | 'unchanged';
@@ -34,28 +35,68 @@ function RenderSegments({ segments }: { segments: readonly TextSegment[] }) {
   );
 }
 
+function conclusionClassName(conclusionKey: BreakpointCardViewModel['conclusionKey']): string {
+  if (conclusionKey === 'unverified' || conclusionKey === 'divergent') return 'combat-bp-conclusion is-warn';
+  if (conclusionKey === 'unchanged') return 'combat-bp-conclusion is-neutral';
+  return 'combat-bp-conclusion';
+}
+
+function DefenderTarget({ vm }: { vm: BreakpointCardViewModel }) {
+  const hp = vm.defenderHpRange;
+  return (
+    <p className="combat-bp-target">
+      对 <strong>{vm.defenderLabel}</strong>{' '}
+      {hp.changed ? (
+        <span className="combat-bp-target-hp">
+          <span className="sr-only">
+            {hp.beforeNumeric ? `${hp.beforeText} 血` : hp.beforeText} 至 {hp.afterText}
+          </span>
+          <span className={hp.beforeNumeric ? 'num nw' : 'nw'} aria-hidden="true">{hp.beforeText}</span>
+          <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+          <span className={hp.afterNumeric ? 'num nw' : 'nw'} aria-hidden="true">{hp.afterText}</span>
+        </span>
+      ) : (
+        <span className={hp.afterNumeric ? 'combat-bp-target-hp num nw' : 'combat-bp-target-hp nw'}>{hp.afterText}</span>
+      )}
+    </p>
+  );
+}
+
+function TechCountCell({ tech }: { tech: BreakpointTechDisplay }) {
+  if (tech.kind === 'none' || tech.kind === 'unknown') return <span>{tech.afterText}</span>;
+  if (tech.kind === 'same') return <span className="num nw">{tech.afterText}</span>;
+  return (
+    <span className="combat-bp-tech-pair nw">
+      <span className="num nw">{tech.beforeText}</span>
+      <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+      <span className="num nw">{tech.afterText}</span>
+    </span>
+  );
+}
+
 function SplitHitCell({ metric }: { metric: BreakpointMetricDisplay }) {
+  const afterClass = metric.afterInfinite
+    ? 'combat-bp-val-after is-infinite nw'
+    : metric.afterNumeric
+      ? 'combat-bp-val-after num nw'
+      : 'combat-bp-val-after is-unknown nw';
   return (
     <li className="combat-bp-split-item is-hits">
       <span className="sr-only">{metric.srText}</span>
       <div className="combat-bp-split-visual" aria-hidden="true">
-        <span className="combat-bp-label">{metric.label}</span>
-        <div className="combat-bp-hit-line">
-          <span className="combat-bp-vals">
-            <span className={metric.beforeNumeric ? 'combat-bp-val-before num nw' : 'combat-bp-val-before nw'}>
-              {metric.beforeText}
-            </span>
-            <Icon name="arrow-right" className="ic combat-bp-arrow" />
-            <strong className={metric.afterNumeric ? 'combat-bp-val-after num nw' : 'combat-bp-val-after nw'}>
-              {metric.afterText}
-            </strong>
+        <span className="combat-bp-label">{metric.displayLabel}</span>
+        <span className="combat-bp-vals">
+          <span className={metric.beforeNumeric ? 'combat-bp-val-before num nw' : 'combat-bp-val-before nw'}>
+            {metric.displayBeforeText}
           </span>
-          {metric.deltaSegments && (
-            <span className={`combat-bp-delta ${metric.deltaTone === 'muted' ? 'is-muted' : ''}`}>
-              <RenderSegments segments={metric.deltaSegments} />
-            </span>
-          )}
-        </div>
+          <Icon name="arrow-right" className="ic combat-bp-arrow" />
+          <strong className={afterClass}>{metric.displayAfterText}</strong>
+        </span>
+        {metric.shortDeltaSegments && (
+          <span className={`combat-bp-delta ${metric.deltaTone === 'muted' ? 'is-muted' : ''}`}>
+            <RenderSegments segments={metric.shortDeltaSegments} />
+          </span>
+        )}
       </div>
     </li>
   );
@@ -65,44 +106,63 @@ function BreakpointMetrics({ vm }: { vm: BreakpointCardViewModel }) {
   if (vm.shared) {
     return (
       <div className="combat-bp-metrics is-shared">
-        <p className="combat-bp-caption">
-          <span>近战必中，两种口径一致。</span>
-          <span className="combat-bp-dir-hint" aria-hidden="true">
-            变化前 <Icon name="arrow-right" className="ic combat-bp-arrow-sm" /> 变化后
+        <div className="combat-bp-main-row combat-bp-shared-row is-hits">
+          <div className="combat-bp-main-left">
+            <DefenderTarget vm={vm} />
+            <p className={conclusionClassName(vm.conclusionKey)}>
+              <RenderSegments segments={vm.displayConclusionSegments} />
+            </p>
+          </div>
+          <ul className="sr-only">
+            <li>{vm.fullHits.srText}</li>
+            <li>{vm.expectedHits.srText}</li>
+            <li>{vm.damagePerHit.srText}</li>
+            <li>{vm.expectedDamage.srText}</li>
+          </ul>
+          <span className="combat-bp-vals" aria-hidden="true">
+            <span className="combat-bp-val-before num nw">{vm.sharedHitsBefore}</span>
+            <Icon name="arrow-right" className="ic combat-bp-arrow" />
+            <strong className="combat-bp-val-after num nw">
+              {vm.sharedHitsAfter} <span className="combat-bp-unit">{vm.sharedHitsUnit}</span>
+            </strong>
           </span>
-        </p>
-        <ul className="sr-only">
-          <li>{vm.fullHits.srText}</li>
-          <li>{vm.expectedHits.srText}</li>
-          <li>{vm.damagePerHit.srText}</li>
-          <li>{vm.expectedDamage.srText}</li>
-        </ul>
-        <div className="combat-bp-shared" aria-hidden="true">
-          <div className="combat-bp-shared-row is-hits">
-            <span className="combat-bp-label">{vm.sharedHitsLabel}</span>
-            <div className="combat-bp-shared-right">
-              <span className="combat-bp-vals">
-                <span className="combat-bp-val-before num nw">{vm.sharedHitsBefore}</span>
-                <Icon name="arrow-right" className="ic combat-bp-arrow" />
-                <strong className="combat-bp-val-after num nw">{vm.sharedHitsAfter}</strong>
-              </span>
-              {vm.sharedHitsDeltaSegments && (
-                <span className="combat-bp-delta">
-                  <RenderSegments segments={vm.sharedHitsDeltaSegments} />
-                </span>
-              )}
+        </div>
+
+        {vm.altComparison && (
+          <div className="combat-bp-alt-row">
+            <div className="combat-bp-alt-left">
+              <p className="combat-bp-alt-target">
+                {vm.altComparison.targetLabel}{' '}
+                <span className={vm.altComparison.hpNumeric ? 'num nw' : 'nw'}>{vm.altComparison.hpText}</span>
+              </p>
+              <p className="combat-bp-alt-note">
+                <RenderSegments segments={vm.altComparison.noteSegments} />
+              </p>
             </div>
+            <span className="sr-only">
+              ，变化前 {vm.altComparison.beforeText} {vm.altComparison.unit}，变化后 {vm.altComparison.afterText} {vm.altComparison.unit}
+            </span>
+            <span className="combat-bp-vals" aria-hidden="true">
+              <span className="combat-bp-val-before num nw">{vm.altComparison.beforeText}</span>
+              <Icon name="arrow-right" className="ic combat-bp-arrow" />
+              <strong className="combat-bp-val-after num nw">
+                {vm.altComparison.afterText} <span className="combat-bp-unit">{vm.altComparison.unit}</span>
+              </strong>
+            </span>
           </div>
-          <div className="combat-bp-shared-row is-dmg">
-            <span className="combat-bp-label">{vm.sharedDamageLabel}</span>
-            <div className="combat-bp-shared-right">
-              <span className="combat-bp-vals">
-                <span className="combat-bp-dmg-val num nw">{vm.damagePerHit.beforeText}</span>
-                <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
-                <strong className="combat-bp-dmg-val num nw">{vm.damagePerHit.afterText}</strong>
-              </span>
-            </div>
-          </div>
+        )}
+
+        <div className="combat-bp-dmg-row combat-bp-shared-row is-dmg" aria-hidden="true">
+          <span className="combat-bp-label">{vm.sharedDamageRowLabel}</span>
+          <span className="combat-bp-vals">
+            <span className={vm.damagePerHit.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+              {vm.damagePerHit.displayBeforeText}
+            </span>
+            <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+            <strong className={vm.damagePerHit.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+              {vm.damagePerHit.afterText}
+            </strong>
+          </span>
         </div>
       </div>
     );
@@ -110,25 +170,28 @@ function BreakpointMetrics({ vm }: { vm: BreakpointCardViewModel }) {
 
   return (
     <div className="combat-bp-metrics is-split">
-      <p className="combat-bp-caption" aria-hidden="true">
-        <span className="combat-bp-dir-hint">
-          变化前 <Icon name="arrow-right" className="ic combat-bp-arrow-sm" /> 变化后
-        </span>
-      </p>
+      <div className="combat-bp-main-row">
+        <div className="combat-bp-main-left">
+          <DefenderTarget vm={vm} />
+          <p className={conclusionClassName(vm.conclusionKey)}>
+            <RenderSegments segments={vm.displayConclusionSegments} />
+          </p>
+        </div>
+      </div>
       <ul className="combat-bp-split">
         <SplitHitCell metric={vm.fullHits} />
         <SplitHitCell metric={vm.expectedHits} />
         <li className="combat-bp-split-item is-dmg">
           <span className="sr-only">{vm.damagePerHit.srText}</span>
           <div className="combat-bp-split-visual" aria-hidden="true">
-            <span className="combat-bp-label">{vm.damagePerHit.label}</span>
+            <span className="combat-bp-label">{vm.damagePerHit.displayLabel}</span>
             <span className="combat-bp-vals">
-              <span className={vm.damagePerHit.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
-                {vm.damagePerHit.beforeText}
+              <span className={vm.damagePerHit.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+                {vm.damagePerHit.displayBeforeText}
               </span>
               <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
-              <strong className={vm.damagePerHit.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
-                {vm.damagePerHit.afterText}
+              <strong className={vm.damagePerHit.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+                {vm.damagePerHit.displayAfterText}
               </strong>
             </span>
           </div>
@@ -136,14 +199,14 @@ function BreakpointMetrics({ vm }: { vm: BreakpointCardViewModel }) {
         <li className="combat-bp-split-item is-dmg">
           <span className="sr-only">{vm.expectedDamage.srText}</span>
           <div className="combat-bp-split-visual" aria-hidden="true">
-            <span className="combat-bp-label">{vm.expectedDamage.label}</span>
+            <span className="combat-bp-label">{vm.expectedDamage.displayLabel}</span>
             <span className="combat-bp-vals">
-              <span className={vm.expectedDamage.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
-                {vm.expectedDamage.beforeText}
+              <span className={vm.expectedDamage.beforeNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+                {vm.expectedDamage.displayBeforeText}
               </span>
               <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
-              <strong className={vm.expectedDamage.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val nw'}>
-                {vm.expectedDamage.afterText}
+              <strong className={vm.expectedDamage.afterNumeric ? 'combat-bp-dmg-val num nw' : 'combat-bp-dmg-val is-unknown nw'}>
+                {vm.expectedDamage.displayAfterText}
               </strong>
             </span>
           </div>
@@ -178,71 +241,94 @@ function BreakpointCardView({ card }: { card: BreakpointCard }) {
       data-metric-layout={vm.shared ? 'shared' : 'split'}
       data-dash-return-scope={`breakpoint:${card.id}`}
     >
-      <header className="combat-card-head combat-bp-head">
-        <div className="combat-card-icons combat-bp-icons ds-row" aria-hidden="true">
-          <UnitIcon u={attacker.unit} />
-          <span className="combat-vs">×</span>
-          <UnitIcon u={defender.unit} />
+      <header className="combat-bp-head">
+        <div className="combat-bp-head-top">
+          <div className="combat-bp-title-row">
+            <span className="combat-bp-era">{vm.eraZh}</span>
+            <h3 className="combat-bp-title">
+              <RenderSegments segments={vm.titleSegments} />
+            </h3>
+          </div>
+          <div className="combat-card-icons combat-bp-icons" aria-hidden="true">
+            <UnitIcon u={attacker.unit} />
+            <span className="combat-vs">×</span>
+            <UnitIcon u={defender.unit} />
+          </div>
         </div>
-        <div className="combat-card-titlebox">
-          <p className="combat-bp-meta">{vm.pairMeta}</p>
-          <h3 className="combat-bp-title">
-            <RenderSegments segments={vm.titleSegments} />
-          </h3>
+        <div className="combat-bp-subhead">
+          <p className="combat-bp-attacker">
+            攻击 <strong>{vm.attackerLabel}</strong>
+          </p>
+          <p className="combat-bp-acc">
+            {vm.accuracy.changed ? (
+              <>
+                <span className="sr-only">{vm.accuracy.srText}</span>
+                <span className="combat-bp-acc-visual" aria-hidden="true">
+                  命中率{' '}
+                  <span className={vm.accuracy.beforeNumeric ? 'num nw' : 'nw'}>{vm.accuracy.beforeText}</span>
+                  <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
+                  <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
+                </span>
+              </>
+            ) : (
+              <>
+                命中率 <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
+              </>
+            )}
+          </p>
         </div>
       </header>
 
-      <div className="combat-bp-summary">
-        <p className={`combat-bp-conclusion ${vm.conclusionKey === 'unverified' ? 'is-muted' : ''}`}>{vm.conclusionText}</p>
-        <p className="combat-bp-acc">
-          {vm.accuracy.changed ? (
-            <>
-              <span className="sr-only">{vm.accuracy.srText}</span>
-              <span className="combat-bp-acc-visual" aria-hidden="true">
-                攻击方命中率{' '}
-                <span className={vm.accuracy.beforeNumeric ? 'num nw' : 'nw'}>{vm.accuracy.beforeText}</span>
-                <Icon name="arrow-right" className="ic combat-bp-arrow-sm" />
-                <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
-              </span>
-            </>
-          ) : (
-            <>
-              攻击方命中率 <span className={vm.accuracy.afterNumeric ? 'num nw' : 'nw'}>{vm.accuracy.afterText}</span>
-            </>
-          )}
-        </p>
-      </div>
-
       <BreakpointMetrics vm={vm} />
 
-      <p className="combat-bp-pk-note">{BREAKPOINT_PK_NOTE}</p>
-      <p className="combat-bp-control-note">
-        <RenderSegments segments={vm.controlNoteSegments} />
+      <div className="combat-bp-control-note">
+        <span className="combat-bp-control-text">
+          <RenderSegments segments={vm.controlNoteSegments} />
+        </span>
         {card.bonusDetailHref && (
-          <>
-            {' '}
-            <Link className="combat-bp-evidence-link" to={card.bonusDetailHref}>
-              加成证据
-            </Link>
-          </>
+          <Link className="combat-bp-evidence-link" to={card.bonusDetailHref}>
+            加成证据
+          </Link>
         )}
-      </p>
-
-      <div className="combat-bp-basis">
-        <strong className="combat-bp-basis-head">变化后</strong>
-        <span className="combat-bp-basis-item">
-          防守 <span className={vm.defenderHpNumeric ? 'num nw' : 'nw'}>{vm.defenderHpText}</span>
-        </span>
-        <span className="combat-bp-basis-item">
-          近防 / 远防 <span className="num nw">{vm.defenderArmorText}</span>
-        </span>
-        <span className="combat-bp-basis-item">
-          {vm.techSideLabel}{' '}
-          {vm.techCount > 0 ? <span className="num nw">{vm.techCount} 项</span> : <span>无额外科技</span>}
-        </span>
       </div>
 
-      <div className="combat-actions combat-bp-actions" aria-label={vm.actionsAriaLabel}>
+      <p className="combat-bp-hint">{vm.metricHintText}</p>
+
+      <table className="combat-bp-cond-table">
+        <thead>
+          <tr>
+            <th scope="col">双方</th>
+            <th scope="col">变化后近防 / 远防</th>
+            <th scope="col">
+              <span className="combat-bp-tech-head">
+                科技（前 <Icon name="arrow-right" className="ic combat-bp-arrow-sm" /> 后）
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">攻击方</th>
+            <td>
+              <span className={vm.attackerArmorNumeric ? 'num nw' : 'nw'}>{vm.attackerArmorText}</span>
+            </td>
+            <td>
+              <TechCountCell tech={vm.attackerTech} />
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">防守方</th>
+            <td>
+              <span className={vm.defenderArmorNumeric ? 'num nw' : 'nw'}>{vm.defenderArmorText}</span>
+            </td>
+            <td>
+              <TechCountCell tech={vm.defenderTech} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="combat-actions combat-bp-actions" role="group" aria-label={vm.actionsAriaLabel}>
         {links.map((l) => (
           <Link key={l.key} className={l.primary ? 'combat-action primary' : 'combat-action'} to={l.to} state={l.state} aria-label={l.ariaLabel}>
             {l.key === 'budget' || l.numericLabel ? <span className="num nw">{l.label}</span> : l.label}
@@ -278,29 +364,31 @@ export function CombatBreakpointsSection({
   );
 
   return (
-    <SectionFrame
+    <section
       id="dash-combat-breakpoints"
-      titleId="combat-breakpoints-title"
-      className="dash-topic combat-topic"
-      headClassName="dash-topic-head"
-      kicker="BREAKPOINTS"
-      title="关键升级少打几下"
-      desc={
-        <>
-          只改一项科技、团队加成或防守条件，对比「全命中少打几下」与「算上命中率平均要打几次」。<strong>单挑次数不能直接推演成群胜负。</strong>
-        </>
-      }
-      controls={
-        <Link className="btn btn-secondary combat-bp-cta" to="/simulator" state={{ focusAudit: true }}>
-          去科技模拟器体检任意对位
-        </Link>
-      }
+      className="dash-section combat-topic combat-bp-section"
+      aria-labelledby="combat-breakpoints-title"
     >
-      <div className="combat-redline" role="note" data-testid="combat-breakpoints">
-        <Icon name="triangle-alert" />
-        <p>单挑次数只看一对一打死对手要几下；实战里移速、射程、拉扯、数量与造价都会改变结果，建议点卡片下方 5v5 或 1000 资源 PK 复测。</p>
+      <div className="combat-bp-intro">
+        <header className="combat-bp-intro-head">
+          <h2 id="combat-breakpoints-title">变化前后对照</h2>
+          <Link className="btn btn-secondary combat-bp-cta" to="/simulator" state={{ focusAudit: true }}>
+            去科技模拟器体检任意对位
+          </Link>
+        </header>
+        <div className="combat-bp-guide" role="note" data-testid="combat-breakpoints">
+          <p>
+            <strong className="combat-bp-guide-lead">单挑次数不能预测群战胜负。</strong>
+            移速、射程、拉扯、数量和造价都会影响结果，可用 <span className="num nw">5v5</span> 或{' '}
+            <span className="num nw">1000 资源</span> PK 复测。
+          </p>
+          <p>
+            {BREAKPOINT_PK_NOTE}节省的费用按总资源折算，不代表实际可训练的数量。
+          </p>
+        </div>
       </div>
-      <div className="combat-filter-panel" role="group" aria-label="断点筛选">
+
+      <div className="combat-filter-panel combat-bp-filters" role="group" aria-label="断点筛选">
         <DashboardAgeSegmented
           label="时代"
           value={String(era)}
@@ -317,12 +405,13 @@ export function CombatBreakpointsSection({
           ]}
           onChange={onResultChange}
         />
-        <p className="combat-count" role="status">
+        <p className="combat-count combat-bp-count" role="status">
           显示 <span className="num nw">{filtered.length} / {cards.length}</span> 张对比卡
         </p>
       </div>
+
       {filtered.length ? (
-        <div className="combat-card-grid combat-breakpoint-grid ds-grid-2">
+        <div className="combat-card-grid combat-breakpoint-grid">
           {filtered.map((card) => (
             <BreakpointCardView key={card.id} card={card} />
           ))}
@@ -330,6 +419,6 @@ export function CombatBreakpointsSection({
       ) : (
         <p className="combat-empty" role="status">当前筛选没有对比卡片。</p>
       )}
-    </SectionFrame>
+    </section>
   );
 }
