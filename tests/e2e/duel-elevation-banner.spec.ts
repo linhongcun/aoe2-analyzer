@@ -27,6 +27,7 @@ test('issue 2611: 格鲁吉亚高地 -40% 被动仅归高地一方（单兵与�
 
   await openRoute(page, '/duel?m=mix', '[data-t="mix-presets-toggle"]', { viewport: { width: 1280, height: 900 } });
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-high-ground-monaspa"]').click();
   await page.locator('[data-t="mix-preset-load-high-ground-monaspa"]').click();
   await expect(page.locator('[data-t="duel-env-result-banner"]')).toBeVisible({ timeout: 20_000 });
   await expectGeorgiansHighA();

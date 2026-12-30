@@ -173,6 +173,7 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
   // 展开高光预设 -> 12 组 -> 载入预设 2（罗马 36 重型弩炮 vs 法兰克 28 游侠）-> 回执获焦 -> 首次编辑不抢焦点 -> 连载第二份 -> 撤销回焦
   await page.locator('[data-t="mix-presets-toggle"]').click();
   await expect(page.locator('[data-t="mix-presets-panel"] [data-t^="mix-preset-item-"]')).toHaveCount(12);
+  await page.locator('[data-t="mix-preset-item-choke-scorpion"]').click();
   await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入窄口穿透');
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
@@ -193,9 +194,11 @@ test('混编顶栏 Tab 直达规则、7 组高光预设载入/撤销、光环移
 
   // 连续载入两份预设 -> 第二份回执获焦 -> 撤销后回到快捷入口
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-choke-scorpion"]').click();
   await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-high-ground-monaspa"]').click();
   await page.locator('[data-t="mix-preset-load-high-ground-monaspa"]').click();
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入高地反杀');
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toBeFocused();
@@ -331,6 +334,7 @@ test('R1 P1-4/P1-5 & P2-1: 乌鲁米未触发、纯驻军诸葛弩账本与预�
   // 预设 5（流血与反伤）360 浅深双主题展开账本，状态列完整可见且 Axe 全绿
   await openRoute(page, '/duel?m=mix', '[data-t="mix-presets-toggle"]', { viewport: { width: 360, height: 800 } });
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-bleed-reflect"]').click();
   await page.locator('[data-t="mix-preset-load-bleed-reflect"]').click();
   await expect(page.locator('[data-t="duel-ledger-disclosure"]')).toBeVisible({ timeout: 20_000 });
   await page.locator('[data-t="duel-ledger-disclosure"] > summary').click();
@@ -416,6 +420,7 @@ test('issue 2584 与 2586 实连：单快捷条顺序/互斥/Tab 与稳态到高
 
   // 2) 载入高光预设（窄口穿透）-> 稳态横幅隐去、分享 URL 不带来源/撤销/预设 ID
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-choke-scorpion"]').click();
   await page.locator('[data-t="mix-preset-load-choke-scorpion"]').click();
   await expect(page.getByTestId('mix-steady-origin-banner')).toHaveCount(0);
   await expect(page.locator('[data-t="mix-preset-receipt"]')).toContainText('已载入窄口穿透');
