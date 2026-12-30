@@ -157,7 +157,7 @@ test('comparison table search hits all 8 restored civs and F1-F5 duel links fail
     await matrixSearch.fill(civZh);
     await expect(page.locator('#strategy-civ-matrix tbody tr[data-civ-en]'), civZh).toHaveCount(1);
   }
-  await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
+  await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(1);
 
   // P2-2: highlight evidence premises match Muisca B (5/2) and Burmese C (no monastery quote, 0/0 vs 1/1)
   await matrixSearch.fill('穆伊斯卡');
@@ -186,7 +186,7 @@ test('comparison table search hits all 8 restored civs and F1-F5 duel links fail
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
   await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
   await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);
-  await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(0);
 
   // Local edit preserves ?opp=Chinese, reset restores and focuses #strategy-civ-self
   await page.locator('#af-ranges button', { hasText: '1 座' }).click();
@@ -205,7 +205,7 @@ test('comparison table search hits all 8 restored civs and F1-F5 duel links fail
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
-  await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(0);
 });
 
 test('mobile 360px keeps 3 tabs single row and preserves focus on keyboard Enter fix inside techs disclosure', async ({ page }) => {
@@ -264,7 +264,7 @@ test('mobile 360px keeps 3 tabs single row and preserves focus on keyboard Enter
   await cBtn2.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
-  await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(0);
   const eBtn = page.locator('#af-etech button').first();
   await eBtn.focus();
   await page.keyboard.press('Enter');
@@ -289,20 +289,20 @@ test.describe('P2-5 model loading guard', () => {
       waitFonts: true,
     });
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(4);
-    await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
+    await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(1);
 
     await pickEntityOption(page, '#st-size', '4v4');
     await expect.poll(() => Boolean(release4v4)).toBe(true);
     await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);
-    await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(0);
 
     shouldAbort = true;
     release4v4();
     await expect(page.locator('.st-banner-bad[role="alert"]')).toBeVisible();
     await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);
-    await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(0);
 
     shouldAbort = false;
     await page.getByRole('button', { name: '重试' }).click();
@@ -310,7 +310,7 @@ test.describe('P2-5 model loading guard', () => {
     release4v4();
     await expect(page.getByRole('button', { name: '复制方案' })).toBeEnabled();
     await expect(page.locator('.st-tool-links a[href]')).toHaveCount(4);
-    await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
+    await expect(page.locator('[data-testid="af-case-studies"] a[href]')).toHaveCount(1);
   });
 });
 
@@ -332,4 +332,219 @@ test('responsive 4 widths x light/dark pass overflow & Axe WCAG A/AA with 0 viol
       expect(axe.violations, `${theme}:${width} axe`).toEqual([]);
     }
   }
+});
+
+test('F1-F5 case study viewer: focus-one, keyboard nav, F2 comparison, details reset, byte-exact hrefs, 4 viewports x 2 themes (issue 2689)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const EXPECTED_BYTES = [415, 384, 395, 399, 395] as const;
+  await openRoute(page, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', {
+    viewport: { width: 1440, height: 900 },
+    waitFonts: true,
+  });
+  const section = page.locator('[data-testid="af-case-studies"]');
+  await expect(section).toBeVisible();
+  await expect(section).not.toContainText('收起 F1–F5 编组');
+  await expect(section).not.toContainText('展开 F1–F5 编组');
+  await expect(section.locator('.st-cs-q-btn')).toHaveCount(5);
+  await expect(section.locator('#af-cs-btn-F1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#af-cs-btn-F1')).toHaveAttribute('aria-disabled', 'true');
+  await expect(section.locator('#af-cs-btn-F1')).toContainText('武士');
+  await expect(section.locator('#af-cs-detail-panel-F1')).toBeHidden();
+  await expect(section.locator('a[href]')).toHaveCount(1);
+  await expect(section.locator('#af-cs-panel-F1')).not.toContainText(/A\s*胜|B\s*胜/);
+
+  // Re-click active F1 (via force click + Enter since aria-disabled="true") must not collapse
+  await section.locator('#af-cs-btn-F1').click({ force: true });
+  await section.locator('#af-cs-btn-F1').focus();
+  await page.keyboard.press('Enter');
+  await expect(section.locator('#af-cs-btn-F1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('a[href]')).toHaveCount(1);
+
+  // Keyboard arrows move focus without selecting; End/Home jump; Enter activates F2
+  await section.locator('#af-cs-btn-F1').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(section.locator('#af-cs-btn-F2')).toBeFocused();
+  await expect(section.locator('#af-cs-btn-F1')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('End');
+  await expect(section.locator('#af-cs-btn-F5')).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(section.locator('#af-cs-btn-F1')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(section.locator('#af-cs-btn-F2')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#af-cs-btn-F2')).toBeFocused();
+
+  // F2 shows both tactics immediately without opening details; replay link is kite link
+  const f2Panel = section.locator('#af-cs-panel-F2');
+  await expect(f2Panel).toContainText('拉扯');
+  await expect(f2Panel).toContainText('步弓');
+  await expect(f2Panel).toContainText('站桩');
+  await expect(f2Panel).toContainText('武士');
+  await expect(f2Panel).toContainText('两种打法各模拟 10 局');
+  await expect(f2Panel).toContainText('复跑拉扯局');
+  await expect(f2Panel.locator('.st-cs-details')).toBeHidden();
+
+  // Toggle details on F2 keeps focus on toggle button and shows one-time fees + stand-ground record
+  await section.locator('#af-cs-detail-btn-F2').click();
+  await expect(section.locator('#af-cs-detail-btn-F2')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#af-cs-detail-btn-F2')).toBeFocused();
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('箭羽 150 资对升武士 140 资');
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('850 对 840 资');
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('22.70 秒');
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('23.16 秒');
+
+  // Switch to F5 auto-collapses details and keeps 21-res diff; verify all 5 href byte lengths
+  const hrefBytes: number[] = [];
+  for (const id of ['F1', 'F2', 'F3', 'F4', 'F5'] as const) {
+    if (id !== 'F2') await section.locator(`#af-cs-btn-${id}`).click();
+    const rawHref = await section.locator('a[href]').getAttribute('href');
+    expect(rawHref, id).toBeTruthy();
+    hrefBytes.push(Buffer.byteLength(rawHref!, 'utf8'));
+    if (id === 'F5') {
+      await expect(section.locator('#af-cs-detail-panel-F5')).toBeHidden();
+      await expect(section.locator('#af-cs-panel-F5')).toContainText('1,071 对 1,050 资');
+      await expect(section.locator('#af-cs-panel-F5')).toContainText('差 21 资');
+    }
+  }
+  await section.locator('#af-cs-btn-F2').click();
+  hrefBytes[1] = Buffer.byteLength((await section.locator('a[href]').getAttribute('href'))!, 'utf8');
+  expect(hrefBytes).toEqual([...EXPECTED_BYTES]);
+  expect(page.url()).not.toMatch(/cs=|case=/);
+
+  // Invalid state keeps questions switchable & details openable with 0 links
+  await openRoute(page, '/strategy?map=arabia&topic=flank-archer&opp=Chinese', '#strategy-page', {
+    viewport: { width: 390, height: 844 },
+    waitFonts: true,
+  });
+  await section.locator('#af-cs-btn-F3').click();
+  await section.locator('#af-cs-detail-btn-F3').scrollIntoViewIfNeeded();
+  await section.locator('#af-cs-detail-btn-F3').click();
+  await expect(section.locator('#af-cs-detail-panel-F3')).toBeVisible();
+  await expect(section.locator('a[href]')).toHaveCount(0);
+  await page.locator('#st-banner-reset').click();
+  await expect(section.locator('a[href]')).toHaveCount(1);
+
+  // Measure desktop + mobile fresh-entry default F1 heights and run Axe on 1440x900, 1280x900, 390x844, 360x800 light/dark
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const viewports = [
+    [1440, 900],
+    [1280, 900],
+    [390, 844],
+    [360, 800],
+  ] as const;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [width, height] of viewports) {
+      await page.goto('./#/about-data');
+      await openRoute(page, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', {
+        viewport: { width, height },
+        theme,
+        waitFonts: true,
+      });
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 4);
+      const metrics = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="af-case-studies"]') as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        const btns = Array.from(el.querySelectorAll<HTMLElement>('button, a[href]')).filter((n) => n.offsetParent !== null);
+        const minW = Math.min(...btns.map((n) => n.getBoundingClientRect().width));
+        const minH = Math.min(...btns.map((n) => n.getBoundingClientRect().height));
+        const overflow = document.documentElement.scrollWidth - window.innerWidth;
+        const chars = el.innerText.replace(/\s+/g, '').length;
+        const minFont = Math.min(
+          ...Array.from(el.querySelectorAll<HTMLElement>('h2, h3, p, button, a, span'))
+            .filter((n) => n.offsetParent !== null && n.textContent?.trim())
+            .map((n) => Number.parseFloat(getComputedStyle(n).fontSize)),
+        );
+        return { h: Math.round(rect.height), minW: Math.round(minW), minH: Math.round(minH), overflow, chars, minFont };
+      });
+      expect(metrics.overflow, `af ${theme} ${width}x${height} overflow`).toBeLessThanOrEqual(1);
+      expect(metrics.minW, `af ${theme} ${width}x${height} minW`).toBeGreaterThanOrEqual(100);
+      expect(metrics.minH, `af ${theme} ${width}x${height} minH`).toBeGreaterThanOrEqual(44);
+      expect(metrics.minFont, `af ${theme} ${width}x${height} minFont`).toBeGreaterThanOrEqual(13);
+      if (theme === 'light') {
+        console.log(`AF_CASE_METRICS ${width}x${height}: h=${metrics.h}px chars=${metrics.chars} minW=${metrics.minW} minH=${metrics.minH} minFont=${metrics.minFont}`);
+      }
+      const axe = await new AxeBuilder({ page })
+        .include('[data-testid="af-case-studies"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(axe.violations, `af ${theme} ${width}x${height} axe`).toEqual([]);
+    }
+  }
+});
+
+test('F1-F5 mobile fixed-dock clearance, card widths, and 1024->768 reflow focus visibility (issue 2689)', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const waitScroll = async (p: typeof page) => {
+    let last = -1;
+    await expect.poll(async () => {
+      const y = await p.evaluate(() => Math.round(window.scrollY));
+      const same = y === last;
+      last = y;
+      return same;
+    }, { intervals: [100, 120, 150], timeout: 4000 }).toBe(true);
+  };
+  const hitCheck = (p: typeof page, sels: readonly string[]) => p.evaluate((ids) => {
+    const tb = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+      .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+    const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+    return ids.map((sel) => {
+      const el = document.querySelector(sel)!;
+      const r = el.getBoundingClientRect();
+      const pts: [number, number][] = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2], [r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]];
+      const misses = pts.filter(([x, y]) => { const h = document.elementFromPoint(x, y); return !h || (h !== el && !el.contains(h)); }).length;
+      return { sel, top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb), dkTop: Math.round(dkTop), misses };
+    });
+  }, sels);
+  for (const [w, h, targetY, expCardW] of [[360, 800, 520, 336], [390, 844, 564, 358]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+    const p = await ctx.newPage();
+    await openRoute(p, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', { viewport: { width: w, height: h }, waitFonts: true });
+    await p.locator('[data-testid="af-case-studies"]').waitFor();
+    const cardW = await p.evaluate(() => Math.round(document.querySelector('[data-testid="af-case-studies"]')!.getBoundingClientRect().width));
+    expect(Math.abs(cardW - expCardW), `af ${w} cardW=${cardW}`).toBeLessThanOrEqual(1);
+    await p.locator('#af-cs-btn-F5').tap();
+    await waitScroll(p);
+    await p.evaluate((y) => { const r = document.getElementById('af-cs-btn-F2')!.getBoundingClientRect(); window.scrollBy({ top: r.top - y, behavior: 'auto' }); }, targetY);
+    await nextFrames(p, 2);
+    await p.locator('#af-cs-btn-F2').tap();
+    await waitScroll(p);
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('af-cs-btn-F2');
+    for (const r of await hitCheck(p, ['#af-cs-detail-btn-F2', '#af-cs-replay-F2'])) {
+      expect(r.misses, `af ${w} ${r.sel} hit misses`).toBe(0);
+      expect(r.bottom, `af ${w} ${r.sel} above dock`).toBeLessThanOrEqual(r.dkTop - 10);
+      expect(r.top, `af ${w} ${r.sel} below topbar`).toBeGreaterThanOrEqual(r.tb);
+    }
+    const hTop = await p.evaluate(() => ({ top: document.getElementById('af-cs-btn-F2')!.getBoundingClientRect().top, tb: document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0 }));
+    expect(hTop.top, `af ${w} heading below topbar`).toBeGreaterThanOrEqual(hTop.tb);
+    if (w === 360) {
+      await p.locator('#af-cs-btn-F1').tap();
+      await waitScroll(p);
+      await p.evaluate(() => { const r = document.getElementById('af-cs-detail-btn-F1')!.getBoundingClientRect(); window.scrollBy({ top: r.top - 670, behavior: 'auto' }); });
+      await nextFrames(p, 2);
+      await p.locator('#af-cs-detail-btn-F1').tap();
+      await waitScroll(p);
+      const rowCheck = await p.evaluate(() => {
+        const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock')).find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+        const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+        const first = document.querySelector('#af-cs-detail-panel-F1 .st-cs-detail-row')!.getBoundingClientRect();
+        return { bottom: Math.round(first.bottom), dkTop: Math.round(dkTop) };
+      });
+      expect(rowCheck.bottom, 'af 360 F1 first detail above dock').toBeLessThanOrEqual(rowCheck.dkTop - 10);
+    }
+    await ctx.close();
+  }
+  await openRoute(page, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', { viewport: { width: 1024, height: 768 }, waitFonts: true });
+  await page.locator('#af-cs-btn-F2').click();
+  await page.locator('#af-cs-detail-btn-F2').click();
+  await expect(page.locator('#af-cs-detail-btn-F2')).toBeFocused();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await nextFrames(page, 4);
+  await waitScroll(page);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('af-cs-detail-btn-F2');
+  await expect(page.locator('#af-cs-detail-btn-F2')).toHaveAttribute('aria-expanded', 'true');
+  const [rf] = await hitCheck(page, ['#af-cs-detail-btn-F2']);
+  expect(rf!.top).toBeGreaterThanOrEqual(rf!.tb);
+  expect(rf!.bottom).toBeLessThanOrEqual(rf!.dkTop);
 });
