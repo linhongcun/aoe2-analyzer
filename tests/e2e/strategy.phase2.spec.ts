@@ -70,17 +70,17 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Jurchens&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('37.5 秒');
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Franks&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('当前文明在城堡时代没有切林单位。');
+  await expect(page.locator('#strategy-results')).toContainText('当前时代没有可用路线。');
 
   // Nomad dock-boom (Italians 15.35, Persians 38.10s, Varangians gold separate, Vikings no discount, Malay note)
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Italians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('15.35 分钟回本');
+  await expect(page.locator('#strategy-results')).toContainText('约 15.35 分钟省回木耗');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Varangians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('2.17 金/分');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Vikings', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('黑暗时代船坞和渔船均无木材折扣。');
+  await expect(page.locator('#strategy-results')).toContainText('维京在黑暗时代没有船坞或渔船木费折扣。');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Malay', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('2,130 食');
+  await expect(page.locator('#strategy-results')).toContainText('马来养鱼场从封建时代起可用，未计入本题。');
 
   // Nomad close-neighbor (Romans 85.71s first TC, Gurjaras 57.0s elephant, no fake duel link)
   await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&civ=Romans', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
@@ -215,15 +215,19 @@ test('key-by-key numeric drafts, cross-scope clearing, and same-value custom per
   expect(page.url()).toContain('fdist=3.05');
 });
 
-async function ensureMatrixOpen(page: import('@playwright/test').Page) {
-  const btn = page.getByRole('button', { name: '逐国核对 · 56 国' });
-  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
-  await expect(page.locator('#strategy-56-table .st-56-card').first()).toBeVisible();
-}
-
-async function ensureEvidenceOpen(card: import('@playwright/test').Locator) {
-  const btn = card.locator('button[aria-controls]');
-  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+async function openCmpCivRowAndEvidence(page: import('@playwright/test').Page, civZh: string, civEn: string) {
+  const matrix = page.locator('#strategy-civ-matrix.st-cmp-section');
+  await expect(matrix).toBeVisible();
+  const search = matrix.locator('input[type="search"]');
+  await search.fill(civZh);
+  await expect(search).toHaveValue(civZh);
+  const row = matrix.locator(`tr[data-civ-en="${civEn}"]`);
+  await expect(row).toBeVisible();
+  const evBtn = row.locator(`button[data-civ-ev="${civEn}"]`);
+  if ((await evBtn.getAttribute('aria-expanded')) !== 'true') await evBtn.click();
+  const panel = matrix.locator(`tr.st-cmp-ev-row`).first();
+  await expect(panel).toBeVisible();
+  return { row, panel };
 }
 
 test('R1 regressions: size switch preserves bad params and unknown keys blocked across all 6 topics', async ({ page }) => {
@@ -281,17 +285,13 @@ test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique s
 
   // P1-3: fixed-baseline row evidence under non-default inputs
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&b=1', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await ensureMatrixOpen(page);
-  const armChokeCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
-  await ensureEvidenceOpen(armChokeCard);
-  await expect(armChokeCard).toContainText('6.00 秒');
+  const armChoke = await openCmpCivRowAndEvidence(page, '亚美尼亚', 'Armenians');
+  await expect(armChoke.panel).toContainText('6.00 秒');
 
   await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&b=1', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await ensureMatrixOpen(page);
-  const armCloseCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
-  await ensureEvidenceOpen(armCloseCard);
-  await expect(armCloseCard).toContainText('24.00 秒');
-  await expect(armCloseCard).toContainText('60.00 秒');
+  const armClose = await openCmpCivRowAndEvidence(page, '亚美尼亚', 'Armenians');
+  await expect(armClose.panel).toContainText('24.00 秒');
+  await expect(armClose.panel).toContainText('60.00 秒');
 
   await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&size=4v4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   const feudalSearch = page.locator('#strategy-civ-matrix input[type="search"]').first();
@@ -300,21 +300,19 @@ test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique s
   await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('单挑中位接敌 47.52 秒');
 
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Franks&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await ensureMatrixOpen(page);
-  const armTcCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
-  await ensureEvidenceOpen(armTcCard);
-  await expect(armTcCard).toContainText('费用不适用');
+  await expect(page.locator('#strategy-results')).toContainText('当前时代没有可用路线。');
+  const hunsTc = await openCmpCivRowAndEvidence(page, '匈奴', 'Huns');
+  await expect(hunsTc.row).toContainText('帝王 · 仅巨投单点');
+  await expect(hunsTc.row).toContainText('不适用（无面切）');
 
   // P1-4: nomad dock-boom Vikings & Saxons show unique ship + imperial navy & merge highlight + row evidence
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await ensureMatrixOpen(page);
-  for (const zh of ['维京', '撒克逊人']) {
-    const card = page.locator('#strategy-56-table .st-56-card').filter({ has: page.getByText(zh, { exact: true }) });
-    await expect(card).toContainText('维京长船（城堡）');
-    await expect(card).toContainText('大型战舰');
-    await ensureEvidenceOpen(card);
-    await expect(card).toContainText('帝王水军：');
-    await expect(card).toContainText('战船加成：');
+  for (const [zh, en] of [['维京', 'Vikings'], ['撒克逊人', 'Saxons']] as const) {
+    const cmp = await openCmpCivRowAndEvidence(page, zh, en);
+    await expect(cmp.row).toContainText('维京长船（城堡）');
+    await expect(cmp.row).toContainText('大型战舰');
+    await expect(cmp.panel).toContainText('帝王水军：');
+    await expect(cmp.panel).toContainText('战船加成：');
   }
 
   // P2-1: Goths stone wall disabled; direct wall=stone fails closed & clicking palisade fixes in-place

@@ -1,11 +1,10 @@
-/** 黑森林专题二「薄林切林」纯单方懒加载适配器（issue 2666）。 */
+/** 黑森林专题二「薄林切林路线与突入」纯单方懒加载适配器（issue 2666 / issue 2683）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   BF_TREE_CUT_OWN_QUERY_KEYS,
-  buildBfTreeCutMatrix56,
-  buildBfTreeCutRowEvidence,
   computeTreeCutCoverageStats,
   createDefaultBfTreeCutState,
   encodeBfTreeCutQuery,
@@ -19,12 +18,14 @@ import {
   buildStrategyProductionLink,
 } from '../../../domain/strategyDeepLinks';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { buildBlackForestTreeCutComparisonModel } from '../components/blackForestTreeCutComparison';
 import { StrategyBlackForestTreeCutControls, StrategyBlackForestTreeCutResults } from '../components/StrategyBlackForestTreeCutPanel';
-import { buildCalibrationMeta, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { buildCalibrationMeta, fmt2 } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -43,15 +44,6 @@ function buildModel(
   const routes = listTreeCutRoutesForCivAge(core, trees, civ, age);
   const selected = routes.find((r) => r.unitId === state.unitId) ?? routes[0] ?? null;
   const cov = computeTreeCutCoverageStats(core, trees, age);
-  const matrixRaw = buildBfTreeCutMatrix56(core, trees, age);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildBfTreeCutRowEvidence(r)],
-    };
-  });
 
   const wall = model?.chokepointProfile?.thinForestWallTiles;
   const isSingleSample = model?.chokepointProfile?.sampleMatchCount === 1;
@@ -82,6 +74,12 @@ function buildModel(
     },
   ];
 
+  const civZh = civByEn(civ)?.zh ?? civ;
+  const ageZh = age === 3 ? '城堡' : '帝王';
+  const unitLabel = selected ? selected.unitZh : '无路线';
+  const conditionSummary = `${civZh} · ${ageZh} · ${unitLabel}`;
+  const conditionSummaryAriaLabel = `当前条件：${size}，${civZh}，${ageZh}时代，${selected ? `切林单位 ${selected.unitZh}` : '当前时代无可用切林路线'}`;
+
   const calMeta = buildCalibrationMeta('黑森林', size, model, '最薄林壁与切林覆盖');
   const maps = buildStrategyMapsLink('black-forest', size, 'tree-cut');
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
@@ -92,20 +90,39 @@ function buildModel(
     const prod = buildStrategyProductionLink(core, trees, civ, age, selected.unitId, selected.buildingId, []);
     toolLinks.push({ key: 'production', tool: 'production', label: `生产与费用（${selected.unitZh} · 1 座）`, ...prod });
   }
-  toolLinks.push({ key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations });
+  toolLinks.push({ key: 'formations', tool: 'formations', label: `阵容推荐（${civZh}）`, ...formations });
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...calMeta.warningLines, ...topicContent.boundaries],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生精确 7 种切林单位路线、升级时长与单台折扣价及切口突入主力依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function BlackForestTreeCutComparisonSlot({
+  shared, deps, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<BfTreeCutState>) {
+  // 固定帝王 Age 4 统一比价，顶层 useMemo 仅依赖 [core, trees]，隔离切单位/切时代/己方重算。
+  const model = useMemo(
+    () => buildBlackForestTreeCutComparisonModel(deps.core, deps.trees),
+    [deps.core, deps.trees],
+  );
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const blackForestTreeCutAdapter: StrategyTopicAdapter<BfTreeCutState> = {
@@ -171,4 +188,5 @@ export const blackForestTreeCutAdapter: StrategyTopicAdapter<BfTreeCutState> = {
       onPatchQuery={props.onPatchQuery} onResetTopic={props.onResetTopic}
     />
   ),
+  renderCivComparison: (props) => <BlackForestTreeCutComparisonSlot {...props} />,
 };
