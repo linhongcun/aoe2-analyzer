@@ -101,8 +101,16 @@ function buildModel(
     { key: 'production', tool: 'production', label: `持续生产（${comp.raider?.zh ?? '快攻兵'}）`, ...prod },
   ];
 
-  const conditionSummary = `${selfZh} · ${state.miners} 人 · ${state.action === 'hide' ? `躲 ${state.hideSeconds} 秒` : '转次金'}`;
-  const conditionSummaryAriaLabel = `当前条件：${selfZh}，封建时代，${size}，${comp.raider?.zh ?? '快攻兵'}，${state.miners} 名受扰矿工，${state.action === 'hide' ? `高亮躲城 ${state.hideSeconds} 秒` : '高亮转赴次金'}，${state.goldMining || civ === 'Bohemians' ? '含采金术' : '未研采金术'}`;
+  const rt = getStrategyAdapterRuntimeCtx();
+  const invalidFields = rt.invalidFields ?? [];
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const hasBadOther = invalidFields.some((f) => !['raider', 'miners', 'act', 'hide', 'gm'].includes(f.param));
+  const conditionSummary = hasBadOther
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${badParams.has('miners') ? '人数待修正' : `${state.miners} 人`} · ${badParams.has('act') ? '应对待修正' : state.action === 'hide' ? (badParams.has('hide') ? '躲城待修正' : `躲 ${state.hideSeconds} 秒`) : '转次金'}`;
+  const conditionSummaryAriaLabel = hasBadOther
+    ? `当前条件：${selfZh}，请先修正无效参数`
+    : `当前条件：${selfZh}，封建时代，${size}，${badParams.has('raider') ? '快攻兵种待修正' : (comp.raider?.zh ?? '快攻兵')}，${badParams.has('miners') ? '矿工人数待修正' : `${state.miners} 名受扰矿工`}，${badParams.has('act') ? '应对方案待修正' : state.action === 'hide' ? (badParams.has('hide') ? '躲避秒数待修正' : `高亮躲城 ${state.hideSeconds} 秒`) : '高亮转赴次金'}，${badParams.has('gm') ? '采金术待修正' : (state.goldMining || civ === 'Bohemians' ? '含采金术' : '未研采金术')}`;
 
   return {
     physicalCards,

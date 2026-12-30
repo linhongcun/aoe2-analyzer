@@ -128,12 +128,13 @@
 .st-hill-tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .st-hill-tier-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
 .st-hill-tier-card.is-selected { border-color: var(--color-accent); background: var(--color-accent-soft); }
-.st-hill-tier-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
-.st-hill-tier-title { font-size: 13px; font-weight: 800; color: var(--color-text); }
-.st-hill-tier-dl { margin: 0; display: grid; gap: 6px; font-size: 13px; }
-.st-hill-tier-dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 6px; min-width: 0; }
-.st-hill-tier-dl dt { font-size: 12px; color: var(--color-muted); font-weight: 600; }
-.st-hill-tier-dl dd { margin: 0; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; }
+.st-hill-tier-head { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 3px; min-width: 0; }
+.st-hill-tier-title { font-size: 13px; font-weight: 800; color: var(--color-text); white-space: nowrap; }
+.st-hill-tier-badge { padding: 1px 5px; font-size: 12px; line-height: 1.25; white-space: nowrap; flex: none; }
+.st-hill-tier-dl { margin: 0; display: grid; gap: 5px; font-size: 13px; }
+.st-hill-tier-dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1px 4px; min-width: 0; }
+.st-hill-tier-dl dt { font-size: 12px; color: var(--color-muted); font-weight: 600; white-space: nowrap; }
+.st-hill-tier-dl dd { margin: 0; font-weight: 700; color: var(--color-text); overflow-wrap: anywhere; text-align: right; }
 .st-hill-outcome.is-good { color: var(--color-good); }
 .st-hill-outcome.is-warn { color: var(--color-warn); }
 .st-hill-outcome.is-bad { color: var(--color-bad); }
@@ -150,11 +151,17 @@
   .st-afi-duel-grid, .st-afi-duel-split, .st-af-duel-grid, .st-af-volley-grid, .st-pk-duel-grid { grid-template-columns: minmax(0, 1fr); }
   .st-afi-duel-grid .is-wide, .st-pk-duel-grid .is-wide { grid-column: auto; }
   .st-pk-quick-civs, .st-pk-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .st-hill-tier-grid { gap: 6px; }
-  .st-hill-tier-card { padding: 8px 6px; gap: 6px; }
+  .st-hill-hero { padding: 10px 10px; gap: 6px; }
+  .st-hill-hero .st-answer-kicker { line-height: 1.25; }
+  .st-hill-hero .st-answer-headline { font-size: 17px; line-height: 1.25; }
+  .st-hill-hero .st-answer-sub { font-size: 12px; line-height: 1.35; }
+  .st-hill-tier-grid { gap: 5px; }
+  .st-hill-tier-card { padding: 7px 5px; gap: 4px; }
   .st-hill-tier-title { font-size: 12px; }
-  .st-hill-tier-dl { font-size: 12px; gap: 4px; }
-  .st-hill-tier-dl > div { flex-direction: column; gap: 1px; }
+  .st-hill-tier-badge { padding: 0 4px; font-size: 12px; line-height: 1.2; }
+  .st-hill-tier-dl { font-size: 12px; gap: 3px; line-height: 1.25; }
+  .st-hill-tier-dl > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 2px; }
+  .st-hill-tier-dl dd { font-size: 12px; line-height: 1.25; text-align: right; }
   .st-fi-kpi-val { font-size: 26px; }
   .st-fi-sep-dashed { width: auto; height: 0; border-left: 0; border-top: 2px dashed var(--color-control-border); margin: 2px 0; }
   .st-fi-gantt-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }

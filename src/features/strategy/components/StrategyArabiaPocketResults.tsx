@@ -1,10 +1,11 @@
 /**
- * 阿拉伯中路斥候与骑兵支援专题右侧 3 组实时量化账本（issue 2674）。
- * 账本 1：双线支援用时与单位战力/训练时间；账本 2：4 层分离供给与 4 行封建分工固定对照。
+ * 阿拉伯中路斥候与骑兵支援专题右侧 3 组实时量化账本（issue 2674 / issue 2682）。
+ * 按 invalidFields 精确屏蔽受坏参影响的主句、明细与播报，绝不输出默认 P50 或默认兵种回退读数。
  */
 import { civByEn, type Core } from '../../../data';
 import type { ProductionResult } from '../../../domain/production';
 import type { ArabiaPocketComputation, ArabiaPocketState, PocketRouteEval } from '../../../domain/strategyArabiaPocket';
+import type { StrategyInvalidField } from '../../../domain/strategyRoute';
 import type { Cost } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -15,7 +16,11 @@ export interface StrategyArabiaPocketResultsProps {
   readonly state: ArabiaPocketState;
   readonly calc: ArabiaPocketComputation;
   readonly hasInvalid: boolean;
+  readonly invalidFields?: readonly StrategyInvalidField[];
+  readonly onResetTopic?: () => void;
 }
+
+const KNOWN_OWN_PARAMS: ReadonlySet<string> = new Set(['pt', 'u', 'mt', 'bldg']);
 
 const RES_ROLE_ZH: Readonly<Record<'Food' | 'Wood' | 'Gold', string>> = {
   Food: '农夫',
@@ -103,12 +108,81 @@ function renderRouteCard(route: PocketRouteEval, wide: boolean) {
   );
 }
 
-export function StrategyArabiaPocketResults({ core, state, calc, hasInvalid }: StrategyArabiaPocketResultsProps) {
+export function derivePocketInvalidMask(
+  invalidFields: readonly StrategyInvalidField[],
+  hasInvalidFallback = false,
+) {
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const badPt = badParams.has('pt');
+  const badUnit = badParams.has('u');
+  const badTech = badParams.has('mt');
+  const badBldg = badParams.has('bldg');
+  const badOther = invalidFields.some((f) => !KNOWN_OWN_PARAMS.has(f.param))
+    || (hasInvalidFallback && invalidFields.length === 0);
+  const blockAll = badOther;
+  const blockRoutes = blockAll || badPt || badUnit || badTech;
+  const blockUnit = blockAll || badUnit || badTech;
+  const blockSupply = blockAll || badBldg || badUnit || badTech;
+  const routeReason = badUnit
+    ? '主力兵种待修正，暂不估算支援用时。'
+    : badTech
+      ? '军事科技待修正，暂不估算支援用时。'
+      : '行军分位待修正，暂不估算支援用时。';
+  const unitReason = badUnit
+    ? '主力兵种待修正，暂不展示单位面板与警示。'
+    : '军事科技待修正，暂不展示单位面板与警示。';
+  const supplyReason = badUnit
+    ? '主力兵种待修正，暂不估算持续生产人数与费用。'
+    : badTech
+      ? '军事科技待修正，暂不估算持续生产人数与费用。'
+      : '建筑数量待修正，暂不估算持续生产人数与费用。';
+  return {
+    badPt,
+    badUnit,
+    badTech,
+    badBldg,
+    blockAll,
+    blockRoutes,
+    blockUnit,
+    blockSupply,
+    routeReason,
+    unitReason,
+    supplyReason,
+  };
+}
+
+export function StrategyArabiaPocketResults({
+  core,
+  state,
+  calc,
+  hasInvalid,
+  invalidFields = [],
+  onResetTopic,
+}: StrategyArabiaPocketResultsProps) {
   const civZh = civByEn(calc.civ)?.zh ?? calc.civ;
+  const mask = derivePocketInvalidMask(invalidFields, hasInvalid);
+
+  if (mask.blockAll) {
+    return (
+      <div className="st-af-results" aria-live="polite">
+        <section className="st-card" aria-label="中路支援结果">
+          <h2>中路支援结果</h2>
+          <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认条件。</p>
+          {onResetTopic && (
+            <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>
+              恢复默认条件
+            </button>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   const { panel, mapMetrics, ledger } = calc;
   const unitObj = core.unitById[panel.unitId];
   const isSolo = calc.size === '1v1';
-  const ptLabel = state.pt.toUpperCase();
+  const ptText = mask.badPt ? '分位待修正' : state.pt.toUpperCase();
+  const unitKicker = mask.blockUnit ? '主力待修正' : panel.zh;
   const ecoNames = ledger.ecoTechs.map((id) => {
     const zh = core.techById[id]?.zh ?? '';
     return ledger.freeEcoTechs.includes(id) ? `${zh}（免费）` : zh;
@@ -118,87 +192,100 @@ export function StrategyArabiaPocketResults({ core, state, calc, hasInvalid }: S
 
   const pSec = mapMetrics.primaryRoute.travelSec;
   const sSec = mapMetrics.secondaryRoute?.travelSec ?? null;
-  const headline = isSolo
-    ? (pSec !== null ? `己方至敌方约 ${fmt2(pSec)} 秒` : '直攻样本不足，暂无法估算用时')
-    : calc.size === '2v2'
-      ? (pSec !== null && sSec !== null
-          ? `协防队友 ${fmt2(pSec)} 秒，直攻敌边 ${fmt2(sSec)} 秒`
-          : '部分路线样本不足，暂无法估算双线用时')
-      : (pSec !== null && sSec !== null
-          ? `驰援己边 ${fmt2(pSec)} 秒，合击敌边 ${fmt2(sSec)} 秒`
-          : '部分路线样本不足，暂无法估算双线用时');
+  const headline = mask.blockRoutes
+    ? mask.routeReason.replace(/。$/u, '')
+    : isSolo
+      ? (pSec !== null ? `己方至敌方约 ${fmt2(pSec)} 秒` : '直攻样本不足，暂无法估算用时')
+      : calc.size === '2v2'
+        ? (pSec !== null && sSec !== null
+            ? `协防队友 ${fmt2(pSec)} 秒，直攻敌边 ${fmt2(sSec)} 秒`
+            : '部分路线样本不足，暂无法估算双线用时')
+        : (pSec !== null && sSec !== null
+            ? `驰援己边 ${fmt2(pSec)} 秒，合击敌边 ${fmt2(sSec)} 秒`
+            : '部分路线样本不足，暂无法估算双线用时');
 
   return (
     <div className="st-af-results" aria-live="polite">
       <section className="st-answer-hero" aria-labelledby="pk-travel-heading">
         <p className="st-answer-kicker">
-          {civZh} · <span className="num nw">{calc.size}</span> · <span className="num nw">{ptLabel}</span> · {panel.zh}
+          {civZh} · <span className="num nw">{calc.size}</span> · <span className={mask.badPt ? undefined : 'num nw'}>{ptText}</span> · {unitKicker}
         </p>
         <h2 id="pk-travel-heading" className="st-answer-headline">{headline}</h2>
-        <p className="st-answer-sub">省时按步速 <span className="num nw">0.96 格/秒</span>折算。从城镇中心边缘出发计时，不含训练、集结和研究。</p>
-
-        <div className={isSolo ? 'st-route-list' : 'st-split-cards'}>
-          {renderRouteCard(mapMetrics.primaryRoute, isSolo)}
-          {mapMetrics.secondaryRoute && renderRouteCard(mapMetrics.secondaryRoute, false)}
-        </div>
-
-        {mapMetrics.enemyPocketTiles !== null && (
-          <p className="st-muted-xs">
-            对位敌内 <span className="num nw">{fmt2(mapMetrics.enemyPocketTiles)} 格</span>（{ptLabel} 分位参考）。
-          </p>
+        {mask.blockRoutes ? (
+          <p className="st-note-warn" role="status">{mask.routeReason} 请修正后恢复对应路线与用时。</p>
+        ) : (
+          <>
+            <p className="st-answer-sub">省时按步速 <span className="num nw">0.96 格/秒</span>折算。从城镇中心边缘出发计时，不含训练、集结和研究。</p>
+            <div className={isSolo ? 'st-route-list' : 'st-split-cards'}>
+              {renderRouteCard(mapMetrics.primaryRoute, isSolo)}
+              {mapMetrics.secondaryRoute && renderRouteCard(mapMetrics.secondaryRoute, false)}
+            </div>
+            {mapMetrics.enemyPocketTiles !== null && (
+              <p className="st-muted-xs">
+                对位敌内 <span className="num nw">{fmt2(mapMetrics.enemyPocketTiles)} 格</span>（{ptText} 分位参考）。
+              </p>
+            )}
+          </>
         )}
 
-        <div className="st-pk-unit-row">
-          {unitObj && <UnitIcon u={unitObj} />}
-          <div className="st-pk-unit-meta">
-            <strong>{panel.zh}</strong>
-            <span className="st-muted-xs">
-              有效单价：<span className="num nw">{formatCostZh(panel.cost)}</span>
-              {' · '}
-              单座{panel.buildingZh}训练 <span className="num nw">{fmt2(panel.trainTimeSec)} 秒</span>
-            </span>
-          </div>
-        </div>
+        {mask.blockUnit ? (
+          <p className="st-note-warn" role="status">{mask.unitReason}</p>
+        ) : (
+          <>
+            <div className="st-pk-unit-row">
+              {unitObj && <UnitIcon u={unitObj} />}
+              <div className="st-pk-unit-meta">
+                <strong>{panel.zh}</strong>
+                <span className="st-muted-xs">
+                  有效单价：<span className="num nw">{formatCostZh(panel.cost)}</span>
+                  {' · '}
+                  单座{panel.buildingZh}训练 <span className="num nw">{fmt2(panel.trainTimeSec)} 秒</span>
+                </span>
+              </div>
+            </div>
 
-        <div className="st-pk-stats-grid">
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">生命</span>
-            <span className="st-fi-kv-val num nw">{fmt0(panel.hp)}</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">近攻</span>
-            <span className="st-fi-kv-val num nw">{fmt0(panel.atk)}</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">近甲 / 远甲</span>
-            <span className="st-fi-kv-val num nw">{fmt0(panel.ma)} / {fmt0(panel.pa)}</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">攻击间隔</span>
-            <span className="st-fi-kv-val num nw">{panel.rof.toFixed(4)} 秒</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">移速</span>
-            <span className="st-fi-kv-val num nw">{fmtSpeed(panel.spd)} 格/秒</span>
-          </div>
-          <div className="st-fi-kv">
-            <span className="st-fi-kv-label">已生效科技</span>
-            <span className="st-fi-kv-sub">
-              {calc.effectiveTechs.length > 0
-                ? calc.effectiveTechs.map((id) => core.techById[id]?.zh ?? '').filter(Boolean).join('、')
-                : '无'}
-            </span>
-          </div>
-        </div>
+            <div className="st-pk-stats-grid">
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">生命</span>
+                <span className="st-fi-kv-val num nw">{fmt0(panel.hp)}</span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">近攻</span>
+                <span className="st-fi-kv-val num nw">{fmt0(panel.atk)}</span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">近甲 / 远甲</span>
+                <span className="st-fi-kv-val num nw">{fmt0(panel.ma)} / {fmt0(panel.pa)}</span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">攻击间隔</span>
+                <span className="st-fi-kv-val num nw">{panel.rof.toFixed(4)} 秒</span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">移速</span>
+                <span className="st-fi-kv-val num nw">{fmtSpeed(panel.spd)} 格/秒</span>
+              </div>
+              <div className="st-fi-kv">
+                <span className="st-fi-kv-label">已生效科技</span>
+                <span className="st-fi-kv-sub">
+                  {calc.effectiveTechs.length > 0
+                    ? calc.effectiveTechs.map((id) => core.techById[id]?.zh ?? '').filter(Boolean).join('、')
+                    : '无'}
+                </span>
+              </div>
+            </div>
 
-        {panel.alerts.map((al, i) => (
-          <div key={i} className={`st-af-alert st-fi-mt${al.tone === 'danger' ? ' is-danger' : ''}`} role="note">
-            <Icon name={al.tone === 'info' ? 'info' : 'triangle-alert'} className="ic" />
-            <span>{al.text}</span>
-          </div>
-        ))}
+            {panel.alerts.map((al, i) => (
+              <div key={i} className={`st-af-alert st-fi-mt${al.tone === 'danger' ? ' is-danger' : ''}`} role="note">
+                <Icon name={al.tone === 'info' ? 'info' : 'triangle-alert'} className="ic" />
+                <span>{al.text}</span>
+              </div>
+            ))}
+          </>
+        )}
+
         {hasInvalid && (
-          <p className="st-muted-xs st-fi-mt">存在无效条件，当前结果仅供参考；请修正或重置。</p>
+          <p className="st-muted-xs st-fi-mt">受无效条件影响的读数已暂停，修正或重置后恢复。</p>
         )}
       </section>
 
@@ -206,82 +293,88 @@ export function StrategyArabiaPocketResults({ core, state, calc, hasInvalid }: S
         <div className="st-afi-duel-head">
           <h2 id="pk-supply-heading">持续生产要多少人</h2>
           <span className="st-source-badge is-sample">
-            {civZh} · <span className="num nw">{state.buildings} 座</span>{panel.buildingZh}
+            {civZh} · {mask.blockSupply ? '条件待修正' : <><span className="num nw">{state.buildings} 座</span>{panel.buildingZh}</>}
           </span>
         </div>
-        <p className="st-muted-xs">采集步行 <span className="num nw">3 格</span>、农田距离 <span className="num nw">1 格</span>；四层口径同时列出，互不混折。</p>
+        {mask.blockSupply ? (
+          <p className="st-note-warn" role="status">{mask.supplyReason}</p>
+        ) : (
+          <>
+            <p className="st-muted-xs">采集步行 <span className="num nw">3 格</span>、农田距离 <span className="num nw">1 格</span>；四层口径同时列出，互不混折。</p>
 
-        <div className="st-route-list">
-          <div className="st-pk-res-layer">
-            <div className="st-sub-card-head">
-              <span>仅军事产线</span>
-              <strong className="num nw">{ledger.prodMilitaryOnly.total} 人</strong>
-            </div>
-            <div className="st-route-costs">{renderResBreakdown(ledger.prodMilitaryOnly)}</div>
-          </div>
+            <div className="st-route-list">
+              <div className="st-pk-res-layer">
+                <div className="st-sub-card-head">
+                  <span>仅军事产线</span>
+                  <strong className="num nw">{ledger.prodMilitaryOnly.total} 人</strong>
+                </div>
+                <div className="st-route-costs">{renderResBreakdown(ledger.prodMilitaryOnly)}</div>
+              </div>
 
-          <div className="st-pk-res-layer is-total">
-            <div className="st-sub-card-head">
-              <span>合计 · 加 <span className="num nw">1 座</span>城镇中心持续造村民</span>
-              <strong className="num nw">{ledger.prodWithTc.total} 人</strong>
-            </div>
-            <div className="st-route-costs">{renderResBreakdown(ledger.prodWithTc)}</div>
-            <span className="st-muted-xs">已计经济科技 · {ecoNames.length ? ecoNames.join('、') : '无'}</span>
-          </div>
+              <div className="st-pk-res-layer is-total">
+                <div className="st-sub-card-head">
+                  <span>合计 · 加 <span className="num nw">1 座</span>城镇中心持续造村民</span>
+                  <strong className="num nw">{ledger.prodWithTc.total} 人</strong>
+                </div>
+                <div className="st-route-costs">{renderResBreakdown(ledger.prodWithTc)}</div>
+                <span className="st-muted-xs">已计经济科技 · {ecoNames.length ? ecoNames.join('、') : '无'}</span>
+              </div>
 
-          <div className="st-pk-res-layer">
-            <div className="st-sub-card-head">
-              <span>{reseed.isPasture ? '理论牧场补种木耗' : '理论农田补种木耗'}</span>
-            </div>
-            {reseed.status === 'pending' ? (
-              <span className="st-muted-xs">资源持续更久，耗尽前实收待核。暂不估算补种木耗和伐木人数。</span>
-            ) : reseed.status === 'unknown' || reseed.woodPerMin === null || reseed.lumberjacks === null ? (
-              <span className="st-muted-xs">{reseed.pendingReason ?? '缺少补种数据。'}</span>
-            ) : (
-              <>
-                <span className="st-muted-xs">
-                  {patchWord} <span className="num nw">{fmt0(reseed.woodCost ?? 0)} 木</span>，产{' '}
-                  <span className="num nw">{Number.isInteger(reseed.foodPerPatch) ? reseed.foodPerPatch : fmt2(reseed.foodPerPatch ?? 0)} 食</span>。
-                  按总食耗连续摊算，每食需 <span className="num nw">{(reseed.woodPerFood ?? 0).toFixed(4)} 木</span>。
-                </span>
-                <strong>
-                  <span className="num nw">{fmt1(reseed.woodPerMin)} 木/分</span>，约合{' '}
-                  <span className="num nw">{fmt1(reseed.lumberjacks)} 名</span>伐木工。
-                </strong>
-                <span className="st-muted-xs">
-                  单独备木，持续生产页不计补种。{reseed.isPasture ? '契丹牧场产食率暂按通用农田代理。' : ''}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="st-pk-res-layer">
-            <div className="st-sub-card-head">
-              <span>一次性研究与升级费</span>
-              <span className="num nw">{ledger.oneTimeItems.length > 0 ? formatCostZh(ledger.oneTimeTotal) : '0'}</span>
-            </div>
-            {ledger.oneTimeItems.length === 0 ? (
-              <span className="st-muted-xs">未选付费军事科技。</span>
-            ) : (
-              <ul className="st-af-one-time-list">
-                {ledger.oneTimeItems.map((it) => (
-                  <li key={it.key}>
-                    <span>
-                      {it.zh}
-                      {it.note ? `（${it.note}）` : ''}
+              <div className="st-pk-res-layer">
+                <div className="st-sub-card-head">
+                  <span>{reseed.isPasture ? '理论牧场补种木耗' : '理论农田补种木耗'}</span>
+                </div>
+                {reseed.status === 'pending' ? (
+                  <span className="st-muted-xs">资源持续更久，耗尽前实收待核。暂不估算补种木耗和伐木人数。</span>
+                ) : reseed.status === 'unknown' || reseed.woodPerMin === null || reseed.lumberjacks === null ? (
+                  <span className="st-muted-xs">{reseed.pendingReason ?? '缺少补种数据。'}</span>
+                ) : (
+                  <>
+                    <span className="st-muted-xs">
+                      {patchWord} <span className="num nw">{fmt0(reseed.woodCost ?? 0)} 木</span>，产{' '}
+                      <span className="num nw">{Number.isInteger(reseed.foodPerPatch) ? reseed.foodPerPatch : fmt2(reseed.foodPerPatch ?? 0)} 食</span>。
+                      按总食耗连续摊算，每食需 <span className="num nw">{(reseed.woodPerFood ?? 0).toFixed(4)} 木</span>。
                     </span>
-                    <span className="num nw">
-                      {formatCostZh(it.cost)}
-                      {it.timeSec !== null ? ` · ${it.timeSec} 秒` : ''}
+                    <strong>
+                      <span className="num nw">{fmt1(reseed.woodPerMin)} 木/分</span>，约合{' '}
+                      <span className="num nw">{fmt1(reseed.lumberjacks)} 名</span>伐木工。
+                    </strong>
+                    <span className="st-muted-xs">
+                      单独备木，持续生产页不计补种。{reseed.isPasture ? '契丹牧场产食率暂按通用农田代理。' : ''}
                     </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {ledger.polesNote && <span className="st-muted-xs">{ledger.polesNote}</span>}
-            <span className="st-muted-xs">经济科技按已研究计算。研究与升级费另备，不计入兵价和每分钟供给。</span>
-          </div>
-        </div>
+                  </>
+                )}
+              </div>
+
+              <div className="st-pk-res-layer">
+                <div className="st-sub-card-head">
+                  <span>一次性研究与升级费</span>
+                  <span className="num nw">{ledger.oneTimeItems.length > 0 ? formatCostZh(ledger.oneTimeTotal) : '0'}</span>
+                </div>
+                {ledger.oneTimeItems.length === 0 ? (
+                  <span className="st-muted-xs">未选付费军事科技。</span>
+                ) : (
+                  <ul className="st-af-one-time-list">
+                    {ledger.oneTimeItems.map((it) => (
+                      <li key={it.key}>
+                        <span>
+                          {it.zh}
+                          {it.note ? `（${it.note}）` : ''}
+                        </span>
+                        <span className="num nw">
+                          {formatCostZh(it.cost)}
+                          {it.timeSec !== null ? ` · ${it.timeSec} 秒` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {ledger.polesNote && <span className="st-muted-xs">{ledger.polesNote}</span>}
+                <span className="st-muted-xs">经济科技按已研究计算。研究与升级费另备，不计入兵价和每分钟供给。</span>
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="st-card" aria-labelledby="pk-div-heading">

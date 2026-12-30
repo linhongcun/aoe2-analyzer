@@ -154,8 +154,14 @@ function buildModel(
       ? modelWaitReason
       : undefined;
 
-  const conditionSummary = `${selfZh} · ${state.ranges === 2 ? '双靶场' : '单靶场'} · ${state.tc ? '出村民' : '仅靶场'}`;
-  const conditionSummaryAriaLabel = `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${state.ranges} 座靶场，${state.tc ? '持续出村民' : '仅靶场供兵'}，分位 ${state.dtier.toUpperCase()}`;
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const hasBadOther = invalidFields.some((f) => !['ranges', 'tc', 'dtier', 'ctech', 'etech', 'stc'].includes(f.param));
+  const conditionSummary = hasBadOther
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${badParams.has('ranges') ? '靶场待修正' : (state.ranges === 2 ? '双靶场' : '单靶场')} · ${badParams.has('tc') ? '出民待修正' : (state.tc ? '出村民' : '仅靶场')}`;
+  const conditionSummaryAriaLabel = hasBadOther
+    ? `当前条件：${selfZh}，请先修正无效参数`
+    : `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${badParams.has('ranges') ? '靶场数量待修正' : `${state.ranges} 座靶场`}，${badParams.has('tc') ? '城镇中心出民待修正' : (state.tc ? '持续出村民' : '仅靶场供兵')}，${badParams.has('dtier') ? '分位待修正' : `分位 ${state.dtier.toUpperCase()}`}`;
 
   return {
     physicalCards,

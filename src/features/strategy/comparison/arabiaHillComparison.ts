@@ -257,9 +257,14 @@ export function buildArabiaHillComparisonModel(input: ArabiaHillComparisonInput)
     };
   });
 
+  const comparableCount = rows.filter((r) => r.cells.static?.kind === 'numeric').length;
   const activeConditionLine = tradeBlocked
     ? '条件待修正 · 暂不输出兵种静态单伤与击杀'
-    : `${AGE_ZH[age]}时代 · ${techLabel} · ${unitZh} · 固定居高静态口径（可比 ${staticRes.usableCount}/56 国）`;
+    : hasComparableStatic
+      ? `${AGE_ZH[age]}时代 · ${techLabel} · ${unitZh} · 固定居高静态口径（可比 ${comparableCount}/56 国）`
+      : !staticRes.targetCheck.neutral
+        ? `${AGE_ZH[age]}时代 · ${techLabel} · ${unitZh} · 固定居高静态口径（可比 0/56 国，可训练 ${staticRes.usableCount}/56 国；未核实通用标靶）`
+        : `${AGE_ZH[age]}时代 · ${techLabel} · ${unitZh} · 固定居高静态口径（可比 0/56 国，可训练 ${staticRes.usableCount}/56 国；无法普攻）`;
 
   const axisOrScopeLine = tradeBlocked
     ? '固有地形倍率仍可查询与搜索；修正单位、时代或科技参数后恢复静态单伤与击杀比较。'

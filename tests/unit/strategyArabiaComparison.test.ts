@@ -9,6 +9,7 @@ import rawMapModels from '../../data/game/mapModels.json';
 import { getTopicContent, type StrategyCivHighlight } from '../../src/data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import { parseArabiaHillQuery } from '../../src/domain/strategyArabiaHill';
+import { computeArabiaPocket, createDefaultArabiaPocketState, parseArabiaPocketQuery } from '../../src/domain/strategyArabiaPocket';
 import { parseStrategyBaseParams } from '../../src/domain/strategyRoute';
 import {
   assembleArabiaFeudalComparisonModel,
@@ -21,6 +22,10 @@ import {
   computeArabiaPocketStage1,
 } from '../../src/features/strategy/comparison/arabiaPocketComparison';
 import { StrategyArabiaPhysicalGrid } from '../../src/features/strategy/components/StrategyArabiaPhysicalGrid';
+import {
+  derivePocketInvalidMask,
+  StrategyArabiaPocketResults,
+} from '../../src/features/strategy/components/StrategyArabiaPocketResults';
 import { groupEvidenceByCiv } from '../../src/features/strategy/strategyFormatHelpers';
 import { formatComparisonDelta } from '../../src/features/strategy/strategyComparisonFormat';
 import type { StrategyEvidenceDisclosureItem, StrategyLoadStatus } from '../../src/features/strategy/strategyWorkbenchContract';
@@ -325,5 +330,78 @@ describe('Arabia 4-topic comparison models & P1/P2 invariants (issue 2682)', () 
     expect(html).toContain('st-physical-grid');
     expect(html).toContain('中场高差');
     expect(html).not.toContain('查看样本与限制');
+  });
+
+  it('R1 P2-1: hill comparison counts actual numeric rows separately from trainable civ count', () => {
+    const hillTopic = getTopicContent('arabia', 'hill-control')!;
+    const evMap = groupEvidenceByCiv(hillTopic.highlights, CORE, trees, 3);
+    const checks = [
+      { civ: 'Chinese', uid: 125, trainable: 56, reason: '无法普攻' },
+      { civ: 'Chinese', uid: 13, trainable: 56, reason: '无法普攻' },
+      { civ: 'Aztecs', uid: 725, trainable: 1, reason: '未核实通用标靶' },
+      { civ: 'Chinese', uid: 73, trainable: 1, reason: '未核实通用标靶' },
+    ] as const;
+
+    for (const c of checks) {
+      const cmp = buildArabiaHillComparisonModel({
+        core: CORE, trees, unitId: c.uid, age: 3, techTier: 'full', tradeBlocked: false, evidenceByCiv: evMap,
+      });
+      expect(cmp.rows.filter((r) => r.cells.static?.kind === 'numeric'), `${c.civ}:${c.uid}`).toHaveLength(0);
+      expect(cmp.activeConditionLine, `${c.civ}:${c.uid}`).toContain('可比 0/56 国');
+      expect(cmp.activeConditionLine, `${c.civ}:${c.uid}`).toContain(`可训练 ${c.trainable}/56 国`);
+      expect(cmp.activeConditionLine, `${c.civ}:${c.uid}`).toContain(c.reason);
+      expect(cmp.activeConditionLine, `${c.civ}:${c.uid}`).not.toContain(`可比 ${c.trainable}/56`);
+    }
+  });
+
+  it('R1 P1-1: pocket results mask affected fallback values for invalid/duplicate/out-of-range pt, u, mt, bldg and recover cleanly', () => {
+    const m4 = arabiaModel('4v4');
+    const badCases = [
+      { civ: 'Magyars', age: 2 as const, qs: 'pt=bad', forbid: ['38.39', '75.80', '59.51', '117.49', 'P50'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'pt=p10&pt=p90', forbid: ['38.39', '75.80', '59.51', 'P50'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'u=bad', forbid: ['38.39', '75.80', '59.51', '斥候骑兵', '10 人'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'u=448&u=546', forbid: ['38.39', '75.80', '斥候骑兵'] },
+      { civ: 'Magyars', age: 3 as const, qs: 'u=9999', forbid: ['40.07', '79.12', '骑士', '120'] },
+      { civ: 'Magyars', age: 3 as const, qs: 'mt=bad', forbid: ['40.07', '79.12', '骑士', '120'] },
+      { civ: 'Magyars', age: 3 as const, qs: 'mt=67&mt=68', forbid: ['40.07', '79.12', '骑士'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'bldg=bad', forbid: ['1 座马厩', '仅军事产线', '10 人'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'bldg=0', forbid: ['1 座马厩', '仅军事产线', '10 人'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'bldg=1&bldg=2', forbid: ['1 座马厩', '2 座马厩', '仅军事产线'] },
+      { civ: 'Magyars', age: 2 as const, qs: 'bogus=1', forbid: ['38.39', '75.80', '斥候骑兵', '封建分工'] },
+    ];
+
+    for (const c of badCases) {
+      const sp = new URLSearchParams(c.qs);
+      const parsed = parseArabiaPocketQuery(sp, CORE, trees, c.civ, c.age);
+      expect(parsed.invalidFields.length, c.qs).toBeGreaterThan(0);
+      const calc = computeArabiaPocket(parsed.state, c.civ, c.age, '4v4', m4, CORE, trees);
+      const mask = derivePocketInvalidMask(parsed.invalidFields, true);
+      expect(mask.blockRoutes || mask.blockUnit || mask.blockSupply, c.qs).toBe(true);
+      const html = renderToStaticMarkup(createElement(StrategyArabiaPocketResults, {
+        core: CORE,
+        state: parsed.state,
+        calc,
+        hasInvalid: true,
+        invalidFields: parsed.invalidFields,
+      }));
+      const checkHtml = c.qs === 'bogus=1' ? html : (html.split('aria-labelledby="pk-div-heading"')[0] ?? html);
+      for (const tok of c.forbid) {
+        expect(checkHtml, `${c.qs} leaked ${tok}`).not.toContain(tok);
+      }
+    }
+
+    // Valid default recovers exact 38.39 / 75.80 & supply
+    const defState = createDefaultArabiaPocketState(CORE, trees, 'Magyars', 2);
+    const defCalc = computeArabiaPocket(defState, 'Magyars', 2, '4v4', m4, CORE, trees);
+    const okHtml = renderToStaticMarkup(createElement(StrategyArabiaPocketResults, {
+      core: CORE,
+      state: defState,
+      calc: defCalc,
+      hasInvalid: false,
+      invalidFields: [],
+    }));
+    expect(okHtml).toContain('38.39 秒');
+    expect(okHtml).toContain('75.80 秒');
+    expect(okHtml).toContain('10 人');
   });
 });

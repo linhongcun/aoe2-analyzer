@@ -79,7 +79,7 @@ export function StrategyArabiaHillResults({
 
   return (
     <div className="st-af-results">
-      <section className="st-answer-hero" aria-label="高地控坡三档对比">
+      <section className="st-answer-hero st-hill-hero" aria-label="高地控坡三档对比">
         <p className="st-answer-kicker">
           {selfZh} {res.selfUnit?.zh ?? ''} · {TECH_LABEL[state.techTier]} · 对通用标靶
         </p>
@@ -97,23 +97,31 @@ export function StrategyArabiaHillResults({
               <div className="st-hill-tier-head">
                 <strong className="st-hill-tier-title">{card.title}</strong>
                 {card.badgeText && (
-                  <span className="st-source-badge">{card.badgeText}</span>
+                  <span className="st-source-badge st-hill-tier-badge">
+                    {card.badgeText === '当前带入 PK' ? (
+                      <>
+                        <span className="st-sr-only">当前带入 </span>PK
+                      </>
+                    ) : (
+                      '当前'
+                    )}
+                  </span>
                 )}
               </div>
               <dl className="st-hill-tier-dl">
-                <div>
+                <div data-hill-field="dmg">
                   <dt>单伤</dt>
                   <dd className="num nw">{card.dmgText}</dd>
                 </div>
-                <div>
+                <div data-hill-field="htk">
                   <dt>击杀</dt>
                   <dd className="num nw">{card.htkText}</dd>
                 </div>
-                <div>
+                <div data-hill-field="outcome">
                   <dt>胜负</dt>
                   <dd className={`st-hill-outcome is-${card.tone}`}>{card.outcomeLabel}</dd>
                 </div>
-                <div>
+                <div data-hill-field="hp">
                   <dt>余血</dt>
                   <dd className={card.hpText.includes('HP') ? 'num nw' : undefined}>{card.hpText}</dd>
                 </div>

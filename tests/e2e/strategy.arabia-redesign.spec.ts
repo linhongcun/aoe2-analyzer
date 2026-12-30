@@ -88,22 +88,52 @@ test('all 4 Arabia topics pass 4 viewports x light/dark, single-line .num.nw, 44
       }
     }
 
-    // Fresh mobile browser context cold open at 360x800: hero card starts inside first screen above bottom dock
-    const mobCtx = await browser.newContext({ viewport: { width: 360, height: 800 } });
-    const mobPage = await mobCtx.newPage();
-    try {
-      await openRoute(mobPage, t.path, '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
-      const coldHero = await mobPage.evaluate(() => {
-        const hero = document.querySelector('#strategy-results .st-answer-hero')?.getBoundingClientRect();
-        const dock = document.querySelector('.tool-head-actions')?.getBoundingClientRect();
-        const expanded = document.getElementById('st-cond-toggle')?.getAttribute('aria-expanded');
-        return hero ? { heroTop: hero.top, heroBottom: hero.bottom, dockTop: dock?.top ?? window.innerHeight, expanded } : null;
-      });
-      expect(coldHero, `${t.slug}@360 cold hero`).not.toBeNull();
-      expect(coldHero!.expanded, `${t.slug}@360 cold collapsed`).toBe('false');
-      expect(coldHero!.heroTop, `${t.slug}@360 cold heroTop`).toBeLessThan(coldHero!.dockTop);
-    } finally {
-      await mobCtx.close();
+    // Fresh mobile browser contexts at 360x800 and 390x844 (light & dark, scroll=0)
+    const mobileViewports = t.slug === 'hill-control'
+      ? [{ width: 360, height: 800 }, { width: 390, height: 844 }] as const
+      : [{ width: 360, height: 800 }] as const;
+    for (const mvp of mobileViewports) {
+      const mobCtx = await browser.newContext({ viewport: mvp });
+      const mobPage = await mobCtx.newPage();
+      try {
+        await openRoute(mobPage, t.path, '#strategy-results .st-answer-hero', { viewport: mvp, waitFonts: true });
+        if (t.slug === 'hill-control') {
+          await expect(mobPage.locator('.st-hill-tier-card')).toHaveCount(3);
+          await expect(mobPage.locator('[data-hill-field="hp"]')).toHaveCount(3);
+          await expect(mobPage.locator('[data-hill-field="hp"]').first()).toBeVisible();
+        }
+        for (const theme of (t.slug === 'hill-control' ? (['light', 'dark'] as const) : (['light'] as const))) {
+          await applyTheme(mobPage, theme);
+          await mobPage.evaluate(() => window.scrollTo(0, 0));
+          await nextFrames(mobPage, 2);
+          const coldHero = await mobPage.evaluate(() => {
+            const hero = document.querySelector('#strategy-results .st-answer-hero')?.getBoundingClientRect();
+            const dock = document.querySelector('.tool-head-actions')?.getBoundingClientRect();
+            const expanded = document.getElementById('st-cond-toggle')?.getAttribute('aria-expanded');
+            const fields = Array.from(document.querySelectorAll('.st-hill-tier-card')).map((card, i) => {
+              const read = (k: string) => card.querySelector(`[data-hill-field="${k}"]`)?.getBoundingClientRect().bottom ?? -1;
+              return { idx: i, dmgBottom: read('dmg'), htkBottom: read('htk'), outcomeBottom: read('outcome'), hpBottom: read('hp') };
+            });
+            const scrollY = window.scrollY;
+            return hero ? { heroTop: hero.top, heroBottom: hero.bottom, dockTop: dock?.top ?? window.innerHeight, expanded, fields, scrollY } : null;
+          });
+          expect(coldHero, `${t.slug}@${mvp.width} ${theme} cold hero`).not.toBeNull();
+          expect(coldHero!.scrollY, `${t.slug}@${mvp.width} ${theme} scrollY`).toBe(0);
+          expect(coldHero!.expanded, `${t.slug}@${mvp.width} ${theme} cold collapsed`).toBe('false');
+          expect(coldHero!.heroTop, `${t.slug}@${mvp.width} ${theme} cold heroTop`).toBeLessThan(coldHero!.dockTop);
+          if (t.slug === 'hill-control') {
+            expect(coldHero!.fields).toHaveLength(3);
+            for (const f of coldHero!.fields) {
+              expect(f.dmgBottom, `${mvp.width} ${theme} card ${f.idx} dmg`).toBeLessThanOrEqual(coldHero!.dockTop);
+              expect(f.htkBottom, `${mvp.width} ${theme} card ${f.idx} htk`).toBeLessThanOrEqual(coldHero!.dockTop);
+              expect(f.outcomeBottom, `${mvp.width} ${theme} card ${f.idx} outcome`).toBeLessThanOrEqual(coldHero!.dockTop);
+              expect(f.hpBottom, `${mvp.width} ${theme} card ${f.idx} hp`).toBeLessThanOrEqual(coldHero!.dockTop);
+            }
+          }
+        }
+      } finally {
+        await mobCtx.close();
+      }
     }
   }
 });
@@ -154,6 +184,58 @@ test('hill-control covers bad-param column masking, recovery, non-attackable saf
   });
   await expect(page.locator('#strategy-results')).toContainText('缺扳指，单次余血受随机命中影响。');
   await expect(page.locator('#strategy-results')).toContainText('11.00 HP');
+
+  // R1 P2-1: non-attackable (125) and unverified (73) show 0/56 comparable rather than trainable count
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&age=3&u=125', '#strategy-civ-matrix', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('可比 0/56 国');
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('可训练 56/56 国');
+  await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&age=3&u=73', '#strategy-civ-matrix', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('可比 0/56 国');
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('可训练 1/56 国');
+});
+
+test('pocket-cavalry masks fallback values for invalid/duplicate/out-of-range pt, u, mt, bldg and recovers cleanly (R1 P1-1)', async ({ page }) => {
+  const cases = [
+    { qs: 'pt=bad', forbid: ['38.39 秒', '75.80 秒', '59.51 格', '117.49 格', 'P50'] },
+    { qs: 'pt=p10&pt=p90', forbid: ['38.39 秒', '75.80 秒', '59.51 格', 'P50'] },
+    { qs: 'u=bad', forbid: ['38.39 秒', '75.80 秒', '斥候骑兵', '10 人'] },
+    { qs: 'age=3&mt=bad', forbid: ['40.07 秒', '79.12 秒', '骑士'] },
+    { qs: 'bldg=bad', forbid: ['1 座马厩', '仅军事产线', '10 人'] },
+    { qs: 'bldg=0', forbid: ['1 座马厩', '仅军事产线', '10 人'] },
+    { qs: 'bldg=1&bldg=2', forbid: ['1 座马厩', '2 座马厩', '仅军事产线'] },
+  ] as const;
+
+  for (const c of cases) {
+    await openRoute(page, `/strategy?map=arabia&topic=pocket-cavalry&${c.qs}`, '#strategy-results', {
+      viewport: { width: 1280, height: 900 },
+      waitFonts: true,
+    });
+    await expect(page.locator('.st-banner-bad[role="alert"]'), c.qs).toHaveCount(1);
+    const heroText = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+    const supplyText = (await page.locator('[aria-labelledby="pk-supply-heading"]').textContent()) ?? '';
+    const scopedText = `${heroText}\n${supplyText}`;
+    for (const tok of c.forbid) {
+      expect(scopedText, `${c.qs} leaked ${tok}`).not.toContain(tok);
+    }
+    // Independent fixed 4v4 comparison table stays intact
+    await expect(page.locator('#strategy-civ-matrix tbody tr[data-civ-en]'), c.qs).toHaveCount(7);
+  }
+
+  // Repair pt=bad back to valid P50 restores headline & route cards immediately
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&pt=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.locator('#st-pocket-pt button', { hasText: 'P50' }).click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page.locator('#strategy-results .st-answer-headline')).toContainText('驰援己边 38.39 秒，合击敌边 75.80 秒');
+  await expect(page.locator('#strategy-results')).toContainText('59.51 格');
 });
 
 test('feudal-pressure dual cards, neutral gold losses, flank 6/7/14 volley + 5-tile flight, pocket cold age=3 & search/focus loop', async ({ page }) => {

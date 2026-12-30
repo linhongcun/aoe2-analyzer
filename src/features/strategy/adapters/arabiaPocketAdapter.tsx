@@ -146,8 +146,17 @@ function buildModel(
       : undefined;
 
   const selfZh = civByEn(civ)?.zh ?? civ;
-  const conditionSummary = `${selfZh} · ${calc.panel.zh} · ${state.pt.toUpperCase()}`;
-  const conditionSummaryAriaLabel = `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${calc.panel.zh}，${state.buildings} 座${calc.panel.buildingZh}，分位 ${state.pt.toUpperCase()}`;
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const hasBadOther = invalidFields.some((f) => f.param !== 'pt' && f.param !== 'u' && f.param !== 'mt' && f.param !== 'bldg');
+  const unitMasked = hasBadOther || badParams.has('u') || badParams.has('mt');
+  const ptMasked = hasBadOther || badParams.has('pt');
+  const bldgMasked = hasBadOther || badParams.has('bldg');
+  const conditionSummary = hasBadOther
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${unitMasked ? '主力待修正' : calc.panel.zh} · ${ptMasked ? '分位待修正' : state.pt.toUpperCase()}`;
+  const conditionSummaryAriaLabel = hasBadOther
+    ? `当前条件：${selfZh}，请先修正无效参数`
+    : `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${unitMasked ? '主力兵种或科技待修正' : calc.panel.zh}，${bldgMasked ? '建筑数量待修正' : `${state.buildings} 座${calc.panel.buildingZh}`}，${ptMasked ? '行军分位待修正' : `分位 ${state.pt.toUpperCase()}`}`;
 
   return {
     physicalCards,
@@ -298,6 +307,8 @@ export const arabiaPocketAdapter: StrategyTopicAdapter<ArabiaPocketState> = {
         state={props.state}
         calc={calc}
         hasInvalid={props.invalidFields.length > 0}
+        invalidFields={props.invalidFields}
+        onResetTopic={props.onResetTopic}
       />
     );
   },
