@@ -20,6 +20,7 @@ export function ThemeSwitch({ resolved, onSelect }: { resolved: ResolvedTheme; o
           key={option.value}
           type="button"
           role="radio"
+          aria-label={option.label}
           tabIndex={resolved === option.value ? 0 : -1}
           aria-checked={resolved === option.value}
           onClick={() => onSelect(option.value)}
@@ -46,6 +47,7 @@ export function MobileTheme({ resolved, onSelect }: { resolved: ResolvedTheme; o
             key={option.value}
             type="button"
             role="radio"
+            aria-label={option.label}
             tabIndex={resolved === option.value ? 0 : -1}
             aria-checked={resolved === option.value}
             onClick={() => onSelect(option.value)}

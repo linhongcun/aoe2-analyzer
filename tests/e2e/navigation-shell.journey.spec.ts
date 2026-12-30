@@ -539,3 +539,61 @@ test('route scroll: warm shell links reset to top, explicit hash/tab anchors lan
   test.setTimeout(90_000);
   return checkShellRouteScroll(page);
 });
+
+test('compact topbar & mobile drawer theme radios keep accessible names, geometry, keyboard sync and persistence (issue 2684)', async ({ page }) => {
+  type Geo = { d: string; b: [number, number, number, number]; i: [number, number, number, number] };
+  const readGeo = (group: Locator): Promise<Geo[]> => group.locator('[role="radio"]').evaluateAll((els) => els.map((el) => {
+    const s = el.querySelector('span'), br = el.getBoundingClientRect(), ir = el.querySelector('svg')?.getBoundingClientRect() ?? new DOMRect();
+    return { d: s ? getComputedStyle(s).display : '', b: [br.x, br.y, br.width, br.height], i: [ir.x, ir.y, ir.width, ir.height] };
+  }));
+  const check = async (group: Locator, exp: 'light' | 'dark', label: string, vis?: boolean, eq?: Geo[]) => {
+    for (const [name, val] of [['浅色', 'light'], ['深色', 'dark']] as const) {
+      const r = group.getByRole('radio', { name, exact: true });
+      await expect(r, `${label} ${name}`).toBeVisible();
+      await expect(r).toHaveAttribute('aria-label', name); await expect(r).not.toHaveAttribute('title', /.*/);
+      await expect(r).toHaveAttribute('aria-checked', String(exp === val)); await expect(r).toHaveAttribute('tabindex', exp === val ? '0' : '-1');
+    }
+    await expect(page.locator('html'), label).toHaveAttribute('data-theme', exp);
+    if (vis === undefined) return eq;
+    const geo = await readGeo(group);
+    expect(geo, label).toHaveLength(2);
+    for (const { d, b: [bx, by, bw, bh], i: [ix, iy, iw, ih] } of geo) {
+      expect(vis ? d !== 'none' : d === 'none', label).toBe(true);
+      expect(bw >= 44 && bh >= 44 && iw > 0 && ih > 0 && ix >= bx && iy >= by && ix + iw <= bx + bw && iy + ih <= by + bh, label).toBe(true);
+    }
+    if (eq) expect(geo, label).toEqual(eq);
+    await expectNoHorizontalOverflow(page, label);
+    await expectAxeClean(page, { include: 'header.topbar', tags: AXE_TAGS, label });
+    return geo;
+  };
+  await openRoute(page, '/', '#home [data-testid="home-catalog"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const bar = page.locator('header.topbar .theme-switch[role="radiogroup"]');
+  const [lBtn, dBtn] = [bar.getByRole('radio', { name: '浅色', exact: true }), bar.getByRole('radio', { name: '深色', exact: true })];
+  for (const width of [901, 1020, 1021, 1280] as const) {
+    await page.setViewportSize({ width, height: 900 }); await lBtn.click(); await nextFrames(page, 2);
+    const light = await check(bar, 'light', `home light@${width}`, width > 1020);
+    expect(light!.every((g) => (width <= 1020 ? Math.round(g.b[2]) === 44 : g.b[2] > 44)), `width@${width}`).toBe(true);
+    await dBtn.click(); await nextFrames(page, 2);
+    await check(bar, 'dark', `home dark@${width}`, width > 1020, width <= 1020 ? light : undefined);
+  }
+  const mob = page.getByRole('dialog', { name: '主导航', exact: true }).locator('.theme-segments[role="radiogroup"]');
+  await lBtn.click(); await page.setViewportSize({ width: 900, height: 900 });
+  await page.getByRole('button', { name: '菜单', exact: true }).click();
+  const mg = await check(mob, 'light', 'drawer light@900', true);
+  expect(Math.abs(mg![0]!.b[2] - mg![1]!.b[2])).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape'); await page.setViewportSize({ width: 901, height: 900 });
+  await dBtn.click(); await check(bar, 'dark', 'click dark@901'); expect(await page.evaluate(() => localStorage.getItem('aoe2-theme'))).toBe('dark');
+  await lBtn.click(); await check(bar, 'light', 'click light@901'); await lBtn.focus();
+  for (const [k, exp, foc] of [['ArrowRight', 'dark', dBtn], ['ArrowRight', 'light', lBtn], ['ArrowLeft', 'dark', dBtn], ['Home', 'light', lBtn], ['End', 'dark', dBtn]] as const) {
+    await page.keyboard.press(k); await expect(foc).toBeFocused(); await check(bar, exp, `${k}@901`);
+  }
+  expect(await page.evaluate(() => localStorage.getItem('aoe2-theme'))).toBe('dark');
+  await page.reload(); await expect(page.locator('#home [data-testid="home-catalog"]')).toBeVisible({ timeout: 15_000 });
+  await check(bar, 'dark', 'reloaded@901'); await page.setViewportSize({ width: 900, height: 900 });
+  await page.getByRole('button', { name: '菜单', exact: true }).click(); await check(mob, 'dark', 'synced drawer@900', true);
+  await mob.getByRole('radio', { name: '浅色', exact: true }).click(); await check(mob, 'light', 'drawer click@900');
+  for (const width of [901, 1020] as const) {
+    await openRoute(page, '/strategy', 'main h1', { viewport: { width, height: 900 } });
+    await check(bar, 'light', `strategy@${width}`, false);
+  }
+});
