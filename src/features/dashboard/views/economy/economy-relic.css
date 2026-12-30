@@ -1,0 +1,178 @@
+/* 圣物与多元金流子区专属样式（issue 2693）：使用 #dashboard #dash-econ-relic 高特异性作用域防止被后加载的 dashboard-economy.css 覆盖。 */
+#dashboard #dash-econ-relic {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+  gap: var(--space-6) var(--space-4); max-width: var(--content-max); min-width: 0;
+}
+#dashboard #dash-econ-relic > :not(.econ-section-head):not(.er-top-actions) { grid-column: 1 / -1; }
+#dashboard #dash-econ-relic .econ-section-head { grid-column: 1; min-width: 0; }
+#dashboard #dash-econ-relic .er-top-actions { grid-column: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-2); }
+#dashboard #dash-econ-relic :is(a.er-action-btn, button.er-action-btn) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px;
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill);
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; text-decoration: none; white-space: nowrap; color: var(--color-link);
+}
+#dashboard #dash-econ-relic button.er-action-btn { color: var(--color-text); }
+#dashboard #dash-econ-relic :is(a.er-action-btn, button.er-action-btn) .ic { width: 16px; height: 16px; flex: 0 0 auto; }
+#dashboard #dash-econ-relic :is(a.er-action-btn, button.er-action-btn):hover { background: var(--color-surface-2); text-decoration: underline; }
+#dashboard #dash-econ-relic :is(a, button, [tabindex='-1']):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: none; }
+#dashboard #dash-econ-relic :is(#dash-econ-three-relics-title, #dash-econ-civ-relics-title) { scroll-margin-top: calc(var(--nav-h) + var(--space-4)); }
+
+#dashboard #dash-econ-relic .er-block { display: grid; gap: var(--space-4); min-width: 0; }
+#dashboard #dash-econ-relic .er-block-head { display: grid; gap: var(--space-2); min-width: 0; }
+#dashboard #dash-econ-relic .er-h3 {
+  margin: 0; display: flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-sans); font-size: var(--fs-detail-h2); font-weight: 700; line-height: 1.3; color: var(--color-text);
+}
+#dashboard #dash-econ-relic .er-h3 .ic { width: 20px; height: 20px; flex: 0 0 auto; color: var(--color-accent); }
+#dashboard #dash-econ-relic .er-title-part { display: inline-block; }
+#dashboard #dash-econ-relic .er-direct-answer { margin: 0; font-size: var(--fs-body); line-height: 1.55; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-direct-answer strong { color: var(--color-accent); font-weight: 700; }
+#dashboard #dash-econ-relic .er-compare-rule { margin: 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--color-text-2); }
+
+/* —— 3 件圣物单建筑产线收支映射 —— */
+#dashboard #dash-econ-relic .er-three-groups { display: grid; gap: var(--space-5); min-width: 0; }
+#dashboard #dash-econ-relic .er-group { display: grid; gap: var(--space-3); min-width: 0; }
+#dashboard #dash-econ-relic .er-group-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: var(--space-1) var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-line);
+}
+#dashboard #dash-econ-relic .er-h4 { margin: 0; font-size: var(--fs-detail-sub); font-weight: 700; line-height: 1.35; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-group-count { font-size: var(--fs-sm); font-weight: 600; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-pure-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+#dashboard #dash-econ-relic .er-line-card {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5);
+  border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); min-width: 0;
+}
+#dashboard #dash-econ-relic .er-line-card.is-joint { border-left: 4px solid var(--color-warn); }
+#dashboard #dash-econ-relic .er-card-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; }
+#dashboard #dash-econ-relic .er-card-title-wrap { display: grid; gap: var(--space-1); min-width: 0; flex: 1 1 200px; }
+#dashboard #dash-econ-relic .er-card-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; color: var(--color-text); min-width: 0; }
+#dashboard #dash-econ-relic .er-card-title .ico { width: 24px; height: 24px; flex: 0 0 24px; }
+#dashboard #dash-econ-relic .er-joint-title-text { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-1); min-width: 0; }
+#dashboard #dash-econ-relic .er-unit-meta { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-verdict {
+  display: inline-block; flex: 0 0 auto; padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; white-space: nowrap;
+}
+#dashboard #dash-econ-relic .er-verdict.good { background: var(--color-good-soft); color: var(--color-good); }
+#dashboard #dash-econ-relic .er-verdict.warn { background: var(--color-warn-soft); color: var(--color-warn); }
+
+/* —— 纯 3 件卡内收支三列表 —— */
+#dashboard #dash-econ-relic .er-ledger {
+  display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); min-width: 0;
+}
+#dashboard #dash-econ-relic .er-ledger-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr); align-items: baseline;
+  gap: var(--space-1) var(--space-2); font-size: var(--fs-body); line-height: 1.45;
+}
+#dashboard #dash-econ-relic .er-ledger-head { padding-bottom: var(--space-1); border-bottom: 1px solid var(--color-line); font-size: var(--fs-xs); font-weight: 600; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-ledger-row > span:nth-child(2),
+#dashboard #dash-econ-relic .er-ledger-row > span:nth-child(3) { text-align: right; }
+#dashboard #dash-econ-relic .er-ledger-cond { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text-2); white-space: nowrap; }
+#dashboard #dash-econ-relic .er-ledger-spend { font-weight: 600; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-ledger-bal { font-weight: 700; }
+#dashboard #dash-econ-relic .er-ledger-bal.is-good { color: var(--color-good); }
+#dashboard #dash-econ-relic .er-ledger-bal.is-bad { color: var(--color-bad); }
+#dashboard #dash-econ-relic .er-ledger-bal.is-flat { color: var(--color-text); }
+#dashboard #dash-econ-relic .er-byproduct-note {
+  margin: var(--space-1) 0 0; padding-top: var(--space-1); border-top: 1px dashed var(--color-line);
+  font-size: var(--fs-sm); line-height: 1.45; color: var(--color-text-2);
+}
+
+/* —— 联合供给五项名值 —— */
+#dashboard #dash-econ-relic .er-joint-metrics {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2) var(--space-3);
+  margin: 0; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2);
+}
+#dashboard #dash-econ-relic .er-joint-metric { display: grid; gap: var(--space-1); align-content: start; min-width: 0; }
+#dashboard #dash-econ-relic .er-joint-metric dt { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-joint-metric dd { margin: 0; font-size: var(--fs-h3); font-weight: 700; line-height: 1.3; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-joint-metric dd.is-good { color: var(--color-good); }
+#dashboard #dash-econ-relic .er-premise { display: grid; gap: var(--space-1); min-width: 0; }
+#dashboard #dash-econ-relic .er-premise-title { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-premise-body { margin: 0; font-size: var(--fs-detail-micro); line-height: 1.55; color: var(--color-text-2); }
+#dashboard #dash-econ-relic .er-card-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-3); margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-line);
+}
+#dashboard #dash-econ-relic .er-bring-cond { font-size: var(--fs-sm); line-height: 1.45; color: var(--color-text-2); }
+
+/* —— 文明圣物收益与立陶宛加攻 —— */
+#dashboard #dash-econ-relic .econ-relic-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-width: 0; }
+#dashboard #dash-econ-relic .er-civ-panel {
+  display: grid; gap: var(--space-3); padding: var(--space-5);
+  border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); min-width: 0;
+}
+#dashboard #dash-econ-relic .er-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+#dashboard #dash-econ-relic .er-panel-meta { font-size: var(--fs-sm); color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-panel-desc { margin: 0; font-size: var(--fs-detail-micro); line-height: 1.55; color: var(--color-text-2); }
+#dashboard #dash-econ-relic .er-single-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+#dashboard #dash-econ-relic .er-single-item {
+  display: grid; gap: var(--space-1); align-content: start; padding: var(--space-3);
+  border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); min-width: 0;
+}
+#dashboard #dash-econ-relic .er-single-label { font-size: var(--fs-sm); font-weight: 600; color: var(--color-text-2); }
+#dashboard #dash-econ-relic .er-single-val { font-size: var(--fs-body); font-weight: 700; line-height: 1.4; color: var(--color-accent); }
+#dashboard #dash-econ-relic .er-premise-notes {
+  display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3);
+  border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--fs-detail-micro); line-height: 1.55; color: var(--color-text-2);
+}
+#dashboard #dash-econ-relic .er-premise-notes p { margin: 0; }
+#dashboard #dash-econ-relic .er-premise-notes strong { color: var(--color-text); font-weight: 700; }
+#dashboard #dash-econ-relic .er-sample-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+#dashboard #dash-econ-relic :is(.er-sample-card, .er-lith-card) {
+  display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); text-decoration: none; min-height: 44px; min-width: 0;
+}
+#dashboard #dash-econ-relic .er-sample-card { gap: var(--space-2); }
+#dashboard #dash-econ-relic .er-lith-card { gap: var(--space-1); }
+#dashboard #dash-econ-relic :is(.er-sample-card, .er-lith-card):hover { border-color: var(--color-accent-border); background: var(--color-control); }
+#dashboard #dash-econ-relic .er-sample-head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-body); font-weight: 700; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-sample-head .ico { width: 24px; height: 24px; flex: 0 0 24px; }
+#dashboard #dash-econ-relic .er-sample-cond { font-size: var(--fs-sm); line-height: 1.45; color: var(--color-text-2); }
+#dashboard #dash-econ-relic .er-sample-rates { display: grid; gap: var(--space-1); }
+#dashboard #dash-econ-relic .er-sample-main-rate { font-size: var(--fs-h3); font-weight: 700; line-height: 1.35; color: var(--color-accent); }
+#dashboard #dash-econ-relic .er-sample-total,
+#dashboard #dash-econ-relic .er-lith-gold { font-size: var(--fs-sm); color: var(--color-text-2); }
+#dashboard #dash-econ-relic .er-card-entry-meta { display: grid; gap: 2px; margin-top: auto; padding-top: var(--space-2); border-top: 1px solid var(--color-line); font-size: var(--fs-sm); line-height: 1.4; color: var(--color-muted); }
+#dashboard #dash-econ-relic .er-lith-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+#dashboard #dash-econ-relic .er-lith-count { font-size: var(--fs-sm); font-weight: 700; color: var(--color-text); }
+#dashboard #dash-econ-relic .er-lith-bonus { font-size: var(--fs-h3); font-weight: 700; color: var(--color-accent); }
+
+/* —— 按经济人口持续产金榜 —— */
+#dashboard #dash-econ-relic .er-passive-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+#dashboard #dash-econ-relic .er-passive-hint { font-size: var(--fs-xs); color: var(--color-muted); white-space: nowrap; }
+#dashboard #dash-econ-relic .econ-passive-row .econ-civ-inline .ico { width: 24px; height: 24px; flex: 0 0 24px; }
+
+/* —— 响应式断点（<=900 / <=720 / <=480） —— */
+@media (max-width: 900px) {
+  #dashboard #dash-econ-relic { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  #dashboard #dash-econ-relic .econ-section-head,
+  #dashboard #dash-econ-relic .er-top-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  #dashboard #dash-econ-relic .er-joint-metrics { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+  #dashboard #dash-econ-relic .er-joint-metric {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-line);
+  }
+  #dashboard #dash-econ-relic .er-joint-metric:last-child { padding-bottom: 0; border-bottom: 0; }
+  #dashboard #dash-econ-relic .er-joint-metric dd { font-size: var(--fs-body); text-align: right; }
+  #dashboard #dash-econ-relic .er-single-grid,
+  #dashboard #dash-econ-relic .er-lith-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #dashboard #dash-econ-relic .er-sample-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  #dashboard #dash-econ-relic .er-h3 { font-size: var(--fs-detail-h2-sm); }
+  #dashboard #dash-econ-relic .er-pure-grid,
+  #dashboard #dash-econ-relic .er-single-grid { grid-template-columns: minmax(0, 1fr); }
+  #dashboard #dash-econ-relic .er-line-card,
+  #dashboard #dash-econ-relic .er-civ-panel { padding: var(--space-4); }
+  #dashboard #dash-econ-relic .er-passive-subhead { display: grid; align-items: start; gap: var(--space-2); }
+}
+@media (max-width: 480px) {
+  #dashboard #dash-econ-relic .er-ledger { padding: var(--space-2); }
+  #dashboard #dash-econ-relic .er-ledger-row { gap: var(--space-1); font-size: var(--fs-detail-micro); }
+  #dashboard #dash-econ-relic .er-card-foot :is(a.er-action-btn, .econ-row-btn) { width: 100%; }
+  #dashboard #dash-econ-relic .er-lith-grid { gap: var(--space-3); }
+  #dashboard #dash-econ-relic .er-lith-card { padding: var(--space-3); }
+}

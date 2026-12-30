@@ -1,5 +1,5 @@
-/** Relic & passive gold section with trees-decoupled error fallback (issue 2643). */
-import { useMemo } from 'react';
+/** Relic & passive gold section prioritizing 3-relic sustainability answers (issue 2693). */
+import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../../data';
 import {
@@ -13,30 +13,21 @@ import type { RelicIncomeData } from '../../../../domain/relicIncome';
 import { CivIcon } from '../../../../shared/ui/art';
 import { Icon } from '../../../../shared/ui/Icon';
 import { DashboardRankBadge, DashboardSliceError } from '../../components/DashboardPrimitives';
-import { EconomyCard, EconomySection, fmt2, fmtCompact, joinWarnings, Num, NumText } from './economyShared';
+import { ensureDashboardElementUnobscured } from '../../components/useDashboardFocus';
+import { EconomySection, fmt2, fmtCompact, Num, NumText } from './economyShared';
+import { JointThreeRelicCard, PURE_RELIC_ORDER, PureThreeRelicCard } from './EconomyThreeRelicCards';
+import './economy-relic.css';
 
-function ThreeRelicRow({ item }: { item: ThreeRelicLineItem }) {
-  const civ = civByEn(item.civ);
-  return (
-    <li className="econ-three-row ds-subcard" data-three-relic-id={item.id}>
-      <div className="econ-three-unit">
-        <span className="econ-civ-inline ds-row-sm">{civ && <CivIcon c={civ} />}<strong>{item.title}</strong></span>
-        <span className="econ-three-meta ds-muted-xs"><NumText text={item.unitCostMeta} /></span>
-      </div>
-      <div className="econ-three-ledger">
-        <span className={`ds-pill econ-verdict-pill ${item.verdictTone}`}><NumText text={item.verdictLabel} /></span>
-        <p className="econ-three-main ds-title-sm"><NumText text={item.goldLedgerSummary} /></p>
-        <p className="econ-three-sub ds-text2-xs"><NumText text={item.goldComparisonSummary} /></p>
-      </div>
-      <p className="econ-three-premise ds-text2-xs"><NumText text={item.fullPremiseNote} /></p>
-      <div className="econ-three-action">
-        <Link className="btn btn-secondary econ-row-btn" to={item.href}>
-          <span className="econ-btn-label"><NumText text={item.buttonLabel} /></span>
-          <Icon name="arrow-right" />
-        </Link>
-      </div>
-    </li>
-  );
+const SAMPLE_CARD_FALLBACK = {
+  Aztecs: { building: '1 座兵营', buildingId: 12, unit: '鹰勇士', unitId: 753, note: <>团队加成 <Num>+33%</Num></> },
+  Burgundians: { building: '1 座马厩', buildingId: 101, unit: '骑士', unitId: 38, note: '同时产金和食物' },
+  Hindustanis: { building: '1 座马厩', buildingId: 101, unit: '骆驼兵', unitId: 329, note: '已研究大干道，计入圣物产金与村民采金。' },
+} as const;
+
+function resolveCatalogPair(ctx: EconomyContext | null, buildingId: number, unitId: number, fallbackBuilding: string, fallbackUnit: string): string {
+  const bName = ctx?.core.buildingById[buildingId]?.zh;
+  const uName = ctx?.core.unitById[unitId]?.zh;
+  return `${bName ? `1 座${bName}` : fallbackBuilding} · ${uName ?? fallbackUnit}`;
 }
 
 export default function EconomyRelicSection({
@@ -58,77 +49,260 @@ export default function EconomyRelicSection({
   error: boolean;
   onRetry: () => void;
 }) {
+  const threeHeadingRef = useRef<HTMLHeadingElement>(null);
+  const civHeadingRef = useRef<HTMLHeadingElement>(null);
+
   const relicResult = useMemo(() => (data ? computeRelicLeverage(data) : null), [data]);
   const singleRelic = useMemo(() => (data ? computeSingleRelicBenchmark(data) : null), [data]);
   const passiveRows = useMemo(() => (ctx ? computePassiveGoldRanking(ctx) : null), [ctx]);
   const threeRelic = useMemo(() => (ctx && data ? computeThreeRelicProductionMap(ctx, data) : null), [ctx, data]);
 
+  const orderedPureItems = useMemo(() => {
+    if (!threeRelic) return [];
+    const rank = (id: ThreeRelicLineItem['id']) => {
+      const idx = PURE_RELIC_ORDER.indexOf(id);
+      return idx >= 0 ? idx : PURE_RELIC_ORDER.length;
+    };
+    return [...threeRelic.pureRelicItems].sort((a, b) => rank(a.id) - rank(b.id));
+  }, [threeRelic]);
+
   const aztecs = relicResult?.rows.find((r) => r.civ === 'Aztecs');
   const burgundians = relicResult?.rows.find((r) => r.civ === 'Burgundians');
-  const armenians = relicResult?.rows.find((r) => r.civ === 'Armenians');
+  const relicReady = !error && !pending && Boolean(relicResult && singleRelic);
 
-  const specialRelicRows = relicResult
+  const sampleRelicCards = relicResult
     ? [
-        ...(aztecs ? [{ key: 'Aztecs', to: aztecs.href, name: '阿兹特克', value: <><Num>{fmtCompact(aztecs.goldPerMinute)} 金/分</Num> · <Num>{fmtCompact(aztecs.goldTotal)} 金</Num></>, note: <>团队加成 <Num>+33%</Num></> }] : []),
-        ...(burgundians ? [{ key: 'Burgundians', to: burgundians.href, name: '勃艮第', value: <><Num>{fmtCompact(burgundians.goldPerMinute)} 金/分</Num> + <Num>{fmtCompact(burgundians.foodPerMinute)} 食/分</Num></>, note: '同时产金和食物' }] : []),
-        { key: 'Hindustanis', to: relicResult.hindustanisGtrHref, name: '印度斯坦', value: <><Num>{fmtCompact(relicResult.hindustanisGtrGoldPerMinute)} 金/分</Num> · <Num>{fmtCompact(relicResult.hindustanisGtrGoldTotal)} 金</Num></>, note: '已研究大干道，计入圣物产金与村民采金。' },
+        ...(aztecs
+          ? [{
+              key: 'Aztecs' as const, to: aztecs.href, name: '阿兹特克', note: SAMPLE_CARD_FALLBACK.Aztecs.note,
+              rate: <Num>{fmtCompact(aztecs.goldPerMinute)} 金/分</Num>,
+              total: <><Num>10 分钟</Num>共 <Num>{fmtCompact(aztecs.goldTotal)} 金</Num></>,
+              entry: resolveCatalogPair(ctx, SAMPLE_CARD_FALLBACK.Aztecs.buildingId, SAMPLE_CARD_FALLBACK.Aztecs.unitId, SAMPLE_CARD_FALLBACK.Aztecs.building, SAMPLE_CARD_FALLBACK.Aztecs.unit),
+            }]
+          : []),
+        ...(burgundians
+          ? [{
+              key: 'Burgundians' as const, to: burgundians.href, name: '勃艮第', note: SAMPLE_CARD_FALLBACK.Burgundians.note,
+              rate: <><Num>{fmtCompact(burgundians.goldPerMinute)} 金/分</Num> + <Num>{fmtCompact(burgundians.foodPerMinute)} 食/分</Num></>,
+              total: <><Num>10 分钟</Num>共 <Num>{fmtCompact(burgundians.goldTotal)} 金</Num> + <Num>{fmtCompact(burgundians.foodTotal)} 食</Num></>,
+              entry: resolveCatalogPair(ctx, SAMPLE_CARD_FALLBACK.Burgundians.buildingId, SAMPLE_CARD_FALLBACK.Burgundians.unitId, SAMPLE_CARD_FALLBACK.Burgundians.building, SAMPLE_CARD_FALLBACK.Burgundians.unit),
+            }]
+          : []),
+        {
+          key: 'Hindustanis' as const, to: relicResult.hindustanisGtrHref, name: '印度斯坦', note: SAMPLE_CARD_FALLBACK.Hindustanis.note,
+          rate: <Num>{fmtCompact(relicResult.hindustanisGtrGoldPerMinute)} 金/分</Num>,
+          total: <><Num>10 分钟</Num>共 <Num>{fmtCompact(relicResult.hindustanisGtrGoldTotal)} 金</Num></>,
+          entry: resolveCatalogPair(ctx, SAMPLE_CARD_FALLBACK.Hindustanis.buildingId, SAMPLE_CARD_FALLBACK.Hindustanis.unitId, SAMPLE_CARD_FALLBACK.Hindustanis.building, SAMPLE_CARD_FALLBACK.Hindustanis.unit),
+        },
       ]
     : [];
+
+  const lithCap = relicResult?.lithuanianTiers[0]?.cap ?? 4;
+  const lithUnits = data?.lithuanians.units.map((u) => u.zh).join('、') ?? '骑士、重装骑士、游侠、烈堤司、精锐烈堤司';
+  const lithUnitsText = lithUnits.replace(/、([^、]+)$/, '与$1');
+
+  const handleJumpToCiv = () => {
+    const target = civHeadingRef.current;
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  };
+
+  const handleRetryRelic = () => {
+    const heading = threeHeadingRef.current;
+    if (heading) {
+      heading.focus({ preventScroll: true });
+      ensureDashboardElementUnobscured(heading);
+    }
+    onRetry();
+  };
+
+  const baselineGold = threeRelic?.baselineGoldPerMin ?? (singleRelic ? singleRelic.genericGold * 3 : 90);
+  const twoRelicPerMin = singleRelic ? singleRelic.genericGold * 2 : 60;
+  const knightEntry = resolveCatalogPair(ctx, 101, 38, '1 座马厩', '骑士');
 
   return (
     <EconomySection
       id="dash-econ-relic"
       kicker="PASSIVE GOLD & RELICS"
       title="非金矿产金与圣物杠杆"
-      desc={<>将「零人口圣物」与「按经济人口持续产金」严格分栏，并按每分钟金耗核算 <Num>3 件</Num>普通圣物能否撑起单座建筑的持续生产及完整前提。</>}
+      desc={<>看板只读。去持续生产页调 <Num>0–20 件</Num>圣物或切换敌方无神论。</>}
     >
-      {error ? (
-        <DashboardSliceError sliceLabel="圣物收益" onRetry={onRetry} />
-      ) : pending || !relicResult || !singleRelic ? (
-        <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在加载「圣物收益」数据…</div>
-      ) : (
-        <div className="econ-relic-grid ds-grid-2">
-          <EconomyCard
-            title={<>常规圣物与特殊文明（占 <Num>0 人口</Num>）</>}
-            note={<><Num>{relicResult.baselineCount} 个</Num>文明为 <Num>2 件</Num> · <Num>60 金/分</Num>、<Num>10 分钟 600 金</Num>常规基线。去持续生产看村民抵扣（城堡时代示例产线）。</>}
-          >
-            <div className="econ-relic-rows ds-grid-sm">
-              {specialRelicRows.map((r) => (
-                <Link key={r.key} className="econ-relic-row" to={r.to}>
-                  <strong>{r.name}</strong>
-                  <span>{r.value}</span>
-                  <em>{r.note}</em>
-                </Link>
-              ))}
-            </div>
-            <p className="econ-inline-note ds-inset ds-text2-xs">
-              单件每分钟基准：常规 <Num>{fmtCompact(singleRelic.genericGold)} 金/分</Num> · 阿兹特克 <Num>{fmtCompact(singleRelic.aztecsGold)} 金/分</Num> · 印度斯坦大干道 <Num>{fmtCompact(singleRelic.hindustanisGtrGold)} 金/分</Num> · 勃艮第 <Num>{fmtCompact(singleRelic.burgundiansGold)} 金</Num> + <Num>{fmtCompact(singleRelic.burgundiansFood)} 食/分</Num>（敌方无神论使圣物产金减半至 <Num>{fmtCompact(singleRelic.atheismGold)} 金/分</Num>）。
-            </p>
-            {armenians?.warnings.length ? <p className="econ-inline-note ds-inset ds-text2-xs">{joinWarnings(armenians.warnings)}</p> : null}
-          </EconomyCard>
+      <div className="er-top-actions">
+        {relicReady && (
+          <button type="button" className="btn btn-secondary er-action-btn" onClick={handleJumpToCiv}>
+            <span>文明收益与加攻</span>
+            <Icon name="arrow-down" />
+          </button>
+        )}
+        <Link
+          className="btn btn-secondary er-action-btn"
+          to="/production?sup=1&relics=3"
+          data-dash-return-key="relic:custom"
+          aria-label="去持续生产调件数（打开圣物供给，可调 0–20 件与敌方无神论）"
+        >
+          <span>去持续生产调件数</span>
+          <Icon name="arrow-right" />
+        </Link>
+      </div>
 
-          <EconomyCard icon={<Icon name="church" />} title="立陶宛圣物加攻档位" note={<>每多存 <Num>1 件</Num>圣物为骑士系加 <Num>1 攻</Num>（上限 <Num>+4</Num>），产金仍按左侧常规速度计算。去持续生产看村民抵扣（城堡时代示例产线）。</>}>
-            <div className="econ-lithuania-grid ds-grid-2-sm">
+      <div className="er-block" id="dash-econ-three-relics">
+        <div className="er-block-head">
+          <h3 id="dash-econ-three-relics-title" ref={threeHeadingRef} tabIndex={-1} className="er-h3">
+            <Icon name="factory" />
+            <span className="econ-heading-text"><Num>3 件</Num>普通圣物能让一座建筑不停产吗？</span>
+          </h3>
+          {relicReady && (
+            <>
+              <p className="er-direct-answer">
+                帝王时代，<Num>3 件</Num>圣物供 <strong><Num>{fmtCompact(baselineGold)} 金/分</Num></strong>。罗马重型弩炮够用，勃艮第火枪手只在无征招时够用。
+              </p>
+              <p className="er-compare-rule">
+                默认敌方无神论未生效。训练耗时和征招会影响金耗，按每分钟训练金耗比较 <Num>{fmtCompact(baselineGold)} 金/分</Num>，不拿单位单价直比 <Num>{fmtCompact(baselineGold)}</Num>。
+              </p>
+            </>
+          )}
+        </div>
+
+        {error ? (
+          <DashboardSliceError sliceLabel="圣物收益" onRetry={handleRetryRelic} />
+        ) : pending || !relicReady ? (
+          <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在加载「圣物收益」数据…</div>
+        ) : treesError ? (
+          <DashboardSliceError sliceLabel="3 圣物产线收支" onRetry={onRetryTrees ?? onRetry} />
+        ) : treesPending || !threeRelic ? (
+          <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在核算 3 圣物产线收支…</div>
+        ) : (
+          <div className="er-three-groups">
+            <div className="er-group">
+              <header className="er-group-head">
+                <h4 className="er-h4">纯 <Num>3 件</Num>圣物 · 单座供兵</h4>
+                <span className="er-group-count"><Num>{orderedPureItems.length} 项</Num></span>
+              </header>
+              <ol className="er-pure-grid">
+                {orderedPureItems.map((item) => (
+                  <PureThreeRelicCard key={item.id} item={item} baselineGoldPerMin={threeRelic.baselineGoldPerMin} ctx={ctx} relicData={data} />
+                ))}
+              </ol>
+            </div>
+            {threeRelic.jointSupplyItems.length > 0 && (
+              <div className="er-group">
+                <header className="er-group-head">
+                  <h4 className="er-h4">联合供给 · <Num>3 件</Num>圣物另加渔船</h4>
+                  <span className="er-group-count"><Num>{threeRelic.jointSupplyItems.length} 项</Num></span>
+                </header>
+                {threeRelic.jointSupplyItems.map((item) => (
+                  <JointThreeRelicCard key={item.id} item={item} baselineGoldPerMin={threeRelic.baselineGoldPerMin} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {relicReady && relicResult && singleRelic && (
+        <div className="econ-relic-grid er-civ-section" aria-labelledby="dash-econ-civ-relics-title">
+          <h3 id="dash-econ-civ-relics-title" ref={civHeadingRef} tabIndex={-1} className="er-h3">文明圣物收益与立陶宛加攻</h3>
+
+          <article className="er-civ-panel">
+            <header className="er-panel-head">
+              <h4 className="er-h4"><Num>1 件</Num>圣物 · 每分钟收益</h4>
+              <span className="er-panel-meta">占 <Num>0 人口</Num></span>
+            </header>
+            <ul className="er-single-grid">
+              {[
+                { label: '常规', val: <Num>{fmtCompact(singleRelic.genericGold)} 金/分</Num> },
+                { label: '阿兹特克', val: <Num>{fmtCompact(singleRelic.aztecsGold)} 金/分</Num> },
+                { label: '印度斯坦（大干道）', val: <Num>{fmtCompact(singleRelic.hindustanisGtrGold)} 金/分</Num> },
+                { label: '勃艮第', val: <><Num>{fmtCompact(singleRelic.burgundiansGold)} 金/分</Num> + <Num>{fmtCompact(singleRelic.burgundiansFood)} 食/分</Num></> },
+              ].map((entry) => (
+                <li key={entry.label} className="er-single-item">
+                  <span className="er-single-label">{entry.label}</span>
+                  <span className="er-single-val">{entry.val}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="er-premise-notes">
+              <p>
+                <strong>敌方无神论</strong>　默认未生效。敌方匈奴研究后，圣物产金减半，常规每件从 <Num>{fmtCompact(singleRelic.genericGold)} 金/分</Num>降至 <Num>{fmtCompact(singleRelic.atheismGold)} 金/分</Num>。请按本局情况到持续生产页切换复算。
+              </p>
+              <p>
+                <strong>亚美尼亚</strong>　已存放的免费圣物计入总数，持续生产页不会额外再加 <Num>1 件</Num>。
+              </p>
+            </div>
+          </article>
+
+          <article className="er-civ-panel">
+            <header className="er-panel-head">
+              <h4 className="er-h4"><Num>2 件</Num>圣物 · 城堡时代文明示例</h4>
+            </header>
+            <p className="er-panel-desc">
+              <Num>{relicResult.baselineCount} 个</Num>文明按常规产金，每分钟产 <Num>{fmtCompact(twoRelicPerMin)} 金</Num>，<Num>10 分钟</Num>共 <Num>{fmtCompact(twoRelicPerMin * 10)} 金</Num>。选一个示例，去持续生产页查看村民抵扣。
+            </p>
+            <div className="er-sample-grid">
+              {sampleRelicCards.map((card) => {
+                const civ = civByEn(card.key);
+                return (
+                  <Link key={card.key} className="er-sample-card" to={card.to} data-dash-return-key={`relic:sample:${card.key}`}>
+                    <span className="er-sample-head">{civ && <CivIcon c={civ} alt="" />}<span>{card.name}</span></span>
+                    <span className="er-sample-cond">{card.note}</span>
+                    <span className="er-sample-rates">
+                      <strong className="er-sample-main-rate">{card.rate}</strong>
+                      <span className="er-sample-total">{card.total}</span>
+                    </span>
+                    <span className="er-card-entry-meta">
+                      <span>城堡时代 · <Num>2 件</Num>圣物</span>
+                      <span>{card.entry}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </article>
+
+          <article className="er-civ-panel">
+            <header className="er-panel-head">
+              <h4 className="er-h4 ds-row-sm"><Icon name="church" /><span>立陶宛 · <Num>1–4 件</Num>圣物加攻</span></h4>
+            </header>
+            <p className="er-panel-desc">
+              每多存 <Num>1 件</Num>圣物加 <Num>1 攻</Num>，上限 <Num>+{lithCap} 攻</Num>。适用于{lithUnitsText}。按常规速度产金，每件 <Num>{fmtCompact(singleRelic.genericGold)} 金/分</Num>。
+            </p>
+            <div className="er-lith-grid">
               {relicResult.lithuanianTiers.map((tier) => (
-                <Link key={tier.count} className="econ-lithuania-tier" to={tier.href}>
-                  <strong><Num>{tier.count} 件</Num></strong>
-                  <span className="econ-accent"><Num>+{tier.bonus} 攻</Num></span>
-                  <em><Num>{fmtCompact(tier.goldPerMinute)} 金/分</Num></em>
+                <Link key={tier.count} className="er-lith-card" to={tier.href} data-dash-return-key={`relic:tier:${tier.count}`}>
+                  <span className="er-lith-count"><Num>{tier.count} 件</Num></span>
+                  <strong className="er-lith-bonus"><Num>+{tier.bonus} 攻</Num></strong>
+                  <span className="er-lith-gold"><Num>{fmtCompact(tier.goldPerMinute)} 金/分</Num></span>
+                  <span className="er-card-entry-meta">
+                    <span>城堡时代</span>
+                    <span>{knightEntry}</span>
+                  </span>
                 </Link>
               ))}
             </div>
-            <p className="econ-inline-note ds-inset ds-text2-xs">上限 <Num>+4 攻</Num>；适用于骑士、重装骑士、游侠、烈堤司与精锐烈堤司。</p>
-          </EconomyCard>
+          </article>
         </div>
       )}
 
       <div className="econ-subblock ds-grid" id="dash-econ-passive-gold">
-        <div className="econ-subhead">
+        <div className="econ-subhead er-passive-subhead">
           <div>
-            <h3><Icon name="scale" /><span className="econ-heading-text">按经济人口持续产金榜（非贸易可再生源）</span></h3>
-            <p>按每实际经济人口每分钟产金降序排列；零人口圣物无法作此分母，单独列于上方。</p>
+            <h3 className="er-h3">
+              <Icon name="scale" />
+              <span className="econ-heading-text">
+                <span className="er-title-part">按经济人口持续产金榜</span>
+                <span className="er-title-part">（非贸易可再生源）</span>
+              </span>
+            </h3>
+            <p>按每个经济人口每分钟的产金量从高到低排列。{relicReady ? '圣物不占人口，单独列于上方。' : '圣物不占人口，不参加本榜。'}</p>
           </div>
-          {passiveRows && <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>}
+          {passiveRows && (
+            <div className="er-passive-meta">
+              <span className="dash-count-pill num nw">{passiveRows.length} 项可再生源</span>
+              <span className="er-passive-hint">帝王时代 · 去持续生产</span>
+            </div>
+          )}
         </div>
         {treesError ? (
           <DashboardSliceError sliceLabel="非贸易可再生金源" onRetry={onRetryTrees ?? onRetry} />
@@ -139,10 +313,10 @@ export default function EconomyRelicSection({
             {passiveRows.map(({ rank, tied, item }) => {
               const civ = civByEn(item.civ);
               return (
-                <li key={item.key} className="econ-passive-row ds-card" data-passive-gold-key={item.key}>
+                <li key={item.key} className="econ-passive-row ds-card" data-passive-gold-key={item.key} data-dash-return-scope={`relic:gold:${item.key}`}>
                   <div className="econ-passive-rank"><DashboardRankBadge rank={rank} tied={tied} /></div>
                   <div className="econ-passive-source">
-                    <span className="econ-civ-inline ds-row-sm">{civ && <CivIcon c={civ} />}<strong>{item.civZh} · {item.sourceLabel}</strong></span>
+                    <span className="econ-civ-inline ds-row-sm">{civ && <CivIcon c={civ} alt="" />}<strong>{item.civZh} · {item.sourceLabel}</strong></span>
                     <span className="econ-passive-cond ds-muted-xs"><NumText text={item.conditionLabel} /></span>
                   </div>
                   <div className="econ-passive-metric">
@@ -154,7 +328,12 @@ export default function EconomyRelicSection({
                   </div>
                   <p className="econ-passive-note ds-text2-xs"><NumText text={item.detailNote} /></p>
                   <div className="econ-passive-action">
-                    <Link className="btn btn-secondary econ-row-btn" to={item.href}>
+                    <Link
+                      className="btn btn-secondary econ-row-btn"
+                      to={item.href}
+                      data-dash-return-key={`relic:gold:${item.key}`}
+                      aria-label={`去持续生产（${item.civZh} · ${item.sourceLabel}，帝王时代）`}
+                    >
                       <span className="econ-btn-label">去持续生产</span>
                       <Icon name="arrow-right" />
                     </Link>
@@ -165,43 +344,8 @@ export default function EconomyRelicSection({
           </ol>
         )}
         <p className="econ-inline-note ds-inset ds-text2-xs">
-          排除项：有限石矿（波兰采石换金）、有限鱼源（深海鱼/岸鱼）、战斗或拆建事件产金以及一次性科技产金，均不列入可持续被动产金榜。
+          本榜不含波兰采石换金等有限矿源、深海鱼和岸鱼等有限鱼源、战斗或拆建事件产金及一次性科技产金。团战商路另列 <Num>7 项</Num>固定机制，不估算动态贸易金率。
         </p>
-      </div>
-
-      <div className="econ-subblock ds-grid" id="dash-econ-three-relics">
-        <div className="econ-subhead">
-          <div>
-            <h3><Icon name="factory" /><span className="econ-heading-text"><Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）单建筑产线收支映射</span></h3>
-            <p>
-              按帝王时代、<Num>3 件</Num>普通圣物（<Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)} 金/分</Num>）、无神论未生效比较每分钟训练金耗（不拿单位单价直比 <Num>{fmtCompact(threeRelic?.baselineGoldPerMin ?? 90)}</Num>）；左栏看黄金收支，右栏看完整持续生产前提。
-            </p>
-          </div>
-        </div>
-        {error ? (
-          <p className="econ-inline-note ds-inset ds-text2-xs">圣物数据暂未加载，请点击上方「圣物收益」区域的重新加载按钮恢复 <Num>3 件</Num>圣物单建筑产线收支映射。</p>
-        ) : treesError ? (
-          <DashboardSliceError sliceLabel="3 圣物产线收支" onRetry={onRetryTrees ?? onRetry} />
-        ) : pending || treesPending || !threeRelic ? (
-          <div className="econ-loading compact ds-grid" role="status" aria-live="polite" aria-busy="true">正在核算 3 圣物产线收支…</div>
-        ) : (
-          <div className="econ-three-groups">
-            {[
-              { cls: '', title: <>纯 <Num>3 件</Num>圣物组</>, desc: <>仅凭 <Num>3 件</Num>圣物（<Num>{fmtCompact(threeRelic.baselineGoldPerMin)} 金/分</Num>）对照单座建筑金耗</>, items: threeRelic.pureRelicItems },
-              { cls: ' joint', title: <><Num>3 件</Num>圣物 + 专属非金矿联合供给组</>, desc: '纯 3 件圣物无法覆盖，须叠加专属供给来源并计入供给人口', items: threeRelic.jointSupplyItems },
-            ].map((group) => (
-              <div key={group.cls || 'pure'} className={`econ-three-group${group.cls} ds-card`}>
-                <header className="econ-three-group-head ds-wrap">
-                  <h4>{group.title}</h4>
-                  <span>{group.desc}</span>
-                </header>
-                <ol className="econ-three-list ds-grid-sm ds-list-reset">
-                  {group.items.map((item) => <ThreeRelicRow key={item.id} item={item} />)}
-                </ol>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </EconomySection>
   );
