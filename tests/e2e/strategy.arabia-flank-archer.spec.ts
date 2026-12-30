@@ -472,3 +472,79 @@ test('F1-F5 case study viewer: focus-one, keyboard nav, F2 comparison, details r
     }
   }
 });
+
+test('F1-F5 mobile fixed-dock clearance, card widths, and 1024->768 reflow focus visibility (issue 2689)', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const waitScroll = async (p: typeof page) => {
+    let last = -1;
+    await expect.poll(async () => {
+      const y = await p.evaluate(() => Math.round(window.scrollY));
+      const same = y === last;
+      last = y;
+      return same;
+    }, { intervals: [100, 120, 150], timeout: 4000 }).toBe(true);
+  };
+  const hitCheck = (p: typeof page, sels: readonly string[]) => p.evaluate((ids) => {
+    const tb = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+      .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+    const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+    return ids.map((sel) => {
+      const el = document.querySelector(sel)!;
+      const r = el.getBoundingClientRect();
+      const pts: [number, number][] = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2], [r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2]];
+      const misses = pts.filter(([x, y]) => { const h = document.elementFromPoint(x, y); return !h || (h !== el && !el.contains(h)); }).length;
+      return { sel, top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb), dkTop: Math.round(dkTop), misses };
+    });
+  }, sels);
+  for (const [w, h, targetY, expCardW] of [[360, 800, 520, 336], [390, 844, 564, 358]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+    const p = await ctx.newPage();
+    await openRoute(p, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', { viewport: { width: w, height: h }, waitFonts: true });
+    await p.locator('[data-testid="af-case-studies"]').waitFor();
+    const cardW = await p.evaluate(() => Math.round(document.querySelector('[data-testid="af-case-studies"]')!.getBoundingClientRect().width));
+    expect(Math.abs(cardW - expCardW), `af ${w} cardW=${cardW}`).toBeLessThanOrEqual(1);
+    await p.locator('#af-cs-btn-F5').tap();
+    await waitScroll(p);
+    await p.evaluate((y) => { const r = document.getElementById('af-cs-btn-F2')!.getBoundingClientRect(); window.scrollBy({ top: r.top - y, behavior: 'auto' }); }, targetY);
+    await nextFrames(p, 2);
+    await p.locator('#af-cs-btn-F2').tap();
+    await waitScroll(p);
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('af-cs-btn-F2');
+    for (const r of await hitCheck(p, ['#af-cs-detail-btn-F2', '#af-cs-replay-F2'])) {
+      expect(r.misses, `af ${w} ${r.sel} hit misses`).toBe(0);
+      expect(r.bottom, `af ${w} ${r.sel} above dock`).toBeLessThanOrEqual(r.dkTop - 10);
+      expect(r.top, `af ${w} ${r.sel} below topbar`).toBeGreaterThanOrEqual(r.tb);
+    }
+    const hTop = await p.evaluate(() => ({ top: document.getElementById('af-cs-btn-F2')!.getBoundingClientRect().top, tb: document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0 }));
+    expect(hTop.top, `af ${w} heading below topbar`).toBeGreaterThanOrEqual(hTop.tb);
+    if (w === 360) {
+      await p.locator('#af-cs-btn-F1').tap();
+      await waitScroll(p);
+      await p.evaluate(() => { const r = document.getElementById('af-cs-detail-btn-F1')!.getBoundingClientRect(); window.scrollBy({ top: r.top - 670, behavior: 'auto' }); });
+      await nextFrames(p, 2);
+      await p.locator('#af-cs-detail-btn-F1').tap();
+      await waitScroll(p);
+      const rowCheck = await p.evaluate(() => {
+        const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock')).find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+        const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+        const first = document.querySelector('#af-cs-detail-panel-F1 .st-cs-detail-row')!.getBoundingClientRect();
+        return { bottom: Math.round(first.bottom), dkTop: Math.round(dkTop) };
+      });
+      expect(rowCheck.bottom, 'af 360 F1 first detail above dock').toBeLessThanOrEqual(rowCheck.dkTop - 10);
+    }
+    await ctx.close();
+  }
+  await openRoute(page, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', { viewport: { width: 1024, height: 768 }, waitFonts: true });
+  await page.locator('#af-cs-btn-F2').click();
+  await page.locator('#af-cs-detail-btn-F2').click();
+  await expect(page.locator('#af-cs-detail-btn-F2')).toBeFocused();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await nextFrames(page, 4);
+  await waitScroll(page);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('af-cs-detail-btn-F2');
+  await expect(page.locator('#af-cs-detail-btn-F2')).toHaveAttribute('aria-expanded', 'true');
+  const [rf] = await hitCheck(page, ['#af-cs-detail-btn-F2']);
+  expect(rf!.top).toBeGreaterThanOrEqual(rf!.tb);
+  expect(rf!.bottom).toBeLessThanOrEqual(rf!.dkTop);
+});

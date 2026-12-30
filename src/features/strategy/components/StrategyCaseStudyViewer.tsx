@@ -27,8 +27,18 @@ export interface StrategyCaseStudyViewerProps {
 const TOKEN_RE =
   /(\d+(?:,\d{3})*(?:\.\d+)?\s*[–-]\s*\d+(?:,\d{3})*(?:\.\d+)?\s*秒|\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?:\d+|\d+(?:\.\d+)?×|\d+(?:,\d{3})*(?:\.\d+)?\s*(?:秒|资|HP|血|食|次|名|局|胜|组|骑|%|斥候|步弓|武士|掷矛|长矛|铁匠|科)|(?<![A-Za-z\d])\d+(?:,\d{3})*(?:\.\d+)?(?!D\b|\d))/gu;
 
+const TECH_TOKEN_RE = /([^：、。；，\s]+(?:（[^）]*）)?[：、。；，]?)/gu;
+
 function renderTokens(text: string): ReactNode {
   return text.split(TOKEN_RE).map((part, i) => (i % 2 === 1 ? <span key={i} className="num nw">{part}</span> : part));
+}
+
+function renderTechLine(text: string): ReactNode {
+  const parts = text.match(TECH_TOKEN_RE);
+  if (!parts) return text;
+  return parts.map((part, i) => (
+    <span key={i} className="nw">{i > 0 && <wbr />}{part}</span>
+  ));
 }
 
 function getSafeViewportBounds(): { top: number; bottom: number } {
@@ -37,8 +47,10 @@ function getSafeViewportBounds(): { top: number; bottom: number } {
   const top = (topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : 0) + 10;
 
   let bottom = window.innerHeight - 10;
-  const dock = document.querySelector<HTMLElement>('.calc-dock');
-  if (dock && dock.isConnected && getComputedStyle(dock).position === 'fixed') {
+  // 手机端 .calc-dock 常为 display: contents（高度 0），实际 fixed 吸底的是外层 .tool-head-actions.tool-head-dock-fixed（issue 2689）。
+  const docks = document.querySelectorAll<HTMLElement>('.tool-head-actions.tool-head-dock-fixed, .calc-dock');
+  for (const dock of docks) {
+    if (!dock.isConnected || getComputedStyle(dock).position !== 'fixed') continue;
     const dockRect = dock.getBoundingClientRect();
     if (dockRect.height > 0) bottom = Math.min(bottom, dockRect.top - 10);
   }
@@ -62,11 +74,11 @@ function ensureRangeVisible(topEl: Element | null, bottomEl: Element | null): vo
   const span = botRect.bottom - topRect.top;
   const avail = safeBottom - safeTop;
   if (span <= avail) {
-    if (topRect.top < safeTop) scrollDelta(topRect.top - safeTop);
-    else if (botRect.bottom > safeBottom) scrollDelta(botRect.bottom - safeBottom);
+    if (topRect.top < safeTop) scrollDelta(Math.floor(topRect.top - safeTop));
+    else if (botRect.bottom > safeBottom) scrollDelta(Math.ceil(botRect.bottom - safeBottom));
     return;
   }
-  scrollDelta(topRect.top - safeTop);
+  scrollDelta(Math.floor(topRect.top - safeTop));
 }
 
 interface PendingScrollAction {
@@ -204,7 +216,7 @@ export function StrategyCaseStudyViewer({
   const detailsPanelId = (id: string) => `${sectionPrefix}-cs-detail-panel-${id}`;
   const replayLinkId = (id: string) => `${sectionPrefix}-cs-replay-${id}`;
 
-  // 断点切换（> 900px <-> <= 900px）时保留当前组、明细开合与同名控件焦点。
+  // 断点切换（> 900px <-> <= 900px）时保留当前组、明细开合与同名控件焦点；仅原焦点属战例区且重排后离屏时就近滚入安全区。
   useLayoutEffect(() => {
     const changed = prevCompactRef.current !== isCompact;
     prevCompactRef.current = isCompact;
@@ -215,6 +227,11 @@ export function StrategyCaseStudyViewer({
     if (el && document.activeElement !== el) {
       el.focus({ preventScroll: true });
     }
+    const raf = window.requestAnimationFrame(() => {
+      const target = document.getElementById(savedId);
+      if (target) ensureRangeVisible(target, target);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [isCompact]);
 
   // 仅在用户主动切组或开合明细后的稳定帧做视口避让，不干扰初次挂载与条件联动。
@@ -365,7 +382,9 @@ export function StrategyCaseStudyViewer({
                       <dt>{renderTokens(row.label)}</dt>
                       <dd>
                         {row.lines.map((line) => (
-                          <span key={line} className="st-cs-detail-line">{renderTokens(line)}</span>
+                          <span key={line} className="st-cs-detail-line">
+                            {row.label === '双方科技' ? renderTechLine(line) : renderTokens(line)}
+                          </span>
                         ))}
                       </dd>
                     </div>

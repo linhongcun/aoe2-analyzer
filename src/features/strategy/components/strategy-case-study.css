@@ -354,7 +354,7 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--color-text);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .st-cs-detail-line {
@@ -454,6 +454,7 @@
 
 @media (max-width: 480px) {
   .st-cs-section {
+    margin-inline: calc(-1 * var(--space-4));
     padding: var(--space-3) var(--space-4);
   }
 
