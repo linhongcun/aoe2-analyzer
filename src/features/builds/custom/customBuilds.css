@@ -145,7 +145,7 @@
 #builds.pane .cbo-result .tl-card, #builds.pane .cbo-result .sbx-ms-shell { margin: 0; }
 #builds.pane .cbo-result .tl-steps { margin: 0 calc(var(--space-4) - var(--space-6) - 1px); }
 /* —— 移动端摘要抽屉与单栏吸底条 —— */
-#builds.pane .cbo-summary-sheet-root { position: fixed; inset: 0; z-index: 80; display: grid; align-items: end; }
+#builds.pane .cbo-summary-sheet-root { position: fixed; inset: 0; z-index: var(--z-modal-elevated); display: grid; align-items: end; }
 #builds.pane .cbo-summary-sheet-mask { position: absolute; inset: 0; border: 0; background: var(--color-scrim); cursor: pointer; }
 #builds.pane .cbo-summary-sheet { position: relative; z-index: 1; width: min(100%, 540px); max-height: calc(100dvh - var(--space-6)); margin-inline: auto; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border); border-bottom: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-bg); box-shadow: var(--shadow-3); }
 #builds.pane .cbo-summary-sheet-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-3) 0; background: var(--color-bg); }
@@ -155,7 +155,7 @@
 #builds.pane .cbo-sheet-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border); border-radius: 50%; background: var(--color-control); color: var(--color-text); }
 #builds.pane .cbo-summary-sheet .cbo-steady-head { display: none; }
 #builds.pane .cbo-summary-sheet .cbo-steady { flex: 1 1 auto; min-height: 0; margin: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom)); overflow: hidden; border-radius: var(--radius-lg); box-shadow: none; }
-#builds.pane .cbo-mobile-actions { position: fixed; z-index: 10; right: 0; bottom: 0; left: 0; display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface); box-shadow: 0 -1px 0 var(--color-border); }
+#builds.pane .cbo-mobile-actions { position: fixed; z-index: var(--z-sticky-bar); right: 0; bottom: 0; left: 0; display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-surface); box-shadow: 0 -1px 0 var(--color-border); }
 #builds.pane .cbo-mobile-actions.cbo-mobile-setup { grid-template-columns: minmax(0, 1fr) minmax(132px, auto); align-items: stretch; }
 #builds.pane .cbo-mobile-actions button.cbo-mobile-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; white-space: nowrap; }
 #builds.pane .cbo-mobile-actions button.cbo-mobile-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }

@@ -207,7 +207,7 @@
 }
 #builds.pane .cbo-start-notice-btn.is-primary { border-color: var(--color-accent-border); background: var(--color-accent); color: var(--color-on-accent); }
 
-#builds.pane .cbo-switch-modal-root { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: var(--space-4); }
+#builds.pane .cbo-switch-modal-root { position: fixed; inset: 0; z-index: var(--z-modal-top); display: grid; place-items: center; padding: var(--space-4); }
 #builds.pane .cbo-switch-modal-scrim { position: absolute; inset: 0; background: var(--color-scrim); }
 #builds.pane .cbo-switch-modal {
   position: relative;

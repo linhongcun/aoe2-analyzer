@@ -195,7 +195,7 @@
 #sim-tech-audit .sta-civ-wrap .cp-panel {
   max-height: var(--audit-cp-max-h, 440px);
   overflow-y: auto;
-  z-index: 62;
+  z-index: calc(var(--z-picker) + 2);
 }
 @media (min-width: 901px) {
   #sim-tech-audit .sta-civ-wrap .cp-panel { left: auto; right: 0; width: min(380px, 90vw); }

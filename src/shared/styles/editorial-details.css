@@ -84,7 +84,7 @@
 }
 .detail-copy-tip {
   position: absolute;
-  z-index: 8;
+  z-index: var(--z-sticky-header);
   top: calc(100% + 6px);
   right: 0;
   padding: 4px 8px;
@@ -103,7 +103,7 @@
 .detail-copy-button.is-icon-only:is(:hover, :focus-visible) + .detail-copy-tip { opacity: 1; visibility: visible; }
 .detail-copy-toast {
   position: absolute;
-  z-index: 8;
+  z-index: var(--z-sticky-header);
   top: calc(100% + 8px);
   right: 0;
   display: inline-flex;
@@ -128,7 +128,7 @@
 }
 .detail-copy-fallback {
   position: absolute;
-  z-index: 5;
+  z-index: var(--z-sticky);
   top: calc(100% + 8px);
   right: 0;
   width: min(300px, 70vw);

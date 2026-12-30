@@ -4,7 +4,7 @@
   left: 0;
   right: 0;
   top: 100%;
-  z-index: 20;
+  z-index: var(--z-header);
   margin-top: var(--space-1);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface);

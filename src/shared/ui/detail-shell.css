@@ -13,9 +13,9 @@
   box-shadow: none;
   text-align: left;
 }
-.dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: 10; }
+.dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: var(--z-sticky-bar); }
 @media (max-width: 900px) {
-  .dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: 60; }
+  .dh-hero:has(.cp-panel, .detail-copy-fallback, .detail-copy-toast, .detail-copy-button.is-icon-only:is(:hover, :focus-visible)) { z-index: var(--z-picker); }
 }
 
 /* 独立背景裁剪层：所有背景图、纯令牌渐变与遮罩在此裁剪，外层 .dh-hero 恒为 overflow: visible 防裁弹层 */

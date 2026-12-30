@@ -106,7 +106,7 @@
   #buildings #bgrid[data-view='compact'] .b-head {
     position: sticky;
     top: var(--ec-header-h, var(--nav-h, 64px));
-    z-index: 8;
+    z-index: var(--z-sticky-header);
     padding: var(--space-2) 14px;
     border-radius: 0;
     box-shadow: var(--shadow-1);

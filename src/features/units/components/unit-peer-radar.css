@@ -113,7 +113,7 @@
 #unit.ud .ud-rhythm-strip [data-t='rof-reason'] { font-family: var(--font-sans); font-size: 13px; font-weight: 500; }
 
 /* 样本与来源原生模态 */
-.ud-modal-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--color-text) 48%, transparent); }
+.ud-modal-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; padding: var(--space-4); background: color-mix(in srgb, var(--color-text) 48%, transparent); }
 .ud-modal-panel { display: flex; flex-direction: column; width: 100%; max-width: 580px; max-height: 90dvh; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-2); overflow: hidden; }
 .ud-modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
 .ud-modal-head h2 { margin: 0; font-size: 18px; line-height: 1.3; }

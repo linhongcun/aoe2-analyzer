@@ -366,7 +366,7 @@
   #list .cat-toolbar-slot.is-sticky-toolbar .cat-filter-card {
     position: sticky;
     top: calc(var(--civ-header-h, 64px) + 4px);
-    z-index: 12;
+    z-index: var(--z-sticky-toolbar);
   }
   #list .cat-toolbar-slot.is-sticky-toolbar .cat-result-bar { margin-bottom: var(--space-3); }
   #list .civ-layout.has-side-panel { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; }

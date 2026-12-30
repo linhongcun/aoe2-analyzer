@@ -65,10 +65,10 @@
 }
 .ec-tool-field .civpick { display: block; width: 100%; min-width: 0; }
 .ec-tool-field .cp-trigger { display: flex; width: 100%; min-width: 0; }
-.cp-mask { position: fixed; inset: 0; z-index: 60; }
+.cp-mask { position: fixed; inset: 0; z-index: var(--z-picker); }
 .cp-panel {
   position: absolute;
-  z-index: 61;
+  z-index: calc(var(--z-picker) + 1);
   top: calc(100% + 4px);
   left: 0;
   width: 420px;

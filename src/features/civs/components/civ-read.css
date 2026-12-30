@@ -59,7 +59,7 @@
 
 /* 顶栏面包屑与页头控制条 */
 .civ-read header.civ-identity { overflow: visible; margin-bottom: 0; padding-bottom: var(--space-4); background: transparent; }
-.civ-read .civ-identity:has(.cp-panel) { z-index: 10; }
+.civ-read .civ-identity:has(.cp-panel) { z-index: var(--z-sticky-bar); }
 .civ-read .civ-identity .dh-hero-bg { display: none; }
 .civ-read .civ-identity .dh-hero-top {
   z-index: 3;
@@ -94,7 +94,7 @@
 .civ-read .civ-top-actions .detail-copy.is-icon-only:has(.detail-copy-fallback) { display: contents; }
 .civ-read .civ-top-actions .detail-copy-fallback { position: static; grid-column: 1 / -1; width: 100%; max-width: none; box-shadow: none; background: var(--color-surface-2); }
 .civ-read .civ-top-actions .detail-copy-fallback input { position: static; color: var(--color-text); background: var(--color-bg); }
-.civ-read .civ-top-actions :is(.detail-copy-toast, .detail-copy-tip) { z-index: 20; }
+.civ-read .civ-top-actions :is(.detail-copy-toast, .detail-copy-tip) { z-index: var(--z-header); }
 @media (min-width: 901px) {
   .civ-read .civ-top-actions .cp-panel { left: auto; right: 0; }
 }
@@ -222,7 +222,7 @@
 .civ-read .brow-action { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); color: var(--color-muted); background: transparent; cursor: pointer; }
 .civ-read .brow-action:hover, .civ-read .brow-action:active, .civ-read .brow-action:focus-visible { color: var(--color-link); background: var(--color-link-soft); }
 .brow-action-icon { display: block; width: 16px; height: 16px; }
-.civ-bonus-action-tip { position: fixed; z-index: 60; max-width: calc(100vw - 16px); padding: 6px 0; }
+.civ-bonus-action-tip { position: fixed; z-index: var(--z-modal); max-width: calc(100vw - 16px); padding: 6px 0; }
 .civ-bonus-action-tip-bubble { display: block; padding: 4px 9px; border-radius: 6px; color: var(--color-bg); background: var(--color-text); box-shadow: var(--shadow-2); font-size: 12px; line-height: 18px; white-space: nowrap; }
 .civ-read .brow .civ-bonus-warning {
   margin: 0 12px 12px;
@@ -332,8 +332,8 @@
 .civ-tt-frame { position: relative; isolation: isolate; margin-top: 8px; min-width: 0; }
 .civ-techtree .tscroll { margin: 0; }
 .civ-techtree .tscroll :where(a.tbld, a.tcell):focus-visible { outline: 2px solid var(--color-focus); outline-offset: -3px; }
-.civ-techtree .civ-tt-frame.can-scroll-x:not(.is-start)::before { content: ''; position: absolute; top: 75px; left: 51px; bottom: 1px; width: 48px; pointer-events: none; background: linear-gradient(90deg, var(--color-surface) 18%, transparent); z-index: 5; }
-.civ-tt-frame.can-scroll-x:not(.is-end)::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 48px; border-radius: 0 10px 10px 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--color-surface) 82%); z-index: 5; }
+.civ-techtree .civ-tt-frame.can-scroll-x:not(.is-start)::before { content: ''; position: absolute; top: 75px; left: 51px; bottom: 1px; width: 48px; pointer-events: none; background: linear-gradient(90deg, var(--color-surface) 18%, transparent); z-index: var(--z-sticky); }
+.civ-tt-frame.can-scroll-x:not(.is-end)::after { content: ''; position: absolute; top: 1px; right: 1px; bottom: 1px; width: 48px; border-radius: 0 10px 10px 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--color-surface) 82%); z-index: var(--z-sticky); }
 .civ-techtree .tother { margin: 10px 0 0; max-width: none; }
 .civ-tt-diff h3 { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
 .civ-tt-skel { height: 468px; margin: 0; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); flex-direction: column; justify-content: center; color: var(--color-muted); font-size: 13px; }
@@ -380,7 +380,7 @@
 }
 @media (max-width: 900px) {
   .civ-read .ds-shell { --ds-gutter: var(--space-6); }
-  .civ-read .civ-identity:has(.cp-panel) { z-index: 60; }
+  .civ-read .civ-identity:has(.cp-panel) { z-index: var(--z-picker); }
   .civ-read .civ-identity .civ-crest { width: 60px; height: 60px; }
 }
 @media (min-width: 721px) and (max-width: 900px) {

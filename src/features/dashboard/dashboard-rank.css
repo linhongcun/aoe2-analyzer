@@ -1,7 +1,7 @@
 /* 展开榜单吸顶操作条、双列排布与窄屏对齐。 */
 #dashboard .dash-rank-scope { min-width: 0; }
 #dashboard .dash-rank-context {
-  position: sticky; top: var(--nav-h); z-index: 8;
+  position: sticky; top: var(--nav-h); z-index: var(--z-sticky-header);
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2) var(--space-3);
   min-height: 64px; margin: 0; padding: 8px 12px 8px 16px;
   border-bottom: 1px solid var(--color-border); border-radius: var(--radius-md) var(--radius-md) 0 0;
@@ -59,7 +59,7 @@
 #dashboard [data-rank-expanded='true'] [data-dash-sticky-table] { overflow: clip; }
 #dashboard [data-rank-expanded='true'] [data-dash-sticky-table] > table { border-collapse: separate; border-spacing: 0; }
 #dashboard [data-rank-expanded='true'] [data-dash-sticky-table] > table > thead > tr > th {
-  position: sticky; top: calc(var(--nav-h) + var(--dash-rank-h, 64px)); z-index: 7; background: var(--color-surface-2);
+  position: sticky; top: calc(var(--nav-h) + var(--dash-rank-h, 64px)); z-index: calc(var(--z-sticky-header) - 1); background: var(--color-surface-2);
   box-shadow: inset 0 -1px 0 var(--color-border), 0 1px 2px color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 #dashboard [data-rank-expanded='true'] :is(.dash-table-wrap, .combat-table-wrap) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }

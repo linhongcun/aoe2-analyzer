@@ -66,7 +66,7 @@
 .fm-ext-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--color-accent); font-size: var(--fs-sm); font-weight: 650; text-decoration: none; }
 
 /* —— 通用模态框与「换搭配」「确认生产建筑」弹层 —— */
-.fm-modal-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--space-4); background: var(--color-scrim); }
+.fm-modal-backdrop { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-4); background: var(--color-scrim); }
 .fm-modal-dialog {
   display: flex; flex-direction: column; gap: var(--space-4); width: min(520px, 100%); max-height: min(82dvh, 700px);
   padding: var(--space-5) var(--space-6); border: 1px solid var(--color-border); border-radius: 22px;
