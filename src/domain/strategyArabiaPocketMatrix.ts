@@ -14,15 +14,16 @@ import {
   effectivePocketMilitaryTechs,
   getPocketBuildingId,
   isBarracksPocketCiv,
+  POCKET_CHAMPI_RUNNER_ID,
   POCKET_KNIGHT_ID,
   POCKET_TECH_BLOODLINES,
   POCKET_TECH_CHAIN_BARDING,
   POCKET_TECH_HUSBANDRY,
 } from './strategyArabiaPocketCodec';
-import { resolvePocketEcoTechs } from './strategyArabiaPocket';
+import { quoteUnitUpgradeCost, resolvePocketEcoTechs } from './strategyArabiaPocket';
 import { findSpatialRouteMetric, readKnownWalkableMetric, techUsableInAge, unitUsableInAge } from './strategyMatrixHelpers';
 import { buildStrategyMixedDuelHref } from './strategyMixLink';
-import type { Trees } from './types';
+import type { Cost, Trees } from './types';
 
 export type PocketTierCode = 'B1' | 'B2' | 'B3' | 'B4' | 'B5';
 
@@ -31,12 +32,16 @@ export interface ArabiaPocketMatrixRow {
   readonly civZh: string;
   readonly tier: PocketTierCode;
   readonly cols: readonly [string, string, string];
+  readonly feudalUnitId: number;
   readonly feudalUnitZh: string;
   readonly feudalHp: number;
   readonly feudalAtk: number;
   readonly feudalSpd: number;
   readonly feudalTrainSec: number;
   readonly feudalAid4v4Sec: number | null;
+  readonly feudalUpgradeCost: Cost | null;
+  readonly feudalUpgradeTimeSec: number | null;
+  readonly castleUnitId: number;
   readonly castleUnitZh: string;
   readonly castleHp: number;
   readonly castleAtk: number;
@@ -129,6 +134,7 @@ export function buildArabiaPocketMatrix56(
     const fTrainSec = fProd.lines[0]?.seconds ?? fUnit.tt;
     const feudalAid4v4Sec = ally4v4Tiles !== null && fSim.spd > 0 ? ally4v4Tiles / fSim.spd : null;
     const castleAid4v4Sec = ally4v4Tiles !== null && cSim.spd > 0 ? ally4v4Tiles / cSim.spd : null;
+    const upgradeQuote = fUid === POCKET_CHAMPI_RUNNER_ID ? quoteUnitUpgradeCost(core, civ, POCKET_CHAMPI_RUNNER_ID) : null;
 
     const missingTags: string[] = [];
     if (isBarracksPocketCiv(civ)) {
@@ -154,12 +160,16 @@ export function buildArabiaPocketMatrix56(
       civZh: c.zh,
       tier,
       cols: [colA, colB, colC],
+      feudalUnitId: fUid,
       feudalUnitZh: fUnit.zh,
       feudalHp: fSim.hp,
       feudalAtk: fSim.atk,
       feudalSpd: fSim.spd,
       feudalTrainSec: fTrainSec,
       feudalAid4v4Sec,
+      feudalUpgradeCost: upgradeQuote?.cost ?? null,
+      feudalUpgradeTimeSec: upgradeQuote?.timeSec ?? null,
+      castleUnitId: cUid,
       castleUnitZh: cUnit.zh,
       castleHp: cSim.hp,
       castleAtk: cSim.atk,

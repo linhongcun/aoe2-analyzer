@@ -1,11 +1,10 @@
-/** 阿拉伯半岛专题二「开放快攻转金」纯单方懒加载适配器（issue 2666）。 */
+/** 阿拉伯半岛专题二「开放快攻转金」纯单方懒加载适配器（issue 2666 / issue 2682）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   ARABIA_FEUDAL_OWN_QUERY_KEYS,
-  buildArabiaFeudalMatrix56,
-  buildArabiaFeudalRowEvidence,
   computeArabiaFeudal,
   createDefaultArabiaFeudalState,
   defaultArabiaRaiderForCiv,
@@ -22,13 +21,19 @@ import {
   buildStrategySandboxHref,
 } from '../../../domain/strategyDeepLinks';
 import { findSpatialRouteMetric, readKnownWalkableMetric } from '../../../domain/strategyMatrixHelpers';
-import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import {
+  assembleArabiaFeudalComparisonModel,
+  computeArabiaFeudalStage1,
+} from '../comparison/arabiaFeudalComparison';
 import { StrategyArabiaFeudalControls, StrategyArabiaFeudalResults } from '../components/StrategyArabiaFeudalPanel';
+import { StrategyArabiaPhysicalGrid } from '../components/StrategyArabiaPhysicalGrid';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -42,19 +47,8 @@ function buildModel(
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
   const { size, civ } = shared;
-  const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arabia', 'feudal-pressure')!;
   const comp = computeArabiaFeudal(state, size, civ, model, core, trees);
-  const matrixModel = size === '1v1' ? model : (rt.baselineModel ?? null);
-  const matrixRaw = buildArabiaFeudalMatrix56(core, trees, matrixModel);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 2);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildArabiaFeudalRowEvidence(r)],
-    };
-  });
 
   const marchRaw = size === '1v1' ? model?.distances.ownTcToEnemyTcTiles : findSpatialRouteMetric(model, 'flank_to_direct_enemy_tc');
   const marchWalk = readKnownWalkableMetric(marchRaw);
@@ -99,25 +93,78 @@ function buildModel(
   const prod = comp.raiderUsable
     ? buildStrategyProductionLink(core, trees, civ, 2, state.raiderId, raiderTrainingBuildingId(state.raiderId), [])
     : { href: null, disabledReason: '当前文明无法训练所选快攻兵种。' };
+  const selfZh = civByEn(civ)?.zh ?? civ;
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...maps },
-    { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${civByEn(civ)?.zh ?? civ}）` : `沙盘（${civByEn(civ)?.zh ?? civ} · 改用 1v1）`, ...sandbox },
+    { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${selfZh}）` : `沙盘（${selfZh} · 改用 1v1）`, ...sandbox },
     { key: 'production', tool: 'production', label: `持续生产（${comp.raider?.zh ?? '快攻兵'}）`, ...prod },
   ];
 
+  const conditionSummary = `${selfZh} · ${state.miners} 人 · ${state.action === 'hide' ? `躲 ${state.hideSeconds} 秒` : '转次金'}`;
+  const conditionSummaryAriaLabel = `当前条件：${selfZh}，封建时代，${size}，${comp.raider?.zh ?? '快攻兵'}，${state.miners} 名受扰矿工，${state.action === 'hide' ? `高亮躲城 ${state.hideSeconds} 秒` : '高亮转赴次金'}，${state.goldMining || civ === 'Bohemians' ? '含采金术' : '未研采金术'}`;
+
   return {
     physicalCards,
+    physicalSectionTitle: '路程与基地开口',
+    physicalCustomBody: <StrategyArabiaPhysicalGrid cards={physicalCards} />,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生封建侦察主力与单挑接敌秒数、含免费经济科的采金率及自身转矿损失依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function ArabiaFeudalComparisonSlot({
+  shared,
+  deps,
+  baselineModel,
+  baselineStatus,
+  onRetryBaseline,
+  onAssignCiv,
+  onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<ArabiaFeudalState>) {
+  // P1-3：同规模（1v1）由外壳主失败横幅恢复，绝不透传空目标 onRetryBaseline
+  const isCrossSize = shared.size !== '1v1';
+  const effective1v1Model = isCrossSize ? (baselineModel ?? null) : deps.model;
+  const effective1v1Status = isCrossSize ? baselineStatus : deps.modelStatus;
+
+  const stage1 = useMemo(
+    () => computeArabiaFeudalStage1(deps.core, deps.trees, effective1v1Model),
+    [deps.core, deps.trees, effective1v1Model],
+  );
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arabia', 'feudal-pressure')!;
+    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 2);
+  }, [deps.core, deps.trees]);
+
+  const retryHandler = isCrossSize ? onRetryBaseline : undefined;
+  const model = useMemo(
+    () => assembleArabiaFeudalComparisonModel({
+      stage1,
+      currentSize: shared.size,
+      effective1v1Status,
+      isCrossSize,
+      onRetryBaseline: retryHandler,
+      evidenceByCiv,
+    }),
+    [stage1, shared.size, effective1v1Status, isCrossSize, retryHandler, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const arabiaFeudalAdapter: StrategyTopicAdapter<ArabiaFeudalState> = {
@@ -166,4 +213,5 @@ export const arabiaFeudalAdapter: StrategyTopicAdapter<ArabiaFeudalState> = {
       onResetTopic={props.onResetTopic}
     />
   ),
+  renderCivComparison: (props) => <ArabiaFeudalComparisonSlot {...props} />,
 };

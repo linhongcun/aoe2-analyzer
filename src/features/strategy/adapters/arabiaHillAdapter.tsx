@@ -1,11 +1,10 @@
-/** 阿拉伯半岛专题一「高地控坡」纯单方懒加载适配器（issue 2666）。 */
+/** 阿拉伯半岛专题一「高地控坡」纯单方懒加载适配器（issue 2666 / issue 2682）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   ARABIA_HILL_OWN_QUERY_KEYS,
-  buildArabiaHillMatrix56,
-  buildArabiaHillRowEvidence,
   computeArabiaHill,
   createDefaultArabiaHillState,
   encodeArabiaHillQuery,
@@ -15,24 +14,33 @@ import {
   patchArabiaHillShared,
   sanitizeArabiaHillForCivOrAge,
   type ArabiaHillState,
+  type HillPosition,
 } from '../../../domain/strategyArabiaHill';
 import {
   buildStrategyDuelLink,
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
 } from '../../../domain/strategyDeepLinks';
-import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import type { StrategyAge } from '../../../domain/strategyRoute';
+import { buildArabiaHillComparisonModel } from '../comparison/arabiaHillComparison';
 import { StrategyArabiaHillControls, StrategyArabiaHillResults } from '../components/StrategyArabiaHillPanel';
+import { StrategyArabiaPhysicalGrid } from '../components/StrategyArabiaPhysicalGrid';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildCalibrationMeta, fmt1, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
   StrategyToolLinkItem,
 } from '../strategyWorkbenchContract';
+
+const POS_SHORT: Readonly<Record<HillPosition, string>> = { high: '居高', flat: '平地', low: '坡下' };
+const POS_FULL: Readonly<Record<HillPosition, string>> = { high: '己方居高', flat: '平地基准', low: '己方坡下' };
+const AGE_ZH: Readonly<Record<StrategyAge, string>> = { 1: '黑暗', 2: '封建', 3: '城堡', 4: '帝王' };
 
 function buildModel(
   state: ArabiaHillState,
@@ -42,17 +50,10 @@ function buildModel(
   const { core, trees, model } = deps;
   const { size, civ, age } = shared;
   const rt = getStrategyAdapterRuntimeCtx();
+  const invalidFields = rt.invalidFields ?? [];
+  const tradeBlocked = invalidFields.some((f) => f.param === 'u' || f.param === 't' || f.param === 'age');
   const topicContent = getTopicContent('arabia', 'hill-control')!;
   const comp = computeArabiaHill(state, civ, age, core, trees);
-  const matrixRaw = buildArabiaHillMatrix56(core, trees, age);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildArabiaHillRowEvidence(r)],
-    };
-  });
 
   const mid = model?.elevationProfile?.midfieldMaxElevationRange;
   const lower = model?.elevationProfile?.mainGoldElevationContrast;
@@ -108,25 +109,76 @@ function buildModel(
             : '当前单位无法进行 2D 战斗复核。',
       };
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
+  const selfZh = civByEn(civ)?.zh ?? civ;
+  const unitZh = comp.selfUnit?.zh ?? '单位';
+  const techLabel = state.techTier === 'full' ? '满时代科技' : '零科技';
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（阿拉伯）', ...maps },
     { key: 'duel', tool: 'duel', label: '在单位 PK 复验', ...duel },
-    { key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations },
+    { key: 'formations', tool: 'formations', label: `阵容推荐（${selfZh}）`, ...formations },
   ];
+
+  const conditionSummary = tradeBlocked
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${unitZh} · ${POS_SHORT[state.hillPos]}`;
+  const conditionSummaryAriaLabel = tradeBlocked
+    ? `当前条件：${selfZh}，请先修正无效的单位、时代或科技条件`
+    : `当前条件：${selfZh}，${AGE_ZH[age]}时代，${unitZh}，${POS_FULL[state.hillPos]}，${techLabel}`;
 
   return {
     physicalCards,
+    physicalSectionTitle: '主金常在低处吗',
+    physicalCustomBody: <StrategyArabiaPhysicalGrid cards={physicalCards} />,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生居高输出/承伤倍率、远程与扳指弹道准入及反远程攻城主力依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function ArabiaHillComparisonSlot({
+  shared,
+  state,
+  deps,
+  invalidFields,
+  onAssignCiv,
+  onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<ArabiaHillState>) {
+  // P1-1：将 tradeBlocked 显式纳入依赖，确保坏参/重复键 -> 修回同默认值时绝不复用旧 rows
+  const tradeBlocked = invalidFields.some((f) => f.param === 'u' || f.param === 't' || f.param === 'age');
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arabia', 'hill-control')!;
+    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 3);
+  }, [deps.core, deps.trees]);
+
+  const model = useMemo(
+    () => buildArabiaHillComparisonModel({
+      core: deps.core,
+      trees: deps.trees,
+      unitId: state.unitId,
+      age: shared.age,
+      techTier: state.techTier,
+      tradeBlocked,
+      evidenceByCiv,
+    }),
+    [deps.core, deps.trees, state.unitId, shared.age, state.techTier, tradeBlocked, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const arabiaHillAdapter: StrategyTopicAdapter<ArabiaHillState> = {
@@ -163,12 +215,19 @@ export const arabiaHillAdapter: StrategyTopicAdapter<ArabiaHillState> = {
       onPatchQuery={props.onPatchQuery}
     />
   ),
-  renderResults: (props) => (
-    <StrategyArabiaHillResults
-      core={props.deps.core} trees={props.deps.trees}
-      civ={props.shared.civ} age={props.shared.age}
-      state={props.state} invalidFields={props.invalidFields}
-      onResetTopic={props.onResetTopic}
-    />
-  ),
+  renderResults: (props) => {
+    const missingMapSample = props.deps.modelStatus === 'ready'
+      && (!props.deps.model?.elevationProfile?.midfieldMaxElevationRange
+        || !props.deps.model?.elevationProfile?.mainGoldElevationContrast);
+    return (
+      <StrategyArabiaHillResults
+        core={props.deps.core} trees={props.deps.trees}
+        civ={props.shared.civ} age={props.shared.age}
+        state={props.state} invalidFields={props.invalidFields}
+        missingMapSample={missingMapSample}
+        onResetTopic={props.onResetTopic}
+      />
+    );
+  },
+  renderCivComparison: (props) => <ArabiaHillComparisonSlot {...props} />,
 };

@@ -24,6 +24,7 @@ export interface ArabiaFlankMatrixRow {
   readonly feudalWood: number;
   readonly feudalGold: number;
   readonly feudalTrainSec: number;
+  readonly feudalRof: number;
   readonly feudalMa: number;
   readonly feudalPa: number;
   readonly castleRange: number;
@@ -141,6 +142,7 @@ export function buildArabiaFlankMatrix56(core: Core, trees: Trees): readonly Ara
       feudalWood,
       feudalGold,
       feudalTrainSec,
+      feudalRof: fSim.rof,
       feudalMa: fSim.ma,
       feudalPa: fSim.pa,
       castleRange: cSim.rng,

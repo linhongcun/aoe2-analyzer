@@ -116,15 +116,26 @@ export function StrategyArabiaPocketResults({ core, state, calc, hasInvalid }: S
   const { reseed } = ledger;
   const patchWord = reseed.isPasture ? '每座' : '每块';
 
+  const pSec = mapMetrics.primaryRoute.travelSec;
+  const sSec = mapMetrics.secondaryRoute?.travelSec ?? null;
+  const headline = isSolo
+    ? (pSec !== null ? `己方至敌方约 ${fmt2(pSec)} 秒` : '直攻样本不足，暂无法估算用时')
+    : calc.size === '2v2'
+      ? (pSec !== null && sSec !== null
+          ? `协防队友 ${fmt2(pSec)} 秒，直攻敌边 ${fmt2(sSec)} 秒`
+          : '部分路线样本不足，暂无法估算双线用时')
+      : (pSec !== null && sSec !== null
+          ? `驰援己边 ${fmt2(pSec)} 秒，合击敌边 ${fmt2(sSec)} 秒`
+          : '部分路线样本不足，暂无法估算双线用时');
+
   return (
     <div className="st-af-results" aria-live="polite">
-      <section className="st-card" aria-labelledby="pk-travel-heading">
-        <div className="st-afi-duel-head">
-          <h2 id="pk-travel-heading">{isSolo ? '直攻用时' : '支援用时'}</h2>
-          <span className="st-source-badge">
-            {civZh} · <span className="num nw">{calc.size}</span> · <span className="num nw">{ptLabel}</span>
-          </span>
-        </div>
+      <section className="st-answer-hero" aria-labelledby="pk-travel-heading">
+        <p className="st-answer-kicker">
+          {civZh} · <span className="num nw">{calc.size}</span> · <span className="num nw">{ptLabel}</span> · {panel.zh}
+        </p>
+        <h2 id="pk-travel-heading" className="st-answer-headline">{headline}</h2>
+        <p className="st-answer-sub">省时按步速 <span className="num nw">0.96 格/秒</span>折算。从城镇中心边缘出发计时，不含训练、集结和研究。</p>
 
         <div className={isSolo ? 'st-route-list' : 'st-split-cards'}>
           {renderRouteCard(mapMetrics.primaryRoute, isSolo)}
@@ -132,11 +143,10 @@ export function StrategyArabiaPocketResults({ core, state, calc, hasInvalid }: S
         </div>
 
         {mapMetrics.enemyPocketTiles !== null && (
-          <p className="st-muted-xs st-fi-mt">
+          <p className="st-muted-xs">
             对位敌内 <span className="num nw">{fmt2(mapMetrics.enemyPocketTiles)} 格</span>（{ptLabel} 分位参考）。
           </p>
         )}
-        <p className="st-muted-xs st-fi-mt">从城镇中心边缘起算，只计行军，不含训练、集结和交战。</p>
 
         <div className="st-pk-unit-row">
           {unitObj && <UnitIcon u={unitObj} />}

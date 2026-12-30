@@ -139,6 +139,12 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     const noSim2dRoots = [
       'src/features/strategy/StrategyPage.tsx',
       'src/features/strategy/strategyPageHelpers.ts',
+      'src/domain/strategyArabiaHillStatic.ts',
+      'src/features/strategy/comparison/arabiaVanillaStats.ts',
+      'src/features/strategy/comparison/arabiaHillComparison.ts',
+      'src/features/strategy/comparison/arabiaFeudalComparison.ts',
+      'src/features/strategy/comparison/arabiaFlankComparison.ts',
+      'src/features/strategy/comparison/arabiaPocketComparison.ts',
       'src/features/strategy/adapters/arabiaFeudalAdapter.tsx',
       'src/features/strategy/adapters/arabiaFlankAdapter.tsx',
       'src/features/strategy/adapters/arabiaPocketAdapter.tsx',

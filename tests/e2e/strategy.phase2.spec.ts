@@ -264,14 +264,14 @@ test('R1 regressions: size switch preserves bad params and unknown keys blocked 
 test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique ships, and P2 fixes', async ({ page }) => {
   // P1-2: hill-control unverified static KPI matches selected position & fits 360px
   await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Georgians&u=74&hi=low', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
-  const kpiGeo = page.locator('#strategy-results .st-kpi-main');
+  const kpiGeo = page.locator('#strategy-results .st-answer-hero');
   await expect(kpiGeo).toContainText('输出 ×0.75');
   await expect(kpiGeo).toContainText('承伤 ×1.25');
   const geoOverflow = await kpiGeo.evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(geoOverflow).toBeLessThanOrEqual(1);
   await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&u=73&hi=flat', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
-  await expect(page.locator('#strategy-results .st-kpi-main')).toContainText('输出 ×1.00');
-  await expect(page.locator('#strategy-results .st-kpi-main')).toContainText('承伤 ×1.00');
+  await expect(page.locator('#strategy-results .st-answer-hero')).toContainText('输出 ×1.00');
+  await expect(page.locator('#strategy-results .st-answer-hero')).toContainText('承伤 ×1.00');
 
   // P2-2: non-attackable monk hides 2D duel link & Monte Carlo note
   await openRoute(page, '/strategy?map=arabia&topic=hill-control&civ=Chinese&age=3&u=125', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
@@ -294,10 +294,10 @@ test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique s
   await expect(armCloseCard).toContainText('60.00 秒');
 
   await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure&size=4v4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await ensureMatrixOpen(page);
-  const armFeudalCard = page.locator('#strategy-56-table .st-56-card', { hasText: '亚美尼亚' });
-  await ensureEvidenceOpen(armFeudalCard);
-  await expect(armFeudalCard).toContainText('单挑中位接敌 47.52 秒');
+  const feudalSearch = page.locator('#strategy-civ-matrix input[type="search"]').first();
+  await feudalSearch.fill('亚美尼亚');
+  await page.locator('[data-civ-ev="Armenians"]').click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('单挑中位接敌 47.52 秒');
 
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Franks&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await ensureMatrixOpen(page);
