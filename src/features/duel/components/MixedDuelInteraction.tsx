@@ -427,6 +427,15 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         open={presetsOpen}
         disabled={!canQuickLoad}
         bPending={bPending}
+        currentState={
+          bPending
+            ? { kind: 'b-pending', aCiv: input.a.civ }
+            : hasVisibleResult && resolvedBundle
+              ? { kind: 'result', aCiv: input.a.civ, bCiv: input.b.civ }
+              : stale
+                ? { kind: 'stale' }
+                : { kind: 'none' }
+        }
         onToggleOpen={(next) => {
           if (!canQuickLoad) return;
           if (next && steadyModalState) closeSteadyModal();

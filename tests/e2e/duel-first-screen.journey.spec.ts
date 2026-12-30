@@ -160,6 +160,7 @@ test('AC4 & AC5: 混编预设自动收起与展开重算滚动、失效纠错、
   await openRoute(page, '/duel?m=mix', '[data-t="mix-presets-toggle"]', { viewport: { width: 1280, height: 900 } });
   await ensureDuelSideExpanded(page, 'a', 'mix');
   await page.locator('[data-t="mix-presets-toggle"]').click();
+  await page.locator('[data-t="mix-preset-item-bleed-reflect"]').click();
   await page.locator('[data-t="mix-preset-load-bleed-reflect"]').click();
   await expect(page.locator('[data-t="battle-replay"]')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('#mix-compare-edit-a')).toHaveAttribute('aria-expanded', 'false');
