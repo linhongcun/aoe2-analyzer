@@ -1,8 +1,8 @@
 /**
- * 导出预览确认层：快照侧阵容核对卡。
+ * 导出预览确认层：快照侧阵容核对卡（issue 2697）。
  * 覆盖 Generic CivPicker 拦截、0 兵跳首兵、超 3 种主力勾选、混编上下移行序、超 200 缩放/手调与显式军科。
  */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { civByEn, civs, type Core } from '../../../data';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { civSupportsSnapshotUnits, formatSandboxClock } from '../../../domain/sandboxDuelExport';
@@ -22,6 +22,7 @@ export interface SandboxDuelSideCardProps {
   readonly trees: Trees;
   readonly civOverride: string | undefined;
   readonly includeScoutRequested: boolean;
+  readonly emptyGuide?: ReactNode;
   readonly manualQtyDrafts: Readonly<Record<number, string>>;
   readonly onCivOverrideChange: (civ: string) => void;
   readonly onJumpFirstUnit: (sec: number) => void;
@@ -65,12 +66,14 @@ export function SandboxDuelTechsBox({ side, techs }: { side: 'a' | 'b'; techs: S
 const rankLabel = (idx: number, total: number) => (idx === 0 ? '第 1 排 · 前排' : idx === total - 1 ? `第 ${idx + 1} 排 · 后排` : `第 ${idx + 1} 排 · 中排`);
 
 export function SandboxDuelSideCard({
-  side, headingTag, label, plan, core, trees, civOverride, includeScoutRequested, manualQtyDrafts,
+  side, headingTag, label, plan, core, trees, civOverride, includeScoutRequested, emptyGuide, manualQtyDrafts,
   onCivOverrideChange, onJumpFirstUnit, onToggleCandidate, onMoveRow, onCapModeChange, onManualQtyChange,
 }: SandboxDuelSideCardProps) {
   const civObj = !plan.isGeneric ? civByEn(plan.civ) : undefined;
   const selectedCount = plan.eligibleCandidates.filter((c) => c.selected).length;
   const selectionBlocker = plan.blockers.find((b) => b.code === 'invalid_selection');
+  const atSec = plan.atSec ?? 0;
+  const canJump = plan.firstCombatUnitAt !== null && plan.firstCombatUnitAt > atSec;
   const civSupportMap = useMemo(() => {
     const map = new Map<string, ReturnType<typeof civSupportsSnapshotUnits>>();
     if (plan.requiredUnitIdsForCivCheck.length > 0) for (const c of civs) map.set(c.en, civSupportsSnapshotUnits(core, trees, c.en, plan.requiredUnitIdsForCivCheck, plan.age));
@@ -83,10 +86,10 @@ export function SandboxDuelSideCard({
       <SandboxDuelSideHead side={side} headingTag={headingTag} label={label} civObj={civObj} civZh={plan.civZh} age={plan.age} resolvedFromGeneric={plan.resolvedFromGeneric} />
 
       {(plan.isGeneric || plan.resolvedFromGeneric) && (
-        <div className={`ds-grid-sm sde-generic-box ${plan.isGeneric ? 'is-warn' : 'is-resolved'}`} data-testid={`sde-generic-box-${side}`}>
+        <div className={`sde-generic-box ${plan.isGeneric ? 'is-warn' : 'is-resolved'}`} data-testid={`sde-generic-box-${side}`}>
           <p className={`sde-generic-prompt${plan.isGeneric ? '' : ' is-ok'} ds-row-sm`}>
             <Icon name={plan.isGeneric ? 'triangle-alert' : 'check'} />
-            <span>{plan.isGeneric ? '单位 PK 不接受通用文明（混编拒算、单兵会静默换文明），请先指定具体对战文明：' : '已指定具体对战文明（可随时切换其他兼容文明）：'}</span>
+            <span>{plan.isGeneric ? '单位 PK 不接受通用文明（混编拒算、单兵会静默换文明）。' : '可切换其他兼容文明'}</span>
           </p>
           <CivPicker
             id={`sde-civ-${side}`} value={civOverride && civOverride !== 'Generic' ? civOverride : ''} onChange={onCivOverrideChange}
@@ -97,27 +100,22 @@ export function SandboxDuelSideCard({
       )}
 
       {includeScoutRequested && !plan.startingScout.available && plan.startingScout.disabledReasonZh && (
-        <p className="sde-side-scout-skip" data-testid={`sde-scout-skip-${side}`}>未计入初始侦察单位：{plan.startingScout.disabledReasonZh}</p>
+        <p className="sde-side-scout-skip" data-testid={`sde-scout-skip-${side}`}>本次快照未计入初始侦察单位。</p>
       )}
 
       {plan.eligibleCandidates.length === 0 ? (
         <div className="sde-empty-box" data-testid={`sde-empty-${side}`}>
-          <p className="sde-empty-title"><Icon name="ban" /><span><span className="num nw">{formatSandboxClock(plan.atSec ?? 0)}</span> 尚无已成军可战部队</span></p>
+          <p className="sde-empty-title"><Icon name="ban" /><span><span className="num nw">{formatSandboxClock(atSec)}</span> 尚无成军部队 · <span className="num nw">0 兵</span>不可开战</span></p>
           {plan.inTraining.length > 0 ? (
-            <p className="sde-empty-desc">此时刻仅有在训部队（如 {plan.inTraining[0]!.unitZh} <span className="num nw">× {plan.inTraining[0]!.count}</span>）或辅助/经济单位；单位 PK 不接受 <span className="num nw">0</span> 兵开战。</p>
+            <p className="sde-empty-desc">仅有在训部队（{plan.inTraining[0]!.unitZh} <span className="num nw">× {plan.inTraining[0]!.count}</span>）或辅助、经济单位。</p>
           ) : plan.omittedUnits.length > 0 ? (
-            <p className="sde-empty-desc">此时刻仅有辅助或不可战单位；单位 PK 不接受 <span className="num nw">0</span> 兵开战。</p>
+            <p className="sde-empty-desc">此时刻仅有辅助或不可战单位。</p>
           ) : null}
-          {plan.firstCombatUnitAt !== null ? (
+          <p className="sde-empty-desc" data-testid={`sde-empty-guide-${side}`}>{emptyGuide ?? '请回沙盘换方案或添加产兵目标。'}</p>
+          {canJump && (
             <button type="button" className="sde-jump-btn ds-row-sm" data-testid={`sde-jump-first-${side}`} onClick={() => onJumpFirstUnit(plan.firstCombatUnitAt!)}>
-              <Icon name="clock" /><span>跳至首兵成军时刻（<span className="num nw">{formatSandboxClock(plan.firstCombatUnitAt)}</span>）</span>
+              <Icon name="clock" /><span>跳至首兵成军时刻（<span className="num nw">{formatSandboxClock(plan.firstCombatUnitAt!)}</span>）</span>
             </button>
-          ) : (
-            <p className="sde-empty-desc">
-              {plan.startingScout.available && plan.startingScout.count > 0
-                ? <>该方案全程未规划可战军事产线（纯经济扩张）；可更换方案，或勾选上方「计入初始侦察单位（<span className="num nw">+{plan.startingScout.count}</span>）」仅以侦察单位验算。</>
-                : '该方案全程未规划可战军事产线（纯经济扩张）；请更换含军队的方案或在沙盘添加产兵目标后再验算。'}
-            </p>
           )}
         </div>
       ) : (
