@@ -875,7 +875,6 @@ def main():
     d = load(); U = d['Civs'][1]['Units']; T = d['Techs']
     units = json.load(open(ROOT / 'data/game/units.json')); techs = json.load(open(ROOT / 'data/game/techs.json'))
     blds = json.load(open(ROOT / 'data/game/buildings.json')); civs = json.load(open(ROOT / 'data/game/civs.json'))
-    fx = json.load(open(ROOT / 'data/game/effects.json'))
     out = {'meta': {'generated_by': 'scripts/eco_build.py', 'source': '%s@%s %s' % (DAT['repo'], DAT['commit'][:7], DAT['path']), 'patch': DAT['patch'],
                     'units': '训练时间为秒（不含文明/科技加成）', 'tasks': '采集速率为 .dat work_rate（资源/秒，纯采集，不含往返行走与放下资源）'},
            'units': {}, 'buildings': {}, 'techs': {}}
@@ -1007,7 +1006,7 @@ def main():
     # 文明经济效果
     out['civEco'] = {}
     for c in civs:
-        e = fx['civs'].get(c['en'], {}); k = dat_civ.get(c['en'], dat_civ.get({v: kk for kk, v in CIV_DAT.items()}.get(c['en'])))
+        k = dat_civ.get(c['en'], dat_civ.get({v: kk for kk, v in CIV_DAT.items()}.get(c['en'])))
         if k is None: continue
         dc = d['Civs'][k]; rows = []
         raw_tree_cmds = eff(d, dc['TechTreeID'])

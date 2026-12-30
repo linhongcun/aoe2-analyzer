@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from typing import Any, Callable, Sequence
+from typing import Any, Sequence
 
 from .catalog import (
     ARABIA_RING_INNER_TILES, ARABIA_RING_OUTER_TILES, ARABIA_SECTOR_COUNT, ARENA_WALL_THICKNESS_TILES,

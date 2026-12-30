@@ -9,7 +9,6 @@ data/sources/entity_timelines/ 并调用 entity_timelines_build.build_all()。
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from datetime import datetime, timezone
@@ -20,7 +19,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import entity_timelines_build as builder  # noqa: E402
-from py_build_common import RETRYABLE_HTTP_CODES, dumps_hybrid_json, make_ssl_context, polite_urlopen  # noqa: E402
+from py_build_common import dumps_hybrid_json, make_ssl_context, polite_urlopen  # noqa: E402
 
 TECHAOE2_JS_URL = 'https://seicing.com/js/techaoe2.js'
 USER_AGENT = 'aoe2-analyzer-timelines-sync/1.0 (+https://github.com/linhongcun/aoe2-analyzer)'

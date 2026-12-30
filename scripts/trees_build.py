@@ -1,5 +1,5 @@
 import json,glob,os,re,io,urllib.request
-import os;T=os.environ['AOE_CACHE']+'/';d=json.load(open(T+'data.json'));z=json.load(open(T+'zh.json'))
+T=os.environ['AOE_CACHE']+'/';d=json.load(open(T+'data.json'));z=json.load(open(T+'zh.json'))
 civn={v['internal_name'].upper():k for k,v in d['civs'].items()};civn['HINDUSTANIS']='Hindustanis'
 ORDER=[12,87,101,49,82,45,103,209,104,109,562,584,68,84]  # Barracks,Range,Stable,Siege,Castle,Dock,Blacksmith,University,Monastery,TC,Lumber,Mining,Mill,Market
 out={};B={}
