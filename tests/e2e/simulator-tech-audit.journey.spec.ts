@@ -54,7 +54,8 @@ test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pic
   await nInput.fill('118');
   await nInput.press('Enter');
   await expect(audit.locator('[data-tech-id="75"]')).toContainText('实际上场多 2 名，余 380');
-  await expect(audit.locator('[data-tech-id="75"]')).toContainText('对手 56 名');
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-opp"]')).toContainText('56 名');
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-self"]')).toContainText('118 / 120 名');
   await nInput.fill('1.5');
   await nInput.press('Enter');
   await expect(audit.locator('#sta-n-error')).toContainText('请输入 1 至 120 的整数。');
@@ -69,7 +70,8 @@ test('simulator tech audit: presets switch, N=118 clamp, prereq fold, custom pic
   await nInput.fill('118');
   await nInput.press('Enter');
   await expect(audit.locator('[data-tech-id="75"]')).toContainText('实际上场多 2 名，余 380');
-  await expect(audit.locator('[data-tech-id="75"]')).toContainText('对手 56 名');
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-opp"]')).toContainText('56 名');
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-self"]')).toContainText('118 / 120 名');
 
   // 5. Dual 2D link & 1v1 upgrade comparison handoff resolve cleanly
   const twoDHref = await audit.locator('[data-tech-id="75"]').getByRole('link', { name: '点此科技打 2D' }).getAttribute('href');
@@ -160,22 +162,22 @@ test('simulator tech audit: Turks prereq fold, invalid opp pause/recover, cmp co
   await expect(page).toHaveURL(/relics=2/);
   await expect(page).toHaveURL(/opp=38\.Persians\.3\./);
 
-  // Multi-width x light/dark visual & accessibility hygiene (includes 1440)
-  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 1440, height: 900 } });
+  // Multi-width x light/dark visual & accessibility hygiene (includes 1440x980)
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f', '#sim-tech-audit', { viewport: { width: 1440, height: 980 } });
   for (const theme of ['light', 'dark'] as const) {
     await applyTheme(page, theme);
-    for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const vp of [{ width: 1440, height: 980 }, { width: 1440, height: 900 }, { width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
       await page.setViewportSize(vp);
       await nextFrames(page, 2);
-      await expectNoHorizontalOverflow(page, `sim-audit ${theme}@${vp.width}`);
-      await expectNoWrappedNums(page, '#sim-tech-audit', `sim-audit ${theme}@${vp.width}`);
+      await expectNoHorizontalOverflow(page, `sim-audit ${theme}@${vp.width}x${vp.height}`);
+      await expectNoWrappedNums(page, '#sim-tech-audit', `sim-audit ${theme}@${vp.width}x${vp.height}`);
       const badBtns = await audit.locator('button, a.sta-btn').evaluateAll((els) =>
         els
           .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0)
           .map((el) => ({ text: el.textContent?.trim(), w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }))
           .filter((x) => x.w < 43.5 || x.h < 43.5),
       );
-      expect(badBtns, `sim-audit targets ${theme}@${vp.width}`).toEqual([]);
+      expect(badBtns, `sim-audit targets ${theme}@${vp.width}x${vp.height}`).toEqual([]);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
     await expectAxeClean(page, { include: '#sim-tech-audit', tags: AXE_TAGS, label: `sim-audit axe ${theme}` });
@@ -389,4 +391,200 @@ test('simulator eager above-the-fold icons stay bounded while dropdown options &
   await expect(unitTrigger.locator('img.uico')).toHaveAttribute('loading', 'eager');
   await unitTrigger.click();
   await expect(page.locator('.up-opt img.uico').first()).toHaveAttribute('loading', 'lazy');
+});
+
+test('inline matchup, single conversion notice migration, compact out-of-scope, boundaries & breakpoint roundtrip (issue 2694)', async ({ page }) => {
+  const NOTICE_TEXT = '补兵按总资源等值折算，不含建筑、训练速度与分资源硬匹配。研究费只计一次，实际可训练人数还取决于手头资源。';
+  const FOOTER_TEXT = '全中指每击都命中，期望出手计入命中率。交换比只看全命中次数的相对变化。2D 单局仅供参考。';
+  const FRANKS_URL = '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Franks.4.f&tab=audit';
+  const SPANISH_URL = '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=569.Spanish.4.f&tab=audit';
+  const VPS = [
+    { width: 1440, height: 980 },
+    { width: 1440, height: 900 },
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ] as const;
+
+  const audit = page.locator('#sim-tech-audit');
+  const assertRowVisibleAndHit = async (techId: string, label: string) => {
+    await nextFrames(page, 2);
+    const report = await page.evaluate(({ id }) => {
+      const bucket = document.querySelector<HTMLElement>(`#sim-tech-audit .sta-bucket`);
+      const targetTop = window.innerWidth <= 660 ? 72 : 110;
+      if (bucket) {
+        const y = window.scrollY + bucket.getBoundingClientRect().top - targetTop;
+        window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+      }
+      const row = document.querySelector<HTMLElement>(`#sim-tech-audit [data-tech-id="${id}"]`);
+      const header = document.querySelector('header.topbar');
+      const dock = document.querySelector<HTMLElement>('.calcdock, .simw-dock, [class*="dock"]');
+      if (!row) return { ok: false, reason: 'missing-row' };
+      const safeTop = header ? header.getBoundingClientRect().bottom : 0;
+      const dockRect = dock && getComputedStyle(dock).position === 'fixed' ? dock.getBoundingClientRect() : null;
+      const safeBottom = dockRect && dockRect.height > 0 && dockRect.top > window.innerHeight / 2 ? dockRect.top : window.innerHeight;
+      const checks = [
+        '.sta-row-title',
+        '[data-t="sta-matchup-self"]',
+        '[data-t="sta-matchup-opp"]',
+        '[data-t="sta-equiv-notice"]',
+        '.sta-actions .sta-btn',
+      ].map((sel) => {
+        const els = [...row.querySelectorAll<HTMLElement>(sel)];
+        return {
+          sel,
+          rects: els.map((e) => {
+            const r = e.getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, w: r.width, h: r.height };
+          }),
+        };
+      });
+      const btnHits = [...row.querySelectorAll<HTMLElement>('.sta-actions a.sta-btn')].map((a) => {
+        const r = a.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const pts = [
+          [cx, cy],
+          [r.left + 6, cy],
+          [r.right - 6, cy],
+          [cx, r.top + 4],
+          [cx, r.bottom - 4],
+        ];
+        return pts.every(([x, y]) => {
+          const hit = document.elementFromPoint(x!, y!);
+          return Boolean(hit && (hit === a || a.contains(hit)));
+        });
+      });
+      const notice = row.querySelector<HTMLElement>('[data-t="sta-equiv-notice"]');
+      const action2d = row.querySelector<HTMLElement>('.sta-actions-2d');
+      const gap = notice && action2d ? Math.round(action2d.getBoundingClientRect().top - notice.getBoundingClientRect().bottom) : -1;
+      const noticeStyle = notice?.querySelector('.sta-equiv-notice-lead');
+      return {
+        ok: true,
+        safeTop,
+        safeBottom,
+        gap,
+        leadWeight: noticeStyle ? getComputedStyle(noticeStyle).fontWeight : '',
+        checks,
+        allHit: btnHits.length === 3 && btnHits.every(Boolean),
+      };
+    }, { id: techId });
+    expect(report.ok, label).toBe(true);
+    if (!report.ok || !report.checks) return;
+    expect(report.gap, `${label} notice-to-button gap`).toBe(8);
+    expect(Number(report.leadWeight), `${label} lead bold`).toBeGreaterThanOrEqual(700);
+    expect(report.allHit, `${label} 3 action links hit`).toBe(true);
+    for (const c of report.checks) {
+      expect(c.rects.length, `${label} ${c.sel}`).toBeGreaterThan(0);
+      for (const r of c.rects) {
+        expect(r.top, `${label} ${c.sel} top`).toBeGreaterThanOrEqual(report.safeTop - 1);
+        expect(r.bottom, `${label} ${c.sel} bottom`).toBeLessThanOrEqual(report.safeBottom + 1);
+      }
+    }
+  };
+
+  // AC1 & AC2 & AC5: Franks (192 HP) and Spanish (180 HP) across 5 viewports x 2 themes
+  for (const [label, url, oppExpect, hitExpect] of [
+    ['franks', FRANKS_URL, '法兰克游侠 192 血', '6'],
+    ['spanish', SPANISH_URL, '西班牙游侠 180 血', '5'],
+  ] as const) {
+    await openRoute(page, url, '#sim-tech-audit', { viewport: { width: 1440, height: 980 } });
+    const row75 = audit.locator('[data-tech-id="75"]');
+    await expect(row75.locator('[data-t="sta-matchup-self"]')).toContainText('不列颠长戟兵');
+    await expect(row75.locator('[data-t="sta-matchup-self"]')).toContainText('20 / 28 名');
+    await expect(row75.locator('[data-t="sta-matchup-opp"]')).toContainText(oppExpect);
+    await expect(row75.locator('[data-t="sta-matchup-opp"]')).toContainText('13 名');
+    await expect(row75).toContainText(`6${hitExpect} 击`);
+    await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(1);
+    await expect(row75.locator('[data-t="sta-equiv-notice"]')).toHaveText(NOTICE_TEXT);
+    const extraLink = row75.getByRole('link', { name: /省钱多出/ });
+    await expect(extraLink).toHaveAttribute('aria-describedby', 'sta-budget-equiv-notice');
+    await expect(audit.locator('.sta-disclosure-note')).toHaveText(FOOTER_TEXT);
+    await expect(audit.locator('.sta-disclosure-note')).not.toContainText('补兵按总资源等值折算');
+
+    if (label === 'franks') {
+      await expect(row75.getByRole('link', { name: '点此科技打 2D' })).toHaveAttribute('href', /a=359\.Britons\.4\.67-68-74-75-76-215&b=569\.Franks\.4\.39-67-68-75-80-81-82&m=n&na=20&nb=13/);
+      await expect(extraLink).toHaveAttribute('href', /a=359\.Britons\.4\.67-68-74-76-215&b=569\.Franks\.4\.39-67-68-75-80-81-82&m=n&na=28&nb=13/);
+      await expect(row75.getByRole('link', { name: '1v1 升级对比' })).toHaveAttribute('href', /m=1&base=.*&fixed=.*&basev=188329/);
+      await expect(page.locator('[data-t="simw-goto-duel"]')).toHaveAttribute('href', /m=1&b=569\.Franks\.4\.39-67-68-75-80-81-82/);
+      // AC3: compact out-of-scope cards deduplicate reason to 1 occurrence of 不适用 while keeping cost & no-PK note
+      for (const [tid, costSub] of [['3', '750 木 + 450 黄'], ['461', '800 木 + 400 黄']] as const) {
+        const card = audit.locator(`[data-tech-id="${tid}"]`);
+        await expect(card).toHaveAttribute('data-out-of-scope', 'true');
+        const txt = (await card.textContent()) ?? '';
+        expect((txt.match(/不适用/g) ?? []).length, `tech ${tid} 不适用 count`).toBe(1);
+        expect(txt).toContain('实付 1200');
+        expect(txt).toContain(costSub);
+        expect(txt).toContain('作用于城堡相关单位或建筑，不生成 PK 链接。');
+      }
+      await expect(audit.locator('[data-tech-id="315"]')).not.toHaveAttribute('data-out-of-scope', 'true');
+      await expect(audit.locator('[data-tech-id="315"]')).toContainText('1v1 升级对比不可用：');
+    }
+
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      for (const vp of VPS) {
+        await page.setViewportSize(vp);
+        await assertRowVisibleAndHit('75', `${label} ${theme}@${vp.width}x${vp.height}`);
+        await expectNoHorizontalOverflow(page, `${label} overflow ${theme}@${vp.width}x${vp.height}`);
+        await expectNoWrappedNums(page, '#sim-tech-audit', `${label} wrapped ${theme}@${vp.width}x${vp.height}`);
+      }
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expectAxeClean(page, { include: '#sim-tech-audit', tags: AXE_TAGS, label: `${label} axe ${theme}` });
+    }
+  }
+
+  // AC2 fallback when N=120 caps all rows (no extra 2D links) & pause on invalid N
+  await openRoute(page, FRANKS_URL, '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  const nInput = audit.locator('#sta-base-n');
+  await nInput.fill('120');
+  await nInput.press('Enter');
+  await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(1);
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-equiv-notice"]')).toBeVisible();
+  await expect(audit.locator('[data-tech-id="75"]')).toContainText('我方已达上限，无法再补兵。');
+  await nInput.fill('1.5');
+  await nInput.press('Enter');
+  await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(0);
+  await audit.getByRole('button', { name: '恢复 20 名' }).click();
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-equiv-notice"]')).toBeVisible();
+
+  // AC2 dynamic migration: Persian War Elephant extra=0 until Conscription (315)
+  await openRoute(page, '/simulator?u=239&civ=Persians&age=4&techs=&opp=569.Franks.4.f&tab=audit', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(1);
+  await expect(audit.locator('[data-tech-id="315"] [data-t="sta-equiv-notice"]')).toBeVisible();
+  await expect(audit.locator('[data-tech-id="315"]').getByRole('link', { name: /省钱多出/ })).toHaveAttribute('aria-describedby', 'sta-budget-equiv-notice');
+
+  // AC3: Ballistics keeps full card + prereq disclosure; Cumans Kipchak 1260 keeps zero-cost & non-exportable PK reason; invalid opp recovers
+  await openRoute(page, '/simulator?u=492&civ=Britons&age=4&techs=&opp=569.Franks.4.f&tab=audit', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-tech-id="93"]')).not.toHaveAttribute('data-out-of-scope', 'true');
+  await expect(audit.locator('[data-tech-id="93"]')).toContainText('弹道学提前量不计入静态单挑');
+  await expect(audit.locator('[data-tech-id="93"]')).toContainText('1v1 升级对比不可用：');
+  await audit.locator('[data-t="sta-prereq-disclosure"] summary').click();
+  await expect(audit.locator('[data-t="sta-prereq-disclosure"]')).toContainText('含前置链参考');
+  await expect(audit.locator('[data-t="sta-prereq-disclosure"]')).toContainText('仅补齐前置到本项（纯边际）');
+
+  await openRoute(page, '/simulator?u=1260&civ=Cumans&age=4&techs=&opp=569.Franks.4.f&tab=audit', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-tech-id="437"]')).toContainText('当前单位训练费为 0，无法按研费折算兵数。');
+  await expect(audit.locator('[data-tech-id="437"]')).toContainText('该免费召唤单位在单位 PK 中不支持直接导出。');
+  await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(0);
+
+  await openRoute(page, '/simulator?u=359&civ=Britons&age=4&techs=67,68,74,76,215&opp=99999.Franks.4.f&tab=audit', '#sim-tech-audit', { viewport: { width: 1280, height: 900 } });
+  await expect(audit.locator('[data-t="sta-opp-error"]')).toBeVisible();
+  await expect(audit.locator('[data-t="sta-row-matchup"]')).toHaveCount(0);
+  await expect(audit.locator('[data-t="sta-equiv-notice"]')).toHaveCount(0);
+  await audit.getByRole('button', { name: '清除无效对手' }).click();
+  await expect(audit).toContainText('选一名对手');
+  await audit.locator('[data-preset-id="imp-franks-paladin"]').click();
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-opp"]')).toContainText('法兰克游侠 192 血');
+
+  // AC4: roundtrip from breakpoints filtered view back 1 step restores 5 cards & params
+  await openRoute(page, '/dashboards/breakpoints?age=4&effect=unchanged', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('[data-breakpoint-id]')).toHaveCount(5);
+  await page.locator('[data-breakpoint-id]').nth(1).getByRole('link', { name: '科技体检' }).click();
+  await expect(page).toHaveURL(/u=359&civ=Britons&age=4&techs=67(%2C|,)68(%2C|,)74(%2C|,)76(%2C|,)215&opp=569\.Franks\.4\.f/);
+  await expect(page).toHaveURL(/tab=audit/);
+  await expect(audit.locator('[data-tech-id="75"] [data-t="sta-matchup-opp"]')).toContainText('法兰克游侠 192 血');
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/dashboards\/breakpoints\?age=4&effect=unchanged/);
+  await expect(page.locator('[data-breakpoint-id]')).toHaveCount(5);
 });

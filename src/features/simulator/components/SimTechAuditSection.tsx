@@ -10,7 +10,7 @@ import type { Tech, Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { SimTechAuditPicker } from './SimTechAuditPicker';
-import { SimTechAuditPrereqRow, SimTechAuditRow } from './SimTechAuditRow';
+import { BUDGET_NOTICE_ID, hasBudgetEquiv, hasExtra2dLink, SimTechAuditPrereqRow, SimTechAuditRow, type AuditRowMatchup } from './SimTechAuditRow';
 import './simTechAudit.css';
 
 const BUCKET_META: readonly { key: AuditBucket; title: string; desc: string }[] = [
@@ -100,6 +100,19 @@ export function SimTechAuditSection({
     : '';
   const myTechLabel = state.sel.size === 0 ? '未点科技' : `已点 ${state.sel.size} 项`;
   const pairAdjusted = Boolean(audit && audit.myTrainCount > 1 && audit.effectiveN !== nValue);
+  const nInvalid = Boolean(nError);
+  const oppHpRounded = opponent.status === 'ready' ? Math.round(opponent.stats.hp * 10) / 10 : 0;
+  // 按四桶当前渲染顺序定位首个实际可补兵项；无补兵链接但有等值读数时兜底至首个等值行（issue 2694）。
+  const orderedRows = audit ? BUCKET_META.flatMap((meta) => audit.buckets[meta.key]) : [];
+  const noticeTechId = audit
+    ? (orderedRows.find((r) => hasExtra2dLink(r, nInvalid))?.tech.id ??
+        orderedRows.find((r) => hasBudgetEquiv(r, nInvalid))?.tech.id ??
+        null)
+    : null;
+  const rowMatchup: AuditRowMatchup | null =
+    audit && opponent.status === 'ready'
+      ? { myCivZh, myUnitZh: audit.myUnit.zh, oppCivZh, oppUnitZh: opponent.resolved.unit.zh, oppHp: oppHpRounded }
+      : null;
 
   const errorCopy = opponent.status === 'error'
     ? opponent.code === 'untrainable'
@@ -210,7 +223,7 @@ export function SimTechAuditSection({
         </div>
       )}
 
-      {audit && opponent.status === 'ready' && (
+      {audit && opponent.status === 'ready' && rowMatchup && (
         <>
           <div className="sta-summary-grid" data-t="sta-summary">
             <div className="sta-side-card">
@@ -353,7 +366,14 @@ export function SimTechAuditSection({
                       <div className="sta-rows">
                         {rows.map((row) => (
                           <SimTechAuditRow
-                            key={row.tech.id} row={row} myRanged={audit.myStats.rng > 1} oppRanged={opponent.stats.rng > 1} nInvalid={Boolean(nError)}
+                            key={row.tech.id}
+                            row={row}
+                            matchup={rowMatchup}
+                            myRanged={audit.myStats.rng > 1}
+                            oppRanged={opponent.stats.rng > 1}
+                            nInvalid={nInvalid}
+                            showBudgetNotice={noticeTechId === row.tech.id}
+                            budgetNoticeId={BUDGET_NOTICE_ID}
                           />
                         ))}
                       </div>
@@ -383,7 +403,6 @@ export function SimTechAuditSection({
 
               <p className="sta-disclosure-note">
                 全中指每击都命中，期望出手计入命中率。交换比只看全命中次数的相对变化。2D 单局仅供参考。
-                补兵按总资源等值折算，不含建筑、训练速度与分资源硬匹配。研究费只计一次，实际可训练人数还取决于手头资源。
               </p>
             </>
           )}
