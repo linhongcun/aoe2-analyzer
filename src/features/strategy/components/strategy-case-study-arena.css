@@ -1,0 +1,395 @@
+/* 战略页竞技场固定战例双方案与确定性拆城扩展样式（issue 2695，仅用 tokens.css 设计令牌，作用域限定在 .st-cs-*）。 */
+
+.st-cs-header.is-arena-header {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+}
+
+.st-cs-section.is-arena .st-cs-panel {
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.st-cs-q-heading-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.st-cs-q-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-q-group {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-muted);
+}
+
+.st-cs-q-btn.is-active .st-cs-q-group {
+  color: var(--color-text-2);
+}
+
+.st-cs-panel-group {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-muted);
+}
+
+/* 直帝同题双方案并列对照（按行对齐） */
+.st-cs-ds-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-ds-sample-head {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.st-cs-ds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.st-cs-ds-col {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  gap: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.st-cs-ds-col.is-no-replay {
+  grid-row: span 4;
+}
+
+.st-cs-ds-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding-bottom: var(--space-1);
+  min-width: 0;
+}
+
+.st-cs-ds-name {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.st-cs-ds-cost {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-muted);
+}
+
+.st-cs-ds-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--space-2);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-2);
+  min-width: 0;
+}
+
+.st-cs-ds-cond-line {
+  display: block;
+}
+
+.st-cs-ds-sides {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-ds-side-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-ds-side-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.st-cs-ds-winner {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.st-cs-ds-wins {
+  font-family: var(--font-num);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--color-accent);
+}
+
+.st-cs-ds-surv {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text-2);
+}
+
+.st-cs-ds-single {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  font-size: 13px;
+  line-height: 1.4;
+  min-width: 0;
+}
+
+.st-cs-ds-single-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.st-cs-ds-single-val {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.st-cs-ds-action {
+  padding-top: var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-ds-replay-btn {
+  width: 100%;
+  justify-content: center;
+  color: var(--color-accent);
+  border-color: var(--color-accent-border);
+  white-space: normal;
+  text-align: center;
+}
+
+.st-cs-ds-btn-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+/* 反直帝确定性拆城与终局并列 */
+.st-cs-sg-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.st-cs-sg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.st-cs-sg-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.st-cs-sg-label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-muted);
+}
+
+.st-cs-sg-headline {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.st-cs-sg-line {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text-2);
+}
+
+.st-cs-sg-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warn);
+  border-radius: var(--radius-md);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.st-cs-sg-warn .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+@media (max-width: 900px) {
+  .st-cs-ds-name {
+    font-size: 15px;
+  }
+
+  .st-cs-ds-cond,
+  .st-cs-ds-single,
+  .st-cs-ds-sample-head,
+  .st-cs-sg-line,
+  .st-cs-sg-warn {
+    font-size: 13px;
+  }
+
+  .st-cs-ds-winner {
+    font-size: 14px;
+  }
+
+  .st-cs-ds-wins {
+    font-size: 18px;
+  }
+
+  .st-cs-sg-headline {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 480px) {
+  .st-cs-section.is-arena .st-cs-header {
+    gap: 2px var(--space-3);
+  }
+
+  .st-cs-section.is-arena .st-cs-header h2 {
+    line-height: 1.25;
+  }
+
+  .st-cs-section.is-arena .st-cs-boundary {
+    line-height: 1.35;
+  }
+
+  .st-cs-section.is-arena .st-cs-q-btn {
+    min-height: 46px;
+    padding: 5px var(--space-4);
+    line-height: 1.25;
+  }
+
+  .st-cs-section.is-arena .st-cs-panel {
+    margin: 0 var(--space-2) var(--space-2);
+    padding: var(--space-2);
+    gap: 6px;
+  }
+
+  .st-cs-ds-grid,
+  .st-cs-sg-grid {
+    gap: var(--space-2);
+  }
+
+  .st-cs-ds-col,
+  .st-cs-sg-cell {
+    padding: 6px;
+  }
+
+  .st-cs-ds-side-row {
+    flex-wrap: nowrap;
+    gap: 0 2px;
+  }
+
+  .st-cs-ds-name {
+    font-size: 14px;
+  }
+
+  .st-cs-ds-cost,
+  .st-cs-ds-cond,
+  .st-cs-ds-single,
+  .st-cs-ds-sample-head,
+  .st-cs-sg-line,
+  .st-cs-sg-warn {
+    font-size: 12px;
+  }
+
+  .st-cs-ds-winner {
+    font-size: 12px;
+  }
+
+  .st-cs-ds-wins {
+    font-size: 15px;
+  }
+
+  .st-cs-ds-action {
+    padding-top: 6px;
+  }
+
+  .st-cs-ds-replay-btn {
+    padding: var(--space-1) var(--space-2);
+    font-size: 13px;
+  }
+
+  .st-cs-ds-btn-text {
+    flex-direction: column;
+  }
+
+  .st-cs-sg-headline {
+    font-size: 15px;
+  }
+
+  .st-cs-sg-warn {
+    padding: var(--space-2);
+  }
+}

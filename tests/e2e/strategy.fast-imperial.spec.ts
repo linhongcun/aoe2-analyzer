@@ -56,11 +56,17 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   await expect(page.locator('#strategy-results')).toContainText('已超次金');
   await expect(page.locator('#fi-gold-curve-chart [role="slider"]')).toBeVisible();
 
-  // R1 P1-3: assert self-check values directly inside the self-check section
+  // issue 2695: assert default focused group 1 dual-scheme viewer inside self-check section
   const selfCheckSection = page.locator('section[aria-labelledby="fi-selfcheck-heading"]');
-  await expect(selfCheckSection).toContainText('37.30 秒');
-  await expect(selfCheckSection).toContainText('8A–2B');
-  await expect(selfCheckSection).toContainText('9A–1B');
+  await expect(selfCheckSection.locator('.st-cs-q-btn')).toHaveCount(2);
+  await expect(selfCheckSection.locator('#fi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(selfCheckSection).toContainText('双方全灭 37.30 秒');
+  await expect(selfCheckSection).toContainText('土耳其');
+  await expect(selfCheckSection).toContainText('8 胜');
+  await expect(selfCheckSection).toContainText('西班牙');
+  await expect(selfCheckSection).toContainText('10 胜');
+  await expect(selfCheckSection).not.toContainText(/8A–2B|9A–1B|0A–10B|A\s*胜|B\s*胜/);
+  await expect(selfCheckSection.locator('a[href]')).toHaveCount(2);
 
   // Group filter labels on new comparison table
   const filterLabels = await page.locator('.st-filter-group button').allTextContents();
@@ -163,8 +169,8 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
           }
           return ml;
         };
-        for (const pair of Array.from(document.querySelectorAll('.st-fi-duel-samples'))) {
-          const cells = pair.querySelectorAll('.st-fi-sample-cell');
+        for (const pair of Array.from(document.querySelectorAll('.st-cs-ds-grid'))) {
+          const cells = pair.querySelectorAll('.st-cs-ds-col');
           if (cells.length === 2) {
             const lr = maxRight(cells[0]!);
             const rl = minLeft(cells[1]!);
@@ -243,7 +249,7 @@ test('same-topic switch strips/restores opp, retired params fail-closed, reset f
   expect(alertText).toContain('参数 dtcs 不适用于直帝专题。');
   expect(alertText).toContain('参数 ctr 不适用于直帝专题。');
   await expect(page.locator('[data-dock-action="copy"]')).toBeDisabled();
-  await expect(page.locator('.st-fi-duel-link')).toHaveCount(0);
+  await expect(page.locator('[data-testid="fi-case-studies"] a[href]')).toHaveCount(0);
 
   // 「修正条件」focuses #st-banner-reset when no visible invalid field exists
   await page.locator('[data-dock-action="primary-nav"]').click();
@@ -281,4 +287,228 @@ test('R2 P1-3: Bohemians ar=45 Tab pauses full-load rate instead of showing 241.
   await arInput.fill('2');
   await arInput.press('Tab');
   await expect(page.locator('#strategy-results')).toContainText('满载 417.5 金/分');
+});
+
+test('FI dual-scheme viewer: byte-exact hrefs, details, keyboard, ar=45 reset, metrics & dock/reflow (issue 2695)', async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const EXPECTED_BYTES = [661, 542, 558, 501] as const;
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', {
+    viewport: { width: 1440, height: 980 },
+    waitFonts: true,
+  });
+  const section = page.locator('[data-testid="fi-case-studies"]');
+  await expect(section.locator('.st-cs-q-btn')).toHaveCount(2);
+  await expect(section.locator('#fi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#fi-cs-btn-1')).toHaveAttribute('aria-disabled', 'true');
+  await expect(section.locator('#fi-cs-detail-panel-1')).toBeHidden();
+  await expect(section).toContainText('兵种、科技和造价都不同，差异不能全归因于前排。');
+  await expect(section).not.toContainText(/中性标靶|封建编组|这\s*5\s*组/);
+
+  // Re-click active group 1 keeps it open; arrow nav moves focus without selecting
+  await section.locator('#fi-cs-btn-1').click({ force: true });
+  await section.locator('#fi-cs-btn-1').focus();
+  await page.keyboard.press('Enter');
+  await expect(section.locator('#fi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  await expect(section.locator('#fi-cs-btn-2')).toBeFocused();
+  await expect(section.locator('#fi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
+
+  // Collect group 1 hrefs + details
+  const hrefBytes: number[] = [];
+  hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-1-primary').getAttribute('href'))!, 'utf8'));
+  hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-1-alt').getAttribute('href'))!, 'utf8'));
+  await section.locator('#fi-cs-detail-btn-1').click();
+  await expect(section.locator('#fi-cs-detail-btn-1')).toBeFocused();
+  await expect(section.locator('#fi-cs-detail-panel-1')).toContainText('护炮 2,490 资，无前排 2,515 资');
+  await expect(section.locator('#fi-cs-detail-panel-1')).toContainText('188329');
+
+  // Switch to group 2 via keyboard Enter: auto-collapses details, collects 2 more hrefs
+  await section.locator('#fi-cs-btn-2').focus();
+  await page.keyboard.press('Enter');
+  await expect(section.locator('#fi-cs-btn-2')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#fi-cs-detail-panel-2')).toBeHidden();
+  await expect(section.locator('#fi-cs-panel-2')).toContainText('土耳其胜 57.35 秒');
+  await expect(section.locator('#fi-cs-panel-2')).toContainText('西班牙胜 44.85 秒');
+  hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-2-primary').getAttribute('href'))!, 'utf8'));
+  hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-2-alt').getAttribute('href'))!, 'utf8'));
+  expect(hrefBytes).toEqual([...EXPECTED_BYTES]);
+  expect(page.url()).not.toMatch(/cs=|case=/);
+
+  // ar=45 bad param keeps single alert & 0 links, allows switching + details, reset restores active group 2
+  await page.goto('./#/about-data');
+  await expect(page.locator('#strategy-page')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&ar=45', '#fi-window-heading', {
+    viewport: { width: 360, height: 800 },
+    waitFonts: true,
+  });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(section.locator('a[href]')).toHaveCount(0);
+  await expect(section).toContainText('修正条件后可用。');
+  await section.locator('#fi-cs-btn-2').click();
+  await section.locator('#fi-cs-detail-btn-2').click();
+  await expect(section.locator('#fi-cs-detail-panel-2')).toBeVisible();
+  await page.locator('#st-banner-reset').click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(section.locator('#fi-cs-btn-2')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('a[href]')).toHaveCount(2);
+  await expect(section.locator('#fi-cs-replay-2-primary')).toBeVisible();
+
+  // Metrics & Axe across 4 viewports x light/dark
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [width, height] of [[1440, 980], [1280, 900], [390, 844], [360, 800]] as const) {
+      await page.goto('./#/about-data');
+      await expect(page.locator('#strategy-page')).toHaveCount(0);
+      await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', {
+        viewport: { width, height },
+        theme,
+        waitFonts: true,
+      });
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 4);
+      const m = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="fi-case-studies"]') as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        const q2 = document.getElementById('fi-cs-btn-2')!.getBoundingClientRect();
+        const btns = Array.from(el.querySelectorAll<HTMLElement>('button, a[href]')).filter((n) => n.offsetParent !== null);
+        const minW = Math.min(...btns.map((n) => n.getBoundingClientRect().width));
+        const minH = Math.min(...btns.map((n) => n.getBoundingClientRect().height));
+        const minFont = Math.min(
+          ...Array.from(el.querySelectorAll<HTMLElement>('h2, h3, p, button, a, span, strong'))
+            .filter((n) => n.offsetParent !== null && n.textContent?.trim())
+            .map((n) => Number.parseFloat(getComputedStyle(n).fontSize)),
+        );
+        return {
+          h: Math.round(rect.height),
+          chars: el.innerText.replace(/\s+/g, '').length,
+          q2Top: Math.round(q2.top - rect.top),
+          minW: Math.round(minW),
+          minH: Math.round(minH),
+          minFont,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect(m.overflow, `fi ${theme} ${width} overflow`).toBeLessThanOrEqual(1);
+      expect(m.minW, `fi ${theme} ${width} minW`).toBeGreaterThanOrEqual(100);
+      expect(m.minH, `fi ${theme} ${width} minH`).toBeGreaterThanOrEqual(44);
+      expect(m.minFont, `fi ${theme} ${width} minFont`).toBeGreaterThanOrEqual(12);
+      if (theme === 'light') {
+        console.log(`FI_CASE_METRICS ${width}x${height}: h=${m.h}px chars=${m.chars} q2Top=${m.q2Top}px minW=${m.minW} minH=${m.minH} minFont=${m.minFont}`);
+      }
+      const axe = await new AxeBuilder({ page }).include('[data-testid="fi-case-studies"]').withTags(AXE_TAGS).analyze();
+      expect(axe.violations, `fi ${theme} ${width} axe`).toEqual([]);
+    }
+  }
+
+  // Mobile fixed-dock clearance & elementFromPoint 5-point check on 360/390
+  const waitScroll = async (p: typeof page) => {
+    let last = -1;
+    await expect.poll(async () => {
+      const y = await p.evaluate(() => Math.round(window.scrollY));
+      const same = y === last;
+      last = y;
+      return same;
+    }, { intervals: [100, 120, 150], timeout: 4000 }).toBe(true);
+  };
+  const hitCheck = (p: typeof page, sels: readonly string[]) => p.evaluate((ids) => {
+    const tb = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+      .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+    const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+    return ids.map((sel) => {
+      const el = document.querySelector(sel)!;
+      const r = el.getBoundingClientRect();
+      const pts: [number, number][] = [
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + 2, r.top + r.height / 2],
+        [r.right - 2, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top + 2],
+        [r.left + r.width / 2, r.bottom - 2],
+      ];
+      const misses = pts.filter(([x, y]) => {
+        const h = document.elementFromPoint(x, y);
+        return !h || (h !== el && !el.contains(h));
+      }).length;
+      return { sel, top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb), dkTop: Math.round(dkTop), misses };
+    });
+  }, sels);
+  for (const [w, h, targetY] of [[360, 800, 520], [390, 844, 564]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+    const p = await ctx.newPage();
+    await openRoute(p, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', { viewport: { width: w, height: h }, waitFonts: true });
+    await p.locator('#fi-cs-btn-2').tap();
+    await waitScroll(p);
+    await p.evaluate((y) => { const r = document.getElementById('fi-cs-btn-1')!.getBoundingClientRect(); window.scrollBy({ top: r.top - y, behavior: 'auto' }); }, targetY);
+    await nextFrames(p, 2);
+    await p.locator('#fi-cs-btn-1').tap();
+    await waitScroll(p);
+    for (const r of await hitCheck(p, ['#fi-cs-detail-btn-1', '#fi-cs-replay-1-primary', '#fi-cs-replay-1-alt'])) {
+      expect(r.misses, `fi ${w} ${r.sel} misses`).toBe(0);
+      expect(r.bottom, `fi ${w} ${r.sel} above dock`).toBeLessThanOrEqual(r.dkTop - 10);
+      expect(r.top, `fi ${w} ${r.sel} below topbar`).toBeGreaterThanOrEqual(r.tb);
+    }
+    await p.locator('#fi-cs-detail-btn-1').tap();
+    await waitScroll(p);
+    const firstRow = await p.evaluate(() => {
+      const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+        .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+      const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+      const first = document.querySelector('#fi-cs-detail-panel-1 .st-cs-detail-row')!.getBoundingClientRect();
+      return { bottom: Math.round(first.bottom), dkTop: Math.round(dkTop) };
+    });
+    expect(firstRow.bottom, `fi ${w} first detail above dock`).toBeLessThanOrEqual(firstRow.dkTop - 10);
+    await ctx.close();
+  }
+
+  // Cross-breakpoint & same-tier reflow focus visibility (1280 -> 901 -> 900 -> 360 -> 1280 -> 390 -> 1440)
+  await page.goto('./#/about-data');
+  await expect(page.locator('#strategy-page')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: /查看全部 56 国/ }).click();
+  await page.locator('#fi-cs-btn-2').click();
+  await page.locator('#fi-cs-detail-btn-2').click();
+  await expect(page.locator('#fi-cs-detail-btn-2')).toBeFocused();
+  for (const [vw, vh] of [[901, 900], [900, 900], [360, 800], [1280, 900], [390, 844], [1440, 980]] as const) {
+    await page.setViewportSize({ width: vw, height: vh });
+    await nextFrames(page, 4);
+    await waitScroll(page);
+    expect(await page.evaluate(() => document.activeElement?.id), `fi focus@${vw}`).toBe('fi-cs-detail-btn-2');
+    const [rf] = await hitCheck(page, ['#fi-cs-detail-btn-2']);
+    expect(rf!.top, `fi reflow top@${vw}`).toBeGreaterThanOrEqual(rf!.tb);
+    expect(rf!.bottom, `fi reflow bottom@${vw}`).toBeLessThanOrEqual(rf!.dkTop);
+  }
+});
+
+test.describe('FI map loading/error/retry guard (issue 2695)', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('stalled/failed mapModel-arena keeps 0 links while switchable, retry restores active group', async ({ page }) => {
+    let release!: () => void;
+    let shouldAbort = true;
+    await page.route(/mapModel-arena-1v1-.*\.js(\?|$)/, async (route) => {
+      await new Promise<void>((res) => { release = res; });
+      if (shouldAbort) await route.abort('failed');
+      else await route.continue();
+    });
+    await openRoute(page, '/strategy?map=arena&topic=fast-imperial', '#fi-window-heading', { viewport: { width: 390, height: 844 }, waitFonts: true });
+    await expect.poll(() => Boolean(release)).toBe(true);
+    const section = page.locator('[data-testid="fi-case-studies"]');
+    await expect(section.locator('a[href]')).toHaveCount(0);
+    await expect(section).toContainText('正在读取地图资料…');
+    await section.locator('#fi-cs-btn-2').click();
+    await expect(section.locator('a[href]')).toHaveCount(0);
+
+    shouldAbort = true;
+    release();
+    await expect(section).toContainText('地图资料加载失败，请在上方重试。');
+    await expect(section.locator('a[href]')).toHaveCount(0);
+
+    shouldAbort = false;
+    await page.getByRole('button', { name: '重试' }).click();
+    await expect.poll(() => Boolean(release)).toBe(true);
+    release();
+    await expect(section.locator('#fi-cs-btn-2')).toHaveAttribute('aria-expanded', 'true');
+    await expect(section.locator('a[href]')).toHaveCount(2);
+    await expect(section.locator('#fi-cs-replay-2-primary')).toBeVisible();
+  });
 });
