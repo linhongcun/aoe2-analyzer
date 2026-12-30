@@ -1,10 +1,34 @@
-/** 冻结的战略工作台容器与专题适配器契约（issue 2644，供二期 issue 2645 零返工复用）。 */
+/** 冻结的战略工作台容器与专题适配器契约（issue 2644，issue 2681 冻结共享比较表与时序图扩展）。 */
 import type { ReactNode } from 'react';
 import type { Core } from '../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
 import type { RelicIncomeData } from '../../domain/relicIncome';
 import type { StrategyAge, StrategyInvalidField, StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
 import type { Trees } from '../../domain/types';
+
+import type {
+  StrategyCivComparisonModel,
+  StrategyEvidenceDisclosureItem,
+  StrategyTimelineInterpolation,
+  StrategyTimelinePoint,
+} from '../../domain/strategyComparisonTypes';
+
+export type {
+  StrategyCivComparisonBadge,
+  StrategyCivComparisonBaseline,
+  StrategyCivComparisonCell,
+  StrategyCivComparisonColumn,
+  StrategyCivComparisonModel,
+  StrategyCivComparisonRow,
+  StrategyCivComparisonScopeBanner,
+  StrategyComparisonCellTone,
+  StrategyComparisonMetricItem,
+  StrategyEvidenceDisclosureItem,
+  StrategyMetricDirection,
+  StrategyParticipation,
+  StrategyTimelineInterpolation,
+  StrategyTimelinePoint,
+} from '../../domain/strategyComparisonTypes';
 
 /** 区分「跟随当前档位物理样本默认值」与「用户显式自定义（即使恰等于 P50）」。 */
 export type StrategyFieldSource = 'sample_default' | 'custom';
@@ -14,21 +38,9 @@ export interface StrategySourcedValue<T> {
   readonly source: StrategyFieldSource;
 }
 
-export type StrategyParticipation = 'calculated' | 'reference-only' | 'unverified';
 export type StrategyColumnKey = 'A' | 'B' | 'C';
 export type StrategyToolKind = 'maps' | 'sandbox' | 'duel' | 'formations' | 'construction' | 'siege' | 'production' | 'strategy';
 export type StrategyLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
-
-export interface StrategyEvidenceDisclosureItem {
-  readonly id: string;
-  readonly subject: string;
-  readonly condition: string;
-  readonly dataBasis: string;
-  readonly version: string;
-  readonly sourceLabel: string;
-  readonly participates: StrategyParticipation;
-  readonly uncalculatedReason?: string;
-}
 
 export interface StrategyPhysicalCardItem {
   readonly id: string;
@@ -79,6 +91,62 @@ export interface StrategyTopicParseResult<TState> {
   readonly droppedNotices: readonly string[];
 }
 
+export interface StrategyCivComparisonTableProps {
+  readonly model: StrategyCivComparisonModel;
+  readonly selfCiv: string;
+  readonly onAssignCiv: (civEn: string) => void;
+  readonly onBackToWorkbench: () => void;
+}
+
+export function mapLoadStatusToScopeBannerStatus(status: StrategyLoadStatus | undefined): 'ready' | 'loading' | 'error' {
+  return status === 'ready' || status === 'error' ? status : 'loading';
+}
+
+export interface StrategyTimelineThreshold {
+  readonly id: string;
+  readonly y: number;
+  readonly label: string;
+  readonly tone: 'warn' | 'accent' | 'muted';
+}
+
+export interface StrategyTimelineMarker {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly label: string;
+  readonly tone: 'accent' | 'good' | 'warn';
+}
+
+export interface StrategyTimelineEmptyState {
+  readonly reason: string;
+  readonly actionLabel?: string;
+  readonly onAction?: () => void;
+}
+
+export interface StrategyTimelineChartProps {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly yUnitLabel: string;
+  readonly xOriginLabel: string;
+  readonly interpolation: StrategyTimelineInterpolation;
+  readonly points: readonly StrategyTimelinePoint[];
+  readonly xTicks?: readonly { readonly x: number; readonly label: string }[];
+  readonly thresholds?: readonly StrategyTimelineThreshold[];
+  readonly markers?: readonly StrategyTimelineMarker[];
+  readonly selectedX: number;
+  readonly selectedPointId?: string;
+  readonly currentReadingLabel?: string;
+  readonly readOnly?: boolean;
+  readonly onSelectPoint?: (point: StrategyTimelinePoint) => void;
+  readonly emptyState?: StrategyTimelineEmptyState | null;
+  readonly tableToggleLabel?: string;
+  readonly heightPx?: number;
+  readonly onInteractStart?: () => void;
+  readonly onInteractCancel?: () => void;
+  readonly sliderDataAttrs?: Readonly<Record<string, string>>;
+}
+
 export interface StrategyTopicRenderModel {
   readonly physicalCards: readonly [
     StrategyPhysicalCardItem,
@@ -88,6 +156,7 @@ export interface StrategyTopicRenderModel {
   ];
   readonly sampleMetaLine: string;
   readonly sampleLimitsLines: readonly string[];
+  /** 旧版 56 国文本矩阵；接入 renderCivComparison 或 civComparison 的专题必须传 []。 */
   readonly matrixRows56: readonly StrategyMatrixCivRow[];
   readonly matrixSummaryLine?: string;
   readonly methodologyNotes: readonly string[];
@@ -96,6 +165,13 @@ export interface StrategyTopicRenderModel {
   readonly firstErrorFieldId: string | null;
   readonly statusAnnouncement: string;
   readonly copyDisabled: boolean;
+
+  // issue 2681 冻结可选扩展（向后兼容其余 8 题零改动）
+  readonly conditionSummary?: string;
+  readonly conditionSummaryAriaLabel?: string;
+  readonly civComparison?: StrategyCivComparisonModel;
+  readonly physicalSectionTitle?: string;
+  readonly physicalCustomBody?: ReactNode;
 }
 
 export interface StrategyTopicSlotProps<TState> {
@@ -112,7 +188,20 @@ export interface StrategyTopicSlotProps<TState> {
   readonly onResetTopic: () => void;
 }
 
-/** 一期 2 题与二期 issue 2645 6 题共同实现的冻结专题适配器契约。 */
+export interface StrategyTopicCivComparisonSlotProps<TState> {
+  readonly shared: StrategyTopicSharedContext;
+  readonly state: TState;
+  readonly deps: StrategyTopicDataDeps;
+  readonly invalidFields: readonly StrategyInvalidField[];
+  readonly baselineModel?: MapPhysicalModel | null;
+  readonly baselineStatus?: StrategyLoadStatus;
+  readonly onRetryBaseline?: () => void;
+  readonly onAssignCiv: (civEn: string) => void;
+  readonly onBackToWorkbench: () => void;
+  readonly onFocusControlsField: (fieldId: string) => void;
+}
+
+/** 全部 12 专题适配器共同实现的冻结契约。 */
 export interface StrategyTopicAdapter<TState> {
   readonly mapId: StrategyMapId;
   readonly topicSlug: StrategyTopicSlug;
@@ -120,19 +209,26 @@ export interface StrategyTopicAdapter<TState> {
   readonly supportedAges: readonly StrategyAge[];
   readonly defaultAge: StrategyAge;
   readonly defaultCiv: string;
-  /** 本专题专属 URL 键白名单（严禁含公共键；用于二次校验与跨题冲突检测）。 */
   readonly ownQueryKeys: readonly string[];
   createDefaultState(size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
   parseQuery(sp: URLSearchParams, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): StrategyTopicParseResult<TState>;
   encodeQuery(state: TState, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext): Readonly<Record<string, string | undefined>>;
   onSizeChange(prev: TState, nextSize: MapMatchSize, nextModel: MapPhysicalModel | null, shared: StrategyTopicSharedContext): TState;
   onCivOrAgeChange(prev: TState, nextShared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): { readonly state: TState; readonly removedLabels: readonly string[] };
-  /** 可选：按键增量更新共享文明/时代或规模 URL，避免整份重编码误清未修复的原始非法参数。 */
   patchSharedUrl?(currentSp: URLSearchParams, patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>, deps: StrategyTopicDataDeps): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
   patchSizeUrl?(currentSp: URLSearchParams, nextSize: MapMatchSize): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] };
   compute(state: TState, shared: StrategyTopicSharedContext, deps: StrategyTopicDataDeps): StrategyTopicRenderModel;
   renderControls(props: StrategyTopicSlotProps<TState>): ReactNode;
   renderResults(props: StrategyTopicSlotProps<TState>): ReactNode;
+  /** 可选：按专题独立挂载的新版 56 国定量比较表 React 容器槽（issue 2681 冻结）。 */
+  renderCivComparison?(props: StrategyTopicCivComparisonSlotProps<TState>): ReactNode;
+  /** 可选：构造用于剪贴板复制与手动复制框的规范化分享查询参数（不改当前地址栏）。 */
+  encodeCanonicalShareQuery?(
+    state: TState,
+    size: MapMatchSize,
+    model: MapPhysicalModel | null,
+    shared: StrategyTopicSharedContext,
+  ): Readonly<Record<string, string | undefined>>;
 }
 
 export interface StrategyLoadFailureBanner {
@@ -152,6 +248,7 @@ export interface StrategyWorkbenchShellProps {
   readonly failureBanner: StrategyLoadFailureBanner | null;
   readonly controlsSlot: ReactNode;
   readonly resultsSlot: ReactNode;
+  readonly civComparisonSlot?: ReactNode;
   readonly onSelectMap: (map: StrategyMapId) => void;
   readonly onSelectTopic: (topic: StrategyTopicSlug) => void;
   readonly onSelectSize: (size: MapMatchSize) => void;

@@ -103,6 +103,19 @@ describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 266
     const ok = parseArenaRelicsQuery(new URLSearchParams('civ=Hindustanis&gtr=1'), '1v1', null, 'Hindustanis', { core: CORE, trees, age: 3 });
     expect(ok.invalidFields).toEqual([]);
     expect(encodeArenaRelicsQuery(ok.state, '1v1', null, 'Hindustanis')).toMatchObject({ gtr: '1' });
+
+    // issue 2681: dur= round-trip and legacy min= preservation
+    const durOk = parseArenaRelicsQuery(new URLSearchParams('dur=25.5'), '1v1', null, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(durOk.invalidFields).toEqual([]);
+    expect(durOk.state.durationSource).toBe('dur');
+    expect(encodeArenaRelicsQuery(durOk.state, '1v1', null, 'Spanish').dur).toBe('25.5');
+    expect(encodeArenaRelicsQuery(durOk.state, '1v1', null, 'Spanish').min).toBeUndefined();
+
+    const minOk = parseArenaRelicsQuery(new URLSearchParams('min=25'), '1v1', null, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(minOk.invalidFields).toEqual([]);
+    expect(minOk.state.durationSource).toBe('legacy-min');
+    expect(encodeArenaRelicsQuery(minOk.state, '1v1', null, 'Spanish').min).toBe('25');
+    expect(encodeArenaRelicsQuery(minOk.state, '1v1', null, 'Spanish').dur).toBeUndefined();
   });
 
   it('builds all tool deep-links cleanly including PendingB mixed duel', () => {

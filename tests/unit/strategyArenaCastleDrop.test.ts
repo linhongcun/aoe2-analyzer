@@ -23,6 +23,11 @@ import {
   buildArenaCastleDropMatrix56,
   buildArenaCastleDropRowEvidence,
 } from '../../src/domain/strategyArenaMatrix';
+import {
+  buildCastleDropComparisonModel,
+  buildCastleDropStage1,
+  readCastleDropTravelDistTiles,
+} from '../../src/domain/strategyArenaCastleDropMatrix';
 import { buildStrategySiegeLink } from '../../src/domain/strategyDeepLinks';
 import { trees } from './helpers';
 
@@ -204,5 +209,53 @@ describe('strategyArenaCastleDrop pure single-civ domain & 56-civ matrix (issue 
     const r1 = travelLegacy(ctxLegacy(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
     const r2 = travelCore(ctxCore(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
     expect(r2).toEqual(r1);
+  });
+
+  it('builds two-stage castle-drop 56-civ comparison with Vikings auto techs and Franks stone cost (issue 2681)', () => {
+    const m1 = arenaModel('1v1');
+    const travelTiles = readCastleDropTravelDistTiles(m1, 'tc', 'typical');
+    const st1 = buildCastleDropStage1(CORE, trees, 3);
+    expect(st1.entries).toHaveLength(56);
+
+    const cmp = buildCastleDropComparisonModel({
+      stage1: st1,
+      core: CORE,
+      trees,
+      size: '1v1',
+      age: 3,
+      from: 'tc',
+      tier: 'typical',
+      builders: 8,
+      ct: [],
+      task: 'wood',
+      travelDistTiles: travelTiles,
+      evidenceByCiv: new Map(),
+    });
+    expect(cmp.rows).toHaveLength(56);
+    const sp = cmp.rows.find((r) => r.civEn === 'Spanish')!;
+    const vik = cmp.rows.find((r) => r.civEn === 'Vikings')!;
+    const fr = cmp.rows.find((r) => r.civEn === 'Franks')!;
+    const gur = cmp.rows.find((r) => r.civEn === 'Gurjaras')!;
+    expect(sp.cells.buildTotal?.kind === 'numeric' ? sp.cells.buildTotal.primary.rawValue : -1).toBeCloseTo(128.17885, 3);
+    expect(vik.cells.buildTotal?.kind === 'numeric' ? vik.cells.buildTotal.primary.rawValue : -1).toBeCloseTo(127.78926, 3);
+    expect(fr.cells.buildTotal?.kind === 'numeric' ? fr.cells.buildTotal.secondary?.[0]?.formattedValue : '').toContain('552.5 石');
+    expect(gur.cells.breach?.kind === 'numeric' ? gur.cells.breach.primary.rawValue : -1).toBeCloseTo(51, 1);
+    expect(gur.cells.breach?.kind === 'numeric' ? gur.cells.breach.primary.baselineId : null).toBe('cd-elephant');
+
+    // Franks Imperial stone cost 487.5 and Spanish ct=213 / ct=213,249
+    const fr4 = buildCastleDropComparisonModel({
+      stage1: buildCastleDropStage1(CORE, trees, 4),
+      core: CORE, trees, size: '1v1', age: 4, from: 'tc', tier: 'typical', builders: 8, ct: [], task: 'wood', travelDistTiles: travelTiles, evidenceByCiv: new Map(),
+    }).rows.find((r) => r.civEn === 'Franks')!;
+    expect(fr4.cells.buildTotal?.kind === 'numeric' ? fr4.cells.buildTotal.secondary?.[0]?.formattedValue : '').toContain('487.5 石');
+
+    const sp1 = buildCastleDropComparisonModel({
+      stage1: st1, core: CORE, trees, size: '1v1', age: 3, from: 'tc', tier: 'typical', builders: 8, ct: [213], task: 'wood', travelDistTiles: travelTiles, evidenceByCiv: new Map(),
+    }).rows.find((r) => r.civEn === 'Spanish')!;
+    const sp2 = buildCastleDropComparisonModel({
+      stage1: st1, core: CORE, trees, size: '1v1', age: 3, from: 'tc', tier: 'typical', builders: 8, ct: [213, 249], task: 'wood', travelDistTiles: travelTiles, evidenceByCiv: new Map(),
+    }).rows.find((r) => r.civEn === 'Spanish')!;
+    expect(sp1.cells.buildTotal?.kind === 'numeric' ? sp1.cells.buildTotal.primary.rawValue : -1).toBeCloseTo(120.72203, 3);
+    expect(sp2.cells.buildTotal?.kind === 'numeric' ? sp2.cells.buildTotal.primary.rawValue : -1).toBeCloseTo(113.9431, 3);
   });
 });

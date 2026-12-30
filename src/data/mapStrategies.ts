@@ -48,6 +48,7 @@ export interface StrategyTopicContent {
   readonly slug: StrategyTopicSlug;
   readonly title: string;
   readonly shortTitle: string;
+  readonly question: string;
   readonly searchTitle: string;
   readonly searchSub: string;
   readonly defaultCiv: string;

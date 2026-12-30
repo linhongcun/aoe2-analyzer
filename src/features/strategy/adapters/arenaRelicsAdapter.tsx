@@ -1,4 +1,6 @@
-/** 竞技场专题一「墙外圣物争夺」纯单方懒加载适配器（issue 2665，零 sim2d 依赖）。 */
+/** 竞技场专题一「墙外圣物争夺」纯单方懒加载适配器（issue 2665 / issue 2681）。 */
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { getLoadedMapModel } from '../../../data/mapModelsLoader';
 import { getTopicContent } from '../../../data/mapStrategies';
@@ -9,8 +11,10 @@ import {
   createDefaultArenaRelicsState,
   defaultOwnCount,
   encodeArenaRelicsQuery,
+  encodeCanonicalRelicsShareQuery,
   parseArenaRelicsQuery,
   patchArenaRelicsCiv,
+  patchArenaRelicsDuration,
   patchArenaRelicsSize,
   RELIC_OWN_QUERY_KEYS,
   sanitizeArenaRelicsForCivOrAge,
@@ -19,10 +23,7 @@ import {
   type RelicDistSlot,
   type RelicMetricMode,
 } from '../../../domain/strategyArenaRelics';
-import {
-  buildArenaRelicsMatrix56,
-  buildArenaRelicsRowEvidence,
-} from '../../../domain/strategyArenaMatrix';
+import { buildArenaRelicsComparisonModel } from '../../../domain/strategyArenaRelicsComparison';
 import {
   buildStrategyFormationsLink,
   buildStrategyMapsLink,
@@ -31,12 +32,14 @@ import {
 } from '../../../domain/strategyDeepLinks';
 import { resolveHighlightEvidence } from '../../../domain/strategyEvidence';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyRelicControls } from '../components/StrategyRelicControls';
+import { StrategyRelicDistanceChart } from '../components/StrategyRelicDistanceChart';
 import { StrategyRelicResults } from '../components/StrategyRelicResults';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -78,22 +81,6 @@ function buildRelicsModel(
   const ledger = relicData
     ? computeArenaRelicsLedger(effectiveState, size, civ, age, model, core, trees, relicData)
     : null;
-  const matrixRaw = buildArenaRelicsMatrix56(core, trees, age, relicData);
-  const evidenceByCiv = new Map<string, ReturnType<typeof resolveHighlightEvidence>[]>();
-  for (const h of topicContent.highlights) {
-    const list = evidenceByCiv.get(h.civ) ?? [];
-    list.push(resolveHighlightEvidence(h, core, trees, age, relicData));
-    evidenceByCiv.set(h.civ, list);
-  }
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evidenceByCiv.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildArenaRelicsRowEvidence(r, age)],
-    };
-  });
 
   const extraGift = selfArm ? 1 : 0;
   const split = size === '1v1' ? model?.enclosureProfile?.relicSplit1v1 : undefined;
@@ -114,9 +101,11 @@ function buildRelicsModel(
     formatRangeCard(model, 'farthest', metric),
   ] as const;
 
-  const sampleMetaLine = model
-    ? `${size === '1v1' ? '单挑' : size} · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.sampleMatchCount ?? 32 : 32} 局 · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.observedCount ?? 64 : 64} 个出生位 · ${metric === 'walk' ? '可通行' : '直线下界'}中位数与 P10–P90`
-    : `正在读取竞技场 ${size} 物理数据…`;
+  const sampleMetaLine = deps.modelStatus === 'loading' || deps.modelStatus === 'idle'
+    ? '正在读取地图样本…'
+    : model
+      ? `${size === '1v1' ? '单挑' : size} · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.sampleMatchCount ?? 32 : 32} 局 · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.observedCount ?? 64 : 64} 个出生位 · ${metric === 'walk' ? '可通行' : '直线下界'}中位数与 P10–P90`
+      : '地图样本暂不可用。';
 
   const selfZh = civByEn(civ)?.zh ?? civ;
   const selfSite = ledger?.self.buildingId ?? (state.cu === 1811 ? 1806 : 104);
@@ -132,19 +121,38 @@ function buildRelicsModel(
     { key: 'production', tool: 'production', label: `生产与费用（${core.buildingById[selfSite]?.zh ?? '修道院'} · 1 座）`, ...prod },
   ];
 
+  const conditionSummary = `${selfZh} · ${state.c} 人 · ${Math.max(0, Math.min(pool, state.own))} 件 · ${state.durationText} 分`;
+  const split32Pct = split ? Math.round(split.split32Ratio.ratio * 1000) / 10 : null;
+  const split41Pct = split ? Math.round(split.split41Ratio.ratio * 1000) / 10 : null;
+
   return {
     physicalCards,
+    physicalSectionTitle: '地图物理条件与圣物距离分布',
+    physicalCustomBody: (
+      <StrategyRelicDistanceChart
+        model={model}
+        modelStatus={deps.modelStatus}
+        size={size}
+        metric={metric}
+        selectedDist={state.dist}
+        selectedTier={state.tier}
+        pool={pool}
+        extraGift={extraGift}
+        split32Pct={split32Pct}
+        split41Pct={split41Pct}
+      />
+    ),
     sampleMetaLine,
     sampleLimitsLines: [
       ...topicContent.boundaries,
       size === '1v1'
-        ? '按距离划分的地图样本，3:2 占 84.4%、4:1 占 15.6%、5:0 占 0%。不代表实战归属。'
-        : '团战没有单挑的分布样本。商路可补充黄金，本账只算圣物。',
+        ? '按距离划分，不代表实际归属。'
+        : '团战按本规模测距，不套用单挑归属分布。',
     ],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生载体移速、狂热可用性、收益机制与护送抗招降/异教真实依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
@@ -172,7 +180,7 @@ function RelicControlsSlot({ shared, state, deps, invalidFields, onChangeShared 
   );
 }
 
-function RelicResultsSlot({ shared, state, deps, invalidFields, onResetTopic }: StrategyTopicSlotProps<ArenaRelicsState>) {
+function RelicResultsSlot({ shared, state, deps, invalidFields, onResetTopic, onPatchQuery }: StrategyTopicSlotProps<ArenaRelicsState>) {
   const metric: RelicMetricMode = shared.size === '1v1' ? state.metric : 'walk';
   const blocked = invalidFields.length > 0;
   const ledger = !blocked && deps.relicData
@@ -187,12 +195,81 @@ function RelicResultsSlot({ shared, state, deps, invalidFields, onResetTopic }: 
       state={state}
       size={shared.size}
       model={deps.model}
+      modelStatus={deps.modelStatus}
       metric={metric}
       civ={shared.civ}
       age={shared.age}
       blocked={blocked}
       wpBenchmarks={wpBenchmarks}
       onResetTopic={onResetTopic}
+      onUpgradeLegacyDuration={(canonicalText) => {
+        const nextSp = patchArenaRelicsDuration(new URLSearchParams({ min: canonicalText }), canonicalText);
+        const durVal = nextSp.get('dur') ?? undefined;
+        onPatchQuery?.({ min: undefined, dur: durVal }, '已更新为出发后计时链接。');
+        window.requestAnimationFrame(() => {
+          const slider = document.querySelector<HTMLElement>('#relic-timeline-chart .st-chart-slider');
+          (slider ?? document.getElementById('strategy-results'))?.focus({ preventScroll: true });
+        });
+      }}
+      onFocusDistanceField={() => {
+        window.dispatchEvent(new CustomEvent('st:focus-field', { detail: { fieldId: 'relic-dist-group' } }));
+      }}
+    />
+  );
+}
+
+function RelicComparisonSlot({
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench, onFocusControlsField,
+}: StrategyTopicCivComparisonSlotProps<ArenaRelicsState>) {
+  const [searchParams] = useSearchParams();
+  const cuExplicit = searchParams.getAll('cu').length === 1 && !invalidFields.some((f) => f.param === 'cu');
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
+  const techKey = state.t.join(',');
+  const escortKey = state.e ? `${state.e.unitId}:${state.e.qty}` : '';
+
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arena', 'relics')!;
+    const out = new Map<string, ReturnType<typeof resolveHighlightEvidence>[]>();
+    for (const h of topicContent.highlights) {
+      const list = out.get(h.civ) ?? [];
+      list.push(resolveHighlightEvidence(h, deps.core, deps.trees, shared.age, deps.relicData));
+      out.set(h.civ, list);
+    }
+    return out;
+  }, [deps.core, deps.trees, shared.age, deps.relicData]);
+
+  const model = useMemo(
+    () =>
+      buildArenaRelicsComparisonModel({
+        state,
+        sharedCiv: shared.civ,
+        cuExplicit,
+        size: shared.size,
+        age: shared.age,
+        model: deps.model,
+        modelStatus: deps.modelStatus,
+        core: deps.core,
+        trees: deps.trees,
+        relicData: deps.relicData,
+        invalidFields,
+        evidenceByCiv,
+        onFocusDistanceField: () => onFocusControlsField('relic-dist-group'),
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      state.metric, state.dist, state.tier, state.own, state.minutes, state.durationText,
+      state.c, state.cu, techKey, escortKey, state.gtr, cuExplicit, invalidKey,
+      shared.civ, shared.size, shared.age,
+      deps.model, deps.modelStatus, deps.core, deps.trees, deps.relicData, evidenceByCiv,
+    ],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
     />
   );
 }
@@ -217,6 +294,9 @@ export const arenaRelicsAdapter: StrategyTopicAdapter<ArenaRelicsState> = {
   },
   encodeQuery(state: ArenaRelicsState, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
     return encodeArenaRelicsQuery(state, size, model, shared.civ);
+  },
+  encodeCanonicalShareQuery(state: ArenaRelicsState, size: MapMatchSize, model: MapPhysicalModel | null, shared: StrategyTopicSharedContext) {
+    return encodeCanonicalRelicsShareQuery(state, size, model, shared.civ);
   },
   onSizeChange(prev: ArenaRelicsState, nextSize: MapMatchSize, nextModel: MapPhysicalModel | null) {
     const nextPool = basePoolForSize(nextSize, nextModel);
@@ -244,14 +324,12 @@ export const arenaRelicsAdapter: StrategyTopicAdapter<ArenaRelicsState> = {
     const rawSize = currentSp.get('size');
     const prevSize: MapMatchSize = rawSize === '2v2' || rawSize === '3v3' || rawSize === '4v4' ? rawSize : '1v1';
     return patchArenaRelicsSize(
-      currentSp,
-      nextSize,
-      getLoadedMapModel('arena', nextSize) ?? null,
-      prevSize,
-      getLoadedMapModel('arena', prevSize) ?? null,
+      currentSp, nextSize, getLoadedMapModel('arena', nextSize) ?? null,
+      prevSize, getLoadedMapModel('arena', prevSize) ?? null,
     );
   },
   compute: buildRelicsModel,
   renderControls: (props) => <RelicControlsSlot {...props} />,
   renderResults: (props) => <RelicResultsSlot {...props} />,
+  renderCivComparison: (props) => <RelicComparisonSlot {...props} />,
 };

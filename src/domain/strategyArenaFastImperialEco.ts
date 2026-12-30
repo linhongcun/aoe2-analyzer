@@ -242,7 +242,9 @@ export function computeWallGoldLedger(
     bbcRatePerMin = (state.sw * chem.firstBbcGold * 60) / timeline.bbcCycleSec;
   }
   const rateSum = hcRatePerMin + bbcRatePerMin;
-  const fullLoadGoldPerMin = hasAnyGp && rateSum > 0 ? rateSum : null;
+  // 任一有效火药生产队列参数无效时严禁把局部残余速率标作「满载」（issue 2681 R2 P1-3）。
+  const fullLoadValid = (!access.hasHc || opts.arValid) && (!access.hasBbc || opts.swValid);
+  const fullLoadGoldPerMin = hasAnyGp && fullLoadValid && rateSum > 0 ? rateSum : null;
 
   const { insideGold, secondaryGold, mainGold } = goldSources;
   const depositPct = goldDepositBonusPct(civ);
@@ -429,3 +431,9 @@ export function buildFastImperialRowEvidence(row: FastImperialMatrix56Row, core:
     participates: 'calculated',
   };
 }
+
+export {
+  buildFastImperialGoldCurve,
+  type FastImperialGoldCurve,
+  type FastImperialGoldCurvePoint,
+} from './strategyArenaFastImperialCurve';

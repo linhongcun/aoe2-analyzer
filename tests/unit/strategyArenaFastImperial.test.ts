@@ -44,6 +44,7 @@ import {
   sanitizeFastImperialForCiv,
 } from '../../src/domain/strategyArenaFastImperial';
 import {
+  buildFastImperialGoldCurve,
   buildFastImperialMatrix56,
   buildFastImperialRowEvidence,
   computeSelfVillagerRef,
@@ -390,5 +391,40 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
     expect(formatMmSs(1364, 1)).toBe('22:44');
     expect(formatMmSs(59.96, 1)).toBe('1:00');
     expect(formatMmSs(1341.07, 1)).toBe('22:21.1');
+  });
+
+  it('builds step-after wall-gold curve with single chemistry deduction, signed deficit, and Khmer 375W (issue 2681)', () => {
+    const tur = runFull('Turks');
+    const turCurve = buildFastImperialGoldCurve({ civ: 'Turks', core: CORE, state: tur.st, ageUp: tur.ageUp, chem: tur.chem, timeline: tur.timeline, access: tur.access, wallGold: tur.wallGold });
+    expect(turCurve.secondaryRemainThreshold).toBe(5600);
+    expect(turCurve.signedFinalBalance).toBe(5350);
+    expect(turCurve.crossedSecondaryAtSec).toBeCloseTo(268.8, 1);
+
+    const b00 = runFull('Bohemians', { pre: false, post: 0 });
+    expect(buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: b00.st, ageUp: b00.ageUp, chem: b00.chem, timeline: b00.timeline, access: b00.access, wallGold: b00.wallGold }).signedFinalBalance).toBe(7600);
+    const b10 = runFull('Bohemians', { pre: true, post: 0 });
+    expect(buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: b10.st, ageUp: b10.ageUp, chem: b10.chem, timeline: b10.timeline, access: b10.access, wallGold: b10.wallGold }).signedFinalBalance).toBe(7100);
+    const b05 = runFull('Bohemians', { pre: false, post: 5 });
+    expect(b05.wallGold.totalUsedGold).toBe(3125);
+    expect(buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: b05.st, ageUp: b05.ageUp, chem: b05.chem, timeline: b05.timeline, access: b05.access, wallGold: b05.wallGold }).signedFinalBalance).toBe(5675);
+    const b051 = runFull('Bohemians', { pre: false, post: 5.1 });
+    expect(buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: b051.st, ageUp: b051.ageUp, chem: b051.chem, timeline: b051.timeline, access: b051.access, wallGold: b051.wallGold }).signedFinalBalance).toBe(5575);
+    const b15 = runFull('Bohemians', { pre: true, post: 5 });
+    expect(b15.wallGold.totalUsedGold).toBe(3725);
+    expect(buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: b15.st, ageUp: b15.ageUp, chem: b15.chem, timeline: b15.timeline, access: b15.access, wallGold: b15.wallGold }).signedFinalBalance).toBe(5075);
+
+    const bOver = runFull('Bohemians', { pre: true, post: 10, ar: 4, sw: 2 });
+    const bOverCurve = buildFastImperialGoldCurve({ civ: 'Bohemians', core: CORE, state: bOver.st, ageUp: bOver.ageUp, chem: bOver.chem, timeline: bOver.timeline, access: bOver.access, wallGold: bOver.wallGold });
+    expect(bOverCurve.signedFinalBalance).toBe(-1500);
+    expect(bOverCurve.points[bOverCurve.points.length - 1]!.y).toBe(-1500);
+
+    // Khmer prereq wood stays 375W
+    expect(computePrereqWoodLedger('Khmer', CORE, trees).effectiveWood).toBe(375);
+
+    // Turks post=0 returns valid single-point curve without NaN
+    const tp0 = runFull('Turks', { post: 0 });
+    const tp0Curve = buildFastImperialGoldCurve({ civ: 'Turks', core: CORE, state: tp0.st, ageUp: tp0.ageUp, chem: tp0.chem, timeline: tp0.timeline, access: tp0.access, wallGold: tp0.wallGold });
+    expect(tp0Curve.points.length).toBeGreaterThanOrEqual(1);
+    expect(tp0Curve.signedFinalBalance).toBe(7800);
   });
 });

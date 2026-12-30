@@ -1,15 +1,31 @@
 /**
- * 战略页顶部三联单选下拉栏（issue 2677）：
- * 按需懒加载复用共享 EntityOptionPicker，避免扩展入口 index 预加载清单（保持表 A 零增量）。
+ * 战略页顶部三联单选下拉栏（issue 2677 / issue 2681）：
+ * 按需懒加载复用共享 EntityOptionPicker，按 720px 断点保持 DOM 序与视觉 Tab 序一致。
  */
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MapMatchSize } from '../../../domain/mapModelTypes';
 import type { StrategyMapId, StrategyTopicSlug } from '../../../domain/strategyRoute';
 import type { EntityOptionItem } from '../../../shared/ui/entityOptionPickerModel';
-import { Icon } from '../../../shared/ui/Icon';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
+import { useStrategyBreakpoint } from '../useStrategyBreakpoint';
 
 const SIZES: readonly MapMatchSize[] = ['1v1', '2v2', '3v3', '4v4'];
 const EMPTY_BROKEN_SET: ReadonlySet<string> = new Set();
+
+const TOPIC_ICON_MAP: Readonly<Record<StrategyTopicSlug, IconName>> = {
+  relics: 'church',
+  'castle-drop': 'castle',
+  'fast-imperial': 'flask-conical',
+  'anti-fast-imperial': 'shield',
+  'hill-control': 'chevrons-up',
+  'feudal-pressure': 'swords',
+  'flank-archer': 'bow-arrow',
+  'pocket-cavalry': 'chess-knight',
+  chokepoint: 'tower-control',
+  'tree-cut': 'tree-deciduous',
+  'dock-boom': 'ship',
+  'close-neighbor': 'hammer',
+};
 
 const LazyEntityOptionPicker = lazy(() =>
   import('../../../shared/ui/EntityOptionPicker').then((m) => ({ default: m.EntityOptionPicker })),
@@ -20,10 +36,11 @@ export interface StrategyTopSelectorsProps {
   readonly topic: StrategyTopicSlug;
   readonly size: MapMatchSize;
   readonly mapTitle: string;
-  readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string }[];
-  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string; readonly title?: string }[];
+  readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string; readonly topicCount?: number }[];
+  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string; readonly title?: string; readonly question?: string }[];
   readonly topicPending: boolean;
   readonly invalidParams: { readonly map: boolean; readonly topic: boolean; readonly size: boolean };
+  readonly hasAnyInvalid?: boolean;
   readonly onSelectMap: (map: StrategyMapId) => void;
   readonly onSelectTopic: (topic: StrategyTopicSlug) => void;
   readonly onSelectSize: (size: MapMatchSize) => void;
@@ -59,10 +76,15 @@ export function StrategyTopSelectors({
   topicOptions,
   topicPending,
   invalidParams,
+  hasAnyInvalid = false,
   onSelectMap,
   onSelectTopic,
   onSelectSize,
 }: StrategyTopSelectorsProps) {
+  const { isMobileTop } = useStrategyBreakpoint();
+  const lastFocusedIdRef = useRef<string | null>(null);
+  const prevOrderMobileRef = useRef(isMobileTop);
+
   // 按地图作用域记录失败缩略图，切图时自动复位以允许重新尝试取图。
   const [brokenState, setBrokenState] = useState<{ readonly map: StrategyMapId; readonly ids: ReadonlySet<string> }>(() => ({
     map,
@@ -83,6 +105,20 @@ export function StrategyTopSelectors({
     [map],
   );
 
+  // 跨 720px 断点 DOM 重排时按触发器 ID 恢复焦点（坏参时让位于首错定位）。
+  useLayoutEffect(() => {
+    const flipped = prevOrderMobileRef.current !== isMobileTop;
+    prevOrderMobileRef.current = isMobileTop;
+    if (!flipped || hasAnyInvalid) return;
+    const savedId = lastFocusedIdRef.current;
+    if (!savedId) return;
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    if (active && active !== document.body && active.id === savedId) return;
+    if (!active || active === document.body) {
+      document.getElementById(savedId)?.focus({ preventScroll: true });
+    }
+  }, [isMobileTop, hasAnyInvalid]);
+
   const effectiveMaps = useMemo(
     () => (mapOptions && mapOptions.length > 0 ? mapOptions : [{ mapId: map, title: mapTitle }]),
     [mapOptions, map, mapTitle],
@@ -93,6 +129,7 @@ export function StrategyTopSelectors({
       effectiveMaps.map((m) => ({
         value: m.mapId,
         label: stripStrategySuffix(m.title),
+        ...(m.topicCount !== undefined ? { meta: `${m.topicCount} 个专题` } : {}),
         icon: brokenMapIds.has(m.mapId) ? (
           <span className="st-top-map-fallback" aria-hidden="true">
             <Icon name="map" className="ic" />
@@ -113,11 +150,19 @@ export function StrategyTopSelectors({
 
   const topicItems: readonly EntityOptionItem[] = useMemo(
     () =>
-      topicOptions.map((t) => ({
-        value: t.slug,
-        label: t.shortTitle,
-        ...(t.title && t.title !== t.shortTitle ? { meta: t.title } : {}),
-      })),
+      topicOptions.map((t) => {
+        const metaLines: string[] = [];
+        if (t.title && t.title !== t.shortTitle) metaLines.push(t.title);
+        if (t.question) metaLines.push(t.question);
+        const iconName = TOPIC_ICON_MAP[t.slug] ?? 'flag';
+        return {
+          value: t.slug,
+          label: t.shortTitle,
+          icon: <Icon name={iconName} className="ic" />,
+          dataAttrs: { 'data-st-topic-opt': t.slug },
+          ...(metaLines.length > 0 ? { meta: metaLines.join('\n') } : {}),
+        };
+      }),
     [topicOptions],
   );
 
@@ -155,61 +200,86 @@ export function StrategyTopSelectors({
     [onSelectSize],
   );
 
+  const fieldOrder: readonly ('map' | 'topic' | 'size')[] = isMobileTop
+    ? ['map', 'size', 'topic']
+    : ['map', 'topic', 'size'];
+
+  const renderField = (kind: 'map' | 'topic' | 'size') => {
+    if (kind === 'map') {
+      return (
+        <div key="map" className="st-top-field is-map">
+          <label htmlFor="st-map" className="st-top-label">地图</label>
+          <LazyEntityOptionPicker
+            id="st-map"
+            label="地图"
+            dialogTitle="选择地图"
+            value={map}
+            options={mapItems}
+            onChange={handleMapChange}
+            placeholderIcon="map"
+            popoverPreset="site"
+            searchable={false}
+            widthMode="full"
+            invalid={invalidParams.map}
+          />
+        </div>
+      );
+    }
+    if (kind === 'topic') {
+      return (
+        <div key="topic" className="st-top-field is-topic">
+          <label htmlFor="st-topic" className="st-top-label">专题</label>
+          <LazyEntityOptionPicker
+            id="st-topic"
+            label="专题"
+            dialogTitle="选择专题"
+            value={topic}
+            options={topicItems}
+            onChange={handleTopicChange}
+            placeholderIcon="flag"
+            popoverPreset="site"
+            searchable={false}
+            widthMode="full"
+            disabled={topicPending}
+            invalid={invalidParams.topic}
+          />
+        </div>
+      );
+    }
+    return (
+      <div key="size" className="st-top-field is-size">
+        <label htmlFor="st-size" className="st-top-label">对局规模</label>
+        <LazyEntityOptionPicker
+          id="st-size"
+          label="对局规模"
+          dialogTitle="选择对局规模"
+          value={size}
+          options={sizeItems}
+          onChange={handleSizeChange}
+          placeholderIcon="users"
+          popoverPreset="site"
+          searchable={false}
+          widthMode="full"
+          invalid={invalidParams.size}
+        />
+      </div>
+    );
+  };
+
   return (
-    <section className="st-card st-top-strip" aria-label="地图与专题选择">
+    <section
+      className="st-card st-top-strip"
+      aria-label="地图与专题选择"
+      onFocusCapture={(e) => {
+        const id = (e.target as HTMLElement | null)?.id;
+        if (id === 'st-map' || id === 'st-topic' || id === 'st-size') {
+          lastFocusedIdRef.current = id;
+        }
+      }}
+    >
       <Suspense fallback={<StrategyTopSelectorsFallback />}>
         <div className="st-top-grid">
-          <div className="st-top-field is-map">
-            <label htmlFor="st-map" className="st-top-label">地图</label>
-            <LazyEntityOptionPicker
-              id="st-map"
-              label="地图"
-              dialogTitle="选择地图"
-              value={map}
-              options={mapItems}
-              onChange={handleMapChange}
-              placeholderIcon="map"
-              popoverPreset="site"
-              searchable={false}
-              widthMode="full"
-              invalid={invalidParams.map}
-            />
-          </div>
-
-          <div className="st-top-field is-topic">
-            <label htmlFor="st-topic" className="st-top-label">专题</label>
-            <LazyEntityOptionPicker
-              id="st-topic"
-              label="专题"
-              dialogTitle="选择专题"
-              value={topic}
-              options={topicItems}
-              onChange={handleTopicChange}
-              placeholderIcon="flag"
-              popoverPreset="site"
-              searchable={false}
-              widthMode="full"
-              disabled={topicPending}
-              invalid={invalidParams.topic}
-            />
-          </div>
-
-          <div className="st-top-field is-size">
-            <label htmlFor="st-size" className="st-top-label">对局规模</label>
-            <LazyEntityOptionPicker
-              id="st-size"
-              label="对局规模"
-              dialogTitle="选择对局规模"
-              value={size}
-              options={sizeItems}
-              onChange={handleSizeChange}
-              placeholderIcon="users"
-              popoverPreset="site"
-              searchable={false}
-              widthMode="full"
-              invalid={invalidParams.size}
-            />
-          </div>
+          {fieldOrder.map(renderField)}
         </div>
       </Suspense>
     </section>

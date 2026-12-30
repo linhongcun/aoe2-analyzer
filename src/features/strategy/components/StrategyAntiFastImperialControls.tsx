@@ -209,6 +209,7 @@ export function StrategyAntiFastImperialControls({
           id="strategy-civ-self"
           label="反直帝文明"
           value={civ}
+          fixedPopover
           invalid={Boolean(civErr)}
           onChange={(nextCiv) => onChangeShared({ civ: nextCiv })}
         />

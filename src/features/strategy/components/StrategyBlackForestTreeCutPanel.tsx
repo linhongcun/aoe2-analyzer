@@ -48,7 +48,7 @@ export function StrategyBlackForestTreeCutControls({
       <h2>薄林切林条件</h2>
       <div className="st-field">
         <span className="st-label">己方文明</span>
-        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
       </div>
 
       <div className="st-field">

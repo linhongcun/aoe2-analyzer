@@ -128,7 +128,7 @@ export function mapStrategiesSkeletonProblems({ strategies, mapCatalog, mapModel
 
     for (const [ti, topic] of (mapEntry.topics ?? []).entries()) {
       const tp = `${mp}/topics/${ti}`;
-      for (const k of ['title', 'shortTitle', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
+      for (const k of ['title', 'shortTitle', 'question', 'searchTitle', 'searchSub']) checkText(`${tp}/${k}`, topic[k]);
       if (!civSet.has(topic.defaultCiv)) add('unknown-civ', `defaultCiv 不存在：${topic.defaultCiv}`, `${tp}/defaultCiv`);
       if (topic.defaultSize !== undefined && !modelKeySet.has(`${mapEntry.mapId}:${topic.defaultSize}`)) {
         add('missing-physical-slice', `mapModels 中不存在专题默认物理切片：${mapEntry.mapId}:${topic.defaultSize}`, `${tp}/defaultSize`);

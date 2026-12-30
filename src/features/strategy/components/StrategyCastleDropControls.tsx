@@ -211,7 +211,7 @@ export function StrategyCastleDropControls({
 
       <div className="st-field">
         <span className="st-label">己方文明</span>
-        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} fixedPopover onChange={(nextCiv) => onChangeShared({ civ: nextCiv })} />
       </div>
 
       <div className="st-field">

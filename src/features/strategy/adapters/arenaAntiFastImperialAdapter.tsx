@@ -1,4 +1,6 @@
-/** 竞技场第 4 专题「反直帝：塔爆与破墙奇袭」懒加载单文明适配器（issue 2662）。 */
+/** 竞技场第 4 专题「反直帝：塔爆与破墙奇袭」懒加载单文明适配器（issue 2662 / issue 2681）。 */
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -19,10 +21,7 @@ import {
   resolveAntiFiEffectiveAge,
   type AntiFiState,
 } from '../../../domain/strategyArenaAntiFastImperial';
-import {
-  buildAntiFiMatrix56,
-  buildAntiFiRowEvidence,
-} from '../../../domain/strategyArenaAntiFastImperialMatrix';
+import { buildAntiFiComparisonModel } from '../../../domain/strategyArenaAntiFastImperialComparison';
 import {
   buildStrategyConstructionLink,
   buildStrategyMapsLink,
@@ -35,10 +34,11 @@ import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyAntiFastImperialControls } from '../components/StrategyAntiFastImperialControls';
 import { StrategyAntiFastImperialDuelCases } from '../components/StrategyAntiFastImperialDuelCases';
 import { StrategyAntiFastImperialResults } from '../components/StrategyAntiFastImperialResults';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -73,19 +73,6 @@ function buildRenderModel(
   const topicContent = getTopicContent('arena', 'anti-fast-imperial')!;
   const invalidParams = new Set((rt.invalidFields ?? []).map((f) => f.param));
   const calc = computeAll(state, shared, deps, invalidParams);
-  const effAge = resolveAntiFiEffectiveAge(state, civ);
-
-  const matrixRaw = buildAntiFiMatrix56(core, trees);
-  const evByCiv = groupEvidenceByCiv(topicContent.highlights, core, trees, effAge);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hlItems = evByCiv.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hlItems.length > 0 ? hlItems : [buildAntiFiRowEvidence(r)],
-    };
-  });
 
   const ges = model?.goldExposureStats;
   const fwdPct = ges && ges.totalSpawns > 0 ? (ges.sectorCounts.forward / ges.totalSpawns) * 100 : null;
@@ -96,12 +83,7 @@ function buildRenderModel(
   const r = calc.route.range;
 
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
-    {
-      id: 'afi-wall',
-      label: '封建石墙',
-      valueText: '1,080 / 1,800',
-      rangeOrCountText: '封建 1,080 HP · 城堡 1,800 HP',
-    },
+    { id: 'afi-wall', label: '封建石墙', valueText: '1,080 / 1,800', rangeOrCountText: '封建 1,080 HP · 城堡 1,800 HP' },
     {
       id: 'afi-gold-exp',
       label: '主金朝前',
@@ -135,9 +117,7 @@ function buildRenderModel(
     : { href: null, disabledReason: sCfg.disabledReason };
   const selfZh = civByEn(civ)?.zh ?? civ;
   const sbLink = buildStrategySandboxHref({
-    mapId: 'arena',
-    civ,
-    size,
+    mapId: 'arena', civ, size,
     noteOverride: '沙盘仅带入地图与文明，按 1v1 打开，默认不计团队加成。',
   });
 
@@ -149,22 +129,21 @@ function buildRenderModel(
     { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${selfZh}）` : `沙盘（${selfZh} · 改用 1v1）`, ...sbLink },
   ];
 
-  const sampleMetaLine = model
-    ? `${size === '1v1' ? '单挑' : size} · 32 局排位实测 · 外墙距含 1 格墙厚`
-    : `正在读取竞技场 ${size} 物理数据…`;
+  const planZh = state.plan === 'trush' ? '封建塔爆' : state.plan === 'raid' ? '破墙劫掠' : '快速破墙';
+  const conditionSummary = `${selfZh} · ${planZh}`;
 
   return {
     physicalCards,
-    sampleMetaLine,
+    sampleMetaLine: model ? `${size === '1v1' ? '单挑' : size} · 32 局排位实测 · 外墙距含 1 格墙厚` : '正在读取地图样本…',
     sampleLimitsLines: [
       '外墙距已含 1 格石墙厚（中位比内缘净距多 1 格）；隔墙射程评估不重复加厚。',
       '前向主金概率不等于每局必然暴露，未侦察前不可预设封矿。',
       '团战距离按边家与内家可通行路线分列，不混用平均池。',
     ],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生塔价、4 民工期、起石、采石速率、城堡主力与破墙工具真实依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
     footerExtra: <StrategyAntiFastImperialDuelCases disabled={invalidParams.size > 0} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
@@ -197,6 +176,52 @@ function ResultsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotPr
       raid={calc.raid}
       breach={calc.breach}
       invalidParams={invalidParams}
+    />
+  );
+}
+
+function AntiFiComparisonSlot({
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<AntiFiState>) {
+  const [searchParams] = useSearchParams();
+  const ruExplicit = searchParams.has('ru');
+  const bnExplicit = searchParams.has('bn');
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
+  const effAge = resolveAntiFiEffectiveAge(state, shared.civ);
+
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arena', 'anti-fast-imperial')!;
+    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, effAge);
+  }, [deps.core, deps.trees, effAge]);
+
+  const model = useMemo(
+    () =>
+      buildAntiFiComparisonModel({
+        state,
+        currentCiv: shared.civ,
+        core: deps.core,
+        trees: deps.trees,
+        ruExplicit,
+        bnExplicit,
+        invalidFields,
+        evidenceByCiv,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      deps.core, deps.trees, shared.civ, evidenceByCiv, invalidKey,
+      state.plan, state.tb, state.sv, state.sm,
+      state.rn, state.bs, state.tca, state.ru, ruExplicit,
+      state.btool, state.bn, state.bg, state.bage, bnExplicit,
+    ],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      key={state.plan}
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
     />
   );
 }
@@ -246,4 +271,5 @@ export const arenaAntiFastImperialAdapter: StrategyTopicAdapter<AntiFiState> = {
   compute: buildRenderModel,
   renderControls: (props) => <ControlsSlot {...props} />,
   renderResults: (props) => <ResultsSlot {...props} />,
+  renderCivComparison: (props) => <AntiFiComparisonSlot {...props} />,
 };

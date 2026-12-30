@@ -130,7 +130,7 @@ export function StrategyArabiaFlankControls({
 
       <div className="st-field">
         <span className="st-label">己方文明</span>
-        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
         <div className="st-af-quick-civs" role="group" aria-label="代表文明快切">
           {PRIMARY_QUICK_CIVS.map((en) => (
             <button

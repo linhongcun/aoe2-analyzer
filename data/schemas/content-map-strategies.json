@@ -85,11 +85,12 @@
     "topic": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["slug", "title", "shortTitle", "searchTitle", "searchSub", "defaultCiv", "supportedAges", "defaultAge", "columns", "highlights", "boundaries", "toolLinks"],
+      "required": ["slug", "title", "shortTitle", "question", "searchTitle", "searchSub", "defaultCiv", "supportedAges", "defaultAge", "columns", "highlights", "boundaries", "toolLinks"],
       "properties": {
         "slug": { "$ref": "#/$defs/topicSlug" },
         "title": { "type": "string", "minLength": 1, "maxLength": 40 },
         "shortTitle": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "question": { "type": "string", "minLength": 1, "maxLength": 60 },
         "searchTitle": { "type": "string", "minLength": 1, "maxLength": 48 },
         "searchSub": { "type": "string", "minLength": 1, "maxLength": 60 },
         "defaultCiv": { "type": "string", "minLength": 1, "maxLength": 40 },

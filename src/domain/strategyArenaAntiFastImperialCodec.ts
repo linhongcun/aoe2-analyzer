@@ -408,120 +408,68 @@ export function patchAntiFiQuery(
 }
 
 /** 按键增量切换己方文明，保留未修复坏参，返回可播报的回落说明。 */
-export function patchAntiFiCiv(
-  sp: URLSearchParams,
-  nextCiv: string,
+export function isHeavySiegePair(a: AntiFiBreachTool, b: AntiFiBreachTool): boolean {
+  return (a === 'ram' && b === 'elephant') || (a === 'elephant' && b === 'ram');
+}
+
+/** 共享投影：为目标文明映射 raid 主力兵种（表行与点行共用）。 */
+export function projectAntiFiRaidUnitForCiv(
   core: Core,
   trees: Trees,
-): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
-  const prevCiv = sp.getAll('civ').length === 1 && sp.get('civ') ? sp.get('civ')! : 'Huns';
-  const next = new URLSearchParams(sp);
-  const removedLabels: string[] = [];
-  next.set('civ', nextCiv);
-  next.delete('age');
-
-  const planRaw = next.getAll('plan').length === 1 ? next.get('plan') : 'raid';
-  const plan: AntiFiPlan = planRaw === 'trush' || planRaw === 'breach' ? planRaw : 'raid';
-
-  if (plan === 'trush' && next.getAll('sm').length === 1) {
-    const smRaw = next.get('sm');
-    if (nextCiv === 'Bohemians' && (smRaw === '0' || smRaw === '1' || smRaw === '2')) {
-      next.delete('sm');
-      removedLabels.push('采石科技（波希米亚免费生效）');
-    } else if (nextCiv !== 'Burgundians' && smRaw === '2') {
-      next.set('sm', '1');
-      removedLabels.push('双层采石术（已回落至石矿开采）');
-    }
-  }
-
-  if (plan === 'raid' && next.getAll('ru').length === 1) {
-    const ruRaw = next.get('ru') ?? '';
-    if (/^\d+$/u.test(ruRaw)) {
-      const ruId = Number(ruRaw);
-      const avail = availableRaidUnitsForCiv(core, trees, nextCiv);
-      if (!avail.includes(ruId)) {
-        const fallbackRu = defaultRaidUnitForCiv(core, trees, nextCiv);
-        next.set('ru', String(fallbackRu));
-        removedLabels.push(`主力已改为${core.unitById[fallbackRu]?.zh ?? '可用兵种'}`);
-      }
-    }
-  }
-
-  if (plan === 'breach') {
-    const availTools = availableBreachToolsForCiv(core, trees, nextCiv);
-    const curToolRaw = next.getAll('btool').length === 1 ? next.get('btool') : null;
-    const isKnownTool = curToolRaw === 'ram' || curToolRaw === 'elephant' || curToolRaw === 'petard' || curToolRaw === 'archer';
-    const effPrevTool: AntiFiBreachTool = isKnownTool ? curToolRaw : defaultBreachToolForCiv(core, trees, prevCiv);
-    const prevBageRaw = next.getAll('bage').length === 1 ? next.get('bage') : null;
-    const wasFeudalSpecial = (prevCiv === 'Saracens' && effPrevTool === 'archer')
-      || (prevCiv === 'Cumans' && effPrevTool === 'ram' && prevBageRaw === '2');
-
-    if (prevCiv !== nextCiv && !availTools.includes(effPrevTool)) {
-      const nextTool = availTools[0] ?? 'petard';
-      next.set('btool', nextTool);
-      next.delete('bn');
-      if (nextTool !== 'ram') next.delete('bg');
-      next.delete('bage');
-      if (wasFeudalSpecial) {
-        next.delete('bt');
-        removedLabels.push(`已改用${BREACH_TOOL_LABEL[nextTool]}，已切回城堡时代`);
-      } else {
-        removedLabels.push(`已改用${BREACH_TOOL_LABEL[nextTool]}`);
-      }
-    } else if (nextCiv !== 'Cumans' && prevBageRaw !== null && (prevBageRaw === '2' || prevBageRaw === '3')) {
-      next.delete('bage');
-      if (prevBageRaw === '2' && wasFeudalSpecial) {
-        next.delete('bt');
-        removedLabels.push('已改用攻城锤，已切回城堡时代');
-      }
-    } else if (effPrevTool !== 'ram' && next.has('bg') && prevCiv !== nextCiv) {
-      next.delete('bg');
-    }
-  }
-
-  return { nextSp: next, removedLabels };
+  civ: string,
+  currentRu: number,
+  ruExplicit: boolean,
+): number {
+  const avail = availableRaidUnitsForCiv(core, trees, civ);
+  if (ruExplicit && avail.includes(currentRu)) return currentRu;
+  return defaultRaidUnitForCiv(core, trees, civ);
 }
 
-/** 按键增量切换对局规模，缩回 1v1/2v2 时移除合法 drole。 */
-export function patchAntiFiSize(
-  sp: URLSearchParams,
-  nextSize: MapMatchSize,
-): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
-  const next = new URLSearchParams(sp);
-  const removedLabels: string[] = [];
-  if (nextSize === '1v1') next.delete('size');
-  else next.set('size', nextSize);
-  if ((nextSize === '1v1' || nextSize === '2v2') && next.getAll('drole').length === 1) {
-    const raw = next.get('drole');
-    if (raw === 'flank' || raw === 'pocket') {
-      next.delete('drole');
-      removedLabels.push('团战位置');
-    }
+/** 共享投影：为目标文明映射 breach 工具与数量（显式合法 1-20 bn 在 ram<->elephant 间保留并清 bg=0）。 */
+export function projectAntiFiBreachTarget(
+  core: Core,
+  trees: Trees,
+  prevCiv: string,
+  nextCiv: string,
+  currentTool: AntiFiBreachTool,
+  currentBn: number,
+  currentBg: number,
+  currentBage: 2 | 3,
+  bnExplicit: boolean,
+): {
+  readonly btool: AntiFiBreachTool;
+  readonly bn: number;
+  readonly bg: number;
+  readonly bage: 2 | 3;
+  readonly switched: boolean;
+  readonly keptBn: boolean;
+} {
+  const availTools = availableBreachToolsForCiv(core, trees, nextCiv);
+  if (prevCiv === nextCiv || availTools.includes(currentTool)) {
+    return {
+      btool: currentTool,
+      bn: currentBn,
+      bg: currentTool === 'ram' ? currentBg : 0,
+      bage: currentTool === 'ram' && nextCiv === 'Cumans' ? currentBage : 3,
+      switched: false,
+      keptBn: bnExplicit,
+    };
   }
-  return { nextSp: next, removedLabels };
+  const nextTool = availTools[0] ?? 'petard';
+  const validExplicitBn = bnExplicit && Number.isSafeInteger(currentBn) && currentBn >= 1 && currentBn <= 20;
+  const keep = isHeavySiegePair(currentTool, nextTool) && validExplicitBn;
+  return {
+    btool: nextTool,
+    bn: keep ? currentBn : defaultBreachCountForTool(nextTool),
+    bg: nextTool === 'ram' ? currentBg : 0,
+    bage: 3,
+    switched: true,
+    keptBn: keep,
+  };
 }
 
-/** 一键典型范式快切：保留原 size（含非法或重复值）、适用 drole、dtier、ref 与任意未修复坏参。 */
-export function patchAntiFiPreset(
-  sp: URLSearchParams,
-  presetKey: AntiFiPresetKey,
-  size: MapMatchSize,
-): URLSearchParams {
-  const preset = ANTI_FI_PRESETS.find((p) => p.key === presetKey);
-  if (!preset) return new URLSearchParams(sp);
-  const next = new URLSearchParams(sp);
-  next.set('civ', preset.civ);
-  next.delete('age');
-  const sizeVals = next.getAll('size');
-  const sizeIsValid = sizeVals.length === 0
-    || (sizeVals.length === 1 && (sizeVals[0] === '1v1' || sizeVals[0] === '2v2' || sizeVals[0] === '3v3' || sizeVals[0] === '4v4'));
-  if (sizeIsValid && (size === '1v1' || size === '2v2')) next.delete('drole');
-
-  clearKeys(next, TRUSH_KEYS);
-  clearKeys(next, RAID_KEYS);
-  clearKeys(next, BREACH_KEYS);
-  for (const [k, v] of Object.entries(preset.params)) {
-    next.set(k, v);
-  }
-  return next;
-}
+export {
+  patchAntiFiCiv,
+  patchAntiFiPreset,
+  patchAntiFiSize,
+} from './strategyArenaAntiFastImperialPatch';

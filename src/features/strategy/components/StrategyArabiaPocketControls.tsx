@@ -162,7 +162,7 @@ export function StrategyArabiaPocketControls({
 
       <div className="st-field">
         <span className="st-label">己方文明</span>
-        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={handleSelectCiv} compactTrigger />
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={handleSelectCiv} compactTrigger fixedPopover />
         <div className="st-pk-quick-civs" role="group" aria-label="常显代表文明">
           {PRIMARY_QUICK_CIVS.map((en) => (
             <button
