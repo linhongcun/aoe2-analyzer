@@ -1,6 +1,7 @@
 /** 56 国定量比较表模型、formatComparisonDelta 真源与竞技场 4 专题动态条件零偏差单测（issue 2681）。 */
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import rawMapModels from '../../data/game/mapModels.json';
 import rawRelicIncome from '../../data/game/relic_income.json';
@@ -8,11 +9,26 @@ import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import type { RelicIncomeData } from '../../src/domain/relicIncome';
-import { createDefaultAntiFiState } from '../../src/domain/strategyArenaAntiFastImperial';
+import {
+  computeBreachLedger,
+  computeRaidLedger,
+  createDefaultAntiFiState,
+  getAntiFiRouteSnapshot,
+  parseAntiFiQuery,
+} from '../../src/domain/strategyArenaAntiFastImperial';
 import { buildAntiFiComparisonModel } from '../../src/domain/strategyArenaAntiFastImperialComparison';
 import { buildCastleDropStage1, buildCastleDropComparisonModel } from '../../src/domain/strategyArenaCastleDropMatrix';
-import { createDefaultFastImperialState } from '../../src/domain/strategyArenaFastImperial';
+import {
+  computeAgeUpLedger,
+  computeChemAndGoldLedger,
+  computeTimelineAndProduction,
+  createDefaultFastImperialState,
+  getArenaGoldSources,
+  getArenaRouteSnapshot,
+  getFastImperialAccess,
+} from '../../src/domain/strategyArenaFastImperial';
 import { buildFastImperialComparisonModel } from '../../src/domain/strategyArenaFastImperialComparison';
+import { computeWallGoldLedger } from '../../src/domain/strategyArenaFastImperialEco';
 import {
   computeArenaRelicsLedger,
   createDefaultArenaRelicsState,
@@ -26,6 +42,7 @@ import {
   matchesComparisonRow,
 } from '../../src/features/strategy/strategyComparisonFormat';
 import type { StrategyComparisonMetricItem } from '../../src/features/strategy/strategyWorkbenchContract';
+import { StrategyAntiFastImperialResults } from '../../src/features/strategy/components/StrategyAntiFastImperialResults';
 import { StrategyCivComparisonTable } from '../../src/features/strategy/components/StrategyCivComparisonTable';
 import { trees } from './helpers';
 
@@ -348,5 +365,48 @@ describe('arena 4-topic 56-civ comparison models (issue 2681)', () => {
     });
     expect(renderer.root.findByProps({ className: 'st-matrix-status' }).findByType('span').children.join('')).toContain('56 / 56');
     await act(async () => { renderer.unmount(); });
+  });
+
+  it('shields anti-FI btool/bage/ru fallback readouts and FI partial full-load rate (issue 2681 R2 P1-3)', () => {
+    const m1 = arenaModel('1v1');
+    const antiCases = [
+      { civ: 'Spanish', qs: 'plan=breach&civ=Spanish&btool=elephant', forbid: ['16:52.3', '160 木 75 金', '65.0 秒'] },
+      { civ: 'Cumans', qs: 'plan=breach&civ=Cumans&bage=1', forbid: ['16:52.3', '160 木 75 金', '65.0 秒'] },
+      { civ: 'Britons', qs: 'plan=raid&civ=Britons&ru=755', forbid: ['15:01.2', '133.2 秒', 'st-fi-tag', '360 食', '450 金'] },
+    ] as const;
+    for (const tc of antiCases) {
+      const parsed = parseAntiFiQuery(new URLSearchParams(tc.qs), '1v1', CORE, trees, tc.civ);
+      expect(parsed.invalidFields.length, tc.qs).toBeGreaterThan(0);
+      const invalidParams = new Set(parsed.invalidFields.map((f) => f.param));
+      const route = getAntiFiRouteSnapshot(m1, '1v1', parsed.state.drole, parsed.state.dtier, false);
+      const raid = parsed.state.plan === 'raid' ? computeRaidLedger(CORE, trees, parsed.state, tc.civ, route.selectedTiles) : null;
+      const breach = parsed.state.plan === 'breach' ? computeBreachLedger(CORE, trees, parsed.state, tc.civ, route.selectedTiles) : null;
+      const html = renderToStaticMarkup(createElement(StrategyAntiFastImperialResults, {
+        state: parsed.state, route, trush: null, raid, breach, invalidParams,
+      }));
+      for (const bad of tc.forbid) expect(html, `${tc.qs} should hide ${bad}`).not.toContain(bad);
+      const cmp = buildAntiFiComparisonModel({
+        state: parsed.state, currentCiv: tc.civ, core: CORE, trees, ruExplicit: tc.qs.includes('ru='), bnExplicit: false,
+        invalidFields: parsed.invalidFields, evidenceByCiv: new Map(),
+      });
+      const row = cmp.rows.find((r) => r.civEn === tc.civ)!;
+      for (const cell of Object.values(row.cells)) expect(cell?.kind, `${tc.qs} cmp`).toBe('na');
+    }
+
+    // Bohemians ar=45 must return fullLoadGoldPerMin=null (not 241.1), while ar=1/2 return 329.3/417.5
+    const acc = getFastImperialAccess(CORE, trees, 'Bohemians');
+    const ageUp = computeAgeUpLedger('Bohemians');
+    const chem = computeChemAndGoldLedger('Bohemians', CORE, trees, ageUp);
+    const fiRoute = getArenaRouteSnapshot(m1, '1v1', 'flank', 'p50', CORE.unitById[36]!.spd ?? 0.7, false);
+    const gs = getArenaGoldSources(m1);
+    const evalLoad = (ar: number, arValid: boolean) => {
+      const st = { ...createDefaultFastImperialState(), ar, sw: 1 };
+      const tl = computeTimelineAndProduction(st, 'Bohemians', CORE, trees, ageUp, chem, fiRoute, acc, { timeValid: true, arValid, swValid: true, postValid: true, preValid: true });
+      return computeWallGoldLedger('Bohemians', CORE, st, ageUp, chem, tl, acc, gs, { armyValid: arValid, arValid, swValid: true });
+    };
+    expect(evalLoad(1, false).fullLoadGoldPerMin).toBeNull();
+    expect(evalLoad(1, false).sustainMin).toBeNull();
+    expect(evalLoad(1, true).fullLoadGoldPerMin!).toBeCloseTo(329.3, 1);
+    expect(evalLoad(2, true).fullLoadGoldPerMin!).toBeCloseTo(417.5, 1);
   });
 });

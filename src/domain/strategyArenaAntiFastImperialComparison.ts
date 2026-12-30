@@ -44,6 +44,37 @@ function raidTechIdsForBs(core: Core, trees: Trees, civ: string, bs: 0 | 1 | 2):
   return [...out].sort((a, b) => a - b);
 }
 
+export interface AntiFiInvalidFlags {
+  readonly planBad: boolean; readonly civBad: boolean; readonly refBad: boolean;
+  readonly ftBad: boolean; readonly tbBad: boolean; readonly svBad: boolean; readonly smBad: boolean; readonly flBad: boolean;
+  readonly ctBad: boolean; readonly rnBad: boolean; readonly ruBad: boolean; readonly bsBad: boolean; readonly tcaBad: boolean;
+  readonly btBad: boolean; readonly bnBad: boolean; readonly bgBad: boolean; readonly btoolBad: boolean; readonly bageBad: boolean;
+  readonly trushBuildBad: boolean; readonly trushStoneBad: boolean; readonly trushCovBad: boolean;
+  readonly raidUnitBad: boolean; readonly raidWallBad: boolean; readonly raidSurviveBad: boolean;
+  readonly breachSpecBad: boolean; readonly breachBlocked: boolean;
+}
+
+/** 比较表与结果区共用的反直帝参数有效性判定真源（issue 2681 R2 P1-3）。 */
+export function getAntiFiInvalidFlags(invalidParams: ReadonlySet<string>, breachTool?: AntiFiState['btool']): AntiFiInvalidFlags {
+  const planBad = invalidParams.has('plan'), civBad = invalidParams.has('civ'), refBad = invalidParams.has('ref');
+  const ftBad = invalidParams.has('ft'), tbBad = invalidParams.has('tb'), svBad = invalidParams.has('sv'), smBad = invalidParams.has('sm'), flBad = invalidParams.has('fl');
+  const ctBad = invalidParams.has('ct'), rnBad = invalidParams.has('rn'), ruBad = invalidParams.has('ru'), bsBad = invalidParams.has('bs'), tcaBad = invalidParams.has('tca');
+  const btBad = invalidParams.has('bt'), bnBad = invalidParams.has('bn'), bgBad = invalidParams.has('bg'), btoolBad = invalidParams.has('btool'), bageBad = invalidParams.has('bage');
+  const raidUnitBad = planBad || civBad || ruBad || bsBad;
+  const breachSpecBad = planBad || civBad || btoolBad || bageBad;
+  return {
+    planBad, civBad, refBad, ftBad, tbBad, svBad, smBad, flBad, ctBad, rnBad, ruBad, bsBad, tcaBad, btBad, bnBad, bgBad, btoolBad, bageBad,
+    trushBuildBad: planBad || civBad || tbBad,
+    trushStoneBad: planBad || civBad || svBad || smBad,
+    trushCovBad: planBad || civBad || flBad,
+    raidUnitBad,
+    raidWallBad: raidUnitBad || rnBad,
+    raidSurviveBad: raidUnitBad || tcaBad,
+    breachSpecBad,
+    breachBlocked: breachSpecBad || bnBad || (breachTool === 'ram' && bgBad),
+  };
+}
+
 export function buildAntiFiComparisonModel(opts: {
   readonly state: AntiFiState;
   readonly currentCiv: string;
@@ -55,12 +86,12 @@ export function buildAntiFiComparisonModel(opts: {
   readonly evidenceByCiv: ReadonlyMap<string, readonly StrategyEvidenceDisclosureItem[]>;
 }): StrategyCivComparisonModel {
   const { state, currentCiv, core, trees, ruExplicit, bnExplicit, invalidFields = [], evidenceByCiv } = opts;
-  const invalidParams = new Set(invalidFields.map((f) => f.param));
+  const flags = getAntiFiInvalidFlags(new Set(invalidFields.map((f) => f.param)), state.btool);
   const simCtx = makeSimContext(core.techs, trees);
 
   if (state.plan === 'trush') {
-    const buildBad = invalidParams.has('tb');
-    const stoneBad = invalidParams.has('sv') || invalidParams.has('sm');
+    const buildBad = flags.trushBuildBad;
+    const stoneBad = flags.trushStoneBad;
     const vanillaBuild = calculateConstruction({ core, trees }, {
       buildingId: 79, civ: 'Chinese', age: 2, techs: [], builders: String(state.tb),
       baseline: '1', hasTownCenter: true, task: '', walk: '3', farm: '0',
@@ -176,8 +207,8 @@ export function buildAntiFiComparisonModel(opts: {
   }
 
   if (state.plan === 'raid') {
-    const wallBad = invalidParams.has('rn') || invalidParams.has('bs') || invalidParams.has('ru');
-    const surviveBad = invalidParams.has('tca') || invalidParams.has('bs') || invalidParams.has('ru');
+    const wallBad = flags.raidWallBad;
+    const surviveBad = flags.raidSurviveBad;
     const tcTiers = computeTcArrowTiers(simCtx, core);
     const tcSelected = tcTiers.find((t) => t.tier === state.tca) ?? tcTiers[2]!;
     const vanillaTechs = raidTechIdsForBs(core, trees, 'Chinese', state.bs);
@@ -259,17 +290,17 @@ export function buildAntiFiComparisonModel(opts: {
     return {
       title: '破墙劫掠 · 换个文明会怎样',
       subtitle: '选行只换己方文明。',
-      activeConditionLine: `当前路线：破墙劫掠 · ${invalidParams.has('rn') ? '数量待修正' : `${state.rn} 名主力`} · 铁匠铺 ${invalidParams.has('bs') ? '待修正' : `${state.bs} 阶`} · 中心箭攻 ${invalidParams.has('tca') ? '待修正' : tcSelected.atk}`,
+      activeConditionLine: `当前路线：破墙劫掠 · ${flags.rnBad ? '数量待修正' : `${state.rn} 名主力`} · 铁匠铺 ${flags.bsBad ? '待修正' : `${state.bs} 阶`} · 中心箭攻 ${flags.tcaBad ? '待修正' : tcSelected.atk}`,
       axisOrScopeLine: '非骑士方案单列实值，不套用骑士优劣差。单兵抗箭存活不可外推整队战损。',
       baselines: [{
         id: 'raid-knight',
         label: '骑士白板基准',
-        conditionSummary: `${invalidParams.has('rn') ? '数量待修正' : `${state.rn} 名骑士`} · 破墙 ${wallBad ? '待修正' : `${fmt1(vanillaWall)} 秒`} · 单兵抗箭 ${surviveBad ? '待修正' : `${fmt1(vanillaSurvive)} 秒`}`,
+        conditionSummary: `${flags.rnBad ? '数量待修正' : `${state.rn} 名骑士`} · 破墙 ${wallBad ? '待修正' : `${fmt1(vanillaWall)} 秒`} · 单兵抗箭 ${surviveBad ? '待修正' : `${fmt1(vanillaSurvive)} 秒`}`,
         valuesByMetric: { wallSec: wallBad ? null : vanillaWall, surviveSec: surviveBad ? null : vanillaSurvive },
         formattedByMetric: { wallSec: wallBad ? '待修正' : `${fmt1(vanillaWall)} 秒`, surviveSec: surviveBad ? '待修正' : `${fmt1(vanillaSurvive)} 秒` },
       }],
       columns: [
-        { key: 'wall', label: invalidParams.has('rn') ? '主力破石墙' : `${state.rn} 主力破石墙`, hint: '用时越短越好 · 非骑士单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
+        { key: 'wall', label: flags.rnBad ? '主力破石墙' : `${state.rn} 主力破石墙`, hint: '用时越短越好 · 非骑士单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
         { key: 'survive', label: '单兵抗箭存活', hint: '越久越好 · 驻 10 民 TC', primaryKind: 'numeric', direction: 'higher-better', unit: '秒', decimals: 1 },
       ],
       groupFilters: [
@@ -285,9 +316,9 @@ export function buildAntiFiComparisonModel(opts: {
   }
 
   // breach 路线：统一复用 projectAntiFiBreachTarget，保留显式合法 bn (1-20) 并清除战象 bg=0。
-  const bnBad = invalidParams.has('bn');
-  const bgBad = invalidParams.has('bg') && state.btool === 'ram';
-  const breachBad = bnBad || invalidParams.has('btool') || invalidParams.has('bage');
+  const bnBad = flags.bnBad;
+  const bgBad = flags.bgBad && state.btool === 'ram';
+  const breachBad = flags.breachSpecBad || bnBad;
   const ramGar = state.btool === 'ram' && !bgBad ? state.bg : 0;
   const ramLoadLabel = bgBad ? '装载待修正' : ramGar > 0 ? `装载 ${ramGar} 步兵` : '空载';
   const ramBaseAge: 2 | 3 = state.btool === 'ram' && currentCiv === 'Cumans' && state.bage === 2 ? 2 : 3;

@@ -157,7 +157,7 @@ export function StrategyFastImperialResults({
               {dualNone ? '不适用' : wallGold.sustainMin !== null ? `${fmt1(wallGold.sustainMin)} 分` : wallGold.deficitGold > 0 ? '已透支' : '—'}
             </strong>
             <span className="st-answer-kpi-sub">
-              {wallGold.fullLoadGoldPerMin !== null ? <>满载 {nw(`${fmt1(wallGold.fullLoadGoldPerMin)} 金/分`)}</> : '无火药队列'}
+              {dualNone ? '无火药队列' : wallGold.fullLoadGoldPerMin !== null ? <>满载 {nw(`${fmt1(wallGold.fullLoadGoldPerMin)} 金/分`)}</> : '队列待修正'}
             </span>
           </div>
           <div className="st-answer-kpi">
@@ -253,7 +253,7 @@ export function StrategyFastImperialResults({
           <>
             <div className="st-table-wrap">
               <table className="st-table">
-                <caption>{siege.count} 门{siegeUnitLabel} 对通用城堡时代标准建筑</caption>
+                <caption>{siegeBlocked ? '目标齐射参数待修正' : `${siege.count} 门${siegeUnitLabel} 对通用城堡时代标准建筑`}</caption>
                 <thead><tr><th scope="col">通用目标</th><th scope="col">单发伤害</th><th scope="col">轮数</th><th scope="col">理想用时</th></tr></thead>
                 <tbody>
                   {siege.allTargets.map((row) => (

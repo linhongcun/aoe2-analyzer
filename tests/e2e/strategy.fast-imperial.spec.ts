@@ -267,3 +267,18 @@ test('same-topic switch strips/restores opp, retired params fail-closed, reset f
   await page.getByRole('group', { name: '推进距离' }).getByRole('button', { name: '典型 · P50' }).click();
   await expect(page.locator('#strategy-page')).not.toContainText('方案链接已复制');
 });
+
+test('R2 P1-3: Bohemians ar=45 Tab pauses full-load rate instead of showing 241.1, recovers on 1 and 2', async ({ page }) => {
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const arInput = page.locator('#fi-ar');
+  await arInput.fill('45');
+  await arInput.press('Tab');
+  await expect(page.locator('#strategy-results')).not.toContainText('满载 241.1 金/分');
+  await expect(page.locator('#strategy-results')).toContainText('队列待修正');
+  await arInput.fill('1');
+  await arInput.press('Tab');
+  await expect(page.locator('#strategy-results')).toContainText('满载 329.3 金/分');
+  await arInput.fill('2');
+  await arInput.press('Tab');
+  await expect(page.locator('#strategy-results')).toContainText('满载 417.5 金/分');
+});

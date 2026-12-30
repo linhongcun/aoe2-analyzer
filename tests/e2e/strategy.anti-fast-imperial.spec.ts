@@ -277,3 +277,29 @@ test('4 opp states fail-closed with stripped duel hrefs, reset focus, and respon
     }
   }
 });
+
+test('R2 P1-3: invalid btool, bage, and ru pause hero, details, and comparison without fallback leaks', async ({ page }) => {
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&civ=Spanish&btool=elephant', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).not.toContainText('16:52.3');
+  await expect(page.locator('#strategy-results')).not.toContainText('160 木 75 金');
+  await expect(page.locator('#strategy-results')).not.toContainText('65.0 秒');
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('破墙参数待修正');
+  await page.locator('#afi-btool').getByRole('button', { name: '攻城锤' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('16:52.3');
+
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&civ=Cumans&bage=1', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).not.toContainText('16:52.3');
+  await expect(page.locator('#strategy-results')).not.toContainText('160 木 75 金');
+  await expect(page.locator('#strategy-results')).not.toContainText('65.0 秒');
+  await page.locator('#afi-bage').getByRole('button', { name: '城堡' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('16:52.3');
+
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=raid&civ=Britons&ru=755', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results')).not.toContainText('15:01.2');
+  await expect(page.locator('#strategy-results')).not.toContainText('133.2 秒');
+  await expect(page.locator('#strategy-results .st-fi-tag')).toHaveCount(0);
+  await page.locator('#afi-ru').selectOption('77');
+  await page.locator('#afi-ru').selectOption('38');
+  await expect(page.locator('#strategy-results')).toContainText('15:01.2');
+  await expect(page.locator('#strategy-results')).toContainText('133.2 秒');
+});
