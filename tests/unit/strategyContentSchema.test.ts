@@ -82,6 +82,32 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     (badBare.strategies as LooseMap).maps[0]!.topics[0]!.shortTitle = '圣物 1811 争夺';
     expect(mapStrategiesSkeletonProblems(badBare).some((p) => p.message.includes('bare-entity-id'))).toBe(true);
 
+    // issue 2681: all 12 topics require question (1..60 chars, no bare entity IDs)
+    type LooseQuestionMap = { maps: { topics: { question?: string }[] }[] };
+    const topicsFlat = (rawStrategies as unknown as LooseQuestionMap).maps.flatMap((m) => m.topics);
+    expect(topicsFlat).toHaveLength(12);
+    for (const t of topicsFlat) {
+      expect(typeof t.question).toBe('string');
+      expect(t.question!.trim().length).toBeGreaterThanOrEqual(1);
+      expect(t.question!.length).toBeLessThanOrEqual(60);
+    }
+
+    const qMissing = structuredClone(rawStrategies) as unknown as LooseQuestionMap;
+    delete qMissing.maps[0]!.topics[0]!.question;
+    expect(validateDocument('data/content/map-strategies.json', qMissing).valid).toBe(false);
+
+    const qEmpty = structuredClone(rawStrategies) as unknown as LooseQuestionMap;
+    qEmpty.maps[0]!.topics[0]!.question = '';
+    expect(validateDocument('data/content/map-strategies.json', qEmpty).valid).toBe(false);
+
+    const qTooLong = structuredClone(rawStrategies) as unknown as LooseQuestionMap;
+    qTooLong.maps[0]!.topics[0]!.question = '问'.repeat(61);
+    expect(validateDocument('data/content/map-strategies.json', qTooLong).valid).toBe(false);
+
+    const qBare = baseArgs();
+    (qBare.strategies as unknown as LooseQuestionMap).maps[0]!.topics[0]!.question = '要不要出 1811 抢圣物？';
+    expect(mapStrategiesSkeletonProblems(qBare).some((p) => p.message.includes('bare-entity-id'))).toBe(true);
+
     const badSchema = structuredClone(rawStrategies as unknown as Record<string, unknown>);
     const refItem = (badSchema.maps as { topics: { highlights: { participates: string; uncalculatedReason?: string }[] }[] }[])[0]!.topics[0]!.highlights.find((h) => h.participates === 'reference-only')!;
     delete refItem.uncalculatedReason;

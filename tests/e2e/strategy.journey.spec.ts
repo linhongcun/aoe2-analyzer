@@ -73,10 +73,10 @@ test('strategy workbench switches single-civ topics, sizes, handles bad query re
     expect(axe.violations, `relics ${theme} axe`).toEqual([]);
   }
 
-  // Switch to 4 件 preset and verify 3,600 gold & 1v1 light ref
-  await page.getByRole('button', { name: '4 件' }).click();
-  await expect(page.locator('#strategy-results')).toContainText('3,600 金');
-  await expect(page.locator('.st-relic-solo-note')).toContainText('1v1 控图参考');
+  // Switch to 4 件 radio and verify 3,443.03 gold (unified t=0) & 1v1 solo control delta
+  await page.getByRole('radiogroup', { name: '抢几件圣物' }).getByRole('radio', { name: '4' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('3,443.03');
+  await expect(page.locator('#strategy-results')).toContainText('墙外余池');
 
   // Switch to castle-drop topic and verify forward drop ledger & breach cards + gate 64
   await pickEntityOption(page, '#st-topic', 'castle-drop');
@@ -115,8 +115,8 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
       });
       const labels = ids.map((id) => document.querySelector(`label[for="${id}"]`)?.textContent?.trim() ?? '');
       const selects = strip.querySelectorAll('select').length;
-      const card4 = document.querySelectorAll('.st-phys-cell')[3]?.getBoundingClientRect().bottom ?? Infinity;
-      return { height: Math.round(sr.height), btns, labels, selects, card4Bottom: card4 };
+      const heroBottom = document.querySelector('.st-answer-hero')?.getBoundingClientRect().bottom ?? Infinity;
+      return { height: Math.round(sr.height), btns, labels, selects, heroBottom };
     });
     const base = await snap();
     expect(base.selects, `no native select@${width}`).toBe(0);
@@ -124,7 +124,7 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
     expect(base.height, `desktop strip height@${width}`).toBeLessThanOrEqual(96);
     expect(new Set(base.btns.map((b) => b.top)).size, `single row@${width}`).toBe(1);
     for (const b of base.btns) expect(b.height, `${b.id} height@${width}`).toBeGreaterThanOrEqual(44);
-    expect(base.card4Bottom, `4th card visible@${width}`).toBeLessThanOrEqual(900);
+    expect(base.heroBottom, `answer hero visible@${width}`).toBeLessThanOrEqual(900);
 
     for (const mapId of ['arabia', 'black-forest', 'nomad', 'arena'] as const) {
       await pickEntityOption(page, '#st-map', mapId);
@@ -134,7 +134,7 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
     }
   }
 
-  // 2) Mobile 2-row geometry (<= 160px), 4th card strictly above fixed dock, and stable height across 2-topic Black Forest
+  // 2) Mobile 2-row geometry (<= 160px), 54px summary bar + answer hero above fixed dock, physical strip after comparison
   const mobileChecks = [
     { vp: { width: 390, height: 844 }, url: '/strategy', expectCard4Text: 'P10–P90' },
     { vp: { width: 360, height: 800 }, url: '/strategy?map=arabia&topic=hill-control&age=3', expectCard4Text: '基地最大开口' },
@@ -150,10 +150,15 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
       const mapR = document.getElementById('st-map')!.getBoundingClientRect();
       const sizeR = document.getElementById('st-size')!.getBoundingClientRect();
       const topicR = document.getElementById('st-topic')!.getBoundingClientRect();
-      const card4 = document.querySelectorAll('.st-phys-cell')[3]!.getBoundingClientRect();
+      const summaryR = document.querySelector('.st-cond-summary-bar')!.getBoundingClientRect();
+      const heroR = (document.querySelector('.st-answer-hero') ?? document.getElementById('strategy-results'))!.getBoundingClientRect();
+      const cmpEl = document.querySelector('.st-cmp-section, #strategy-civ-matrix');
+      const physEl = document.querySelector('.st-physical');
+      const physAfterCmp = Boolean(cmpEl && physEl && (cmpEl.compareDocumentPosition(physEl) & Node.DOCUMENT_POSITION_FOLLOWING));
       const dock = document.querySelector('.tool-head-actions.tool-head-dock-fixed')!.getBoundingClientRect();
       return {
         stripH: Math.round(strip.height),
+        summaryH: Math.round(summaryR.height),
         mapTop: Math.round(mapR.top),
         sizeTop: Math.round(sizeR.top),
         topicTop: Math.round(topicR.top),
@@ -161,17 +166,20 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
         sizeW: sizeR.width,
         topicW: topicR.width,
         minBtnH: Math.min(mapR.height, sizeR.height, topicR.height),
-        card4Bottom: card4.bottom,
+        heroTop: heroR.top,
         dockTop: dock.top,
+        physAfterCmp,
       };
     });
     expect(geom.stripH, `strip height@${mc.vp.width}`).toBeLessThanOrEqual(160);
+    expect(geom.summaryH, `summary bar height@${mc.vp.width}`).toBeLessThanOrEqual(56);
     expect(Math.abs(geom.mapTop - geom.sizeTop), `row1 aligned@${mc.vp.width}`).toBeLessThanOrEqual(1);
     expect(geom.mapW, `map wider than size@${mc.vp.width}`).toBeGreaterThan(geom.sizeW);
     expect(geom.topicTop, `topic on row2@${mc.vp.width}`).toBeGreaterThan(geom.mapTop);
     expect(geom.topicW, `topic full width@${mc.vp.width}`).toBeGreaterThan(geom.mapW + geom.sizeW);
     expect(geom.minBtnH, `44px target@${mc.vp.width}`).toBeGreaterThanOrEqual(44);
-    expect(geom.card4Bottom, `4th card above fixed dock@${mc.vp.width}`).toBeLessThan(geom.dockTop);
+    expect(geom.heroTop, `hero starts above dock@${mc.vp.width}`).toBeLessThan(geom.dockTop);
+    expect(geom.physAfterCmp, `physical strip after comparison@${mc.vp.width}`).toBe(true);
 
     // Bottom sheet z-index > CalcDock (19), option rows >= 52px, full 11-char title & backdrop cancel
     await page.locator('#st-topic').click();
@@ -199,9 +207,15 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
     expect(sheetInfo.minOptH, `mobile opt height@${mc.vp.width}`).toBeGreaterThanOrEqual(52);
     expect(sheetInfo.coversDock, `sheet covers dock@${mc.vp.width}`).toBe(true);
     if (mc.vp.width === 390) {
-      expect(sheetInfo.metas).toEqual([null, null, null, '反直帝：塔爆与破墙奇袭']);
+      expect(sheetInfo.metas[0]).toContain('抢几件圣物能滚出多少金，多久回本？');
+      expect(sheetInfo.metas[3]).toContain('反直帝：塔爆与破墙奇袭');
+      expect(sheetInfo.metas[3]).toContain('能否抢在对手直帝前落塔或破墙打断经济？');
     } else {
-      expect(sheetInfo.metas).toEqual(['高地控坡与洼地主金', '开放快攻与自身主金账', '边路步弓体系与封建压制', '中路斥候与骑兵支援']);
+      expect(sheetInfo.metas[0]).toContain('高地控坡与洼地主金');
+      expect(sheetInfo.metas[0]).toContain('占高地、平地或洼地对射');
+      expect(sheetInfo.metas[1]).toContain('开放快攻与自身主金账');
+      expect(sheetInfo.metas[2]).toContain('边路步弓体系与封建压制');
+      expect(sheetInfo.metas[3]).toContain('中路斥候与骑兵支援');
     }
     await page.locator('.eop-mask').click({ position: { x: 10, y: 10 } });
     await expect(panel).toHaveCount(0);
@@ -215,13 +229,14 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
     await expect(page).not.toHaveURL(/size=/);
   }
 
-  // 3) Keyboard loop (DOM Tab order map -> topic -> size even on 360px, arrows, Home/End, Enter/Space, Esc, focus trap)
+  // 3) Keyboard loop (360px DOM Tab order strictly matches visual order: st-map -> st-size -> st-topic)
   await openRoute(page, '/strategy?map=arena&topic=relics', '#st-map', { viewport: { width: 360, height: 800 }, waitFonts: true });
   await page.locator('#st-map').focus();
   await page.keyboard.press('Tab');
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe('st-topic');
-  await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('st-size');
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('st-topic');
+  await page.locator('#st-size').focus();
   await page.keyboard.press('ArrowDown');
   const sizePanel = page.locator('.cp-panel.eop-panel');
   await expect(sizePanel).toBeVisible();
@@ -251,7 +266,8 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
 
   // 4) Key cross-map / pocket-cavalry / #/maps / #/sandbox / copy / back / reset / invalid params flows
   await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&age=3&size=3v3', '#strategy-results', { viewport: { width: 390, height: 844 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('边家至敌边墙');
+  await expect(page.locator('#strategy-page .st-physical')).toContainText('边家至敌边墙');
+  await expect(page.locator('#strategy-results')).toContainText('33.08 格');
   await pickEntityOption(page, '#st-map', 'arabia');
   await expect(page.locator('#st-topic')).toHaveAttribute('data-value', 'hill-control');
   await expect(page.locator('#st-size')).toHaveAttribute('data-value', '1v1');
@@ -281,8 +297,8 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
   const sandboxHref = await page.locator('.st-tool-links a[href*="/sandbox"]').first().getAttribute('href');
   expect(sandboxHref).toBeTruthy();
   await page.locator('.st-tool-links a[href*="/sandbox"]').first().click();
-  await expect(page.locator('#builds, body')).toContainText('4v4');
-  await expect(page.locator('#builds, body')).toContainText('1v1');
+  await expect(page.locator('#builds')).toContainText('4v4');
+  await expect(page.locator('#builds')).toContainText('1v1');
 
   // Bad topic + size echo invalid, block copy/outbound, size change keeps bad topic, banner reset recovers & focuses #strategy-civ-self
   await openRoute(page, '/strategy?map=arena&topic=bad-topic&size=bad-size', '#st-map', { viewport: { width: 390, height: 844 }, waitFonts: true });
@@ -290,7 +306,7 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
   await expect(page.locator('#st-size')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#st-topic')).toHaveAttribute('data-value', 'relics');
   await expect(page.locator('#st-size')).toHaveAttribute('data-value', '1v1');
-  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '复制', exact: true })).toBeDisabled();
   await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);
   await pickEntityOption(page, '#st-size', '2v2');
   expect(page.url()).toContain('topic=bad-topic');
@@ -298,6 +314,14 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await nextFrames(page, 4);
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('strategy-civ-self');
+
+  // Breadcrumb "战略" appears once and 1280 -> 900 resize keeps focus inside #st-controls-panel
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-civ-self', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  expect(await page.locator('nav[aria-label="面包屑"]').getByText(/^战略$/).count()).toBe(1);
+  await page.locator('#strategy-civ-self').focus();
+  await page.setViewportSize({ width: 900, height: 900 });
+  await nextFrames(page, 4);
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('#st-controls-panel')))).toBe(true);
 
   // 6) Multi-viewport double-theme Axe WCAG 2.1 A/AA (360/390/720/721/900/1280/1440, excluding pre-existing 901 global header issue)
   for (const vp of [

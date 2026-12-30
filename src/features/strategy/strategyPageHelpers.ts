@@ -1,11 +1,17 @@
 /**
- * StrategyPage 辅助常量与纯派生函数（issue 2659 自 StrategyPage 无损拆出，严禁反引 StrategyPage）。
+ * StrategyPage 辅助常量与纯派生函数（issue 2659 / issue 2681 自 StrategyPage 拆出，严禁反引 StrategyPage）。
  */
-import type { Core } from '../../data';
-import type { StrategyTopicContent } from '../../data/mapStrategies';
+import { civByEn, type Core } from '../../data';
+import { MAP_STRATEGIES, type StrategyTopicContent } from '../../data/mapStrategies';
 import { formatRevealBreakdownZh, resolveMapCalibrationSummary } from '../../domain/mapCalibrationSummary';
 import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
-import type { StrategyAge, StrategyInvalidField, StrategyMapId, StrategyTopicSlug } from '../../domain/strategyRoute';
+import {
+  STRATEGY_MAP_REGISTRY,
+  type StrategyAge,
+  type StrategyInvalidField,
+  type StrategyMapId,
+  type StrategyTopicSlug,
+} from '../../domain/strategyRoute';
 import type { Trees } from '../../domain/types';
 import { setStrategyAdapterRuntimeCtx } from './strategyAdapterRegistry';
 import type {
@@ -83,10 +89,6 @@ function buildingUsableInAgeLight(core: Core, trees: Trees, civ: string, buildin
   return reqAge <= age;
 }
 
-/**
- * 站内冷切专题或换规模无快照时，仅基于已载入内存的 core/trees 生成合法默认私参（零重引擎导入）。
- * 严禁用于外部直达 URL、刷新或浏览器 POP 历史记录，以免破坏 fail-closed 拒收语义（issue 2666）。
- */
 export function resolveColdTopicDefaultExtra(
   map: StrategyMapId,
   topic: StrategyTopicSlug,
@@ -252,36 +254,101 @@ export function resolveStrategyFailureBanner(opts: {
   readonly formationsError: boolean;
 }): (Pick<StrategyLoadFailureBanner, 'scope' | 'message'> & { readonly kind: 'adapter' | 'model' | 'relic' | 'formations'; readonly hasReset: boolean }) | null {
   if (opts.adapterError) {
-    return {
-      kind: 'adapter',
-      scope: 'model',
-      message: '当前战略专题模块加载失败。已保留当前条件，请重试。',
-      hasReset: true,
-    };
+    return { kind: 'adapter', scope: 'model', message: '当前战略专题模块加载失败。已保留当前条件，请重试。', hasReset: true };
   }
   if (opts.modelError) {
-    return {
-      kind: 'model',
-      scope: 'model',
-      message: `${opts.mapShortTitle}的地图数据加载失败。已保留当前条件，请重试。`,
-      hasReset: true,
-    };
+    return { kind: 'model', scope: 'model', message: `${opts.mapShortTitle}的地图数据加载失败。已保留当前条件，请重试。`, hasReset: true };
   }
   if (opts.needsRelic && opts.relicError) {
-    return {
-      kind: 'relic',
-      scope: 'relic',
-      message: '圣物数据加载失败。请重试。',
-      hasReset: false,
-    };
+    return { kind: 'relic', scope: 'relic', message: '圣物数据暂时无法读取。', hasReset: false };
   }
   if (opts.needsFormations && opts.formationsError) {
-    return {
-      kind: 'formations',
-      scope: 'model',
-      message: '阵容路线加载失败，链接已降级为文明与时代入口。可重试加载具体路线。',
-      hasReset: false,
-    };
+    return { kind: 'formations', scope: 'model', message: '阵容路线加载失败，链接已降级为文明与时代入口。可重试加载具体路线。', hasReset: false };
   }
   return null;
+}
+
+export interface StrategyMapOptionMeta {
+  readonly mapId: StrategyMapId;
+  readonly title: string;
+  readonly topicCount: number;
+}
+
+export interface StrategyTopicOptionMeta {
+  readonly slug: StrategyTopicSlug;
+  readonly shortTitle: string;
+  readonly title?: string;
+  readonly question?: string;
+}
+
+export function buildStrategyTopOptions(activeMap: StrategyMapId): {
+  readonly mapOptions: readonly StrategyMapOptionMeta[];
+  readonly topicOptions: readonly StrategyTopicOptionMeta[];
+} {
+  const mapOptions = STRATEGY_MAP_REGISTRY.map((r) => {
+    const content = MAP_STRATEGIES.maps.find((m) => m.mapId === r.mapId);
+    return { mapId: r.mapId, title: r.title, topicCount: content?.topics.length ?? r.topics.length };
+  });
+  const activeContent = MAP_STRATEGIES.maps.find((m) => m.mapId === activeMap) ?? MAP_STRATEGIES.maps[0]!;
+  const topicOptions = activeContent.topics.map((t) => ({
+    slug: t.slug,
+    shortTitle: t.shortTitle,
+    title: t.title,
+    question: t.question,
+  }));
+  return { mapOptions, topicOptions };
+}
+
+const AGE_ZH: Readonly<Record<StrategyAge, string>> = {
+  1: '黑暗',
+  2: '封建',
+  3: '城堡',
+  4: '帝王',
+};
+
+export function deriveFallbackConditionSummary(shared: StrategyTopicSharedContext): string {
+  const civZh = civByEn(shared.civ)?.zh ?? shared.civ;
+  return `${civZh} · ${AGE_ZH[shared.age]} · ${shared.size}`;
+}
+
+export function resolveFocusableControl(el: HTMLElement | null): HTMLElement | null {
+  if (!el) return null;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'button' || tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'a') {
+    return el;
+  }
+  const inner = el.querySelector<HTMLElement>(
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+  );
+  return inner ?? el;
+}
+
+export function focusStrategyErrorField(
+  invalidFields: readonly StrategyInvalidField[],
+  firstErrorFieldId: string | null,
+  scrollBehavior: ScrollBehavior,
+): { readonly targetId: string | null; readonly deferredTopId: string | null } {
+  const topParam = invalidFields.find((f) => f.param === 'map' || f.param === 'topic' || f.param === 'size');
+  const candidateIds = [
+    ...(topParam ? [`st-${topParam.param}`] : []),
+    firstErrorFieldId,
+    ...invalidFields.map((f) => f.fieldId),
+  ].filter((x): x is string => Boolean(x));
+
+  for (const id of candidateIds) {
+    const rawEl = document.getElementById(id);
+    if (rawEl) {
+      const target = resolveFocusableControl(rawEl);
+      target?.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+      target?.focus({ preventScroll: true });
+      return { targetId: id, deferredTopId: null };
+    }
+  }
+  if (topParam) {
+    return { targetId: null, deferredTopId: `st-${topParam.param}` };
+  }
+  const resetBtn = document.getElementById('st-banner-reset');
+  resetBtn?.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+  resetBtn?.focus({ preventScroll: true });
+  return { targetId: 'st-banner-reset', deferredTopId: null };
 }

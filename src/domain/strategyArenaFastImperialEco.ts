@@ -429,3 +429,9 @@ export function buildFastImperialRowEvidence(row: FastImperialMatrix56Row, core:
     participates: 'calculated',
   };
 }
+
+export {
+  buildFastImperialGoldCurve,
+  type FastImperialGoldCurve,
+  type FastImperialGoldCurvePoint,
+} from './strategyArenaFastImperialCurve';

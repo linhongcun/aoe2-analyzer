@@ -180,6 +180,129 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
     expect(html).toContain('结果:alpha');
   });
 
+  it('dedups breadcrumb, derives conditionSummary, and enforces 3-branch civ comparison fallback (issue 2681)', () => {
+    const shared = { map: 'arena' as const, topic: 'relics' as const, size: '1v1' as MapMatchSize, civ: 'Spanish', age: 3 as const, civExplicit: false };
+    const baseModel = {
+      physicalCards: [
+        { id: 'f1', label: 'c1', valueText: '1', rangeOrCountText: '' },
+        { id: 'f2', label: 'c2', valueText: '2', rangeOrCountText: '' },
+        { id: 'f3', label: 'c3', valueText: '3', rangeOrCountText: '' },
+        { id: 'f4', label: 'c4', valueText: '4', rangeOrCountText: '' },
+      ] as const,
+      sampleMetaLine: 'meta',
+      sampleLimitsLines: [],
+      matrixRows56: [{ civEn: 'Spanish', civZh: '西班牙', cols: ['传教士', 'b', 'c'] as const, evidenceItems: [] }],
+      methodologyNotes: [],
+      toolLinks: [],
+      firstErrorFieldId: null,
+      statusAnnouncement: '',
+      copyDisabled: false,
+    };
+    const renderWith = (extra: { civComparisonSlot?: ReturnType<typeof createElement>; civComparison?: unknown }) =>
+      renderToStaticMarkup(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/strategy?map=arena&topic=relics'] },
+          createElement(StrategyWorkbenchShell, {
+            shared,
+            renderModel: { ...baseModel, ...(extra.civComparison ? { civComparison: extra.civComparison as never } : {}) },
+            invalidFields: [],
+            notices: [],
+            busyMessage: null,
+            failureBanner: null,
+            controlsSlot: createElement('div', null, 'controls-body'),
+            resultsSlot: createElement('div', null, 'results-body'),
+            ...(extra.civComparisonSlot ? { civComparisonSlot: extra.civComparisonSlot } : {}),
+            onSelectMap: () => {},
+            onSelectTopic: () => {},
+            onSelectSize: () => {},
+            onAssignCivFromMatrix: () => {},
+            onCopyShareUrl: async () => true,
+            shareUrlForManualCopy: '',
+            onResetTopic: () => {},
+            mapTitle: '竞技场战略',
+            mapOptions: [{ mapId: 'arena', title: '竞技场战略', topicCount: 4 }],
+            topicOptions: [{ slug: 'relics', shortTitle: '墙外圣物争夺', title: '墙外圣物争夺', question: '抢几件圣物能滚出多少金，多久回本？' }],
+            columns: getTopicContent('arena', 'relics')!.columns,
+            highlights: getTopicContent('arena', 'relics')!.highlights,
+          }),
+        ),
+      );
+
+    // Branch 1: civComparisonSlot takes highest priority over StrategyCivMatrix
+    const b1 = renderWith({ civComparisonSlot: createElement('section', { id: 'slot-cmp' }, 'SLOT_CMP') });
+    expect(b1).toContain('SLOT_CMP');
+    expect(b1).not.toContain('传教士');
+    // Breadcrumb "战略" appears exactly once (no duplicate crumb="战略")
+    expect((b1.match(/aria-current="page">战略</gu) ?? []).length).toBeLessThanOrEqual(1);
+    // Fallback conditionSummary includes Spanish & 1v1
+    expect(b1).toContain('西班牙');
+    expect(b1).toContain('1v1');
+    // Summary toggle button carries aria-expanded and aria-controls="st-controls-panel"
+    expect(b1).toContain('id="st-cond-toggle"');
+    expect(b1).toContain('aria-controls="st-controls-panel"');
+    // Controls panel appears before #strategy-results in DOM order
+    expect(b1.indexOf('id="st-controls-panel"')).toBeLessThan(b1.indexOf('id="strategy-results"'));
+
+    // Branch 2: renderModel.civComparison renders StrategyCivComparisonTable
+    const b2 = renderWith({
+      civComparison: {
+        title: 'MODEL_CMP_TITLE',
+        activeConditionLine: 'cond',
+        axisOrScopeLine: 'axis',
+        baselines: [],
+        columns: [{ key: 'v', label: '数值', hint: '高更好', primaryKind: 'numeric', direction: 'higher-better', unit: '金', decimals: 0 }],
+        groupFilters: [],
+        rows: [],
+        unavailableReason: '暂无数据',
+      },
+    });
+    expect(b2).toContain('MODEL_CMP_TITLE');
+    expect(b2).not.toContain('传教士');
+
+    // Branch 3: legacy StrategyCivMatrix fallback when neither slot nor civComparison is set
+    const b3 = renderWith({});
+    expect(b3).toContain('传教士');
+  });
+
+  it('passes zero badges and multiline meta (with question) to StrategyTopSelectors', async () => {
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(
+        createElement(StrategyTopSelectors, {
+          map: 'arena',
+          topic: 'anti-fast-imperial',
+          size: '1v1',
+          mapTitle: '竞技场战略',
+          mapOptions: [{ mapId: 'arena', title: '竞技场战略', topicCount: 4 }],
+          topicOptions: [{
+            slug: 'anti-fast-imperial',
+            shortTitle: '反直帝奇袭',
+            title: '反直帝：塔爆与破墙奇袭',
+            question: '能否抢在对手直帝前落塔或破墙打断经济？',
+          }],
+          topicPending: false,
+          invalidParams: { map: false, topic: false, size: false },
+          onSelectMap: () => {},
+          onSelectTopic: () => {},
+          onSelectSize: () => {},
+        }),
+      );
+      await import('../../src/shared/ui/EntityOptionPicker');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const topicTrigger = renderer.root.findAllByProps({ id: 'st-topic' }).find((n) => n.type === 'button')!;
+    expect(topicTrigger.props.options).toBeUndefined();
+    const eop = renderer.root.findAllByProps({ id: 'st-topic' }).find((n) => Array.isArray(n.props.options))!;
+    const topicOpt = (eop.props.options as readonly Record<string, unknown>[])[0]!;
+    expect(topicOpt.meta).toBe('反直帝：塔爆与破墙奇袭\n能否抢在对手直帝前落塔或破墙打断经济？');
+    expect(topicOpt.badges).toBeUndefined();
+    const mapEop = renderer.root.findAllByProps({ id: 'st-map' }).find((n) => Array.isArray(n.props.options))!;
+    expect((mapEop.props.options as readonly Record<string, unknown>[])[0]!.meta).toBe('4 个专题');
+    expect((mapEop.props.options as readonly Record<string, unknown>[])[0]!.badges).toBeUndefined();
+    await act(async () => { renderer.unmount(); });
+  });
+
   it('manages draft error buckets across scopes cleanly', () => {
     const err = { param: 'w', fieldId: 'st-choke-w', label: '窄口宽度', reason: '超界' };
     let b = updateDraftErrorBucket({}, 'black-forest:chokepoint:4v4', 'w', err);

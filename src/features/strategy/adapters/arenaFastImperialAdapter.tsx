@@ -1,4 +1,5 @@
-/** 竞技场专题三「直帝火药推进」纯单方冻结适配器实现（issue 2661，零 relicIncome/mapModels/sim2d 引擎依赖）。 */
+/** 竞技场专题三「直帝火药推进」纯单方冻结适配器（issue 2661 / issue 2681）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -20,9 +21,8 @@ import {
   sanitizeFastImperialForCiv,
   type FastImperialState,
 } from '../../../domain/strategyArenaFastImperial';
+import { buildFastImperialComparisonModel } from '../../../domain/strategyArenaFastImperialComparison';
 import {
-  buildFastImperialMatrix56,
-  buildFastImperialRowEvidence,
   computeSelfVillagerRef,
   computeWallGoldLedger,
 } from '../../../domain/strategyArenaFastImperialEco';
@@ -39,13 +39,14 @@ import {
 } from '../../../domain/strategyDeepLinks';
 import { fmt0, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyFastImperialControls } from '../components/StrategyFastImperialControls';
 import { StrategyFastImperialResults } from '../components/StrategyFastImperialResults';
 import { StrategyFastImperialSelfChecks } from '../components/StrategyFastImperialSelfChecks';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -91,22 +92,11 @@ function buildRenderModel(
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
-  const { size, civ, age } = shared;
+  const { size, civ } = shared;
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('arena', 'fast-imperial')!;
   const invalidParams = new Set((rt.invalidFields ?? []).map((f) => f.param));
   const calc = computeAll(state, shared, deps, invalidParams);
-  const matrixRaw = buildFastImperialMatrix56(core, trees);
-  const evByCiv = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hlItems = evByCiv.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hlItems.length > 0 ? hlItems : [buildFastImperialRowEvidence(r, core, trees)],
-    };
-  });
 
   const gs = calc.goldSources;
   const ge = calc.goldExp;
@@ -150,11 +140,7 @@ function buildRenderModel(
   if (calc.access.teamSpeedApplied) sandboxNoteParts.push('带入帝王火药队列。沙盘单挑默认不计团队加速。');
   if (!prodStr) sandboxNoteParts.push('只带入帝王时代目标，不设产兵队列。');
   const sandbox = buildStrategySandboxHref({
-    mapId: 'arena',
-    civ,
-    size,
-    age: 4,
-    prod: prodStr,
+    mapId: 'arena', civ, size, age: 4, prod: prodStr,
     noteOverride: sandboxNoteParts.length ? sandboxNoteParts.join(' ') : undefined,
   });
   const production = buildStrategyProductionMultiLink(core, trees, civ, 4, prodRows, [47]);
@@ -170,25 +156,22 @@ function buildRenderModel(
     { key: 'formations', tool: 'formations', label: '阵容推荐（帝王稳态）', href: formations.href, note: '对照帝王时代 200 人口稳态阵容。', disabledReason: formations.disabledReason },
   ];
 
-  const bothCnt = matrixRaw.filter((x) => x.hasHc && x.hasBbc).length;
-  const hcCnt = matrixRaw.filter((x) => x.hasHc && !x.hasBbc).length;
-  const bbcCnt = matrixRaw.filter((x) => !x.hasHc && x.hasBbc).length;
-  const noneCnt = matrixRaw.filter((x) => !x.hasHc && !x.hasBbc).length;
+  const conditionSummary = `${selfZh} · 抵帝 ${state.aimp} 分 · +${state.post} 分`;
 
   return {
     physicalCards,
     sampleMetaLine: model
       ? `${size === '1v1' ? '单挑' : size} · 32 局排位实测 · 可通行中位数与 P10–P90`
-      : `正在读取竞技场 ${size} 物理数据…`,
+      : '正在读取地图样本…',
     sampleLimitsLines: [
       '主金朝前按出生点统计。不同规模样本为 25.0% 至 35.2%，不等于金矿一定受压。',
       '行军取可通行路线，未计绕行、堵路或护送。前置攻城厂到墙的距离未纳入本次推演。',
       ...(size === '1v1' ? [] : ['内家至己边的参考距离不代表骑兵支援耗时。']),
     ],
-    matrixRows56,
-    matrixSummaryLine: `双火药 ${bothCnt} 国 · 仅火枪 ${hcCnt} 国 · 仅手推炮 ${bbcCnt} 国 · 双无 ${noneCnt} 国`,
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
     footerExtra: <StrategyFastImperialSelfChecks disabled={invalidParams.size > 0} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
@@ -245,6 +228,42 @@ function ResultsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotPr
   );
 }
 
+function FastImperialComparisonSlot({
+  shared, state, deps, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<FastImperialState>) {
+  // 当前为波希米亚取实际 state.pre，其他文明按切回波希米亚默认 true 评估；不依赖 state.post。
+  const effectiveBohemiansPre = shared.civ === 'Bohemians' ? state.pre : true;
+
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arena', 'fast-imperial')!;
+    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 4);
+  }, [deps.core, deps.trees]);
+
+  const model = useMemo(
+    () =>
+      buildFastImperialComparisonModel({
+        state,
+        core: deps.core,
+        trees: deps.trees,
+        model: deps.model,
+        size: shared.size,
+        effectiveBohemiansPre,
+        evidenceByCiv,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [deps.core, deps.trees, deps.model, shared.size, state.dtier, state.drole, state.ar, state.sw, state.se, effectiveBohemiansPre, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
+}
+
 export const arenaFastImperialAdapter: StrategyTopicAdapter<FastImperialState> = {
   mapId: 'arena',
   topicSlug: 'fast-imperial',
@@ -283,4 +302,5 @@ export const arenaFastImperialAdapter: StrategyTopicAdapter<FastImperialState> =
   compute: buildRenderModel,
   renderControls: (props) => <ControlsSlot {...props} />,
   renderResults: (props) => <ResultsSlot {...props} />,
+  renderCivComparison: (props) => <FastImperialComparisonSlot {...props} />,
 };

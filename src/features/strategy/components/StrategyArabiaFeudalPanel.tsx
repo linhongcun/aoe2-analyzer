@@ -65,7 +65,7 @@ export function StrategyArabiaFeudalControls({
       <h2>快攻转金条件（封建时代）</h2>
       <div className="st-field">
         <span className="st-label">己方文明</span>
-        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger />
+        <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
       </div>
 
       <div className="st-field">

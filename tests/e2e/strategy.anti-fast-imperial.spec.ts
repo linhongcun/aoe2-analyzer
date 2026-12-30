@@ -20,7 +20,8 @@ test('entries, 4-topic #/maps card, Ctrl+K aliases, and dual/single topic isolat
   }
   await page.locator('.cmdk-list li').filter({ hasText: '战略 · 竞技场反直帝：塔爆与破墙奇袭' }).click();
   await expect(page).toHaveURL(/#\/strategy\?map=arena&topic=anti-fast-imperial/);
-  await expect(page.locator('#afi-window-heading')).toHaveText('反直帝：塔爆与破墙奇袭');
+  await expect(page.locator('#afi-window-heading')).toBeVisible();
+  await expect(page.locator('#strategy-page')).toContainText('反直帝奇袭');
 
   // Verify single-civ matrix isolation (no pair compare, no opp)
   await expect(page.locator('.st-pair-compare')).toHaveCount(0);
@@ -56,10 +57,10 @@ test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await expect(rnInput).toHaveValue('6');
 
-  // Switch to std ref timeline and force late delta with positive sign
+  // Switch to std ref timeline and force late delta displayed as "晚 {时间差}"
   await page.locator('#afi-ct').fill('17');
   await page.getByRole('button', { name: '常规稳健直帝' }).click();
-  await expect(page.locator('.st-afi-delta.is-late').first()).toContainText('+');
+  await expect(page.locator('.st-afi-delta.is-late').first()).toContainText('晚 ');
 
   // Presets: Koreans trush, Sicilians Donjon, Cumans feudal ram, Spanish petard
   await page.getByRole('button', { name: '高丽 · 封建塔爆' }).click();
@@ -67,7 +68,7 @@ test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 
   await expect(page.locator('#afi-sustain-heading').locator('..')).toContainText('78.31 石/分');
 
   await page.getByRole('button', { name: '西西里 · 城楼推进' }).click();
-  await expect(page.locator('#afi-window-heading').locator('../..')).toContainText('首座城楼完工');
+  await expect(page.locator('#afi-window-heading').locator('../..')).toContainText('城楼 10:39.7 完工');
   await expect(page.locator('#afi-sustain-heading').locator('..')).toContainText('300 石');
 
   await page.getByRole('button', { name: '库曼 · 封建冲车' }).click();
@@ -93,17 +94,18 @@ test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 
   await nextFrames(page, 4);
   await expect(page.locator('[role="alert"]')).toHaveCount(0);
 
-  // 56/56 matrix rows each have an evidence button that expands real DE 188329 data
-  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '#strategy-civ-matrix', {
+  // 56/56 comparison table rows each have an evidence button that expands real DE 188329 data
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '.st-cmp-section', {
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await page.getByRole('button', { name: /逐国核对 · 56 国/ }).click();
-  await expect(page.locator('.st-56-card')).toHaveCount(56);
-  const evBtns = page.locator('.st-56-card button', { hasText: '依据' });
+  await expect(page.locator('.st-cmp-table tbody tr.st-cmp-row')).toHaveCount(7);
+  await page.getByRole('button', { name: /查看全部 56 国/ }).click();
+  await expect(page.locator('.st-cmp-table tbody tr.st-cmp-row')).toHaveCount(56);
+  const evBtns = page.locator('.st-cmp-table tbody button[data-civ-ev]');
   await expect(evBtns).toHaveCount(56);
   await evBtns.first().click();
-  await expect(page.locator('.st-56-evidence').first()).toContainText('DE Update 188329');
+  await expect(page.locator('.st-cmp-ev-panel').first()).toContainText('DE Update 188329');
 });
 
 test('R1 regressions: P1-1..P1-4 & P2-1..P2-2', async ({ page }) => {
@@ -124,24 +126,35 @@ test('R1 regressions: P1-1..P1-4 & P2-1..P2-2', async ({ page }) => {
   await expect(page.locator('#afi-siege-heading').locator('../..')).toContainText('60.0 秒');
 
   // P1-3a: default &plan=breach&bg=4 (omitted btool='ram') -> assign Bengalis clears hidden bg and avoids error
-  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&bg=4', '#strategy-civ-matrix', {
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&bg=4', '.st-cmp-section', {
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await page.getByRole('button', { name: /逐国核对 · 56 国/ }).click();
-  await page.getByRole('button', { name: '将孟加拉代入推演' }).click();
+  await page.getByRole('button', { name: /查看全部 56 国/ }).click();
+  await page.locator('tr.st-cmp-row[data-civ-en="Bengalis"] [data-civ-assign="Bengalis"]').click();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   expect(page.url()).not.toContain('bg=');
   expect(page.url()).toContain('btool=elephant');
 
-  // P1-3b: Saracens archer custom bt=10 -> assign Franks resets bt to default 14.5 (14:30)
-  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Saracens&plan=breach&btool=archer&bt=10&bn=6', '#strategy-civ-matrix', {
+  // issue 2681: explicit bn=11 Spanish -> Gurjaras preserves bn=11 and clears bg=0
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Spanish&plan=breach&btool=ram&bn=11&bg=4', '.st-cmp-section', {
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  const tableBtn = page.getByRole('button', { name: /逐国核对 · 56 国/ });
-  if ((await tableBtn.getAttribute('aria-expanded')) !== 'true') await tableBtn.click();
-  await page.getByRole('button', { name: '将法兰克代入推演' }).click();
+  await expect(page.locator('tr.st-cmp-row[data-civ-en="Gurjaras"]')).toContainText('3.0 秒');
+  await page.locator('tr.st-cmp-row[data-civ-en="Gurjaras"] [data-civ-assign="Gurjaras"]').click();
+  expect(page.url()).toContain('bn=11');
+  expect(page.url()).not.toContain('bg=');
+  expect(page.url()).toContain('btool=elephant');
+
+  // P1-3b: Saracens archer custom bt=10 -> assign Franks resets bt to default 14.5 (14:30)
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Saracens&plan=breach&btool=archer&bt=10&bn=6', '.st-cmp-section', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const expandFranks = page.getByRole('button', { name: /查看全部 56 国/ });
+  if (await expandFranks.isVisible()) await expandFranks.click();
+  await page.locator('tr.st-cmp-row[data-civ-en="Franks"] [data-civ-assign="Franks"]').click();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await expect(page.locator('#afi-bt')).toHaveValue('14.5');
   await expect(page.locator('#afi-window-heading').locator('../..')).toContainText('14:30');

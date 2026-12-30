@@ -1,5 +1,5 @@
-/** 竞技场直帝专题纯单方结果区（双 Hero、5 节点轴、3 组账本：抢帝成本、出兵与墙内金账、通用齐射与 4 档射程标尺，issue 2661）。 */
-import type { ReactNode } from 'react';
+/** 竞技场直帝专题结论先行结果区（结论 Hero + 抵帝甘特 + step-after 安全金曲线 + 三组账本，issue 2681）。 */
+import { useMemo, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import {
   formatMmSs,
@@ -14,8 +14,13 @@ import {
   type FastImperialState,
   type FastImperialTimelineLedger,
 } from '../../../domain/strategyArenaFastImperial';
-import type { FastImperialSelfVillagerRef, FastImperialWallGoldLedger } from '../../../domain/strategyArenaFastImperialEco';
+import {
+  buildFastImperialGoldCurve,
+  type FastImperialSelfVillagerRef,
+  type FastImperialWallGoldLedger,
+} from '../../../domain/strategyArenaFastImperialEco';
 import type { Cost } from '../../../domain/types';
+import { StrategyTimelineChart } from './StrategyTimelineChart';
 
 export interface StrategyFastImperialResultsProps {
   readonly core: Core;
@@ -82,18 +87,17 @@ export function StrategyFastImperialResults({
   const siegeUnitLabel = siege.unitId === 1709 ? '榴弹炮' : '手推炮';
   const canArrive = !timeBlocked && !swBlocked && !routeBlocked && route.status === 'known' && timeline.arriveWallSec !== null;
 
-  const hero1Label = dualNone ? '三时代升代门槛' : hcOnly ? '首名火枪出营时刻' : '首门炮抵敌墙';
-  const hero1Value = dualNone
-    ? `${fmt0(ageUp.totalFood)} 食 + ${fmt0(ageUp.totalGold)} 金`
-    : hcOnly
-      ? (timeBlocked || preBlocked || timeline.firstHcOutSec === null ? '—' : formatMmSs(timeline.firstHcOutSec, 1))
-      : (canArrive ? formatMmSs(timeline.arriveWallSec!, 1) : '—');
+  const goldCurve = useMemo(() => {
+    if (armyBlocked || timeBlocked) {
+      return { points: [], secondaryRemainThreshold: null, signedFinalBalance: null, crossedSecondaryAtSec: null };
+    }
+    return buildFastImperialGoldCurve({ civ, core, state, ageUp, chem, timeline, access, wallGold });
+  }, [armyBlocked, timeBlocked, civ, core, state, ageUp, chem, timeline, access, wallGold]);
 
   const armyParts: string[] = [];
   if (access.hasHc) armyParts.push(arBlocked || preBlocked ? '火枪待修正' : `${timeline.hcTotalCount} 火枪`);
   if (access.hasBbc) armyParts.push(swBlocked ? '炮待修正' : `${timeline.bbcTotalCount} 炮`);
-  const hero2Value = dualNone ? (wallGold.usedPct !== null ? `${fmt1(wallGold.usedPct)}%` : '—') : armyBlocked ? '—' : armyParts.join(' + ');
-  const noPreTotalGold = timeline.armyNoPreCost ? wallGold.ageUpGold + wallGold.chemGold + (timeline.armyNoPreCost.Gold ?? 0) : null;
+  const signedRem = goldCurve.signedFinalBalance ?? (wallGold.insideGold !== null && wallGold.totalUsedGold !== null ? wallGold.insideGold - wallGold.totalUsedGold : null);
 
   const chemWaitSub = dualNone ? '非火药直帝变体'
     : chem.isFree ? <>免费免研 · 等 {nw('0 秒')}</>
@@ -122,33 +126,67 @@ export function StrategyFastImperialResults({
 
   return (
     <>
-      <section className="st-card" aria-labelledby="fi-window-heading">
-        <h2 id="fi-window-heading">直帝火药推进</h2>
-        <div className="st-fi-dual-kpi">
-          <div className={`st-fi-kpi-card${!dualNone && !hcOnly && canArrive ? ' is-primary' : ''}`}>
-            <span className="st-fi-kv-label">{hero1Label}</span>
-            <span className="st-fi-kpi-val num nw">{hero1Value}</span>
-            <span className="st-fi-kv-sub">
-              {dualNone ? (
-                <>非火药直帝变体，无火枪手和手推炮。耗时 {nw(`${fmt2(ageUp.totalResearchSec)} 秒`)}{(ageUp.savedFood > 0 || ageUp.savedGold > 0) && <> · 省 {nw(`${fmt0(ageUp.savedFood)} 食 ${fmt0(ageUp.savedGold)} 金`)}</>}{ageUp.savedResearchSec > 0.5 && <> · 快 {nw(`${fmt2(ageUp.savedResearchSec)} 秒`)}</>}</>
-              ) : hcOnly ? '没有手推炮，不推算到墙时间。'
-                : timeBlocked ? '请先修正抵帝时刻。'
-                  : routeBlocked ? '请先修正推进距离或团战位置。'
-                    : swBlocked ? '请先修正攻城厂座数。'
-                      : route.status !== 'known' ? '缺少可通行距离，暂不估算到墙时刻。'
-                        : <>抵帝后 {nw(`${fmt1(timeline.totalPrepAndMarchSec!)} 秒`)}{timeline.secondBbcArriveWallSec !== null && <> · 第 2 门炮 {nw(formatMmSs(timeline.secondBbcArriveWallSec, 1))}</>}<br />等化学 {nw(`${fmt1(chem.waitAfterImpSec)} 秒`)} + 训练 {nw(`${fmt1(timeline.bbcCycleSec ?? 0)} 秒`)} + 行军 {nw(`${fmt1(route.marchSec!)} 秒`)}<br />按 {nw(`${timeline.rangeEarlyFireTiles} 格`)}射程，可提前约 {nw(`${fmt1(timeline.rangeEarlyFireSec)} 秒`)}起射。</>}
+      {/* 结论先行 Hero */}
+      <section className="st-answer-hero" aria-labelledby="fi-window-heading">
+        <p id="fi-window-heading" className="st-answer-kicker">{selfZh} · 直帝火药推进</p>
+        {dualNone ? (
+          <>
+            <p className="st-answer-headline">无手推炮，首炮到墙不适用</p>
+            <p className="st-answer-sub">也无火枪手，仅列升代和前置投入。三时代升代 {nw(`${fmt0(ageUp.totalFood)} 食 + ${fmt0(ageUp.totalGold)} 金`)}。</p>
+          </>
+        ) : hcOnly ? (
+          <>
+            <p className="st-answer-headline">无手推炮，首炮到墙不适用</p>
+            <p className="st-answer-sub">
+              首名火枪出营 {nw(timeBlocked || preBlocked || timeline.firstHcOutSec === null ? '—' : formatMmSs(timeline.firstHcOutSec, 1))}，仅保留火枪与经济账。
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="st-answer-headline">
+              首炮 <span className="st-answer-em num nw">{canArrive ? formatMmSs(timeline.arriveWallSec!, 1) : '—'}</span> 到墙
+            </p>
+            <p className="st-answer-sub">
+              {canArrive ? (
+                <>
+                  抵帝后 {nw(`${fmt1(timeline.totalPrepAndMarchSec!)} 秒`)}
+                  {timeline.secondBbcArriveWallSec !== null && <> · 次炮 {nw(formatMmSs(timeline.secondBbcArriveWallSec, 1))} 到墙</>}
+                </>
+              ) : timeBlocked ? '请先修正抵帝时刻。' : routeBlocked ? '请先修正推进距离或团战位置。' : swBlocked ? '请先修正攻城厂座数。' : '缺少可通行距离，暂不估算到墙时刻。'}
+            </p>
+          </>
+        )}
+
+        <div className="st-answer-kpis">
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">墙内余额</span>
+            <strong className="st-answer-kpi-val num nw">
+              {signedRem !== null ? (signedRem < 0 ? `−${fmt0(Math.abs(signedRem))} 金` : `${fmt0(signedRem)} 金`) : '—'}
+            </strong>
+            <span className="st-answer-kpi-sub">
+              {wallGold.totalUsedGold !== null ? <>已用 {nw(`${fmt0(wallGold.totalUsedGold)} 金`)} {goldTag}</> : '待修正条件'}
             </span>
           </div>
-          <div className="st-fi-kpi-card">
-            <span className="st-fi-kv-label">{dualNone ? '升代用金占墙内安全金比例' : <>抵帝 + {nw(state.post)} 分成型与安全金占比</>}</span>
-            <span className="st-fi-kpi-val num nw">{hero2Value}</span>
-            <span className="st-fi-kv-sub">
-              {wallGold.totalUsedGold === null || wallGold.insideGold === null || wallGold.usedPct === null ? '墙内安全金或兵量条件未就绪。' : (
-                <>累计 {nw(`${fmt0(wallGold.totalUsedGold)} / ${fmt0(wallGold.insideGold)} 金`)} · {nw(`${fmt1(wallGold.usedPct)}%`)}{goldTag && <> · {goldTag}</>}<br />{wallGold.deficitGold > 0 ? <span className="st-fi-bad">缺口 {nw(`${fmt0(wallGold.deficitGold)} 金`)}</span> : <>剩余 {nw(`${fmt0(wallGold.remainingGold!)} 金`)}{wallGold.sustainMin !== null && <> · 满载约续 {nw(`${fmt1(wallGold.sustainMin)} 分`)}</>}</>}</>
-              )}
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">满载续航</span>
+            <strong className="st-answer-kpi-val num nw">
+              {dualNone ? '不适用' : wallGold.sustainMin !== null ? `${fmt1(wallGold.sustainMin)} 分` : wallGold.deficitGold > 0 ? '已透支' : '—'}
+            </strong>
+            <span className="st-answer-kpi-sub">
+              {wallGold.fullLoadGoldPerMin !== null ? <>满载 {nw(`${fmt1(wallGold.fullLoadGoldPerMin)} 金/分`)}</> : '无火药队列'}
             </span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">抵帝 + {nw(state.post)} 分成型</span>
+            <strong className="st-answer-kpi-val num nw">{dualNone ? '无火药队列' : armyBlocked ? '—' : armyParts.join(' + ')}</strong>
+            <span className="st-answer-kpi-sub">出兵越早，前期用金越多。</span>
           </div>
         </div>
+      </section>
+
+      {/* 抵帝后的推进节奏 */}
+      <section className="st-card" aria-label="抵帝后的推进节奏">
+        <h2>抵帝后的推进节奏</h2>
         <div className="st-fi-timeline" aria-label="五节点推进时间轴">
           {nodes.map((nd) => (
             <div key={nd.t} style={nd.breach ? { display: 'contents' } : undefined}>
@@ -163,91 +201,66 @@ export function StrategyFastImperialResults({
         </div>
       </section>
 
+      {/* 纯 SVG step-after 墙内安全金阶梯曲线 */}
+      {!dualNone && (
+        <StrategyTimelineChart
+          id="fi-gold-curve-chart"
+          title="墙内安全金余额"
+          subtitle="仅核算黄金，不含食物和木材供给。"
+          yUnitLabel="金"
+          xOriginLabel="抵帝完成"
+          interpolation="step-after"
+          readOnly
+          points={goldCurve.points}
+          selectedX={Math.max(0, state.post * 60)}
+          selectedPointId="end"
+          thresholds={
+            goldCurve.secondaryRemainThreshold !== null
+              ? [{
+                  id: 'sec-gold-line',
+                  y: goldCurve.secondaryRemainThreshold,
+                  label: `次金用尽 · 余 ${fmt0(goldCurve.secondaryRemainThreshold)} 金`,
+                  tone: 'warn',
+                }]
+              : []
+          }
+          emptyState={
+            goldCurve.points.length === 0
+              ? { reason: '请先修正观察时长、建筑数或预攒参数后再查看余额曲线。' }
+              : null
+          }
+        />
+      )}
+
+      {/* 抢帝成本与出兵账本 */}
       <section className="st-card" aria-labelledby="fi-cost-heading">
         <h2 id="fi-cost-heading">抢帝要付多少</h2>
         <div className="st-fi-ledger-grid">
           {kvCard(
             '升封建 / 升城堡 / 升帝王',
             `${fmt0(ageUp.totalFood)} 食 + ${fmt0(ageUp.totalGold)} 金`,
-            <>封 {nw(`${fmt0(ageUp.feudal.food)} 食`)} · 城 {nw(`${fmt0(ageUp.castle.food)} 食 ${fmt0(ageUp.castle.gold)} 金`)} · 帝 {nw(`${fmt0(ageUp.imperial.food)} 食 ${fmt0(ageUp.imperial.gold)} 金`)}<br />耗时 {nw(`${fmt2(ageUp.totalResearchSec)} 秒`)}{(ageUp.savedFood > 0 || ageUp.savedGold > 0) && <> · 省 {nw(`${fmt0(ageUp.savedFood)} 食 ${fmt0(ageUp.savedGold)} 金`)}</>}{ageUp.savedResearchSec > 0.5 && <> · 快 {nw(`${fmt2(ageUp.savedResearchSec)} 秒`)}</>}</>,
+            <>封 {nw(`${fmt0(ageUp.feudal.food)} 食`)} · 城 {nw(`${fmt0(ageUp.castle.food)} 食 ${fmt0(ageUp.castle.gold)} 金`)} · 帝 {nw(`${fmt0(ageUp.imperial.food)} 食 ${fmt0(ageUp.imperial.gold)} 金`)}<br />耗时 {nw(`${fmt2(ageUp.totalResearchSec)} 秒`)}{(ageUp.savedFood > 0 || ageUp.savedGold > 0) && <> · 省 {nw(`${fmt0(ageUp.savedFood)} 食 ${fmt0(ageUp.savedGold)} 金`)}</>}</>,
           )}
-          {kvCard(
-            '常规前置木税',
-            `${fmt0(prereqWood.effectiveWood)} 木`,
-            prereqWood.savedWood > 0 ? <>较基准 {nw(`${fmt0(prereqWood.baseWood)} 木`)}省 {nw(`${fmt0(prereqWood.savedWood)} 木`)}</> : '标准前置建筑木费',
-          )}
-          {kvCard(
-            '化学价格与等待',
-            dualNone ? '不适用' : chem.isFree ? '免费' : fmtCost(chem.cost, '免费'),
-            dualNone ? '无火药队列' : chemWaitSub,
-          )}
-          {kvCard(
-            '采金工作量',
-            chem.goldVillagerMinutes !== null ? `${fmt2(chem.goldVillagerMinutes)} 农分` : '—',
-            <>凑齐升帝{dualNone ? '' : '、化学'}{access.hasBbc ? '和首炮' : ''}所需的 {nw(`${fmt0(chem.requiredGold)} 金`)}，约需 {nw(`${chem.goldVillagerMinutes !== null ? fmt2(chem.goldVillagerMinutes) : '—'} 农分`)}（金速 {nw(`${fmt2(chem.goldRatePerMin)} 金/分`)}）。</>,
-          )}
+          {kvCard('常规前置木税', `${fmt0(prereqWood.effectiveWood)} 木`, prereqWood.savedWood > 0 ? <>较基准 {nw(`${fmt0(prereqWood.baseWood)} 木`)}省 {nw(`${fmt0(prereqWood.savedWood)} 木`)}</> : '标准前置建筑木费')}
+          {kvCard('化学价格与等待', dualNone ? '不适用' : chem.isFree ? '免费' : fmtCost(chem.cost, '免费'), dualNone ? '无火药队列' : chemWaitSub)}
+          {kvCard('采金工作量', chem.goldVillagerMinutes !== null ? `${fmt2(chem.goldVillagerMinutes)} 农分` : '—', <>凑齐 {nw(`${fmt0(chem.requiredGold)} 金`)}（金速 {nw(`${fmt2(chem.goldRatePerMin)} 金/分`)}）</>)}
         </div>
         {prereqWood.disclosure && <p className="st-note-warn st-fi-mt">{prereqWood.disclosure}</p>}
-      </section>
-
-      <section className="st-card" aria-labelledby="fi-army-heading">
-        <h2 id="fi-army-heading">抵帝后 {nw(state.post)} 分 · {dualNone ? '升代金与村民参考' : '出兵与墙内金账'}</h2>
-        {(bbcOnly || hcOnly) && <p className="st-note-info st-fi-mt">{bbcOnly ? `${selfZh}没有火枪手，仅计手推炮。` : '没有手推炮，仅保留火枪手账。'}</p>}
-        {!dualNone && (
-          <div className="st-fi-ledger-grid">
-            {kvCard(
-              '成型兵力',
-              postBlocked ? '—' : armyParts.join(' + '),
-              preBlocked ? '预攒参数无效，已暂停火枪产出'
-                : civ === 'Bohemians' && state.pre && access.hasHc && !arBlocked && !postBlocked ? <>预攒 {nw(timeline.hcPreBuiltCount)} 火枪 + 新增 {nw(timeline.hcAfterImpAddedCount)} 火枪，连续训练只记一次。</>
-                  : civ === 'Bohemians' && !state.pre && access.hasHc ? '已关闭预攒。火枪从抵帝时开始训练。'
-                    : access.teamSpeedApplied ? <>已计团队火药训速（火枪 {nw(`${fmt1(timeline.hcCycleSec ?? 0)} 秒`)} / 炮 {nw(`${fmt1(timeline.bbcCycleSec ?? 0)} 秒`)}）</> : '按已出营的单位计费',
-            )}
-            {kvCard(
-              '产兵支出',
-              armyBlocked ? '—' : fmtCost(timeline.armyCost, '0 资源'),
-              armyBlocked ? '请修正观察时长、建筑数或预攒参数'
-                : timeline.armyNoPreCost && noPreTotalGold !== null ? <>关闭预攒为 {nw(`${timeline.hcNoPreCompareCount} 火枪 + ${timeline.bbcTotalCount} 炮`)}，累计 {nw(`${fmt0(noPreTotalGold)} 金`)}。</> : '按已出营的单位计费',
-            )}
-          </div>
+        {isOver && goldExp && (
+          <p className="st-note-warn st-fi-mt">
+            累计用金已超墙内次金（3,200 金）。主金朝前占比 {nw(`${fmt1(goldExp.forwardPct)}%`)}，受压时仅靠次金不足以撑完本段推进。
+          </p>
         )}
-        <div className="st-fi-kv st-fi-mt">
-          <div className="st-fi-row">
-            <span className="st-fi-kv-label">升代 {nw(`${fmt0(wallGold.ageUpGold)} 金`)} + 化学 {nw(`${fmt0(wallGold.chemGold)} 金`)} + 产兵 {nw(wallGold.armyGold !== null ? `${fmt0(wallGold.armyGold)} 金` : '—')} = <strong>{nw(wallGold.totalUsedGold !== null ? `${fmt0(wallGold.totalUsedGold)} 金` : '—')}</strong></span>
-            {goldTag}
-          </div>
-          {wallGold.insideGold !== null && wallGold.secondaryGold !== null && wallGold.secondaryMarkPct !== null && (
-            <>
-              <div className="st-fi-bar" aria-hidden="true">
-                <div className={`st-fi-fill${isOver ? ' is-over' : ''}`} style={{ width: `${wallGold.barPct}%` }} />
-                <div className="st-fi-mark" style={{ left: `${wallGold.secondaryMarkPct}%` }} />
-              </div>
-              <div className="st-fi-row">
-                <span>次金界线 {nw(`${fmt0(wallGold.secondaryGold)} 金`)}</span>
-                <span>{wallGold.deficitGold > 0 ? <span className="st-fi-bad">缺口 {nw(`${fmt0(wallGold.deficitGold)} 金`)}</span> : <>墙内总量 {nw(`${fmt0(wallGold.insideGold)} 金`)}</>}</span>
-              </div>
-            </>
-          )}
-          {isOver && (
-            <div className="st-note-warn">
-              <strong>累计用金已超墙内次金（3,200 金）。若 5,600 金的朝前主金遭压制，仅靠墙内次金不足以撑完本段推进。</strong>
-              {goldExp && <span className="st-fi-kv-sub"> 主金朝前占比 {nw(`${fmt1(goldExp.forwardPct)}%`)} · 各规模样本为 {nw('25.0% 至 35.2%')}。</span>}
-            </div>
-          )}
-          {wallGold.fullLoadGoldPerMin !== null && <span className="st-fi-kv-sub">满载每分钟消耗 {nw(`${fmt1(wallGold.fullLoadGoldPerMin)} 金`)}。仅核算黄金，不含其他开支，也不保证食物和木材充足。</span>}
-          {wallGold.depositBonusPct > 0 && wallGold.insideGold !== null && wallGold.effectiveDepositGold !== null && (
-            <p className="st-note-info">马里采金多交存 {nw(`${wallGold.depositBonusPct}%`)}，墙内 {nw(`${fmt0(wallGold.insideGold)} 金`)}按矿面计算，全部采完约可交存 {nw(`${fmt0(wallGold.effectiveDepositGold)} 金`)}。</p>
-          )}
-        </div>
         <div className="st-fi-kv st-fi-mt">
           <div className="st-fi-row">
             <strong>单城镇中心村民参考</strong>
             <span className="num nw">{timeBlocked ? '—' : `抵帝 ${selfVil.atkAtImp} 人`}{!timeBlocked && !postBlocked && `${'\u3000'}${formatMmSs(selfVil.evalSec, 0)} 时 ${selfVil.atkAtEval} 人`}</span>
           </div>
-          <span className="st-fi-kv-sub">仅升代时停训，不计空转和损失。可到沙盘查看分民曲线。{selfVil.bengaliBonusAtEval > 0 && `（已计单中心跨时代赠民 +${selfVil.bengaliBonusAtEval} 人）`}{selfVil.hasWeiNote && '（不估魏经科赠民）'}</span>
+          <span className="st-fi-kv-sub">仅升代时停训，不计空转和损失。{selfVil.hasWeiNote && '（不估魏经科赠民）'}</span>
         </div>
       </section>
 
+      {/* 齐射与威胁射程 */}
       <section className="st-card" aria-labelledby="fi-siege-heading">
         <h2 id="fi-siege-heading">齐射拆建筑与通用威胁射程标尺</h2>
         {!access.hasBbc ? <p className="st-note-info">没有手推炮，齐射与射程对照不适用。</p> : (
@@ -268,7 +281,6 @@ export function StrategyFastImperialResults({
                 </tbody>
               </table>
             </div>
-            <p className="st-muted-xs st-fi-mt">按通用城堡时代建筑计算，无石工术、建筑学或文明血甲加成。首击从 {nw('0 秒')}起算，不含行军和维修。可进攻城工具自选防御文明与科技复算。</p>
             <h3 className="st-fi-mt">通用威胁射程 · 当前炮射程 {nw(gartBlocked ? '—' : `${rangeDiff.cannonEffectiveRange} 格`)}</h3>
             <div className="st-table-wrap">
               <table className="st-table">
@@ -285,7 +297,6 @@ export function StrategyFastImperialResults({
                 </tbody>
               </table>
             </div>
-            <p className="st-muted-xs st-fi-mt">{nw('24 国')}可研救赎与雕版。只有土耳其火炮术能让手推炮射程超过撒克逊的 {nw('13 格')}。安全仅指射程更远。</p>
           </>
         )}
       </section>

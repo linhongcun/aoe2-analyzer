@@ -32,6 +32,24 @@ function fmtCostParts(cost: Cost): string {
   return parts.length > 0 ? parts.join(' ') : '0';
 }
 
+function fmtDeltaDuration(absSec: number): string {
+  const tenths = Math.round(absSec * 10);
+  const totalWhole = Math.floor(tenths / 10);
+  const frac = tenths % 10;
+  const mins = Math.floor(totalWhole / 60);
+  const rem = totalWhole % 60;
+  const secStr = frac === 0 ? `${rem}` : `${rem}.${frac}`;
+  return mins > 0 ? `${mins} 分 ${secStr} 秒` : `${secStr} 秒`;
+}
+
+/** 展示层按 delta.status 格式化「早 / 同时 / 晚」（不改 Combat 模块，issue 2681）。 */
+function formatDisplayDelta(d: AntiFiDeltaInfo): string {
+  if (d.status === 'tie') return '与参考同时';
+  const abs = Math.abs(d.deltaSec);
+  const dur = abs < 0.05 ? '不到 0.1 秒' : fmtDeltaDuration(abs);
+  return d.status === 'early' ? `早 ${dur}` : `晚 ${dur}`;
+}
+
 function DeltaPills({ deltas }: { readonly deltas: readonly AntiFiDeltaInfo[] }) {
   if (deltas.length === 0) return null;
   return (
@@ -41,7 +59,7 @@ function DeltaPills({ deltas }: { readonly deltas: readonly AntiFiDeltaInfo[] })
           <span className="st-fi-kv-label">
             {d.label}（<span className="num nw">{formatAbsGameSec(d.refSec)}</span>）
           </span>
-          <strong className="st-afi-delta-val">{d.text}</strong>
+          <strong className="st-afi-delta-val">{formatDisplayDelta(d)}</strong>
         </div>
       ))}
     </div>
@@ -103,64 +121,54 @@ export function StrategyAntiFastImperialResults({
   const marchSec = trush?.marchSec ?? raid?.marchSec ?? breach?.marchSec ?? null;
   const deltas = trush?.deltas ?? raid?.deltas ?? breach?.deltas ?? [];
   const departSec = trush ? state.ft * 60 : raid ? state.ct * 60 : state.bt * 60;
+  const wallBreakSec = !timeBad && !distMissing && arrivalSec !== null && breach && breach.tool !== 'petard' && breach.rows[0]?.catalogSec !== null && breach.rows[0]?.catalogSec !== undefined
+    ? arrivalSec + breach.rows[0].catalogSec
+    : null;
 
   return (
     <div className="st-results" aria-label="反直帝推演结果">
-      {/* 账本 1：空防窗口与首击落地时刻 */}
-      <section className="st-card" aria-labelledby="afi-window-heading">
-        <div className="st-section-head">
-          <h2 id="afi-window-heading" tabIndex={-1}>反直帝：塔爆与破墙奇袭</h2>
-          <span className="st-fi-tag">{refInfo.label} · {refInfo.sub}</span>
+      {/* 结论先行 Hero */}
+      <section className="st-answer-hero" aria-labelledby="afi-window-heading">
+        <p id="afi-window-heading" className="st-answer-kicker">
+          {trush ? '封建塔爆' : raid ? '破墙劫掠' : '快速破墙'} · {refInfo.label} · {refInfo.sub}
+        </p>
+        <p className="st-answer-headline">
+          {trush ? (
+            <>
+              {trush.towerZh}{' '}
+              <span className="st-answer-em num nw">{!timeBad && !distMissing && arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'}</span>{' '}
+              完工
+            </>
+          ) : breach && breach.tool !== 'petard' ? (
+            <>
+              石墙{' '}
+              <span className="st-answer-em num nw">{wallBreakSec !== null ? formatAbsGameSec(wallBreakSec) : '—'}</span>{' '}
+              可破
+            </>
+          ) : (
+            <>
+              {primaryLabel}{' '}
+              <span className="st-answer-em num nw">{!timeBad && !distMissing && arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'}</span>
+            </>
+          )}
+        </p>
+        <p className="st-answer-sub">
+          {distMissing
+            ? '缺少可通行距离，暂不估算到墙时刻。'
+            : timeBad
+              ? '请先修正时刻输入。'
+              : trush
+                ? '落塔与升代时刻，只作时间参考，无法保证打断经济。'
+                : breach && breach.tool !== 'petard'
+                  ? `含首击抵墙 ${arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'} 与破墙耗时；下方差值均按首击时刻比较。`
+                  : '首击与升代时刻，只作时间参考，无法保证打断经济。'}
+        </p>
+        <div className="st-afi-inline-stats">
+          <span>出发 <strong className="num nw">{departBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
+          <span>跑图 <strong className="num nw">{marchSec !== null && !marchBad ? `${fmt1(marchSec)} 秒` : '—'}</strong></span>
+          {trush && <span>施工 <strong className="num nw">{tbBad ? '—' : `${fmt2(trush.buildSec)} 秒`}</strong></span>}
+          {route.selectedTiles !== null && !distMissing && <span>距离 <strong className="num nw">{fmt2(route.selectedTiles)} 格</strong></span>}
         </div>
-
-        <div className="st-fi-dual-kpi">
-          <div className="st-fi-kpi-card is-primary">
-            <span className="st-fi-kv-label">{primaryLabel}</span>
-            <strong className="st-fi-kpi-val num nw">
-              {!timeBad && !distMissing && arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'}
-            </strong>
-            <span className="st-fi-kv-sub">
-              {distMissing
-                ? '缺少可通行距离，暂不估算到墙时刻。'
-                : timeBad
-                  ? '请先修正时刻输入。'
-                  : trush
-                    ? '自抵封起算，含跑图与到场施工。'
-                    : '以兵力已齐为前提，首击不含拆除耗时。'}
-            </span>
-          </div>
-          <div className="st-fi-kpi-card">
-            <span className="st-fi-kv-label">{route.label} · 行军与准备</span>
-            <div className="st-afi-inline-stats">
-              <span>出发 <strong className="num nw">{departBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
-              <span>跑图 <strong className="num nw">{marchSec !== null && !marchBad ? `${fmt1(marchSec)} 秒` : '—'}</strong></span>
-              {trush && (
-                <span>到场施工 <strong className="num nw">{tbBad ? '—' : `${fmt2(trush.buildSec)} 秒`}</strong></span>
-              )}
-              {route.selectedTiles !== null && !distMissing && (
-                <span>距离 <strong className="num nw">{fmt2(route.selectedTiles)} 格</strong></span>
-              )}
-            </div>
-            <span className="st-fi-kv-sub">
-              {breach && breach.tool === 'ram' && (bgBad || breach.gar > 0)
-                ? (bgBad
-                  ? '每辆驻步兵数量待修正，暂不估算有效车速。'
-                  : <>驻 <span className="num nw">{breach.gar} 人</span> 有效车速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span>（费用不含驻军）</>)
-                : trush
-                  ? <>{trush.towerZh}造价 <span className="num nw">{trush.woodCost} 木 {trush.stoneCost} 石</span> · <span className="num nw">{fmt0(trush.hp)} HP</span></>
-                  : raid
-                    ? (rnBad
-                      ? <>{raid.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>
-                      : <>{raid.unitZh} <span className="num nw">{raid.count} 名</span> · 移速 <span className="num nw">{fmt2(raid.unitSpeed)} 格/秒</span></>)
-                    : breach
-                      ? (bnBad
-                        ? <>{breach.unitZh}数量待修正 · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>
-                        : <>{breach.unitZh} <span className="num nw">{breach.count} 名</span> · 移速 <span className="num nw">{fmt2(breach.unitSpeed)} 格/秒</span></>)
-                      : null}
-            </span>
-          </div>
-        </div>
-
         {!timeBad && !distMissing && <DeltaPills deltas={deltas} />}
       </section>
 

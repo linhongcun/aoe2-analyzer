@@ -1,30 +1,36 @@
 /**
- * 战略工作台共享四段式容器（issue 2644 P1-6）。
- * 真实消费冻结的 StrategyWorkbenchShellProps，零硬编码专题分支，供二期 issue 2645 零返工接入。
+ * 战略工作台共享结论先行壳层（issue 2644 / issue 2681）。
+ * 单一自然 DOM 顺序：顶部选择 → 窄屏条件摘要条 → 条件区（桌面左栏吸顶）→ 结果区 → 56 国比较 → 地图统计与工具。
  */
-import { useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { StrategyCivHighlight, StrategyColumnMeta } from '../../../data/mapStrategies';
 import type { StrategyMapId, StrategyTopicSlug } from '../../../domain/strategyRoute';
 import { CalcDock } from '../../../shared/ui/CalcDock';
 import { Icon } from '../../../shared/ui/Icon';
 import { ToolPageHeader } from '../../../shared/ui/ToolPageHeader';
+import { deriveFallbackConditionSummary, focusStrategyErrorField } from '../strategyPageHelpers';
 import type { StrategyWorkbenchShellProps } from '../strategyWorkbenchContract';
+import { useStrategyBreakpoint } from '../useStrategyBreakpoint';
+import { StrategyCivComparisonTable } from './StrategyCivComparisonTable';
 import { StrategyCivMatrix } from './StrategyCivMatrix';
 import { StrategyEvidenceFooter } from './StrategyEvidenceFooter';
 import { StrategyPhysicalStrip } from './StrategyPhysicalStrip';
 import { StrategyTopSelectors } from './StrategyTopSelectors';
 import '../strategy-topics.css';
+import '../strategy-workbench-ui.css';
 
 export interface StrategyShellMetaProps {
   readonly mapTitle: string;
-  readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string }[];
-  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string; readonly title?: string }[];
+  readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string; readonly topicCount?: number }[];
+  readonly topicOptions: readonly { readonly slug: StrategyTopicSlug; readonly shortTitle: string; readonly title?: string; readonly question?: string }[];
   readonly columns?: readonly [StrategyColumnMeta, StrategyColumnMeta, StrategyColumnMeta];
   readonly highlights?: readonly StrategyCivHighlight[];
   readonly boundaries?: readonly string[];
   readonly sourceSummaryLine?: string;
   readonly headerDescription?: string;
   readonly onBackToWorkbench?: () => void;
+  readonly controlsOpenOverride?: boolean;
+  readonly onControlsOpenChange?: (open: boolean) => void;
 }
 
 export function StrategyWorkbenchShell({
@@ -37,6 +43,7 @@ export function StrategyWorkbenchShell({
   failureBanner,
   controlsSlot,
   resultsSlot,
+  civComparisonSlot,
   onSelectMap,
   onSelectTopic,
   onSelectSize,
@@ -53,8 +60,86 @@ export function StrategyWorkbenchShell({
   sourceSummaryLine,
   headerDescription,
   onBackToWorkbench,
+  controlsOpenOverride,
+  onControlsOpenChange,
 }: StrategyWorkbenchShellProps & StrategyShellMetaProps) {
+  const { isCompact, isMobileTop } = useStrategyBreakpoint();
   const manualCopyInputRef = useRef<HTMLInputElement>(null);
+  const controlsPanelRef = useRef<HTMLDivElement>(null);
+  const prevCompactRef = useRef(isCompact);
+  const prevInvalidLenRef = useRef(invalidFields.length);
+  const hadFocusInsideControlsRef = useRef(false);
+  const deferredTopIdRef = useRef<string | null>(null);
+  const userMovedAwayRef = useRef(false);
+
+  const [internalOpen, setInternalOpen] = useState<boolean>(() => invalidFields.length > 0);
+  const mobileControlsOpen = controlsOpenOverride ?? internalOpen;
+  const setMobileControlsOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onControlsOpenChange?.(next);
+  };
+
+  // 坏参从 0 变为 >0 时自动展开真实 state；最后一条错误修复归 0 时绝不自动收起，保留用户当前焦点。
+  useLayoutEffect(() => {
+    const prevLen = prevInvalidLenRef.current;
+    prevInvalidLenRef.current = invalidFields.length;
+    if (prevLen === 0 && invalidFields.length > 0) {
+      setInternalOpen(true);
+      onControlsOpenChange?.(true);
+    }
+  }, [invalidFields.length, onControlsOpenChange]);
+
+  // 1280 -> 900 跨断点时，若活动焦点或已打开的弹层触发器位于条件区内，立即锁存展开避免焦点落回 BODY。
+  useLayoutEffect(() => {
+    const wasCompact = prevCompactRef.current;
+    prevCompactRef.current = isCompact;
+    if (!wasCompact && isCompact) {
+      const panel = controlsPanelRef.current;
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      const focusInside = Boolean(panel && (hadFocusInsideControlsRef.current || (active && panel.contains(active))));
+      const expandedTriggerInside = Boolean(panel?.querySelector('[aria-expanded="true"]'));
+      if (focusInside || expandedTriggerInside) {
+        setInternalOpen(true);
+        onControlsOpenChange?.(true);
+      }
+    }
+  }, [isCompact, onControlsOpenChange]);
+
+  // 若懒加载顶部下拉触发器未在 3 帧内挂出，先兜底聚焦重置按钮，挂出后（用户未主动移焦）补焦目标触发器。
+  useEffect(() => {
+    const targetId = deferredTopIdRef.current;
+    if (!targetId) return;
+    let cancelled = false;
+    let frames = 0;
+    const onManualFocus = (ev: FocusEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (el && el.id !== 'st-banner-reset' && el.id !== targetId) {
+        userMovedAwayRef.current = true;
+      }
+    };
+    document.addEventListener('focusin', onManualFocus);
+    const tick = () => {
+      if (cancelled) return;
+      const el = document.getElementById(targetId);
+      if (el) {
+        deferredTopIdRef.current = null;
+        if (!userMovedAwayRef.current) el.focus({ preventScroll: true });
+        return;
+      }
+      frames += 1;
+      if (frames === 3 && !userMovedAwayRef.current) {
+        document.getElementById('st-banner-reset')?.focus({ preventScroll: true });
+      }
+      if (frames < 120) window.requestAnimationFrame(tick);
+    };
+    const rafId = window.requestAnimationFrame(tick);
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('focusin', onManualFocus);
+    };
+  }, [invalidFields]);
+
   const copyDisabled = renderModel.copyDisabled || invalidFields.length > 0;
   const scrollBehavior = (): ScrollBehavior =>
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -65,25 +150,52 @@ export function StrategyWorkbenchShell({
     el?.focus({ preventScroll: true });
   };
 
-  const focusResults = () => {
-    if (invalidFields.length > 0) {
-      const candidateIds = [renderModel.firstErrorFieldId, ...invalidFields.map((f) => f.fieldId)].filter((x): x is string => Boolean(x));
-      for (const id of candidateIds) {
-        const target = document.getElementById(id);
-        if (target) {
-          target.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-          target.focus({ preventScroll: true });
-          return;
-        }
-      }
-      const resetBtn = document.getElementById('st-banner-reset');
-      resetBtn?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
-      resetBtn?.focus({ preventScroll: true });
+  const focusFirstError = () => {
+    if (isCompact) setMobileControlsOpen(true);
+    userMovedAwayRef.current = false;
+    const needsExpand = isCompact && !mobileControlsOpen;
+    if (!needsExpand) {
+      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, scrollBehavior());
+      if (res.deferredTopId) deferredTopIdRef.current = res.deferredTopId;
       return;
     }
+    window.requestAnimationFrame(() => {
+      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, scrollBehavior());
+      if (res.deferredTopId) deferredTopIdRef.current = res.deferredTopId;
+    });
+  };
+
+  const openControlsAndFocusCiv = () => {
+    setMobileControlsOpen(true);
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById('strategy-civ-self');
+      target?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      target?.focus({ preventScroll: true });
+    });
+  };
+
+  const closeControlsToToggle = () => {
+    document.getElementById('st-cond-toggle')?.focus({ preventScroll: true });
+    setMobileControlsOpen(false);
+  };
+
+  const closeControlsToResults = () => {
     const el = document.getElementById('strategy-results');
     el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     el?.focus({ preventScroll: true });
+    if (isCompact) setMobileControlsOpen(false);
+  };
+
+  const handlePrimaryDockClick = () => {
+    if (invalidFields.length > 0) {
+      focusFirstError();
+      return;
+    }
+    if (isMobileTop && !mobileControlsOpen) {
+      openControlsAndFocusCiv();
+      return;
+    }
+    closeControlsToResults();
   };
 
   const handleCopyClick = () => {
@@ -93,27 +205,45 @@ export function StrategyWorkbenchShell({
   };
 
   const handleBack = onBackToWorkbench ?? (() => {
+    if (isCompact) {
+      openControlsAndFocusCiv();
+      return;
+    }
     document.getElementById('strategy-civ-self')?.focus({ preventScroll: false });
   });
 
+  const handleSectionKeyDown = (e: ReactKeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape' || !isCompact || !mobileControlsOpen) return;
+    if (document.querySelector('.cp-panel, [role="dialog"]')) return;
+    e.preventDefault();
+    closeControlsToToggle();
+  };
+
+  const summaryText = renderModel.conditionSummary ?? deriveFallbackConditionSummary(shared);
+  const controlsHidden = isCompact && !mobileControlsOpen;
+  const primaryLabel = invalidFields.length > 0
+    ? '修正条件'
+    : isMobileTop
+      ? (mobileControlsOpen ? '看结果' : '改条件')
+      : '看结果';
+  const primaryIcon = invalidFields.length > 0
+    ? 'triangle-alert'
+    : isMobileTop && !mobileControlsOpen
+      ? 'filter'
+      : 'arrow-down';
+
   return (
-    <section id="strategy-page" className="pane st-page">
+    <section id="strategy-page" className="pane st-page" onKeyDown={handleSectionKeyDown}>
       <ToolPageHeader
         title="战略"
-        crumb="战略"
-        description={headerDescription ?? '选地图和自己的文明，推演行军、施工与资源投入。'}
+        description={headerDescription ?? '选地图和问题，看看这套方案要花多少时间和资源。'}
         dock={
           <CalcDock
             actions={[
-              { label: '复制方案', icon: 'copy', disabled: copyDisabled, onClick: handleCopyClick },
-              { label: '重置', icon: 'rotate-ccw', onClick: onResetTopic },
-              { label: '文明机制', icon: 'users', onClick: focusMatrix },
-              {
-                label: invalidFields.length > 0 ? '修正条件' : '看结果',
-                icon: invalidFields.length > 0 ? 'triangle-alert' : 'arrow-down',
-                primary: true,
-                onClick: focusResults,
-              },
+              { actionId: 'copy', label: isMobileTop ? '复制' : '复制方案', icon: 'copy', disabled: copyDisabled, onClick: handleCopyClick },
+              { actionId: 'reset', label: '重置', icon: 'rotate-ccw', onClick: onResetTopic },
+              { actionId: 'matrix', label: isMobileTop ? '文明' : '文明比较', icon: 'users', onClick: focusMatrix },
+              { actionId: 'primary-nav', label: primaryLabel, icon: primaryIcon, primary: true, onClick: handlePrimaryDockClick },
             ]}
           />
         }
@@ -121,7 +251,7 @@ export function StrategyWorkbenchShell({
 
       {shareUrlForManualCopy && (
         <div className="st-banner st-banner-warn" role="status">
-          <span>未能复制，请手动复制链接。</span>
+          <span>复制失败，请手动复制下方链接。</span>
           <input ref={manualCopyInputRef} type="text" readOnly value={shareUrlForManualCopy} className="st-manual-copy" aria-label="方案链接" />
         </div>
       )}
@@ -161,6 +291,7 @@ export function StrategyWorkbenchShell({
         mapOptions={mapOptions}
         topicOptions={topicOptions}
         topicPending={topicPending}
+        hasAnyInvalid={invalidFields.length > 0}
         invalidParams={{
           map: invalidFields.some((f) => f.param === 'map'),
           topic: invalidFields.some((f) => f.param === 'topic'),
@@ -172,31 +303,77 @@ export function StrategyWorkbenchShell({
       />
 
       <div className="st-topic-wrap">
+        <div className="st-cond-summary-bar" role="region" aria-label={renderModel.conditionSummaryAriaLabel ?? '当前条件摘要'}>
+          <span className="st-cond-summary-text">{summaryText}</span>
+          <button
+            id="st-cond-toggle"
+            type="button"
+            className="st-btn st-btn-secondary st-cond-toggle-btn"
+            aria-expanded={mobileControlsOpen}
+            aria-controls="st-controls-panel"
+            onClick={() => (mobileControlsOpen ? closeControlsToToggle() : openControlsAndFocusCiv())}
+          >
+            <span>{mobileControlsOpen ? '收起' : '改条件'}</span>
+            <Icon name={mobileControlsOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
+          </button>
+        </div>
+
+        <div className="st-workbench-grid">
+          <div
+            ref={controlsPanelRef}
+            id="st-controls-panel"
+            className="st-controls-rail"
+            hidden={controlsHidden}
+            onFocusCapture={() => { hadFocusInsideControlsRef.current = true; }}
+            onBlurCapture={(e) => {
+              const next = e.relatedTarget as Node | null;
+              if (!next || !controlsPanelRef.current?.contains(next)) {
+                hadFocusInsideControlsRef.current = false;
+              }
+            }}
+          >
+            {controlsSlot}
+            {isCompact && mobileControlsOpen && (
+              <div className="st-mobile-controls-actions">
+                <button type="button" className="st-btn st-btn-ghost" onClick={closeControlsToToggle}>收起</button>
+                <button type="button" className="st-btn st-btn-secondary" onClick={closeControlsToResults}>收起并看结果</button>
+              </div>
+            )}
+          </div>
+          <div id="strategy-results" className="st-results" tabIndex={-1}>
+            {resultsSlot}
+          </div>
+        </div>
+
+        {civComparisonSlot !== undefined ? (
+          civComparisonSlot
+        ) : renderModel.civComparison !== undefined ? (
+          <StrategyCivComparisonTable
+            model={renderModel.civComparison}
+            selfCiv={shared.civ}
+            onAssignCiv={onAssignCivFromMatrix}
+            onBackToWorkbench={handleBack}
+          />
+        ) : (
+          columns && highlights && (
+            <StrategyCivMatrix
+              columns={columns}
+              highlights={highlights}
+              rows56={renderModel.matrixRows56}
+              selfCiv={shared.civ}
+              matrixSummaryLine={renderModel.matrixSummaryLine}
+              onAssignCiv={onAssignCivFromMatrix}
+              onBackToWorkbench={handleBack}
+            />
+          )
+        )}
+
         <StrategyPhysicalStrip
           cards={renderModel.physicalCards}
           sampleMetaLine={renderModel.sampleMetaLine}
           sampleLimitsLines={renderModel.sampleLimitsLines}
           busyMessage={busyMessage}
         />
-
-        <div className="st-workbench-grid">
-          {controlsSlot}
-          <div id="strategy-results" className="st-results" tabIndex={-1}>
-            {resultsSlot}
-          </div>
-        </div>
-
-        {columns && highlights && (
-          <StrategyCivMatrix
-            columns={columns}
-            highlights={highlights}
-            rows56={renderModel.matrixRows56}
-            selfCiv={shared.civ}
-            matrixSummaryLine={renderModel.matrixSummaryLine}
-            onAssignCiv={onAssignCivFromMatrix}
-            onBackToWorkbench={handleBack}
-          />
-        )}
 
         <StrategyEvidenceFooter
           sourceSummaryLine={sourceSummaryLine}

@@ -1,4 +1,5 @@
-/** 竞技场专题二「隔墙拍堡破墙」纯单方懒加载适配器（issue 2665，零 relicIncome / 反直帝依赖）。 */
+/** 竞技场专题二「隔墙拍堡破墙」纯单方懒加载适配器（issue 2665 / issue 2681）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -13,9 +14,10 @@ import {
   type ArenaCastleDropState,
 } from '../../../domain/strategyArenaCastleDrop';
 import {
-  buildArenaCastleDropMatrix56,
-  buildArenaCastleDropRowEvidence,
-} from '../../../domain/strategyArenaMatrix';
+  buildCastleDropComparisonModel,
+  buildCastleDropStage1,
+  readCastleDropTravelDistTiles,
+} from '../../../domain/strategyArenaCastleDropMatrix';
 import {
   buildStrategyConstructionLink,
   buildStrategyMapsLink,
@@ -26,10 +28,11 @@ import { resolveHighlightEvidence } from '../../../domain/strategyEvidence';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyCastleDropControls } from '../components/StrategyCastleDropControls';
 import { StrategyCastleDropResults } from '../components/StrategyCastleDropResults';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -50,22 +53,6 @@ function buildCastleDropModel(
   const { size, civ, age } = shared;
   const topicContent = getTopicContent('arena', 'castle-drop')!;
   const ledger = computeArenaCastleDropLedger(state, size, civ, age, model, core, trees);
-  const matrixRaw = buildArenaCastleDropMatrix56(core, trees, age, state.builders);
-  const evidenceByCiv = new Map<string, ReturnType<typeof resolveHighlightEvidence>[]>();
-  for (const h of topicContent.highlights) {
-    const list = evidenceByCiv.get(h.civ) ?? [];
-    list.push(resolveHighlightEvidence(h, core, trees, age, null));
-    evidenceByCiv.set(h.civ, list);
-  }
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evidenceByCiv.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildArenaCastleDropRowEvidence(r, age)],
-    };
-  });
 
   const insideStone = model ? model.zones.inside.stone.clusters.reduce((s, c) => s + c.tiles * model.zones.inside.stone.perTileAmount, 0) : 1750;
   const tcRaw = model?.distances.ownTcToEnemyWallTiles;
@@ -83,7 +70,7 @@ function buildCastleDropModel(
 
   const sampleMetaLine = model
     ? `${size === '1v1' ? '单挑' : size} · 敌墙含最近的敌方前墙或城门 · 可通行中位数与 P10–P90`
-    : `正在读取竞技场 ${size} 物理数据…`;
+    : '正在读取地图样本…';
 
   const selfZh = civByEn(civ)?.zh ?? civ;
   const maps = buildStrategyMapsLink('arena', size, 'castle-drop');
@@ -99,6 +86,8 @@ function buildCastleDropModel(
     { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${selfZh} · 拍堡）` : `沙盘（${selfZh} · 改用 1v1）`, ...sandbox },
   ];
 
+  const conditionSummary = `${selfZh} · ${state.builders} 民 · ${state.from === 'tc' ? '中心' : '己门'} · ${state.tier === 'min' ? '偏近' : state.tier === 'max' ? '偏远' : '典型'}`;
+
   return {
     physicalCards,
     sampleMetaLine,
@@ -108,10 +97,10 @@ function buildCastleDropModel(
         ? '单挑主金朝前的 16 个出生位均在墙外缘 10 格内。'
         : '团战前置攻城厂至敌墙距离尚缺实测，破墙表仅保留纯攻击时间。',
     ],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生前置建堡工期与石费、默认单台破墙秒数、城堡射程与独兵真实依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
@@ -145,6 +134,59 @@ function CastleDropResultsSlot({ shared, state, deps, invalidFields, onResetTopi
       state={state}
       blocked={blocked}
       onResetTopic={onResetTopic}
+    />
+  );
+}
+
+function CastleDropComparisonSlot({
+  shared, state, deps, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<ArenaCastleDropState>) {
+  const ctKey = state.ct.join(',');
+  const travelDistTiles = readCastleDropTravelDistTiles(deps.model, state.from, state.tier);
+
+  // 两阶段合法 useMemo：Stage 1 仅随 (core, trees, age) 变，Stage 2 仅随施工影响项变。
+  const stage1 = useMemo(
+    () => buildCastleDropStage1(deps.core, deps.trees, shared.age),
+    [deps.core, deps.trees, shared.age],
+  );
+
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arena', 'castle-drop')!;
+    const out = new Map<string, ReturnType<typeof resolveHighlightEvidence>[]>();
+    for (const h of topicContent.highlights) {
+      const list = out.get(h.civ) ?? [];
+      list.push(resolveHighlightEvidence(h, deps.core, deps.trees, shared.age, null));
+      out.set(h.civ, list);
+    }
+    return out;
+  }, [deps.core, deps.trees, shared.age]);
+
+  const model = useMemo(
+    () =>
+      buildCastleDropComparisonModel({
+        stage1,
+        core: deps.core,
+        trees: deps.trees,
+        size: shared.size,
+        age: shared.age,
+        from: state.from,
+        tier: state.tier,
+        builders: state.builders,
+        ct: state.ct,
+        task: state.task,
+        travelDistTiles,
+        evidenceByCiv,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stage1, deps.core, deps.trees, shared.size, shared.age, state.from, state.tier, state.builders, ctKey, state.task, travelDistTiles, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
     />
   );
 }
@@ -199,4 +241,5 @@ export const arenaCastleDropAdapter: StrategyTopicAdapter<ArenaCastleDropState> 
   compute: buildCastleDropModel,
   renderControls: (props) => <CastleDropControlsSlot {...props} />,
   renderResults: (props) => <CastleDropResultsSlot {...props} />,
+  renderCivComparison: (props) => <CastleDropComparisonSlot {...props} />,
 };

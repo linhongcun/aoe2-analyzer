@@ -1,15 +1,15 @@
 /**
- * 战略模块一级工作台控制器（issue 2644 P1-1 / P1-2 / P1-6）。
+ * 战略模块一级工作台控制器（issue 2644 / issue 2681）。
  * 按 (map, topic) 懒加载并分发冻结的 StrategyTopicAdapter，统一承接 URL 编解码、原子更新、
- * 双路异步防覆盖守卫、分专题局部状态记忆与 fail-closed 拦截。
+ * 独立 56 国定量比较表容器槽与规范化分享链接复制。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { useCore, useTrees } from '../../data/hooks';
 import { MAP_STRATEGIES, getTopicContent } from '../../data/mapStrategies';
-import { getLoadedMapModel, loadMapModel, useMapPhysicalModel } from '../../data/mapModelsLoader';
-import type { MapMatchSize, MapPhysicalModel } from '../../domain/mapModelTypes';
+import { useMapPhysicalModel } from '../../data/mapModelsLoader';
+import type { MapMatchSize } from '../../domain/mapModelTypes';
 import {
   buildStrategyHref,
   parseStrategyBaseParams,
@@ -21,7 +21,12 @@ import {
   type StrategyTopicSlug,
 } from '../../domain/strategyRoute';
 import { useRelicIncomeData } from '../../shared/hooks/useRelicIncomeData';
-import { handleDynamicImportError } from '../../shared/utils/chunkRecoveryBrowser';
+import {
+  AdapterCivComparisonSlot,
+  AdapterControlsSlot,
+  AdapterResultsSlot,
+  buildStrategyShareUrl,
+} from './components/StrategyAdapterSlots';
 import { StrategyWorkbenchShell } from './components/StrategyWorkbenchShell';
 import {
   DEFAULT_STRATEGY_ADAPTER_LOADERS,
@@ -31,7 +36,9 @@ import {
 } from './strategyAdapterRegistry';
 import { StrategyDraftContext } from './strategyDraftContext';
 import {
+  buildStrategyTopOptions,
   dropDraftErrorBuckets,
+  focusStrategyErrorField,
   formatStrategySourceSummaryLine,
   mergeStrategyInvalidFields,
   PENDING_RENDER_MODEL,
@@ -43,6 +50,7 @@ import {
   type SavedTopicEntry,
 } from './strategyPageHelpers';
 import { useLazyCivFormations } from './useLazyCivFormations';
+import { useStrategyModelLoader } from './useStrategyModelLoader';
 import type {
   StrategyLoadStatus,
   StrategyTopicAdapter,
@@ -56,22 +64,6 @@ export interface StrategyPageProps {
   readonly adapterLoaders?: Readonly<Record<string, StrategyAdapterLoader>>;
   readonly adapterOverrides?: Readonly<Record<string, StrategyTopicAdapter<unknown>>>;
 }
-
-interface AdapterSlotProps {
-  readonly adapter: StrategyTopicAdapter<unknown>;
-  readonly shared: StrategyTopicSharedContext;
-  readonly state: unknown;
-  readonly deps: StrategyTopicDataDeps;
-  readonly invalidFields: readonly StrategyInvalidField[];
-  readonly onChangeShared: (patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>) => void;
-  readonly onChangeState: (next: unknown) => void;
-  readonly onPatchQuery: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
-  readonly onRetryModel: () => void;
-  readonly onRetryRelic: () => void;
-  readonly onResetTopic: () => void;
-}
-const AdapterControlsSlot = ({ adapter, ...rest }: AdapterSlotProps) => adapter.renderControls(rest);
-const AdapterResultsSlot = ({ adapter, ...rest }: AdapterSlotProps) => adapter.renderResults(rest);
 
 export default function StrategyPage({
   adapterLoaders = DEFAULT_STRATEGY_ADAPTER_LOADERS,
@@ -97,7 +89,6 @@ export default function StrategyPage({
     [activeMap, activeTopic, mapContent],
   );
 
-  // 动态按 (map, topic) 加载对应适配器（P2-1：失败展示错误与重试按钮，拒绝静默吞错）
   const aKey = strategyAdapterKey(activeMap, activeTopic);
   const overrideAdapter = adapterOverrides?.[aKey] ?? null;
   const [loadedAdapters, setLoadedAdapters] = useState<Readonly<Record<string, StrategyTopicAdapter<unknown>>>>({});
@@ -137,56 +128,17 @@ export default function StrategyPage({
   const age: StrategyAge = rawAge !== null && supportedAges.includes(rawAge) ? rawAge : defaultAge;
 
   const shared: StrategyTopicSharedContext = useMemo(() => ({
-    map: activeMap,
-    topic: activeTopic,
-    size: activeSize,
-    civ,
-    age,
+    map: activeMap, topic: activeTopic, size: activeSize, civ, age,
     civExplicit: baseParsed.state.civ !== null,
   }), [activeMap, activeTopic, activeSize, civ, age, baseParsed.state.civ]);
 
-  // 双路异步加载与 (map, topic, size) + topicGen 慢响应防覆盖守卫
-  const modelKey = `${activeMap}:${activeSize}`;
-  const syncHit = getLoadedMapModel(activeMap, activeSize);
-  const [modelState, setModelState] = useState<{ key: string; model: MapPhysicalModel | null; error: boolean }>(() => ({
-    key: modelKey,
-    model: syncHit ?? null,
-    error: false,
-  }));
-  const [modelRetrySeq, setModelRetrySeq] = useState(0);
-  const reqSeqRef = useRef(0);
   const topicGenRef = useRef(0);
-  const activeTupleRef = useRef({ map: activeMap, topic: activeTopic, size: activeSize });
   const savedExtraByTopicRef = useRef<Map<string, SavedTopicEntry>>(new Map());
-
-  useEffect(() => {
-    activeTupleRef.current = { map: activeMap, topic: activeTopic, size: activeSize };
-    const seq = ++reqSeqRef.current;
-    const myGen = topicGenRef.current;
-    const expected = { map: activeMap, topic: activeTopic, size: activeSize };
-    if (syncHit) return;
-    let alive = true;
-    loadMapModel(activeMap, activeSize)
-      .then((loaded) => {
-        const cur = activeTupleRef.current;
-        if (!alive || reqSeqRef.current !== seq || topicGenRef.current !== myGen) return;
-        if (cur.map !== expected.map || cur.topic !== expected.topic || cur.size !== expected.size) return;
-        setModelState({ key: modelKey, model: loaded, error: false });
-      })
-      .catch((err: unknown) => {
-        if (!alive || reqSeqRef.current !== seq || topicGenRef.current !== myGen) return;
-        handleDynamicImportError(err, () => {
-          if (alive && reqSeqRef.current === seq) setModelState({ key: modelKey, model: null, error: true });
-        }, { manual: modelRetrySeq > 0, shouldProceed: () => alive && reqSeqRef.current === seq });
-      });
-    return () => { alive = false; };
-  }, [activeMap, activeTopic, activeSize, modelKey, syncHit, modelRetrySeq]);
-
-  const model = (modelState.key === modelKey ? modelState.model : null) ?? syncHit ?? null;
-  const modelError = modelState.key === modelKey && modelState.error && !model;
-  const modelStatus: StrategyLoadStatus = modelError ? 'error' : model ? 'ready' : 'loading';
+  const { model, modelError, modelStatus, retryModel: handleRetryModel } = useStrategyModelLoader(
+    activeMap, activeTopic, activeSize, topicGenRef,
+  );
   const mapShortTitle = mapContent.title.replace(/战略$/u, '');
-  const busyMessage = !model && !modelError ? `正在读取${mapShortTitle} ${activeSize} 数据…` : null;
+  const busyMessage = !model && !modelError ? '正在读取地图样本…' : null;
 
   const needsRelic = adapter ? adapter.requiresRelicData : activeTopic === 'relics';
   const relicLoad = useRelicIncomeData(needsRelic);
@@ -194,14 +146,9 @@ export default function StrategyPage({
 
   const needsFormations = topicNeedsFormations(aKey);
   const formationsLoad = useLazyCivFormations(needsFormations, civ, age);
-  const baselineSize: MapMatchSize | null =
-    activeMap !== 'arabia'
-      ? null
-      : activeTopic === 'feudal-pressure' && activeSize !== '1v1'
-        ? '1v1'
-        : activeTopic === 'pocket-cavalry' && activeSize !== '4v4'
-          ? '4v4'
-          : null;
+  const baselineSize: MapMatchSize | null = activeMap !== 'arabia' ? null
+    : activeTopic === 'feudal-pressure' && activeSize !== '1v1' ? '1v1'
+    : activeTopic === 'pocket-cavalry' && activeSize !== '4v4' ? '4v4' : null;
   const topicBaseline = useMapPhysicalModel(baselineSize ? 'arabia' : null, baselineSize ?? '1v1');
   const baselineStatus: StrategyLoadStatus = baselineSize
     ? (topicBaseline.error ? 'error' : topicBaseline.model ? 'ready' : 'loading')
@@ -212,7 +159,6 @@ export default function StrategyPage({
     return { core, trees, model, modelStatus, relicData: relicLoad.data, relicStatus };
   }, [core, trees, model, modelStatus, relicLoad.data, relicStatus]);
 
-  // 注入当前渲染帧的运行时依赖，严守冻结的 StrategyTopicAdapter 签名
   const parsed = useMemo(() => {
     if (!adapter || !core || !trees) return null;
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
@@ -225,11 +171,8 @@ export default function StrategyPage({
   const [draftErrorsByScope, setDraftErrorsByScope] = useState<DraftErrorsByScope>({});
   const [resetSeq, setResetSeq] = useState(0);
   const [navTracker, setNavTracker] = useState<{ key: string; internalQs: string | null; prevScopeKey: string }>({
-    key: location.key,
-    internalQs: null,
-    prevScopeKey: scopeKey,
+    key: location.key, internalQs: null, prevScopeKey: scopeKey,
   });
-  // 同题外部 PUSH/POP 重入或跨作用域导航离开旧 scopeKey 时同步清草稿错误桶（issue 2659 / issue 2666）
   if (navTracker.key !== location.key || navTracker.prevScopeKey !== scopeKey) {
     const isInternal = navTracker.key !== location.key && navTracker.internalQs !== null && navTracker.internalQs === searchParams.toString();
     const leftScope = navTracker.prevScopeKey;
@@ -240,9 +183,7 @@ export default function StrategyPage({
       setResetSeq((n) => n + 1);
       scopesToDrop.push(scopeKey);
     }
-    if (scopesToDrop.length > 0) {
-      setDraftErrorsByScope((prev) => dropDraftErrorBuckets(prev, scopesToDrop));
-    }
+    if (scopesToDrop.length > 0) setDraftErrorsByScope((prev) => dropDraftErrorBuckets(prev, scopesToDrop));
   }
   const reportDraftError = useCallback((key: string, field: StrategyInvalidField | null, targetScope?: string) => {
     const sk = targetScope ?? scopeKeyRef.current;
@@ -279,14 +220,12 @@ export default function StrategyPage({
       setManualCopyState((prev) => (prev && prev.qs === currentSearchQs ? prev : null));
     }
   }, [currentSearchQs]);
-  // URL 变化自动关闭旧状态提示（如已复制/复制失败）与手动复制框，避免 P50->P90->P50 旧提示复活。
   const statusNote = statusState && statusState.qs === currentSearchQs ? statusState.note : '';
   const manualCopyUrl = manualCopyState && manualCopyState.qs === currentSearchQs ? manualCopyState.url : '';
   const setStatusNote = useCallback((note: string, qs = currentSearchQs) => {
     setStatusState(note ? { note, qs } : null);
   }, [currentSearchQs]);
 
-  // 记忆当前专题有效局部条件及其原共享条件，切题再切回不丢合法局部值（P1-6 / R2 P1-1）
   useEffect(() => {
     if (!adapter || !parsed || !core || !trees || invalidFields.length > 0) return;
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
@@ -295,20 +234,13 @@ export default function StrategyPage({
   }, [adapter, parsed, core, trees, invalidFields.length, shared, activeSize, civ, age, model, aKey]);
 
   const commitUrl = useCallback((
-    nextMap: StrategyMapId,
-    nextTopic: StrategyTopicSlug,
-    nextSize: MapMatchSize,
-    nextCiv: string | undefined,
-    nextAge: StrategyAge,
-    extra: Readonly<Record<string, string | undefined>>,
-    mode: 'push' | 'replace',
-    note?: string,
+    nextMap: StrategyMapId, nextTopic: StrategyTopicSlug, nextSize: MapMatchSize,
+    nextCiv: string | undefined, nextAge: StrategyAge, extra: Readonly<Record<string, string | undefined>>,
+    mode: 'push' | 'replace', note?: string,
   ) => {
     const href = buildStrategyHref({ map: nextMap, topic: nextTopic, size: nextSize, civ: nextCiv, age: nextAge, extra });
     const qs = href.includes('?') ? href.slice(href.indexOf('?') + 1) : '';
-    if (qs !== searchParams.toString()) {
-      setNavTracker((prev) => ({ ...prev, internalQs: qs }));
-    }
+    if (qs !== searchParams.toString()) setNavTracker((prev) => ({ ...prev, internalQs: qs }));
     if (note !== undefined) setStatusState(note ? { note, qs } : null);
     setSearchParams(new URLSearchParams(qs), { replace: mode === 'replace' });
   }, [setSearchParams, searchParams]);
@@ -359,8 +291,7 @@ export default function StrategyPage({
     setResetSeq((n) => n + 1);
     const targetKey = strategyAdapterKey(activeMap, nextTopic);
     const payload = resolveTopicSwitchPayload({
-      map: activeMap, nextTopic, size: activeSize, age,
-      explicitCiv: baseParsed.state.civ,
+      map: activeMap, nextTopic, size: activeSize, age, explicitCiv: baseParsed.state.civ,
       nextContent: getTopicContent(activeMap, nextTopic),
       targetAdapter: adapterOverrides?.[targetKey] ?? loadedAdapters[targetKey] ?? null,
       saved: savedExtraByTopicRef.current.get(targetKey),
@@ -380,8 +311,7 @@ export default function StrategyPage({
       return;
     }
     const nextSp = new URLSearchParams(searchParams);
-    const defaultSize = resolveStrategyDefaultSize(activeMap, activeTopic);
-    if (nextSize === defaultSize) nextSp.delete('size');
+    if (nextSize === resolveStrategyDefaultSize(activeMap, activeTopic)) nextSp.delete('size');
     else nextSp.set('size', nextSize);
     applyPatchedSp(nextSp, `已按 ${nextSize} 更新样本和默认条件。`);
   }, [activeSize, activeMap, activeTopic, adapter, parsed, core, trees, clearScopeDraftErrors, scopeKey, searchParams, applyPatchedSp]);
@@ -397,28 +327,21 @@ export default function StrategyPage({
     window.requestAnimationFrame(() => document.getElementById('strategy-civ-self')?.focus({ preventScroll: false }));
   }, [aKey, activeMap, activeTopic, activeSize, topicContent.defaultSize, defaultAge, defaultCiv, clearScopeDraftErrors, scopeKey, commitUrl]);
 
-  // 原子共享字段变更（P1-1 / issue 2666）：文明/时代与联动清理合并为单次 URL 提交；按键补丁绝不误清未修复坏参。
   const handleChangeShared = useCallback((patch: Partial<Pick<StrategyTopicSharedContext, 'civ' | 'age'>>) => {
     if (!adapter || !parsed || !deps || !core || !trees) return;
     if (adapter.patchSharedUrl && (patch.civ !== undefined || patch.age !== undefined)) {
       const { nextSp, removedLabels } = adapter.patchSharedUrl(searchParams, patch, deps);
-      applyPatchedSp(nextSp, removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '');
+      applyPatchedSp(nextSp, removedLabels.length ? `已移除当前条件下不可用的${removedLabels.join('、')}。` : '');
       return;
     }
     const nextCiv = patch.civ ?? civ;
     const nextAge = patch.age ?? age;
-    const nextShared: StrategyTopicSharedContext = {
-      ...shared,
-      civ: nextCiv,
-      age: nextAge,
-      civExplicit: patch.civ !== undefined ? true : shared.civExplicit,
-    };
+    const nextShared: StrategyTopicSharedContext = { ...shared, civ: nextCiv, age: nextAge, civExplicit: patch.civ !== undefined ? true : shared.civExplicit };
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const { state: nextState, removedLabels } = adapter.onCivOrAgeChange(parsed.state, nextShared, deps);
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, nextShared);
     savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ: nextCiv, age: nextAge, extra: nextExtra });
-    const note = removedLabels.length ? `已同步清理不适用条件：${removedLabels.join('、')}。` : '';
-    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextAge, nextExtra, 'replace', note);
+    commitUrl(activeMap, activeTopic, activeSize, nextCiv, nextAge, nextExtra, 'replace', removedLabels.length ? `已移除当前条件下不可用的${removedLabels.join('、')}。` : '');
   }, [adapter, parsed, deps, core, trees, searchParams, applyPatchedSp, shared, civ, age, activeSize, model, aKey, activeMap, activeTopic, commitUrl]);
 
   const handleChangeState = useCallback((nextState: unknown) => {
@@ -426,19 +349,19 @@ export default function StrategyPage({
     setManualCopyState(null);
     setStrategyAdapterRuntimeCtx({ core, trees, prevShared: shared });
     const nextExtra = adapter.encodeQuery(nextState, activeSize, model, shared);
-    if (invalidFields.length === 0) {
-      savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, age, extra: nextExtra });
-    }
+    if (invalidFields.length === 0) savedExtraByTopicRef.current.set(aKey, { size: activeSize, civ, age, extra: nextExtra });
     commitUrl(activeMap, activeTopic, activeSize, baseParsed.state.civ ?? undefined, age, nextExtra, 'replace', '');
   }, [adapter, core, trees, shared, activeSize, model, invalidFields.length, aKey, activeMap, activeTopic, civ, baseParsed.state.civ, age, commitUrl]);
 
-  const handleAssignCivFromMatrix = useCallback((civEn: string) => {
-    handleChangeShared({ civ: civEn });
-  }, [handleChangeShared]);
+  const handleAssignCivFromMatrix = useCallback((civEn: string) => handleChangeShared({ civ: civEn }), [handleChangeShared]);
 
   const handleCopyShareUrl = useCallback(async (): Promise<boolean> => {
     if (invalidFields.length > 0) return false;
-    const url = window.location.href;
+    const url = buildStrategyShareUrl({
+      adapter, state: parsed?.state, hasParsed: Boolean(parsed), core, trees, shared,
+      size: activeSize, model, map: activeMap, topic: activeTopic,
+      explicitCiv: baseParsed.state.civ, explicitAge: baseParsed.state.age, age,
+    });
     try {
       await navigator.clipboard.writeText(url);
       setManualCopyState(null);
@@ -446,64 +369,55 @@ export default function StrategyPage({
       return true;
     } catch {
       setManualCopyState({ url, qs: currentSearchQs });
-      setStatusNote('未能复制，请手动复制链接。');
+      setStatusNote('复制失败，请手动复制下方链接。');
       return false;
     }
-  }, [invalidFields.length, currentSearchQs]);
+  }, [invalidFields.length, adapter, parsed, core, trees, shared, activeSize, model, activeMap, activeTopic, baseParsed.state.civ, baseParsed.state.age, age, currentSearchQs, setStatusNote]);
 
   const rawRenderModel = useMemo(() => {
     if (!adapter || !parsed || !deps || !core || !trees) return PENDING_RENDER_MODEL;
     setStrategyAdapterRuntimeCtx({
-      core,
-      trees,
-      prevShared: shared,
-      baselineModel: topicBaseline.model ?? null,
-      baselineStatus,
-      onRetryBaseline: topicBaseline.retry,
-      formationRoutes: formationsLoad.routes,
-      invalidFields,
+      core, trees, prevShared: shared,
+      baselineModel: topicBaseline.model ?? null, baselineStatus, onRetryBaseline: topicBaseline.retry,
+      formationRoutes: formationsLoad.routes, invalidFields,
     });
     return adapter.compute(parsed.state, shared, deps);
   }, [adapter, parsed, deps, core, trees, shared, topicBaseline.model, topicBaseline.retry, baselineStatus, formationsLoad.routes, invalidFields]);
 
-  // P1-2 fail-closed：非法条件时停用出站链接与分享复制
   const renderModel: StrategyTopicRenderModel = useMemo(() => {
     if (invalidFields.length === 0) return rawRenderModel;
     return {
       ...rawRenderModel,
       copyDisabled: true,
       firstErrorFieldId: invalidFields.find((f) => f.fieldId)?.fieldId ?? null,
-      toolLinks: rawRenderModel.toolLinks.map((link) => ({
-        ...link,
-        href: null,
-        disabledReason: '请先修正或重置无效条件。',
-      })),
+      toolLinks: rawRenderModel.toolLinks.map((link) => ({ ...link, href: null, disabledReason: '请先修正或重置无效条件。' })),
     };
   }, [rawRenderModel, invalidFields]);
 
-  const handleRetryModel = useCallback(() => setModelRetrySeq((n) => n + 1), []);
   const handleRetryAdapter = useCallback(() => setAdapterRetrySeq((n) => n + 1), []);
+  const [controlsOpenOverride, setControlsOpenOverride] = useState<boolean | undefined>(undefined);
+  const handleBackToWorkbench = useCallback(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches) setControlsOpenOverride(true);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById('strategy-civ-self');
+      el?.scrollIntoView({ behavior: 'auto', block: 'center' });
+      el?.focus({ preventScroll: true });
+    });
+  }, [setControlsOpenOverride]);
+  const handleFocusControlsField = useCallback((fieldId: string) => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches) setControlsOpenOverride(true);
+    window.requestAnimationFrame(() => {
+      focusStrategyErrorField([{ param: fieldId, fieldId, label: fieldId, reason: '' }], fieldId, 'auto');
+    });
+  }, [setControlsOpenOverride]);
 
   const failureBanner = resolveStrategyFailureBanner({
-    adapterError,
-    modelError,
-    mapShortTitle,
-    needsRelic,
-    relicError: relicStatus === 'error',
-    needsFormations,
-    formationsError: formationsLoad.status === 'error',
+    adapterError, modelError, mapShortTitle, needsRelic, relicError: relicStatus === 'error', needsFormations, formationsError: formationsLoad.status === 'error',
   });
   const failureBannerWithActions = failureBanner
     ? {
         ...failureBanner,
-        onRetry:
-          failureBanner.kind === 'adapter'
-            ? handleRetryAdapter
-            : failureBanner.kind === 'model'
-              ? handleRetryModel
-              : failureBanner.kind === 'relic'
-                ? relicLoad.retry
-                : formationsLoad.retry,
+        onRetry: failureBanner.kind === 'adapter' ? handleRetryAdapter : failureBanner.kind === 'model' ? handleRetryModel : failureBanner.kind === 'relic' ? relicLoad.retry : formationsLoad.retry,
         ...(failureBanner.hasReset ? { onResetDefault: handleResetTopic } : {}),
       }
     : null;
@@ -516,63 +430,69 @@ export default function StrategyPage({
   }, [statusNote, parsed]);
 
   const sourceSummaryLine = useMemo(() => formatStrategySourceSummaryLine(deps?.model ?? null), [deps]);
-
-  const mapOptions = useMemo(() => STRATEGY_MAP_REGISTRY.map((r) => ({ mapId: r.mapId, title: r.title })), []);
-  const topicOptions = useMemo(
-    () => mapContent.topics.map((t) => ({ slug: t.slug, shortTitle: t.shortTitle, title: t.title })),
-    [mapContent.topics],
-  );
-
-  const topicPending = !core || !trees;
+  const { mapOptions, topicOptions } = useMemo(() => buildStrategyTopOptions(activeMap), [activeMap]);
+  const hasCivComparisonSlot = Boolean(adapter?.renderCivComparison && parsed && deps);
 
   return (
     <StrategyDraftContext.Provider value={draftCtxValue}>
-    <StrategyWorkbenchShell
-      shared={shared}
-      renderModel={renderModel}
-      invalidFields={invalidFields}
-      notices={notices}
-      busyMessage={busyMessage}
-      topicPending={topicPending}
-      failureBanner={failureBannerWithActions}
-      controlsSlot={
-        adapter && parsed && deps ? (
-          <AdapterControlsSlot
-            adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
-            onChangeShared={handleChangeShared} onChangeState={handleChangeState} onPatchQuery={handlePatchQuery}
-            onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
-          />
-        ) : (
-          <p className="st-muted" role="status">正在读取游戏数据…</p>
-        )
-      }
-      resultsSlot={
-        adapter && parsed && deps ? (
-          <AdapterResultsSlot
-            adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
-            onChangeShared={handleChangeShared} onChangeState={handleChangeState} onPatchQuery={handlePatchQuery}
-            onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
-          />
-        ) : (
-          <p className="st-muted" role="status">正在加载战略专题…</p>
-        )
-      }
-      onSelectMap={handleSelectMap}
-      onSelectTopic={handleSelectTopic}
-      onSelectSize={handleSelectSize}
-      onAssignCivFromMatrix={handleAssignCivFromMatrix}
-      onCopyShareUrl={handleCopyShareUrl}
-      shareUrlForManualCopy={manualCopyUrl}
-      onResetTopic={handleResetTopic}
-      mapTitle={mapContent.title}
-      mapOptions={mapOptions}
-      topicOptions={topicOptions}
-      columns={topicContent.columns}
-      highlights={topicContent.highlights}
-      boundaries={topicContent.boundaries}
-      sourceSummaryLine={sourceSummaryLine}
-      headerDescription={`${topicContent.searchSub}。`}
-    />
+      <StrategyWorkbenchShell
+        shared={shared}
+        renderModel={renderModel}
+        invalidFields={invalidFields}
+        notices={notices}
+        busyMessage={busyMessage}
+        topicPending={!core || !trees}
+        failureBanner={failureBannerWithActions}
+        controlsSlot={
+          adapter && parsed && deps ? (
+            <AdapterControlsSlot
+              adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
+              onChangeShared={handleChangeShared} onChangeState={handleChangeState} onPatchQuery={handlePatchQuery}
+              onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
+            />
+          ) : (
+            <p className="st-muted" role="status">正在读取游戏数据…</p>
+          )
+        }
+        resultsSlot={
+          adapter && parsed && deps ? (
+            <AdapterResultsSlot
+              adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
+              onChangeShared={handleChangeShared} onChangeState={handleChangeState} onPatchQuery={handlePatchQuery}
+              onRetryModel={handleRetryModel} onRetryRelic={relicLoad.retry} onResetTopic={handleResetTopic}
+            />
+          ) : (
+            <p className="st-muted" role="status">正在加载战略专题…</p>
+          )
+        }
+        civComparisonSlot={
+          hasCivComparisonSlot && adapter && parsed && deps ? (
+            <AdapterCivComparisonSlot
+              adapter={adapter} shared={shared} state={parsed.state} deps={deps} invalidFields={invalidFields}
+              baselineModel={topicBaseline.model ?? null} baselineStatus={baselineStatus} onRetryBaseline={topicBaseline.retry}
+              onAssignCiv={handleAssignCivFromMatrix} onBackToWorkbench={handleBackToWorkbench}
+              onFocusControlsField={handleFocusControlsField}
+            />
+          ) : undefined
+        }
+        onSelectMap={handleSelectMap}
+        onSelectTopic={handleSelectTopic}
+        onSelectSize={handleSelectSize}
+        onAssignCivFromMatrix={handleAssignCivFromMatrix}
+        onCopyShareUrl={handleCopyShareUrl}
+        shareUrlForManualCopy={manualCopyUrl}
+        onResetTopic={handleResetTopic}
+        mapTitle={mapContent.title}
+        mapOptions={mapOptions}
+        topicOptions={topicOptions}
+        columns={topicContent.columns}
+        highlights={topicContent.highlights}
+        boundaries={topicContent.boundaries}
+        sourceSummaryLine={sourceSummaryLine}
+        headerDescription="选地图和问题，看看这套方案要花多少时间和资源。"
+        controlsOpenOverride={controlsOpenOverride}
+        onControlsOpenChange={setControlsOpenOverride}
+      />
     </StrategyDraftContext.Provider>
   );
 }

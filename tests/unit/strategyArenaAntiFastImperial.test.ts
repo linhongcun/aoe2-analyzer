@@ -39,6 +39,7 @@ import {
   patchAntiFiPreset,
   patchAntiFiQuery,
   patchAntiFiSize,
+  projectAntiFiBreachTarget,
   resolveAntiFiEffectiveAge,
   SOUTH_ASIAN_ELEPHANT_CIVS,
   type AntiFiState,
@@ -416,5 +417,43 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
     // Legacy case 3 with invalid chemistry tech 47 must be rejected
     const badB = resolveMixedSide(simCtx, CORE, { civ: 'Turks', age: '4', techs: ['47'], rows: [{ uid: '5', qty: '8' }, { uid: '36', qty: '1' }] }, 'b');
     expect(JSON.stringify(badB.errors)).toContain('47');
+  });
+
+  it('projects breach targets symmetrically across ram and elephant preserving valid explicit bn 1..20 (issue 2681)', () => {
+    // Explicit legal bn=1/10/11/20 Spanish -> Gurjaras preserves bn and clears bg=0
+    for (const [bn, expW, expG] of [[1, 51, 81], [10, 3, 6], [11, 3, 6], [20, 0, 3]] as const) {
+      const p = projectAntiFiBreachTarget(CORE, trees, 'Spanish', 'Gurjaras', 'ram', bn, 4, 3, true);
+      expect(p.btool).toBe('elephant');
+      expect(p.bn).toBe(bn);
+      expect(p.bg).toBe(0);
+      expect(p.switched).toBe(true);
+      const led = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Gurjaras'), plan: 'breach', btool: 'elephant', bn: p.bn, bg: 0 }, 'Gurjaras', 46.39);
+      expect(led.rows[0]?.catalogSec).toBeCloseTo(expW, 1);
+      expect(led.rows.find((r) => r.targetId === 487)?.variant?.gameSeconds).toBeCloseTo(expG, 1);
+    }
+    // Reverse elephant bn=11 Gurjaras -> Spanish preserves bn=11
+    const rev = projectAntiFiBreachTarget(CORE, trees, 'Gurjaras', 'Spanish', 'elephant', 11, 0, 3, true);
+    expect(rev.btool).toBe('ram');
+    expect(rev.bn).toBe(11);
+    expect(rev.bg).toBe(0);
+    // Omitted bn defaults to 3 elephants (15s / 27s)
+    const omit = projectAntiFiBreachTarget(CORE, trees, 'Spanish', 'Gurjaras', 'ram', 1, 2, 3, false);
+    expect(omit.btool).toBe('elephant');
+    expect(omit.bn).toBe(3);
+    expect(omit.bg).toBe(0);
+    const omitLed = computeBreachLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, 'Gurjaras'), plan: 'breach', btool: 'elephant', bn: 3 }, 'Gurjaras', 46.39);
+    expect(omitLed.rows[0]?.catalogSec).toBeCloseTo(15, 1);
+    expect(omitLed.rows.find((r) => r.targetId === 487)?.variant?.gameSeconds).toBeCloseTo(27, 1);
+    // Cross-class switch resets to target default
+    const cross = projectAntiFiBreachTarget(CORE, trees, 'Saracens', 'Gurjaras', 'archer', 6, 0, 2, true);
+    expect(cross.btool).toBe('elephant');
+    expect(cross.bn).toBe(3);
+    // patchAntiFiCiv preserves explicit valid bn=11 while clearing bg=0 and keeps invalid bn=99 fail-closed
+    const patchOk = patchAntiFiCiv(new URLSearchParams('civ=Spanish&plan=breach&btool=ram&bn=11&bg=4'), 'Gurjaras', CORE, trees);
+    expect(patchOk.nextSp.get('btool')).toBe('elephant');
+    expect(patchOk.nextSp.get('bn')).toBe('11');
+    expect(patchOk.nextSp.has('bg')).toBe(false);
+    const patchBad = patchAntiFiCiv(new URLSearchParams('civ=Spanish&plan=breach&btool=ram&bn=99'), 'Gurjaras', CORE, trees);
+    expect(patchBad.nextSp.get('bn')).toBe('99');
   });
 });

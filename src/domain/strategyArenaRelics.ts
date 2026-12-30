@@ -1,34 +1,40 @@
-/** 竞技场专题一「墙外圣物争夺」纯单方领域引擎（issue 2665，零 sim2d / duel 运行时依赖）。 */
-import dataSources from '../../data/sources/data_sources.json';
+/** 竞技场专题一「墙外圣物争夺」纯单方领域引擎（issue 2665 / issue 2681 统一出发时间线）。 */
 import { type Core } from '../data';
 import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availabilityAge';
 import type { DistanceMetric, DistanceTier, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
-import { MIXED_RULE } from './mixedFight';
 import { gatherModel } from './realCost';
 import { calculateRelicIncome, type RelicCarrierKey, type RelicIncomeData } from './relicIncome';
 import { quoteSimTechPrice } from './simResearchCost';
 import {
   basePoolForSize,
-  getRelicAllowedTechIds,
   type ArenaRelicsState,
   type RelicCarrierUnitId,
   type RelicDistSlot,
   type RelicEscortSpec,
   type RelicMetricMode,
 } from './strategyArenaRelicsRoute';
-import { buildStrategyMixedDuelHref } from './strategyMixLink';
+import {
+  batchAccumulatedResource,
+  buildRelicCarrierTrips,
+  buildRelicPaybackResult,
+  depositedCountAtTime,
+  exactRelicPaybackSeconds,
+  type RelicCarrierTripRow,
+  type RelicPaybackResult,
+} from './strategyArenaRelicsTimeline';
 import type { StrategyAge } from './strategyRoute';
 import type { Cost, Trees } from './types';
 import { unitCost } from './unitCost';
 
 export * from './strategyArenaRelicsRoute';
+export * from './strategyArenaRelicsPatch';
+export * from './strategyArenaRelicsTimeline';
+export * from './strategyArenaRelicsBenchmarks';
 
 export const WALL_INSIDE_GOLD_BASELINE = 8800;
 export const STANDARD_GOLD_MINE_AMOUNT = 800;
 const DEFAULT_GOLD_WALK_TILES = 3;
 const DEFAULT_FARM_TILES = 0;
-
-export const NEUTRAL_TARGET_NOTE = '通用标靶（以中国代入，该兵种与时代科技下 100% 无文明战斗与造价加成）';
 
 export function carrierKeyForUnitId(uid: RelicCarrierUnitId): RelicCarrierKey {
   if (uid === 775) return 'missionary';
@@ -72,7 +78,6 @@ export function computeCarrierSpeeds(
   const applied = new Set<number>();
   let emptyMul = 1;
   let carryMul = 1;
-  // .dat carryingSpeedEffects: T39→2557(1.10), T252→class 43(1.15), T215→1831(1.10), Slavs eff 566→class 43(1.20)
   if (carrierUnitId === 775 && selected.has(39)) { emptyMul *= 1.1; carryMul *= 1.1; applied.add(39); }
   if (carrierUnitId === 1811 && selected.has(215)) { emptyMul *= 1.1; carryMul *= 1.1; applied.add(215); }
   if (selected.has(252) && (carrierUnitId !== 775 || age >= 3)) {
@@ -127,7 +132,7 @@ export interface CarrierInvestmentBreakdown {
 
 export interface BurgundianSideBonus {
   readonly foodPerMin: number;
-  readonly totalFood: number;
+  readonly totalFood: number | null;
   readonly farmRatePerMin: number;
   readonly farmersEq: number;
 }
@@ -145,11 +150,14 @@ export interface PaybackComparisonRow {
   readonly investment: CarrierInvestmentBreakdown;
   readonly steadyPaybackMin: number | null;
   readonly endToEndPaybackMin: number | null;
+  readonly payback: RelicPaybackResult;
 }
 
 export interface RelicSoloControlRef {
   readonly remainingRelics: number;
+  readonly refGoldAtSelected: number;
   readonly netGoldDelta: number;
+  readonly refRoundTripSec: number;
 }
 
 export interface RelicAtheismRefCard {
@@ -176,9 +184,14 @@ export interface RelicSideComputation {
   readonly roundTripSec: number | null;
   readonly outboundSec: number | null;
   readonly returnSec: number | null;
+  readonly lastDepositSec: number | null;
+  readonly depositedCountAtSelected: number;
+  readonly instantGoldPerMinAtSelected: number | null;
   readonly investment: CarrierInvestmentBreakdown;
+  readonly payback: RelicPaybackResult;
   readonly steadyPaybackMin: number | null;
   readonly endToEndPaybackMin: number | null;
+  readonly trips: readonly RelicCarrierTripRow[];
   readonly timeline: readonly BatchTimelineRow[];
   readonly endToEndAtSelectedGold: { readonly one: number; readonly two: number; readonly delta: number } | null;
   readonly lithuanianBonus: { readonly bonus: number; readonly cap: number } | null;
@@ -188,71 +201,26 @@ export interface RelicSideComputation {
 
 /** 分批交存精确分段累计产金 G(t)。 */
 export function batchAccumulatedGold(
-  obsSeconds: number,
-  wallRelics: number,
-  giftRelics: number,
-  carriers: 1 | 2,
-  roundTripSec: number,
-  perRelicGoldPerMin: number,
+  obsSeconds: number, wallRelics: number, giftRelics: number, carriers: 1 | 2, roundTripSec: number, perRelicGoldPerMin: number,
 ): number {
-  const ratePerSec = perRelicGoldPerMin / 60;
-  let total = giftRelics * Math.max(0, obsSeconds) * ratePerSec;
-  for (let j = 1; j <= wallRelics; j++) {
-    const depositSec = Math.ceil(j / carriers) * roundTripSec;
-    if (obsSeconds > depositSec) total += (obsSeconds - depositSec) * ratePerSec;
-  }
-  return total;
+  return batchAccumulatedResource(obsSeconds, wallRelics, giftRelics, carriers, roundTripSec, perRelicGoldPerMin);
 }
 
 /** 精确分段求逆：返回 G(t) >= targetGold 的首次秒数。 */
 export function exactEndToEndPaybackSeconds(
-  targetGold: number,
-  wallRelics: number,
-  giftRelics: number,
-  carriers: 1 | 2,
-  roundTripSec: number,
-  perRelicGoldPerMin: number,
+  targetGold: number, wallRelics: number, giftRelics: number, carriers: 1 | 2, roundTripSec: number, perRelicGoldPerMin: number,
 ): number | null {
-  if (targetGold <= 0) return 0;
-  if (perRelicGoldPerMin <= 0 || wallRelics + giftRelics <= 0) return null;
-  if (wallRelics === 0 && giftRelics > 0) return (targetGold / (giftRelics * perRelicGoldPerMin)) * 60;
-  if (!Number.isFinite(roundTripSec) || roundTripSec <= 0) return null;
-  const ratePerSec = perRelicGoldPerMin / 60;
-  const maxBatch = Math.ceil(wallRelics / carriers);
-  let active = giftRelics;
-  let prevTime = 0;
-  let accum = 0;
-  for (let b = 1; b <= maxBatch; b++) {
-    const nextTime = b * roundTripSec;
-    const gain = active * ratePerSec * (nextTime - prevTime);
-    if (active > 0 && accum + gain >= targetGold) return prevTime + (targetGold - accum) / (active * ratePerSec);
-    accum += gain;
-    prevTime = nextTime;
-    active += Math.min(carriers, wallRelics - (b - 1) * carriers);
-  }
-  return prevTime + (targetGold - accum) / (active * ratePerSec);
+  return exactRelicPaybackSeconds(targetGold, wallRelics, giftRelics, carriers, roundTripSec, perRelicGoldPerMin);
 }
 
 function computeSelfSide(
-  civ: string,
-  wallRelics: number,
-  giftRelics: number,
-  carrierUnitId: RelicCarrierUnitId,
-  carrierCount: 1 | 2,
-  selectedTechIds: readonly number[],
-  escort: RelicEscortSpec | null,
-  grandTrunkRoad: boolean,
-  age: StrategyAge,
-  minutes: number,
-  distTiles: number | null,
-  core: Core,
-  trees: Trees,
-  relicData: RelicIncomeData,
+  civ: string, wallRelics: number, giftRelics: number, carrierUnitId: RelicCarrierUnitId, carrierCount: 1 | 2,
+  selectedTechIds: readonly number[], escort: RelicEscortSpec | null, grandTrunkRoad: boolean,
+  age: StrategyAge, minutes: number, distTiles: number | null, core: Core, trees: Trees, relicData: RelicIncomeData,
 ): RelicSideComputation {
   const totalRelics = wallRelics + giftRelics;
   const spd = computeCarrierSpeeds(relicData, carrierUnitId, civ, age, selectedTechIds);
   const hasGtr = civ === 'Hindustanis' && age >= 3 && (grandTrunkRoad || selectedTechIds.includes(506));
-  // 固定 minutes: '1' 求单位速率再乘数值 minutes，避免 1e-7 科学计数法导致计算器拒收。
   const rateRes = calculateRelicIncome(
     { civ, count: String(totalRelics), minutes: '1', target: '0', grandTrunkRoad: hasGtr, atheism: 'none' },
     relicData,
@@ -270,6 +238,7 @@ function computeSelfSide(
   const outboundSec = distTiles !== null ? distTiles / spd.emptySpeed : null;
   const returnSec = distTiles !== null ? distTiles / spd.carryingSpeed : null;
   const roundTripSec = outboundSec !== null && returnSec !== null ? outboundSec + returnSec : null;
+  const obsSec = minutes * 60;
 
   const bCost = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
   const cCost = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
@@ -300,26 +269,38 @@ function computeSelfSide(
     Gold: bCost.Gold + cCost.Gold + tCost.Gold + eCost.Gold,
     Stone: bCost.Stone + cCost.Stone + tCost.Stone + eCost.Stone,
   };
-  const steadyPaybackMin = goldPerMin !== null && goldPerMin > 0 && total.Gold > 0 ? total.Gold / goldPerMin : null;
-  const endSec = perRelicGoldPerMin !== null && roundTripSec !== null
-    ? exactEndToEndPaybackSeconds(total.Gold, wallRelics, giftRelics, carrierCount, roundTripSec, perRelicGoldPerMin)
-    : null;
-  const endToEndPaybackMin = endSec !== null ? endSec / 60 : null;
+
+  const payback = buildRelicPaybackResult({
+    obsSec, wallRelics, giftRelics, carriers: carrierCount, roundTripSec, perRelicGoldPerMin, investGold: total.Gold,
+  });
+  const steadyPaybackMin = totalRelics > 0 && goldPerMin !== null && goldPerMin > 0 && total.Gold > 0 ? total.Gold / goldPerMin : null;
+  const endToEndPaybackMin = payback.paybackMin;
+
+  const trips = buildRelicCarrierTrips(wallRelics, giftRelics, carrierCount, outboundSec, returnSec);
+  const lastDepositSec = wallRelics > 0 && roundTripSec !== null ? Math.ceil(wallRelics / carrierCount) * roundTripSec : (giftRelics > 0 ? 0 : null);
+  const depositedCountAtSelected = totalRelics <= 0 ? 0 : depositedCountAtTime(obsSec, wallRelics, giftRelics, carrierCount, roundTripSec);
+  const instantGoldPerMinAtSelected = paused || perRelicGoldPerMin === null
+    ? null
+    : wallRelics > 0 && roundTripSec === null
+      ? null
+      : depositedCountAtSelected * perRelicGoldPerMin;
 
   const timeline: BatchTimelineRow[] = [];
   let endToEndAtSelectedGold: RelicSideComputation['endToEndAtSelectedGold'] = null;
-  if (roundTripSec !== null && perRelicGoldPerMin !== null) {
-    const obsSec = minutes * 60;
-    for (let b = 1; b <= wallRelics; b++) {
-      const s = b * roundTripSec;
-      const oneDep = Math.min(wallRelics, b) + giftRelics;
-      const twoDep = Math.min(wallRelics, b * 2) + giftRelics;
-      const g1 = batchAccumulatedGold(s, wallRelics, giftRelics, 1, roundTripSec, perRelicGoldPerMin);
-      const g2 = batchAccumulatedGold(s, wallRelics, giftRelics, 2, roundTripSec, perRelicGoldPerMin);
-      timeline.push({ seconds: s, oneDeposited: oneDep, twoDeposited: twoDep, oneGold: g1, twoGold: g2, deltaGold: g2 - g1 });
+  if (perRelicGoldPerMin !== null && (wallRelics === 0 || roundTripSec !== null)) {
+    const rtSafe = roundTripSec ?? 0;
+    if (roundTripSec !== null && wallRelics > 0) {
+      for (let b = 1; b <= wallRelics; b += 1) {
+        const s = b * roundTripSec;
+        const oneDep = Math.min(wallRelics, b) + giftRelics;
+        const twoDep = Math.min(wallRelics, b * 2) + giftRelics;
+        const g1 = batchAccumulatedResource(s, wallRelics, giftRelics, 1, roundTripSec, perRelicGoldPerMin);
+        const g2 = batchAccumulatedResource(s, wallRelics, giftRelics, 2, roundTripSec, perRelicGoldPerMin);
+        timeline.push({ seconds: s, oneDeposited: oneDep, twoDeposited: twoDep, oneGold: g1, twoGold: g2, deltaGold: g2 - g1 });
+      }
     }
-    const g1Sel = batchAccumulatedGold(obsSec, wallRelics, giftRelics, 1, roundTripSec, perRelicGoldPerMin);
-    const g2Sel = batchAccumulatedGold(obsSec, wallRelics, giftRelics, 2, roundTripSec, perRelicGoldPerMin);
+    const g1Sel = batchAccumulatedResource(obsSec, wallRelics, giftRelics, 1, rtSafe, perRelicGoldPerMin);
+    const g2Sel = batchAccumulatedResource(obsSec, wallRelics, giftRelics, 2, rtSafe, perRelicGoldPerMin);
     endToEndAtSelectedGold = { one: g1Sel, two: g2Sel, delta: g2Sel - g1Sel };
   }
 
@@ -327,15 +308,19 @@ function computeSelfSide(
     ? { bonus: Math.min(4, totalRelics), cap: rateRes.lithuanian.cap }
     : null;
 
+  // 修复勃艮第附产食物未走统一出发轴分段累计 Bug（issue 2681）。
   let burgundianBonus: BurgundianSideBonus | null = null;
-  if (civ === 'Burgundians' && !paused && foodPerMin !== null && foodPerMin > 0) {
+  if (civ === 'Burgundians' && !paused && foodPerMin !== null && foodPerMin > 0 && perRelicFoodPerMin !== null) {
     const farmRatePerMin = gatherModel(4, 'Burgundians', {
       techIds: maxEcoTechsForGather(core, trees, 'Burgundians', 'farm'),
       farmTiles: DEFAULT_FARM_TILES,
     }).rate.farm * 60;
+    const totalFood = wallRelics === 0 || roundTripSec !== null
+      ? batchAccumulatedResource(obsSec, wallRelics, giftRelics, carrierCount, roundTripSec ?? 0, perRelicFoodPerMin)
+      : null;
     burgundianBonus = {
       foodPerMin,
-      totalFood: foodPerMin * minutes,
+      totalFood,
       farmRatePerMin,
       farmersEq: farmRatePerMin > 0 ? foodPerMin / farmRatePerMin : 0,
     };
@@ -345,9 +330,10 @@ function computeSelfSide(
     civ, wallRelics, giftRelics, totalRelics, carrierUnitId, carrierCount,
     emptySpeed: spd.emptySpeed, carryingSpeed: spd.carryingSpeed, buildingId: spd.buildingId,
     goldPerMin, foodPerMin, perRelicGoldPerMin, perRelicFoodPerMin,
-    roundTripSec, outboundSec, returnSec,
+    roundTripSec, outboundSec, returnSec, lastDepositSec, depositedCountAtSelected, instantGoldPerMinAtSelected,
     investment: { buildingId: spd.buildingId, buildingCost: bCost, carrierCost: cCost, techCost: tCost, escortCost: eCost, total },
-    steadyPaybackMin, endToEndPaybackMin, timeline, endToEndAtSelectedGold, lithuanianBonus, burgundianBonus, paused,
+    payback, steadyPaybackMin, endToEndPaybackMin, trips, timeline, endToEndAtSelectedGold,
+    lithuanianBonus, burgundianBonus, paused,
   };
 }
 
@@ -357,9 +343,13 @@ export interface ArenaRelicsLedger {
   readonly totalPool: number;
   readonly distanceTiles: number | null;
   readonly distanceBasis: RelicMetricMode;
+  readonly noDistanceDegraded: boolean;
   readonly self: RelicSideComputation;
   readonly paybackComparison: readonly PaybackComparisonRow[];
+  /** 统一 t=0 出发轴在所选观察期内的累计产金（缺距离样本时为 null）。 */
   readonly totalGoldAtSelected: number | null;
+  /** 仅用于 legacy-min 兼容提示条展示的旧稳态口径参考值（不含路途空窗）。 */
+  readonly legacySteadyGoldEstimate: number | null;
   readonly milestoneRows: readonly { readonly minutes: number; readonly selfGold: number | null; readonly isSelected: boolean }[];
   readonly soloControlRef: RelicSoloControlRef | null;
   readonly atheismRef: RelicAtheismRefCard | null;
@@ -373,11 +363,7 @@ export interface ArenaRelicsLedger {
 }
 
 function pickUnitCostEqs(
-  totalGold: number,
-  civ: string,
-  age: StrategyAge,
-  core: Core,
-  trees: Trees,
+  totalGold: number, civ: string, age: StrategyAge, core: Core, trees: Trees,
 ): readonly RelicUnitCostEq[] {
   const usable = (uid: number): RelicUnitCostEq | null => {
     const u = core.unitById[uid];
@@ -400,41 +386,61 @@ function pickUnitCostEqs(
 }
 
 export function computeArenaRelicsLedger(
-  state: ArenaRelicsState,
-  size: MapMatchSize,
-  civ: string,
-  age: StrategyAge,
-  model: MapPhysicalModel | null,
-  core: Core,
-  trees: Trees,
-  relicData: RelicIncomeData,
+  state: ArenaRelicsState, size: MapMatchSize, civ: string, age: StrategyAge,
+  model: MapPhysicalModel | null, core: Core, trees: Trees, relicData: RelicIncomeData,
 ): ArenaRelicsLedger {
   const basePool = basePoolForSize(size, model);
   const selfGift = civ === 'Armenians' ? 1 : 0;
   const clampedOwn = Math.max(0, Math.min(basePool, state.own));
   const { tiles, basis } = readRelicDistanceTiles(model, state.metric, state.dist, state.tier);
+  const noDistanceDegraded = clampedOwn > 0 && tiles === null;
 
   const self = computeSelfSide(civ, clampedOwn, selfGift, state.cu, state.c, state.t, state.e, state.gtr, age, state.minutes, tiles, core, trees, relicData);
   const selfOne = state.c === 1 ? self : computeSelfSide(civ, clampedOwn, selfGift, state.cu, 1, state.t, state.e, state.gtr, age, state.minutes, tiles, core, trees, relicData);
   const selfTwo = state.c === 2 ? self : computeSelfSide(civ, clampedOwn, selfGift, state.cu, 2, state.t, state.e, state.gtr, age, state.minutes, tiles, core, trees, relicData);
   const paybackComparison: PaybackComparisonRow[] = [
-    { key: 'self-1', label: '1 名载体', investment: selfOne.investment, steadyPaybackMin: selfOne.steadyPaybackMin, endToEndPaybackMin: selfOne.endToEndPaybackMin },
-    { key: 'self-2', label: '2 名载体', investment: selfTwo.investment, steadyPaybackMin: selfTwo.steadyPaybackMin, endToEndPaybackMin: selfTwo.endToEndPaybackMin },
+    { key: 'self-1', label: '1 名载体', investment: selfOne.investment, steadyPaybackMin: selfOne.steadyPaybackMin, endToEndPaybackMin: selfOne.endToEndPaybackMin, payback: selfOne.payback },
+    { key: 'self-2', label: '2 名载体', investment: selfTwo.investment, steadyPaybackMin: selfTwo.steadyPaybackMin, endToEndPaybackMin: selfTwo.endToEndPaybackMin, payback: selfTwo.payback },
   ];
 
   const goldPerMin = self.paused ? null : self.goldPerMin;
-  const totalGoldAtSelected = goldPerMin === null ? null : goldPerMin * state.minutes;
-  // 固定 4 格里程碑（10/20/30/40），非命中不追加第 5 格。
+  const obsSec = state.minutes * 60;
+  const totalGoldAtSelected = noDistanceDegraded || self.paused || self.perRelicGoldPerMin === null
+    ? null
+    : self.totalRelics <= 0
+      ? 0
+      : batchAccumulatedResource(obsSec, clampedOwn, selfGift, state.c, self.roundTripSec ?? 0, self.perRelicGoldPerMin);
+
+  const legacySteadyGoldEstimate = goldPerMin === null ? null : goldPerMin * state.minutes;
+
   const milestoneRows = [10, 20, 30, 40].map((m) => ({
     minutes: m,
-    selfGold: goldPerMin === null ? null : goldPerMin * m,
+    selfGold: noDistanceDegraded || self.paused || self.perRelicGoldPerMin === null
+      ? null
+      : self.totalRelics <= 0
+        ? 0
+        : batchAccumulatedResource(m * 60, clampedOwn, selfGift, state.c, self.roundTripSec ?? 0, self.perRelicGoldPerMin),
     isSelected: m === state.minutes,
   }));
 
+  // 1v1 余池参考冻结公式：同人数、白板无科技僧侣、同距离、标准 30 金/分、同起点分批交存。
   const remainingRelics = basePool - clampedOwn;
-  const soloControlRef: RelicSoloControlRef | null = size === '1v1' && goldPerMin !== null
-    ? { remainingRelics, netGoldDelta: (goldPerMin - remainingRelics * 30) * state.minutes }
-    : null;
+  const monkSpec = relicData.carriers?.monk;
+  const vanillaMonkEmpty = monkSpec?.emptySpeed ?? 0.7;
+  const vanillaMonkCarry = monkSpec?.carryingSpeed ?? 0.7;
+  const refRoundTripSec = tiles !== null ? tiles / vanillaMonkEmpty + tiles / vanillaMonkCarry : null;
+  const soloControlRef: RelicSoloControlRef | null =
+    size === '1v1' && totalGoldAtSelected !== null && refRoundTripSec !== null
+      ? (() => {
+          const refGold = batchAccumulatedResource(obsSec, remainingRelics, 0, state.c, refRoundTripSec, 30);
+          return {
+            remainingRelics,
+            refGoldAtSelected: refGold,
+            netGoldDelta: totalGoldAtSelected - refGold,
+            refRoundTripSec,
+          };
+        })()
+      : null;
 
   const atheismTech = core.techById[21];
   const atheismRef: RelicAtheismRefCard | null = civ === 'Huns' && age === 4
@@ -450,99 +456,19 @@ export function computeArenaRelicsLedger(
     techIds: maxEcoTechsForGather(core, trees, civ, 'gold'),
     walkTiles: DEFAULT_GOLD_WALK_TILES,
   }).rate.gold * 60;
-  const goldMinersEq = goldPerMin !== null && goldMinerRatePerMin > 0 ? goldPerMin / goldMinerRatePerMin : null;
+  const rateForEq = self.instantGoldPerMinAtSelected ?? goldPerMin;
+  const goldMinersEq = rateForEq !== null && goldMinerRatePerMin > 0 ? rateForEq / goldMinerRatePerMin : null;
   const insideGoldSharePct = totalGoldAtSelected !== null ? (totalGoldAtSelected / WALL_INSIDE_GOLD_BASELINE) * 100 : null;
   const mineBlocksEq = totalGoldAtSelected !== null ? totalGoldAtSelected / STANDARD_GOLD_MINE_AMOUNT : null;
-  const unitCostEqs = totalGoldAtSelected !== null ? pickUnitCostEqs(totalGoldAtSelected, civ, age, core, trees) : [];
+  const unitCostEqs = totalGoldAtSelected !== null && totalGoldAtSelected > 0 ? pickUnitCostEqs(totalGoldAtSelected, civ, age, core, trees) : [];
 
   return {
-    basePool,
-    extraGiftCount: selfGift,
-    totalPool: basePool + selfGift,
-    distanceTiles: tiles,
-    distanceBasis: basis,
-    self,
-    paybackComparison,
-    totalGoldAtSelected,
-    milestoneRows,
-    soloControlRef,
-    atheismRef,
-    insideGoldSharePct,
-    mineBlocksEq,
-    goldMinerRatePerMin,
-    goldMinersEq,
+    basePool, extraGiftCount: selfGift, totalPool: basePool + selfGift, distanceTiles: tiles, distanceBasis: basis,
+    noDistanceDegraded, self, paybackComparison, totalGoldAtSelected, legacySteadyGoldEstimate,
+    milestoneRows, soloControlRef, atheismRef, insideGoldSharePct, mineBlocksEq,
+    goldMinerRatePerMin, goldMinersEq,
     burgundianFarmRatePerMin: self.burgundianBonus?.farmRatePerMin ?? null,
     burgundianFarmersEq: self.burgundianBonus?.farmersEq ?? null,
     unitCostEqs,
   };
-}
-
-export interface WarriorPriestBenchmarkRow {
-  readonly id: 'wp-vs-scout' | 'wp-vs-scout-up' | 'wp-vs-lightcav' | 'wp-2v1-lightcav-bare' | 'wp-2v1-lightcav-full';
-  readonly label: string;
-  readonly outcome: 'win' | 'loss';
-  readonly summary: string;
-  readonly wpQty: 1 | 2;
-  readonly targetUid: 448 | 546;
-  readonly targetTechs: readonly string[];
-  readonly href: string | null;
-}
-
-function safeWpMixHref(wpQty: 1 | 2, targetUid: 448 | 546, targetTechs: readonly string[]): string | null {
-  try {
-    return buildStrategyMixedDuelHref(
-      {
-        rule: MIXED_RULE,
-        a: { civ: 'Armenians', age: '3', techs: [], rows: [{ uid: '1811', qty: String(wpQty) }] },
-        b: { civ: 'Chinese', age: '3', techs: [...targetTechs], rows: [{ uid: String(targetUid), qty: '1' }] },
-      },
-      dataSources,
-    );
-  } catch {
-    return null;
-  }
-}
-
-/** 预校验 5 组 Chinese 中性标靶牧师战士 2D 对照常量（零 sim2d 运行时依赖，由单测直调 runSim2d 锁定）。 */
-export const WARRIOR_PRIEST_BENCHMARKS: readonly WarriorPriestBenchmarkRow[] = [
-  { id: 'wp-vs-scout', label: '1 对 1 · 裸斥候', outcome: 'win', summary: '己方胜 · 8.50 秒 · 余 30.0 HP', wpQty: 1, targetUid: 448, targetTechs: [], href: safeWpMixHref(1, 448, []) },
-  { id: 'wp-vs-scout-up', label: '1 对 1 · 强化斥候', outcome: 'win', summary: '己方胜 · 12.50 秒 · 余 3.0 HP', wpQty: 1, targetUid: 448, targetTechs: ['67', '81', '435'], href: safeWpMixHref(1, 448, ['67', '81', '435']) },
-  { id: 'wp-vs-lightcav', label: '1 对 1 · 裸轻骑', outcome: 'loss', summary: '标靶胜 · 8.55 秒 · 余 5.0 HP', wpQty: 1, targetUid: 546, targetTechs: [], href: safeWpMixHref(1, 546, []) },
-  { id: 'wp-2v1-lightcav-bare', label: '2 对 1 · 裸轻骑', outcome: 'win', summary: '己方胜 · 4.60 秒 · 存活 2/2 · 余 112.0 HP', wpQty: 2, targetUid: 546, targetTechs: [], href: safeWpMixHref(2, 546, []) },
-  { id: 'wp-2v1-lightcav-full', label: '2 对 1 · 满科技轻骑', outcome: 'win', summary: '己方胜 · 8.55 秒 · 存活 1/2 · 余 80.0 HP', wpQty: 2, targetUid: 546, targetTechs: ['39', '67', '68', '81', '82', '435'], href: safeWpMixHref(2, 546, ['39', '67', '68', '81', '82', '435']) },
-];
-
-export const RELIC_ESCORT_UNIT_OPTIONS = [448, 546, 441, 38, 753, 93, 358, 4] as const;
-
-export function availableEscortUnitsForCiv(
-  core: Core,
-  trees: Trees,
-  civ: string,
-  age: StrategyAge,
-  extraUnitId?: number | null,
-): readonly { id: number; zh: string }[] {
-  const seen = new Set<number>();
-  const out: { id: number; zh: string }[] = [];
-  const pushIfUsable = (id: number) => {
-    if (seen.has(id)) return;
-    const u = core.unitById[id];
-    if (!u || !u.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', id)) return;
-    if (availableUnitAge(civ, id, u.age, treeNodeEarliestAge(trees, civ, 'u', id)) > age) return;
-    seen.add(id);
-    out.push({ id, zh: u.zh });
-  };
-  for (const id of RELIC_ESCORT_UNIT_OPTIONS) pushIfUsable(id);
-  if (extraUnitId !== undefined && extraUnitId !== null) pushIfUsable(extraUnitId);
-  return out;
-}
-
-export function availableRelicTechsForSide(
-  core: Core,
-  trees: Trees,
-  civ: string,
-  age: StrategyAge,
-  carrierId: RelicCarrierUnitId,
-): readonly { id: number; zh: string }[] {
-  const allowed = getRelicAllowedTechIds(core, trees, civ, age, carrierId, { includeGtr: false });
-  return [...allowed].sort((a, b) => a - b).map((id) => ({ id, zh: core.techById[id]!.zh }));
 }

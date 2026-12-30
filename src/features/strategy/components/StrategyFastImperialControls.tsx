@@ -164,6 +164,7 @@ export function StrategyFastImperialControls({
           id="strategy-civ-self"
           label="直帝文明"
           value={civ}
+          fixedPopover
           invalid={Boolean(civErr)}
           onChange={(nextCiv) => onChangeShared({ civ: nextCiv })}
         />
