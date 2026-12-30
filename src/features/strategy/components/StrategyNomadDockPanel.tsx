@@ -1,5 +1,6 @@
 /** 游牧专题一「抢海渔业账与省木回本」纯单方控制与结论先行面板（issue 2666 / issue 2683）。 */
 import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -44,9 +45,16 @@ const TIER_LABELS: readonly [FishDistanceTier, string][] = [
 
 const fmtWood = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+function rawInvalidDisplayValue(searchParams: URLSearchParams, param: string, hasErr: boolean): string | null {
+  if (!hasErr) return null;
+  const vals = searchParams.getAll(param);
+  return vals.length === 1 ? (vals[0] ?? '') : vals.length > 1 ? vals.join(', ') : null;
+}
+
 export function StrategyNomadDockControls({
   model, civ, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
 }: Omit<StrategyNomadDockProps, 'core' | 'trees' | 'modelStatus' | 'onRetryModel' | 'onResetTopic' | 'onFocusFishDist'>) {
+  const [searchParams] = useSearchParams();
   const sampleDist = resolveNomadFishSampleDist(model, state.fishTier);
   const shownDist = state.fishDist.source === 'custom' ? state.fishDist.value : sampleDist;
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
@@ -58,17 +66,17 @@ export function StrategyNomadDockControls({
 
   const boatsDraft = useStrategyNumericDraft({
     key: 'dock-boats', param: 'boats', fieldId: 'st-dock-boats', label: '渔船数量',
-    value: state.boats, min: 1, max: 12, integer: true,
+    value: state.boats, displayValue: rawInvalidDisplayValue(searchParams, 'boats', hasErr('boats')), min: 1, max: 12, integer: true,
     onCommit: (boats) => patchParam({ boats: boats !== 4 ? String(boats) : undefined }, { ...state, boats }),
   });
   const distDraft = useStrategyNumericDraft({
     key: 'dock-fdist', param: 'fdist', fieldId: 'st-dock-fdist', label: '深海鱼水路距离',
-    value: shownDist, min: 0, max: 100, maxDecimals: 2,
+    value: shownDist, displayValue: rawInvalidDisplayValue(searchParams, 'fdist', hasErr('fdist')), min: 0, max: 100, maxDecimals: 2,
     onCommit: (v) => patchParam({ fdist: String(v), fsrc: 'custom' }, { ...state, fishDist: { value: v, source: 'custom' } }),
   });
   const minDraft = useStrategyNumericDraft({
     key: 'dock-min', param: 'min', fieldId: 'st-dock-min', label: '观察时长',
-    value: state.minutes, min: 1, max: 60, integer: true,
+    value: state.minutes, displayValue: rawInvalidDisplayValue(searchParams, 'min', hasErr('min')), min: 1, max: 60, integer: true,
     onCommit: (minutes) => patchParam({ min: minutes !== 10 ? String(minutes) : undefined }, { ...state, minutes }),
   });
 

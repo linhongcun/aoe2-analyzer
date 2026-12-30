@@ -80,10 +80,69 @@ test('dock-boom SVG timeline, Mayans precision, Varangians side-yield, bad min m
   await expect(page.locator('#dock-timeline-chart')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /复制/ })).toBeDisabled();
 
-  // Bad fish distance masks comparison payback cells
+  // Bad fish distance masks comparison payback cells with a single top-level role="alert"
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&fdist=999&fsrc=custom', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-civ-matrix .st-cmp-scope-banner.is-error')).toBeVisible();
+  await expect(page.locator('#strategy-page [role="alert"]')).toHaveCount(1);
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-scope-banner')).toContainText('鱼距参数无效');
   await expect(page.locator('#strategy-civ-matrix')).toContainText('不适用（鱼距参数待修正）');
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-meta-strip')).not.toContainText('16.83');
+});
+
+test('R1 regressions: invalid size masks dock-boom sample table, invalid age masks close-neighbor siege, and cold bad URL preserves raw inputs', async ({ page }) => {
+  // P1-1: size=9v9 and duplicate size=2v2&size=3v3 pause sample-dependent dock-boom comparison while keeping 450 wood & 40.00s
+  for (const qs of ['size=9v9', 'size=2v2&size=3v3']) {
+    await openRoute(page, `/strategy?map=nomad&topic=dock-boom&${qs}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('#strategy-page [role="alert"]')).toHaveCount(1);
+    await expect(page.locator('#strategy-results .st-answer-hero')).toContainText('存在无效条件');
+    const cmp = page.locator('#strategy-civ-matrix');
+    await expect(cmp).toContainText('规模参数无效');
+    await expect(cmp).toContainText('不适用（规模参数待修正）');
+    await expect(cmp).toContainText('450');
+    await expect(cmp).toContainText('40.00');
+    await expect(cmp).not.toContainText('21.63');
+    await expect(cmp).not.toContainText('16.83');
+    await expect(cmp.getByRole('button', { name: '有渔业/经济加成' })).toHaveCount(0);
+    await cmp.locator('input[type="search"]').fill('西班牙');
+    const spaEvBtn = cmp.locator('button[data-civ-ev="Spanish"]');
+    if ((await spaEvBtn.getAttribute('aria-expanded')) !== 'true') await spaEvBtn.click();
+    await expect(cmp.locator('.st-cmp-ev-row')).toBeVisible();
+    await expect(cmp.locator('.st-cmp-ev-row')).not.toContainText('16.83');
+    await expect(cmp.locator('.st-cmp-ev-row')).not.toContainText('21.63');
+  }
+
+  // Valid custom 0-tile distance computes comparison even with invalid size, and clearing size restores full page
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&size=9v9&fdist=0&fsrc=custom', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('0.00');
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-scope-banner')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-results .st-answer-hero')).toContainText('省回木耗');
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('16.83');
+
+  // P1-2: invalid/duplicate age masks close-neighbor siege baselines, condition line & Gurjaras evidence with 1 alert
+  for (const qs of ['age=4&civ=Gurjaras', 'age=2&age=3&civ=Gurjaras']) {
+    await openRoute(page, `/strategy?map=nomad&topic=close-neighbor&${qs}`, '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+    await expect(page.locator('#strategy-page [role="alert"]')).toHaveCount(1);
+    const cmp = page.locator('#strategy-civ-matrix');
+    await expect(cmp).toContainText('时代参数无效');
+    await expect(cmp.locator('.st-cmp-meta-strip')).toContainText('60.00');
+    await expect(cmp.locator('.st-cmp-meta-strip')).toContainText('90.00');
+    await expect(cmp.locator('.st-cmp-meta-strip')).not.toContainText('75.0');
+    await expect(cmp.locator('.st-cmp-meta-strip')).not.toContainText('78.0');
+    await expect(cmp.locator('.st-cmp-meta-strip')).not.toContainText('（城堡）');
+    await expect(cmp.locator('tr[data-civ-en="Gurjaras"]')).toContainText('不适用（时代参数待修正）');
+    const gurEvBtn = cmp.locator('button[data-civ-ev="Gurjaras"]');
+    if ((await gurEvBtn.getAttribute('aria-expanded')) !== 'true') await gurEvBtn.click();
+    await expect(cmp.locator('.st-cmp-ev-row')).toBeVisible();
+    await expect(cmp.locator('.st-cmp-ev-row')).not.toContainText('57.0');
+    await expect(cmp.locator('.st-cmp-ev-row')).toContainText('时代参数待修正，未计入');
+  }
+
+  // P2-2: cold-open bad URLs preserve raw invalid input strings instead of fallback defaults
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&w=13&wsrc=custom', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#st-choke-w')).toHaveValue('13');
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&boats=13&min=61', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#st-dock-boats')).toHaveValue('13');
+  await expect(page.locator('#st-dock-min')).toHaveValue('61');
 });
 
 test('dock-boom missing-sample state keeps wood cost, hides slider, and focuses #st-dock-fdist on mobile', async ({ browser }) => {
@@ -170,10 +229,9 @@ test('all 4 BF/Nomad topics pass 4 widths x light/dark zero overflow, .num.nw, 4
         expect(checks.wrapped, `${r} ${theme}@${vp.width} wrapped .num.nw`).toEqual([]);
         expect(checks.smallTargets, `${r} ${theme}@${vp.width} <44px targets`).toEqual([]);
 
-        if (vp.width <= 390 || vp.width === 1280) {
-          const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
-          expect(axe.violations, `${r} ${theme}@${vp.width} axe`).toEqual([]);
-        }
+        // Run Axe across ALL 4 widths (including 1440px) x light/dark
+        const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
+        expect(axe.violations, `${r} ${theme}@${vp.width} axe`).toEqual([]);
       }
     }
   }

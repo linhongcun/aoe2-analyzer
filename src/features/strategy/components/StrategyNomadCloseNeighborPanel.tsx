@@ -1,5 +1,6 @@
 /** 游牧专题二「近邻前置拍堡与拆城」纯单方控制与结论先行面板（issue 2666 / issue 2683）。 */
 import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -23,6 +24,12 @@ const fmtGap = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(Number(n.
 const fmtDmg = (n: number) => String(Number(n.toFixed(2)));
 const fmtCost = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+function rawInvalidDisplayValue(searchParams: URLSearchParams, param: string, hasErr: boolean): string | null {
+  if (!hasErr) return null;
+  const vals = searchParams.getAll(param);
+  return vals.length === 1 ? (vals[0] ?? '') : vals.length > 1 ? vals.join(', ') : null;
+}
+
 export interface StrategyNomadCloseProps {
   readonly core: Core;
   readonly trees: Trees;
@@ -40,6 +47,7 @@ export interface StrategyNomadCloseProps {
 export function StrategyNomadCloseControls({
   model, civ, age, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
 }: Omit<StrategyNomadCloseProps, 'core' | 'trees' | 'onResetTopic'>) {
+  const [searchParams] = useSearchParams();
   const win = resolveDropWindow(model);
   const shownD1 = state.selfDropSec.source === 'custom' ? state.selfDropSec.value : (win?.p50 ?? null);
   const minDrop = win?.min ?? 0;
@@ -55,17 +63,17 @@ export function StrategyNomadCloseControls({
 
   const gapDraft = useStrategyNumericDraft({
     key: 'close-gap', param: 'gap', fieldId: 'st-close-gap', label: '预设近邻间距',
-    value: state.gapTiles, min: 0, max: 300, maxDecimals: 2,
+    value: state.gapTiles, displayValue: rawInvalidDisplayValue(searchParams, 'gap', hasErr('gap')), min: 0, max: 300, maxDecimals: 2,
     onCommit: (gapTiles) => patchParam({ gap: gapTiles !== 18 ? String(gapTiles) : undefined }, { ...state, gapTiles }),
   });
   const d1Draft = useStrategyNumericDraft({
     key: 'close-d1', param: 'd1', fieldId: 'st-close-d1', label: '己方落基秒数',
-    value: shownD1, min: minDrop, max: maxDrop, maxDecimals: 2,
+    value: shownD1, displayValue: rawInvalidDisplayValue(searchParams, 'd1', hasErr('d1')), min: minDrop, max: maxDrop, maxDecimals: 2,
     onCommit: (v) => patchParam({ d1: String(v), d1src: 'custom' }, { ...state, selfDropSec: { value: v, source: 'custom' } }),
   });
   const buildersDraft = useStrategyNumericDraft({
     key: 'close-b', param: 'b', fieldId: 'st-close-b', label: '施工村民数',
-    value: state.builders, min: 1, max: 200, integer: true,
+    value: state.builders, displayValue: rawInvalidDisplayValue(searchParams, 'b', hasErr('b')), min: 1, max: 200, integer: true,
     onCommit: (builders) => patchParam({ b: builders !== 8 ? String(builders) : undefined }, { ...state, builders }),
   });
 

@@ -16,6 +16,7 @@ import {
   resolveNomadFishSampleDist,
   type NomadDockState,
 } from '../../../domain/strategyNomadDock';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildNomadDockComparisonModel } from '../components/nomadDockComparison';
 import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyNomadDockControls, StrategyNomadDockResults } from '../components/StrategyNomadDockPanel';
@@ -88,13 +89,22 @@ function buildModel(
   ];
 
   const civZh = civByEn(civ)?.zh ?? civ;
+  const rtInvalid = getStrategyAdapterRuntimeCtx().invalidFields ?? [];
+  const sizeInvalid = rtInvalid.some((f) => f.param === 'size');
+  const usesSampleDist = state.fishDist.source !== 'custom' || state.fishDist.value === null;
   const effectiveDist = state.fishDist.source === 'custom'
     ? state.fishDist.value
-    : resolveNomadFishSampleDist(model, state.fishTier);
-  const distText = effectiveDist !== null ? `${fmt2(effectiveDist)} 格` : '缺样本';
+    : sizeInvalid
+      ? null
+      : resolveNomadFishSampleDist(model, state.fishTier);
+  const distText = sizeInvalid && usesSampleDist
+    ? '规模待修正'
+    : effectiveDist !== null
+      ? `${fmt2(effectiveDist)}\u00A0格`
+      : '缺样本';
   const distSrc = state.fishDist.source === 'custom' ? '自定义' : '样本默认';
-  const conditionSummary = `${civZh} · ${state.boats} 艘 · ${state.minutes} 分 · ${distText}`;
-  const conditionSummaryAriaLabel = `当前条件：${size}，黑暗时代，${civZh}，${state.boats} 艘渔船，观察时长 ${state.minutes} 分钟，深海鱼水路距离 ${distText}（${distSrc}）`;
+  const conditionSummary = `${civZh} · ${state.boats}\u00A0艘 · ${state.minutes}\u00A0分 · ${distText}`;
+  const conditionSummaryAriaLabel = `当前条件：${size}，黑暗时代，${civZh}，${state.boats}\u00A0艘渔船，观察时长 ${state.minutes}\u00A0分钟，深海鱼水路距离 ${distText}（${distSrc}）`;
 
   const calMeta = buildCalibrationMeta('游牧', size, model, '渔业资源与水路中位数');
   const maps = buildStrategyMapsLink('nomad', size, 'dock-boom');
@@ -125,11 +135,16 @@ function buildModel(
 function NomadDockComparisonSlot({
   shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
 }: StrategyTopicCivComparisonSlotProps<NomadDockState>) {
-  // 明传当前有效水路距离（缺样本传 null，绝不硬回退 3.71）；依赖仅限 [core, trees, effectiveFishDist, distInvalid]。
+  // 明传当前有效水路距离（缺样本或依赖样本但规模无效时传 null，绝不硬回退 3.71）。
+  const distInvalid = invalidFields.some((f) => f.param === 'fdist' || f.param === 'fsrc' || f.param === 'ftier');
+  const sizeInvalid = invalidFields.some((f) => f.param === 'size');
+  const usesSampleDist = state.fishDist.source !== 'custom' || state.fishDist.value === null;
+  const sizeBlocksDist = sizeInvalid && usesSampleDist;
   const effectiveFishDist = state.fishDist.source === 'custom'
     ? state.fishDist.value
-    : resolveNomadFishSampleDist(deps.model, state.fishTier);
-  const distInvalid = invalidFields.some((f) => f.param === 'fdist' || f.param === 'fsrc' || f.param === 'ftier');
+    : sizeInvalid
+      ? null
+      : resolveNomadFishSampleDist(deps.model, state.fishTier);
 
   const model = useMemo(
     () =>
@@ -138,9 +153,10 @@ function NomadDockComparisonSlot({
         trees: deps.trees,
         effectiveFishDist,
         distInvalid,
+        sizeInvalid: sizeBlocksDist,
         onFocusFishDist: focusDockFishDistField,
       }),
-    [deps.core, deps.trees, effectiveFishDist, distInvalid],
+    [deps.core, deps.trees, effectiveFishDist, distInvalid, sizeBlocksDist],
   );
 
   return (

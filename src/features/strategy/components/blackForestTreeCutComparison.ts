@@ -20,6 +20,9 @@ import type {
 } from '../strategyWorkbenchContract';
 
 const EPS = 1e-9;
+const NBSP = '\u00A0';
+const bindUnits = (s: string): string =>
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
 
 function sumCost(cost: Cost): number {
   return (cost.Food ?? 0) + (cost.Wood ?? 0) + (cost.Gold ?? 0) + (cost.Stone ?? 0);
@@ -119,7 +122,7 @@ export function buildBlackForestTreeCutComparisonModel(
         primary: {
           key: 'upgTotal',
           rawValue: upgTotal,
-          formattedValue: `${fmt0(upgTotal)} 资`,
+          formattedValue: `${fmt0(upgTotal)}${NBSP}资`,
           unit: '资',
           decimals: 0,
           minDisplayStep: 1,
@@ -132,7 +135,7 @@ export function buildBlackForestTreeCutComparisonModel(
             key: 'upgTimeSec',
             label: '研发',
             rawValue: r.primaryUpgradeTimeSec,
-            formattedValue: `${fmt1(r.primaryUpgradeTimeSec)} 秒`,
+            formattedValue: `${fmt1(r.primaryUpgradeTimeSec)}${NBSP}秒`,
             unit: '秒',
             decimals: 1,
             minDisplayStep: 0.1,
@@ -144,7 +147,7 @@ export function buildBlackForestTreeCutComparisonModel(
             key: 'singleTotal',
             label: '单台',
             rawValue: singleTotal,
-            formattedValue: `${fmtCostVal(singleTotal)} 资`,
+            formattedValue: `${fmtCostVal(singleTotal)}${NBSP}资`,
             unit: '资',
             decimals: 1,
             minDisplayStep: 0.1,
@@ -191,7 +194,7 @@ export function buildBlackForestTreeCutComparisonModel(
       civEn: r.civEn,
       civZh: r.civZh,
       mechanism: mechParts.join('；'),
-      conditionNote: `共 ${r.routeCount} 条帝王路线：${r.routeLabels.slice(0, 3).join('、')}${r.routeLabels.length > 3 ? '等' : ''}`,
+      conditionNote: `共 ${r.routeCount}${NBSP}条帝王路线：${r.routeLabels.slice(0, 3).join('、')}${r.routeLabels.length > 3 ? '等' : ''}`,
       featured,
       groupKeys,
       relevanceScore,
@@ -200,7 +203,7 @@ export function buildBlackForestTreeCutComparisonModel(
         aoeUpgrade: aoeCell,
       },
       ...(sideBadges.length > 0 ? { sideBadges } : {}),
-      evidenceItems: [...hl, baseEv],
+      evidenceItems: [...hl, baseEv].map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) })),
     };
   });
 
@@ -213,23 +216,23 @@ export function buildBlackForestTreeCutComparisonModel(
       {
         id: onagerBase.id,
         label: '中投基准',
-        conditionSummary: `50 国：${fmt0(onagerBase.upgTotal)} 资 / ${fmt1(onagerBase.upgTimeSec)} 秒 / 单台 ${fmtCostVal(onagerBase.singleTotal)} 资`,
+        conditionSummary: `50${NBSP}国：${fmt0(onagerBase.upgTotal)}${NBSP}资 / ${fmt1(onagerBase.upgTimeSec)}${NBSP}秒 / 单台 ${fmtCostVal(onagerBase.singleTotal)}${NBSP}资`,
         valuesByMetric: { upgTotal: onagerBase.upgTotal, upgTimeSec: onagerBase.upgTimeSec, singleTotal: onagerBase.singleTotal },
         formattedByMetric: {
-          upgTotal: `${fmt0(onagerBase.upgTotal)} 资`,
-          upgTimeSec: `${fmt1(onagerBase.upgTimeSec)} 秒`,
-          singleTotal: `${fmtCostVal(onagerBase.singleTotal)} 资`,
+          upgTotal: `${fmt0(onagerBase.upgTotal)}${NBSP}资`,
+          upgTimeSec: `${fmt1(onagerBase.upgTimeSec)}${NBSP}秒`,
+          singleTotal: `${fmtCostVal(onagerBase.singleTotal)}${NBSP}资`,
         },
       },
       {
         id: hrcBase.id,
         label: '重火箭基准',
-        conditionSummary: `4 国：${fmt0(hrcBase.upgTotal)} 资 / ${fmt1(hrcBase.upgTimeSec)} 秒 / 单台 ${fmtCostVal(hrcBase.singleTotal)} 资`,
+        conditionSummary: `4${NBSP}国：${fmt0(hrcBase.upgTotal)}${NBSP}资 / ${fmt1(hrcBase.upgTimeSec)}${NBSP}秒 / 单台 ${fmtCostVal(hrcBase.singleTotal)}${NBSP}资`,
         valuesByMetric: { upgTotal: hrcBase.upgTotal, upgTimeSec: hrcBase.upgTimeSec, singleTotal: hrcBase.singleTotal },
         formattedByMetric: {
-          upgTotal: `${fmt0(hrcBase.upgTotal)} 资`,
-          upgTimeSec: `${fmt1(hrcBase.upgTimeSec)} 秒`,
-          singleTotal: `${fmtCostVal(hrcBase.singleTotal)} 资`,
+          upgTotal: `${fmt0(hrcBase.upgTotal)}${NBSP}资`,
+          upgTimeSec: `${fmt1(hrcBase.upgTimeSec)}${NBSP}秒`,
+          singleTotal: `${fmtCostVal(hrcBase.singleTotal)}${NBSP}资`,
         },
       },
     ],

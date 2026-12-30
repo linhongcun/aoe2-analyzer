@@ -25,7 +25,10 @@ import type {
 } from '../strategyWorkbenchContract';
 
 const EPS = 1e-6;
+const NBSP = '\u00A0';
 const fmtStone = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const bindUnits = (s: string): string =>
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
 
 export interface NomadCloseComparisonStage1 {
   readonly matrix: readonly NomadCloseMatrixRow[];
@@ -112,7 +115,7 @@ export function buildNomadCloseComparisonModel(
       primary: {
         key: 'castleSec',
         rawValue: castleSec,
-        formattedValue: `${fmt2(castleSec)} 秒`,
+        formattedValue: `${fmt2(castleSec)}${NBSP}秒`,
         unit: '秒',
         decimals: 2,
         minDisplayStep: 0.01,
@@ -125,7 +128,7 @@ export function buildNomadCloseComparisonModel(
           key: 'castleStone',
           label: '石费',
           rawValue: r.castleStone,
-          formattedValue: `${fmtStone(r.castleStone)} 石`,
+          formattedValue: `${fmtStone(r.castleStone)}${NBSP}石`,
           unit: '石',
           decimals: 1,
           minDisplayStep: 0.1,
@@ -137,7 +140,7 @@ export function buildNomadCloseComparisonModel(
           key: 'firstTcSec',
           label: '首 TC',
           rawValue: firstTcSec,
-          formattedValue: `${fmt2(firstTcSec)} 秒`,
+          formattedValue: `${fmt2(firstTcSec)}${NBSP}秒`,
           unit: '秒',
           decimals: 2,
           minDisplayStep: 0.01,
@@ -162,7 +165,7 @@ export function buildNomadCloseComparisonModel(
           primary: {
             key: 'siegeSec',
             rawValue: cumanFeudalRamSec,
-            formattedValue: `${fmt1(cumanFeudalRamSec)} 秒`,
+            formattedValue: `${fmt1(cumanFeudalRamSec)}${NBSP}秒`,
             unit: '秒',
             decimals: 1,
             minDisplayStep: 0.1,
@@ -188,7 +191,7 @@ export function buildNomadCloseComparisonModel(
         primary: {
           key: 'siegeSec',
           rawValue: r.siegeSec,
-          formattedValue: `${fmt1(r.siegeSec)} 秒`,
+          formattedValue: `${fmt1(r.siegeSec)}${NBSP}秒`,
           unit: '秒',
           decimals: 1,
           minDisplayStep: 0.1,
@@ -209,18 +212,18 @@ export function buildNomadCloseComparisonModel(
     if (r.hasDonjon) {
       sideBadges.push({
         label: '城楼 · 单列',
-        detail: `无箭塔，城楼 ${fmt2(r.towerSec ?? 25)} 秒 / ${fmtStone(r.towerStone)} 石 / ${donjonWoodCost} 木`,
+        detail: `无箭塔，城楼 ${fmt2(r.towerSec ?? 25)}${NBSP}秒 / ${fmtStone(r.towerStone)}${NBSP}石 / ${donjonWoodCost}${NBSP}木`,
         kind: 'system',
       });
     }
-    if (!r.hasBatteringRam) {
+    if (!ageInvalid && !r.hasBatteringRam) {
       sideBadges.push({
         label: '装甲战象',
         detail: '城堡期以装甲战象独立计秒',
         kind: 'system',
       });
     }
-    if (isCumanFeudal) {
+    if (!ageInvalid && isCumanFeudal) {
       sideBadges.push({ label: '封建可拆', detail: '封建期唯一可用攻城锤', kind: 'unlock' });
     }
     if (r.startStone > 200) {
@@ -230,47 +233,64 @@ export function buildNomadCloseComparisonModel(
     const groupKeys: string[] = [];
     if (hasBuildBonus) groupKeys.push('build-bonus');
     if (r.hasDonjon) groupKeys.push('donjon');
-    if (!r.hasBatteringRam) groupKeys.push('armored-ele');
-    if (r.civEn === 'Cumans') groupKeys.push('feudal-ram');
+    if (!ageInvalid && !r.hasBatteringRam) groupKeys.push('armored-ele');
+    if (!ageInvalid && r.civEn === 'Cumans') groupKeys.push('feudal-ram');
 
     const mechParts: string[] = [];
-    if (fasterFirstTc) mechParts.push(`首 TC ${fmt2(firstTcSec)} 秒（仅罗马加速）`);
-    if (fasterCastle) mechParts.push(`首堡 ${fmt2(castleSec)} 秒（建筑加速）`);
-    if (cheaperCastle) mechParts.push(`首堡石费 ${fmtStone(r.castleStone)} 石`);
+    if (fasterFirstTc) mechParts.push(`首 TC ${fmt2(firstTcSec)}${NBSP}秒（仅罗马加速）`);
+    if (fasterCastle) mechParts.push(`首堡 ${fmt2(castleSec)}${NBSP}秒（建筑加速）`);
+    if (cheaperCastle) mechParts.push(`首堡石费 ${fmtStone(r.castleStone)}${NBSP}石`);
     if (r.hasDonjon) {
-      mechParts.push(`无箭塔，城楼单列（${fmt2(r.towerSec ?? 25)} 秒 / ${fmtStone(r.towerStone)} 石 / ${donjonWoodCost} 木）`);
+      mechParts.push(`无箭塔，城楼单列（${fmt2(r.towerSec ?? 25)}${NBSP}秒 / ${fmtStone(r.towerStone)}${NBSP}石 / ${donjonWoodCost}${NBSP}木）`);
     } else {
-      mechParts.push(`箭塔 ${fmt2(r.towerSec ?? 24)} 秒 / ${fmtStone(r.towerStone)} 石`);
+      mechParts.push(`箭塔 ${fmt2(r.towerSec ?? 24)}${NBSP}秒 / ${fmtStone(r.towerStone)}${NBSP}石`);
     }
-    if (isCumanFeudal) mechParts.push('封建可用攻城锤');
+    if (ageInvalid) mechParts.push('拆城待修正时代参数');
+    else if (isCumanFeudal) mechParts.push('封建可用攻城锤');
     else if (isFeudal) mechParts.push('封建无攻城器');
     else if (!r.hasBatteringRam) mechParts.push('城堡改用装甲战象拆城');
     else if (fasterSiege) mechParts.push('攻城锤拆城更快');
 
-    // 封建期严禁调用 buildNomadCloseRowEvidence，避免漏出城堡拆城秒数
-    const evidenceItems: StrategyEvidenceDisclosureItem[] = isFeudal
-      ? [
-          ...(evMapFeudal.get(r.civEn) ?? []).filter((e) => !/拆通用城堡城镇中心/u.test(e.dataBasis)),
-          {
-            id: `row-feudal:${r.civEn}`,
-            subject: `${r.civZh}落基施工与封建拆城`,
-            condition: '开局 3 民首 TC、城堡期 8 民首堡参考及封建拆城准入',
-            dataBasis: `首 TC ${fmt2(firstTcSec)} 秒，${r.hasDonjon ? `城楼 ${fmt2(r.towerSec ?? 25)} 秒（${fmtStone(r.towerStone)} 石 / ${donjonWoodCost} 木）` : `瞭望箭塔 ${fmt2(r.towerSec ?? 24)} 秒（${fmtStone(r.towerStone)} 石）`}；首堡参考（城堡 8 民，封建不可建）${fmt2(castleSec)} 秒（${fmtStone(r.castleStone)} 石），起石 ${r.startStone}；封建拆通用城镇中心：${isCumanFeudal ? `攻城锤 ${fmt1(cumanFeudalRamSec)} 秒（唯一可用）` : '不适用（封建无攻城器）'}。`,
-            version: 'DE Update 188329',
-            sourceLabel: '游戏数据施工工期、起始石料与封建攻城准入',
-            participates: 'calculated',
-          },
-        ]
-      : [...(evMapCastle.get(r.civEn) ?? []), buildNomadCloseRowEvidence(r)];
+    // 无效时代与封建期严禁调用 buildNomadCloseRowEvidence 或混入城堡拆城依据。
+    const evidenceItems: StrategyEvidenceDisclosureItem[] = (
+      ageInvalid
+        ? [
+            {
+              id: `row-age-invalid:${r.civEn}`,
+              subject: `${r.civZh}固定施工参考`,
+              condition: `开局 3${NBSP}民首 TC 与城堡期 8${NBSP}民首堡参考（时代待修正，拆城已暂停）`,
+              dataBasis: `首 TC ${fmt2(firstTcSec)}${NBSP}秒，${r.hasDonjon ? `城楼 ${fmt2(r.towerSec ?? 25)}${NBSP}秒（${fmtStone(r.towerStone)}${NBSP}石 / ${donjonWoodCost}${NBSP}木）` : `瞭望箭塔 ${fmt2(r.towerSec ?? 24)}${NBSP}秒（${fmtStone(r.towerStone)}${NBSP}石）`}；首堡参考（城堡 8${NBSP}民）${fmt2(castleSec)}${NBSP}秒（${fmtStone(r.castleStone)}${NBSP}石），起石 ${r.startStone}；拆通用城镇中心：时代参数待修正，未计入。`,
+              version: 'DE Update 188329',
+              sourceLabel: '游戏数据施工工期与起始石料',
+              participates: 'calculated' as const,
+            },
+          ]
+        : isFeudal
+          ? [
+              ...(evMapFeudal.get(r.civEn) ?? []).filter((e) => !/拆通用城堡城镇中心/u.test(e.dataBasis)),
+              {
+                id: `row-feudal:${r.civEn}`,
+                subject: `${r.civZh}落基施工与封建拆城`,
+                condition: `开局 3${NBSP}民首 TC、城堡期 8${NBSP}民首堡参考及封建拆城准入`,
+                dataBasis: `首 TC ${fmt2(firstTcSec)}${NBSP}秒，${r.hasDonjon ? `城楼 ${fmt2(r.towerSec ?? 25)}${NBSP}秒（${fmtStone(r.towerStone)}${NBSP}石 / ${donjonWoodCost}${NBSP}木）` : `瞭望箭塔 ${fmt2(r.towerSec ?? 24)}${NBSP}秒（${fmtStone(r.towerStone)}${NBSP}石）`}；首堡参考（城堡 8${NBSP}民，封建不可建）${fmt2(castleSec)}${NBSP}秒（${fmtStone(r.castleStone)}${NBSP}石），起石 ${r.startStone}；封建拆通用城镇中心：${isCumanFeudal ? `攻城锤 ${fmt1(cumanFeudalRamSec)}${NBSP}秒（唯一可用）` : '不适用（封建无攻城器）'}。`,
+                version: 'DE Update 188329',
+                sourceLabel: '游戏数据施工工期、起始石料与封建攻城准入',
+                participates: 'calculated' as const,
+              },
+            ]
+          : [...(evMapCastle.get(r.civEn) ?? []), buildNomadCloseRowEvidence(r)]
+    ).map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) }));
 
-    const featured = hasBuildBonus || r.hasDonjon || !r.hasBatteringRam || fasterSiege || r.civEn === 'Cumans' || r.startStone > 200;
+    const featured = ageInvalid
+      ? hasBuildBonus || r.hasDonjon || r.startStone > 200
+      : hasBuildBonus || r.hasDonjon || !r.hasBatteringRam || fasterSiege || r.civEn === 'Cumans' || r.startStone > 200;
     const relevanceScore =
       (fasterFirstTc ? 90 : 0) +
-      (isCumanFeudal ? 85 : 0) +
+      (!ageInvalid && isCumanFeudal ? 85 : 0) +
       (fasterCastle || cheaperCastle ? 60 : 0) +
-      (fasterSiege ? 55 : 0) +
+      (!ageInvalid && fasterSiege ? 55 : 0) +
       (r.hasDonjon ? 40 : 0) +
-      (!r.hasBatteringRam ? 35 : 0) +
+      (!ageInvalid && !r.hasBatteringRam ? 35 : 0) +
       (r.startStone > 200 ? 15 : 0);
 
     return {
@@ -290,18 +310,23 @@ export function buildNomadCloseComparisonModel(
     };
   });
 
+  // scopeBanner 在参数错误时用 status='ready'，避免与顶部壳层横幅同时触发两个 role="alert"（与竞技场专题一致）。
   return {
     title: '换个文明会怎样',
     subtitle: '选行只换己方文明，首堡与首座城镇中心参考不受左侧人数影响。',
-    activeConditionLine: `首堡按城堡时代 8 民，首座城镇中心按开局 3 民。拆城按当前时代（${isFeudal ? '封建' : '城堡'}）。`,
-    axisOrScopeLine: isFeudal
-      ? '工期与拆城秒数越低越好。封建仅库曼可用攻城锤，其余 55 国不适用。'
-      : '工期、石费与拆城秒数越低越好。攻城锤与南亚装甲战象分设独立基准。',
+    activeConditionLine: ageInvalid
+      ? `首堡按城堡时代 8${NBSP}民，首座城镇中心按开局 3${NBSP}民。拆城按当前时代（时代待修正，已暂停拆城对比）。`
+      : `首堡按城堡时代 8${NBSP}民，首座城镇中心按开局 3${NBSP}民。拆城按当前时代（${isFeudal ? '封建' : '城堡'}）。`,
+    axisOrScopeLine: ageInvalid
+      ? '工期与石费越低越好；时代参数无效，已暂停单台拆城镇中心对比与基准。'
+      : isFeudal
+        ? '工期与拆城秒数越低越好。封建仅库曼可用攻城锤，其余 55 国不适用。'
+        : '工期、石费与拆城秒数越低越好。攻城锤与南亚装甲战象分设独立基准。',
     ...(ageInvalid
       ? {
           scopeBanner: {
-            message: '当前时代参数无效，已暂停单台拆城镇中心对比。',
-            status: 'error' as const,
+            message: '当前时代参数无效，已暂停单台拆城镇中心对比与基准（保留固定首堡与首座城镇中心参考）。',
+            status: 'ready' as const,
           },
         }
       : {}),
@@ -309,32 +334,32 @@ export function buildNomadCloseComparisonModel(
       {
         id: 'castle-8v',
         label: '首堡基准',
-        conditionSummary: `城堡 8 民首堡 ${fmt2(baseCastleSec)} 秒 / ${fmtStone(baseCastleStone)} 石`,
+        conditionSummary: `城堡 8${NBSP}民首堡 ${fmt2(baseCastleSec)}${NBSP}秒 / ${fmtStone(baseCastleStone)}${NBSP}石`,
         valuesByMetric: { castleSec: baseCastleSec, castleStone: baseCastleStone },
-        formattedByMetric: { castleSec: `${fmt2(baseCastleSec)} 秒`, castleStone: `${fmtStone(baseCastleStone)} 石` },
+        formattedByMetric: { castleSec: `${fmt2(baseCastleSec)}${NBSP}秒`, castleStone: `${fmtStone(baseCastleStone)}${NBSP}石` },
       },
       {
         id: 'first-tc-3v',
         label: '首 TC 基准',
-        conditionSummary: `开局 3 民首座城镇中心 ${fmt2(baseFirstTcSec)} 秒`,
+        conditionSummary: `开局 3${NBSP}民首座城镇中心 ${fmt2(baseFirstTcSec)}${NBSP}秒`,
         valuesByMetric: { firstTcSec: baseFirstTcSec },
-        formattedByMetric: { firstTcSec: `${fmt2(baseFirstTcSec)} 秒` },
+        formattedByMetric: { firstTcSec: `${fmt2(baseFirstTcSec)}${NBSP}秒` },
       },
-      ...(!isFeudal
+      ...(!ageInvalid && !isFeudal
         ? [
             {
               id: 'siege-ram-1258',
               label: '攻城锤基准',
-              conditionSummary: `52 国城堡单台拆通用 TC ${fmt1(baseRamSec)} 秒`,
+              conditionSummary: `52${NBSP}国城堡单台拆通用 TC ${fmt1(baseRamSec)}${NBSP}秒`,
               valuesByMetric: { siegeSec: baseRamSec },
-              formattedByMetric: { siegeSec: `${fmt1(baseRamSec)} 秒` },
+              formattedByMetric: { siegeSec: `${fmt1(baseRamSec)}${NBSP}秒` },
             },
             {
               id: 'siege-ele-1744',
               label: '装甲战象基准',
-              conditionSummary: `4 南亚城堡单台拆通用 TC ${fmt1(baseEleSec)} 秒`,
+              conditionSummary: `4${NBSP}南亚城堡单台拆通用 TC ${fmt1(baseEleSec)}${NBSP}秒`,
               valuesByMetric: { siegeSec: baseEleSec },
-              formattedByMetric: { siegeSec: `${fmt1(baseEleSec)} 秒` },
+              formattedByMetric: { siegeSec: `${fmt1(baseEleSec)}${NBSP}秒` },
             },
           ]
         : []),
@@ -343,7 +368,7 @@ export function buildNomadCloseComparisonModel(
       {
         key: 'castleAndTc',
         label: '首堡与首座城镇中心',
-        hint: '城堡 8 民 / 开局 3 民',
+        hint: `城堡 8${NBSP}民 / 开局 3${NBSP}民`,
         primaryKind: 'numeric',
         primaryMetricKey: 'castleSec',
         unit: '秒',
@@ -353,7 +378,7 @@ export function buildNomadCloseComparisonModel(
       {
         key: 'siegeTc',
         label: '单台拆城镇中心',
-        hint: isFeudal ? '封建仅库曼可拆' : '冲车与战象分基准',
+        hint: ageInvalid ? '时代待修正' : isFeudal ? '封建仅库曼可拆' : '冲车与战象分基准',
         primaryKind: 'numeric',
         primaryMetricKey: 'siegeSec',
         unit: '秒',
@@ -364,8 +389,7 @@ export function buildNomadCloseComparisonModel(
     groupFilters: [
       { key: 'build-bonus', label: '施工有加成' },
       { key: 'donjon', label: '城楼' },
-      { key: 'armored-ele', label: '装甲战象' },
-      { key: 'feudal-ram', label: '封建可拆' },
+      ...(!ageInvalid ? [{ key: 'armored-ele', label: '装甲战象' }, { key: 'feudal-ram', label: '封建可拆' }] : []),
     ],
     rows,
     initialVisibleCount: 7,

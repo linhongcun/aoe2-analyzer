@@ -21,13 +21,17 @@ import type {
   StrategyEvidenceDisclosureItem,
 } from '../strategyWorkbenchContract';
 
+const NBSP = '\u00A0';
 const fmtWood = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const bindUnits = (s: string): string =>
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
 
 export interface NomadDockComparisonOptions {
   readonly core: Core;
   readonly trees: Trees;
   readonly effectiveFishDist: number | null;
   readonly distInvalid: boolean;
+  readonly sizeInvalid?: boolean;
   readonly onFocusFishDist: () => void;
 }
 
@@ -36,10 +40,12 @@ export function buildNomadDockComparisonModel({
   trees,
   effectiveFishDist,
   distInvalid,
+  sizeInvalid = false,
   onFocusFishDist,
 }: NomadDockComparisonOptions): StrategyCivComparisonModel {
   const topicContent = getTopicContent('nomad', 'dock-boom')!;
-  const queryDist = distInvalid ? null : effectiveFishDist;
+  const blockedDist = distInvalid || sizeInvalid;
+  const queryDist = blockedDist ? null : effectiveFishDist;
   const matrix = buildNomadDockMatrix56(core, trees, queryDist);
   const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 1);
 
@@ -70,21 +76,21 @@ export function buildNomadDockComparisonModel({
     if (queryDist === null || r.payback4Min === null || basePayback4 === null) {
       paybackCell = {
         kind: 'na',
-        notApplicableReason: distInvalid ? '鱼距参数待修正' : '缺水路距离样本',
+        notApplicableReason: sizeInvalid ? '规模参数待修正' : distInvalid ? '鱼距参数待修正' : '缺水路距离样本',
       };
     } else {
       const deltaRaw = r.payback4Min - basePayback4;
       const rowFmt = fmt2(r.payback4Min);
       const isTinyFast = deltaRaw < -eps && Math.abs(deltaRaw) < 0.01 && rowFmt === basePaybackFmt;
       if (isTinyFast) {
-        tinyFastDetail = `未舍入四位：${r.payback4Min.toFixed(4)} 对 ${basePayback4.toFixed(4)} 分`;
+        tinyFastDetail = `未舍入四位：${r.payback4Min.toFixed(4)} 对 ${basePayback4.toFixed(4)}${NBSP}分`;
       }
       paybackCell = {
         kind: 'numeric',
         primary: {
           key: 'payback4',
           rawValue: r.payback4Min,
-          formattedValue: `${rowFmt} 分`,
+          formattedValue: `${rowFmt}${NBSP}分`,
           unit: '分',
           decimals: 2,
           minDisplayStep: 0.01,
@@ -92,7 +98,7 @@ export function buildNomadDockComparisonModel({
           baselineId: 'dock-4-base',
           deltaRaw,
         },
-        ...(isTinyFast ? { subNote: '快不到 0.01 分' } : {}),
+        ...(isTinyFast ? { subNote: `快不到 0.01${NBSP}分` } : {}),
       };
     }
 
@@ -101,7 +107,7 @@ export function buildNomadDockComparisonModel({
       primary: {
         key: 'totalWood4',
         rawValue: r.totalWood4,
-        formattedValue: `${fmtWood(r.totalWood4)} 木`,
+        formattedValue: `${fmtWood(r.totalWood4)}${NBSP}木`,
         unit: '木',
         decimals: 1,
         minDisplayStep: 0.1,
@@ -116,7 +122,7 @@ export function buildNomadDockComparisonModel({
                 key: 'foodPerShip',
                 label: '单船产食',
                 rawValue: r.foodPerShipPerMin,
-                formattedValue: `${fmt2(r.foodPerShipPerMin)} 食/分`,
+                formattedValue: `${fmt2(r.foodPerShipPerMin)}${NBSP}食/分`,
                 unit: '食/分',
                 decimals: 2,
                 minDisplayStep: 0.01,
@@ -132,7 +138,7 @@ export function buildNomadDockComparisonModel({
     const sideBadges: StrategyCivComparisonBadge[] = [];
     if (hasGoldSide) {
       sideBadges.push({
-        label: `附产 +${fmt2(r.goldPerShipPerMin)} 金/分/船`,
+        label: `附产 +${fmt2(r.goldPerShipPerMin)}${NBSP}金/分/船`,
         detail: '不计入省木回本',
         kind: 'side-yield',
       });
@@ -152,12 +158,12 @@ export function buildNomadDockComparisonModel({
     }
 
     const groupKeys: string[] = [];
-    if (hasEcoOrFish) groupKeys.push('fish-bonus');
+    if (queryDist !== null && hasEcoOrFish) groupKeys.push('fish-bonus');
     if (hasGoldSide) groupKeys.push('gold-side');
     if (!r.hasDemoRaft) groupKeys.push('no-demo');
 
-    const mechParts: string[] = [`坞 ${fmtWood(r.dockWood)} / 船 ${fmtWood(r.boatWood)} 木`];
-    if (hasTrainBonus) mechParts.push(`训练 ${fmt2(r.trainTimeSec)} 秒`);
+    const mechParts: string[] = [`坞 ${fmtWood(r.dockWood)} / 船 ${fmtWood(r.boatWood)}${NBSP}木`];
+    if (hasTrainBonus) mechParts.push(`训练 ${fmt2(r.trainTimeSec)}${NBSP}秒`);
     if (hasGoldSide) mechParts.push('附产金单列，不抵木耗');
     if (r.civEn === 'Vikings') mechParts.push('黑暗无船坞或渔船木折');
     if (r.civEn === 'Malay') mechParts.push('养鱼场封建起适用');
@@ -168,13 +174,17 @@ export function buildNomadDockComparisonModel({
     }
 
     const baseEv = buildNomadDockRowEvidence(r);
-    const mergedEv: StrategyEvidenceDisclosureItem[] = [...(evMap.get(r.civEn) ?? []), baseEv];
+    const mergedEv: StrategyEvidenceDisclosureItem[] = (
+      queryDist === null
+        ? [baseEv]
+        : [...(evMap.get(r.civEn) ?? []), baseEv]
+    ).map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) }));
     if (tinyFastDetail) {
       mergedEv.push({
         id: `precision:${r.civEn}`,
         subject: `${r.civZh}未舍入回本差值`,
-        condition: `黑暗时代 1 坞 4 船，水路 ${fmt2(queryDist!)} 格`,
-        dataBasis: `${tinyFastDetail}（差值 ${(r.payback4Min! - basePayback4!).toFixed(6)} 分）。`,
+        condition: `黑暗时代 1${NBSP}坞 4${NBSP}船，水路 ${fmt2(queryDist!)}${NBSP}格`,
+        dataBasis: `${tinyFastDetail}（差值 ${(r.payback4Min! - basePayback4!).toFixed(6)}${NBSP}分）。`,
         version: 'DE Update 188329',
         sourceLabel: '游戏数据深海鱼采集倍率与分段线性求解',
         participates: 'calculated',
@@ -192,8 +202,8 @@ export function buildNomadDockComparisonModel({
       civEn: r.civEn,
       civZh: r.civZh,
       mechanism: mechParts.join(' · '),
-      conditionNote: `训练 ${fmt2(r.trainTimeSec)} 秒 · 大型战舰${r.hasGalleon ? '有' : '无'} · 造船匠${r.hasShipwright ? '有' : '无'}`,
-      featured: hasEcoOrFish,
+      conditionNote: `训练 ${fmt2(r.trainTimeSec)}${NBSP}秒 · 大型战舰${r.hasGalleon ? '有' : '无'} · 造船匠${r.hasShipwright ? '有' : '无'}`,
+      featured: queryDist !== null ? hasEcoOrFish : hasWoodDiscount || hasTrainBonus,
       groupKeys,
       relevanceScore,
       cells: {
@@ -205,21 +215,36 @@ export function buildNomadDockComparisonModel({
     };
   });
 
-  const distLabel = distInvalid ? '待修正' : queryDist !== null ? `${fmt2(queryDist)} 格` : '缺样本';
+  const distLabel = sizeInvalid
+    ? '规模待修正（样本不可用）'
+    : distInvalid
+      ? '待修正'
+      : queryDist !== null
+        ? `${fmt2(queryDist)}${NBSP}格`
+        : '缺样本';
 
+  const groupFilters = [
+    ...(queryDist !== null ? [{ key: 'fish-bonus', label: '有渔业/经济加成' }] : []),
+    ...(queryDist !== null ? [{ key: 'gold-side', label: '附产黄金' }] : []),
+    { key: 'no-demo', label: '无爆破筏' },
+  ];
+
+  // scopeBanner 在参数错误时用 status='ready'，避免与顶部壳层横幅同时触发两个 role="alert"（与竞技场专题一致）。
   return {
     title: '换个文明会怎样',
-    subtitle: '选行只换己方文明，比较表固定按 1 坞 4 船同距离结算。',
-    activeConditionLine: `黑暗时代，1 坞 4 船，水路 ${distLabel}。从船坞完工算起，附产金单列。`,
+    subtitle: `选行只换己方文明，比较表固定按 1${NBSP}坞 4${NBSP}船同距离结算。`,
+    activeConditionLine: `黑暗时代，1${NBSP}坞 4${NBSP}船，水路 ${distLabel}。从船坞完工算起，附产金单列。`,
     axisOrScopeLine: '回本与木耗越低越好，单船产食越高越好。附产黄金不计入省木回本。',
     ...(queryDist === null
       ? {
           scopeBanner: {
-            message: distInvalid
-              ? '当前鱼距参数无效，已暂停 4 船回本与产食对比。'
-              : '缺少同规模鱼距样本，已暂停回本与产食对比；可保留木耗核对或手动填写水路距离。',
-            status: distInvalid ? ('error' as const) : ('loading' as const),
-            ...(distInvalid ? {} : { onRetry: onFocusFishDist }),
+            message: sizeInvalid
+              ? '当前对局规模参数无效，样本鱼距不可用，已暂停 4\u00A0船回本与产食对比（保留确定木耗与训练时间）。'
+              : distInvalid
+                ? '当前鱼距参数无效，已暂停 4\u00A0船回本与产食对比（保留确定木耗与训练时间）。'
+                : '缺少同规模鱼距样本，已暂停回本与产食对比；可保留木耗核对或手动填写水路距离。',
+            status: blockedDist ? ('ready' as const) : ('loading' as const),
+            ...(blockedDist ? {} : { onRetry: onFocusFishDist }),
           },
         }
       : {}),
@@ -229,24 +254,24 @@ export function buildNomadDockComparisonModel({
         label: '白板基准',
         conditionSummary:
           basePayback4 !== null && baseRates !== null
-            ? `1 坞 4 船 ${fmtWood(baseTotalWood4)} 木 / 训练 ${fmt2(baseTt)} 秒 / 单船 ${fmt2(baseRates.foodPerShipPerMin)} 食/分 / 回本 ${fmt2(basePayback4)} 分`
-            : `1 坞 4 船 ${fmtWood(baseTotalWood4)} 木 / 训练 ${fmt2(baseTt)} 秒（待水路距离）`,
+            ? `1${NBSP}坞 4${NBSP}船 ${fmtWood(baseTotalWood4)}${NBSP}木 / 训练 ${fmt2(baseTt)}${NBSP}秒 / 单船 ${fmt2(baseRates.foodPerShipPerMin)}${NBSP}食/分 / 回本 ${fmt2(basePayback4)}${NBSP}分`
+            : `1${NBSP}坞 4${NBSP}船 ${fmtWood(baseTotalWood4)}${NBSP}木 / 训练 ${fmt2(baseTt)}${NBSP}秒（${sizeInvalid ? '规模待修正，暂不算产食与回本' : distInvalid ? '鱼距待修正' : '待水路距离'}）`,
         valuesByMetric: {
           payback4: basePayback4,
           totalWood4: baseTotalWood4,
           foodPerShip: baseRates?.foodPerShipPerMin ?? null,
         },
         formattedByMetric: {
-          payback4: basePayback4 !== null ? `${fmt2(basePayback4)} 分` : '—',
-          totalWood4: `${fmtWood(baseTotalWood4)} 木`,
-          foodPerShip: baseRates !== null ? `${fmt2(baseRates.foodPerShipPerMin)} 食/分` : '—',
+          payback4: basePayback4 !== null ? `${fmt2(basePayback4)}${NBSP}分` : '—',
+          totalWood4: `${fmtWood(baseTotalWood4)}${NBSP}木`,
+          foodPerShip: baseRates !== null ? `${fmt2(baseRates.foodPerShipPerMin)}${NBSP}食/分` : '—',
         },
       },
     ],
     columns: [
       {
         key: 'payback4',
-        label: '4 船回本',
+        label: `4${NBSP}船回本`,
         hint: '用时越短越好',
         primaryKind: 'numeric',
         primaryMetricKey: 'payback4',
@@ -265,11 +290,7 @@ export function buildNomadDockComparisonModel({
         direction: 'lower-better',
       },
     ],
-    groupFilters: [
-      { key: 'fish-bonus', label: '有渔业/经济加成' },
-      { key: 'gold-side', label: '附产黄金' },
-      { key: 'no-demo', label: '无爆破筏' },
-    ],
+    groupFilters,
     rows,
     initialVisibleCount: 7,
   };

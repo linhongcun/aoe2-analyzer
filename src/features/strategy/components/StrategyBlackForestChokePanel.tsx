@@ -1,5 +1,6 @@
 /** 黑森林专题一「窄口封墙与决战推进」纯单方控制与结论先行面板（issue 2666 / issue 2683）。 */
 import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -41,6 +42,12 @@ const WALL_OPTIONS: readonly [ChokeWallKind, string][] = [
 
 const fmtCost = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
+function rawInvalidDisplayValue(searchParams: URLSearchParams, param: string, hasErr: boolean): string | null {
+  if (!hasErr) return null;
+  const vals = searchParams.getAll(param);
+  return vals.length === 1 ? (vals[0] ?? '') : vals.length > 1 ? vals.join(', ') : null;
+}
+
 function resolveImperialAccess(core: Core, trees: Trees, civ: string): {
   readonly pushText: string;
   readonly rangedText: string;
@@ -73,6 +80,7 @@ function resolveImperialAccess(core: Core, trees: Trees, civ: string): {
 export function StrategyBlackForestChokeControls({
   core, trees, civ, age, state, invalidFields, model, onChangeShared, onChangeState, onPatchQuery,
 }: Omit<StrategyBlackForestChokeProps, 'size' | 'onResetTopic'>) {
+  const [searchParams] = useSearchParams();
   const sampleW = model?.chokepointProfile?.mainChokeWidthTiles?.p50;
   const shownW = state.width.source === 'custom'
     ? state.width.value
@@ -95,12 +103,12 @@ export function StrategyBlackForestChokeControls({
 
   const widthDraft = useStrategyNumericDraft({
     key: 'choke-w', param: 'w', fieldId: 'st-choke-w', label: '窄口宽度',
-    value: shownW, min: 5, max: 12, integer: true,
+    value: shownW, displayValue: rawInvalidDisplayValue(searchParams, 'w', hasErr('w')), min: 5, max: 12, integer: true,
     onCommit: (w) => patchWidth(w),
   });
   const buildersDraft = useStrategyNumericDraft({
     key: 'choke-b', param: 'b', fieldId: 'st-choke-b', label: '施工村民数',
-    value: state.builders, min: 1, max: 200, integer: true,
+    value: state.builders, displayValue: rawInvalidDisplayValue(searchParams, 'b', hasErr('b')), min: 1, max: 200, integer: true,
     onCommit: (builders) => patchBuilders(builders),
   });
 

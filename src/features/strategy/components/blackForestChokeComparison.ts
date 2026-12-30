@@ -21,6 +21,10 @@ import type {
 
 const EPS = 1e-9;
 
+const NBSP = '\u00A0';
+const bindUnits = (s: string): string =>
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
+
 function fmtCost(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
@@ -87,7 +91,7 @@ export function buildBlackForestChokeComparisonModel(
             primary: {
               key: 'secPerTile',
               rawValue: r.wallSecPerTile,
-              formattedValue: `${fmt2(r.wallSecPerTile)} 秒`,
+              formattedValue: `${fmt2(r.wallSecPerTile)}${NBSP}秒`,
               unit: '秒',
               decimals: 2,
               minDisplayStep: 0.01,
@@ -100,7 +104,7 @@ export function buildBlackForestChokeComparisonModel(
                 key: 'stoneCost',
                 label: '石费',
                 rawValue: r.wallUnitCost,
-                formattedValue: `${fmtCost(r.wallUnitCost)} 石`,
+                formattedValue: `${fmtCost(r.wallUnitCost)}${NBSP}石`,
                 unit: '石',
                 decimals: 1,
                 minDisplayStep: 0.1,
@@ -113,7 +117,7 @@ export function buildBlackForestChokeComparisonModel(
         : {
             kind: 'na',
             notApplicableReason: '无石墙，改木栅栏',
-            subNote: `木栅栏 ${r.wallSecPerTile !== null ? `${fmt2(r.wallSecPerTile)} 秒` : '—'} / ${fmtCost(r.wallUnitCost)} 木`,
+            subNote: `木栅栏 ${r.wallSecPerTile !== null ? `${fmt2(r.wallSecPerTile)}${NBSP}秒` : '—'} / ${fmtCost(r.wallUnitCost)}${NBSP}木`,
           };
 
     const pushCell: StrategyCivComparisonCell = {
@@ -144,13 +148,13 @@ export function buildBlackForestChokeComparisonModel(
 
     const mechParts: string[] = [];
     if (!r.hasStoneWall) {
-      mechParts.push(`无石墙，改木栅栏（${r.wallSecPerTile !== null ? `${fmt2(r.wallSecPerTile)} 秒` : '—'} / ${fmtCost(r.wallUnitCost)} 木）`);
+      mechParts.push(`无石墙，改木栅栏（${r.wallSecPerTile !== null ? `${fmt2(r.wallSecPerTile)}${NBSP}秒` : '—'} / ${fmtCost(r.wallUnitCost)}${NBSP}木）`);
     } else if (fasterSec) {
-      mechParts.push(`3 民单段石墙 ${fmt2(r.wallSecPerTile!)} 秒（建筑加速）`);
+      mechParts.push(`3${NBSP}民单段石墙 ${fmt2(r.wallSecPerTile!)}${NBSP}秒（建筑加速）`);
     } else if (cheaperStone) {
-      mechParts.push(`3 民单段石墙 ${fmtCost(r.wallUnitCost)} 石（石费减免）`);
+      mechParts.push(`3${NBSP}民单段石墙 ${fmtCost(r.wallUnitCost)}${NBSP}石（石费减免）`);
     } else {
-      mechParts.push(`石墙基准 ${fmt2(r.wallSecPerTile ?? baseSec)} 秒 / ${fmtCost(r.wallUnitCost)} 石`);
+      mechParts.push(`石墙基准 ${fmt2(r.wallSecPerTile ?? baseSec)}${NBSP}秒 / ${fmtCost(r.wallUnitCost)}${NBSP}石`);
     }
     if (push.mangonelOnly) mechParts.push('无中投/重投/火箭推车');
     else if (r.hasHeavyRocketCart) mechParts.push('重型火箭推车替代投石车系');
@@ -158,6 +162,7 @@ export function buildBlackForestChokeComparisonModel(
 
     const hl = evMap.get(r.civEn) ?? [];
     const baseEv = buildBfChokeRowEvidence(r);
+    const boundBaseEv = { ...baseEv, condition: bindUnits(baseEv.condition), dataBasis: bindUnits(baseEv.dataBasis) };
     const featured = hasWallBonus || !r.hasStoneWall || push.mangonelOnly || r.hasTractionTrebuchet || hl.length > 0;
     const relevanceScore =
       (hasWallBonus ? 50 : 0) +
@@ -179,22 +184,22 @@ export function buildBlackForestChokeComparisonModel(
         imperialPush: pushCell,
       },
       ...(sideBadges.length > 0 ? { sideBadges } : {}),
-      evidenceItems: [...hl, baseEv],
+      evidenceItems: [...hl.map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) })), boundBaseEv],
     };
   });
 
   return {
     title: '换个文明会怎样',
     subtitle: '选行只换己方文明。',
-    activeConditionLine: '固定条件：有城镇中心下 3 民单段石墙（跨时代不变），帝王时代推进与远射准入。',
-    axisOrScopeLine: '3 民单段石墙，工期和石费越低越好。推进按帝王准入。',
+    activeConditionLine: `固定条件：有城镇中心下 3${NBSP}民单段石墙（跨时代不变），帝王时代推进与远射准入。`,
+    axisOrScopeLine: `3${NBSP}民单段石墙，工期和石费越低越好。推进按帝王准入。`,
     baselines: [
       {
         id: 'stone-wall-3v',
         label: '白板基准',
-        conditionSummary: `有城镇中心下 3 民单段石墙 ${fmt2(baseSec)} 秒 / ${fmtCost(baseStone)} 石`,
+        conditionSummary: `有城镇中心下 3${NBSP}民单段石墙 ${fmt2(baseSec)}${NBSP}秒 / ${fmtCost(baseStone)}${NBSP}石`,
         valuesByMetric: { secPerTile: baseSec, stoneCost: baseStone },
-        formattedByMetric: { secPerTile: `${fmt2(baseSec)} 秒`, stoneCost: `${fmtCost(baseStone)} 石` },
+        formattedByMetric: { secPerTile: `${fmt2(baseSec)}${NBSP}秒`, stoneCost: `${fmtCost(baseStone)}${NBSP}石` },
       },
     ],
     columns: [
