@@ -688,7 +688,6 @@ class DataPipelineTests(unittest.TestCase):
         fx = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
         links = json.loads((ROOT / 'data/sources/effects_links.json').read_text(encoding='utf-8'))
         units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
-        by_id = {u['id']: u for u in units}
         eco = json.loads((ROOT / 'data/game/eco.json').read_text(encoding='utf-8'))
         ar = json.loads((ROOT / 'data/game/army_research.json').read_text(encoding='utf-8'))
         civs = fx['civs']

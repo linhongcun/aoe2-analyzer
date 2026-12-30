@@ -253,7 +253,7 @@ _ATTR_EXTRACTORS: tuple[tuple[str, int, re.Pattern[str]], ...] = (
     ('pierce_arm', 1, re.compile(rf'({_SLASH_NUM})\s*点?远程(?:护甲|防御)')),
     ('pierce_arm', 1, re.compile(rf'远程(?:护甲|防御)(?:是|为|提升到了?|下调到了?|修改为|调整为)?\s*({_SLASH_NUM})')),
     ('melee_arm', 1, re.compile(rf'({_SLASH_NUM})\s*点?近战(?:护甲|防御)')),
-    ('armor_pair', 1, re.compile(rf'(?:提供|拥有|护甲(?:是|为)?)\s*([+＋]?\d+/[+＋]?\d+)\s*护甲')),
+    ('armor_pair', 1, re.compile(r'(?:提供|拥有|护甲(?:是|为)?)\s*([+＋]?\d+/[+＋]?\d+)\s*护甲')),
     ('armor', 1, re.compile(rf'(?:护甲)(?:是|为|提供|上调到了?|下调到了?|提升到了?)?\s*({_SLASH_NUM})')),
     ('armor', 1, re.compile(rf'({_SLASH_NUM})\s*点?护甲')),
     ('range', 1, re.compile(rf'(?:增加|提供|拥有|提升|有)?\s*({_SLASH_NUM})\s*点?射程')),

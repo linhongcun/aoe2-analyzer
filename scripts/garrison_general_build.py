@@ -4,14 +4,10 @@
 The older #218 export is deliberately independent. No game client is run here.
 python3 scripts/garrison_general_build.py [--check]
 """
-import argparse
-import hashlib
 import json
 import math
 import re
-import subprocess
 import urllib.request
-from pathlib import Path
 
 from dat_source import CACHE, DAT, ROOT, load, pins
 from effects_build import CIV_DAT

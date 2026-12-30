@@ -17,6 +17,7 @@ jobs:
         with: { node-version: '20.19.5', cache: npm }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - run: python3 -m pip install '.[dev]'
       - run: npm ci
       - uses: actions/cache@v4
         with:
@@ -28,6 +29,11 @@ jobs:
       - name: Extra static checks (unused exports, contrast, introductions)
         if: ${{ !cancelled() }}
         run: node scripts/ci-commands.mjs main
+      - name: Python lint & type check
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -m ruff check
+          python3 -m mypy
       - name: Unit tests
         if: ${{ !cancelled() }}
         # Limit concurrent Vitest forks to avoid CPU contention on shared Ubuntu runners.
@@ -56,7 +62,7 @@ jobs:
             scripts/.cache/aoe2techtree-*
           key: data-${{ hashFiles('data/sources/data_sources.json') }}-py312
       - run: npm ci
-      - run: python3 -m pip install Pillow==12.3.0
+      - run: python3 -m pip install '.[data]'
       - name: Data pipeline reproducibility
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aoe2-analyzer-tools"
+# 工具链虚拟包版本，不随站点 package.json 发版递增
+version = "0.0.0"
+description = "Python data pipeline, verification, and static-check toolchain for aoe2-analyzer"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# 固定与 data/reference/civs/backgrounds.source.json 一致的编码器版本（Pillow 12.3.0 / libwebp 1.6.0）
+data = [
+  "Pillow==12.3.0",
+]
+# 可选 TLS CA 证书包；未安装时 scripts/py_build_common.py 会回退到系统 CA bundle
+tls = [
+  "certifi>=2024.0.0",
+]
+dev = [
+  "ruff>=0.17,<0.18",
+  "mypy>=2.5,<3",
+]
+
+[tool.setuptools]
+packages = []
+py-modules = []
+
+[tool.ruff]
+target-version = "py310"
+src = ["scripts", "tests/py"]
+extend-exclude = ["scripts/.cache"]
+
+[tool.ruff.lint]
+# 聚焦高价值缺陷与卫生规则，暂不启用 E501/I001/UP031/E701/E702/E731/UP035 等风格类规则，避免无意义全量改写。
+select = [
+  "F",    # Pyflakes：未定义名、重复定义、无用导入/变量、空 f-string 等
+  "W",    # pycodestyle 警告：无效转义、尾随空白等
+  "E402", # 模块级 import 不在文件顶部（存量动态 sys.path 注入按 per-file-ignores 豁免）
+  "E71",  # None/bool 比较与成员判定常见错误
+  "E72",  # 类型比较与裸 except
+  "B",    # flake8-bugbear：可变默认参数等真实隐患
+]
+ignore = [
+  "B905", # zip() 未显式指定 strict=（避免对现有工作脚本做批量风格改动）
+]
+
+[tool.ruff.lint.per-file-ignores]
+# 先插入 scripts/ 到 sys.path 再导入本地模块（tests/py 约定）
+"tests/py/*.py" = ["E402"]
+# 4 处 assertRaises(Exception) 为存量断言，不在此单盲目收窄异常类型
+"tests/py/test_data_pipeline.py" = ["B017"]
+# 先注入 _SCRIPTS_DIR 到 sys.path 再导入 py_build_common（及其后相对导入）
+"scripts/map_replay/fetcher.py" = ["E402"]
+# 历史顶层脚本在导出 trees.json 并创建目录后才按需导入 Pillow；循环变量 bid 为占位键名
+"scripts/trees_build.py" = ["E402", "B007"]
+# 存量未使用的循环解包变量 tech（后续触碰该处时再改 _tech）
+"scripts/effects_build.py" = ["B007"]
+# 存量函数默认参数调用 Path.cwd()（后续调整签名时改为 None 并在函数内取 cwd）
+"scripts/icons_hires.py" = ["B008"]
+# 以下 3 个文件中的嵌套 helper/lambda 均在当前循环迭代内同步调用，不会逃逸到外层产生晚绑定 bug
+"scripts/civs_build.py" = ["B023"]
+"scripts/data_diff.py" = ["B023"]
+"scripts/map_replay/extractors.py" = ["B023"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["scripts"]
+exclude = ["^scripts/\\.cache/"]
+explicit_package_bases = true
+ignore_missing_imports = true
+pretty = false
+
+# 存量带类型告警的 11 个脚本暂列基线豁免，其余 43 个脚本与所有新增脚本均受 mypy 检查。
+# tests/py/（主要为 unittest setUpClass 动态属性与 importlib loader）待 scripts/ 收紧后分批纳入。
+[[tool.mypy.overrides]]
+module = [
+  "scripts.army_research_build",
+  "scripts.data_update_coverage",
+  "scripts.entity_timelines_build",
+  "scripts.entity_timelines_classifier",
+  "scripts.icons_hires",
+  "scripts.map_replay.extractors",
+  "scripts.map_replay.grid",
+  "scripts.map_replay.parser",
+  "scripts.py_build_common",
+  "scripts.timeline_versions_sync",
+  "scripts.trees_build",
+]
+ignore_errors = true
