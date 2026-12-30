@@ -110,27 +110,32 @@ test('ceilings, economy handoffs, combat breakpoints, plain-language audit & WCA
   await expectAxeClean(page, { include: '#dashboard', tags: AXE_TAGS, label: 'dashboard axe' });
 });
 
-test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 721/720 breakpoints, a11y order & focus', async ({ page }) => {
+test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 521/520 container, a11y order & focus', async ({ page }) => {
   await openRoute(page, '/dashboards/breakpoints', '#dash-combat-breakpoints', { viewport: { width: 1280, height: 900 } });
   const bp = page.locator('#dash-combat-breakpoints');
+  const pkNote = '期望出手对应单位 PK 的「击杀所需次数」。这是模型估算，单局实际出手可能不同。';
   await expect(bp.locator('.combat-breakpoint-card')).toHaveCount(17);
   await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="shared"]')).toHaveCount(12);
   await expect(bp.locator('.combat-breakpoint-card[data-metric-layout="split"]')).toHaveCount(5);
+  await expect(bp.locator('.combat-bp-guide')).toHaveCount(1);
+  await expect(bp.locator('.combat-bp-guide')).toContainText(pkNote);
+  expect((await bp.innerText()).split(pkNote)).toHaveLength(2);
 
   // Core card 1: Persians team bonus knight vs 35 HP Britons crossbow (shared 2 rows, inline evidence link kept)
   const persians = bp.locator('[data-breakpoint-id="persian-team-knight-crossbow"]');
   await expect(persians).toHaveAttribute('data-metric-layout', 'shared');
-  await expect(persians).toContainText('城堡 · 攻击 骑士 · 波斯 对 防守 弩手 · 不列颠');
+  await expect(persians.locator('.combat-bp-era')).toHaveText('城堡');
   await expect(persians).toContainText('骑士换为波斯，获得本方团队加成');
-  await expect(persians).toContainText('攻击少打');
-  await expect(persians).toContainText('攻击方命中率 100%');
-  await expect(persians).toContainText('近战必中，两种口径一致。');
+  await expect(persians).toContainText('攻击 波斯骑士');
+  await expect(persians).toContainText('对 不列颠弩手 35 血');
+  await expect(persians).toContainText('攻击少打 1 次');
+  await expect(persians).toContainText('命中率 100%');
+  await expect(persians).toContainText('近战必中，全命中（击）与期望出手（次）一致。');
   await expect(persians.locator('.combat-bp-shared-row')).toHaveCount(2);
-  await expect(persians).toContainText('骑士少出手 1 次');
-  await expect(persians).toContainText('10 点');
+  await expect(persians).toContainText('10');
   await expect(persians).toContainText('12 点');
-  await expect(persians).toContainText('防守 35 血');
-  await expect(persians).toContainText('期望出手对应单位 PK 的「击杀所需次数」。这是模型估算，单局实际出手可能不同。');
+  await expect(persians.locator('.combat-bp-cond-table tbody tr').nth(1)).toContainText('0 / 0');
+  await expect(persians).not.toContainText(pkNote);
   await expect(persians.locator('.combat-bp-actions a')).toHaveCount(5);
   await expect(persians.getByRole('link', { name: '加成证据' })).toHaveAttribute('href', '#/civ/Persians/bonus/team');
 
@@ -138,79 +143,59 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
   const forge = bp.locator('[data-breakpoint-id="knight-crossbow-no-cross"]');
   await expect(forge).toHaveAttribute('data-metric-layout', 'shared');
   await expect(forge).toContainText('骑士只补锻造');
+  await expect(forge).toContainText('攻击 匈奴骑士');
+  await expect(forge).toContainText('对 不列颠弩手 35 血');
   await expect(forge).toContainText('伤害增加，次数不变');
   await expect(forge.locator('.combat-bp-shared-row')).toHaveCount(2);
   await expect(forge.locator('.combat-bp-delta')).toHaveCount(0);
-  await expect(forge).toContainText('10 点');
+  await expect(forge).toContainText('10');
   await expect(forge).toContainText('11 点');
-  await expect(forge).toContainText('防守 35 血');
+  await expect(forge).not.toContainText(pkNote);
   await expect(forge.locator('.combat-bp-actions a')).toHaveCount(5);
 
   // Core card 3: 85% Britons crossbow vs 70 HP Persians CA with Parthian Tactics (split 4 items)
   const parthian = bp.locator('[data-breakpoint-id="persians-castle-parthian-ca"]');
   await expect(parthian).toHaveAttribute('data-metric-layout', 'split');
   await expect(parthian).toContainText('骑射手只补帕提亚战术');
-  await expect(parthian).toContainText('防守方 · 骑射手更耐打');
-  await expect(parthian).toContainText('攻击方命中率 85%');
-  await expect(parthian).not.toContainText('两种口径一致');
+  await expect(parthian).toContainText('攻击 不列颠弩手');
+  await expect(parthian).toContainText('对 波斯骑射手 70 血');
+  await expect(parthian).toContainText('防守更耐打');
+  await expect(parthian).toContainText('命中率 85%');
+  await expect(parthian).not.toContainText('全命中（击）与期望出手（次）一致');
+  await expect(parthian).toContainText('期望出手与平均伤害均计入命中率。');
   await expect(parthian.locator('.combat-bp-split-item')).toHaveCount(4);
-  await expect(parthian).toContainText('14 箭');
-  await expect(parthian).toContainText('24 箭');
-  await expect(parthian).toContainText('弩手全命中多 10 箭');
-  await expect(parthian).toContainText('17 次');
-  await expect(parthian).toContainText('28 次');
-  await expect(parthian).toContainText('弩手期望多出手 11 次');
-  await expect(parthian).toContainText('5 点');
-  await expect(parthian).toContainText('3 点');
-  await expect(parthian).toContainText('4.25 点');
-  await expect(parthian).toContainText('2.55 点');
-  await expect(parthian).toContainText('2 / 2 变为 3 / 4');
-  await expect(parthian).toContainText('防守 70 血');
-  await expect(parthian).toContainText('近防 / 远防 3 / 4');
+  for (const snippet of ['14', '24', '多 10 箭', '17', '28', '多出手 11 次', '5', '3', '4.25', '2.55', '2 / 2 变为 3 / 4']) {
+    await expect(parthian).toContainText(snippet);
+  }
+  await expect(parthian.locator('.combat-bp-cond-table tbody tr').nth(1)).toContainText('3 / 4');
+  await expect(parthian.locator('.combat-bp-cond-table tbody tr').nth(1)).toContainText('7 项');
+  await expect(parthian.locator('.combat-bp-cond-table tbody tr').nth(1)).toContainText('8 项');
 
   // Accessible reading order & zero duplicate visual readout (shared + split)
+  const assertOrder = (aria: string, lines: readonly string[], label: string) => {
+    let prev = -1;
+    for (const line of lines) {
+      const idx = aria.indexOf(line);
+      expect(idx, `${label} missing "${line}"`).toBeGreaterThan(prev);
+      prev = idx;
+    }
+  };
   const sharedAria = await persians.ariaSnapshot();
-  const sharedOrder = [
-    '城堡 · 攻击 骑士 · 波斯 对 防守 弩手 · 不列颠',
-    '骑士换为波斯，获得本方团队加成',
-    '攻击少打',
-    '攻击方命中率 100%',
-    '全命中，变化前 4 击，变化后 3 击，少 1 击',
-    '计入命中率的期望出手，变化前 4 次，变化后 3 次，少出手 1 次',
-    '每次伤害，变化前 10 点，变化后 12 点',
-    '含命中率平均伤害，变化前 10 点，变化后 12 点',
-  ];
-  let prevIdx = -1;
-  for (const snippet of sharedOrder) {
-    const idx = sharedAria.indexOf(snippet);
-    expect(idx, `shared aria missing "${snippet}"`).toBeGreaterThan(prevIdx);
-    prevIdx = idx;
-  }
+  assertOrder(sharedAria, ['城堡', '骑士换为波斯，获得本方团队加成', '攻击', '波斯骑士', '命中率 100%', '对', '不列颠弩手', '35 血', '攻击少打 1 次',
+    '全命中，变化前 4 击，变化后 3 击，少 1 击', '计入命中率的期望出手，变化前 4 次，变化后 3 次，少出手 1 次',
+    '每次伤害，变化前 10 点，变化后 12 点', '含命中率平均伤害，变化前 10 点，变化后 12 点'], 'shared aria');
   expect(sharedAria).not.toContain('骑士少出手 1 次');
   expect(sharedAria).toContain('加成证据');
 
   const splitAria = await parthian.ariaSnapshot();
-  const splitOrder = [
-    '城堡 · 攻击 弩手 · 不列颠 对 防守 骑射手 · 波斯',
-    '骑射手只补帕提亚战术',
-    '防守方 · 骑射手更耐打',
-    '攻击方命中率 85%',
-    '全命中，变化前 14 箭，变化后 24 箭，多 10 箭',
-    '计入命中率的期望出手，变化前 17 次，变化后 28 次，多出手 11 次',
-    '每次伤害，变化前 5 点，变化后 3 点',
-    '含命中率平均伤害，变化前 4.25 点，变化后 2.55 点',
-  ];
-  prevIdx = -1;
-  for (const snippet of splitOrder) {
-    const idx = splitAria.indexOf(snippet);
-    expect(idx, `split aria missing "${snippet}"`).toBeGreaterThan(prevIdx);
-    prevIdx = idx;
-  }
+  assertOrder(splitAria, ['城堡', '骑射手只补帕提亚战术', '攻击', '不列颠弩手', '命中率 85%', '对', '波斯骑射手', '70 血', '防守更耐打',
+    '全命中，变化前 14 箭，变化后 24 箭，多 10 箭', '计入命中率的期望出手，变化前 17 次，变化后 28 次，多出手 11 次',
+    '每次伤害，变化前 5 点，变化后 3 点', '含命中率平均伤害，变化前 4.25 点，变化后 2.55 点'], 'split aria');
   expect(splitAria).not.toContain('弩手全命中多 10 箭');
   expect(splitAria).not.toContain('弩手期望多出手 11 次');
   expect(splitAria).toContain('变化后单位单挑 PK');
 
-  // Breakpoint transitions: 1101/1100 (2 vs 1 card col) and 721/720 (split 2 vs 1 col, actions 3 vs 2 col, padding, icons)
+  // Breakpoint transitions: 1101/1100 (2 vs 1 card col) and card content width 521/520px container query
   const colCount = async (sel: string) =>
     bp.locator(sel).first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
   await page.setViewportSize({ width: 1101, height: 900 });
@@ -220,19 +205,32 @@ test('combat breakpoints cards: 3 core cases, 3 widths x 2 themes, 1101/1100 & 7
   await nextFrames(page, 2);
   expect(await colCount('.combat-breakpoint-grid')).toBe(1);
 
-  await page.setViewportSize({ width: 721, height: 900 });
-  await nextFrames(page, 2);
-  expect(await colCount('.combat-bp-split')).toBe(2);
-  expect(await colCount('.combat-bp-actions')).toBe(3);
-  expect(await persians.evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('16px');
-  expect(await persians.locator('.combat-bp-icons').evaluate((el) => getComputedStyle(el).display)).not.toBe('none');
-
-  await page.setViewportSize({ width: 720, height: 900 });
-  await nextFrames(page, 2);
-  expect(await colCount('.combat-bp-split')).toBe(1);
-  expect(await colCount('.combat-bp-actions')).toBe(2);
-  expect(await persians.evaluate((el) => getComputedStyle(el).paddingLeft)).toBe('12px');
-  expect(await persians.locator('.combat-bp-icons').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  const probeContainer = async (card: typeof persians, contentW: number) =>
+    card.evaluate((el, target) => {
+      const node = el as HTMLElement;
+      const cs = getComputedStyle(node);
+      const extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+      node.style.width = `${target + extra}px`;
+      const mainLeft = node.querySelector<HTMLElement>('.combat-bp-main-left')!;
+      const acts = [...node.querySelectorAll<HTMLElement>('.combat-bp-actions a')];
+      const byRow = new Map<number, number>();
+      for (const a of acts) { const y = Math.round(a.getBoundingClientRect().top); byRow.set(y, (byRow.get(y) ?? 0) + 1); }
+      const split = node.querySelector<HTMLElement>('.combat-bp-split');
+      const icons = node.querySelector<HTMLElement>('.combat-bp-icons')!;
+      const res = {
+        contentW: Math.round(node.getBoundingClientRect().width - extra),
+        mainDir: getComputedStyle(mainLeft).flexDirection,
+        actionRows: [...byRow.values()],
+        splitCols: split ? getComputedStyle(split).gridTemplateColumns.trim().split(/\s+/).length : null,
+        iconsShown: getComputedStyle(icons).display !== 'none',
+      };
+      node.style.width = '';
+      return res;
+    }, contentW);
+  expect(await probeContainer(persians, 521)).toEqual({ contentW: 521, mainDir: 'row', actionRows: [5], splitCols: null, iconsShown: true });
+  expect(await probeContainer(persians, 520)).toEqual({ contentW: 520, mainDir: 'column', actionRows: [2, 3], splitCols: null, iconsShown: true });
+  expect((await probeContainer(parthian, 521)).splitCols).toBe(2);
+  expect((await probeContainer(parthian, 520)).splitCols).toBe(2);
 
   // 1280, 390, 360 x light & dark: zero overflow, zero wrapped nums, >= 44x44 touch targets, zero clipping
   for (const theme of ['light', 'dark'] as const) {
