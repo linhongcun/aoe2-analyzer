@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/app/pageRegistry.tsx!",
+    "src/domain/bonusSimEval.ts!",
+    "scripts/*_build.ts",
+    "scripts/build_mechanisms_parity.ts",
+    "scripts/garrison_audit.ts",
+    "scripts/*.mjs",
+    "scripts/lib/*.mjs"
+  ],
+  "project": ["src/**/*.{ts,tsx}!", "scripts/**/*.{ts,mjs}", "tests/**/*.{ts,tsx}"],
+  "ignoreDependencies": ["esbuild", "playwright"],
+  "ignoreBinaries": ["vite-node"],
+  "ignoreExportsUsedInFile": true
+}

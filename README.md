@@ -70,7 +70,7 @@
 ### 日常开发与质检
 
 ```bash
-npm ci               # .npmrc 已配置 legacy-peer-deps
+npm ci               # 依赖已对齐，无需 legacy-peer-deps
 npm run dev          # 本地开发（http://localhost:5173）
 npm run build        # 页面元数据 + tsc 严格检查 + Vite 构建到 dist/ + 静态分享页
 npm test             # Vitest 单元测试（domain 逻辑与生成数据）

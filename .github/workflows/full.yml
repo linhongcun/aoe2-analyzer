@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: python3 -m pip install '.[dev]'
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -61,7 +61,7 @@ jobs:
             scripts/.cache/venv
             scripts/.cache/aoe2techtree-*
           key: data-${{ hashFiles('data/sources/data_sources.json') }}-py312
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - run: python3 -m pip install '.[data]'
       - name: Data pipeline reproducibility
         env:
@@ -81,7 +81,7 @@ jobs:
         with: { fetch-depth: 1 }
       - uses: actions/setup-node@v4
         with: { node-version: '20.19.5', cache: npm }
-      - run: npm ci --legacy-peer-deps
+      - run: npm ci
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
