@@ -6,7 +6,7 @@ import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBro
 import type { DashboardViewProps } from '../boardMeta';
 import { DashboardBoardShell } from '../components/DashboardBoardShell';
 import { CombatTeamBonusSection } from '../views/CombatTeamBonusSection';
-import '../views/combat-view.css';
+import '../views/combat-team-bonus.css';
 
 type BonusUsageModule = typeof import('../../../domain/bonusUsage');
 let bonusUsagePromise: Promise<BonusUsageModule> | null = null;

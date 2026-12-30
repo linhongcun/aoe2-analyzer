@@ -1,5 +1,5 @@
-/** Full 56-civ team bonus section with solo/team scope & two-stage level badges (issue 2643). */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+/** Full 56-civ team bonus section with separated filter feedback and global coverage (issue 2692). */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   filterTeamBonusHighlights,
@@ -10,39 +10,103 @@ import {
   type TeamBonusHighlight,
   type TeamBonusScope,
 } from '../../../domain/dashboardCombatTeamBonuses';
-import { SectionFrame } from '../../../shared/ui/DashboardSectionShell';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { DashboardCivName, DashboardSegmented } from '../components/DashboardPrimitives';
 import { DashboardRankBar } from '../components/DashboardRankBar';
-import { useDashboardEntryState, useDashboardExpandFocus } from '../components/useDashboardFocus';
+import {
+  useDashboardEntryState,
+  useDashboardExpandFocus,
+  useDashboardRankCollapse,
+} from '../components/useDashboardFocus';
 
 type CategoryFilter = 'all' | TeamBonusCategory;
+const DEFAULT_FILTER_KEY = 'all|all||0|0';
+
+function renderOptionLabel(label: string, count: number) {
+  if (label.length <= 2) {
+    return (
+      <span className="team-opt-label nw">
+        {label} <span className="num">{count}</span>
+      </span>
+    );
+  }
+  const head = label.slice(0, -2);
+  const tail = label.slice(-2);
+  return (
+    <span className="team-opt-label">
+      {head}
+      <span className="nw">
+        {tail} <span className="num">{count}</span>
+      </span>
+    </span>
+  );
+}
+
+function focusAndRevealScope(target: HTMLButtonElement | null, groupWrap: HTMLElement | null): void {
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  const topbarBottom = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+  const safeTop = topbarBottom + 20;
+  const anchor = groupWrap ?? target;
+  const anchorRect = anchor.getBoundingClientRect();
+  const btnRect = target.getBoundingClientRect();
+  if (anchorRect.top < safeTop) {
+    window.scrollBy(0, anchorRect.top - safeTop);
+  } else if (btnRect.bottom > window.innerHeight - 12) {
+    window.scrollBy(0, btnRect.bottom - window.innerHeight + 12);
+  }
+}
 
 function TeamBonusCard({ row }: { row: TeamBonusHighlight }) {
   const tags = [
     { cls: 'category', label: row.categoryLabel },
-    ...(row.isTradeOnly ? [{ cls: 'trade', label: '纯团战商路' }] : row.isTradeRelated ? [{ cls: 'trade', label: '含单挑市场' }] : []),
+    ...(row.isTradeOnly
+      ? [{ cls: 'trade', label: '纯团战商路' }]
+      : row.isTradeRelated
+        ? [{ cls: 'trade', label: '含单挑市场' }]
+        : []),
     ...(row.ageLabel ? [{ cls: 'age', label: row.ageLabel }] : []),
     ...(row.hasWaterMapTag ? [{ cls: 'water', label: '水图' }] : []),
     ...(row.hasCompoundVisionTag ? [{ cls: 'vision', label: '兼含视野' }] : []),
   ];
   const pillCls = row.bonusLevel ? `level-${row.bonusLevel}` : 'level-pending';
   return (
-    <article className="combat-card combat-team-card" data-team-civ={row.civEn} data-category={row.category} data-dash-row>
+    <article
+      className="combat-card combat-team-card"
+      data-team-civ={row.civEn}
+      data-category={row.category}
+      data-dash-row
+    >
       <header className="combat-team-head">
-        <div className="combat-team-civ ds-row"><DashboardCivName en={row.civEn} /></div>
+        <h3 className="combat-team-civ ds-row">
+          <DashboardCivName en={row.civEn} />
+        </h3>
         <span className={`combat-level-pill ${pillCls}`}>{row.bonusLevelLabel}</span>
       </header>
-      <p className="combat-team-text"><NumWrappedText text={row.tbZh} /></p>
+      <p className="combat-team-text">
+        <NumWrappedText text={row.tbZh} />
+      </p>
       <div className="combat-tags ds-wrap" aria-label="团队加成标签">
-        {tags.map((t) => <span key={`${t.cls}-${t.label}`} className={`combat-tag ${t.cls}`}>{t.label}</span>)}
+        {tags.map((t) => (
+          <span key={`${t.cls}-${t.label}`} className={`combat-tag ${t.cls}`}>
+            {t.label}
+          </span>
+        ))}
       </div>
       <div className="combat-actions compact-row ds-wrap">
-        <Link className="combat-action compact primary" to={row.bonusHref} data-dash-return-key={`team:${row.civEn}:bonus`}>
+        <Link
+          className="combat-action compact primary"
+          to={row.bonusHref}
+          data-dash-return-key={`team:${row.civEn}:bonus`}
+        >
           团队加成证据
         </Link>
-        <Link className="combat-action compact" to={row.civHref} data-dash-return-key={`team:${row.civEn}:civ`}>
+        <Link
+          className="combat-action compact"
+          to={row.civHref}
+          data-dash-return-key={`team:${row.civEn}:civ`}
+        >
           文明详情
         </Link>
       </div>
@@ -86,12 +150,31 @@ export function CombatTeamBonusSection({
   const composing = useRef(false);
   const timer = useRef(0);
   const queryRef = useRef(query);
-  useEffect(() => { queryRef.current = query; }, [query]);
-  const clearTimer = useCallback(() => { if (timer.current) window.clearTimeout(timer.current); timer.current = 0; }, []);
-  const commitNow = useCallback((v: string) => { clearTimer(); const t = v.trim(); if (t !== queryRef.current) onQueryChange(t); }, [clearTimer, onQueryChange]);
-  const commitSoon = useCallback((v: string) => { clearTimer(); timer.current = window.setTimeout(() => commitNow(v), 350); }, [clearTimer, commitNow]);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+  const clearTimer = useCallback(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = 0;
+  }, []);
+  const commitNow = useCallback(
+    (v: string) => {
+      clearTimer();
+      const t = v.trim();
+      if (t !== queryRef.current) onQueryChange(t);
+    },
+    [clearTimer, onQueryChange],
+  );
+  const commitSoon = useCallback(
+    (v: string) => {
+      clearTimer();
+      timer.current = window.setTimeout(() => commitNow(v), 350);
+    },
+    [clearTimer, commitNow],
+  );
   useEffect(() => clearTimer, [clearTimer]);
 
+  const trimmedQuery = query.trim();
   const filtered = useMemo(
     () => filterTeamBonusHighlights(catalog.rows, { category, scope, query, waterOnly, ageOnly }),
     [catalog.rows, category, scope, query, waterOnly, ageOnly],
@@ -100,68 +183,142 @@ export function CombatTeamBonusSection({
   const [expandedMap, setExpandedMap] = useDashboardEntryState<Record<string, boolean>>('combat.team.expanded', {});
   const expanded = expandedMap[filterKey] === true;
   const visible = expanded ? filtered : filtered.slice(0, 12);
+
+  const scopeRef = useRef<HTMLDivElement>(null);
+  const scopeSlotRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocusRef = useRef<'clear' | 'retry' | null>(null);
   const expandFocus = useDashboardExpandFocus();
+  const collapseReturn = useDashboardRankCollapse();
+
+  const findScopeButton = useCallback((mode: 'first' | 'selected') => {
+    const slot = scopeSlotRef.current;
+    if (!slot) return null;
+    if (mode === 'selected') {
+      return (
+        slot.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ??
+        slot.querySelector<HTMLButtonElement>('button')
+      );
+    }
+    return slot.querySelector<HTMLButtonElement>('button');
+  }, []);
+
+  useLayoutEffect(() => {
+    const intent = pendingFocusRef.current;
+    if (!intent) return;
+    if (intent === 'clear' && filterKey === DEFAULT_FILTER_KEY) {
+      pendingFocusRef.current = null;
+      focusAndRevealScope(findScopeButton('first'), scopeSlotRef.current);
+    } else if (intent === 'retry' && levelState === 'loading') {
+      pendingFocusRef.current = null;
+      focusAndRevealScope(findScopeButton('selected'), scopeSlotRef.current);
+    }
+  }, [filterKey, levelState, findScopeButton]);
+
+  const handleClearFilters = () => {
+    clearTimer();
+    composing.current = false;
+    setDraftState({ query, draft: '' });
+    setExpandedMap((cur) => (cur[DEFAULT_FILTER_KEY] ? { ...cur, [DEFAULT_FILTER_KEY]: false } : cur));
+    pendingFocusRef.current = 'clear';
+    focusAndRevealScope(findScopeButton('first'), scopeSlotRef.current);
+    onClearFilters();
+  };
+
+  const handleRetryLevels = () => {
+    if (!onRetryLevels) return;
+    pendingFocusRef.current = 'retry';
+    focusAndRevealScope(findScopeButton('selected'), scopeSlotRef.current);
+    onRetryLevels();
+  };
 
   const scopeOptions = (Object.entries(TEAM_BONUS_SCOPE_LABELS) as [TeamBonusScope, string][]).map(([key, label]) => ({
     value: key,
-    label: `${label} ${catalog.countsByScope[key]}`,
+    label: renderOptionLabel(label, catalog.countsByScope[key]),
   }));
   const categoryOptions = [
-    { value: 'all' as const, label: `全部 ${catalog.totalCivs}` },
+    { value: 'all' as const, label: renderOptionLabel('全部', catalog.totalCivs) },
     ...(Object.entries(TEAM_BONUS_CATEGORY_LABELS) as [TeamBonusCategory, string][]).map(([key, label]) => ({
       value: key,
-      label: `${label} ${catalog.countsByCategory[key]}`,
+      label: renderOptionLabel(label, catalog.countsByCategory[key]),
     })),
   ];
 
+  const activeConditions: { key: string; label: string; isQuery?: boolean }[] = [];
+  if (scope !== 'all') activeConditions.push({ key: 'scope', label: `适用场景：${TEAM_BONUS_SCOPE_LABELS[scope]}` });
+  if (category !== 'all') {
+    activeConditions.push({ key: 'use', label: `用途：${TEAM_BONUS_CATEGORY_LABELS[category]}` });
+  }
+  if (trimmedQuery) activeConditions.push({ key: 'q', label: `关键词：${trimmedQuery}`, isQuery: true });
+  if (waterOnly) activeConditions.push({ key: 'water', label: '只看水图' });
+  if (ageOnly) activeConditions.push({ key: 'limited', label: '只看有时代限制' });
+
+  const rankConditions = [
+    scope === 'all' ? '全部场景' : TEAM_BONUS_SCOPE_LABELS[scope],
+    category === 'all' ? '全部用途' : TEAM_BONUS_CATEGORY_LABELS[category],
+    ...(waterOnly ? ['只看水图'] : []),
+    ...(ageOnly ? ['有时代限制'] : []),
+    ...(trimmedQuery ? [`搜索「${trimmedQuery}」`] : []),
+  ];
+
   return (
-    <SectionFrame
+    <section
       id="dash-combat-team-bonuses"
-      titleId="combat-team-title"
-      className="dash-topic combat-topic"
-      headClassName="dash-topic-head"
-      kicker="TEAM BONUS"
-      title="全 56 国团队加成"
-      desc={
-        <>
-          同时收录单排与团战全部 <span className="num nw">{catalog.totalCivs} 国</span>团队加成（单挑也生效{' '}
-          <span className="num nw">{catalog.countsByScope.solo}</span>、团战商路{' '}
-          <span className="num nw">{catalog.countsByScope['team-trade']}</span>、共享兵种/科技{' '}
-          <span className="num nw">{catalog.countsByScope['shared-unit']}</span>）。「已计入 / 部分计入 / 仅文本」只说明站内工具建模覆盖度，不代表实战强弱。
-        </>
-      }
+      className="dash-section dash-topic combat-topic team-bonus-root"
+      aria-labelledby="combat-team-title"
     >
+      <header className="combat-redline soft team-trade-callout">
+        <div className="team-trade-head">
+          <Icon name="info" />
+          <h2 id="combat-team-title" className="team-trade-title" tabIndex={-1}>
+            <span className="sr-only">团队加成筛选与</span>商路规则
+          </h2>
+        </div>
+        <div className="team-trade-facts">
+          <p>西班牙与孟加拉仅在团战商路生效。</p>
+          <p>波希米亚市场效率在单挑和团战均生效。</p>
+        </div>
+        <Link to="/dashboards/gold-and-cost#dash-econ-trade" className="team-trade-link">
+          查看商路对照
+        </Link>
+      </header>
+
       <div
+        ref={scopeRef}
         className="dash-rank-scope"
         data-testid="combat-team-bonuses"
         data-dash-rank-scope
         data-dash-rank-origin-title="combat-team-title"
         data-rank-expanded={expanded && visible.length > 0 ? 'true' : undefined}
       >
-        <div className="combat-redline soft team-trade-callout" role="note">
-          <Icon name="info" />
-          <p>
-            西班牙与孟加拉仅在团战商路生效；波希米亚市场效率在单挑和团战均生效。可切换「适用场景」筛选，或
-            <Link to="/dashboards/gold-and-cost#dash-econ-trade" className="team-trade-link">查看商路对照</Link>。
-          </p>
-        </div>
-
         {levelState === 'unavailable' && (
-          <div className="dash-fallback-banner" role="status">
+          <div className="dash-fallback-banner team-fallback-banner" role="status">
             <Icon name="info" />
-            <p>计入状态模块加载失败，当前显示「计入状态暂不可用」；全部 56 国团队加成列表不受影响。</p>
+            <p>计入状态暂不可用，仍可筛选团队加成。</p>
             {onRetryLevels && (
-              <button type="button" className="btn btn-secondary" onClick={onRetryLevels}>
+              <button type="button" className="btn btn-secondary team-retry-btn" onClick={handleRetryLevels}>
                 重试计入状态
               </button>
             )}
           </div>
         )}
 
-        <div className="combat-filter-panel team" aria-label="团队加成筛选">
-          <DashboardSegmented<TeamBonusScope> label="适用场景" value={scope} options={scopeOptions} onChange={onScopeChange} />
-          <DashboardSegmented<CategoryFilter> label="用途" value={category} options={categoryOptions} onChange={onCategoryChange} />
+        <div className="combat-filter-panel team" role="search" aria-label="团队加成筛选">
+          <div ref={scopeSlotRef} className="team-scope-slot">
+            <DashboardSegmented<TeamBonusScope>
+              label="适用场景"
+              value={scope}
+              options={scopeOptions}
+              onChange={onScopeChange}
+            />
+          </div>
+          <DashboardSegmented<CategoryFilter>
+            label="用途"
+            value={category}
+            options={categoryOptions}
+            onChange={onCategoryChange}
+            className="team-category-slot"
+          />
           <label className="combat-search">
             <span className="dash-control-label">搜索文明、加成或标签</span>
             <span className="combat-searchbox ds-surface ds-row">
@@ -170,43 +327,55 @@ export function CombatTeamBonusSection({
                 type="search"
                 maxLength={80}
                 value={draftState.draft}
-                onChange={(e) => { const v = e.currentTarget.value; setDraftState({ query, draft: v }); if (!composing.current) commitSoon(v); }}
-                onCompositionStart={() => { composing.current = true; clearTimer(); }}
-                onCompositionEnd={(e) => { composing.current = false; commitSoon(e.currentTarget.value); }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && !composing.current) commitNow(e.currentTarget.value); }}
-                onBlur={(e) => { if (!composing.current) commitNow(e.currentTarget.value); }}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  setDraftState({ query, draft: v });
+                  if (!composing.current) commitSoon(v);
+                }}
+                onCompositionStart={() => {
+                  composing.current = true;
+                  clearTimer();
+                }}
+                onCompositionEnd={(e) => {
+                  composing.current = false;
+                  commitSoon(e.currentTarget.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !composing.current && !e.nativeEvent.isComposing) {
+                    commitNow(e.currentTarget.value);
+                  }
+                }}
+                onBlur={(e) => {
+                  if (!composing.current) commitNow(e.currentTarget.value);
+                }}
                 placeholder="例如：视野、波斯、水图、贸易"
               />
             </span>
           </label>
-          <div className="combat-checks ds-wrap ds-text2-sm">
+          <div className="combat-checks ds-wrap ds-text2-sm" role="group" aria-label="附加筛选条件">
             <label className={`combat-check-chip${waterOnly ? ' is-checked' : ''}`}>
-              <input type="checkbox" checked={waterOnly} onChange={(e) => onWaterOnlyChange(e.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={waterOnly}
+                onChange={(e) => onWaterOnlyChange(e.currentTarget.checked)}
+              />
               {waterOnly && <Icon name="check" />}
-              <span>只看水图 <span className="num nw">({catalog.waterCount})</span></span>
+              <span className="nw">
+                只看水图 <span className="num">({catalog.waterCount})</span>
+              </span>
             </label>
             <label className={`combat-check-chip${ageOnly ? ' is-checked' : ''}`}>
-              <input type="checkbox" checked={ageOnly} onChange={(e) => onAgeOnlyChange(e.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={ageOnly}
+                onChange={(e) => onAgeOnlyChange(e.currentTarget.checked)}
+              />
               {ageOnly && <Icon name="check" />}
-              <span>只看有时代限制 <span className="num nw">({catalog.agePrereqCount})</span></span>
+              <span className="nw">
+                只看有时代限制 <span className="num">({catalog.agePrereqCount})</span>
+              </span>
             </label>
           </div>
-        </div>
-
-        <div className="combat-team-summary" role="status">
-          命中 <span className="num nw">{filtered.length} / {catalog.totalCivs}</span> 条 · 已显示{' '}
-          <span className="num nw">{visible.length}</span> 条
-          {levelState === 'ready' ? (
-            <>
-              ；工具已计入 <span className="num nw">{catalog.countsByLevel.all}</span>、部分计入{' '}
-              <span className="num nw">{catalog.countsByLevel.part}</span>、仅文字说明{' '}
-              <span className="num nw">{catalog.countsByLevel.none}</span>
-            </>
-          ) : levelState === 'loading' ? (
-            <>；正在加载计入状态…</>
-          ) : (
-            <>；计入状态暂不可用</>
-          )}
         </div>
 
         {expanded && visible.length > 0 && (
@@ -214,26 +383,42 @@ export function CombatTeamBonusSection({
             title="全文明团队加成"
             count={filtered.length}
             unit="条"
-            conditions={[
-              scope === 'all' ? '全部场景' : TEAM_BONUS_SCOPE_LABELS[scope],
-              category === 'all' ? '全部用途' : TEAM_BONUS_CATEGORY_LABELS[category],
-              ...(waterOnly ? ['只看水图'] : []),
-              ...(ageOnly ? ['有时代限制'] : []),
-              ...(query ? [`搜索「${query}」`] : []),
-            ]}
+            conditions={rankConditions}
             onCollapse={() => setExpandedMap((cur) => ({ ...cur, [filterKey]: false }))}
           />
         )}
 
+        <div className="combat-team-summary" role="status" aria-atomic="true">
+          <span className="combat-summary-hit">
+            命中 <span className="num nw">{filtered.length} 条</span>
+          </span>{' '}
+          <span className="combat-summary-shown">
+            已显示 <span className="num nw">{visible.length} 条</span>
+          </span>
+        </div>
+
         {visible.length ? (
-          <div ref={gridRef} className="combat-card-grid combat-team-grid ds-grid-2">
-            {visible.map((row) => <TeamBonusCard key={row.civEn} row={row} />)}
+          <div ref={gridRef} className="combat-card-grid combat-team-grid">
+            {visible.map((row) => (
+              <TeamBonusCard key={row.civEn} row={row} />
+            ))}
           </div>
         ) : (
-          <div className="combat-empty combat-empty-card" role="status">
-            <h3>未找到匹配{query ? `「${query}」` : ''}的团队加成</h3>
-            <p>请放宽适用场景、用途筛选或搜索关键词。</p>
-            <button type="button" className="btn btn-primary" onClick={() => { clearTimer(); setDraftState({ query, draft: '' }); onClearFilters(); }}>
+          <div className="combat-empty combat-empty-card">
+            <h3>没有同时符合以下条件的团队加成</h3>
+            {activeConditions.length > 0 && (
+              <ul className="team-empty-conditions" aria-label="当前筛选条件">
+                {activeConditions.map((cond) => (
+                  <li
+                    key={cond.key}
+                    className={`team-empty-condition${cond.isQuery ? ' is-query' : ''}`}
+                  >
+                    {cond.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="btn btn-primary team-clear-btn" onClick={handleClearFilters}>
               清除筛选
             </button>
           </div>
@@ -246,19 +431,61 @@ export function CombatTeamBonusSection({
               className="btn btn-secondary dash-expand-btn"
               aria-expanded={expanded}
               onClick={(e) => {
-                expandFocus({ resolveContainer: () => gridRef.current, expanded, viaKeyboard: e.detail === 0 });
-                setExpandedMap((cur) => ({ ...cur, [filterKey]: !expanded }));
+                if (expanded) {
+                  collapseReturn(() => scopeRef.current);
+                  setExpandedMap((cur) => ({ ...cur, [filterKey]: false }));
+                } else {
+                  expandFocus({ resolveContainer: () => gridRef.current, expanded: false, viaKeyboard: e.detail === 0 });
+                  setExpandedMap((cur) => ({ ...cur, [filterKey]: true }));
+                }
               }}
             >
               {expanded ? (
-                <>收起至前 <span className="num nw">12 条</span><Icon name="chevron-up" /></>
+                <>
+                  收起至前 <span className="num nw">12 条</span>
+                  <Icon name="chevron-up" />
+                </>
               ) : (
-                <>展开全部 <span className="num nw">{filtered.length} 条</span><Icon name="chevron-down" /></>
+                <>
+                  展开全部 <span className="num nw">{filtered.length} 条</span>
+                  <Icon name="chevron-down" />
+                </>
               )}
             </button>
           </div>
         )}
       </div>
-    </SectionFrame>
+
+      <section className="team-coverage" aria-labelledby="combat-team-coverage-title">
+        <h3 id="combat-team-coverage-title" className="team-coverage-title">
+          全部 <span className="num nw">{catalog.totalCivs} 个文明</span>（不随筛选变化）
+        </h3>
+        {levelState === 'ready' ? (
+          <dl className="team-coverage-stats">
+            <div className="team-coverage-item is-all">
+              <dt>工具已计入</dt>
+              <dd className="num nw">{catalog.countsByLevel.all}</dd>
+            </div>
+            <div className="team-coverage-item is-part">
+              <dt>部分计入</dt>
+              <dd className="num nw">{catalog.countsByLevel.part}</dd>
+            </div>
+            <div className="team-coverage-item is-none">
+              <dt>仅文本</dt>
+              <dd className="num nw">{catalog.countsByLevel.none}</dd>
+            </div>
+          </dl>
+        ) : levelState === 'loading' ? (
+          <p className="team-coverage-pending is-loading">
+            正在加载全部 <span className="num nw">{catalog.totalCivs} 个文明</span>的计入状态…
+          </p>
+        ) : (
+          <p className="team-coverage-pending is-unavailable">
+            全部 <span className="num nw">{catalog.totalCivs} 个文明</span>的计入状态暂不可用
+          </p>
+        )}
+        <p className="team-coverage-note">计入状态仅说明站内工具建模覆盖度，不代表实战强弱。</p>
+      </section>
+    </section>
   );
 }

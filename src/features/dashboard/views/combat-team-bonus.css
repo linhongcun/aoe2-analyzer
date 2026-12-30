@@ -1,0 +1,207 @@
+/* 团队加成看板专属样式（issue 2692）：全部规则严格限定在 #dash-combat-team-bonuses 内，颜色仅消费 tokens.css。 */
+section#dash-combat-team-bonuses.dash-topic {
+  margin: 0; padding: var(--space-4) var(--space-5); overflow: clip;
+  color: var(--color-text); scroll-margin-top: calc(var(--nav-h) + var(--space-4));
+}
+
+/* 顶部紧凑商路规则条（H2 回焦锚点与对照直链） */
+#dash-combat-team-bonuses .team-trade-callout {
+  display: flex; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3);
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent-border);
+  border-radius: var(--radius-md); padding: var(--space-1) var(--space-3); background: var(--color-link-soft);
+}
+#dash-combat-team-bonuses .team-trade-head { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; min-width: 0; }
+#dash-combat-team-bonuses .team-trade-head .ic { flex: 0 0 auto; width: 18px; height: 18px; color: var(--color-link); }
+#dash-combat-team-bonuses .team-trade-callout h2.team-trade-title {
+  margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-sm);
+  font-weight: 700; line-height: 1.4; white-space: nowrap; scroll-margin-top: calc(var(--nav-h) + var(--space-5));
+}
+#dash-combat-team-bonuses .team-trade-callout h2.team-trade-title:focus-visible {
+  outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-sm); box-shadow: none;
+}
+#dash-combat-team-bonuses .team-trade-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); flex: 1 1 auto; min-width: 0; }
+#dash-combat-team-bonuses .team-trade-facts p { margin: 0; color: var(--color-text); font-size: var(--fs-sm); line-height: 1.45; }
+#dash-combat-team-bonuses .team-trade-link {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-width: 44px; min-height: 44px; margin-left: 0; padding: 0 var(--space-1); color: var(--color-link);
+  font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; text-decoration: underline;
+  text-underline-offset: 2px; white-space: nowrap; scroll-margin-top: calc(var(--nav-h) + var(--space-3));
+}
+
+/* 计入状态不可用降级条与自适应重试按钮 */
+#dash-combat-team-bonuses .team-fallback-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0 0 var(--space-3);
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-warn);
+  border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--color-warn-soft);
+}
+#dash-combat-team-bonuses .team-fallback-banner .ic { flex: 0 0 auto; width: 18px; height: 18px; color: var(--color-warn); }
+#dash-combat-team-bonuses .team-fallback-banner p { flex: 1 1 220px; margin: 0; color: var(--color-text); font-size: var(--fs-sm); line-height: 1.5; }
+#dash-combat-team-bonuses .team-fallback-banner button.team-retry-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: auto; height: auto; min-width: 44px; min-height: 44px; border-radius: var(--radius-pill);
+  padding: var(--space-2) var(--space-4); white-space: nowrap;
+}
+
+/* 筛选面板 */
+#dash-combat-team-bonuses .combat-filter-panel.team {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3) var(--space-4);
+  margin: 0 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  padding: var(--space-3); background: var(--color-surface-2);
+}
+#dash-combat-team-bonuses .team-scope-slot, #dash-combat-team-bonuses .team-category-slot {
+  grid-column: 1 / -1; min-width: 0; scroll-margin-top: calc(var(--nav-h) + var(--space-5));
+}
+#dash-combat-team-bonuses .dash-segmented-wrap { display: grid; gap: var(--space-1); min-width: 0; }
+#dash-combat-team-bonuses .dash-control-label { color: var(--color-muted); font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; }
+#dash-combat-team-bonuses .dash-segmented {
+  display: inline-flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0;
+  border-radius: var(--radius-md); padding: var(--space-1); background: var(--color-control);
+}
+#dash-combat-team-bonuses .dash-segmented button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border: 1px solid transparent; border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3);
+  background: transparent; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.3;
+  text-align: center; text-wrap: balance; scroll-margin-top: calc(var(--nav-h) + var(--space-3));
+}
+#dash-combat-team-bonuses .dash-segmented button:not(.on):hover { border-color: var(--color-border); background: var(--color-surface); color: var(--color-text); }
+#dash-combat-team-bonuses .team-opt-label { min-width: 0; line-height: 1.3; }
+
+#dash-combat-team-bonuses .combat-search { display: grid; gap: var(--space-1); grid-column: 1; min-width: 0; max-width: 520px; }
+#dash-combat-team-bonuses .combat-searchbox {
+  display: flex; align-items: center; gap: var(--space-2); min-height: 44px;
+  border: 1px solid var(--color-control-border); border-radius: var(--radius-md); padding: 0 var(--space-3); background: var(--color-surface);
+}
+#dash-combat-team-bonuses .combat-searchbox:focus-within { border-color: var(--color-accent); outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: var(--focus-ring); }
+#dash-combat-team-bonuses .combat-searchbox .ic { flex: 0 0 auto; width: 18px; height: 18px; color: var(--color-muted); }
+#dash-combat-team-bonuses .combat-searchbox input {
+  width: 100%; min-width: 0; min-height: 42px; border: 0; padding: 0;
+  background: transparent; color: var(--color-text); font-size: var(--fs-sm); outline: none; box-shadow: none;
+}
+#dash-combat-team-bonuses .combat-searchbox input::placeholder { color: var(--color-placeholder); }
+#dash-combat-team-bonuses .combat-searchbox input:focus-visible { outline: none; box-shadow: none; }
+
+#dash-combat-team-bonuses .combat-checks { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+#dash-combat-team-bonuses .combat-check-chip {
+  position: relative; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-pill);
+  padding: 0 var(--space-3); background: var(--color-surface); color: var(--color-text-2);
+  font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; cursor: pointer;
+}
+#dash-combat-team-bonuses .combat-check-chip:hover { border-color: var(--color-accent-border); color: var(--color-text); }
+#dash-combat-team-bonuses .combat-check-chip.is-checked { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-text); }
+#dash-combat-team-bonuses .combat-check-chip input { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; }
+#dash-combat-team-bonuses .combat-check-chip input:focus-visible { outline: none; box-shadow: none; }
+#dash-combat-team-bonuses .combat-check-chip:has(input:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: var(--focus-ring); }
+#dash-combat-team-bonuses .combat-check-chip .ic { flex: 0 0 auto; width: 14px; height: 14px; color: var(--color-accent); }
+
+/* 吸顶展开栏与当前筛选反馈（直连首卡/空态 8px） */
+#dash-combat-team-bonuses div.dash-rank-context { margin-bottom: var(--space-2); }
+#dash-combat-team-bonuses .combat-team-summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.4;
+}
+#dash-combat-team-bonuses .combat-summary-hit { color: var(--color-accent); font-size: var(--fs-body); font-weight: 700; }
+#dash-combat-team-bonuses .combat-summary-shown { color: var(--color-muted); font-size: var(--fs-sm); font-weight: 600; }
+
+/* 卡片网格与单卡 */
+#dash-combat-team-bonuses .combat-team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
+#dash-combat-team-bonuses .combat-card.combat-team-card {
+  display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4);
+  background: var(--color-surface); box-shadow: var(--shadow-1);
+}
+#dash-combat-team-bonuses .combat-team-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+#dash-combat-team-bonuses .combat-team-civ {
+  display: inline-flex; align-items: center; margin: 0; min-width: 0;
+  color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-body); font-weight: 700; line-height: 1.3;
+}
+#dash-combat-team-bonuses .combat-level-pill, #dash-combat-team-bonuses .combat-tag {
+  display: inline-flex; align-items: center; min-height: 24px; border-radius: var(--radius-pill);
+  padding: 2px var(--space-2); font-size: var(--fs-xs); font-weight: 700; line-height: 1.25; white-space: nowrap;
+}
+#dash-combat-team-bonuses .combat-level-pill.level-all { background: var(--color-good-soft); color: var(--color-good); }
+#dash-combat-team-bonuses .combat-level-pill.level-part { background: var(--color-warn-soft); color: var(--color-warn); }
+#dash-combat-team-bonuses .combat-level-pill.level-none { background: var(--color-control); color: var(--color-text-2); }
+#dash-combat-team-bonuses .combat-level-pill.level-pending { border: 1px dashed var(--color-control-border); background: var(--color-surface-2); color: var(--color-text-2); }
+#dash-combat-team-bonuses .combat-team-text { margin: 0; min-height: 0; color: var(--color-text); font-size: var(--fs-detail-micro); line-height: 1.55; }
+#dash-combat-team-bonuses .combat-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+#dash-combat-team-bonuses .combat-tag.category { background: var(--color-accent-soft); color: var(--color-accent); }
+#dash-combat-team-bonuses .combat-tag.trade { background: var(--color-warn-soft); color: var(--color-warn); }
+#dash-combat-team-bonuses .combat-tag:is(.age, .water, .vision) { background: var(--color-control); color: var(--color-text-2); }
+#dash-combat-team-bonuses .combat-actions.compact-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-1); }
+#dash-combat-team-bonuses .combat-action {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3);
+  background: var(--color-surface); color: var(--color-link); font-size: var(--fs-sm); font-weight: 700; line-height: 1.25;
+  text-decoration: none; white-space: nowrap;
+}
+#dash-combat-team-bonuses .combat-action:hover { border-color: var(--color-accent-border); background: var(--color-surface-2); }
+#dash-combat-team-bonuses .combat-action.primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+#dash-combat-team-bonuses .combat-action.primary:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
+
+/* 零命中空态与展开收起 */
+#dash-combat-team-bonuses .combat-empty.combat-empty-card {
+  display: grid; justify-items: center; gap: var(--space-3); border: 1px dashed var(--color-control-border);
+  border-radius: var(--radius-lg); padding: var(--space-5) var(--space-4); background: var(--color-surface); text-align: center;
+}
+#dash-combat-team-bonuses .combat-empty-card h3 { margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
+#dash-combat-team-bonuses .team-empty-conditions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); max-width: 100%; margin: 0; padding: 0; list-style: none; }
+#dash-combat-team-bonuses .team-empty-condition {
+  max-width: 100%; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-1) var(--space-3);
+  background: var(--color-surface-2); color: var(--color-text); font-size: var(--fs-sm); line-height: 1.45; overflow-wrap: anywhere; text-align: left;
+}
+#dash-combat-team-bonuses .team-clear-btn, #dash-combat-team-bonuses .dash-expand-btn { min-width: 44px; min-height: 44px; }
+#dash-combat-team-bonuses .combat-expand-row { display: flex; justify-content: center; margin-top: var(--space-4); }
+
+/* 独立常显全库 56 国工具覆盖度 */
+#dash-combat-team-bonuses .team-coverage {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title stats' 'note stats';
+  align-items: center; gap: var(--space-1) var(--space-6); margin-top: var(--space-6);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); background: var(--color-surface-2);
+}
+#dash-combat-team-bonuses h3.team-coverage-title { grid-area: title; margin: 0; color: var(--color-text); font-family: var(--font-sans); font-size: var(--fs-body); font-weight: 700; line-height: 1.35; }
+#dash-combat-team-bonuses .team-coverage-note { grid-area: note; margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.5; }
+#dash-combat-team-bonuses .team-coverage-stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(96px, 1fr)); gap: var(--space-2); margin: 0; }
+#dash-combat-team-bonuses .team-coverage-item { display: grid; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--color-surface); text-align: center; }
+#dash-combat-team-bonuses .team-coverage-item dt { color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; line-height: 1.3; white-space: nowrap; }
+#dash-combat-team-bonuses .team-coverage-item dd { margin: 0; font-family: var(--font-num); font-size: var(--fs-h3); font-weight: 800; line-height: 1.2; }
+#dash-combat-team-bonuses .team-coverage-item.is-all { border-top: 3px solid var(--color-good); }
+#dash-combat-team-bonuses .team-coverage-item.is-all dd { color: var(--color-good); }
+#dash-combat-team-bonuses .team-coverage-item.is-part { border-top: 3px solid var(--color-warn); }
+#dash-combat-team-bonuses .team-coverage-item.is-part dd { color: var(--color-warn); }
+#dash-combat-team-bonuses .team-coverage-item.is-none { border-top: 3px solid var(--color-control-border); }
+#dash-combat-team-bonuses .team-coverage-item.is-none dd { color: var(--color-text); }
+#dash-combat-team-bonuses .team-coverage-pending {
+  grid-area: stats; margin: 0; border: 1px dashed var(--color-control-border); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3); background: var(--color-surface); color: var(--color-text-2);
+  font-size: var(--fs-sm); font-weight: 600; line-height: 1.45;
+}
+#dash-combat-team-bonuses .team-coverage-pending.is-unavailable { border-color: var(--color-warn); background: var(--color-warn-soft); color: var(--color-text); }
+
+/* 响应式：721-1050 两列；<=720 单列紧凑 */
+@media (max-width: 1050px) {
+  #dash-combat-team-bonuses .combat-team-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  section#dash-combat-team-bonuses.dash-topic { padding: var(--space-3); }
+  #dash-combat-team-bonuses .team-trade-callout {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'head link' 'facts facts';
+    align-items: center; gap: 2px var(--space-2); padding: var(--space-1) var(--space-3) var(--space-2);
+  }
+  #dash-combat-team-bonuses .team-trade-head { grid-area: head; }
+  #dash-combat-team-bonuses .team-trade-link { grid-area: link; justify-self: end; }
+  #dash-combat-team-bonuses .team-trade-facts { grid-area: facts; display: grid; gap: 2px; }
+  #dash-combat-team-bonuses .team-fallback-banner button.team-retry-btn, #dash-combat-team-bonuses .team-clear-btn { width: 100%; }
+  #dash-combat-team-bonuses .combat-filter-panel.team { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); padding: var(--space-3); }
+  #dash-combat-team-bonuses .combat-filter-panel.team .dash-segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #dash-combat-team-bonuses .combat-filter-panel.team .dash-segmented button { padding: var(--space-1) var(--space-2); }
+  #dash-combat-team-bonuses .combat-search { max-width: none; }
+  #dash-combat-team-bonuses .combat-checks { grid-column: 1; justify-content: flex-start; }
+  #dash-combat-team-bonuses .combat-check-chip { padding: 0 var(--space-2); }
+  #dash-combat-team-bonuses .combat-team-grid { grid-template-columns: 1fr; gap: var(--space-3); }
+  #dash-combat-team-bonuses .combat-card.combat-team-card { padding: var(--space-3); }
+  #dash-combat-team-bonuses .combat-action { flex: 1 1 auto; }
+  #dash-combat-team-bonuses .team-coverage { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'title' 'stats' 'note'; gap: var(--space-3); padding: var(--space-3); }
+  #dash-combat-team-bonuses .team-coverage-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #dash-combat-team-bonuses .team-coverage-item { padding: var(--space-2) var(--space-1); }
+}
