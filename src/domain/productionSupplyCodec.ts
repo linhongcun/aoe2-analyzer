@@ -1,10 +1,9 @@
 import { clampSaxonControlled, formatFrontlineParam, isValidFrontlinePeriod, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
-import { setIfNotDefault } from '../shared/utils/queryCodec';
+import { asSearchParams, setIfNotDefault } from '../shared/utils/queryCodec';
 import type { ProductionConfig, ProductionContext } from './productionCatalog';
 import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
 import { fishingTechEarliestAge } from './productionSupplyGather';
 import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_SOURCES, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS, SUPPLY_FOOD_TASKS, type FishingSource, type FoodGatherTask, type ProductionSupplyConfig } from './productionSupplyTypes';
-import { asSearchParams } from './shared/queryCodec';
 
 export const SUPPLY_URL_NOTICE = '链接中部分不适用于当前文明或时代的供给参数（如大乘佛教）已按默认值忽略；其余配置已正常还原。';
 

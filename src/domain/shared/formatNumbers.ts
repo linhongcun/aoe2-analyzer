@@ -23,7 +23,9 @@ export function roundTo(value: number, digits = 0): number {
   if (!Number.isFinite(value)) return 0;
   const d = Math.max(0, Math.min(12, Math.trunc(digits)));
   const factor = 10 ** d;
-  return normalizeZero(Math.round(value * factor) / factor);
+  const scaled = value * factor;
+  if (!Number.isFinite(scaled)) return normalizeZero(value);
+  return normalizeZero(Math.round(scaled) / factor);
 }
 
 /** 固定保留两位小数的数值四舍五入（消除负零）。 */

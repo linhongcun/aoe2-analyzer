@@ -97,7 +97,6 @@ const SHARED_DOMAIN_KIT_FILES = new Set([
   'src/domain/ratings.ts',
   'src/domain/farmPhysicsConstants.ts',
   'src/domain/mechanismExclusions.ts',
-  'src/domain/shared/queryCodec.ts',
   'src/domain/hpFormat.ts',
 ]);
 

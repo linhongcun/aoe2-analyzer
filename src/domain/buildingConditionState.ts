@@ -17,7 +17,7 @@ import {
 import { prereqChain } from './prereq';
 import { productionTechAge } from './productionTechAge';
 import { AGE_ZH } from './ratings';
-import { asSearchParams, parseIdListParam } from './shared/queryCodec';
+import { asSearchParams, parseIdListParam } from '../shared/utils/queryCodec';
 import { civZhOf } from './shared/formatNumbers';
 import {
   applicableSimCostTechs,

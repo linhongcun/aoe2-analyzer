@@ -6,8 +6,7 @@ import type { CustomBuildOverrides, CustomMarketGoal, CustomPhaseSplits, FeudalT
 import type { DistanceTier, MapHerdPresetId } from '../../../domain/mapModelTypes';
 import { isNomadTrialPublicEnabled, shouldAutoStripWaterGoals, type SandboxMapCapability, type SandboxMapOrigin } from '../../../domain/sandboxMapCapability';
 import { cloneInitialSetupConfig, DEFAULT_INITIAL_SETUP_CONFIG, type InitialSetupConfig } from '../../../domain/sandboxStartConfig';
-import { parseIntParam } from '../../../domain/shared/queryCodec';
-import { appendExtraParams, hashRouteUrl, partitionExtraParams, pushUnique, setIfNotDefault, splitCsvTokens } from '../../../shared/utils/queryCodec';
+import { appendExtraParams, hashRouteUrl, parseIntParam, partitionExtraParams, pushUnique, setIfNotDefault, splitCsvTokens } from '../../../shared/utils/queryCodec';
 import { decodePresetHarassmentParam } from '../harassmentPresets';
 import {
   hasPendingSandboxLegacyClean,
