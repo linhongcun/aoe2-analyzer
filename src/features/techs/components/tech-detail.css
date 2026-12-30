@@ -112,7 +112,7 @@
 #tech :is(a, button, input, summary):not(nav.detail-chapters *):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 
 /* 两栏主网格与响应式断点 */
-#tech .ds-shell > nav.detail-chapters { z-index: 12; }
+#tech .ds-shell > nav.detail-chapters { z-index: var(--z-sticky-toolbar); }
 @media (min-width: 1101px) {
   #tech .ds-grid.has-aside { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 20px; }
 }
@@ -225,7 +225,7 @@
 
 /* 侧栏：研究条件卡 */
 #tech .td-research { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; }
-#tech .td-research-card { position: sticky; z-index: 5; display: flex; flex-direction: column; gap: var(--space-4); }
+#tech .td-research-card { position: sticky; z-index: var(--z-sticky); display: flex; flex-direction: column; gap: var(--space-4); }
 #tech .td-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; }
 #tech .td-card-head .ds-card-title { margin: 0; }
 #tech .td-clear-mini {

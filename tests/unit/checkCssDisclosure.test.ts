@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error scripts/check-css.mjs is a native Node ESM module without declaration.
-import { checkCssDirectory, expandSelectorBranches, findUndefinedColorVars, findUnsafeSummaryRules } from '../../scripts/check-css.mjs';
+import { checkCssDirectory, expandSelectorBranches, findMagicZIndex, findUndefinedColorVars, findUndefinedZIndexVars, findUnsafeSummaryRules } from '../../scripts/check-css.mjs';
 
 describe('check-css 原生折叠标题静态守卫', () => {
   it('正确展开逗号组合与 :where() / :is() 选择器', () => {
@@ -61,11 +61,73 @@ describe('check-css 原生折叠标题静态守卫', () => {
     expect(findUnsafeSummaryRules(css)).toEqual([]);
   });
 
-  it('当前 src/ 全部 CSS 文件通过语法、折叠提示与未定义颜色变量守卫', () => {
+  it('当前 src/ 全部 CSS 文件通过语法、折叠提示、未定义颜色/层级变量与魔法 z-index 守卫', () => {
     const res = checkCssDirectory('src');
     expect(res.syntaxErrors).toBe(0);
     expect(res.disclosureViolations).toEqual([]);
     expect(res.undefinedColorVars).toEqual([]);
+    expect(res.zIndexViolations).toEqual([]);
+    expect(res.undefinedZIndexVars).toEqual([]);
+  });
+
+  it('拦截裸数字全局层级与非法 calc/回退 z-index，放行关键字、局部 -1/0/1/2/3 与 --z-* 令牌', () => {
+    const ok = `
+      .a { z-index: auto; }
+      .b { z-index: inherit; }
+      .c { z-index: -1; }
+      .d { z-index: 0; }
+      .e { z-index: 1; }
+      .f { z-index: 2; }
+      .g { z-index: 3; }
+      .h { z-index: var(--z-header); }
+      .i { z-index: calc(var(--z-picker) + 1); }
+      .j { z-index: calc(var(--z-sticky-header) - 1); }
+      .k { z-index: var(--z-modal) !important; }
+      :root { --z-header: 20; --z-picker: 60; --z-sticky-header: 8; --z-modal: 60; }
+    `;
+    expect(findMagicZIndex(ok)).toEqual([]);
+
+    const bad = `
+      .a { z-index: 4; }
+      .b { z-index: 60; }
+      .c { z-index: -2; }
+      .d { z-index: 9999; }
+      .e { z-index: var(--z-header, 20); }
+      .f { z-index: calc(var(--z-header) + 10); }
+      .g { z-index: calc(10 + 20); }
+      .h { z-index: var(--custom-z); }
+    `;
+    expect(findMagicZIndex(bad, 'bad.css').map((v: { line: number; value: string }) => [v.line, v.value])).toEqual([
+      [2, '4'],
+      [3, '60'],
+      [4, '-2'],
+      [5, '9999'],
+      [6, 'var(--z-header, 20)'],
+      [7, 'calc(var(--z-header) + 10)'],
+      [8, 'calc(10 + 20)'],
+      [9, 'var(--custom-z)'],
+    ]);
+  });
+
+  it('检测未定义 --z-* 变量引用（含 calc 表达式）并放行已定义令牌与别名', () => {
+    const violations = findUndefinedZIndexVars([
+      {
+        file: 'z.css',
+        text: `
+          .ok { z-index: var(--z-defined); }
+          .bad1 { z-index: var(--z-missing); }
+          .bad2 { z-index: calc(var(--z-missing-calc) + 1); }
+        `,
+      },
+      {
+        file: 'tokens.css',
+        text: ':root { --z-defined: 20; }',
+      },
+    ]);
+    expect(violations).toEqual([
+      { file: 'z.css', line: 3, variable: '--z-missing' },
+      { file: 'z.css', line: 4, variable: '--z-missing-calc' },
+    ]);
   });
 
   it('检测未定义 --color-* 变量引用（含多行、嵌套与回退），并放行跨文件定义、字符串、注释和非颜色变量', () => {

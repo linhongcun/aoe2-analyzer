@@ -1,4 +1,4 @@
-// CSS 语法检查、原生折叠标题守卫与未定义 --color-* 变量守卫；超过 800 物理行只告警，任一语法或守卫失败退出 1。
+// CSS 语法检查、原生折叠标题守卫、未定义 --color-* / --z-* 变量守卫与魔法 z-index 守卫；超过 800 物理行只告警，任一语法或守卫失败退出 1。
 import { readFileSync } from 'node:fs';
 import postcss from 'postcss';
 import { countPhysicalLines, isDirectRun, walkFiles } from './lib/fs-walk.mjs';
@@ -294,10 +294,11 @@ function stripCssStrings(value) {
   return out;
 }
 
-function extractColorVarRefs(value) {
+function extractVarRefsByPrefix(value, prefix) {
   const clean = stripCssStrings(value);
   const refs = [];
-  const re = /\bvar\(\s*(--color-[a-zA-Z0-9_-]+)/g;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\bvar\\(\\s*(${escaped}[a-zA-Z0-9_-]+)`, 'g');
   let match;
   while ((match = re.exec(clean)) !== null) {
     const varStart = match.index + match[0].indexOf(match[1]);
@@ -307,8 +308,41 @@ function extractColorVarRefs(value) {
   return refs;
 }
 
-/** 扫描一组已解析 CSS 文件中的未定义 --color-* 自定义属性引用（回退不掩盖未定义）。 */
-export function findUndefinedColorVars(entries) {
+const ALLOWED_Z_KEYWORDS = new Set(['auto', 'inherit', 'initial', 'unset', 'revert', 'revert-layer']);
+const LOCAL_Z_INT_RE = /^(?:-1|[0123])$/;
+const Z_TOKEN_VAR_RE = /^var\(\s*--z-[a-zA-Z0-9_-]+\s*\)$/;
+const Z_TOKEN_CALC_RE = /^calc\(\s*var\(\s*--z-[a-zA-Z0-9_-]+\s*\)\s*(?:[+-]\s*[0-3]\s*)?\)$/;
+
+/** 判断单个 z-index 声明值是否符合 --z-* 令牌或局部堆叠（-1/0/1/2/3）规则。 */
+export function isAllowedZIndexValue(rawValue) {
+  const value = String(rawValue ?? '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/!important/gi, '')
+    .trim();
+  if (!value) return false;
+  if (ALLOWED_Z_KEYWORDS.has(value.toLowerCase())) return true;
+  if (LOCAL_Z_INT_RE.test(value)) return true;
+  if (Z_TOKEN_VAR_RE.test(value)) return true;
+  return Z_TOKEN_CALC_RE.test(value);
+}
+
+/** 扫描 CSS 中绕过 --z-* 令牌的全局裸数字 z-index 声明（放行关键字与 -1/0/1/2/3 局部堆叠）。 */
+export function findMagicZIndex(cssText, from = '<inline>') {
+  const root = postcss.parse(cssText, { from });
+  const violations = [];
+  root.walkDecls(/^z-index$/i, (decl) => {
+    if (!isAllowedZIndexValue(decl.value)) {
+      violations.push({
+        file: from,
+        line: decl.source?.start?.line ?? 1,
+        value: decl.value.trim(),
+      });
+    }
+  });
+  return violations;
+}
+
+function findUndefinedVarsByPrefix(entries, prefix) {
   const defined = new Set();
   const parsed = entries.map((entry) => {
     const root = entry.root ?? postcss.parse(entry.text, { from: entry.file });
@@ -321,7 +355,7 @@ export function findUndefinedColorVars(entries) {
   for (const { file, root } of parsed) {
     root.walkDecls((decl) => {
       const baseLine = decl.source?.start?.line ?? 1;
-      for (const ref of extractColorVarRefs(decl.value)) {
+      for (const ref of extractVarRefsByPrefix(decl.value, prefix)) {
         if (!defined.has(ref.variable)) {
           violations.push({ file, line: baseLine + ref.lineOffset, variable: ref.variable });
         }
@@ -331,10 +365,21 @@ export function findUndefinedColorVars(entries) {
   return violations;
 }
 
+/** 扫描一组已解析 CSS 文件中的未定义 --color-* 自定义属性引用（回退不掩盖未定义）。 */
+export function findUndefinedColorVars(entries) {
+  return findUndefinedVarsByPrefix(entries, '--color-');
+}
+
+/** 扫描一组已解析 CSS 文件中的未定义 --z-* 自定义属性引用（回退不掩盖未定义）。 */
+export function findUndefinedZIndexVars(entries) {
+  return findUndefinedVarsByPrefix(entries, '--z-');
+}
+
 export function checkCssDirectory(dir = 'src') {
   const files = walkFiles(dir, { filter: (p) => p.endsWith('.css') });
   let syntaxErrors = 0;
   const disclosureViolations = [];
+  const zIndexViolations = [];
   const parsedEntries = [];
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
@@ -343,26 +388,37 @@ export function checkCssDirectory(dir = 'src') {
     try {
       const root = postcss.parse(text, { from: f });
       parsedEntries.push({ file: f, root });
-      const found = findUnsafeSummaryRules(text, f);
-      disclosureViolations.push(...found);
+      disclosureViolations.push(...findUnsafeSummaryRules(text, f));
+      zIndexViolations.push(...findMagicZIndex(text, f));
     } catch (e) {
       syntaxErrors++;
       console.error(`${f}:${e.line ?? '?'}:${e.column ?? '?'} ${e.reason ?? e.message}`);
     }
   }
   const undefinedColorVars = findUndefinedColorVars(parsedEntries);
-  return { filesCount: files.length, syntaxErrors, disclosureViolations, undefinedColorVars };
+  const undefinedZIndexVars = findUndefinedZIndexVars(parsedEntries);
+  return { filesCount: files.length, syntaxErrors, disclosureViolations, undefinedColorVars, zIndexViolations, undefinedZIndexVars };
 }
 
 if (isDirectRun(import.meta.url)) {
-  const { filesCount, syntaxErrors, disclosureViolations, undefinedColorVars } = checkCssDirectory(process.argv[2] ?? 'src');
+  const { filesCount, syntaxErrors, disclosureViolations, undefinedColorVars, zIndexViolations, undefinedZIndexVars } = checkCssDirectory(
+    process.argv[2] ?? 'src',
+  );
   for (const v of disclosureViolations) {
     console.error(`${v.file}:${v.line} [${v.reason}] "${v.selector}" (${v.decls.join(', ')}) 缺少 .ds-disclosure 或显式开合指示约定`);
   }
   for (const v of undefinedColorVars) {
     console.error(`${v.file}:${v.line} 未定义的颜色变量 ${v.variable}`);
   }
-  const totalBad = syntaxErrors + disclosureViolations.length + undefinedColorVars.length;
-  console.log(`CSS 检查：${filesCount} 个文件，${syntaxErrors} 个语法错误，${disclosureViolations.length} 个折叠提示违规，${undefinedColorVars.length} 个未定义颜色变量`);
+  for (const v of zIndexViolations) {
+    console.error(`${v.file}:${v.line} 禁止裸数字/非令牌 z-index: ${v.value}（请改用 src/shared/styles/tokens.css 中的 --z-* 令牌；仅允许关键字与 -1/0/1/2/3 局部堆叠）`);
+  }
+  for (const v of undefinedZIndexVars) {
+    console.error(`${v.file}:${v.line} 未定义的层级变量 ${v.variable}`);
+  }
+  const totalBad = syntaxErrors + disclosureViolations.length + undefinedColorVars.length + zIndexViolations.length + undefinedZIndexVars.length;
+  console.log(
+    `CSS 检查：${filesCount} 个文件，${syntaxErrors} 个语法错误，${disclosureViolations.length} 个折叠提示违规，${undefinedColorVars.length} 个未定义颜色变量，${zIndexViolations.length} 个魔法 z-index 违规，${undefinedZIndexVars.length} 个未定义层级变量`,
+  );
   process.exit(totalBad ? 1 : 0);
 }

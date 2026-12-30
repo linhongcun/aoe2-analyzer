@@ -170,7 +170,7 @@
 #duel .br-marker-event-time { display: block; margin-top: 1px; font-size: var(--fs-xs); font-weight: 500; opacity: 0.9; }
 #duel .br-marker-more { flex: 0 0 auto; align-self: center; height: auto; }
 #duel .br-marker-dialog-backdrop {
-  position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--color-scrim);
+  position: fixed; inset: 0; z-index: var(--z-modal-top); display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--color-scrim);
 }
 #duel .br-marker-dialog {
   width: min(520px, 100%); max-height: min(680px, calc(100vh - 40px)); overflow: auto; padding: 16px; border: 1px solid var(--color-border);

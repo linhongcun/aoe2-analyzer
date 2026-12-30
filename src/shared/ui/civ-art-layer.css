@@ -11,10 +11,10 @@
   overflow: visible;
 }
 .civ-art-host > :not(.civ-art-clip) { position: relative; }
-.civ-art-host:has(.pk-pop) { z-index: 18; }
-.civ-art-host:has(.cp-panel) { z-index: 40; }
+.civ-art-host:has(.pk-pop) { z-index: var(--z-popover-host); }
+.civ-art-host:has(.cp-panel) { z-index: var(--z-header-open); }
 @media (max-width: 900px) {
-  .civ-art-host:has(.cp-panel) { z-index: 45; }
+  .civ-art-host:has(.cp-panel) { z-index: var(--z-popover-host-mobile); }
 }
 .civ-art-clip {
   position: absolute;

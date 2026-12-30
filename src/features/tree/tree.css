@@ -17,7 +17,7 @@
 .tcell.unit-identity.onlyB { --diff-ring: var(--color-bad); }
 .tcell.unit-identity.onlyB, .tcell:is(.uq, .rg).onlyB { opacity: 1; }
 .tcell.uq:is(.onlyA, .onlyB), .tcell.unit-identity:is(.onlyA, .onlyB):not(:focus-visible) { box-shadow: none; }
-.tcell.unit-identity:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; z-index: 4; }
+.tcell.unit-identity:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; z-index: var(--z-raised); }
 .tcell.unit-identity:is(.onlyA, .onlyB):focus-visible { box-shadow: 0 0 0 1px var(--color-surface), 0 0 0 4px var(--diff-ring); outline-offset: 5px; }
 .tbld .tbld-name { display: block; line-height: var(--lh-tight); white-space: nowrap; }
 .tbld.has-kind { overflow: visible; }
@@ -25,7 +25,7 @@
 .tbld-kind { font-size: var(--fs-xs); font-weight: 600; }
 .tbld-kind.is-uq, .tother-kind.is-uq { color: var(--color-accent); }
 .tbld-kind.is-rg, .tother-kind.is-rg { color: var(--color-text-2); }
-.tbld.t-jump { overflow: visible; z-index: 4; outline: 2px dashed var(--color-text); outline-offset: 2px; }
+.tbld.t-jump { overflow: visible; z-index: var(--z-raised); outline: 2px dashed var(--color-text); outline-offset: 2px; }
 
 /* 节点与建筑头首帧短名、加载与不可用态区分（issue 2617） */
 .tbld-media { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 2px auto; pointer-events: none; }
@@ -58,7 +58,7 @@
   background: var(--color-muted); color: var(--color-surface); font-size: var(--fs-xs); font-weight: 600; line-height: 12px; white-space: nowrap;
 }
 .tcell.is-media-ready .tcell-fallback { opacity: 0; visibility: hidden; transition: opacity 150ms ease, visibility 0s linear 150ms; }
-.tcell.is-label-clear:not(.is-media-ready) { z-index: 6; }
+.tcell.is-label-clear:not(.is-media-ready) { z-index: var(--z-chapter-nav); }
 .tree-pane { min-width: 0; }
 .tother {
   margin: 4px 0 8px; padding: 8px 10px; max-width: 52rem;
@@ -90,7 +90,7 @@
   white-space: nowrap; text-align: right; pointer-events: none;
 }
 .tjump-list {
-  position: absolute; top: calc(100% + 4px); left: auto; right: 0; z-index: 8;
+  position: absolute; top: calc(100% + 4px); left: auto; right: 0; z-index: var(--z-sticky-header);
   margin: 0; padding: 4px 0; list-style: none;
   min-width: 12.5em; max-width: min(20em, calc(100vw - 32px)); max-height: 16.5rem;
   overflow-y: auto; overflow-x: hidden; background: var(--color-surface); color: var(--color-text);
@@ -108,7 +108,7 @@
 
 /* 节点就地预览（z30：高于树内 z8，低于移动抽屉 z40 与命令面板 z50） */
 .tnp-card {
-  position: fixed; z-index: 30; border: 1px solid var(--color-border);
+  position: fixed; z-index: var(--z-popover); border: 1px solid var(--color-border);
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3);
   font-size: var(--fs-body); line-height: 1.45; overflow-wrap: break-word;
 }

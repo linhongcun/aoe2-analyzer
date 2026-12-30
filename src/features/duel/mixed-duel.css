@@ -352,7 +352,7 @@
 #duel .mix-steady-toggle-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 #duel .mix-steady-backdrop {
-  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: var(--space-4);
+  position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; padding: var(--space-4);
   background: var(--color-scrim);
 }
 #duel .mix-steady-dialog {

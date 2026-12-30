@@ -15,7 +15,7 @@
 #bonuses .bon-filter-main .sw input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-color: var(--color-accent); }
 #bonuses .bon-jump-wrap { flex: 0 0 180px; width: 180px; max-width: 180px; }
 #bonuses .bon-jump-wrap .cp-trigger:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-#bonuses .bon-filter:has(.cp-panel), #bonuses .bon-filter-main:has(.cp-panel), #bonuses .bon-filter-jump:has(.cp-panel), #bonuses .bon-filter-sub:has(.cp-panel) { z-index: 60; }
+#bonuses .bon-filter:has(.cp-panel), #bonuses .bon-filter-main:has(.cp-panel), #bonuses .bon-filter-jump:has(.cp-panel), #bonuses .bon-filter-sub:has(.cp-panel) { z-index: var(--z-picker); }
 #bonuses .cat-filter-toggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 #bonuses #blist { overflow-anchor: none; }
 #bonuses .bon-filter-jump, #bonuses .bon-filter-sub { min-width: 0; }
@@ -215,7 +215,7 @@
   #bonus .bon-hero .bon-hero-en { font-size: var(--fs-detail-micro); }
   #bonuses .bon-filter { display: contents; }
   #bonuses .bon-filter-main {
-    position: sticky; top: var(--bon-stick); z-index: 15;
+    position: sticky; top: var(--bon-stick); z-index: var(--z-sticky-filter);
     padding: var(--space-2) var(--space-3) 5px;
     background: var(--color-surface);
     border: 1px solid var(--color-border); border-bottom-color: transparent;
@@ -261,7 +261,7 @@
   #bonuses .bon-filter {
     display: grid; grid-template-columns: minmax(0, 1fr) 180px;
     column-gap: var(--space-4); row-gap: var(--space-3); align-items: center;
-    position: sticky; top: var(--bon-stick); z-index: 15;
+    position: sticky; top: var(--bon-stick); z-index: var(--z-sticky-filter);
     padding: var(--space-4) var(--space-5);
     background: var(--color-surface);
     border: 1px solid var(--color-border); border-radius: var(--radius-card);

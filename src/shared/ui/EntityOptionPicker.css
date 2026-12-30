@@ -33,13 +33,13 @@
 
 /* 弹层与遮罩（模态内 z-index 70/71 高于外层弹窗 60） */
 .eop-mask { background: transparent; }
-.eop-mask.is-in-modal { z-index: 70; background: var(--color-scrim); }
+.eop-mask.is-in-modal { z-index: var(--z-modal-picker); background: var(--color-scrim); }
 .cp-panel.eop-panel {
   display: flex; flex-direction: column; max-width: calc(100vw - 32px); padding: 0;
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-3); overflow: hidden;
 }
-.cp-panel.eop-panel.is-in-modal { z-index: 71; }
+.cp-panel.eop-panel.is-in-modal { z-index: calc(var(--z-modal-picker) + 1); }
 .eop-panel > .up-sheet-bar, .eop-sr-hidden { display: none; }
 .eop-bar { display: flex; flex-direction: column; flex: none; padding: 8px 12px; border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
 .eop-grip { display: none; width: 36px; height: 4px; margin: 0 auto 6px; border-radius: var(--radius-pill); background: var(--color-border); }

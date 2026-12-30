@@ -2,7 +2,7 @@
 nav.detail-chapters {
   position: sticky;
   top: var(--detail-nav-top, var(--nav-h));
-  z-index: 6;
+  z-index: var(--z-chapter-nav);
   display: block;
   width: 100%;
   margin: 0;
@@ -15,7 +15,7 @@ nav.detail-chapters {
   overflow: visible;
 }
 nav.detail-chapters:has(.cp-panel),
-nav.detail-chapters.is-menu-open { z-index: 60; }
+nav.detail-chapters.is-menu-open { z-index: var(--z-picker); }
 
 nav.detail-chapters .dc-inner {
   position: relative;
@@ -214,7 +214,7 @@ nav.detail-chapters .dc-civ .cp-panel :is(button, a, input):focus-visible {
     left: 0;
     right: 0;
     top: calc(100% + 11px);
-    z-index: 20;
+    z-index: var(--z-header);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);

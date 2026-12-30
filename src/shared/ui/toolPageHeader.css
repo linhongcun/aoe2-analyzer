@@ -127,7 +127,7 @@ header.tool-head .tool-head-actions .calc-dock-jump:disabled {
 .tool-more { position: relative; }
 .tool-more-menu {
   position: absolute;
-  z-index: 30;
+  z-index: var(--z-popover);
   top: calc(100% + var(--space-1));
   right: 0;
   min-width: 12rem;
@@ -310,7 +310,7 @@ nav.tool-related.tool-related-flush { margin-bottom: 0; }
   header.tool-head .tool-head-subnav { margin-top: var(--space-2); }
   header.tool-head .tool-head-actions.tool-head-dock-fixed {
     position: fixed;
-    z-index: 19;
+    z-index: var(--z-dock);
     left: 0;
     right: 0;
     bottom: 0;
