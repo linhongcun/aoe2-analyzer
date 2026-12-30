@@ -15,7 +15,13 @@ import { hashShareUrl, ManualShareLink, ToolFooter, ToolGrid } from '../../share
 import { useShareLink } from '../../shared/ui/useShareLink';
 import { decodeArmyCost } from './armyCostCodec';
 import { decodeArmySupply, encodeArmySupply, SUPPLY_FARM_DISTANCES, SUPPLY_WALK_DISTANCES } from './armySupplyCodec';
-import { ResearchScope, SupplyRow, type SupplyProjection } from './ArmySupplySections';
+import {
+  deriveArmySupplyResultBlockers,
+  renderCountText,
+  ResearchScope,
+  SupplyRow,
+  type SupplyProjection,
+} from './ArmySupplySections';
 import { ProductionCivSupplySection } from './ProductionCivSupplySection';
 import { ProductionCrumbs, ProductionLoadPane, ProductionModeNav, resolveArmySupplyReturnTarget } from './ProductionModeNav';
 import { ProductionRelicPendingCard, RelicLiveAnnouncement, SUPPLY_PENDING_BADGE } from './ProductionRelicStatus';
@@ -29,6 +35,7 @@ import { useArmySupplyCivSync } from './useArmySupplyCivSync';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
 import './production-workspace.css';
 import './productionSupply.css';
+import './armySupply.css';
 
 interface SupplyPendingEdit {
   rowIndex: number;
@@ -190,6 +197,23 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
   const activeConfig = projected.config ?? supplyContext;
   const selectedTechs = new Set(activeConfig.techs);
   const returnTarget = resolveArmySupplyReturnTarget(location.search);
+  const researchBlocked = Boolean(projected.researchIssue);
+  const resultBlockers = !projected.config ? deriveArmySupplyResultBlockers(projected, normalizedSettings) : [];
+
+  // issue 2699：仅滚动并聚焦到真实受阻目标，不改 URL、历史或选中状态。
+  const locateResearchScope = () => {
+    const targetId =
+      normalizedSettings.stance === 'plan' && projected.invalidPlan
+        ? 'army-supply-clear-invalid'
+        : normalizedSettings.stance === 'plan'
+          ? 'army-supply-stance-plan'
+          : 'army-supply-stance-current';
+    const target = document.getElementById(targetId);
+    if (!target) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    target.focus({ preventScroll: true });
+  };
 
   return (
     <section className="pane production-page army-supply" data-testid="army-supply-page">
@@ -232,7 +256,13 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
           ))}
         </section>
         <div className="production-conditions">
-          <ResearchScope projected={projected} settings={normalizedSettings} editResearch={editResearch} />
+          <ResearchScope
+            projected={projected}
+            settings={normalizedSettings}
+            editResearch={editResearch}
+            returnTarget={returnTarget}
+            syncedSet={syncedSet}
+          />
           <ProductionSupplyPanel
             ctx={context} config={activeConfig} ledger={ledgerVisible} relic={relic} expanded={supplyExpanded}
             onExpandedChange={setSupplyExpanded} onSupply={updateSupply} mode="army" syncedTechs={syncedSet} relicRetryHandlers={relicRetryHandlers}
@@ -252,6 +282,27 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
               <RelicLiveAnnouncement state={complete ? relicReadiness.state : 'not-required'} count={relicReadiness.count} total={complete ? result!.total : 0} />
               <div className="sr-only" aria-live="polite" aria-atomic="true">{complete && !relicBlocksLedger ? stepAnnouncement : ''}</div>
             </div>
+            {!complete && (!projected.config ? (
+              <div className="supply-missing-wrap">
+                <div className="supply-missing" role="status">
+                  <ul className="supply-missing-list">
+                    {resultBlockers.map((item) => (
+                      <li key={item.kind === 'research' ? 'research' : item.label} className="supply-missing-item">
+                        <strong className="supply-missing-label num nw">{item.label}</strong>
+                        <span className="supply-missing-text">{renderCountText(item.message)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {researchBlocked && (
+                  <button type="button" className="supply-locate-btn" onClick={locateResearchScope}>
+                    定位到科技口径
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="supply-missing-simple" role="status">暂不显示完整供给。请查看下方错误。</p>
+            ))}
             <SupplyDistanceFields
               className="production-settings supply-distances" walk={normalizedSettings.walk} farm={normalizedSettings.farm}
               walkOptions={SUPPLY_WALK_DISTANCES} farmOptions={SUPPLY_FARM_DISTANCES}
@@ -272,7 +323,6 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
               </>
             ) : (
               <>
-                <p role="status">暂不显示完整供给。请核对科技口径与每行生产条件。</p>
                 {supplyErrors.length > 0 && (
                   <div className="production-errors" role="alert">
                     <p>当前方案无法计算，请先修正以下项目：</p>
