@@ -1,0 +1,173 @@
+/**
+ * 阿拉伯边路步弓 F1–F5 固定战例展示映射（issue 2689）。
+ * 仅引用 ARABIA_FLANK_DUEL_CASES 的稳定 key 与原始 href()，不改动源矩阵与战斗数据。
+ */
+import { ARABIA_FLANK_DUEL_CASES } from '../../../domain/strategyArabiaFlankMatrix';
+import {
+  NEUTRAL_TARGET_LINE,
+  SAMPLE_NOTE_COMPARISON,
+  SAMPLE_NOTE_MONTE_CARLO,
+  requireSourceCase,
+  type StrategyCaseStudyItem,
+} from './strategyCaseStudyTypes';
+
+export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
+  {
+    id: 'F1',
+    sourceKey: 'archer-vs-maa-full',
+    question: '满科步弓拉扯打武士，能剩几人？',
+    premise: ['15 名步弓对 15 名武士', '双方满科，步弓边退边射', '纯兵价 1,050 对 1,050 资'],
+    outcome: {
+      kind: 'monte-carlo',
+      sides: [{ winner: '步弓', wins: 10, runs: 10 }],
+      metricsLine: '均剩 14.6/15 · 战损比 37.50:1',
+      sampleNote: SAMPLE_NOTE_MONTE_CARLO,
+    },
+    details: {
+      kind: 'monte-carlo',
+      matchupLines: ['15 名中国满科步弓（拉扯）', '对 15 名中国满科武士'],
+      techLines: ['步弓：箭羽、射手软甲。武士：锻造、步兵鳞甲。'],
+      costLine: '纯兵价 1,050 对 1,050 资，不含研究费。',
+      defaultSingleSeed: 188329,
+      defaultSingleResult: '步弓胜 · 50.30 秒 · 剩 13/15（390 HP）· 374 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 44.07 秒（38.30–57.70 秒）· 均剩 14.6/15 · 战损比 37.50:1',
+      neutralTargetLine: NEUTRAL_TARGET_LINE,
+    },
+    replay: {
+      label: '单位 PK 复跑',
+      ariaLabel: '单位 PK 复跑（F1，前往单位 PK）',
+      href: requireSourceCase(ARABIA_FLANK_DUEL_CASES, 'archer-vs-maa-full').href,
+    },
+  },
+  {
+    id: 'F2',
+    sourceKey: 'archer-vs-maa-10v10',
+    question: '箭羽步弓打零铁匠武士，拉扯有多重要？',
+    premise: ['10 名箭羽步弓对 10 名零铁匠武士', '纯兵价 700 对 700 资'],
+    outcome: {
+      kind: 'comparison',
+      sides: [
+        {
+          label: '拉扯',
+          tactic: '边退边射',
+          icon: 'bow-arrow',
+          winner: '步弓',
+          wins: 10,
+          runs: 10,
+          isReplayTarget: true,
+        },
+        {
+          label: '站桩',
+          tactic: '关闭拉扯',
+          icon: 'sword',
+          winner: '武士',
+          wins: 10,
+          runs: 10,
+          isReplayTarget: false,
+        },
+      ],
+      extraSummary: '拉扯时步弓均剩 10.0/10，零损',
+      sampleNote: SAMPLE_NOTE_COMPARISON,
+    },
+    details: {
+      kind: 'comparison',
+      matchupLines: ['10 名中国箭羽步弓（拉扯）', '对 10 名中国 0 铁匠武士'],
+      techLines: ['步弓：箭羽。武士：无。'],
+      costLine: '纯兵价 700 对 700 资。一次性费用为箭羽 150 资对升武士 140 资，合计 850 对 840 资。',
+      defaultSingleSeed: 188329,
+      defaultSingleResult: '步弓胜 · 33.45 秒 · 剩 10/10（294 HP，零损）· 168 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 34.36 秒（30.70–44.05 秒）· 均剩 10.0/10 · 零损',
+      standGroundResult: '默认局武士反胜 · 22.70 秒 · 剩 6/10。另跑 10 局武士胜 10/10，均时 23.16 秒。',
+      neutralTargetLine: NEUTRAL_TARGET_LINE,
+    },
+    replay: {
+      label: '复跑拉扯局',
+      ariaLabel: '复跑拉扯局（F2，前往单位 PK）',
+      href: requireSourceCase(ARABIA_FLANK_DUEL_CASES, 'archer-vs-maa-10v10').href,
+    },
+  },
+  {
+    id: 'F3',
+    sourceKey: 'archer-vs-spear',
+    question: '步弓站桩打长矛兵，能赢吗？',
+    premise: ['12 名步弓对 14 名长矛兵', '双方满科，步弓站桩', '纯兵价 840 对 840 资'],
+    outcome: {
+      kind: 'monte-carlo',
+      sides: [{ winner: '步弓', wins: 10, runs: 10 }],
+      metricsLine: '均剩 11.3/12 · 战损比 17.14:1',
+      sampleNote: SAMPLE_NOTE_MONTE_CARLO,
+    },
+    details: {
+      kind: 'monte-carlo',
+      matchupLines: ['12 名中国满科步弓', '对 14 名中国满科长矛（站桩）'],
+      techLines: ['步弓：箭羽、射手软甲。长矛兵：锻造、步兵鳞甲。'],
+      costLine: '纯兵价 840 对 840 资，不含研究费。',
+      defaultSingleSeed: 188329,
+      defaultSingleResult: '步弓胜 · 21.70 秒 · 剩 11/12（282 HP）· 128 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 21.93 秒（19.45–23.80 秒）· 均剩 11.3/12 · 战损比 17.14:1',
+      noteLine: '验证纯粹兵种克制与等兵价输出效率。',
+      neutralTargetLine: NEUTRAL_TARGET_LINE,
+    },
+    replay: {
+      label: '单位 PK 复跑',
+      ariaLabel: '单位 PK 复跑（F3，前往单位 PK）',
+      href: requireSourceCase(ARABIA_FLANK_DUEL_CASES, 'archer-vs-spear').href,
+    },
+  },
+  {
+    id: 'F4',
+    sourceKey: 'ethiopians-vs-chinese',
+    question: '埃塞步弓打中国，射速快能赢多少？',
+    premise: ['埃塞俄比亚和中国各 15 名步弓', '双方满科站桩，埃塞俄比亚射速更快', '纯兵价 1,050 对 1,050 资'],
+    outcome: {
+      kind: 'monte-carlo',
+      sides: [{ winner: '埃塞俄比亚步弓', wins: 10, runs: 10 }],
+      metricsLine: '均剩 4.4/15 · 战损比 1.42:1',
+      sampleNote: SAMPLE_NOTE_MONTE_CARLO,
+    },
+    details: {
+      kind: 'monte-carlo',
+      matchupLines: ['15 名埃塞俄比亚满科步弓', '对 15 名中国满科步弓（站桩）'],
+      techLines: ['埃塞俄比亚：箭羽、射手软甲。中国：箭羽、射手软甲。'],
+      costLine: '纯兵价 1,050 对 1,050 资，不含研究费。',
+      defaultSingleSeed: 188329,
+      defaultSingleResult: '埃塞俄比亚步弓胜 · 33.90 秒 · 剩 5/15（80 HP）· 285 次掷骰',
+      batch10Result: '埃塞俄比亚步弓胜 10/10 · 均时 33.95 秒（29.75–37.75 秒）· 均剩 4.4/15 · 战损比 1.42:1',
+      noteLine: '对照高射速文明在封建同兵价步弓对射中的胜差。',
+      neutralTargetLine: NEUTRAL_TARGET_LINE,
+    },
+    replay: {
+      label: '单位 PK 复跑',
+      ariaLabel: '单位 PK 复跑（F4，前往单位 PK）',
+      href: requireSourceCase(ARABIA_FLANK_DUEL_CASES, 'ethiopians-vs-chinese').href,
+    },
+  },
+  {
+    id: 'F5',
+    sourceKey: 'mayans-vs-chinese',
+    question: '玛雅步弓比中国多两人，优势多大？',
+    premise: ['17 名玛雅步弓对 15 名中国步弓', '双方满科站桩，玛雅九折多买 2 名', '纯兵价 1,071 对 1,050 资，差 21 资'],
+    outcome: {
+      kind: 'monte-carlo',
+      sides: [{ winner: '玛雅步弓', wins: 10, runs: 10 }],
+      metricsLine: '均剩 8.2/17 · 战损比 1.89:1',
+      sampleNote: SAMPLE_NOTE_MONTE_CARLO,
+    },
+    details: {
+      kind: 'monte-carlo',
+      matchupLines: ['17 名玛雅满科步弓', '对 15 名中国满科步弓（站桩）'],
+      techLines: ['玛雅：箭羽、射手软甲。中国：箭羽、射手软甲。'],
+      costLine: '纯兵价 1,071 对 1,050 资，差 21 资（九折整兵差），不含研究费。',
+      defaultSingleSeed: 188329,
+      defaultSingleResult: '玛雅步弓胜 · 25.25 秒 · 剩 9/17（216 HP）· 243 次掷骰',
+      batch10Result: '玛雅步弓胜 10/10 · 均时 27.95 秒（26.85–29.35 秒）· 均剩 8.2/17 · 战损比 1.89:1',
+      noteLine: '对照玛雅封建折扣带来的兵力数量差。',
+      neutralTargetLine: NEUTRAL_TARGET_LINE,
+    },
+    replay: {
+      label: '单位 PK 复跑',
+      ariaLabel: '单位 PK 复跑（F5，前往单位 PK）',
+      href: requireSourceCase(ARABIA_FLANK_DUEL_CASES, 'mayans-vs-chinese').href,
+    },
+  },
+];

@@ -17,7 +17,7 @@ test('default 4v4 Magyars, maps pocket entry with Back focus, and bidirectional 
   await expect(page.locator('#strategy-results')).toContainText('75.80 秒');
   await expect(page.locator('#strategy-results')).toContainText('10 人');
   await expect(page.locator('#strategy-results')).toContainText('4.2 名');
-  await expect(page.locator('.st-pk-duel-grid a[href]')).toHaveCount(5);
+  await expect(page.locator('[data-testid="pk-case-studies"] a[href]')).toHaveCount(1);
 
   // Maps pocket entry (4v4 & 3v3) -> pocket-cavalry, Back restores focus; flank stays hill-control
   for (const [sz, expUrl] of [['4v4', /topic=pocket-cavalry(?!.*size=)/], ['3v3', /topic=pocket-cavalry&size=3v3/]] as const) {
@@ -74,7 +74,7 @@ test('default 4v4 Magyars, maps pocket entry with Back focus, and bidirectional 
   });
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
   await expect(page.locator('.st-tool-links a[href]')).toHaveCount(0);
-  await expect(page.locator('.st-pk-duel-grid a[href]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="pk-case-studies"] a[href]')).toHaveCount(0);
   await page.locator('#st-banner-reset').click();
   await expect(page).not.toHaveURL(/opp=/);
   await expect(page).not.toHaveURL(/size=2v2/);
@@ -275,6 +275,132 @@ test('responsive 4 widths x light/dark pass overflow & Axe WCAG A/AA with 0 viol
       expect(overflow, `${theme}:${width}`).toBeLessThanOrEqual(1);
       const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       expect(axe.violations, `${theme}:${width} axe`).toEqual([]);
+    }
+  }
+});
+
+test('P1-P5 case study viewer: focus-one, P3 dual wins, P4/P5 deterministic, details reset, byte-exact hrefs, 4 viewports x 2 themes (issue 2689)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const EXPECTED_BYTES = [365, 556, 576, 357, 366] as const;
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const section = page.locator('[data-testid="pk-case-studies"]');
+  await expect(section).toBeVisible();
+  await expect(section).not.toContainText('收起 P1–P5 编组');
+  await expect(section).not.toContainText('展开 P1–P5 编组');
+  await expect(section.locator('.st-cs-q-btn')).toHaveCount(5);
+  await expect(section.locator('#pk-cs-btn-P1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('#pk-cs-btn-P1')).toHaveAttribute('aria-disabled', 'true');
+  await expect(section.locator('#pk-cs-detail-panel-P1')).toBeHidden();
+  await expect(section.locator('a[href]')).toHaveCount(1);
+
+  // Re-click active P1 (via force click + Enter since aria-disabled="true") does not collapse
+  await section.locator('#pk-cs-btn-P1').click({ force: true });
+  await section.locator('#pk-cs-btn-P1').focus();
+  await page.keyboard.press('Enter');
+  await expect(section.locator('#pk-cs-btn-P1')).toHaveAttribute('aria-expanded', 'true');
+
+  // P2 details keep single-unit check note; switching to P3 auto-collapses details
+  await section.locator('#pk-cs-btn-P2').click();
+  await section.locator('#pk-cs-detail-btn-P2').click();
+  await expect(section.locator('#pk-cs-detail-panel-P2')).toContainText('回查科技体检');
+  await section.locator('#pk-cs-btn-P3').click();
+  await expect(section.locator('#pk-cs-detail-panel-P3')).toBeHidden();
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('弓骑混编');
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('8 胜');
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('长矛掷矛');
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('2 胜');
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('1,480 对 1,500 资');
+  await expect(section.locator('#pk-cs-panel-P3')).toContainText('斥候清空后步弓拉扯');
+  await section.locator('#pk-cs-detail-btn-P3').click();
+  await expect(section.locator('#pk-cs-detail-panel-P3')).toContainText('回查科技体检');
+
+  // P4 & P5 deterministic single game without 10-game or seed fields
+  await section.locator('#pk-cs-btn-P4').click();
+  await expect(section.locator('#pk-cs-panel-P4')).toContainText('确定性单局（纯近战无随机）');
+  await section.locator('#pk-cs-detail-btn-P4').click();
+  await expect(section.locator('#pk-cs-detail-panel-P4')).not.toContainText('10 局');
+  await expect(section.locator('#pk-cs-detail-panel-P4')).not.toContainText('种子');
+
+  await section.locator('#pk-cs-btn-P5').click();
+  await expect(section.locator('#pk-cs-panel-P5')).toContainText('确定性单局（纯近战无随机）');
+  await expect(section.locator('#pk-cs-panel-P5')).toContainText('952 对 960 资');
+  await expect(section.locator('#pk-cs-panel-P5')).toContainText('少花 8 资多 2 骑');
+  await section.locator('#pk-cs-detail-btn-P5').click();
+  await expect(section.locator('#pk-cs-detail-panel-P5')).not.toContainText('10 局');
+  await expect(section.locator('#pk-cs-detail-panel-P5')).not.toContainText('种子');
+
+  // Verify all 5 href byte lengths
+  const hrefBytes: number[] = [];
+  for (const id of ['P1', 'P2', 'P3', 'P4', 'P5'] as const) {
+    await section.locator(`#pk-cs-btn-${id}`).click();
+    const rawHref = await section.locator('a[href]').getAttribute('href');
+    expect(rawHref, id).toBeTruthy();
+    hrefBytes.push(Buffer.byteLength(rawHref!, 'utf8'));
+  }
+  expect(hrefBytes).toEqual([...EXPECTED_BYTES]);
+  expect(page.url()).not.toMatch(/cs=|case=/);
+
+  // Invalid state keeps questions selectable & details openable with 0 links
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&opp=Britons', '#strategy-page', {
+    viewport: { width: 390, height: 844 },
+    waitFonts: true,
+  });
+  await section.locator('#pk-cs-btn-P3').click();
+  await section.locator('#pk-cs-detail-btn-P3').scrollIntoViewIfNeeded();
+  await section.locator('#pk-cs-detail-btn-P3').click();
+  await expect(section.locator('#pk-cs-detail-panel-P3')).toBeVisible();
+  await expect(section.locator('a[href]')).toHaveCount(0);
+  await page.locator('#st-banner-reset').click();
+  await expect(section.locator('a[href]')).toHaveCount(1);
+
+  // Four viewports x light/dark fresh-entry default P1 metrics and Axe
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const viewports = [
+    [1440, 900],
+    [1280, 900],
+    [390, 844],
+    [360, 800],
+  ] as const;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [width, height] of viewports) {
+      await page.goto('./#/about-data');
+      await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry', '#strategy-results', {
+        viewport: { width, height },
+        theme,
+        waitFonts: true,
+      });
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 4);
+      const metrics = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="pk-case-studies"]') as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        const btns = Array.from(el.querySelectorAll<HTMLElement>('button, a[href]')).filter((n) => n.offsetParent !== null);
+        const minW = Math.min(...btns.map((n) => n.getBoundingClientRect().width));
+        const minH = Math.min(...btns.map((n) => n.getBoundingClientRect().height));
+        const overflow = document.documentElement.scrollWidth - window.innerWidth;
+        const chars = el.innerText.replace(/\s+/g, '').length;
+        const minFont = Math.min(
+          ...Array.from(el.querySelectorAll<HTMLElement>('h2, h3, p, button, a, span'))
+            .filter((n) => n.offsetParent !== null && n.textContent?.trim())
+            .map((n) => Number.parseFloat(getComputedStyle(n).fontSize)),
+        );
+        return { h: Math.round(rect.height), minW: Math.round(minW), minH: Math.round(minH), overflow, chars, minFont };
+      });
+      expect(metrics.overflow, `pk ${theme} ${width}x${height} overflow`).toBeLessThanOrEqual(1);
+      expect(metrics.minW, `pk ${theme} ${width}x${height} minW`).toBeGreaterThanOrEqual(100);
+      expect(metrics.minH, `pk ${theme} ${width}x${height} minH`).toBeGreaterThanOrEqual(44);
+      expect(metrics.minFont, `pk ${theme} ${width}x${height} minFont`).toBeGreaterThanOrEqual(13);
+      if (theme === 'light') {
+        console.log(`PK_CASE_METRICS ${width}x${height}: h=${metrics.h}px chars=${metrics.chars} minW=${metrics.minW} minH=${metrics.minH} minFont=${metrics.minFont}`);
+      }
+      const axe = await new AxeBuilder({ page })
+        .include('[data-testid="pk-case-studies"]')
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+      expect(axe.violations, `pk ${theme} ${width}x${height} axe`).toEqual([]);
     }
   }
 });
