@@ -319,20 +319,100 @@ test('Double-Bit Axe tech-tree round-trip keeps 6 items, focus & zero spacing dr
     expect(Math.abs(after.y - before.y), `link y drift ${theme}@${vp.width}`).toBeLessThanOrEqual(1);
   }
 
-  // Dual empty states reset & return focus to解锁时代 -> 全部
-  for (const ageVal of ['1', '3'] as const) {
-    await openRoute(page, `/dashboards/early-unlocks?age=${ageVal}&kind=building`, '#thresholds-early', { viewport: { width: 390, height: 844 } });
-    await expect(page.locator('#thresholds-early [role="status"][aria-atomic="true"]')).toHaveText('命中 0 / 31 项同时符合时代和类型');
-    const empty = page.locator('#thresholds-early .ceil-empty');
-    await expect(empty).toContainText('当前筛选暂无提前解锁条目');
-    await expect(empty).toContainText('请切换解锁时代或类型查看其他结果。');
-    const resetBtn = empty.getByRole('button', { name: '重置筛选' });
-    await resetBtn.focus();
-    await resetBtn.press('Enter');
+  // Dual empty states: click & pure-keyboard reset keep 解锁时代 -> 全部 unobscured and hit-testable (issue 2690)
+  const assertAgeAllUnobscured = async (label: string) => {
     await expect(page).toHaveURL(/#\/dashboards\/early-unlocks$/);
     await expect(page.locator('#thresholds-early li.ceil-early-card')).toHaveCount(31);
     const ageAll = page.locator('[role="radiogroup"][aria-label="解锁时代"] [data-value="all"]');
     await expect(ageAll).toBeFocused();
+    await nextFrames(page, 3);
+    const probe = await ageAll.evaluate((btn) => {
+      const r = btn.getBoundingClientRect();
+      const topbar = document.querySelector<HTMLElement>('header.topbar');
+      const topbarBottom = topbar ? topbar.getBoundingClientRect().bottom : 0;
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      const checkHit = (y: number) => {
+        const hit = document.elementFromPoint(cx, y);
+        return {
+          ok: Boolean(hit && (hit === btn || btn.contains(hit))),
+          tag: hit ? `${hit.tagName.toLowerCase()}${hit.className ? `.${String(hit.className).trim().split(/\s+/)[0]}` : ''}` : 'null',
+        };
+      };
+      return {
+        isActive: document.activeElement === btn,
+        scrollY: Math.round(window.scrollY * 10) / 10,
+        top: Math.round(r.top * 100) / 100,
+        bottom: Math.round(r.bottom * 100) / 100,
+        topbarBottom: Math.round(topbarBottom * 100) / 100,
+        innerHeight: window.innerHeight,
+        topEdge: checkHit(r.top + 3),
+        center: checkHit(cy),
+        bottomEdge: checkHit(r.bottom - 3),
+      };
+    });
+    expect(probe.isActive, `${label} activeElement`).toBe(true);
+    expect(probe.top, `${label} top>${probe.topbarBottom + 2} (${JSON.stringify(probe)})`).toBeGreaterThan(probe.topbarBottom + 2);
+    expect(probe.bottom, `${label} bottom<=${probe.innerHeight}`).toBeLessThanOrEqual(probe.innerHeight);
+    expect(probe.topEdge.ok, `${label} topEdge hit=${probe.topEdge.tag}`).toBe(true);
+    expect(probe.center.ok, `${label} center hit=${probe.center.tag}`).toBe(true);
+    expect(probe.bottomEdge.ok, `${label} bottomEdge hit=${probe.bottomEdge.tag}`).toBe(true);
+    console.log(`[reset-probe] ${label} scrollY=${probe.scrollY} topbar=${probe.topbarBottom} btn=${probe.top}..${probe.bottom} hits=${probe.topEdge.tag}/${probe.center.tag}/${probe.bottomEdge.tag}`);
+  };
+
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const ageSpec of [
+      { ageVal: '1', key: 'ArrowRight', resetKey: 'Enter' },
+      { ageVal: '3', key: 'End', resetKey: 'Space' },
+    ] as const) {
+      // Direct click reset (light)
+      await openRoute(page, `/dashboards/early-unlocks?age=${ageSpec.ageVal}&kind=building`, '#thresholds-early', { viewport: vp, theme: 'light' });
+      await expect(page.locator('#thresholds-early [role="status"][aria-atomic="true"]')).toHaveText('命中 0 / 31 项同时符合时代和类型');
+      const emptyClick = page.locator('#thresholds-early .ceil-empty');
+      await expect(emptyClick).toContainText('当前筛选暂无提前解锁条目');
+      await expect(emptyClick).toContainText('请切换解锁时代或类型查看其他结果。');
+      await emptyClick.getByRole('button', { name: '重置筛选' }).click();
+      await assertAgeAllUnobscured(`click age=${ageSpec.ageVal} light@${vp.width}`);
+
+      // Pure keyboard reset from top of page (dark)
+      await openRoute(page, '/dashboards/early-unlocks', '#thresholds-early', { viewport: vp, theme: 'dark' });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const ageAll = page.locator('[role="radiogroup"][aria-label="解锁时代"] [data-value="all"]');
+      for (let i = 0; i < 40; i++) {
+        if (await ageAll.evaluate((el) => document.activeElement === el)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(ageAll).toBeFocused();
+      await page.keyboard.press(ageSpec.key);
+      await expect(page).toHaveURL(new RegExp(`\\/dashboards\\/early-unlocks\\?age=${ageSpec.ageVal}$`));
+      const buildingBtn = page.locator('[role="group"][aria-label="类型"]').getByRole('button', { name: '建筑 1', exact: true });
+      for (let i = 0; i < 8; i++) {
+        if (await buildingBtn.evaluate((el) => document.activeElement === el)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(buildingBtn).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(page.locator('#thresholds-early [role="status"][aria-atomic="true"]')).toHaveText('命中 0 / 31 项同时符合时代和类型');
+      const resetBtn = page.locator('#thresholds-early .ceil-empty').getByRole('button', { name: '重置筛选' });
+      for (let i = 0; i < 10; i++) {
+        if (await resetBtn.evaluate((el) => document.activeElement === el)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(resetBtn).toBeFocused();
+      await page.keyboard.press(ageSpec.resetKey);
+      await assertAgeAllUnobscured(`kbd(${ageSpec.resetKey}) age=${ageSpec.ageVal} dark@${vp.width}`);
+    }
+  }
+
+  for (const vp of [{ width: 1440, height: 980 }, { width: 1280, height: 900 }] as const) {
+    await openRoute(page, '/dashboards/early-unlocks?age=1&kind=building', '#thresholds-early', { viewport: vp, theme: 'light' });
+    await page.locator('#thresholds-early .ceil-empty').getByRole('button', { name: '重置筛选' }).click();
+    await assertAgeAllUnobscured(`click age=1 light@${vp.width}`);
+    await openRoute(page, '/dashboards/early-unlocks?age=3&kind=building', '#thresholds-early', { viewport: vp, theme: 'dark' });
+    const resetDesk = page.locator('#thresholds-early .ceil-empty').getByRole('button', { name: '重置筛选' });
+    await resetDesk.focus();
+    await page.keyboard.press('Enter');
+    await assertAgeAllUnobscured(`kbd(Enter) age=3 dark@${vp.width}`);
   }
 });
 

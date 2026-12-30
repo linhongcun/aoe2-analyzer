@@ -3,6 +3,7 @@ import type { EarlyKind, EarlyUnlockItem } from '../../../domain/dashboardCeilin
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { SectionFrame } from '../../../shared/ui/DashboardSectionShell';
 import { DashboardAgeSegmented, DashboardSegmented } from '../components/DashboardPrimitives';
+import { ensureDashboardElementUnobscured } from '../components/useDashboardFocus';
 import { CeilingsActionBar, CeilingsCivChip, CeilingsEmptyState, CeilingsEntityIcon, type CeilingsAction } from './CeilingsShared';
 
 type AgeFilter = 'all' | 1 | 2 | 3;
@@ -129,8 +130,9 @@ export default function CeilingsEarlySection({
     onResetFilters();
     window.setTimeout(() => {
       const target = document.querySelector<HTMLElement>('[role="radiogroup"][aria-label="解锁时代"] [data-value="all"]');
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      ensureDashboardElementUnobscured(target);
     }, 80);
   };
 
