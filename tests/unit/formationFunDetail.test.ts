@@ -1,0 +1,192 @@
+/**
+ * 趣味阵容详情重排与信息守恒单测（issue 2698）：
+ * 核对全部 10 条趣味路线共 173 项科技完整性、10 条 #/duel 链接字节长度与内容、
+ * 6 条同题常规互链 / 4 条无互链、4 组超限缩编方案、渲染顺序与去重模拟限制。
+ */
+import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
+import { allFunFormationEntries, findFormationRoute } from '../../src/domain/civFormations';
+import { projectFunFormation } from '../../src/domain/formationFunDuel';
+import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { civs } from '../../src/data';
+import { FormationFunDetailCard } from '../../src/features/formations/components/FormationFunDetailCard';
+import { CORE_CATALOG } from './helpers/coreContext';
+
+const PRD_ORDER_EXPECTED: readonly {
+  readonly civ: string;
+  readonly routeId: string;
+  readonly techCount: number;
+  readonly duelHrefBytes: number;
+  readonly hasSameTopic: boolean;
+  readonly entityTotal: number;
+  readonly fixedEntity: number;
+  readonly sameTopicAge?: 3 | 4;
+}[] = [
+  { civ: 'Malians', routeId: 'malians-fun-tigui-tc-push', techCount: 26, duelHrefBytes: 710, hasSameTopic: false, entityTotal: 47, fixedEntity: 11 },
+  { civ: 'Koreans', routeId: 'koreans-fun-fire-lancer-keep', techCount: 18, duelHrefBytes: 699, hasSameTopic: true, sameTopicAge: 4, entityTotal: 37, fixedEntity: 12 },
+  { civ: 'Saxons', routeId: 'saxons-fun-retainer-keep', techCount: 18, duelHrefBytes: 699, hasSameTopic: true, sameTopicAge: 4, entityTotal: 42, fixedEntity: 12 },
+  { civ: 'Sicilians', routeId: 'sicilians-fun-donjon-serjeant', techCount: 19, duelHrefBytes: 713, hasSameTopic: true, sameTopicAge: 4, entityTotal: 42, fixedEntity: 12 },
+  { civ: 'Bulgarians', routeId: 'bulgarians-fun-krepost-konnik', techCount: 18, duelHrefBytes: 570, hasSameTopic: true, sameTopicAge: 3, entityTotal: 31, fixedEntity: 11 },
+  { civ: 'Georgians', routeId: 'georgians-fun-church-svan-monaspa', techCount: 18, duelHrefBytes: 653, hasSameTopic: true, sameTopicAge: 4, entityTotal: 27, fixedEntity: 2 },
+  { civ: 'Teutons', routeId: 'teutons-fun-crenellations-tk', techCount: 16, duelHrefBytes: 540, hasSameTopic: false, entityTotal: 31, fixedEntity: 11 },
+  { civ: 'Spanish', routeId: 'spanish-fun-supremacy-villagers', techCount: 15, duelHrefBytes: 661, hasSameTopic: false, entityTotal: 72, fixedEntity: 12 },
+  { civ: 'Bohemians', routeId: 'bohemians-fun-hussite-fortress', techCount: 10, duelHrefBytes: 426, hasSameTopic: true, sameTopicAge: 4, entityTotal: 68, fixedEntity: 0 },
+  { civ: 'Byzantines', routeId: 'byzantines-fun-greek-fire-bbt', techCount: 15, duelHrefBytes: 513, hasSameTopic: false, entityTotal: 26, fixedEntity: 2 },
+];
+
+const LIMIT_LINES = [
+  '仅带我方（A 方），进 PK 后另配 B 方。',
+  '不含前线施工窗口与战中维修。',
+  '随机弹道掷骰时，默认单局使用固定种子，结果可能与多局均值不同。',
+  '理论 2D 预览不等同实战胜率或整局收益。',
+] as const;
+
+describe('issue 2698: 趣味阵容详情信息守恒、层级顺序与 10 条链接字节核对', () => {
+  it('全部 10 条路线科技合计 173 项、10 条 #/duel 链接字节与 PRD 2.4 严格一致且无重复边界文案', async () => {
+    const entries = allFunFormationEntries();
+    expect(entries).toHaveLength(10);
+
+    let totalTechs = 0;
+    let sameTopicCount = 0;
+
+    for (const expected of PRD_ORDER_EXPECTED) {
+      const route = findFormationRoute(expected.civ, expected.routeId);
+      expect(route, expected.routeId).toBeDefined();
+      const sameTopicRoute = route!.sameTopicRouteId ? findFormationRoute(expected.civ, route!.sameTopicRouteId) : undefined;
+      expect(Boolean(sameTopicRoute), `${expected.civ} sameTopic`).toBe(expected.hasSameTopic);
+      if (expected.sameTopicAge) expect(sameTopicRoute?.age).toBe(expected.sameTopicAge);
+      if (sameTopicRoute) sameTopicCount++;
+
+      const preview = await projectFunFormation(expected.civ, route!, CORE_CATALOG);
+      expect(preview.aTechIds.length, `${expected.civ} techCount`).toBe(expected.techCount);
+      expect(preview.aTechNames.length, `${expected.civ} techNames`).toBe(expected.techCount);
+      expect(preview.entityCounts.entityTotal, `${expected.civ} entityTotal`).toBe(expected.entityTotal);
+      expect(preview.fixedEntityCount, `${expected.civ} fixedEntity`).toBe(expected.fixedEntity);
+      totalTechs += preview.aTechNames.length;
+
+      const fullHashHref = `#${preview.duelHref}`;
+      expect(Buffer.byteLength(fullHashHref, 'utf8'), `${expected.civ} duelHref bytes`).toBe(expected.duelHrefBytes);
+      const params = new URL(`https://test.local${preview.duelHref}`).searchParams;
+      expect(params.get('ma'), `${expected.civ} ma`).toBeTruthy();
+      expect(params.get('mb'), `${expected.civ} mb`).toBeNull();
+      const decoded = decodeMixedDuel(params);
+      expect(decoded.bPending, `${expected.civ} bPending`).toBe(true);
+      expect(decoded.errors, `${expected.civ} decode errors`).toEqual([]);
+
+      const civZh = civs.find((c) => c.en === expected.civ)?.zh ?? expected.civ;
+      const html = renderToStaticMarkup(
+        createElement(
+          StaticRouter,
+          { location: `/formations?civ=${expected.civ}&mode=fun&route=${expected.routeId}` },
+          createElement(FormationFunDetailCard, {
+            civ: expected.civ,
+            civZh,
+            preview,
+            catalog: CORE_CATALOG,
+            sameTopicRoute,
+            rawNParam: null,
+            onCommitFieldCount: () => {},
+          }),
+        ),
+      );
+
+      // 阅读顺序：标题 -> 何时好玩 -> 怕什么与应对 -> 模拟限制 -> 试打按钮 -> 默认收起科技 -> 延伸节奏/进阶/互链
+      const idxTitle = html.indexOf('data-testid="fm-fun-detail-title"');
+      const idxWhen = html.indexOf('data-testid="fm-fun-when"');
+      const idxWeakness = html.indexOf('data-testid="fm-fun-weakness"');
+      const idxLimits = html.indexOf('data-testid="fm-fun-sim-limits"');
+      const idxDuelBtn = html.indexOf('data-testid="fm-fun-duel-link"');
+      const idxTechDetails = html.indexOf('data-testid="fm-fun-tech-details"');
+      const idxKeep = html.indexOf('data-testid="fm-fun-keep"');
+      const idxNext = html.indexOf('data-testid="fm-fun-next"');
+
+      expect(idxTitle).toBeGreaterThan(-1);
+      expect(idxWhen).toBeGreaterThan(idxTitle);
+      expect(idxWeakness).toBeGreaterThan(idxWhen);
+      expect(idxLimits).toBeGreaterThan(idxWeakness);
+      expect(idxDuelBtn).toBeGreaterThan(idxLimits);
+      expect(idxTechDetails).toBeGreaterThan(idxDuelBtn);
+      expect(idxKeep).toBeGreaterThan(idxTechDetails);
+      expect(idxNext).toBeGreaterThan(idxKeep);
+
+      // 科技默认收起（无 open 属性）且包含完整原序名称
+      const detailsTag = html.slice(idxTechDetails, html.indexOf('>', idxTechDetails) + 1);
+      expect(detailsTag, `${expected.civ} details closed by default`).not.toMatch(/\bopen(?:=|\b)/);
+      expect(html).toContain('与单位 PK「帝王满科」同源');
+      for (const name of preview.aTechNames) {
+        expect(html, `${expected.civ} tech ${name}`).toContain(name);
+      }
+
+      // 模拟限制只出现一次，页尾无旧重复「模型边界：」段落
+      expect(html).toContain('本次 2D 试打限制');
+      expect(html).toContain('aria-describedby="fm-fun-sim-limits"');
+      for (const line of LIMIT_LINES) {
+        expect(html.split(line).length - 1, `${expected.civ} limit line once: ${line}`).toBe(1);
+      }
+      expect(html).not.toContain('模型边界：');
+
+      // 40 段原文保留 + 波希米亚 0.7 格包裹 .num.nw
+      if (expected.civ === 'Bohemians') {
+        expect(html).toContain('<span class="num nw">0.7 格</span>');
+        expect(html).toContain('data-testid="fm-fun-chem-note"');
+      }
+      if (sameTopicRoute) {
+        expect(html).toContain('data-testid="fm-fun-same-topic-link"');
+        expect(html).toContain(sameTopicRoute.age === 3 ? '城堡时代' : '帝王时代');
+      } else {
+        expect(html).not.toContain('data-testid="fm-fun-same-topic-link"');
+      }
+    }
+
+    expect(totalTechs).toBe(173);
+    expect(sameTopicCount).toBe(6);
+  });
+
+  it('4 条代表样本超 120 实体警示与缩编双分支仍置于模拟限制之后、科技清单之前', async () => {
+    const samples = [
+      { civ: 'Malians', routeId: 'malians-fun-tigui-tc-push', n: 115, expectedTotal: 126, expectedAfter: 109, expectedRows: [48, 61], hasBuildings: true },
+      { civ: 'Koreans', routeId: 'koreans-fun-fire-lancer-keep', n: 115, expectedTotal: 127, expectedAfter: 108, expectedRows: [108], hasBuildings: true },
+      { civ: 'Georgians', routeId: 'georgians-fun-church-svan-monaspa', n: 120, expectedTotal: 122, expectedAfter: 118, expectedRows: [118], hasBuildings: true },
+      { civ: 'Bohemians', routeId: 'bohemians-fun-hussite-fortress', n: 200, expectedTotal: 200, expectedAfter: 120, expectedRows: [88, 25, 7], hasBuildings: false },
+    ] as const;
+
+    for (const s of samples) {
+      const route = findFormationRoute(s.civ, s.routeId)!;
+      const preview = await projectFunFormation(s.civ, route, CORE_CATALOG, s.n);
+      expect(preview.entityCounts.entityTotal, s.civ).toBe(s.expectedTotal);
+      expect(preview.overSim2dCap, s.civ).toBe(true);
+      expect(preview.scalePlan.afterTotal, s.civ).toBe(s.expectedAfter);
+      expect(preview.scalePlan.afterRows.map((r) => r.qty), s.civ).toEqual([...s.expectedRows]);
+
+      const civZh = civs.find((c) => c.en === s.civ)?.zh ?? s.civ;
+      const html = renderToStaticMarkup(
+        createElement(
+          StaticRouter,
+          { location: `/formations?civ=${s.civ}&mode=fun&route=${s.routeId}&n=${s.n}` },
+          createElement(FormationFunDetailCard, {
+            civ: s.civ,
+            civZh,
+            preview,
+            catalog: CORE_CATALOG,
+            rawNParam: String(s.n),
+            onCommitFieldCount: () => {},
+          }),
+        ),
+      );
+      const idxLimits = html.indexOf('data-testid="fm-fun-sim-limits"');
+      const idxWarn = html.indexOf('data-testid="fm-fun-over-cap-warn"');
+      const idxScaleBtn = html.indexOf('data-testid="fm-fun-scale-preview-btn"');
+      const idxAnalytic = html.indexOf('data-testid="fm-fun-duel-analytic-link"');
+      const idxTech = html.indexOf('data-testid="fm-fun-tech-details"');
+
+      expect(idxWarn).toBeGreaterThan(idxLimits);
+      expect(idxScaleBtn).toBeGreaterThan(idxWarn);
+      expect(idxAnalytic).toBeGreaterThan(idxScaleBtn);
+      expect(idxTech).toBeGreaterThan(idxAnalytic);
+      if (s.hasBuildings) expect(html).toContain('快速解析不模拟建筑');
+      else expect(html).not.toContain('快速解析不模拟建筑');
+    }
+  });
+});
