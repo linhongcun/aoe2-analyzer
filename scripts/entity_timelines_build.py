@@ -24,15 +24,15 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 
 from entity_timelines_classifier import (  # noqa: E402
-    CIV_DEBUT_BY_RELEASE,
-    CIV_EN_DEBUT,
+    CIV_DEBUT_BY_RELEASE as CIV_DEBUT_BY_RELEASE,
+    CIV_EN_DEBUT as CIV_EN_DEBUT,
     IMPACT_OVERRIDES,
-    VALID_IMPACTS,
+    VALID_IMPACTS as VALID_IMPACTS,
     apply_semantic_classification,
     build_civ_zh_debut_map,
     build_impact_override_index,
     build_semantic_classification_report,
-    classify_timeline_entry,
+    classify_timeline_entry as classify_timeline_entry,
     verify_cross_entity_impact_consistency,
     verify_impact_overrides,
 )

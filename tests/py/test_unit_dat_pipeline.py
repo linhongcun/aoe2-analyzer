@@ -13,7 +13,6 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-import army_research_build  # noqa: E402
 import dat_source  # noqa: E402
 import effects_build  # noqa: E402
 import secondary_projectile  # noqa: E402

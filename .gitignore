@@ -6,6 +6,7 @@ playwright-report/
 /*.png
 tsconfig.tsbuildinfo
 __pycache__/
+*.egg-info/
 *.dat
 *.aoe2record
 *.rms

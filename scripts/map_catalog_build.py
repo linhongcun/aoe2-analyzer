@@ -5,7 +5,6 @@
 本脚本不联网；先用 map_previews.py 生成固定来源的图片与清单。
 API 快照是经 JSON 解析后以 UTF-8 / 两空格缩进归档的数据，不声称保存原 HTTP 字节。
 """
-import argparse
 from datetime import date
 import json
 from pathlib import Path

@@ -841,7 +841,7 @@ def _collect_entity_speed_deltas(entity_ids, forms_map, dat_units, pid_deltas, *
 
 def main():
     A = load_dat()
-    pc = fetch(SRC_C); lhc_src = pc.read_text() if pc else ''
+    fetch(SRC_C)
     units = json.load(open(ROOT / 'data/game/units.json'))
     blds = json.load(open(ROOT / 'data/game/buildings.json'))
     techs = json.load(open(ROOT / 'data/game/techs.json'))

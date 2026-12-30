@@ -11,7 +11,7 @@
   python3 scripts/dat_source.py --check     # 下载 + 校验 sha256 + 补丁标记（CI/构建前检查）
   from dat_source import load               # 返回与旧 aoe2dat full.json 同形的 dict（Techs/Effects/Civs）
 """
-import hashlib, json, math, os, subprocess, sys, urllib.request
+import hashlib, json, math, subprocess, sys, urllib.request
 from pathlib import Path
 
 from py_build_common import make_ssl_context
