@@ -1,10 +1,9 @@
-/** 阿拉伯半岛专题二「开放快攻转金」纯单方控制与结果懒加载面板（issue 2666）。 */
+/** 阿拉伯半岛专题二「开放快攻转金」纯单方推演条件控制面板（issue 2666 / issue 2682）。 */
 import { useMemo } from 'react';
-import { civByEn, type Core } from '../../../data';
+import { type Core } from '../../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   availableArabiaRaiders,
-  computeArabiaFeudal,
   defaultArabiaRaiderForCiv,
   type ArabiaFeudalState,
   type FeudalActionKind,
@@ -13,9 +12,10 @@ import type { StrategyInvalidField } from '../../../domain/strategyRoute';
 import type { Trees } from '../../../domain/types';
 import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
-import { fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
+
+export { StrategyArabiaFeudalResults } from './StrategyArabiaFeudalResults';
 
 export interface StrategyArabiaFeudalProps {
   readonly core: Core;
@@ -37,7 +37,14 @@ const ACTION_OPTIONS: readonly [FeudalActionKind, string][] = [
 ];
 
 export function StrategyArabiaFeudalControls({
-  core, trees, civ, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
+  core,
+  trees,
+  civ,
+  state,
+  invalidFields,
+  onChangeShared,
+  onChangeState,
+  onPatchQuery,
 }: Omit<StrategyArabiaFeudalProps, 'model' | 'size' | 'onResetTopic'>) {
   const raiders = useMemo(() => availableArabiaRaiders(core, trees, civ), [core, trees, civ]);
   const defaultRaider = useMemo(() => defaultArabiaRaiderForCiv(core, trees, civ), [core, trees, civ]);
@@ -62,7 +69,7 @@ export function StrategyArabiaFeudalControls({
 
   return (
     <section className="st-card st-controls" aria-label="开放快攻推演条件">
-      <h2>快攻转金条件（封建时代）</h2>
+      <h2>我的条件</h2>
       <div className="st-field">
         <span className="st-label">己方文明</span>
         <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
@@ -156,80 +163,6 @@ export function StrategyArabiaFeudalControls({
         {civ === 'Vikings' && <p className="st-muted-xs">独轮推车已免费生效。</p>}
         {civ === 'Celts' && <p className="st-muted-xs">封建时代步兵移速 + 10%。</p>}
       </div>
-    </section>
-  );
-}
-
-export function StrategyArabiaFeudalResults({
-  core, trees, model, size, civ, state, invalidFields, onResetTopic,
-}: Pick<StrategyArabiaFeudalProps, 'core' | 'trees' | 'model' | 'size' | 'civ' | 'state' | 'invalidFields' | 'onResetTopic'>) {
-  const selfZh = civByEn(civ)?.zh ?? civ;
-  const onlyGoldFieldErr = invalidFields.length > 0 && invalidFields.every((f) => f.param === 'miners' || f.param === 'hide');
-  const blockedAll = invalidFields.length > 0 && !onlyGoldFieldErr;
-  const res = useMemo(
-    () => (blockedAll ? null : computeArabiaFeudal(state, size, civ, model, core, trees)),
-    [blockedAll, state, size, civ, model, core, trees],
-  );
-
-  if (blockedAll || !res) {
-    return (
-      <section className="st-card" aria-label="快攻转金结果">
-        <h2>快攻转金结果</h2>
-        <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认。</p>
-        <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
-      </section>
-    );
-  }
-
-  return (
-    <section className="st-card" aria-label="快攻行军与停采对照">
-      <h2>行军与停采对照</h2>
-      <div className="st-kpi-main">
-        <span className="st-kpi-kicker">{selfZh} {res.raider?.zh ?? '快攻兵'} · {res.marchRouteLabel}</span>
-        <span className="st-kpi-val num nw">{res.marchSeconds ? `${fmt2(res.marchSeconds.typical)} 秒` : '待加载'}</span>
-        <span className="st-kpi-sub">
-          {res.marchMissingReason ?? (res.marchTiles ? `可通行 ${fmt2(res.marchTiles.typical)} 格 · 移速 ${fmt2(res.raiderSpeed ?? 0)} 格/秒` : '')}
-        </span>
-      </div>
-      {size !== '1v1' && (
-        <p className="st-note-info">团战中边家先看接敌，内家另计支援路程。</p>
-      )}
-
-      {onlyGoldFieldErr ? (
-        <p className="st-note-warn" style={{ marginTop: 10 }}>受扰矿工或躲避秒数超出范围，已保留行军时间，暂停停采与转矿损失计算。</p>
-      ) : (
-        <>
-          <div className="st-split-cards">
-            <article className={`st-sub-card${state.action === 'relocate' ? ' is-active' : ''}`}>
-              <div className="st-sub-card-head">
-                <span>转赴次金</span>
-                {state.action === 'relocate' && <span className="st-source-badge">当前查看</span>}
-              </div>
-              <strong>{res.relocLossGold !== null ? <span className="num nw">{fmt2(res.relocLossGold)} 金</span> : '暂停估算'}</strong>
-              <p className="st-muted-xs">
-                {res.relocMissingReason
-                  ?? <><span className="num nw">{state.miners} 名</span>矿工 · {selfZh}村民移速 <span className="num nw">{fmt2(res.selfVillagerSpeed)} 格/秒</span> · 单程 <span className="num nw">{fmt2(res.relocSeconds?.typical ?? 0)} 秒</span></>}
-              </p>
-            </article>
-
-            <article className={`st-sub-card${state.action === 'hide' ? ' is-active' : ''}`}>
-              <div className="st-sub-card-head">
-                <span>躲入城镇中心</span>
-                {state.action === 'hide' && <span className="st-source-badge">当前查看</span>}
-              </div>
-              <strong><span className="num nw">{fmt2(res.hideLossGold)} 金</span></strong>
-              <p className="st-muted-xs">
-                <span className="num nw">{state.miners} 名</span>矿工 · 停采 <span className="num nw">{state.hideSeconds} 秒</span> · 采金 <span className="num nw">{fmt2(res.selfGoldRatePerMin)} 金/分</span>
-              </p>
-            </article>
-          </div>
-          {res.breakEvenSec !== null && (
-            <p className="st-note-info" style={{ marginTop: 10 }}>
-              <strong>损失相同的停采时长：<span className="num nw">{fmt2(res.breakEvenSec)} 秒</span></strong>。停采超过这个时长，转矿损失更小。两种损失不相加，均不含新采矿场的 <span className="num nw">100 木</span>。
-            </p>
-          )}
-        </>
-      )}
     </section>
   );
 }

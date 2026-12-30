@@ -400,4 +400,17 @@ describe('cross-tool deep links & F1-F5 live 2D duel verification (issue 2673)',
     expect(Number(f5.s.duration.toFixed(2))).toBe(25.25);
     expect(Number(f5.b.duration.mean.toFixed(2))).toBe(27.95);
   });
+
+  it('exposes feudalRof (Ethiopians 1.70s) and locks 6/7/14 volley counts with 5-tile flight (issue 2682)', () => {
+    const matrix = buildArabiaFlankMatrix56(CORE, trees);
+    const eth = matrix.find((r) => r.civEn === 'Ethiopians')!;
+    expect(eth.feudalRof).toBeCloseTo(1.7, 2);
+    const br = computeArabiaFlank(
+      { ranges: 2, tc: true, dtier: 'p50', ctech: [199, 211], etech: [202], stc: 0 },
+      'Britons', 2, '1v1', arabiaModels.get('1v1') ?? null, CORE, trees,
+    );
+    expect(br.panel.volleyVsLoomVil.map((v) => v.count)).toEqual([6, 7, 14]);
+    expect(br.panel.volleyVsLoomVil.map((v) => v.volleys)).toEqual([3, 2, 1]);
+    expect(br.panel.volleyVsLoomVil[0]!.flightTimeSec).toBeCloseTo(5 / 7, 4);
+  });
 });

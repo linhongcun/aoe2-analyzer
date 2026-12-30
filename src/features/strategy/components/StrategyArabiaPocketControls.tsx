@@ -158,7 +158,7 @@ export function StrategyArabiaPocketControls({
 
   return (
     <aside className="st-card st-controls" aria-label="中路骑兵推演条件">
-      <h2>推演条件</h2>
+      <h2>我的条件</h2>
 
       <div className="st-field">
         <span className="st-label">己方文明</span>

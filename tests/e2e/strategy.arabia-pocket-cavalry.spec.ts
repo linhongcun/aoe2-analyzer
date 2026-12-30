@@ -149,17 +149,19 @@ test('representative civs, calibrations, South American dynamic warnings, Mayans
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  const evSearch = page.locator('#strategy-page input[type="search"]').first();
+  const evSearch = page.locator('#strategy-civ-matrix input[type="search"]').first();
   await evSearch.fill('柏柏尔');
-  await page.getByRole('button', { name: '查看柏柏尔依据' }).click();
-  await expect(page.locator('#st-ev-card-B-Berbers')).toContainText('51 食 / 64 金');
-  await expect(page.locator('#st-ev-card-B-Berbers')).not.toContainText('60 食 / 75 金');
+  await page.locator('[data-civ-ev="Berbers"]').click();
+  const berEv = page.locator('#strategy-civ-matrix .st-cmp-ev-row');
+  await expect(berEv).toContainText('51 食 / 64 金');
+  await expect(berEv).not.toContainText('60 食 / 75 金');
   await evSearch.fill('印加');
-  await page.getByRole('button', { name: '查看印加依据' }).click();
-  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('蔷琵步兵（封建时代）');
-  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('40 食 / 25 金');
-  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('蔷琵战士（城堡时代）');
-  await expect(page.locator('#st-ev-card-C-Incas')).toContainText('37.5 食 / 25 金');
+  await page.locator('[data-civ-ev="Incas"]').click();
+  const incEv = page.locator('#strategy-civ-matrix .st-cmp-ev-row');
+  await expect(incEv).toContainText('蔷琵步兵（封建时代）');
+  await expect(incEv).toContainText('40 食 / 25 金');
+  await expect(incEv).toContainText('蔷琵战士（城堡时代）');
+  await expect(incEv).toContainText('37.5 食 / 25 金');
 
   await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Cumans&age=3', '#strategy-results', {
     viewport: { width: 1280, height: 900 },
@@ -224,15 +226,36 @@ test.describe('independent 4v4 baseline loading & retry', () => {
       waitFonts: true,
     });
     await expect(page.locator('#strategy-results')).toContainText('70.80 格');
-    await expect(page.locator('[data-testid="pocket-baseline-retry"]')).toBeVisible();
-    await page.getByRole('button', { name: /逐国核对/ }).click();
-    await expect(page.locator('#strategy-56-table')).toContainText('4v4 驰援用时待定');
+    const banner = page.locator('#strategy-civ-matrix .st-cmp-scope-banner');
+    await expect(banner).toContainText('4v4 驰援样本暂时无法读取');
+    await expect(page.locator('#strategy-civ-matrix thead')).toContainText('封建训练');
+    await expect(page.locator('#strategy-civ-matrix thead')).toContainText('城堡生命值');
 
     fail4v4 = false;
-    await page.getByRole('button', { name: '重试 4v4 基线' }).click();
-    await expect(page.locator('[data-testid="pocket-baseline-retry"]')).toHaveCount(0);
+    await banner.getByRole('button', { name: '重新加载' }).click();
+    await expect(banner).not.toContainText('暂时无法读取');
     await expect(page.locator('#strategy-results')).toContainText('70.80 格');
-    await expect(page.locator('#strategy-56-table')).not.toContainText('4v4 驰援用时待定');
+    await expect(page.locator('#strategy-civ-matrix thead')).toContainText('封建驰援');
+    await expect(page.locator('#strategy-civ-matrix thead')).toContainText('城堡驰援');
+  });
+
+  test('same-size 4v4 failure omits dead table retry button and recovers via top failure banner', async ({ page }) => {
+    let fail4v4 = true;
+    await page.route(/mapModel-arabia-4v4-.*\.js$/, async (route) => {
+      if (fail4v4) await route.abort();
+      else await route.continue();
+    });
+    await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry', '#strategy-results', {
+      viewport: { width: 1280, height: 900 },
+      waitFonts: true,
+    });
+    const tableBanner = page.locator('#strategy-civ-matrix .st-cmp-scope-banner');
+    await expect(tableBanner).toContainText('4v4 驰援样本暂时无法读取');
+    await expect(tableBanner.getByRole('button', { name: '重新加载' })).toHaveCount(0);
+    fail4v4 = false;
+    await page.locator('.st-banner-bad[role="alert"]').getByRole('button', { name: '重试' }).click();
+    await expect(tableBanner).not.toContainText('暂时无法读取');
+    await expect(page.locator('#strategy-civ-matrix thead')).toContainText('封建驰援');
   });
 });
 

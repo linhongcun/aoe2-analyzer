@@ -1,36 +1,37 @@
 /**
- * 阿拉伯半岛第 3 专题「边路步弓体系与封建压制」懒加载适配器（issue 2673）。
- * 严禁静态导入 sim2d-runtime；footerExtra 显式对非法态与 modelStatus !== 'ready' 禁用。
+ * 阿拉伯半岛第 3 专题「边路步弓体系与封建压制」懒加载适配器（issue 2673 / issue 2682）。
+ * 严禁静态导入 sim2d-runtime；双时代依据恒以 age = 2 起算；footerExtra 显式 fail-closed。
  */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
-import { getTopicContent } from '../../../data/mapStrategies';
+import { getTopicContent, type StrategyCivHighlight } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   ARABIA_FLANK_OWN_QUERY_KEYS,
   computeArabiaFlank,
   createDefaultArabiaFlankState,
   encodeArabiaFlankQuery,
-  normalizeFlankAge,
   parseArabiaFlankQuery,
   patchArabiaFlankShared,
   sanitizeArabiaFlankTransition,
   type ArabiaFlankState,
 } from '../../../domain/strategyArabiaFlank';
-import { buildArabiaFlankMatrix56, buildArabiaFlankRowEvidence } from '../../../domain/strategyArabiaFlankMatrix';
 import { makeSimContext, simulate } from '../../../domain/simulator';
 import { techUsableInAge } from '../../../domain/strategyMatrixHelpers';
 import { buildStrategyHref } from '../../../domain/strategyRoute';
-import type { StrategyCivHighlight } from '../../../data/mapStrategies';
-import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { buildArabiaFlankComparisonModel } from '../comparison/arabiaFlankComparison';
 import { StrategyArabiaFlankControls } from '../components/StrategyArabiaFlankControls';
 import { StrategyArabiaFlankDuelCases } from '../components/StrategyArabiaFlankDuelCases';
 import { StrategyArabiaFlankResults } from '../components/StrategyArabiaFlankResults';
+import { StrategyArabiaPhysicalGrid } from '../components/StrategyArabiaPhysicalGrid';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
   StrategyEvidenceDisclosureItem,
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -76,23 +77,6 @@ function buildModel(
   const topicContent = getTopicContent('arabia', 'flank-archer')!;
   const calc = computeArabiaFlank(state, civ, age, size, model, core, trees);
   const { mapMetrics } = calc;
-
-  const matrixRaw = buildArabiaFlankMatrix56(core, trees);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, normalizeFlankAge(age));
-  const hlByKey = new Map(topicContent.highlights.map((h) => [`${h.column}:${h.civ}`, h]));
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = (evMap.get(r.civEn) ?? []).map((ev) => {
-      const meta = hlByKey.get(ev.id);
-      return meta ? refineFlankHighlightEvidence(ev, meta, { core, trees }) : ev;
-    });
-    const baseEv = buildArabiaFlankRowEvidence(r);
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hl.length > 0 ? [...hl, baseEv] : [baseEv],
-    };
-  });
 
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
     {
@@ -170,19 +154,74 @@ function buildModel(
       ? modelWaitReason
       : undefined;
 
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const hasBadOther = invalidFields.some((f) => !['ranges', 'tc', 'dtier', 'ctech', 'etech', 'stc'].includes(f.param));
+  const conditionSummary = hasBadOther
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${badParams.has('ranges') ? '靶场待修正' : (state.ranges === 2 ? '双靶场' : '单靶场')} · ${badParams.has('tc') ? '出民待修正' : (state.tc ? '出村民' : '仅靶场')}`;
+  const conditionSummaryAriaLabel = hasBadOther
+    ? `当前条件：${selfZh}，请先修正无效参数`
+    : `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${badParams.has('ranges') ? '靶场数量待修正' : `${state.ranges} 座靶场`}，${badParams.has('tc') ? '城镇中心出民待修正' : (state.tc ? '持续出村民' : '仅靶场供兵')}，${badParams.has('dtier') ? '分位待修正' : `分位 ${state.dtier.toUpperCase()}`}`;
+
   return {
     physicalCards,
+    physicalSectionTitle: '边路距离与主金位置',
+    physicalCustomBody: <StrategyArabiaPhysicalGrid cards={physicalCards} />,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生封建步弓单价/产速/近远甲、A1–A5 延续档位与双靶场木金采集位依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     footerExtra: <StrategyArabiaFlankDuelCases disabled={duelDisabled} disabledReason={duelDisabledReason} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: modelNotReady,
   };
+}
+
+function ArabiaFlankComparisonSlot({
+  shared,
+  deps,
+  onAssignCiv,
+  onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<ArabiaFlankState>) {
+  // P2-1：固定双时代比较表统一以 age = 2 作依据起算时代，消除 2->3 / 冷开 3 / 3->2 漂移
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arabia', 'flank-archer')!;
+    const rawMap = groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 2);
+    const hlByKey = new Map(topicContent.highlights.map((h) => [`${h.column}:${h.civ}`, h]));
+    const refined = new Map<string, StrategyEvidenceDisclosureItem[]>();
+    for (const [civEn, items] of rawMap.entries()) {
+      refined.set(
+        civEn,
+        items.map((ev) => {
+          const meta = hlByKey.get(ev.id);
+          return meta ? refineFlankHighlightEvidence(ev, meta, { core: deps.core, trees: deps.trees }) : ev;
+        }),
+      );
+    }
+    return refined;
+  }, [deps.core, deps.trees]);
+
+  const model = useMemo(
+    () => buildArabiaFlankComparisonModel({
+      core: deps.core,
+      trees: deps.trees,
+      evidenceByCiv,
+    }),
+    [deps.core, deps.trees, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const arabiaFlankAdapter: StrategyTopicAdapter<ArabiaFlankState> = {
@@ -251,4 +290,5 @@ export const arabiaFlankAdapter: StrategyTopicAdapter<ArabiaFlankState> = {
       />
     );
   },
+  renderCivComparison: (props) => <ArabiaFlankComparisonSlot {...props} />,
 };

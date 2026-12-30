@@ -399,4 +399,19 @@ describe('strategyArabiaPocket 4-layer supply, deep-links, matrix56 & P1-P5 real
     expect(results[3]!.single.duration).toBeCloseTo(21.90, 2);
     expect(results[4]!.single.duration).toBeCloseTo(17.00, 2);
   });
+
+  it('exposes extended unitId & upgrade quote fields on ArabiaPocketMatrixRow (issue 2682)', () => {
+    const rows = buildArabiaPocketMatrix56(CORE, trees, getModel('arabia', '4v4'));
+    const incas = rows.find((r) => r.civEn === 'Incas')!;
+    expect(incas.feudalUnitId).toBe(2588);
+    expect(incas.castleUnitId).toBe(2552);
+    expect(incas.feudalUpgradeCost).toEqual({ Food: 90, Gold: 60 });
+    expect(incas.feudalUpgradeTimeSec).toBe(40);
+    const tupi = rows.find((r) => r.civEn === 'Tupi')!;
+    expect(tupi.feudalUpgradeCost).toEqual({ Food: 45, Gold: 60 });
+    expect(tupi.feudalUpgradeTimeSec).toBe(40);
+    const aztecs = rows.find((r) => r.civEn === 'Aztecs')!;
+    expect(aztecs.feudalUnitId).toBe(751);
+    expect(aztecs.feudalUpgradeCost).toBeNull();
+  });
 });

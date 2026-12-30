@@ -58,6 +58,7 @@ export interface ArabiaFeudalMatrixRow {
   readonly civEn: string;
   readonly civZh: string;
   readonly cols: readonly [string, string, string];
+  readonly scoutUnitId: 448 | 751 | 2550;
   readonly scoutUnitZh: string;
   readonly hasMenAtArms: boolean;
   readonly marchP50Sec: number | null;
@@ -316,7 +317,7 @@ export function buildArabiaFeudalMatrix56(core: Core, trees: Trees, model: MapPh
     const colC = `民速 ${vilSpeed.toFixed(2)} 格/秒${relocSec !== null ? ` · 转矿 ${relocSec.toFixed(2)} 秒` : ''}`;
     return {
       civEn: c.en, civZh: c.zh, cols: [colA, colB, colC],
-      scoutUnitZh, hasMenAtArms, marchP50Sec, goldPerMin, hide30LossGold, relocLossGold,
+      scoutUnitId: scoutId, scoutUnitZh, hasMenAtArms, marchP50Sec, goldPerMin, hide30LossGold, relocLossGold,
       vilSpeed, relocSec, hasFreeGoldMining: freeGoldMining, hasFreeWheelbarrow: freeWheelbarrow,
     };
   });

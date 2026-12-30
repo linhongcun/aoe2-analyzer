@@ -112,9 +112,44 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
   const rofStr = panel.rof % 0.01 ? panel.rof.toFixed(3) : fmt2(panel.rof);
   const noXbowCastle = !calc.hasXbow && calc.age === 3;
   const noXbowFeudal = !calc.hasXbow && calc.age === 2;
+  const rangesOnlyWood = ledger.prodRangesOnly.resources.find((r) => r.key === 'Wood')?.rounded ?? 0;
+  const rangesOnlyGold = ledger.prodRangesOnly.resources.find((r) => r.key === 'Gold')?.rounded ?? 0;
+  const headline = calc.age === 2
+    ? `${rangesOnlyWood} 人伐木、${rangesOnlyGold} 人采金，升城${calc.hasXbow ? '可' : '不能'}接弩手`
+    : `${rangesOnlyWood} 人伐木、${rangesOnlyGold} 人采金，${panel.zh}射程 ${panel.range} 格`;
+  const tierHint = !calc.hasXbow
+    ? 'A5 断线（城堡无弩手）'
+    : calc.age === 3
+      ? `城堡${panel.zh}射程 ${panel.range} 格 · 甲 ${panel.ma}/${panel.pa}`
+      : `升城可接弩手`;
 
   return (
     <div className="st-af-results">
+      <section className="st-answer-hero" aria-label="边路步弓核心结论">
+        <p className="st-answer-kicker">
+          {civZh} · {calc.age === 2 ? '封建时代' : '城堡时代'} · {state.ranges} 座靶场{state.tc ? ' + 1 TC' : '（仅靶场）'}
+        </p>
+        <h2 className="st-answer-headline">{headline}</h2>
+        <p className="st-answer-sub">{tierHint}。仅供兵与总配农分开统计，补种木耗另列。</p>
+        <div className="st-answer-kpis">
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">仅供兵</span>
+            <strong className="st-answer-kpi-val num nw">{ledger.prodRangesOnly.total} 人</strong>
+            <span className="st-answer-kpi-sub"><span className="num nw">{rangesOnlyWood} 木</span> · <span className="num nw">{rangesOnlyGold} 金</span></span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">总配农</span>
+            <strong className="st-answer-kpi-val num nw">{ledger.activeProd.total} 人</strong>
+            <span className="st-answer-kpi-sub">{state.tc ? '含 1 座城镇中心出村民' : '仅靶场持续供兵'}</span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">训练周期</span>
+            <strong className="st-answer-kpi-val num nw">{fmt2(panel.trainTimeSec)} 秒</strong>
+            <span className="st-answer-kpi-sub">每座靶场 · {panel.zh}</span>
+          </div>
+        </div>
+      </section>
+
       {noXbowCastle && (
         <div className="st-af-alert is-danger" role="alert">
           <Icon name="ban" className="ic" />
@@ -135,7 +170,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
       )}
 
       <section className="st-card" aria-label="战力与集火账本">
-        <h2>账本 1 · 战力与集火（{civZh}{panel.zh}）</h2>
+        <h2>战力与集火（{civZh}{panel.zh}）</h2>
         <div className="st-af-kpi-grid">
           <div className="st-fi-kv">
             <span className="st-fi-kv-label">{mapMetrics.routeLabel}</span>
@@ -202,7 +237,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
       </section>
 
       <section className="st-card" aria-label="四层持续供给账本">
-        <h2>账本 2 · 持续供给与费用分层</h2>
+        <h2>持续供给与费用分层</h2>
         <div className="st-split-cards">
           <article className={`st-sub-card${!state.tc ? ' is-active' : ''}`}>
             <div className="st-sub-card-head">

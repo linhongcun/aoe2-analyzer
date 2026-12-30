@@ -1,7 +1,10 @@
 /**
- * 阿拉伯半岛第 4 专题「中路斥候与骑兵支援」懒加载适配器（issue 2674）。
- * 严禁静态导入 sim2d-runtime；独立消费 arabia/4v4 固定基线模型，footerExtra 显式 fail-closed。
+ * 阿拉伯半岛第 4 专题「中路斥候与骑兵支援」懒加载适配器（issue 2674 / issue 2682）。
+ * 严禁静态导入 sim2d-runtime；独立消费 arabia/4v4 固定基线；同规模 4v4 失败绝不传空目标 onRetryBaseline；
+ * 双时代依据恒以 age = 2 起算；footerExtra 显式 fail-closed。
  */
+import { useMemo } from 'react';
+import { civByEn } from '../../../data';
 import { getTopicContent, type StrategyCivHighlight } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -9,24 +12,28 @@ import {
   computeArabiaPocket,
   createDefaultArabiaPocketState,
   encodeArabiaPocketQuery,
-  normalizePocketAge,
   parseArabiaPocketQuery,
   patchArabiaPocketShared,
   patchArabiaPocketSize,
   sanitizeArabiaPocketTransition,
   type ArabiaPocketState,
 } from '../../../domain/strategyArabiaPocket';
-import { buildArabiaPocketMatrix56, buildArabiaPocketRowEvidence } from '../../../domain/strategyArabiaPocketMatrix';
-import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import {
+  assembleArabiaPocketComparisonModel,
+  computeArabiaPocketStage1,
+} from '../comparison/arabiaPocketComparison';
+import { StrategyArabiaPhysicalGrid } from '../components/StrategyArabiaPhysicalGrid';
 import { StrategyArabiaPocketControls } from '../components/StrategyArabiaPocketControls';
 import { StrategyArabiaPocketDuelCases } from '../components/StrategyArabiaPocketDuelCases';
 import { StrategyArabiaPocketResults } from '../components/StrategyArabiaPocketResults';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
   StrategyEvidenceDisclosureItem,
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
@@ -61,28 +68,6 @@ function buildModel(
   const topicContent = getTopicContent('arabia', 'pocket-cavalry')!;
   const calc = computeArabiaPocket(state, civ, age, size, model, core, trees);
   const { mapMetrics } = calc;
-
-  // 56 国固定基线矩阵只消费独立的 arabia/4v4 模型，严禁泄漏当前 1v1/2v2/3v3 实时模型
-  const baseline4v4Model: MapPhysicalModel | null = size === '4v4' ? model : (rt.baselineModel ?? null);
-  const baselineStatus = size === '4v4' ? modelStatus : (rt.baselineStatus ?? (baseline4v4Model ? 'ready' : 'loading'));
-  const onRetryBaseline = rt.onRetryBaseline;
-
-  const matrixRaw = buildArabiaPocketMatrix56(core, trees, baseline4v4Model);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, normalizePocketAge(age));
-  const hlByKey = new Map(topicContent.highlights.map((h) => [`${h.column}:${h.civ}`, h]));
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = (evMap.get(r.civEn) ?? []).map((ev) => {
-      const meta = hlByKey.get(ev.id);
-      return meta ? refinePocketHighlightEvidence(ev, meta) : ev;
-    });
-    const baseEv = buildArabiaPocketRowEvidence(r);
-    return {
-      civEn: r.civEn,
-      civZh: r.civZh,
-      cols: r.cols,
-      evidenceItems: hl.length > 0 ? [...hl, baseEv] : [baseEv],
-    };
-  });
 
   const huntText = mapMetrics.deerRatio !== null && mapMetrics.chickenRatio !== null
     ? `鹿 ${fmt1(mapMetrics.deerRatio * 100)}% · 野鸡 ${fmt1(mapMetrics.chickenRatio * 100)}%`
@@ -160,35 +145,31 @@ function buildModel(
       ? modelWaitReason
       : undefined;
 
-  const baselineNotice = size !== '4v4' && baselineStatus === 'error' ? (
-    <div className="st-form-retry" role="note" data-testid="pocket-baseline-retry">
-      <span>4v4 基线地图切片加载失败，逐国矩阵驰援用时暂待定。</span>
-      {onRetryBaseline && (
-        <button type="button" className="st-btn st-btn-secondary" onClick={onRetryBaseline}>
-          重试 4v4 基线
-        </button>
-      )}
-    </div>
-  ) : size !== '4v4' && baselineStatus === 'loading' ? (
-    <p className="st-muted-xs" role="status">正在读取 4v4 基线地图切片以补全逐国矩阵驰援用时…</p>
-  ) : null;
+  const selfZh = civByEn(civ)?.zh ?? civ;
+  const badParams = new Set(invalidFields.map((f) => f.param));
+  const hasBadOther = invalidFields.some((f) => f.param !== 'pt' && f.param !== 'u' && f.param !== 'mt' && f.param !== 'bldg');
+  const unitMasked = hasBadOther || badParams.has('u') || badParams.has('mt');
+  const ptMasked = hasBadOther || badParams.has('pt');
+  const bldgMasked = hasBadOther || badParams.has('bldg');
+  const conditionSummary = hasBadOther
+    ? `${selfZh} · 待修正条件`
+    : `${selfZh} · ${unitMasked ? '主力待修正' : calc.panel.zh} · ${ptMasked ? '分位待修正' : state.pt.toUpperCase()}`;
+  const conditionSummaryAriaLabel = hasBadOther
+    ? `当前条件：${selfZh}，请先修正无效参数`
+    : `当前条件：${selfZh}，${age === 3 ? '城堡' : '封建'}时代，${size}，${unitMasked ? '主力兵种或科技待修正' : calc.panel.zh}，${bldgMasked ? '建筑数量待修正' : `${state.buildings} 座${calc.panel.buildingZh}`}，${ptMasked ? '行军分位待修正' : `分位 ${state.pt.toUpperCase()}`}`;
 
   return {
     physicalCards,
+    physicalSectionTitle: '中路距离与基地开口',
+    physicalCustomBody: <StrategyArabiaPhysicalGrid cards={physicalCards} />,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: baseline4v4Model
-      ? '全 56 国矩阵均基于独立的阿拉伯 4v4 固定基线模型派生，与上方实时规模互不干扰。'
-      : '4v4 基线切片尚未就绪，矩阵驰援用时暂待定（不以当前规模替代）。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
-    footerExtra: (
-      <>
-        {baselineNotice}
-        <StrategyArabiaPocketDuelCases disabled={duelDisabled} disabledReason={duelDisabledReason} />
-      </>
-    ),
+    conditionSummary,
+    conditionSummaryAriaLabel,
+    footerExtra: <StrategyArabiaPocketDuelCases disabled={duelDisabled} disabledReason={duelDisabledReason} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: modelNotReady,
@@ -196,6 +177,65 @@ function buildModel(
 }
 
 const fmt0Int = (n: number) => String(Math.round(n));
+
+function ArabiaPocketComparisonSlot({
+  shared,
+  deps,
+  baselineModel,
+  baselineStatus,
+  onRetryBaseline,
+  onAssignCiv,
+  onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<ArabiaPocketState>) {
+  // P1-3：同规模（4v4）由外壳主失败横幅恢复，绝不透传空目标 onRetryBaseline
+  const isCrossSize = shared.size !== '4v4';
+  const effective4v4Model = isCrossSize ? (baselineModel ?? null) : deps.model;
+  const effective4v4Status = isCrossSize ? baselineStatus : deps.modelStatus;
+
+  const stage1 = useMemo(
+    () => computeArabiaPocketStage1(deps.core, deps.trees, effective4v4Model),
+    [deps.core, deps.trees, effective4v4Model],
+  );
+  // P2-1：固定双时代比较表统一以 age = 2 作依据起算时代，消除冷开 3 / 2->3 / 3->2 漂移
+  const evidenceByCiv = useMemo(() => {
+    const topicContent = getTopicContent('arabia', 'pocket-cavalry')!;
+    const rawMap = groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 2);
+    const hlByKey = new Map(topicContent.highlights.map((h) => [`${h.column}:${h.civ}`, h]));
+    const refined = new Map<string, StrategyEvidenceDisclosureItem[]>();
+    for (const [civEn, items] of rawMap.entries()) {
+      refined.set(
+        civEn,
+        items.map((ev) => {
+          const meta = hlByKey.get(ev.id);
+          return meta ? refinePocketHighlightEvidence(ev, meta) : ev;
+        }),
+      );
+    }
+    return refined;
+  }, [deps.core, deps.trees]);
+
+  const retryHandler = isCrossSize ? onRetryBaseline : undefined;
+  const model = useMemo(
+    () => assembleArabiaPocketComparisonModel({
+      stage1,
+      currentSize: shared.size,
+      effective4v4Status,
+      isCrossSize,
+      onRetryBaseline: retryHandler,
+      evidenceByCiv,
+    }),
+    [stage1, shared.size, effective4v4Status, isCrossSize, retryHandler, evidenceByCiv],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
+}
 
 export const arabiaPocketAdapter: StrategyTopicAdapter<ArabiaPocketState> = {
   mapId: 'arabia',
@@ -267,7 +307,10 @@ export const arabiaPocketAdapter: StrategyTopicAdapter<ArabiaPocketState> = {
         state={props.state}
         calc={calc}
         hasInvalid={props.invalidFields.length > 0}
+        invalidFields={props.invalidFields}
+        onResetTopic={props.onResetTopic}
       />
     );
   },
+  renderCivComparison: (props) => <ArabiaPocketComparisonSlot {...props} />,
 };

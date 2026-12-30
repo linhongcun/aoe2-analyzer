@@ -146,33 +146,37 @@ test('entry flow from maps preserves 3v3, search resolves flank-archer, and core
   await expect(page.locator('#strategy-results')).toContainText('1,035 食');
 });
 
-test('C-column search hits all 8 restored civs and F1-F5 duel links fail-close on ?opp=', async ({ page }) => {
+test('comparison table search hits all 8 restored civs and F1-F5 duel links fail-close on ?opp=', async ({ page }) => {
   await openRoute(page, '/strategy?map=arabia&topic=flank-archer', '#strategy-results', {
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await page.getByRole('button', { name: /C\s*木金与风险/ }).click();
-  const matrixSearch = page.locator('#strategy-page input[type="search"]').first();
+  await expect(page.locator('#strategy-civ-matrix tbody tr[data-civ-en]')).toHaveCount(7);
+  const matrixSearch = page.locator('#strategy-civ-matrix input[type="search"]').first();
   for (const civZh of ['中国', '日本', '马里', '高棉', '吴', '魏', '图皮', '穆伊斯卡']) {
     await matrixSearch.fill(civZh);
-    await expect(page.locator('.st-col-cards .st-civ-card'), civZh).toHaveCount(1);
+    await expect(page.locator('#strategy-civ-matrix tbody tr[data-civ-en]'), civZh).toHaveCount(1);
   }
   await expect(page.locator('.st-af-duel-grid a[href]')).toHaveCount(5);
 
   // P2-2: highlight evidence premises match Muisca B (5/2) and Burmese C (no monastery quote, 0/0 vs 1/1)
-  await page.getByRole('button', { name: /B\s*升弩延续/ }).click();
   await matrixSearch.fill('穆伊斯卡');
-  await page.getByRole('button', { name: '查看穆伊斯卡依据' }).click();
-  await expect(page.locator('#st-ev-card-B-Muisca')).toContainText('基础面板');
-  await expect(page.locator('#st-ev-card-B-Muisca')).toContainText('近甲 5 / 远甲 2');
-  await page.getByRole('button', { name: /C\s*木金与风险/ }).click();
+  const muEvBtn = page.locator('[data-civ-ev="Muisca"]');
+  await muEvBtn.click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('基础面板');
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('近甲 5 / 远甲 2');
+  await muEvBtn.click();
+  await nextFrames(page, 2);
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-civ-ev'))).toBe('Muisca');
+
   await matrixSearch.fill('缅甸');
-  await page.getByRole('button', { name: '查看缅甸依据' }).click();
-  await expect(page.locator('#st-ev-card-C-Burmese')).not.toContainText('修道院');
-  await expect(page.locator('#st-ev-card-C-Burmese')).not.toContainText('（原 ');
-  await expect(page.locator('#st-ev-card-C-Burmese')).toContainText('基础面板');
-  await expect(page.locator('#st-ev-card-C-Burmese')).toContainText('0/0');
-  await expect(page.locator('#st-ev-card-C-Burmese')).toContainText('1/1');
+  await page.locator('[data-civ-ev="Burmese"]').click();
+  const burEv = page.locator('#strategy-civ-matrix .st-cmp-ev-row');
+  await expect(burEv).not.toContainText('修道院');
+  await expect(burEv).not.toContainText('（原 ');
+  await expect(burEv).toContainText('基础面板');
+  await expect(burEv).toContainText('0/0');
+  await expect(burEv).toContainText('1/1');
 
   // ?opp=Chinese single alert blocks copy, tool links, and F1-F5 footerExtra links
   await openRoute(page, '/strategy?map=arabia&topic=flank-archer&opp=Chinese', '#strategy-page', {

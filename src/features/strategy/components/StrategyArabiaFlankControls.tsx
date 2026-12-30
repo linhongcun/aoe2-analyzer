@@ -126,7 +126,7 @@ export function StrategyArabiaFlankControls({
 
   return (
     <aside className="st-card st-controls" aria-label="边路步弓推演条件">
-      <h2>推演条件</h2>
+      <h2>我的条件</h2>
 
       <div className="st-field">
         <span className="st-label">己方文明</span>

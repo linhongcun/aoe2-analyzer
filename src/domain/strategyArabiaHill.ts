@@ -4,17 +4,25 @@
  */
 import { civs, type Core } from '../data';
 import { hitCount } from './damageCore';
-import { DAT, resolveCivElevationModifiers } from './datEffects';
+import { resolveCivElevationModifiers } from './datEffects';
 import { damagePerHit, fighterCanAttack, fighterFrom } from './duelFighter';
 import { resolveDuelSelection } from './duelSideContract';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { runSim2d, type Sim2dOutcome, type Sim2dStatus } from './sim2d';
 import { createElevationContext } from './sim2d/battleEnv';
-import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
+import { makeSimContext, simTechs, simulate } from './simulator';
+import {
+  checkChineseNeutralTargetStatic,
+  HILL_NEUTRAL_TARGET_CIV,
+  type NeutralTargetCheckResult,
+} from './strategyArabiaHillStatic';
 import { parseStrictIntParam, rejectUnknownQueryParams, techUsableInAge, unitUsableInAge } from './strategyMatrixHelpers';
 import type { ResolvedEvidenceDetail } from './strategyEvidence';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees, Unit } from './types';
+
+export { HILL_NEUTRAL_TARGET_CIV, type NeutralTargetCheckResult };
+export const checkChineseNeutralTarget = checkChineseNeutralTargetStatic;
 
 export type HillPosition = 'high' | 'flat' | 'low';
 export type HillTechTier = 'full' | 'none';
@@ -22,9 +30,7 @@ export const ARABIA_HILL_OWN_QUERY_KEYS = ['u', 'hi', 't'] as const;
 const ARABIA_HILL_OWN_KEY_SET: ReadonlySet<string> = new Set(ARABIA_HILL_OWN_QUERY_KEYS);
 const ARABIA_HILL_DEDICATED_KEYS: ReadonlySet<string> = new Set(['ou']);
 export const ARABIA_HILL_DEFAULT_UNIT_ID = 24; // 弩手
-export const HILL_NEUTRAL_TARGET_CIV = 'Chinese';
 const HILL_SEED = 188329;
-const STANDARD_COMBAT_TECH_CHECKS = [875, 436, 377, 907] as const;
 
 export interface ArabiaHillState {
   readonly unitId: number;
@@ -49,11 +55,6 @@ export interface HillScenarioOutcome {
   readonly hpLeftB: number | null;
   readonly durationSec: number | null;
   readonly summaryText: string;
-}
-
-export interface NeutralTargetCheckResult {
-  readonly neutral: boolean;
-  readonly reason: string | null;
 }
 
 export interface ArabiaHillMatrixRow {
@@ -204,65 +205,6 @@ export function patchArabiaHillShared(
     removedLabels.push(`${oldZh}当前不可用，已改为${newZh}`);
   }
   return { nextSp, removedLabels };
-}
-
-/**
- * 动态机审 Chinese 在指定 (unitId, age, techTier) 下是否为 100% 战斗与造价双零通用标靶（零硬编码单位表）。
- */
-export function checkChineseNeutralTarget(
-  core: Core,
-  trees: Trees,
-  simCtx: SimContext,
-  unitId: number,
-  age: StrategyAge,
-  techTier: HillTechTier,
-): NeutralTargetCheckResult {
-  const u = core.unitById[unitId];
-  if (!u || !unitUsableInAge(core, trees, HILL_NEUTRAL_TARGET_CIV, unitId, age)) {
-    return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-  }
-  if (u.civs.length <= 1) {
-    return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-  }
-  if (resolveCivElevationModifiers(HILL_NEUTRAL_TARGET_CIV, age, []).hasAny) {
-    return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-  }
-  if ((DAT.costDiscounts?.[HILL_NEUTRAL_TARGET_CIV] ?? []).some((d) => d.groups.some((g) => g.units.includes(unitId)))) {
-    return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-  }
-  for (const b of DAT.civs[HILL_NEUTRAL_TARGET_CIV]?.bonus ?? []) {
-    if (b.age > age) continue;
-    for (const r of b.rules ?? []) {
-      if (r.t?.includes(unitId)) {
-        return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-      }
-    }
-  }
-  if (techTier === 'full') {
-    const availB = simTechs(simCtx, u, HILL_NEUTRAL_TARGET_CIV);
-    const selB = resolveDuelSelection('c', availB, age, applicableTrainingTechs(simCtx, u, HILL_NEUTRAL_TARGET_CIV, age), HILL_NEUTRAL_TARGET_CIV, u);
-    for (const tid of selB) {
-      const t = core.techById[tid];
-      if (t && t.civs.length === 1 && t.civs[0] === HILL_NEUTRAL_TARGET_CIV) {
-        return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-      }
-    }
-    for (const stdTid of STANDARD_COMBAT_TECH_CHECKS) {
-      const stdTech = core.techById[stdTid];
-      if (!stdTech || stdTech.age > age || techUsableInAge(core, trees, HILL_NEUTRAL_TARGET_CIV, stdTid, age)) continue;
-      for (const otherCiv of u.civs) {
-        if (!unitUsableInAge(core, trees, otherCiv, unitId, age)) continue;
-        const otherAvail = simTechs(simCtx, u, otherCiv);
-        if (!otherAvail.some((st) => st.t.id === stdTid)) continue;
-        const otherSel = resolveDuelSelection('c', otherAvail, age, applicableTrainingTechs(simCtx, u, otherCiv, age), otherCiv, u);
-        if (otherSel.has(stdTid)) {
-          return { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' };
-        }
-        break;
-      }
-    }
-  }
-  return { neutral: true, reason: null };
 }
 
 function summarizeSimOutcome(
