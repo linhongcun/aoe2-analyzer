@@ -252,6 +252,7 @@ function BattleReplay2DStage({
       </button>
       <BattleReplayRetryBar
         kind={vm.kind} seed={seed} isCustomSeed={isCustomSeed} envView={vm.envView}
+        currentRun={{ status: vm.summary.status, winner: vm.summary.winner, duration: vm.summary.duration }}
         buildingTotals={vm.hasBuildings ? {
           aBuildings: vm.summary.a.buildings?.length ?? 0,
           bBuildings: vm.summary.b.buildings?.length ?? 0,
