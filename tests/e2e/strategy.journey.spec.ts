@@ -136,13 +136,18 @@ test('top dropdown strip geometry, above-the-fold 4th card, keyboard loop, drawe
 
   // 2) Mobile 2-row geometry (<= 160px), 54px summary bar + answer hero above fixed dock, physical strip after comparison
   const mobileChecks = [
-    { vp: { width: 390, height: 844 }, url: '/strategy', expectCard4Text: 'P10–P90' },
-    { vp: { width: 360, height: 800 }, url: '/strategy?map=arabia&topic=hill-control&age=3', expectCard4Text: '基地最大开口' },
+    { vp: { width: 390, height: 844 }, url: '/strategy', expectDistChart: true, expectCard4Text: 'P10–P90' },
+    { vp: { width: 360, height: 800 }, url: '/strategy?map=arabia&topic=hill-control&age=3', expectDistChart: false, expectCard4Text: '基地最大开口' },
   ] as const;
   for (const mc of mobileChecks) {
     await openRoute(page, mc.url, '#st-map', { viewport: mc.vp, waitFonts: true });
     await expect(page.locator('#strategy-results')).toBeVisible();
-    await expect(page.locator('.st-phys-cell').nth(3)).toContainText(mc.expectCard4Text);
+    if (mc.expectDistChart) {
+      await expect(page.locator('.st-relic-dist-row')).toHaveCount(3);
+      await expect(page.locator('.st-relic-dist-chart')).toContainText(mc.expectCard4Text);
+    } else {
+      await expect(page.locator('.st-phys-cell').nth(3)).toContainText(mc.expectCard4Text);
+    }
     await nextFrames(page, 2);
     await expectNoHorizontalOverflow(page, `mobile-fold@${mc.vp.width}`);
     const geom = await page.evaluate(() => {

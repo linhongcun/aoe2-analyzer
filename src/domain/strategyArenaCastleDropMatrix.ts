@@ -6,7 +6,7 @@ import type { DistanceMetric, MapMatchSize, MapPhysicalModel } from './mapModelT
 import { calculateSiege } from './siege';
 import { makeSimContext, simulate, type SimContext } from './simulator';
 import { taskParamToConstructionTask, type ArenaCastleDropState, type CastleDropTaskParam } from './strategyArenaCastleDrop';
-import type { StrategyAge } from './strategyRoute';
+import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import { unitCost } from './unitCost';
 import type {
@@ -186,28 +186,35 @@ export function buildCastleDropComparisonModel(opts: {
   readonly ct: readonly number[];
   readonly task: CastleDropTaskParam;
   readonly travelDistTiles: number | null;
+  readonly invalidFields?: readonly StrategyInvalidField[];
   readonly evidenceByCiv: ReadonlyMap<string, readonly StrategyEvidenceDisclosureItem[]>;
 }): StrategyCivComparisonModel {
-  const { stage1, core, trees, size, age, from, tier, builders, ct, task, travelDistTiles, evidenceByCiv } = opts;
+  const { stage1, core, trees, size, age, from, tier, builders, ct, task, travelDistTiles, invalidFields = [], evidenceByCiv } = opts;
+  const invalidParams = new Set(invalidFields.map((f) => f.param));
+  const buildBad = invalidParams.has('b') || invalidParams.has('from') || invalidParams.has('tier') || invalidParams.has('ct') || invalidParams.has('task') || invalidParams.has('age');
+  const breachBad = invalidParams.has('age');
+  const buildBadReason = invalidParams.has('b') ? '施工村民待修正'
+    : invalidParams.has('age') ? '时代待修正'
+      : '施工参数待修正';
   const simCtx = makeSimContext(core.techs, trees);
   const tierZh = tier === 'min' ? '偏近 P10' : tier === 'max' ? '偏远 P90' : '典型 P50';
   const fromZh = from === 'tc' ? '城镇中心' : '己门';
 
   // 白板对照：同规模、人数、距离与可用施工科技，无文明加成（中国在该工期与石费下无文明加成）。
-  const vanilla = computeEffectiveTotalSec(core, trees, simCtx, 'Chinese', age, builders, ct, task, travelDistTiles);
-  const baseTotal = vanilla.totalSec;
+  const vanilla = !buildBad ? computeEffectiveTotalSec(core, trees, simCtx, 'Chinese', age, builders, ct, task, travelDistTiles) : { totalSec: null, buildSec: null, travelSec: null };
+  const baseTotal = buildBad ? null : vanilla.totalSec;
   const baseStone = 650;
 
-  const activeConditionLine = `当前条件：${size} · ${age === 4 ? '帝王' : '城堡'} · ${builders} 民 · 从${fromZh}出发（${tierZh}${travelDistTiles !== null ? ` ${fmt2(travelDistTiles)} 格` : ' 缺样本'}）`;
+  const activeConditionLine = `当前条件：${size} · ${age === 4 ? '帝王' : '城堡'} · ${invalidParams.has('b') ? '村民待修正' : `${builders} 民`} · 从${fromZh}出发（${tierZh}${travelDistTiles !== null ? ` ${fmt2(travelDistTiles)} 格` : ' 缺样本'}）`;
   const axisOrScopeLine = '左列联动施工人数、距离与科技；右列为单台默认攻城器首击破石墙（独立口径，当前方案破墙见上方攻城账）。';
 
   const baselines = [
     {
       id: 'cd-vanilla',
       label: '白板施工基准',
-      conditionSummary: `${builders} 民 · ${baseStone} 石${baseTotal !== null ? ` · ${fmt2(baseTotal)} 秒` : ''}`,
+      conditionSummary: buildBad ? `${buildBadReason} · 城堡石费 ${baseStone} 石` : `${builders} 民 · ${baseStone} 石${baseTotal !== null ? ` · ${fmt2(baseTotal)} 秒` : ''}`,
       valuesByMetric: { buildTotal: baseTotal, stoneCost: baseStone },
-      formattedByMetric: { buildTotal: baseTotal !== null ? `${fmt2(baseTotal)} 秒` : '—', stoneCost: `${baseStone} 石` },
+      formattedByMetric: { buildTotal: buildBad ? buildBadReason : baseTotal !== null ? `${fmt2(baseTotal)} 秒` : '—', stoneCost: `${baseStone} 石` },
     },
     {
       id: 'cd-ram',
@@ -226,7 +233,7 @@ export function buildCastleDropComparisonModel(opts: {
   ] as const;
 
   const rows: StrategyCivComparisonRow[] = stage1.entries.map((entry) => {
-    const res = entry.hasCastle
+    const res = !buildBad && entry.hasCastle
       ? computeEffectiveTotalSec(core, trees, simCtx, entry.civEn, age, builders, ct, task, travelDistTiles)
       : { totalSec: null, buildSec: null, travelSec: null };
 
@@ -239,7 +246,13 @@ export function buildCastleDropComparisonModel(opts: {
     else if (isRam) groupKeys.push('ram');
     if (entry.stoneCost < 650 || entry.civEn === 'Sicilians') groupKeys.push('stone-edge');
 
-    const buildCell = entry.hasCastle && res.totalSec !== null
+    const buildCell = buildBad
+      ? {
+          kind: 'na' as const,
+          notApplicableReason: buildBadReason,
+          ...(entry.hasCastle ? { subNote: `石费 ${fmtStone(entry.stoneCost)} 石` } : {}),
+        }
+      : entry.hasCastle && res.totalSec !== null
       ? {
           kind: 'numeric' as const,
           primary: {
@@ -272,7 +285,9 @@ export function buildCastleDropComparisonModel(opts: {
       : { kind: 'na' as const, notApplicableReason: '不可建造城堡' };
 
     const breachBase = isEle ? stage1.elephantBaseSec : stage1.ramBaseSec;
-    const breachCell = entry.siegeUnitId !== null && entry.breachWallSec !== null
+    const breachCell = breachBad
+      ? { kind: 'na' as const, notApplicableReason: '时代待修正' }
+      : entry.siegeUnitId !== null && entry.breachWallSec !== null
       ? {
           kind: 'numeric' as const,
           primary: {
@@ -330,7 +345,7 @@ export function buildCastleDropComparisonModel(opts: {
     axisOrScopeLine,
     baselines,
     columns: [
-      { key: 'buildTotal', label: `${builders} 民总耗时`, hint: '用时越短越好 · 跑图 + 施工', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 2 },
+      { key: 'buildTotal', label: invalidParams.has('b') ? '施工总耗时' : `${builders} 民总耗时`, hint: '用时越短越好 · 跑图 + 施工', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 2 },
       { key: 'breach', label: '单台破石墙', hint: '独立口径 · 冲车/战象分基准', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
     ],
     groupFilters: [
@@ -340,5 +355,8 @@ export function buildCastleDropComparisonModel(opts: {
     ],
     rows,
     initialVisibleCount: 7,
+    ...(buildBad || breachBad
+      ? { scopeBanner: { message: '部分条件待修正，受影响比较列已暂停；单台破石墙与石费依据仍保留。', status: 'ready' as const } }
+      : {}),
   };
 }

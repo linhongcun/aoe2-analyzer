@@ -73,11 +73,21 @@ export function StrategyWorkbenchShell({
   const userMovedAwayRef = useRef(false);
 
   const [internalOpen, setInternalOpen] = useState<boolean>(() => invalidFields.length > 0);
+  const [customLimitsOpen, setCustomLimitsOpen] = useState(false);
+  const didColdInvalidFocusRef = useRef(false);
   const mobileControlsOpen = controlsOpenOverride ?? internalOpen;
   const setMobileControlsOpen = (next: boolean) => {
     setInternalOpen(next);
     onControlsOpenChange?.(next);
   };
+
+  // 冷开带坏参时（仅在焦点尚停留 BODY 时），主动落焦到「恢复默认条件」避免键盘焦点悬空（issue 2681 R1 P2-1）。
+  useEffect(() => {
+    if (didColdInvalidFocusRef.current || invalidFields.length === 0) return;
+    didColdInvalidFocusRef.current = true;
+    if (typeof document === 'undefined' || document.activeElement !== document.body) return;
+    document.getElementById('st-banner-reset')?.focus({ preventScroll: true });
+  }, [invalidFields.length]);
 
   // 坏参从 0 变为 >0 时自动展开真实 state；最后一条错误修复归 0 时绝不自动收起，保留用户当前焦点。
   useLayoutEffect(() => {
@@ -368,12 +378,49 @@ export function StrategyWorkbenchShell({
           )
         )}
 
-        <StrategyPhysicalStrip
-          cards={renderModel.physicalCards}
-          sampleMetaLine={renderModel.sampleMetaLine}
-          sampleLimitsLines={renderModel.sampleLimitsLines}
-          busyMessage={busyMessage}
-        />
+        {renderModel.physicalCustomBody !== undefined ? (
+          <section
+            className="st-card st-physical"
+            aria-label={renderModel.physicalSectionTitle ?? '地图物理条件'}
+            aria-busy={busyMessage ? 'true' : undefined}
+          >
+            {renderModel.physicalSectionTitle && (
+              <h2 className="st-physical-title">{renderModel.physicalSectionTitle}</h2>
+            )}
+            {renderModel.physicalCustomBody}
+            <div className="st-physical-meta">
+              <span className="st-meta-text">{busyMessage ?? renderModel.sampleMetaLine}</span>
+              {renderModel.sampleLimitsLines.length > 0 && (
+                <button
+                  type="button"
+                  className="st-link-btn"
+                  aria-expanded={customLimitsOpen}
+                  aria-controls="strategy-sample-limits"
+                  onClick={() => setCustomLimitsOpen((v) => !v)}
+                >
+                  <span>查看样本与限制</span>
+                  <Icon name={customLimitsOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
+                </button>
+              )}
+            </div>
+            {customLimitsOpen && renderModel.sampleLimitsLines.length > 0 && (
+              <div id="strategy-sample-limits" className="st-limits-panel">
+                <ul>
+                  {renderModel.sampleLimitsLines.map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        ) : (
+          <StrategyPhysicalStrip
+            cards={renderModel.physicalCards}
+            sampleMetaLine={renderModel.sampleMetaLine}
+            sampleLimitsLines={renderModel.sampleLimitsLines}
+            busyMessage={busyMessage}
+          />
+        )}
 
         <StrategyEvidenceFooter
           sourceSummaryLine={sourceSummaryLine}

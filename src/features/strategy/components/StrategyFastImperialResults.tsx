@@ -20,6 +20,7 @@ import {
   type FastImperialWallGoldLedger,
 } from '../../../domain/strategyArenaFastImperialEco';
 import type { Cost } from '../../../domain/types';
+import { StrategyFastImperialGantt } from './StrategyFastImperialGantt';
 import { StrategyTimelineChart } from './StrategyTimelineChart';
 
 export interface StrategyFastImperialResultsProps {
@@ -81,7 +82,6 @@ export function StrategyFastImperialResults({
   const armyBlocked = postBlocked || (access.hasHc && (arBlocked || preBlocked)) || (access.hasBbc && swBlocked);
   const dualNone = !access.hasHc && !access.hasBbc;
   const hcOnly = access.hasHc && !access.hasBbc;
-  const bbcOnly = !access.hasHc && access.hasBbc;
   const isOver = wallGold.thresholdState === 'over' || wallGold.thresholdState === 'deficit';
   const targetLabel = core.buildingById[siege.targetId]?.zh ?? '目标建筑';
   const siegeUnitLabel = siege.unitId === 1709 ? '榴弹炮' : '手推炮';
@@ -103,22 +103,6 @@ export function StrategyFastImperialResults({
     : chem.isFree ? <>免费免研 · 等 {nw('0 秒')}</>
       : chem.unlockAge <= 3 ? <>城堡先研 · 等 {nw('0 秒')}</>
         : <>抵帝后等 {nw(`${fmt1(chem.waitAfterImpSec)} 秒`)}</>;
-
-  const nodes: readonly { t: string; v: string; s: ReactNode; breach?: boolean }[] = [
-    { t: '1 · 抵帝完成', v: timeBlocked ? '—' : formatMmSs(timeline.aimpSec, 0), s: `${selfZh}升帝完成` },
-    { t: '2 · 化学就绪', v: dualNone ? '不适用' : timeBlocked ? '—' : formatMmSs(timeline.chemReadySec, 0), s: chemWaitSub },
-    {
-      t: '3 · 首兵出营',
-      v: dualNone ? '不适用' : timeBlocked ? '—' : bbcOnly ? (timeline.firstBbcOutSec !== null ? formatMmSs(timeline.firstBbcOutSec, 1) : '—') : (preBlocked ? '—' : timeline.firstHcOutSec !== null ? formatMmSs(timeline.firstHcOutSec, 1) : '—'),
-      s: dualNone ? '无火枪与手推炮' : bbcOnly ? `${selfZh}仅手推炮` : hcOnly ? '首名火枪出营' : preBlocked ? '请修正预攒参数' : <>{timeline.firstHcReadyAtImp ? '预攒就绪 · ' : ''}首炮 {nw(!timeBlocked && timeline.firstBbcOutSec !== null ? formatMmSs(timeline.firstBbcOutSec, 1) : '—')}</>,
-    },
-    {
-      t: '4 · 首炮到墙',
-      v: !access.hasBbc ? '不适用' : canArrive ? formatMmSs(timeline.arriveWallSec!, 1) : '—',
-      s: !access.hasBbc ? '无手推炮' : routeBlocked ? '距离或位置无效' : route.status !== 'known' ? '样本不足' : canArrive && timeline.secondBbcArriveWallSec !== null ? <>第 2 门 {nw(formatMmSs(timeline.secondBbcArriveWallSec, 1))}（{state.sw >= 2 ? '双厂并行' : '单厂顺序'}）</> : <>{route.label} {nw(`${fmt2(route.selectedTiles!)} 格`)}</>,
-    },
-    { t: '5 · 首击至拆除', v: !access.hasBbc ? '不适用' : !siegeBlocked && siege.result.verified ? `${fmt1(siege.result.gameSeconds)} 秒` : '—', s: `${targetLabel} · 独立计时`, breach: true },
-  ];
 
   const goldTag = wallGold.thresholdState && (
     <span className={`st-fi-tag${isOver ? ' is-over' : ''}`}>{GOLD_BADGE[wallGold.thresholdState]}</span>
@@ -184,22 +168,24 @@ export function StrategyFastImperialResults({
         </div>
       </section>
 
-      {/* 抵帝后的推进节奏 */}
-      <section className="st-card" aria-label="抵帝后的推进节奏">
-        <h2>抵帝后的推进节奏</h2>
-        <div className="st-fi-timeline" aria-label="五节点推进时间轴">
-          {nodes.map((nd) => (
-            <div key={nd.t} style={nd.breach ? { display: 'contents' } : undefined}>
-              {nd.breach && <div className="st-fi-sep-dashed" aria-hidden="true" />}
-              <div className={`st-fi-node${nd.breach ? ' is-breach' : ''}`}>
-                <span className="st-fi-node-title">{nd.t}</span>
-                <span className="st-fi-node-time num nw">{nd.v}</span>
-                <span className="st-fi-node-sub">{nd.s}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 抵帝零点并行推进甘特图 */}
+      <StrategyFastImperialGantt
+        civ={civ}
+        state={state}
+        access={access}
+        ageUp={ageUp}
+        chem={chem}
+        route={route}
+        timeline={timeline}
+        siege={siege}
+        targetLabel={targetLabel}
+        timeBlocked={timeBlocked}
+        preBlocked={preBlocked}
+        swBlocked={swBlocked}
+        routeBlocked={routeBlocked}
+        siegeBlocked={siegeBlocked}
+        canArrive={canArrive}
+      />
 
       {/* 纯 SVG step-after 墙内安全金阶梯曲线 */}
       {!dualNone && (

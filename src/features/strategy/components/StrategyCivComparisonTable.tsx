@@ -9,6 +9,7 @@ import {
   type ComparisonSortState,
 } from '../strategyComparisonFormat';
 import type { StrategyCivComparisonColumn, StrategyCivComparisonTableProps } from '../strategyWorkbenchContract';
+import { useStrategyBreakpoint } from '../useStrategyBreakpoint';
 import { ComparisonCellView } from './StrategyCivComparisonCell';
 
 const PARTICIPATES_LABEL: Readonly<Record<string, string>> = {
@@ -24,6 +25,7 @@ export function StrategyCivComparisonTable({
   onBackToWorkbench,
 }: StrategyCivComparisonTableProps) {
   const uid = useId();
+  const { isMobileTop } = useStrategyBreakpoint();
   const [filterKey, setFilterKey] = useState('all');
   const [query, setQuery] = useState('');
   const [composing, setComposing] = useState(false);
@@ -38,12 +40,27 @@ export function StrategyCivComparisonTable({
 
   const initialCap = model.initialVisibleCount ?? 7;
 
+  const filters = useMemo(() => {
+    const out: { key: string; label: string }[] = [
+      { key: 'all', label: '全部' },
+      { key: 'featured', label: '相关加成' },
+    ];
+    for (const g of model.groupFilters) {
+      if (!out.some((x) => x.key === g.key)) out.push(g);
+    }
+    return out;
+  }, [model.groupFilters]);
+
+  // 切路线/切题后自动让失效旧分组与排序列安全复位，杜绝 0/56 空表残留（issue 2681 R1 P2-2）。
+  const activeFilterKey = filters.some((f) => f.key === filterKey) ? filterKey : 'all';
+  const activeSort = sort && model.columns.some((c) => c.key === sort.colKey) ? sort : null;
+
   const filteredRows = useMemo(
-    () => filterAndSortComparisonRows(model.rows, filterKey, query, selfCiv, sort),
-    [model.rows, filterKey, query, selfCiv, sort],
+    () => filterAndSortComparisonRows(model.rows, activeFilterKey, query, selfCiv, activeSort),
+    [model.rows, activeFilterKey, query, selfCiv, activeSort],
   );
 
-  const visibleRows = expandedAll || query.trim() !== '' || filterKey !== 'all'
+  const visibleRows = expandedAll || query.trim() !== '' || activeFilterKey !== 'all'
     ? filteredRows
     : filteredRows.slice(0, initialCap);
   const hiddenCount = Math.max(0, filteredRows.length - visibleRows.length);
@@ -106,16 +123,6 @@ export function StrategyCivComparisonTable({
 
   const colCount = 3 + model.columns.length;
   const selfZh = civByEn(selfCiv)?.zh ?? selfCiv;
-  const filters = useMemo(() => {
-    const out: { key: string; label: string }[] = [
-      { key: 'all', label: '全部' },
-      { key: 'featured', label: '相关加成' },
-    ];
-    for (const g of model.groupFilters) {
-      if (!out.some((x) => x.key === g.key)) out.push(g);
-    }
-    return out;
-  }, [model.groupFilters]);
 
   return (
     <section id="strategy-civ-matrix" className="st-card st-cmp-section" aria-labelledby="st-matrix-heading">
@@ -180,7 +187,7 @@ export function StrategyCivComparisonTable({
                   key={f.key}
                   type="button"
                   className="st-chip"
-                  aria-pressed={filterKey === f.key}
+                  aria-pressed={activeFilterKey === f.key}
                   onClick={() => setFilterKey(f.key)}
                 >
                   {f.label}
@@ -240,22 +247,22 @@ export function StrategyCivComparisonTable({
                       <th scope="col" className="st-cmp-th-mech">机制与条件</th>
                       {model.columns.map((col) => {
                         const sortable = isColumnSortable(col, model.rows);
-                        const isSorted = sort?.colKey === col.key;
+                        const isSorted = activeSort?.colKey === col.key;
                         return (
                           <th
                             key={col.key}
                             scope="col"
                             className="st-cmp-th-metric"
-                            aria-sort={isSorted ? (sort.dir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined}
+                            aria-sort={isSorted ? (activeSort.dir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined}
                           >
-                            {sortable ? (
+                            {sortable && !isMobileTop ? (
                               <button
                                 type="button"
                                 className="st-cmp-sort-btn"
                                 onClick={() => toggleSort(col)}
                               >
                                 <span>{col.label}</span>
-                                <Icon name={isSorted ? (sort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'arrow-up-down'} className="ic" />
+                                <Icon name={isSorted ? (activeSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'arrow-up-down'} className="ic" />
                               </button>
                             ) : (
                               <span>{col.label}</span>
@@ -292,7 +299,7 @@ export function StrategyCivComparisonTable({
                 </table>
               </div>
 
-              {query.trim() === '' && filterKey === 'all' && filteredRows.length > initialCap && (
+              {query.trim() === '' && activeFilterKey === 'all' && filteredRows.length > initialCap && (
                 <button
                   type="button"
                   className="st-expand-btn st-cmp-expand-btn"

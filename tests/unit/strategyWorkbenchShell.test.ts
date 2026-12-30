@@ -12,8 +12,19 @@ import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTy
 import { parseArabiaHillQuery } from '../../src/domain/strategyArabiaHill';
 import { parseBfChokeQuery } from '../../src/domain/strategyBlackForestChoke';
 import { STRATEGY_MAP_REGISTRY } from '../../src/domain/strategyRoute';
+import { StrategyFastImperialGantt } from '../../src/features/strategy/components/StrategyFastImperialGantt';
+import { StrategyRelicDistanceChart } from '../../src/features/strategy/components/StrategyRelicDistanceChart';
 import { StrategyTopSelectors } from '../../src/features/strategy/components/StrategyTopSelectors';
 import { StrategyWorkbenchShell } from '../../src/features/strategy/components/StrategyWorkbenchShell';
+import {
+  computeAgeUpLedger,
+  computeChemAndGoldLedger,
+  computeFastImperialSiege,
+  computeTimelineAndProduction,
+  createDefaultFastImperialState,
+  getArenaRouteSnapshot,
+  getFastImperialAccess,
+} from '../../src/domain/strategyArenaFastImperial';
 import {
   dropDraftErrorBuckets,
   resolveColdTopicDefaultExtra,
@@ -263,6 +274,87 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
     // Branch 3: legacy StrategyCivMatrix fallback when neither slot nor civComparison is set
     const b3 = renderWith({});
     expect(b3).toContain('传教士');
+  });
+
+  it('consumes physicalSectionTitle and physicalCustomBody in Shell, with fallback to StrategyPhysicalStrip (issue 2681 R1 P1-4)', () => {
+    const shared = { map: 'arena' as const, topic: 'relics' as const, size: '1v1' as MapMatchSize, civ: 'Spanish', age: 3 as const, civExplicit: false };
+    const baseModel = {
+      physicalCards: [
+        { id: 'f1', label: 'c1', valueText: 'OLD_CARD_1', rangeOrCountText: '' },
+        { id: 'f2', label: 'c2', valueText: 'OLD_CARD_2', rangeOrCountText: '' },
+        { id: 'f3', label: 'c3', valueText: 'OLD_CARD_3', rangeOrCountText: '' },
+        { id: 'f4', label: 'c4', valueText: 'OLD_CARD_4', rangeOrCountText: '' },
+      ] as const,
+      sampleMetaLine: 'meta-line',
+      sampleLimitsLines: ['limit-a'],
+      matrixRows56: [],
+      methodologyNotes: [],
+      toolLinks: [],
+      firstErrorFieldId: null,
+      statusAnnouncement: '',
+      copyDisabled: false,
+    };
+    const renderPhys = (custom: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/strategy?map=arena&topic=relics'] },
+          createElement(StrategyWorkbenchShell, {
+            shared,
+            renderModel: custom
+              ? { ...baseModel, physicalSectionTitle: 'CUSTOM_PHYS_TITLE', physicalCustomBody: createElement('div', { id: 'custom-phys-probe' }, 'CUSTOM_PHYS_BODY') }
+              : baseModel,
+            invalidFields: [], notices: [], busyMessage: null, failureBanner: null,
+            controlsSlot: createElement('div', null, 'c'), resultsSlot: createElement('div', null, 'r'),
+            onSelectMap: () => {}, onSelectTopic: () => {}, onSelectSize: () => {},
+            onAssignCivFromMatrix: () => {}, onCopyShareUrl: async () => true,
+            shareUrlForManualCopy: '', onResetTopic: () => {},
+            mapTitle: '竞技场战略', mapOptions: [{ mapId: 'arena', title: '竞技场战略', topicCount: 4 }],
+            topicOptions: [{ slug: 'relics', shortTitle: '墙外圣物争夺' }],
+          }),
+        ),
+      );
+    const withCustom = renderPhys(true);
+    expect(withCustom).toContain('CUSTOM_PHYS_TITLE');
+    expect(withCustom).toContain('CUSTOM_PHYS_BODY');
+    expect(withCustom).not.toContain('OLD_CARD_1');
+
+    const withFallback = renderPhys(false);
+    expect(withFallback).toContain('OLD_CARD_1');
+    expect(withFallback).not.toContain('CUSTOM_PHYS_TITLE');
+
+    // Relic distance distribution chart: loaded, loading, and missing sample states
+    const arena1 = getModel('arena', '1v1')!;
+    const distLoaded = renderToStaticMarkup(createElement(StrategyRelicDistanceChart, {
+      model: arena1, modelStatus: 'ready', size: '1v1', metric: 'straight',
+      selectedDist: 'nearest', selectedTier: 'typical', pool: 5, extraGift: 0, split32Pct: 60, split41Pct: 40,
+    }));
+    expect(distLoaded.match(/st-relic-dist-band/gu)?.length).toBe(3);
+    expect(distLoaded.match(/st-relic-dist-p50/gu)?.length).toBe(3);
+    const distLoading = renderToStaticMarkup(createElement(StrategyRelicDistanceChart, {
+      model: null, modelStatus: 'loading', size: '1v1', metric: 'straight',
+      selectedDist: 'nearest', selectedTier: 'typical', pool: 5, extraGift: 0, split32Pct: null, split41Pct: null,
+    }));
+    expect(distLoading).toContain('正在读取地图样本');
+    expect(distLoading).not.toContain('样本不足');
+
+    // Fast-imperial Gantt: Bohemians pre-build starts before 0s & Turks dual workshop parallel tag
+    const fiBoh = { ...createDefaultFastImperialState(), pre: true, sw: 2 };
+    const bohAcc = getFastImperialAccess(CORE, trees, 'Bohemians');
+    const bohAge = computeAgeUpLedger('Bohemians');
+    const bohChem = computeChemAndGoldLedger('Bohemians', CORE, trees, bohAge);
+    const bohRoute = getArenaRouteSnapshot(arena1, '1v1', 'flank', 'p50', CORE.unitById[36]!.spd ?? 0.7, false);
+    const bohTl = computeTimelineAndProduction(fiBoh, 'Bohemians', CORE, trees, bohAge, bohChem, bohRoute, bohAcc, { timeValid: true, arValid: true, swValid: true, postValid: true, preValid: true });
+    const bohSiege = computeFastImperialSiege(fiBoh, 'Bohemians', CORE, trees, bohAcc);
+    const ganttHtml = renderToStaticMarkup(createElement(StrategyFastImperialGantt, {
+      civ: 'Bohemians', state: fiBoh, access: bohAcc, ageUp: bohAge, chem: bohChem, route: bohRoute,
+      timeline: bohTl, siege: bohSiege, targetLabel: '城堡',
+      timeBlocked: false, preBlocked: false, swBlocked: false, routeBlocked: false, siegeBlocked: false, canArrive: true,
+    }));
+    expect(ganttHtml).toContain('升帝途中预攒');
+    expect(ganttHtml).toContain('双厂并行');
+    expect(ganttHtml).toContain('0 秒（抵帝）');
+    expect(ganttHtml).toContain('独立计时，不接在到达轴后');
   });
 
   it('passes zero badges and multiline meta (with question) to StrategyTopSelectors', async () => {

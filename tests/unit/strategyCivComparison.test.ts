@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import rawMapModels from '../../data/game/mapModels.json';
 import rawRelicIncome from '../../data/game/relic_income.json';
+import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import type { RelicIncomeData } from '../../src/domain/relicIncome';
@@ -12,8 +13,13 @@ import { buildAntiFiComparisonModel } from '../../src/domain/strategyArenaAntiFa
 import { buildCastleDropStage1, buildCastleDropComparisonModel } from '../../src/domain/strategyArenaCastleDropMatrix';
 import { createDefaultFastImperialState } from '../../src/domain/strategyArenaFastImperial';
 import { buildFastImperialComparisonModel } from '../../src/domain/strategyArenaFastImperialComparison';
-import { createDefaultArenaRelicsState } from '../../src/domain/strategyArenaRelics';
-import { buildArenaRelicsComparisonModel } from '../../src/domain/strategyArenaRelicsComparison';
+import {
+  computeArenaRelicsLedger,
+  createDefaultArenaRelicsState,
+  parseArenaRelicsQuery,
+  patchArenaRelicsCiv,
+} from '../../src/domain/strategyArenaRelics';
+import { buildArenaRelicsComparisonModel, computeVanillaRelicBaseline } from '../../src/domain/strategyArenaRelicsComparison';
 import {
   filterAndSortComparisonRows,
   formatComparisonDelta,
@@ -182,6 +188,165 @@ describe('arena 4-topic 56-civ comparison models (issue 2681)', () => {
     )!;
     await act(async () => { expandBtn.props.onClick(); });
     expect(renderer.root.findAllByType('tbody')[0]!.findAllByType('tr').length).toBeGreaterThanOrEqual(56);
+    await act(async () => { renderer.unmount(); });
+  });
+
+  it('guarantees 56/56 exact parity between relics comparison rows and real click patch+parse (issue 2681 R1 P1-1)', () => {
+    const m1 = arenaModel('1v1');
+    const cases = [
+      { qs: 'map=arena&topic=relics&civ=Britons', fromCiv: 'Britons', cuExplicit: false },
+      { qs: 'map=arena&topic=relics&civ=Spanish&t=252', fromCiv: 'Spanish', cuExplicit: false },
+      { qs: 'map=arena&topic=relics&civ=Hindustanis&gtr=1', fromCiv: 'Hindustanis', cuExplicit: false },
+      { qs: 'map=arena&topic=relics&civ=Spanish&cu=125&t=252', fromCiv: 'Spanish', cuExplicit: true },
+      { qs: 'map=arena&topic=relics&civ=Spanish&cu=125&e=771:10', fromCiv: 'Spanish', cuExplicit: true },
+    ] as const;
+
+    for (const tc of cases) {
+      const sp = new URLSearchParams(tc.qs);
+      const parsed = parseArenaRelicsQuery(sp, '1v1', m1, tc.fromCiv, { core: CORE, trees, age: 3 });
+      expect(parsed.invalidFields, tc.qs).toEqual([]);
+      const cmp = buildArenaRelicsComparisonModel({
+        state: parsed.state, sharedCiv: tc.fromCiv, cuExplicit: tc.cuExplicit,
+        size: '1v1', age: 3, model: m1, modelStatus: 'ready', core: CORE, trees, relicData, evidenceByCiv: new Map(),
+      });
+      expect(cmp.rows).toHaveLength(56);
+
+      for (const c of civs) {
+        const patched = patchArenaRelicsCiv(sp, c.en, 3, CORE, trees, tc.fromCiv);
+        const reparsed = parseArenaRelicsQuery(patched.nextSp, '1v1', m1, c.en, { core: CORE, trees, age: 3 });
+        const ledger = computeArenaRelicsLedger(reparsed.state, '1v1', c.en, 3, m1, CORE, trees, relicData);
+        const row = cmp.rows.find((r) => r.civEn === c.en)!;
+        const rowGold = row.cells.goldAtObs?.kind === 'numeric' ? row.cells.goldAtObs.primary.rawValue : null;
+        const rowPayback = row.cells.payback?.kind === 'numeric' ? row.cells.payback.primary.rawValue : null;
+        expect(rowGold, `${tc.qs} -> ${c.en} gold`).toBeCloseTo(ledger.totalGoldAtSelected!, 6);
+        if (ledger.self.payback.paybackMin !== null) {
+          expect(rowPayback, `${tc.qs} -> ${c.en} payback`).toBeCloseTo(ledger.self.payback.paybackMin, 6);
+        } else {
+          expect(rowPayback, `${tc.qs} -> ${c.en} payback null`).toBeNull();
+        }
+      }
+    }
+    // Aztecs under Spanish&t=252 keeps Fervor (252) -> 3,436.95 G
+    const spFervorSp = new URLSearchParams('map=arena&topic=relics&civ=Spanish&t=252');
+    const spFervorParsed = parseArenaRelicsQuery(spFervorSp, '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    const spFervorCmp = buildArenaRelicsComparisonModel({
+      state: spFervorParsed.state, sharedCiv: 'Spanish', cuExplicit: false,
+      size: '1v1', age: 3, model: m1, modelStatus: 'ready', core: CORE, trees, relicData, evidenceByCiv: new Map(),
+    });
+    const azRow = spFervorCmp.rows.find((r) => r.civEn === 'Aztecs')!;
+    expect(azRow.cells.goldAtObs?.kind === 'numeric' ? azRow.cells.goldAtObs.primary.rawValue : -1).toBeCloseTo(3436.95, 1);
+  });
+
+  it('computes pure vanilla relics baseline without Chinese tech discount and includes escort raw gold (issue 2681 R1 P1-2)', () => {
+    const m1 = arenaModel('1v1');
+    const sp1 = parseArenaRelicsQuery(new URLSearchParams('civ=Spanish&cu=125&t=252'), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    const base1 = computeVanillaRelicBaseline(sp1.state, '1v1', m1, CORE, relicData);
+    expect(base1.investGold).toBe(240);
+    expect(base1.payback.paybackMin!).toBeCloseTo(3.95, 2);
+    const cmp1 = buildArenaRelicsComparisonModel({
+      state: sp1.state, sharedCiv: 'Spanish', cuExplicit: true,
+      size: '1v1', age: 3, model: m1, modelStatus: 'ready', core: CORE, trees, relicData, evidenceByCiv: new Map(),
+    });
+    const spRow1 = cmp1.rows.find((r) => r.civEn === 'Spanish')!;
+    expect(spRow1.cells.payback?.kind === 'numeric' ? spRow1.cells.payback.primary.deltaRaw : 99).toBeCloseTo(0, 6);
+
+    const sp2 = parseArenaRelicsQuery(new URLSearchParams('civ=Spanish&cu=125&e=771:10'), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    const base2 = computeVanillaRelicBaseline(sp2.state, '1v1', m1, CORE, relicData);
+    expect(base2.escortGold).toBe(600);
+    expect(base2.investGold).toBe(700);
+    expect(base2.escortIsUnique).toBe(true);
+    const cmp2 = buildArenaRelicsComparisonModel({
+      state: sp2.state, sharedCiv: 'Spanish', cuExplicit: true,
+      size: '1v1', age: 3, model: m1, modelStatus: 'ready', core: CORE, trees, relicData, evidenceByCiv: new Map(),
+    });
+    const spRow2 = cmp2.rows.find((r) => r.civEn === 'Spanish')!;
+    const britRow2 = cmp2.rows.find((r) => r.civEn === 'Britons')!;
+    expect(spRow2.cells.payback?.kind === 'numeric' ? spRow2.cells.payback.primary.deltaRaw : 99).toBeCloseTo(0, 6);
+    expect(britRow2.cells.payback?.kind === 'numeric' ? britRow2.cells.payback.primary.baselineId : 'x').toBeNull();
+    expect(britRow2.cells.payback?.kind === 'numeric' ? britRow2.cells.payback.primary.standaloneReason : '').toContain('护送');
+  });
+
+  it('shields affected comparison columns on invalidFields across all 4 arena topics (issue 2681 R1 P1-3)', () => {
+    const m1 = arenaModel('1v1');
+    // Relics min=25&dur=25
+    const rBad = parseArenaRelicsQuery(new URLSearchParams('min=25&dur=25'), '1v1', m1, 'Spanish', { core: CORE, trees, age: 3 });
+    expect(rBad.state.durationText).toBe('25');
+    const rCmp = buildArenaRelicsComparisonModel({
+      state: rBad.state, sharedCiv: 'Spanish', size: '1v1', age: 3, model: m1, modelStatus: 'ready',
+      core: CORE, trees, relicData, invalidFields: rBad.invalidFields, evidenceByCiv: new Map(),
+    });
+    const rSp = rCmp.rows.find((r) => r.civEn === 'Spanish')!;
+    expect(rSp.cells.goldAtObs?.kind).toBe('na');
+    expect(rSp.cells.payback?.kind).toBe('numeric');
+    expect(rCmp.baselines[0]!.conditionSummary).not.toContain('2,605.82');
+
+    // Castle-drop b=999
+    const cdCmp = buildCastleDropComparisonModel({
+      stage1: buildCastleDropStage1(CORE, trees, 3), core: CORE, trees, size: '1v1', age: 3,
+      from: 'tc', tier: 'typical', builders: 8, ct: [], task: 'wood', travelDistTiles: 57.42,
+      invalidFields: [{ param: 'b', label: '施工村民', reason: '超界' }], evidenceByCiv: new Map(),
+    });
+    const cdSp = cdCmp.rows.find((r) => r.civEn === 'Spanish')!;
+    expect(cdSp.cells.buildTotal?.kind).toBe('na');
+    expect(cdSp.cells.breach?.kind).toBe('numeric');
+    expect(cdCmp.baselines[0]!.conditionSummary).not.toContain('128.18');
+
+    // Fast-imperial ar=45
+    const fiCmp = buildFastImperialComparisonModel({
+      state: createDefaultFastImperialState(), core: CORE, trees, model: m1, size: '1v1',
+      effectiveBohemiansPre: true, invalidFields: [{ param: 'ar', label: '靶场', reason: '超界' }], evidenceByCiv: new Map(),
+    });
+    const fiBoh = fiCmp.rows.find((r) => r.civEn === 'Bohemians')!;
+    expect(fiBoh.cells.arriveDelta?.kind).toBe('numeric');
+    expect(fiBoh.cells.econ?.kind === 'numeric' ? fiBoh.cells.econ.secondary?.some((s) => s.key === 'spent5Min') : true).toBe(false);
+    expect(fiBoh.cells.econ?.subNote).toContain('靶场数待修正');
+
+    // Anti-fi breach bn=21
+    const afiCmp = buildAntiFiComparisonModel({
+      state: { ...createDefaultAntiFiState(CORE, trees, 'Spanish'), plan: 'breach', btool: 'ram', bn: 21, bg: 0 },
+      currentCiv: 'Spanish', core: CORE, trees, ruExplicit: false, bnExplicit: true,
+      invalidFields: [{ param: 'bn', label: '出动数量', reason: '超界' }], evidenceByCiv: new Map(),
+    });
+    expect(afiCmp.rows.find((r) => r.civEn === 'Spanish')!.cells.wall?.kind).toBe('na');
+    expect(afiCmp.rows.find((r) => r.civEn === 'Spanish')!.cells.gate?.kind).toBe('na');
+  });
+
+  it('resets stale group filter on plan switch and labels bg=4 vs empty ram + HP groups (issue 2681 R1 P2-2/P2-3)', async () => {
+    const raid = buildAntiFiComparisonModel({
+      state: { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'raid' },
+      currentCiv: 'Huns', core: CORE, trees, ruExplicit: false, bnExplicit: false, evidenceByCiv: new Map(),
+    });
+    const breachEmpty = buildAntiFiComparisonModel({
+      state: { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'breach', btool: 'ram', bg: 0 },
+      currentCiv: 'Huns', core: CORE, trees, ruExplicit: false, bnExplicit: false, evidenceByCiv: new Map(),
+    });
+    const breachG4 = buildAntiFiComparisonModel({
+      state: { ...createDefaultAntiFiState(CORE, trees, 'Huns'), plan: 'breach', btool: 'ram', bg: 4 },
+      currentCiv: 'Huns', core: CORE, trees, ruExplicit: false, bnExplicit: false, evidenceByCiv: new Map(),
+    });
+    expect(breachEmpty.baselines[0]!.conditionSummary).toContain('空载');
+    expect(breachG4.baselines[0]!.conditionSummary).toContain('装载 4 步兵');
+    expect(breachG4.baselines[0]!.conditionSummary).not.toContain('空载');
+    expect(breachG4.axisOrScopeLine).toContain('1,080 HP');
+    expect(breachG4.axisOrScopeLine).toContain('1,650 HP');
+    expect(breachG4.axisOrScopeLine).toContain('1,800 HP');
+    expect(breachG4.axisOrScopeLine).toContain('2,750 HP');
+
+    let renderer!: ReactTestRenderer;
+    await act(async () => {
+      renderer = create(createElement(StrategyCivComparisonTable, {
+        model: raid, selfCiv: 'Huns', onAssignCiv: () => {}, onBackToWorkbench: () => {},
+      }));
+    });
+    const knightBtn = renderer.root.findAllByType('button').find((b) => b.children.join('') === '骑士系')!;
+    await act(async () => { knightBtn.props.onClick(); });
+    expect(renderer.root.findByProps({ className: 'st-matrix-status' }).findByType('span').children.join('')).toContain('40 / 56');
+    await act(async () => {
+      renderer.update(createElement(StrategyCivComparisonTable, {
+        model: breachEmpty, selfCiv: 'Huns', onAssignCiv: () => {}, onBackToWorkbench: () => {},
+      }));
+    });
+    expect(renderer.root.findByProps({ className: 'st-matrix-status' }).findByType('span').children.join('')).toContain('56 / 56');
     await act(async () => { renderer.unmount(); });
   });
 });

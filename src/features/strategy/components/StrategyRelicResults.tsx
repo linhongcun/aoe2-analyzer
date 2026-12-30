@@ -16,6 +16,7 @@ import type { StrategyAge } from '../../../domain/strategyRoute';
 import type { Trees } from '../../../domain/types';
 import { StrategyTimelineChart } from './StrategyTimelineChart';
 import { StrategyRelicTripsCard } from './StrategyRelicTripsCard';
+import type { StrategyLoadStatus } from '../strategyWorkbenchContract';
 import '../strategy-arena-single.css';
 
 export interface StrategyRelicResultsProps {
@@ -25,6 +26,7 @@ export interface StrategyRelicResultsProps {
   readonly state: ArenaRelicsState;
   readonly size: MapMatchSize;
   readonly model: MapPhysicalModel | null;
+  readonly modelStatus?: StrategyLoadStatus;
   readonly metric: 'straight' | 'walk';
   readonly civ: string;
   readonly age: StrategyAge;
@@ -54,14 +56,16 @@ function formatFourRes(cost: { Food: number; Wood: number; Gold: number; Stone: 
 }
 
 export function StrategyRelicResults({
-  core, trees, ledger, state, size, model, metric, civ, age, blocked, wpBenchmarks,
+  core, trees, ledger, state, size, model, modelStatus, metric, civ, age, blocked, wpBenchmarks,
   onResetTopic, onUpgradeLegacyDuration, onFocusDistanceField,
 }: StrategyRelicResultsProps) {
   const selfZh = civByEn(civ)?.zh ?? civ;
   const distInfo = readRelicDistanceTiles(model, metric, state.dist, state.tier);
+  const isModelLoading = !model && modelStatus !== 'error';
+  const isMissingSample = Boolean(ledger && ledger.noDistanceDegraded && !isModelLoading);
 
   const timelinePoints = useMemo(() => {
-    if (!ledger || ledger.noDistanceDegraded) return [];
+    if (!ledger || ledger.noDistanceDegraded || isModelLoading) return [];
     return buildRelicTimelinePoints({
       obsMin: state.minutes,
       durationText: state.durationText,
@@ -73,7 +77,7 @@ export function StrategyRelicResults({
       payback: ledger.self.payback,
       trips: ledger.self.trips,
     });
-  }, [ledger, state.minutes, state.durationText, state.c]);
+  }, [ledger, isModelLoading, state.minutes, state.durationText, state.c]);
 
   if (blocked) {
     return (
@@ -170,7 +174,15 @@ export function StrategyRelicResults({
               {pb.investGold > 0 && <> 当前仍计黄金投入 <span className="num nw">{fmt2(pb.investGold)} 金</span>，净黄金 <span className="num nw">−{fmt2(pb.investGold)} 金</span>。</>}
             </p>
           </>
-        ) : ledger.noDistanceDegraded ? (
+        ) : isModelLoading && ledger.noDistanceDegraded ? (
+          <>
+            <p className="st-answer-headline">正在读取地图样本…</p>
+            <p className="st-answer-sub">
+              地图距离加载完成后自动计算累计产金与回本时间。稳态产速{' '}
+              <span className="num nw">{ledger.self.goldPerMin !== null ? `${fmt2(ledger.self.goldPerMin)} 金/分` : '—'}</span>。
+            </p>
+          </>
+        ) : isMissingSample ? (
           <>
             <p className="st-answer-headline">缺少路程样本，仅显示全归仓后的稳态速率。</p>
             <p className="st-answer-sub">
@@ -283,9 +295,11 @@ export function StrategyRelicResults({
         selectedX={state.minutes * 60}
         selectedPointId="selected"
         emptyState={
-          ledger.noDistanceDegraded
-            ? { reason: '缺少路程样本，暂无法绘制交存曲线。', actionLabel: '更改路程', onAction: onFocusDistanceField }
-            : null
+          isModelLoading && ledger.noDistanceDegraded
+            ? { reason: '正在读取地图样本…' }
+            : isMissingSample
+              ? { reason: '缺少路程样本，暂无法绘制交存曲线。', actionLabel: '更改路程', onAction: onFocusDistanceField }
+              : null
         }
         markers={
           pb.paybackSec !== null && (pb.status === 'reached' || pb.status === 'pending') && !ledger.noDistanceDegraded

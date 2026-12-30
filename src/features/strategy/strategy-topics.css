@@ -22,6 +22,25 @@
 .st-fi-kpi-card.is-primary .st-fi-kv-label, .st-fi-kpi-card.is-primary .st-fi-kv-sub, .st-fi-kpi-card.is-primary .st-fi-kpi-val { color: var(--color-on-route-current); }
 .st-fi-kpi-val { font-family: var(--font-num); font-size: 32px; font-weight: 900; line-height: 1.15; color: var(--color-text); }
 .st-fi-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto minmax(0, 1fr); gap: 8px; align-items: stretch; margin-top: 12px; }
+/* 直帝抵帝零点并行推进甘特图（issue 2681 R1 P1-4，仅设计令牌） */
+.st-fi-gantt-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; color: var(--color-text-2); }
+.st-fi-gantt { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.st-fi-gantt-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 8px 10px; align-items: center; }
+.st-fi-gantt-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.st-fi-gantt-label { font-size: 13px; font-weight: 700; color: var(--color-text); }
+.st-fi-gantt-track { position: relative; height: 24px; border-radius: 6px; background: var(--color-surface-2); border: 1px solid var(--color-border); overflow: hidden; }
+.st-fi-gantt-zero { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--color-text); z-index: 2; }
+.st-fi-gantt-bar { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; z-index: 1; }
+.st-fi-gantt-bar.is-chem { background: var(--color-warn); }
+.st-fi-gantt-bar.is-hc { background: var(--color-distribution-1); }
+.st-fi-gantt-bar.is-bbc { background: var(--color-accent); }
+.st-fi-gantt-bar.is-march { background: var(--color-good); }
+.st-fi-gantt-bar.is-instant { border-radius: var(--radius-pill); }
+.st-fi-gantt-note { font-size: 12px; font-weight: 600; color: var(--color-text-2); text-align: right; }
+.st-fi-gantt-axis { display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 8px 10px; margin-top: 2px; }
+.st-fi-gantt-axis-scale { position: relative; height: 18px; font-size: 12px; color: var(--color-muted); }
+.st-fi-gantt-tick { position: absolute; top: 0; transform: translateX(-50%); }
+.st-fi-gantt-tick.is-zero { font-weight: 700; color: var(--color-text); }
 .st-fi-node, .st-fi-kv { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border); min-width: 0; }
 .st-fi-node.is-breach { border-style: dashed; }
 .st-fi-node-title, .st-fi-kv-label { font-size: 12px; font-weight: 700; color: var(--color-muted); }
@@ -117,4 +136,8 @@
   .st-pk-quick-civs, .st-pk-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .st-fi-kpi-val { font-size: 26px; }
   .st-fi-sep-dashed { width: auto; height: 0; border-left: 0; border-top: 2px dashed var(--color-control-border); margin: 2px 0; }
+  .st-fi-gantt-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .st-fi-gantt-note { text-align: left; }
+  .st-fi-gantt-axis { grid-template-columns: minmax(0, 1fr); }
+  .st-fi-gantt-axis-sp, .st-fi-gantt-axis-spr { display: none; }
 }

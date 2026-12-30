@@ -26,6 +26,7 @@ import {
   AdapterControlsSlot,
   AdapterResultsSlot,
   buildStrategyShareUrl,
+  useStrategyFocusFieldListener,
 } from './components/StrategyAdapterSlots';
 import { StrategyWorkbenchShell } from './components/StrategyWorkbenchShell';
 import {
@@ -38,7 +39,6 @@ import { StrategyDraftContext } from './strategyDraftContext';
 import {
   buildStrategyTopOptions,
   dropDraftErrorBuckets,
-  focusStrategyErrorField,
   formatStrategySourceSummaryLine,
   mergeStrategyInvalidFields,
   PENDING_RENDER_MODEL,
@@ -405,11 +405,10 @@ export default function StrategyPage({
     });
   }, [setControlsOpenOverride]);
   const handleFocusControlsField = useCallback((fieldId: string) => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches) setControlsOpenOverride(true);
-    window.requestAnimationFrame(() => {
-      focusStrategyErrorField([{ param: fieldId, fieldId, label: fieldId, reason: '' }], fieldId, 'auto');
-    });
-  }, [setControlsOpenOverride]);
+    window.dispatchEvent(new CustomEvent('st:focus-field', { detail: { fieldId } }));
+  }, []);
+
+  useStrategyFocusFieldListener(setControlsOpenOverride);
 
   const failureBanner = resolveStrategyFailureBanner({
     adapterError, modelError, mapShortTitle, needsRelic, relicError: relicStatus === 'error', needsFormations, formationsError: formationsLoad.status === 'error',

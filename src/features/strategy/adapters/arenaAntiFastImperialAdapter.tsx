@@ -181,11 +181,12 @@ function ResultsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotPr
 }
 
 function AntiFiComparisonSlot({
-  shared, state, deps, onAssignCiv, onBackToWorkbench,
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
 }: StrategyTopicCivComparisonSlotProps<AntiFiState>) {
   const [searchParams] = useSearchParams();
   const ruExplicit = searchParams.has('ru');
   const bnExplicit = searchParams.has('bn');
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
   const effAge = resolveAntiFiEffectiveAge(state, shared.civ);
 
   const evidenceByCiv = useMemo(() => {
@@ -202,11 +203,12 @@ function AntiFiComparisonSlot({
         trees: deps.trees,
         ruExplicit,
         bnExplicit,
+        invalidFields,
         evidenceByCiv,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
-      deps.core, deps.trees, shared.civ, evidenceByCiv,
+      deps.core, deps.trees, shared.civ, evidenceByCiv, invalidKey,
       state.plan, state.tb, state.sv, state.sm,
       state.rn, state.bs, state.tca, state.ru, ruExplicit,
       state.btool, state.bn, state.bg, state.bage, bnExplicit,
@@ -215,6 +217,7 @@ function AntiFiComparisonSlot({
 
   return (
     <StrategyCivComparisonTable
+      key={state.plan}
       model={model}
       selfCiv={shared.civ}
       onAssignCiv={onAssignCiv}

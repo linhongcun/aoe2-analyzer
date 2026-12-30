@@ -1,5 +1,6 @@
 /** 竞技场专题一「墙外圣物争夺」纯单方懒加载适配器（issue 2665 / issue 2681）。 */
 import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { getLoadedMapModel } from '../../../data/mapModelsLoader';
 import { getTopicContent } from '../../../data/mapStrategies';
@@ -33,6 +34,7 @@ import { resolveHighlightEvidence } from '../../../domain/strategyEvidence';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyRelicControls } from '../components/StrategyRelicControls';
+import { StrategyRelicDistanceChart } from '../components/StrategyRelicDistanceChart';
 import { StrategyRelicResults } from '../components/StrategyRelicResults';
 import type {
   StrategyPhysicalCardItem,
@@ -99,9 +101,11 @@ function buildRelicsModel(
     formatRangeCard(model, 'farthest', metric),
   ] as const;
 
-  const sampleMetaLine = model
-    ? `${size === '1v1' ? '单挑' : size} · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.sampleMatchCount ?? 32 : 32} 局 · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.observedCount ?? 64 : 64} 个出生位 · ${metric === 'walk' ? '可通行' : '直线下界'}中位数与 P10–P90`
-    : '正在读取地图样本…';
+  const sampleMetaLine = deps.modelStatus === 'loading' || deps.modelStatus === 'idle'
+    ? '正在读取地图样本…'
+    : model
+      ? `${size === '1v1' ? '单挑' : size} · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.sampleMatchCount ?? 32 : 32} 局 · ${model.distances.ownGateToRelicNearestTiles.status === 'known' ? model.distances.ownGateToRelicNearestTiles.samples?.observedCount ?? 64 : 64} 个出生位 · ${metric === 'walk' ? '可通行' : '直线下界'}中位数与 P10–P90`
+      : '地图样本暂不可用。';
 
   const selfZh = civByEn(civ)?.zh ?? civ;
   const selfSite = ledger?.self.buildingId ?? (state.cu === 1811 ? 1806 : 104);
@@ -118,9 +122,26 @@ function buildRelicsModel(
   ];
 
   const conditionSummary = `${selfZh} · ${state.c} 人 · ${Math.max(0, Math.min(pool, state.own))} 件 · ${state.durationText} 分`;
+  const split32Pct = split ? Math.round(split.split32Ratio.ratio * 1000) / 10 : null;
+  const split41Pct = split ? Math.round(split.split41Ratio.ratio * 1000) / 10 : null;
 
   return {
     physicalCards,
+    physicalSectionTitle: '地图物理条件与圣物距离分布',
+    physicalCustomBody: (
+      <StrategyRelicDistanceChart
+        model={model}
+        modelStatus={deps.modelStatus}
+        size={size}
+        metric={metric}
+        selectedDist={state.dist}
+        selectedTier={state.tier}
+        pool={pool}
+        extraGift={extraGift}
+        split32Pct={split32Pct}
+        split41Pct={split41Pct}
+      />
+    ),
     sampleMetaLine,
     sampleLimitsLines: [
       ...topicContent.boundaries,
@@ -174,6 +195,7 @@ function RelicResultsSlot({ shared, state, deps, invalidFields, onResetTopic, on
       state={state}
       size={shared.size}
       model={deps.model}
+      modelStatus={deps.modelStatus}
       metric={metric}
       civ={shared.civ}
       age={shared.age}
@@ -184,18 +206,24 @@ function RelicResultsSlot({ shared, state, deps, invalidFields, onResetTopic, on
         const nextSp = patchArenaRelicsDuration(new URLSearchParams({ min: canonicalText }), canonicalText);
         const durVal = nextSp.get('dur') ?? undefined;
         onPatchQuery?.({ min: undefined, dur: durVal }, '已更新为出发后计时链接。');
+        window.requestAnimationFrame(() => {
+          const slider = document.querySelector<HTMLElement>('#relic-timeline-chart .st-chart-slider');
+          (slider ?? document.getElementById('strategy-results'))?.focus({ preventScroll: true });
+        });
       }}
       onFocusDistanceField={() => {
-        document.getElementById('relic-dist-group')?.scrollIntoView({ behavior: 'auto', block: 'center' });
-        document.getElementById('relic-dist-group')?.focus({ preventScroll: true });
+        window.dispatchEvent(new CustomEvent('st:focus-field', { detail: { fieldId: 'relic-dist-group' } }));
       }}
     />
   );
 }
 
 function RelicComparisonSlot({
-  shared, state, deps, onAssignCiv, onBackToWorkbench, onFocusControlsField,
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench, onFocusControlsField,
 }: StrategyTopicCivComparisonSlotProps<ArenaRelicsState>) {
+  const [searchParams] = useSearchParams();
+  const cuExplicit = searchParams.getAll('cu').length === 1 && !invalidFields.some((f) => f.param === 'cu');
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
   const techKey = state.t.join(',');
   const escortKey = state.e ? `${state.e.unitId}:${state.e.qty}` : '';
 
@@ -215,21 +243,24 @@ function RelicComparisonSlot({
       buildArenaRelicsComparisonModel({
         state,
         sharedCiv: shared.civ,
+        cuExplicit,
         size: shared.size,
         age: shared.age,
         model: deps.model,
+        modelStatus: deps.modelStatus,
         core: deps.core,
         trees: deps.trees,
         relicData: deps.relicData,
+        invalidFields,
         evidenceByCiv,
         onFocusDistanceField: () => onFocusControlsField('relic-dist-group'),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       state.metric, state.dist, state.tier, state.own, state.minutes, state.durationText,
-      state.c, state.cu, techKey, escortKey, state.gtr,
+      state.c, state.cu, techKey, escortKey, state.gtr, cuExplicit, invalidKey,
       shared.civ, shared.size, shared.age,
-      deps.model, deps.core, deps.trees, deps.relicData, evidenceByCiv,
+      deps.model, deps.modelStatus, deps.core, deps.trees, deps.relicData, evidenceByCiv,
     ],
   );
 

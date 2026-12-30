@@ -1,13 +1,17 @@
 /** 共享轻量纯 SVG 时序曲线（支持分段线性与右连续 step-after，issue 2681，零外部图表依赖）。 */
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 import { Icon } from '../../../shared/ui/Icon';
 import type { StrategyTimelineChartProps } from '../strategyWorkbenchContract';
 import {
@@ -49,21 +53,35 @@ export function StrategyTimelineChart({
   sliderDataAttrs,
 }: StrategyTimelineChartProps) {
   const uid = useId();
-  const plotWrapRef = useRef<HTMLDivElement>(null);
+  const plotWrapRef = useRef<HTMLDivElement | null>(null);
+  const [plotEl, setPlotEl] = useState<HTMLDivElement | null>(null);
   const [svgWidth, setSvgWidth] = useState(640);
   const [previewIdx, setPreviewIdx] = useState<number | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
 
-  useEffect(() => {
-    const el = plotWrapRef.current;
-    if (!el || typeof ResizeObserver !== 'function') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w && w > 120) setSvgWidth(Math.round(w));
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+  const setPlotNode = useCallback((node: HTMLDivElement | null) => {
+    plotWrapRef.current = node;
+    setPlotEl(node);
   }, []);
+
+  // callback ref + useLayoutEffect：确保从空态/加载态挂载、失败重试、切图或缩放时立即同步宽度并绑定 ResizeObserver（issue 2681 R1 P1-5）。
+  useIsomorphicLayoutEffect(() => {
+    if (!plotEl) return;
+    const syncWidth = (raw?: number) => {
+      const w = raw ?? plotEl.getBoundingClientRect().width;
+      if (w && w > 120) {
+        const nextW = Math.round(w);
+        setSvgWidth((prev) => (prev === nextW ? prev : nextW));
+      }
+    };
+    syncWidth();
+    if (typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver((entries) => {
+      syncWidth(entries[0]?.contentRect.width);
+    });
+    ro.observe(plotEl);
+    return () => ro.disconnect();
+  }, [plotEl]);
 
   const defaultIdx = useMemo(
     () => resolveDefaultActiveIndex(points, selectedX, selectedPointId),
@@ -242,7 +260,7 @@ export function StrategyTimelineChart({
       </div>
 
       <div
-        ref={plotWrapRef}
+        ref={setPlotNode}
         className="st-chart-slider"
         role="slider"
         tabIndex={0}
@@ -332,16 +350,25 @@ export function StrategyTimelineChart({
             );
           })}
 
-          {/* 额外标记（如回本交点） */}
+          {/* 额外标记（如回本交点：垂直引线 + 充裕上下偏移与描边光晕，防止压线，issue 2681 R1 P2-4） */}
           {!isNarrow && markers.map((mk) => {
             const mx = mapX(mk.x);
             const my = mapY(mk.y);
-            const anchor = mx > padLeft + plotW * 0.72 ? 'end' : 'start';
+            const placeBelow = my < PAD_TOP + 34;
+            const labelY = placeBelow ? Math.min(PAD_TOP + plotH - 4, my + 28) : Math.max(PAD_TOP + 11, my - 28);
+            const anchor = mx > padLeft + plotW * 0.65 ? 'end' : 'start';
             const dx = anchor === 'end' ? -6 : 6;
             return (
               <g key={mk.id}>
+                <line
+                  x1={mx}
+                  y1={placeBelow ? my + 4.5 : my - 4.5}
+                  x2={mx}
+                  y2={placeBelow ? labelY - 11 : labelY + 2}
+                  className={`st-chart-mk-leader is-${mk.tone}`}
+                />
                 <circle cx={mx} cy={my} r={4.5} className={`st-chart-marker is-${mk.tone}`} />
-                <text x={mx + dx} y={Math.max(PAD_TOP + 10, my - 8)} textAnchor={anchor} className={`st-chart-mk-label is-${mk.tone}`}>
+                <text x={mx + dx} y={labelY} textAnchor={anchor} className={`st-chart-mk-label is-${mk.tone}`}>
                   {mk.label}
                 </text>
               </g>

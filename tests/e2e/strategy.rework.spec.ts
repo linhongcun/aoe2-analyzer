@@ -129,7 +129,7 @@ test('P1-2: castle-drop 280/440/1904 unverified gate-64 hidden & sn=40 true 0.0s
 });
 
 test('P2-2/P2-3/#2645: 4 widths layout, Axe, decimal round-trip, custom echo, folded focus & zero ghost alert', async ({ page }) => {
-  // #2645 ghost alert fix at 390px via Ctrl+K switch and top tab return (expand custom duration first)
+  // issue 2645 ghost alert fix at 390px via Ctrl+K switch and top tab return (expand custom duration first)
   await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 390, height: 844 }, waitFonts: true });
   await page.locator('#st-cond-toggle').click();
   await page.getByRole('button', { name: '自定义' }).click();
@@ -443,4 +443,99 @@ test('issue 2681 relics legacy-min, canonical share copy, decimal guards, hidden
   await expect(page.locator('#strategy-results')).toContainText('14.30 / 100 金');
   await openRoute(page, '/strategy?map=arena&topic=relics&civ=Burgundians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('1,711.20 食');
+});
+
+test('issue 2681 R1 regressions: delayed map load ResizeObserver, invalid shielding, draft keep, Gantt, dist chart & P2 focus/filter', async ({ page }) => {
+  // P1-5: 390px delayed mapModel-arena-1v1 JS -> loading state (not missing-sample), then viewBox converges to ~282px
+  let releaseMap!: () => void;
+  const mapGate = new Promise<void>((resolve) => { releaseMap = resolve; });
+  await page.route(/mapModel-arena-1v1.*\.js/, async (route) => {
+    await mapGate;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/strategy?map=arena&topic=relics', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#strategy-results')).toContainText('正在读取地图样本');
+  await expect(page.locator('#strategy-results')).not.toContainText('缺少路程样本');
+  await expect(page.getByRole('button', { name: '更改路程' })).toHaveCount(0);
+  releaseMap();
+  await expect(page.locator('#relic-timeline-chart svg.st-chart-svg')).toBeVisible();
+  await page.waitForFunction(() => {
+    const svg = document.querySelector('#relic-timeline-chart svg.st-chart-svg');
+    if (!svg) return false;
+    const vb = (svg.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
+    return vb.length === 4 && (vb[2] ?? 999) < 400;
+  });
+  const vbWidth = await page.evaluate(() => Number((document.querySelector('#relic-timeline-chart svg.st-chart-svg')?.getAttribute('viewBox') ?? '').split(/\s+/)[2]));
+  expect(vbWidth).toBeGreaterThan(200);
+  expect(vbWidth).toBeLessThan(380);
+  await page.unroute(/mapModel-arena-1v1.*\.js/);
+
+  // P2-1: 360px comparison table hidden thead has zero tabbable sort buttons
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(page.locator('.st-cmp-table thead button')).toHaveCount(0);
+
+  // P1-4: relics custom P10-P90 physical distance chart replaces old 4-card grid
+  await expect(page.locator('.st-relic-dist-chart')).toBeVisible();
+  await expect(page.locator('.st-relic-dist-band')).toHaveCount(3);
+  await expect(page.locator('.st-relic-dist-p50')).toHaveCount(3);
+  await expect(page.locator('.st-physical-grid')).toHaveCount(0);
+
+  // P1-3: cold open min=25&dur=25 focuses #st-banner-reset (P2-1), preserves '25' input, and shields goldAtObs in table
+  await openRoute(page, '/strategy?map=arena&topic=relics&min=25&dur=25', '#strategy-page', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#relic-minutes')).toHaveValue('25');
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('st-banner-reset');
+  await expect(page.locator('#strategy-civ-matrix')).not.toContainText('2,605.82 金');
+
+  // P1-3: local invalid draft '−2' survives unrelated own=4 change
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: '自定义' }).click();
+  await page.locator('#relic-minutes').fill('−2');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await page.getByRole('radiogroup', { name: '抢几件圣物' }).getByRole('radio', { name: '4' }).click();
+  await expect(page).toHaveURL(/own=4/);
+  await expect(page.locator('#relic-minutes')).toHaveValue('−2');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+
+  // P2-1: keyboard Enter on legacy-min upgrade moves focus off BODY
+  await openRoute(page, '/strategy?map=arena&topic=relics&min=25', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const upgBtn = page.getByRole('button', { name: /升级为新版链接/ });
+  await upgBtn.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.st-relic-legacy-banner')).toHaveCount(0);
+  await nextFrames(page, 2);
+  expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+
+  // P1-3: castle-drop b=999, fast-imperial ar=45, anti-fi breach bn=21 shield dependent numbers
+  await openRoute(page, '/strategy?map=arena&topic=castle-drop&b=999', '#strategy-civ-matrix', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('#strategy-civ-matrix')).not.toContainText('128.18 秒');
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('施工村民待修正');
+
+  await openRoute(page, '/strategy?map=arena&topic=fast-imperial&civ=Bohemians&ar=45', '#strategy-civ-matrix', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-fi-gantt')).toBeVisible();
+  await expect(page.locator('#strategy-civ-matrix')).toContainText('靶场数待修正');
+  await expect(page.locator('#strategy-civ-matrix')).not.toContainText('3,725 金');
+
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&plan=breach&bn=21', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('.st-answer-headline')).not.toContainText('16:52.3');
+  await expect(page.locator('.st-answer-headline')).toContainText('—');
+
+  // P2-2: raid knight filter -> switch breach resets cleanly to 56/56
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&civ=Huns&plan=raid', '#strategy-civ-matrix', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.locator('#strategy-civ-matrix').getByRole('button', { name: '骑士系', exact: true }).click();
+  await expect(page.locator('.st-matrix-status')).toContainText('40 / 56 国');
+  await page.locator('#afi-plan').getByRole('button', { name: '快速破墙' }).click();
+  await expect(page.locator('.st-matrix-status')).toContainText('56 / 56 国');
+
+  // P2-4: desktop default relics payback marker label sits strictly above curve segment (zero vertical overlap)
+  await openRoute(page, '/strategy?map=arena&topic=relics', '#relic-timeline-chart', { viewport: { width: 1440, height: 1024 }, waitFonts: true });
+  const labelClear = await page.evaluate(() => {
+    const lbl = document.querySelector('#relic-timeline-chart .st-chart-mk-label');
+    const dot = document.querySelector('#relic-timeline-chart .st-chart-marker');
+    if (!lbl || !dot) return false;
+    const ly = Number(lbl.getAttribute('y') ?? 0);
+    const cy = Number(dot.getAttribute('cy') ?? 0);
+    return ly < cy - 16;
+  });
+  expect(labelClear).toBe(true);
 });

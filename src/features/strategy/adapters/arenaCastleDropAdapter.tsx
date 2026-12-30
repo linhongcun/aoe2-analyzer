@@ -139,9 +139,10 @@ function CastleDropResultsSlot({ shared, state, deps, invalidFields, onResetTopi
 }
 
 function CastleDropComparisonSlot({
-  shared, state, deps, onAssignCiv, onBackToWorkbench,
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
 }: StrategyTopicCivComparisonSlotProps<ArenaCastleDropState>) {
   const ctKey = state.ct.join(',');
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
   const travelDistTiles = readCastleDropTravelDistTiles(deps.model, state.from, state.tier);
 
   // 两阶段合法 useMemo：Stage 1 仅随 (core, trees, age) 变，Stage 2 仅随施工影响项变。
@@ -175,10 +176,11 @@ function CastleDropComparisonSlot({
         ct: state.ct,
         task: state.task,
         travelDistTiles,
+        invalidFields,
         evidenceByCiv,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stage1, deps.core, deps.trees, shared.size, shared.age, state.from, state.tier, state.builders, ctKey, state.task, travelDistTiles, evidenceByCiv],
+    [stage1, deps.core, deps.trees, shared.size, shared.age, state.from, state.tier, state.builders, ctKey, state.task, travelDistTiles, invalidKey, evidenceByCiv],
   );
 
   return (

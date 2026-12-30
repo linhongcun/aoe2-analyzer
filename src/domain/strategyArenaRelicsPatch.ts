@@ -19,30 +19,97 @@ import {
   type RelicEscortSpec,
 } from './strategyArenaRelicsRoute';
 
-const parsePosInt = (raw: string, min: number, max: number): number | null => {
-  if (!/^\d+$/.test(raw)) return null;
-  const n = Number(raw);
-  return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
-};
+export interface RelicCivProjectionResult {
+  readonly state: ArenaRelicsState;
+  readonly cuExplicitNext: boolean;
+  readonly removedLabels: readonly string[];
+}
 
-const parseCsvIds = (raw: string): number[] | null => {
-  if (raw === 'none') return [];
-  const out: number[] = [];
-  for (const p of raw.split(',')) {
-    const id = parsePosInt(p, 1, 100_000);
-    if (id === null) return null;
-    out.push(id);
+export interface RelicProjectionGuards {
+  readonly cuBlocked?: boolean;
+  readonly techOrGtrBlocked?: boolean;
+  readonly escortBlocked?: boolean;
+}
+
+/**
+ * 圣物换文明/换时代唯一共享纯投影函数（issue 2681 R1 P1-1）：
+ * 精确区分省略载体（切文明恢复目标默认载体）与显式载体（目标支持则保留，否则回默认并归一化），
+ * 保留目标载体合法共用科技，确保 56 国比较行与点击代入解析 100% 零偏差。
+ */
+export function projectRelicsForCivChange(
+  prev: ArenaRelicsState,
+  cuExplicit: boolean,
+  prevCiv: string,
+  nextCiv: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+  guards?: RelicProjectionGuards,
+): RelicCivProjectionResult {
+  const removed: string[] = [];
+  const defaultNextCu = defaultCarrierForCiv(nextCiv);
+  const availCarriers = availableCarriersForCiv(nextCiv);
+
+  let cu: RelicCarrierUnitId = prev.cu;
+  let cuExplicitNext = cuExplicit;
+  if (!guards?.cuBlocked) {
+    if (!cuExplicit) {
+      cu = defaultNextCu;
+      cuExplicitNext = false;
+    } else if (availCarriers.includes(prev.cu)) {
+      cu = prev.cu;
+      cuExplicitNext = prev.cu !== defaultNextCu;
+    } else {
+      cu = defaultNextCu;
+      cuExplicitNext = false;
+      removed.push('己方载体');
+    }
   }
-  return [...new Set(out)].sort((a, b) => a - b);
-};
 
-const parseEscort = (raw: string): RelicEscortSpec | null => {
-  const m = /^(\d+):(\d+)$/.exec(raw);
-  if (!m) return null;
-  const unitId = parsePosInt(m[1]!, 1, 100_000);
-  const qty = parsePosInt(m[2]!, 1, 200);
-  return unitId !== null && qty !== null ? { unitId, qty } : null;
-};
+  let keptNoGtr = prev.t.filter((id) => id !== 506);
+  const hadGtr = prev.gtr || prev.t.includes(506);
+  const canGtr = nextCiv === 'Hindustanis' && nextAge >= 3;
+  let gtr = prev.gtr;
+  if (!guards?.techOrGtrBlocked && !guards?.cuBlocked) {
+    const allowed = getRelicAllowedTechIds(core, trees, nextCiv, nextAge, cu, { includeGtr: true });
+    const prevNoGtr = keptNoGtr;
+    keptNoGtr = prevNoGtr.filter((id) => allowed.has(id));
+    if (keptNoGtr.length !== prevNoGtr.length) removed.push('己方科技');
+    gtr = canGtr ? hadGtr : false;
+    if (hadGtr && !gtr) removed.push('大干道');
+  } else if (prevCiv !== nextCiv && !guards?.techOrGtrBlocked) {
+    gtr = canGtr ? hadGtr : false;
+  }
+
+  let e: RelicEscortSpec | null = prev.e;
+  if (!guards?.escortBlocked && e && !isRelicUnitUsable(core, trees, nextCiv, e.unitId, nextAge)) {
+    e = null;
+    removed.push('己方护送');
+  }
+
+  return {
+    state: { ...prev, cu, t: keptNoGtr, e, gtr },
+    cuExplicitNext,
+    removedLabels: removed,
+  };
+}
+
+/** 原子切换文明或时代时清理失效的载体、科技、护送与大干道（与比较表投影共用）。 */
+export function sanitizeArenaRelicsForCivOrAge(
+  prev: ArenaRelicsState, prevCiv: string, nextCiv: string, nextAge: StrategyAge, core: Core, trees: Trees, cuExplicit?: boolean,
+): { readonly state: ArenaRelicsState; readonly removedLabels: readonly string[] } {
+  const effExplicit = cuExplicit ?? prevCiv === nextCiv;
+  const res = projectRelicsForCivChange(prev, effExplicit, prevCiv, nextCiv, nextAge, core, trees);
+  return { state: res.state, removedLabels: res.removedLabels };
+}
+
+/** 供 56 国比较表与点击代入共享的合法投影函数（保持表行 == 点入后 Hero）。 */
+export function projectRelicsStateForCiv(
+  state: ArenaRelicsState, prevCiv: string, targetCiv: string, age: StrategyAge, core: Core, trees: Trees, cuExplicit = false,
+): ArenaRelicsState {
+  if (targetCiv === prevCiv) return state;
+  return projectRelicsForCivChange(state, cuExplicit, prevCiv, targetCiv, age, core, trees).state;
+}
 
 /** 原子升级/修改时长键：删 min 并写规范 dur（30 省略），保留其他所有参数与并存错误。 */
 export function patchArenaRelicsDuration(currentSp: URLSearchParams, rawDurationText: string): URLSearchParams {
@@ -81,59 +148,55 @@ export function patchArenaRelicsQuery(
   return nextSp;
 }
 
-function pruneRelicParamsForCivAndAge(
-  nextSp: URLSearchParams, civ: string, age: StrategyAge, core: Core, trees: Trees, normalizeCu: boolean, prevInvalid: ReadonlySet<string>,
-): readonly string[] {
-  const removed: string[] = [];
-  let effCu: RelicCarrierUnitId = defaultCarrierForCiv(civ);
+function applyProjectionToSp(
+  currentSp: URLSearchParams,
+  prevCiv: string,
+  prevAge: StrategyAge,
+  nextCiv: string,
+  nextAge: StrategyAge,
+  core: Core,
+  trees: Trees,
+  cuExplicit: boolean,
+): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
+  const prevParsed = parseArenaRelicsQuery(currentSp, '1v1', null, prevCiv, { core, trees, age: prevAge });
+  const prevInvalid = new Set(prevParsed.invalidFields.map((f) => f.param));
   const cuBlocked = prevInvalid.has('cu');
-  if (!cuBlocked) {
-    const cuVals = nextSp.getAll('cu');
-    if (cuVals.length === 1 && cuVals[0]) {
-      const id = parsePosInt(cuVals[0], 1, 9999);
-      if (id === 125 || id === 775 || id === 1811) {
-        if (availableCarriersForCiv(civ).includes(id)) {
-          effCu = id;
-          if (normalizeCu && id === defaultCarrierForCiv(civ)) nextSp.delete('cu');
-        } else if (normalizeCu) {
-          nextSp.delete('cu');
-          removed.push('己方载体');
-        }
-      }
-    }
-  }
-  const canGtr = civ === 'Hindustanis' && age >= 3;
   const techOrGtrBlocked = prevInvalid.has('t') || prevInvalid.has('gtr') || cuBlocked;
+  const escortBlocked = prevInvalid.has('e');
+
+  const proj = projectRelicsForCivChange(
+    prevParsed.state,
+    cuExplicit,
+    prevCiv,
+    nextCiv,
+    nextAge,
+    core,
+    trees,
+    { cuBlocked, techOrGtrBlocked, escortBlocked },
+  );
+
+  const nextSp = new URLSearchParams(currentSp);
+  if (prevCiv !== nextCiv) nextSp.set('civ', nextCiv);
+  if (prevAge !== nextAge) {
+    if (nextAge === 3) nextSp.delete('age');
+    else nextSp.set('age', String(nextAge));
+  }
+  if (!cuBlocked) {
+    if (proj.cuExplicitNext) nextSp.set('cu', String(proj.state.cu));
+    else nextSp.delete('cu');
+  }
   if (!techOrGtrBlocked) {
-    const allowed = getRelicAllowedTechIds(core, trees, civ, age, effCu, { includeGtr: true });
-    const tVals = nextSp.getAll('t');
-    let removedGtrFromT = false;
-    if (tVals.length === 1 && tVals[0] && tVals[0] !== 'none') {
-      const parsed = parseCsvIds(tVals[0]);
-      if (parsed !== null) {
-        const has506 = parsed.includes(506);
-        const kept = parsed.filter((id) => id !== 506 && allowed.has(id));
-        if (has506 && !canGtr) removedGtrFromT = true;
-        if (kept.length > 0) nextSp.set('t', kept.join(','));
-        else nextSp.delete('t');
-        if (parsed.some((id) => id !== 506 && !allowed.has(id))) removed.push('己方科技');
-        if (has506 && canGtr) nextSp.set('gtr', '1');
-      }
-    }
-    const gtrVals = nextSp.getAll('gtr');
-    if (((gtrVals.length === 1 && gtrVals[0] === '1') || removedGtrFromT) && !canGtr) {
-      nextSp.delete('gtr');
-      removed.push('大干道');
-    }
+    const nextT = [...new Set(proj.state.t)].filter((id) => id !== 506).sort((a, b) => a - b);
+    if (nextT.length > 0) nextSp.set('t', nextT.join(','));
+    else nextSp.delete('t');
+    if (proj.state.gtr && nextCiv === 'Hindustanis' && nextAge >= 3) nextSp.set('gtr', '1');
+    else nextSp.delete('gtr');
   }
-  if (!prevInvalid.has('e')) {
-    const eVals = nextSp.getAll('e');
-    if (eVals.length === 1 && eVals[0]) {
-      const esc = parseEscort(eVals[0]);
-      if (esc && !isRelicUnitUsable(core, trees, civ, esc.unitId, age)) { nextSp.delete('e'); removed.push('己方护送'); }
-    }
+  if (!escortBlocked) {
+    if (proj.state.e) nextSp.set('e', `${proj.state.e.unitId}:${proj.state.e.qty}`);
+    else nextSp.delete('e');
   }
-  return removed;
+  return { nextSp, removedLabels: proj.removedLabels };
 }
 
 function getPrevInvalidRelicParams(
@@ -152,8 +215,9 @@ export function patchArenaRelicsCarrier(
   if (nextCu === prevParsed.state.cu && !prevInvalid.has('cu')) {
     return { nextSp: new URLSearchParams(currentSp), removedLabels: [], changed: false };
   }
+  const defaultCu: RelicCarrierUnitId = civ === 'Spanish' ? 775 : civ === 'Armenians' ? 1811 : 125;
   const nextSp = new URLSearchParams(currentSp);
-  if (nextCu === defaultCarrierForCiv(civ)) nextSp.delete('cu');
+  if (nextCu === defaultCu) nextSp.delete('cu');
   else nextSp.set('cu', String(nextCu));
 
   const removedLabels: string[] = [];
@@ -185,9 +249,8 @@ export function patchArenaRelicsCiv(
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
   const effPrevCiv = prevCiv ?? currentSp.get('civ') ?? nextCiv;
   const prevInvalid = getPrevInvalidRelicParams(currentSp, effPrevCiv, age, core, trees);
-  const nextSp = new URLSearchParams(currentSp);
-  nextSp.set('civ', nextCiv);
-  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, nextCiv, age, core, trees, true, prevInvalid) };
+  const cuExplicit = currentSp.getAll('cu').length === 1 && !prevInvalid.has('cu');
+  return applyProjectionToSp(currentSp, effPrevCiv, age, nextCiv, age, core, trees, cuExplicit);
 }
 
 export function patchArenaRelicsAge(
@@ -195,10 +258,8 @@ export function patchArenaRelicsAge(
 ): { readonly nextSp: URLSearchParams; readonly removedLabels: readonly string[] } {
   const effPrevAge: StrategyAge = prevAge ?? (currentSp.get('age') === '4' ? 4 : 3);
   const prevInvalid = getPrevInvalidRelicParams(currentSp, civ, effPrevAge, core, trees);
-  const nextSp = new URLSearchParams(currentSp);
-  if (nextAge === 3) nextSp.delete('age');
-  else nextSp.set('age', String(nextAge));
-  return { nextSp, removedLabels: pruneRelicParamsForCivAndAge(nextSp, civ, nextAge, core, trees, false, prevInvalid) };
+  const cuExplicit = currentSp.getAll('cu').length === 1 && !prevInvalid.has('cu');
+  return applyProjectionToSp(currentSp, civ, effPrevAge, civ, nextAge, core, trees, cuExplicit);
 }
 
 export function patchArenaRelicsSize(

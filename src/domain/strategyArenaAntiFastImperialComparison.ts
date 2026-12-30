@@ -17,6 +17,7 @@ import {
   type AntiFiState,
 } from './strategyArenaAntiFastImperial';
 import { techUsableInAge } from './strategyMatrixHelpers';
+import type { StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import { unitCost } from './unitCost';
 import type {
@@ -50,12 +51,16 @@ export function buildAntiFiComparisonModel(opts: {
   readonly trees: Trees;
   readonly ruExplicit: boolean;
   readonly bnExplicit: boolean;
+  readonly invalidFields?: readonly StrategyInvalidField[];
   readonly evidenceByCiv: ReadonlyMap<string, readonly StrategyEvidenceDisclosureItem[]>;
 }): StrategyCivComparisonModel {
-  const { state, currentCiv, core, trees, ruExplicit, bnExplicit, evidenceByCiv } = opts;
+  const { state, currentCiv, core, trees, ruExplicit, bnExplicit, invalidFields = [], evidenceByCiv } = opts;
+  const invalidParams = new Set(invalidFields.map((f) => f.param));
   const simCtx = makeSimContext(core.techs, trees);
 
   if (state.plan === 'trush') {
+    const buildBad = invalidParams.has('tb');
+    const stoneBad = invalidParams.has('sv') || invalidParams.has('sm');
     const vanillaBuild = calculateConstruction({ core, trees }, {
       buildingId: 79, civ: 'Chinese', age: 2, techs: [], builders: String(state.tb),
       baseline: '1', hasTownCenter: true, task: '', walk: '3', farm: '0',
@@ -104,34 +109,38 @@ export function buildAntiFiComparisonModel(opts: {
         groupKeys: isDonjon ? ['donjon'] : c.en === 'Koreans' || c.en === 'Bohemians' || c.en === 'Burgundians' || c.en === 'Poles' ? ['stone'] : ['std'],
         relevanceScore: isDonjon ? 98 : c.en === 'Koreans' ? 96 : c.en === 'Bohemians' ? 94 : featured ? 85 : 10,
         cells: {
-          build: {
-            kind: 'numeric',
-            primary: {
-              key: 'buildSec',
-              rawValue: buildSec,
-              formattedValue: `${fmt2(buildSec)} 秒`,
-              unit: '秒',
-              decimals: 2,
-              direction: 'lower-better',
-              baselineId: isDonjon ? null : 'trush-vanilla',
-              deltaRaw: isDonjon ? null : buildSec - vanillaBuild,
-              ...(isDonjon ? { standaloneReason: '城楼与箭塔的造价和用途不同' } : {}),
-            },
-          },
-          stone: {
-            kind: 'numeric',
-            primary: {
-              key: 'stoneRate',
-              rawValue: stoneRate,
-              formattedValue: `${fmt2(stoneRate)} 石/分`,
-              unit: '石/分',
-              decimals: 2,
-              direction: 'higher-better',
-              baselineId: 'trush-vanilla',
-              deltaRaw: stoneRate - vanillaStoneRate,
-            },
-            subNote: `起石 ${startStone}`,
-          },
+          build: buildBad
+            ? { kind: 'na', notApplicableReason: '施工人数待修正' }
+            : {
+                kind: 'numeric',
+                primary: {
+                  key: 'buildSec',
+                  rawValue: buildSec,
+                  formattedValue: `${fmt2(buildSec)} 秒`,
+                  unit: '秒',
+                  decimals: 2,
+                  direction: 'lower-better',
+                  baselineId: isDonjon ? null : 'trush-vanilla',
+                  deltaRaw: isDonjon ? null : buildSec - vanillaBuild,
+                  ...(isDonjon ? { standaloneReason: '城楼与箭塔的造价和用途不同' } : {}),
+                },
+              },
+          stone: stoneBad
+            ? { kind: 'na', notApplicableReason: '采石参数待修正', subNote: `起石 ${startStone}` }
+            : {
+                kind: 'numeric',
+                primary: {
+                  key: 'stoneRate',
+                  rawValue: stoneRate,
+                  formattedValue: `${fmt2(stoneRate)} 石/分`,
+                  unit: '石/分',
+                  decimals: 2,
+                  direction: 'higher-better',
+                  baselineId: 'trush-vanilla',
+                  deltaRaw: stoneRate - vanillaStoneRate,
+                },
+                subNote: `起石 ${startStone}`,
+              },
         },
         ...(isDonjon ? { sideBadges: [{ label: '城楼体系', kind: 'system' as const }] } : {}),
         evidenceItems: hl.length > 0 ? hl : [fallbackEv],
@@ -141,18 +150,18 @@ export function buildAntiFiComparisonModel(opts: {
     return {
       title: '封建塔爆 · 换个文明会怎样',
       subtitle: '选行只换己方文明。',
-      activeConditionLine: `当前路线：封建塔爆 · ${state.tb} 民施工 · ${state.sv} 农采石`,
+      activeConditionLine: `当前路线：封建塔爆 · ${buildBad ? '施工人数待修正' : `${state.tb} 民施工`} · ${stoneBad ? '采石参数待修正' : `${state.sv} 农采石`}`,
       axisOrScopeLine: '西西里城楼独列，不与其他 55 国箭塔标差；后方采石速率按共同口径比较。',
       baselines: [{
         id: 'trush-vanilla',
         label: '白板基准',
-        conditionSummary: `${state.tb} 民箭塔 ${fmt2(vanillaBuild)} 秒 · ${state.sv} 农采石 ${fmt2(vanillaStoneRate)} 石/分`,
-        valuesByMetric: { buildSec: vanillaBuild, stoneRate: vanillaStoneRate },
-        formattedByMetric: { buildSec: `${fmt2(vanillaBuild)} 秒`, stoneRate: `${fmt2(vanillaStoneRate)} 石/分` },
+        conditionSummary: `${buildBad ? '施工人数待修正' : `${state.tb} 民箭塔 ${fmt2(vanillaBuild)} 秒`} · ${stoneBad ? '采石参数待修正' : `${state.sv} 农采石 ${fmt2(vanillaStoneRate)} 石/分`}`,
+        valuesByMetric: { buildSec: buildBad ? null : vanillaBuild, stoneRate: stoneBad ? null : vanillaStoneRate },
+        formattedByMetric: { buildSec: buildBad ? '待修正' : `${fmt2(vanillaBuild)} 秒`, stoneRate: stoneBad ? '待修正' : `${fmt2(vanillaStoneRate)} 石/分` },
       }],
       columns: [
-        { key: 'build', label: `${state.tb} 民建塔`, hint: '用时越短越好 · 城楼单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 2 },
-        { key: 'stone', label: `${state.sv} 农采石`, hint: '越快越好', primaryKind: 'numeric', direction: 'higher-better', unit: '石/分', decimals: 2 },
+        { key: 'build', label: buildBad ? '建塔耗时' : `${state.tb} 民建塔`, hint: '用时越短越好 · 城楼单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 2 },
+        { key: 'stone', label: stoneBad ? '后方采石' : `${state.sv} 农采石`, hint: '越快越好', primaryKind: 'numeric', direction: 'higher-better', unit: '石/分', decimals: 2 },
       ],
       groupFilters: [
         { key: 'stone', label: '采石优势' },
@@ -160,10 +169,15 @@ export function buildAntiFiComparisonModel(opts: {
       ],
       rows,
       initialVisibleCount: 7,
+      ...(buildBad || stoneBad
+        ? { scopeBanner: { message: '部分条件待修正，受影响比较列已暂停；不受影响的列已保留。', status: 'ready' as const } }
+        : {}),
     };
   }
 
   if (state.plan === 'raid') {
+    const wallBad = invalidParams.has('rn') || invalidParams.has('bs') || invalidParams.has('ru');
+    const surviveBad = invalidParams.has('tca') || invalidParams.has('bs') || invalidParams.has('ru');
     const tcTiers = computeTcArrowTiers(simCtx, core);
     const tcSelected = tcTiers.find((t) => t.tier === state.tca) ?? tcTiers[2]!;
     const vanillaTechs = raidTechIdsForBs(core, trees, 'Chinese', state.bs);
@@ -204,34 +218,38 @@ export function buildAntiFiComparisonModel(opts: {
         groupKeys: isKnight ? ['knight'] : ['non-knight'],
         relevanceScore: uid === 755 ? 99 : !isKnight ? 85 : c.en === 'Khitans' ? 92 : 20,
         cells: {
-          wall: {
-            kind: 'numeric',
-            primary: {
-              key: 'wallSec',
-              rawValue: wallSec,
-              formattedValue: `${fmt1(wallSec)} 秒`,
-              unit: '秒',
-              decimals: 1,
-              direction: 'lower-better',
-              baselineId: isKnight ? 'raid-knight' : null,
-              deltaRaw: isKnight ? wallSec - vanillaWall : null,
-              ...(!isKnight ? { standaloneReason: '非骑士兵种，不套用骑士基准差' } : {}),
-            },
-          },
-          survive: {
-            kind: 'numeric',
-            primary: {
-              key: 'surviveSec',
-              rawValue: surviveSec,
-              formattedValue: `${fmt1(surviveSec)} 秒`,
-              unit: '秒',
-              decimals: 1,
-              direction: 'higher-better',
-              baselineId: isKnight ? 'raid-knight' : null,
-              deltaRaw: isKnight ? surviveSec - vanillaSurvive : null,
-              ...(!isKnight ? { standaloneReason: '非骑士兵种，不套用骑士基准差' } : {}),
-            },
-          },
+          wall: wallBad
+            ? { kind: 'na', notApplicableReason: '主力或科技参数待修正' }
+            : {
+                kind: 'numeric',
+                primary: {
+                  key: 'wallSec',
+                  rawValue: wallSec,
+                  formattedValue: `${fmt1(wallSec)} 秒`,
+                  unit: '秒',
+                  decimals: 1,
+                  direction: 'lower-better',
+                  baselineId: isKnight ? 'raid-knight' : null,
+                  deltaRaw: isKnight ? wallSec - vanillaWall : null,
+                  ...(!isKnight ? { standaloneReason: '非骑士兵种，不套用骑士基准差' } : {}),
+                },
+              },
+          survive: surviveBad
+            ? { kind: 'na', notApplicableReason: '箭攻或科技参数待修正' }
+            : {
+                kind: 'numeric',
+                primary: {
+                  key: 'surviveSec',
+                  rawValue: surviveSec,
+                  formattedValue: `${fmt1(surviveSec)} 秒`,
+                  unit: '秒',
+                  decimals: 1,
+                  direction: 'higher-better',
+                  baselineId: isKnight ? 'raid-knight' : null,
+                  deltaRaw: isKnight ? surviveSec - vanillaSurvive : null,
+                  ...(!isKnight ? { standaloneReason: '非骑士兵种，不套用骑士基准差' } : {}),
+                },
+              },
         },
         sideBadges: badges,
         evidenceItems: hl.length > 0 ? hl : [fallbackEv],
@@ -241,17 +259,17 @@ export function buildAntiFiComparisonModel(opts: {
     return {
       title: '破墙劫掠 · 换个文明会怎样',
       subtitle: '选行只换己方文明。',
-      activeConditionLine: `当前路线：破墙劫掠 · ${state.rn} 名主力 · 铁匠铺 ${state.bs} 阶 · 中心箭攻 ${tcSelected.atk}`,
+      activeConditionLine: `当前路线：破墙劫掠 · ${invalidParams.has('rn') ? '数量待修正' : `${state.rn} 名主力`} · 铁匠铺 ${invalidParams.has('bs') ? '待修正' : `${state.bs} 阶`} · 中心箭攻 ${invalidParams.has('tca') ? '待修正' : tcSelected.atk}`,
       axisOrScopeLine: '非骑士方案单列实值，不套用骑士优劣差。单兵抗箭存活不可外推整队战损。',
       baselines: [{
         id: 'raid-knight',
         label: '骑士白板基准',
-        conditionSummary: `${state.rn} 名骑士 · 破墙 ${fmt1(vanillaWall)} 秒 · 单兵抗箭 ${fmt1(vanillaSurvive)} 秒`,
-        valuesByMetric: { wallSec: vanillaWall, surviveSec: vanillaSurvive },
-        formattedByMetric: { wallSec: `${fmt1(vanillaWall)} 秒`, surviveSec: `${fmt1(vanillaSurvive)} 秒` },
+        conditionSummary: `${invalidParams.has('rn') ? '数量待修正' : `${state.rn} 名骑士`} · 破墙 ${wallBad ? '待修正' : `${fmt1(vanillaWall)} 秒`} · 单兵抗箭 ${surviveBad ? '待修正' : `${fmt1(vanillaSurvive)} 秒`}`,
+        valuesByMetric: { wallSec: wallBad ? null : vanillaWall, surviveSec: surviveBad ? null : vanillaSurvive },
+        formattedByMetric: { wallSec: wallBad ? '待修正' : `${fmt1(vanillaWall)} 秒`, surviveSec: surviveBad ? '待修正' : `${fmt1(vanillaSurvive)} 秒` },
       }],
       columns: [
-        { key: 'wall', label: `${state.rn} 主力破石墙`, hint: '用时越短越好 · 非骑士单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
+        { key: 'wall', label: invalidParams.has('rn') ? '主力破石墙' : `${state.rn} 主力破石墙`, hint: '用时越短越好 · 非骑士单列', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
         { key: 'survive', label: '单兵抗箭存活', hint: '越久越好 · 驻 10 民 TC', primaryKind: 'numeric', direction: 'higher-better', unit: '秒', decimals: 1 },
       ],
       groupFilters: [
@@ -260,22 +278,30 @@ export function buildAntiFiComparisonModel(opts: {
       ],
       rows,
       initialVisibleCount: 7,
+      ...(wallBad || surviveBad
+        ? { scopeBanner: { message: '部分条件待修正，受影响比较列已暂停；不受影响的列已保留。', status: 'ready' as const } }
+        : {}),
     };
   }
 
   // breach 路线：统一复用 projectAntiFiBreachTarget，保留显式合法 bn (1-20) 并清除战象 bg=0。
+  const bnBad = invalidParams.has('bn');
+  const bgBad = invalidParams.has('bg') && state.btool === 'ram';
+  const breachBad = bnBad || invalidParams.has('btool') || invalidParams.has('bage');
+  const ramGar = state.btool === 'ram' && !bgBad ? state.bg : 0;
+  const ramLoadLabel = bgBad ? '装载待修正' : ramGar > 0 ? `装载 ${ramGar} 步兵` : '空载';
   const ramBaseAge: 2 | 3 = state.btool === 'ram' && currentCiv === 'Cumans' && state.bage === 2 ? 2 : 3;
   const wallBaseHp = ramBaseAge === 2 ? 1080 : 1800;
   const gateBaseHp = ramBaseAge === 2 ? 1650 : 2750;
-  const ramBaseBn = bnExplicit ? state.bn : 1;
-  const eleBaseBn = bnExplicit ? state.bn : 3;
-  const ramBaseWall = computeVariantSiege(simCtx, core, 1258, 'Chinese', 3, [], ramBaseBn, 1800, WALL_117_CASTLE_ARMS, state.btool === 'ram' ? state.bg : 0)?.gameSeconds ?? 65;
-  const ramBaseGate = computeVariantSiege(simCtx, core, 1258, 'Chinese', 3, [], ramBaseBn, 2750, GATE_64_ARMS, state.btool === 'ram' ? state.bg : 0)?.gameSeconds ?? 105;
+  const ramBaseBn = bnExplicit && !bnBad ? state.bn : 1;
+  const eleBaseBn = bnExplicit && !bnBad ? state.bn : 3;
+  const ramBaseWall = computeVariantSiege(simCtx, core, 1258, 'Chinese', 3, [], ramBaseBn, 1800, WALL_117_CASTLE_ARMS, ramGar)?.gameSeconds ?? 65;
+  const ramBaseGate = computeVariantSiege(simCtx, core, 1258, 'Chinese', 3, [], ramBaseBn, 2750, GATE_64_ARMS, ramGar)?.gameSeconds ?? 105;
   const eleBaseWall = computeVariantSiege(simCtx, core, 1744, 'Bengalis', 3, [], eleBaseBn, 1800, WALL_117_CASTLE_ARMS, 0)?.gameSeconds ?? 72;
   const eleBaseGate = computeVariantSiege(simCtx, core, 1744, 'Bengalis', 3, [], eleBaseBn, 2750, GATE_64_ARMS, 0)?.gameSeconds ?? 117;
 
   const rows: StrategyCivComparisonRow[] = civs.map((c) => {
-    const proj = projectAntiFiBreachTarget(core, trees, currentCiv, c.en, state.btool, state.bn, state.bg, state.bage, bnExplicit);
+    const proj = projectAntiFiBreachTarget(core, trees, currentCiv, c.en, state.btool, state.bn, ramGar, state.bage, bnExplicit && !bnBad);
     const effAge: 2 | 3 = (proj.btool === 'ram' && c.en === 'Cumans' && proj.bage === 2) || (proj.btool === 'archer' && c.en === 'Saracens') ? 2 : 3;
     const wallHp = effAge === 2 ? 1080 : 1800;
     const gateHp = effAge === 2 ? 1650 : 2750;
@@ -285,6 +311,34 @@ export function buildAntiFiComparisonModel(opts: {
     const subNote = proj.switched ? `切为${BREACH_TOOL_LABEL[proj.btool]} · ${proj.bn} 台` : undefined;
     const badges: StrategyCivComparisonBadge[] = [{ label: BREACH_TOOL_LABEL[proj.btool], kind: 'system' }];
     const hl = evidenceByCiv.get(c.en) ?? [];
+    const rowBlocked = breachBad || (bgBad && proj.btool === 'ram');
+    const rowBlockReason = bnBad ? '出动数量待修正' : bgBad && proj.btool === 'ram' ? '驻步兵数量待修正' : '破墙参数待修正';
+
+    if (rowBlocked) {
+      const ev: StrategyEvidenceDisclosureItem = {
+        id: `afi-breach:${c.en}`,
+        subject: `${c.zh}快速破墙（${BREACH_TOOL_LABEL[proj.btool]}）`,
+        condition: `${effAge === 2 ? '封建' : '城堡'}（待修正参数）`,
+        dataBasis: rowBlockReason,
+        version: 'DE Update 188329',
+        sourceLabel: 'DE 188329 攻城数据派生',
+        participates: 'reference-only',
+        uncalculatedReason: rowBlockReason,
+      };
+      return {
+        civEn: c.en, civZh: c.zh, py: c.py, pyi: c.pyi,
+        mechanism: `${BREACH_TOOL_LABEL[proj.btool]}${effAge === 2 ? ' · 封建提前' : ''}`,
+        featured: c.en === 'Gurjaras' || c.en === 'Celts' || c.en === 'Cumans' || c.en === 'Saracens' || hasJurchenSe || proj.btool === 'elephant',
+        groupKeys: [proj.btool],
+        relevanceScore: c.en === 'Gurjaras' ? 99 : c.en === 'Celts' ? 96 : proj.btool === 'elephant' ? 90 : c.en === 'Cumans' ? 88 : 20,
+        cells: {
+          wall: { kind: 'na', notApplicableReason: rowBlockReason },
+          gate: { kind: 'na', notApplicableReason: rowBlockReason },
+        },
+        sideBadges: badges,
+        evidenceItems: hl.length > 0 ? hl : [ev],
+      };
+    }
 
     if (proj.btool === 'petard') {
       const dmgW = computePetardDamage(WALL_117_CASTLE_ARMS, hasJurchenSe);
@@ -317,7 +371,7 @@ export function buildAntiFiComparisonModel(opts: {
 
     const wallSec = computeVariantSiege(simCtx, core, uid, c.en, effAge, seTech, proj.bn, wallHp, WALL_117_CASTLE_ARMS, proj.bg)?.gameSeconds ?? 0;
     const gateSec = computeVariantSiege(simCtx, core, uid, c.en, effAge, seTech, proj.bn, gateHp, GATE_64_ARMS, proj.bg)?.gameSeconds ?? 0;
-    const canCmpRam = proj.btool === 'ram' && effAge === 3 && proj.bn === ramBaseBn && proj.bg === (state.btool === 'ram' ? state.bg : 0);
+    const canCmpRam = proj.btool === 'ram' && effAge === 3 && proj.bn === ramBaseBn && proj.bg === ramGar;
     const canCmpEle = proj.btool === 'elephant' && effAge === 3 && proj.bn === eleBaseBn;
 
     const ev: StrategyEvidenceDisclosureItem = {
@@ -375,27 +429,31 @@ export function buildAntiFiComparisonModel(opts: {
   return {
     title: '快速破墙 · 换个文明会怎样',
     subtitle: '选行只换己方文明。',
-    activeConditionLine: `当前路线：快速破墙 · ${BREACH_TOOL_LABEL[state.btool]} ${bnExplicit ? state.bn : '默认'} 台${state.btool === 'ram' && state.bg > 0 ? ` · 驻 ${state.bg} 步兵` : ''}`,
-    axisOrScopeLine: `按时代、工具、数量与装载分别设基准（石墙 ${wallBaseHp} HP / 实闭门 ${gateBaseHp} HP）；重攻城互切保留显式合法数量（1–20）。`,
+    activeConditionLine: `当前路线：快速破墙 · ${BREACH_TOOL_LABEL[state.btool]} ${bnBad ? '数量待修正' : `${bnExplicit ? state.bn : '默认'} 台`}${state.btool === 'ram' ? (bgBad ? ' · 装载待修正' : state.bg > 0 ? ` · 驻 ${state.bg} 步兵` : ' · 空载') : ''}`,
+    axisOrScopeLine: `封建（石墙 1,080 HP / 实闭门 1,650 HP）与城堡（石墙 1,800 HP / 实闭门 2,750 HP）分组计算；当前基准目标石墙 ${wallBaseHp.toLocaleString('zh-CN')} HP / 实闭门 ${gateBaseHp.toLocaleString('zh-CN')} HP（冲车：${ramLoadLabel}）。重攻城互切保留显式合法数量（1–20）。`,
     baselines: [
       {
         id: 'breach-ram',
-        label: `攻城锤基准（${ramBaseBn} 台）`,
-        conditionSummary: `城堡空载石墙 ${fmt1(ramBaseWall)} 秒 / 实闭门 ${fmt1(ramBaseGate)} 秒`,
-        valuesByMetric: { wallSec: ramBaseWall, gateSec: ramBaseGate },
-        formattedByMetric: { wallSec: `${fmt1(ramBaseWall)} 秒`, gateSec: `${fmt1(ramBaseGate)} 秒` },
+        label: `攻城锤基准（${ramBaseBn} 台 · ${ramLoadLabel}）`,
+        conditionSummary: breachBad || bgBad
+          ? '参数待修正'
+          : `城堡${ramLoadLabel} · 石墙（1,800 HP）${fmt1(ramBaseWall)} 秒 / 实闭门（2,750 HP）${fmt1(ramBaseGate)} 秒`,
+        valuesByMetric: { wallSec: breachBad || bgBad ? null : ramBaseWall, gateSec: breachBad || bgBad ? null : ramBaseGate },
+        formattedByMetric: { wallSec: breachBad || bgBad ? '待修正' : `${fmt1(ramBaseWall)} 秒`, gateSec: breachBad || bgBad ? '待修正' : `${fmt1(ramBaseGate)} 秒` },
       },
       {
         id: 'breach-ele',
         label: `装甲战象基准（${eleBaseBn} 头）`,
-        conditionSummary: `南亚标准石墙 ${fmt1(eleBaseWall)} 秒 / 实闭门 ${fmt1(eleBaseGate)} 秒`,
-        valuesByMetric: { wallSec: eleBaseWall, gateSec: eleBaseGate },
-        formattedByMetric: { wallSec: `${fmt1(eleBaseWall)} 秒`, gateSec: `${fmt1(eleBaseGate)} 秒` },
+        conditionSummary: breachBad
+          ? '参数待修正'
+          : `南亚标准 · 石墙（1,800 HP）${fmt1(eleBaseWall)} 秒 / 实闭门（2,750 HP）${fmt1(eleBaseGate)} 秒`,
+        valuesByMetric: { wallSec: breachBad ? null : eleBaseWall, gateSec: breachBad ? null : eleBaseGate },
+        formattedByMetric: { wallSec: breachBad ? '待修正' : `${fmt1(eleBaseWall)} 秒`, gateSec: breachBad ? '待修正' : `${fmt1(eleBaseGate)} 秒` },
       },
     ],
     columns: [
-      { key: 'wall', label: '石墙', hint: '首击至破墙 · 用时越短越好', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
-      { key: 'gate', label: '实闭门', hint: '护甲 6/6 · 用时越短越好', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
+      { key: 'wall', label: '石墙', hint: '首击至破墙 · 封建 1,080 / 城堡 1,800 HP', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
+      { key: 'gate', label: '实闭门', hint: '护甲 6/6 · 封建 1,650 / 城堡 2,750 HP', primaryKind: 'numeric', direction: 'lower-better', unit: '秒', decimals: 1 },
     ],
     groupFilters: [
       { key: 'ram', label: '攻城锤' },
@@ -404,5 +462,8 @@ export function buildAntiFiComparisonModel(opts: {
     ],
     rows,
     initialVisibleCount: 7,
+    ...(breachBad || bgBad
+      ? { scopeBanner: { message: '部分条件待修正，受影响破墙比较项已暂停。', status: 'ready' as const } }
+      : {}),
   };
 }

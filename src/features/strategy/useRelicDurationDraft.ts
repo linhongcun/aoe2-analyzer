@@ -1,6 +1,5 @@
 /** 圣物自定义观察时长专用草稿 Hook（issue 2681：仅 Enter/blur 提交、Esc 取消、pointercancel 释放抑制）。 */
 import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useLocation } from 'react-router-dom';
 import { parseRelicDurationString } from '../../domain/strategyArenaRelicsRoute';
 import { StrategyDraftContext } from './strategyDraftContext';
 
@@ -30,15 +29,15 @@ export function useRelicDurationDraft({
   onCommit,
 }: UseRelicDurationDraftOptions): RelicDurationDraftState {
   const { scopeKey, resetSeq, reportDraftError } = useContext(StrategyDraftContext);
-  const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
   const suppressNextBlurCommitRef = useRef(false);
-  const scopeToken = `${scopeKey}:${resetSeq}:${location.key}`;
+  // 仅绑定 scopeKey 与 resetSeq（外部 PUSH/POP 与重置会递增 resetSeq）；内部 replace（如改 own=4）绝不冲掉本地非法草稿。
+  const scopeToken = `${scopeKey}:${resetSeq}`;
 
   const [draft, setDraft] = useState<{ readonly token: string; readonly text: string } | null>(null);
   const activeDraft = draft && draft.token === scopeToken ? draft : null;
 
-  // 作用域 / resetSeq / location.key 切换时清理旧草稿错误与抑制标。
+  // 作用域 / resetSeq 切换时清理旧草稿错误与抑制标。
   useEffect(() => {
     const sk = scopeKey;
     suppressNextBlurCommitRef.current = false;

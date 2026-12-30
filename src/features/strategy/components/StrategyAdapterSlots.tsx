@@ -1,4 +1,5 @@
 /** 战略工作台适配器渲染槽与规范化分享链接构造（issue 2681 自 StrategyPage 拆出以守 500 行线）。 */
+import { useEffect } from 'react';
 import type { Core } from '../../../data';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -10,12 +11,31 @@ import {
 } from '../../../domain/strategyRoute';
 import type { Trees } from '../../../domain/types';
 import { setStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { focusStrategyErrorField } from '../strategyPageHelpers';
 import type {
   StrategyTopicAdapter,
   StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicSharedContext,
 } from '../strategyWorkbenchContract';
+
+/** 监听结果区或比较表的定位请求（如手机端「更改路程」），展开窄屏条件区后双帧移焦。 */
+export function useStrategyFocusFieldListener(setControlsOpenOverride: (open: boolean) => void): void {
+  useEffect(() => {
+    const onFocusReq = (ev: Event) => {
+      const fieldId = (ev as CustomEvent<{ fieldId?: string }>).detail?.fieldId;
+      if (!fieldId) return;
+      if (window.matchMedia?.('(max-width: 900px)').matches) setControlsOpenOverride(true);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          focusStrategyErrorField([{ param: fieldId, fieldId, label: fieldId, reason: '' }], fieldId, 'auto');
+        });
+      });
+    };
+    window.addEventListener('st:focus-field', onFocusReq);
+    return () => window.removeEventListener('st:focus-field', onFocusReq);
+  }, [setControlsOpenOverride]);
+}
 
 export interface StrategyAdapterSlotProps {
   readonly adapter: StrategyTopicAdapter<unknown>;

@@ -106,7 +106,11 @@
 .st-chart-marker.is-good { fill: var(--color-good); stroke: var(--color-surface); stroke-width: 1.5; }
 .st-chart-marker.is-warn { fill: var(--color-warn); stroke: var(--color-surface); stroke-width: 1.5; }
 .st-chart-marker.is-accent { fill: var(--color-accent); stroke: var(--color-surface); stroke-width: 1.5; }
-.st-chart-mk-label { font-size: 12px; font-weight: 700; }
+.st-chart-mk-leader { stroke-width: 1.2; stroke-dasharray: 2 2; }
+.st-chart-mk-leader.is-good { stroke: var(--color-good); }
+.st-chart-mk-leader.is-warn { stroke: var(--color-warn); }
+.st-chart-mk-leader.is-accent { stroke: var(--color-accent); }
+.st-chart-mk-label { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--color-surface-2); stroke-width: 4px; stroke-linejoin: round; }
 .st-chart-mk-label.is-good { fill: var(--color-good); }
 .st-chart-mk-label.is-warn { fill: var(--color-warn); }
 .st-chart-mk-label.is-accent { fill: var(--color-accent); }

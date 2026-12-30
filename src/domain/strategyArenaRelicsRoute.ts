@@ -184,40 +184,6 @@ export interface RelicQueryContext {
   readonly age?: StrategyAge;
 }
 
-/** 原子切换文明或时代时清理失效的载体、科技、护送与大干道（与比较表投影共用）。 */
-export function sanitizeArenaRelicsForCivOrAge(
-  prev: ArenaRelicsState, prevCiv: string, nextCiv: string, nextAge: StrategyAge, core: Core, trees: Trees,
-): { readonly state: ArenaRelicsState; readonly removedLabels: readonly string[] } {
-  const removed: string[] = [];
-  const availCarriers = availableCarriersForCiv(nextCiv);
-  const cu = availCarriers.includes(prev.cu) ? prev.cu : defaultCarrierForCiv(nextCiv);
-  if (cu !== prev.cu) removed.push('己方载体');
-
-  const allowed = getRelicAllowedTechIds(core, trees, nextCiv, nextAge, cu, { includeGtr: true });
-  const prevNoGtr = prev.t.filter((id) => id !== 506);
-  const keptNoGtr = prevCiv !== nextCiv && cu !== prev.cu ? [] : prevNoGtr.filter((id) => allowed.has(id));
-  if (keptNoGtr.length !== prevNoGtr.length) removed.push('己方科技');
-
-  let e: RelicEscortSpec | null = prev.e;
-  if (e && !isRelicUnitUsable(core, trees, nextCiv, e.unitId, nextAge)) {
-    e = null;
-    removed.push('己方护送');
-  }
-  const hadGtr = prev.gtr || prev.t.includes(506);
-  const gtr = nextCiv === 'Hindustanis' && nextAge >= 3 ? hadGtr : false;
-  if (hadGtr && !gtr) removed.push('大干道');
-
-  return { state: { ...prev, cu, t: keptNoGtr, e, gtr }, removedLabels: removed };
-}
-
-/** 供 56 国比较表与点击代入共享的合法投影函数（保持表行 == 点入后 Hero）。 */
-export function projectRelicsStateForCiv(
-  state: ArenaRelicsState, prevCiv: string, targetCiv: string, age: StrategyAge, core: Core, trees: Trees,
-): ArenaRelicsState {
-  if (targetCiv === prevCiv) return state;
-  return sanitizeArenaRelicsForCivOrAge(state, prevCiv, targetCiv, age, core, trees).state;
-}
-
 export function parseArenaRelicsQuery(
   sp: URLSearchParams, size: MapMatchSize, model: MapPhysicalModel | null, civ: string, ctx?: RelicQueryContext,
 ): { state: ArenaRelicsState; invalidFields: StrategyInvalidField[]; droppedNotices: string[] } {
@@ -285,6 +251,8 @@ export function parseArenaRelicsQuery(
   const hasDur = sp.has('dur');
   const hasMin = sp.has('min');
   if (hasDur && hasMin) {
+    const durRawList = sp.getAll('dur');
+    if (durRawList.length === 1 && durRawList[0]?.trim()) durationText = durRawList[0]!;
     invalid.push({
       param: 'dur',
       fieldId: 'relic-minutes',
@@ -296,14 +264,20 @@ export function parseArenaRelicsQuery(
     if (rawDur !== null) {
       const p = parseRelicDurationString(rawDur);
       if (p) { minutes = p.value; durationText = p.canonicalText; durationSource = 'dur'; }
-      else invalid.push({ param: 'dur', fieldId: 'relic-minutes', label: '观察时长', reason: '请输入 0 至 1,000,000 分钟，最多保留 12 位小数。' });
+      else {
+        durationText = rawDur;
+        invalid.push({ param: 'dur', fieldId: 'relic-minutes', label: '观察时长', reason: '请输入 0 至 1,000,000 分钟，最多保留 12 位小数。' });
+      }
     }
   } else if (hasMin) {
     const rawMin = readOne('min', '旧版时长', 'relic-minutes', '时长只能指定一次。');
     if (rawMin !== null) {
       const p = parseRelicDurationString(rawMin);
       if (p) { minutes = p.value; durationText = p.canonicalText; durationSource = 'legacy-min'; }
-      else invalid.push({ param: 'min', fieldId: 'relic-minutes', label: '观察时长', reason: '请输入 0 至 1,000,000 分钟，最多保留 12 位小数。' });
+      else {
+        durationText = rawMin;
+        invalid.push({ param: 'min', fieldId: 'relic-minutes', label: '观察时长', reason: '请输入 0 至 1,000,000 分钟，最多保留 12 位小数。' });
+      }
     }
   }
 
@@ -469,5 +443,3 @@ export function canonicalizeArenaRelicsInboundSp(
   }
   return changed ? { nextSp, droppedMetricNotice } : null;
 }
-
-

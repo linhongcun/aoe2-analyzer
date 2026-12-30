@@ -4,15 +4,19 @@ import type { MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import type { RelicIncomeData } from './relicIncome';
 import {
   basePoolForSize,
+  batchAccumulatedResource,
+  buildRelicPaybackResult,
   computeArenaRelicsLedger,
   projectRelicsStateForCiv,
   readRelicDistanceTiles,
   type ArenaRelicsState,
   type RelicDistSlot,
   type RelicMetricMode,
+  type RelicPaybackResult,
 } from './strategyArenaRelics';
+import type { Cost } from './types';
 import { RELIC_B_EXACT_CIVS } from './strategyArenaMatrix';
-import type { StrategyAge } from './strategyRoute';
+import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import type {
   StrategyCivComparisonBadge,
@@ -43,39 +47,102 @@ const SPECIAL_MECHANISM: Readonly<Record<string, string>> = {
   Burmese: '开局显露地图圣物位置（战略视野，不折金）',
 };
 
-function buildVanillaBaselineState(base: ArenaRelicsState, metric: RelicMetricMode): ArenaRelicsState {
-  // 白板对照统一使用无文明加成的普通僧侣 125，同规模/人数/件数/时长/距离/护送条件。
-  return {
-    ...base,
-    metric,
-    cu: 125,
-    t: base.t.filter((id) => id === 252 || id === 231 || id === 230 || id === 492),
-    gtr: false,
-  };
+const UNIVERSAL_MONK_TECH_IDS: ReadonlySet<number> = new Set([231, 252, 230, 492]);
+
+function addGoldOf(cost: Cost | null | undefined, qty = 1): number {
+  return cost && typeof cost.Gold === 'number' && Number.isFinite(cost.Gold) && cost.Gold > 0 ? cost.Gold * qty : 0;
+}
+
+/**
+ * 无文明加成的纯白板普通僧侣基准（issue 2681 R1 P1-2）：
+ * 直接读取原价（绝不借用 Chinese 折扣），仅计入通用僧侣科技与所选护送兵种原价，
+ * 避免同速同科技假差，并明确披露独有护送原价。
+ */
+export function computeVanillaRelicBaseline(
+  state: ArenaRelicsState,
+  size: MapMatchSize,
+  model: MapPhysicalModel | null,
+  core: Core,
+  relicData: RelicIncomeData,
+): { readonly goldAtObs: number | null; readonly payback: RelicPaybackResult; readonly investGold: number; readonly escortGold: number; readonly escortIsUnique: boolean } {
+  const pool = basePoolForSize(size, model);
+  const clampedOwn = Math.max(0, Math.min(pool, state.own));
+  const { tiles } = readRelicDistanceTiles(model, state.metric, state.dist, state.tier);
+  const monkSpec = relicData.carriers?.monk;
+  const universalTechs = [...new Set(state.t)].filter((id) => UNIVERSAL_MONK_TECH_IDS.has(id)).sort((a, b) => a - b);
+  const fervorMul = universalTechs.includes(252)
+    ? (monkSpec?.carryingSpeedEffects.find((e) => e.techId === 252)?.multiplier ?? 1.15)
+    : 1;
+  const emptySpeed = (monkSpec?.emptySpeed ?? 0.7) * fervorMul;
+  const carryingSpeed = (monkSpec?.carryingSpeed ?? 0.7) * fervorMul;
+  const roundTripSec = tiles !== null ? tiles / emptySpeed + tiles / carryingSpeed : null;
+  const obsSec = state.minutes * 60;
+
+  let investGold = addGoldOf(core.buildingById[104]?.cost, 1) + addGoldOf(core.unitById[125]?.cost, state.c);
+  for (const tid of universalTechs) investGold += addGoldOf(core.techById[tid]?.cost, 1);
+  let escortGold = 0;
+  let escortIsUnique = false;
+  if (state.e) {
+    const eu = core.unitById[state.e.unitId];
+    if (eu) {
+      escortGold = addGoldOf(eu.cost, state.e.qty);
+      investGold += escortGold;
+      escortIsUnique = eu.type === 'UniqueUnit' || eu.civs.length < 20;
+    }
+  }
+  const payback = buildRelicPaybackResult({
+    obsSec, wallRelics: clampedOwn, giftRelics: 0, carriers: state.c, roundTripSec, perRelicGoldPerMin: 30, investGold,
+  });
+  const noDist = clampedOwn > 0 && tiles === null;
+  const goldAtObs = noDist
+    ? null
+    : clampedOwn <= 0
+      ? 0
+      : batchAccumulatedResource(obsSec, clampedOwn, 0, state.c, roundTripSec ?? 0, 30);
+  return { goldAtObs, payback, investGold, escortGold, escortIsUnique };
 }
 
 export function buildArenaRelicsComparisonModel(opts: {
   readonly state: ArenaRelicsState;
   readonly sharedCiv: string;
+  readonly cuExplicit?: boolean;
   readonly size: MapMatchSize;
   readonly age: StrategyAge;
   readonly model: MapPhysicalModel | null;
+  readonly modelStatus?: 'idle' | 'loading' | 'ready' | 'error';
   readonly core: Core;
   readonly trees: Trees;
   readonly relicData: RelicIncomeData | null;
+  readonly invalidFields?: readonly StrategyInvalidField[];
   readonly evidenceByCiv: ReadonlyMap<string, readonly StrategyEvidenceDisclosureItem[]>;
   readonly onFocusDistanceField?: () => void;
 }): StrategyCivComparisonModel {
-  const { state, sharedCiv, size, age, model, core, trees, relicData, evidenceByCiv, onFocusDistanceField } = opts;
+  const {
+    state, sharedCiv, cuExplicit = false, size, age, model, modelStatus,
+    core, trees, relicData, invalidFields = [], evidenceByCiv, onFocusDistanceField,
+  } = opts;
+  const invalidParams = new Set(invalidFields.map((f) => f.param));
+  const durBad = invalidParams.has('dur') || invalidParams.has('min');
+  const distBad = invalidParams.has('dist') || invalidParams.has('tier') || invalidParams.has('metric');
+  const ownBad = invalidParams.has('own');
+  const carrierBad = invalidParams.has('c') || invalidParams.has('cu') || invalidParams.has('t') || invalidParams.has('e') || invalidParams.has('gtr');
+  const sharedBad = invalidParams.has('size') || invalidParams.has('civ') || invalidParams.has('age');
+  const goldBlocked = durBad || distBad || ownBad || carrierBad || sharedBad;
+  const paybackBlocked = distBad || ownBad || carrierBad || sharedBad;
+  const modelLoading = !model && modelStatus !== 'error';
+
   const metric: RelicMetricMode = size === '1v1' ? state.metric : 'walk';
   const pool = basePoolForSize(size, model);
   const clampedOwn = Math.max(0, Math.min(pool, state.own));
   const distInfo = readRelicDistanceTiles(model, metric, state.dist, state.tier);
-  const distText = distInfo.tiles !== null ? `${fmt2(distInfo.tiles)} 格` : '缺样本';
+  const distText = distBad ? '待修正' : modelLoading ? '读取中' : distInfo.tiles !== null ? `${fmt2(distInfo.tiles)} 格` : '缺样本';
   const metricLabel = metric === 'walk' ? '可通行' : '直线下界';
+  const durTextLabel = durBad ? '待修正' : `${state.durationText} 分`;
+  const ownTextLabel = ownBad ? '待修正' : `${clampedOwn} 件`;
 
-  const activeConditionLine = `当前条件：${size} · ${age === 4 ? '帝王' : '城堡'} · ${state.c} 人 · 墙外 ${clampedOwn} 件 · 出发 ${state.durationText} 分 · ${DIST_LABEL[state.dist]}（${metricLabel} ${distText}）`;
-  const axisOrScopeLine = '以己门出发为零点，按每件实际交存时刻分批累计。白板对照为同条件无文明加成普通僧侣（30 金/分/件）。';
+  const activeConditionLine = `当前条件：${size} · ${age === 4 ? '帝王' : '城堡'} · ${invalidParams.has('c') ? '人数待修正' : `${state.c} 人`} · 墙外 ${ownTextLabel} · 出发 ${durTextLabel} · ${DIST_LABEL[state.dist]}（${metricLabel} ${distText}）`;
+  const hasCarrierOnlyTech = state.t.some((id) => id === 39 || id === 215 || id === 435 || id === 81 || id === 82 || id === 80);
+  const axisOrScopeLine = `以己门出发为零点，按每件实际交存时刻分批累计。白板对照为无文明加成普通僧侣原价（30 金/分/件${hasCarrierOnlyTech ? '，不含载体专属科技' : ''}）。`;
 
   if (!relicData) {
     return {
@@ -97,29 +164,44 @@ export function buildArenaRelicsComparisonModel(opts: {
     };
   }
 
-  // 同条件无加成白板基线（取固定无加成普通僧侣样本，仅计算僧侣 125 自身无加成速度/造价）
-  const vanillaState = buildVanillaBaselineState(state, metric);
-  const vanillaLedger = computeArenaRelicsLedger(vanillaState, size, 'Chinese', age, model, core, trees, relicData);
-  const baseGold = vanillaLedger.totalGoldAtSelected;
-  const basePaybackMin = vanillaLedger.self.payback.paybackMin;
+  // 无文明加成纯原价普通僧侣基准（绝不借用 Chinese 折扣；计入通用科技与所选护送原价）
+  const vanilla = computeVanillaRelicBaseline({ ...state, metric }, size, model, core, relicData);
+  const baseGold = goldBlocked || modelLoading ? null : vanilla.goldAtObs;
+  const basePaybackMin = paybackBlocked || modelLoading ? null : vanilla.payback.paybackMin;
+  const escortNote = vanilla.escortGold > 0
+    ? ` · 含护送原价 ${Math.round(vanilla.escortGold)} 金${vanilla.escortIsUnique ? '（独有兵种按原价计）' : ''}`
+    : '';
+  const goldBlockedReason = durBad ? '观察时长待修正'
+    : distBad ? '距离参数待修正'
+      : ownBad ? '圣物件数待修正'
+        : carrierBad ? '载体或科技参数待修正'
+          : sharedBad ? '规模或时代待修正'
+            : modelLoading ? '正在读取地图样本'
+              : '缺少路程样本';
+  const paybackBlockedReason = distBad ? '距离参数待修正'
+    : ownBad ? '圣物件数待修正'
+      : carrierBad ? '载体或科技参数待修正'
+        : sharedBad ? '规模或时代待修正'
+          : modelLoading ? '正在读取地图样本'
+            : '缺少路程样本';
 
   const baselines = [
     {
       id: 'relic-vanilla',
       label: '白板基准',
-      conditionSummary: `${size} · ${clampedOwn} 件 · ${state.c} 名普通僧侣 · 出发 ${state.durationText} 分 · ${distText}${baseGold !== null ? ` · ${fmt2(baseGold)} 金` : ''}${basePaybackMin !== null ? ` / 回本 ${fmt2(basePaybackMin)} 分` : ''}`,
+      conditionSummary: `${size} · ${ownTextLabel} · ${invalidParams.has('c') ? '人数待修正' : `${state.c} 名普通僧侣`} · 出发 ${durTextLabel} · ${distText}${escortNote}${baseGold !== null ? ` · ${fmt2(baseGold)} 金` : goldBlocked ? ' · 待修正' : ''}${basePaybackMin !== null ? ` / 回本 ${fmt2(basePaybackMin)} 分` : ''}`,
       valuesByMetric: { goldAtObs: baseGold, payback: basePaybackMin },
       formattedByMetric: {
-        goldAtObs: baseGold !== null ? `${fmt2(baseGold)} 金` : '缺样本',
-        payback: basePaybackMin !== null ? `${fmt2(basePaybackMin)} 分` : '不适用',
+        goldAtObs: baseGold !== null ? `${fmt2(baseGold)} 金` : goldBlockedReason,
+        payback: basePaybackMin !== null ? `${fmt2(basePaybackMin)} 分` : paybackBlocked ? paybackBlockedReason : '不适用',
       },
     },
   ] as const;
 
   const rows: StrategyCivComparisonRow[] = civs.map((c) => {
-    const projected = projectRelicsStateForCiv({ ...state, metric }, sharedCiv, c.en, age, core, trees);
+    const projected = projectRelicsStateForCiv({ ...state, metric }, sharedCiv, c.en, age, core, trees, cuExplicit);
     const ledger = computeArenaRelicsLedger(projected, size, c.en, age, model, core, trees, relicData);
-    const gVal = ledger.totalGoldAtSelected;
+    const gVal = goldBlocked || modelLoading ? null : ledger.totalGoldAtSelected;
     const pb = ledger.self.payback;
     const carrierName = CARRIER_ZH[projected.cu] ?? '僧侣';
     const hasIncomeBoost = (RELIC_B_EXACT_CIVS as readonly string[]).includes(c.en);
@@ -135,7 +217,8 @@ export function buildArenaRelicsComparisonModel(opts: {
     if (state.gtr && c.en !== 'Hindustanis') condNotes.push('不含大干道');
     if (state.t.includes(252) && !projected.t.includes(252)) condNotes.push('无狂热');
     if (state.t.includes(39) && !projected.t.includes(39)) condNotes.push('无畜牧');
-    if (state.e && !projected.e) condNotes.push('护送兵种不可用已移');
+    const escortDropped = Boolean(state.e && !projected.e);
+    if (escortDropped) condNotes.push('护送兵种不可用已移');
     const conditionNote = condNotes.length > 0 ? condNotes.join(' · ') : undefined;
 
     const sideBadges: StrategyCivComparisonBadge[] = [];
@@ -152,7 +235,8 @@ export function buildArenaRelicsComparisonModel(opts: {
       sideBadges.push({ label: '无神论参考', kind: 'neutral' });
     }
 
-    const goldCell = gVal !== null
+    const steadySub = `稳态 ${ledger.self.goldPerMin !== null ? fmt2(ledger.self.goldPerMin) : '—'} 金/分`;
+    const goldCell = !goldBlocked && gVal !== null
       ? {
           kind: 'numeric' as const,
           primary: {
@@ -165,15 +249,16 @@ export function buildArenaRelicsComparisonModel(opts: {
             baselineId: 'relic-vanilla',
             deltaRaw: baseGold !== null ? gVal - baseGold : null,
           },
-          subNote: `稳态 ${ledger.self.goldPerMin !== null ? fmt2(ledger.self.goldPerMin) : '—'} 金/分`,
+          subNote: steadySub,
         }
       : {
           kind: 'na' as const,
-          notApplicableReason: '缺少路程样本',
-          subNote: `稳态 ${ledger.self.goldPerMin !== null ? fmt2(ledger.self.goldPerMin) : '—'} 金/分`,
+          notApplicableReason: goldBlockedReason,
+          ...(!ownBad && !carrierBad && !sharedBad ? { subNote: steadySub } : {}),
         };
 
-    const paybackCell = pb.paybackMin !== null
+    const standalonePayback = escortDropped && vanilla.escortGold > 0;
+    const paybackCell = !paybackBlocked && !modelLoading && pb.paybackMin !== null
       ? {
           kind: 'numeric' as const,
           primary: {
@@ -183,18 +268,21 @@ export function buildArenaRelicsComparisonModel(opts: {
             unit: '分',
             decimals: 2 as const,
             direction: 'lower-better' as const,
-            baselineId: 'relic-vanilla',
-            deltaRaw: basePaybackMin !== null ? pb.paybackMin - basePaybackMin : null,
+            baselineId: standalonePayback ? null : 'relic-vanilla',
+            deltaRaw: !standalonePayback && basePaybackMin !== null ? pb.paybackMin - basePaybackMin : null,
+            ...(standalonePayback ? { standaloneReason: '护送兵种不可用，不与含护送基准标差' } : {}),
           },
-          subNote: pb.status === 'pending' ? '观察期内未回本' : `金费 ${Math.round(pb.investGold)} 金`,
+          subNote: !durBad && pb.status === 'pending' ? '观察期内未回本' : `金费 ${Math.round(pb.investGold)} 金`,
         }
       : {
           kind: 'na' as const,
-          notApplicableReason: pb.status === 'no-relics'
-            ? '无圣物收益'
-            : pb.status === 'zero-gold-cost'
-              ? '无黄金投入'
-              : '缺少路程样本',
+          notApplicableReason: paybackBlocked || modelLoading
+            ? paybackBlockedReason
+            : pb.status === 'no-relics'
+              ? '无圣物收益'
+              : pb.status === 'zero-gold-cost'
+                ? '无黄金投入'
+                : '缺少路程样本',
         };
 
     const hl = evidenceByCiv.get(c.en) ?? [];
@@ -241,7 +329,7 @@ export function buildArenaRelicsComparisonModel(opts: {
     axisOrScopeLine,
     baselines,
     columns: [
-      { key: 'goldAtObs', label: `出发 ${state.durationText} 分产金`, hint: '累计越多越好 · 己门出发起算', primaryKind: 'numeric', direction: 'higher-better', unit: '金', decimals: 2 },
+      { key: 'goldAtObs', label: `出发 ${durTextLabel}产金`, hint: '累计越多越好 · 己门出发起算', primaryKind: 'numeric', direction: 'higher-better', unit: '金', decimals: 2 },
       { key: 'payback', label: '黄金回本', hint: '用时越短越好 · 仅扣黄金投入', primaryKind: 'numeric', direction: 'lower-better', unit: '分', decimals: 2 },
     ],
     groupFilters: [
@@ -250,8 +338,12 @@ export function buildArenaRelicsComparisonModel(opts: {
     ],
     rows,
     initialVisibleCount: 7,
-    ...(distInfo.tiles === null && clampedOwn > 0 && onFocusDistanceField
-      ? { scopeBanner: { message: '缺少路程样本，表中仅保留各文明稳态速率与机制依据。', status: 'ready' as const } }
-      : {}),
+    ...(invalidFields.length > 0 && (goldBlocked || paybackBlocked)
+      ? { scopeBanner: { message: '部分条件待修正，受影响比较列已暂停；不受影响的列与机制依据已保留。', status: 'ready' as const } }
+      : modelLoading
+        ? { scopeBanner: { message: '正在读取地图样本，累计产金与回本时间加载完成后自动更新。', status: 'loading' as const } }
+        : distInfo.tiles === null && clampedOwn > 0 && onFocusDistanceField
+          ? { scopeBanner: { message: '缺少路程样本，表中仅保留各文明稳态速率与机制依据。', status: 'ready' as const } }
+          : {}),
   };
 }

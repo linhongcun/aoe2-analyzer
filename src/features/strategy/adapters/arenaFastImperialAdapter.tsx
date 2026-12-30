@@ -229,10 +229,11 @@ function ResultsSlot({ shared, state, deps, invalidFields }: StrategyTopicSlotPr
 }
 
 function FastImperialComparisonSlot({
-  shared, state, deps, onAssignCiv, onBackToWorkbench,
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
 }: StrategyTopicCivComparisonSlotProps<FastImperialState>) {
   // 当前为波希米亚取实际 state.pre，其他文明按切回波希米亚默认 true 评估；不依赖 state.post。
   const effectiveBohemiansPre = shared.civ === 'Bohemians' ? state.pre : true;
+  const invalidKey = invalidFields.map((f) => f.param).sort().join(',');
 
   const evidenceByCiv = useMemo(() => {
     const topicContent = getTopicContent('arena', 'fast-imperial')!;
@@ -248,10 +249,11 @@ function FastImperialComparisonSlot({
         model: deps.model,
         size: shared.size,
         effectiveBohemiansPre,
+        invalidFields,
         evidenceByCiv,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [deps.core, deps.trees, deps.model, shared.size, state.dtier, state.drole, state.ar, state.sw, state.se, effectiveBohemiansPre, evidenceByCiv],
+    [deps.core, deps.trees, deps.model, shared.size, state.dtier, state.drole, state.ar, state.sw, state.se, effectiveBohemiansPre, invalidKey, evidenceByCiv],
   );
 
   return (

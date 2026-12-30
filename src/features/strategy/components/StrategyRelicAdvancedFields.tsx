@@ -183,7 +183,10 @@ export function StrategyRelicAdvancedFields({
             type="button"
             className="st-btn st-btn-secondary"
             aria-invalid="true"
-            onClick={() => onRemoveParam('metric')}
+            onClick={() => {
+              onRemoveParam('metric');
+              window.requestAnimationFrame(() => document.getElementById('relic-dist-group')?.focus({ preventScroll: true }));
+            }}
           >
             移除无效参数
           </button>
@@ -305,7 +308,10 @@ export function StrategyRelicAdvancedFields({
             type="button"
             className="st-btn st-btn-secondary"
             aria-invalid="true"
-            onClick={() => onRemoveParam('gtr')}
+            onClick={() => {
+              onRemoveParam('gtr');
+              window.requestAnimationFrame(() => document.getElementById('relic-dist-group')?.focus({ preventScroll: true }));
+            }}
           >
             移除无效参数
           </button>

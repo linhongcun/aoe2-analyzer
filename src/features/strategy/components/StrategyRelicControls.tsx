@@ -57,7 +57,8 @@ export function StrategyRelicControls({
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  const discKey = `${scopeKey}:${resetSeq}:${navSeq}`;
+  const discKey = `${scopeKey}:${resetSeq}`;
+  const foldedDiscKey = `${scopeKey}:${resetSeq}:${navSeq}`;
   const [downgradeNotice, setDowngradeNotice] = useState<{ scopeKey: string; text: string } | null>(null);
   const [cleanupNotice, setCleanupNotice] = useState<{ scopeKey: string; text: string } | null>(null);
 
@@ -75,16 +76,30 @@ export function StrategyRelicControls({
     discKey,
     open: !isPresetDur || Boolean(durErr),
   }));
-  const customOpen = (customOpenState.discKey === discKey ? customOpenState.open : !isPresetDur) || Boolean(durErr);
 
   const hasFoldedErr = invalidFields.some((f) => ['metric', 'dist', 'tier', 't', 'e', 'gtr'].includes(f.param));
-  const [disclosure, setDisclosure] = useState(() => ({ discKey, open: hasFoldedErr, seenErr: hasFoldedErr }));
-  const scopedDisc = disclosure.discKey === discKey ? disclosure : { discKey, open: false, seenErr: false };
+  const [disclosure, setDisclosure] = useState(() => ({ discKey: foldedDiscKey, open: hasFoldedErr, seenErr: hasFoldedErr }));
+  const scopedDisc = disclosure.discKey === foldedDiscKey ? disclosure : { discKey: foldedDiscKey, open: false, seenErr: false };
   const autoExpandDisc = hasFoldedErr && !scopedDisc.seenErr;
   if (scopedDisc !== disclosure || hasFoldedErr !== scopedDisc.seenErr) {
-    setDisclosure({ discKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasFoldedErr });
+    setDisclosure({ discKey: foldedDiscKey, open: autoExpandDisc ? true : scopedDisc.open, seenErr: hasFoldedErr });
   }
   const effectiveDetailOpen = autoExpandDisc || scopedDisc.open;
+
+  // 响应结果区或比较表的定位请求（如手机端「更改路程」）：先展开折叠区再由外层移焦。
+  useEffect(() => {
+    const FOLDED_IDS = new Set([
+      'relic-metric-group', 'relic-dist-group', 'relic-tier-group', 'relic-techs-group', 'relic-escort-group', 'relic-gtr-toggle',
+    ]);
+    const onFocusField = (ev: Event) => {
+      const fieldId = (ev as CustomEvent<{ fieldId?: string }>).detail?.fieldId;
+      if (fieldId && FOLDED_IDS.has(fieldId)) {
+        setDisclosure({ discKey: foldedDiscKey, open: true, seenErr: hasFoldedErr });
+      }
+    };
+    window.addEventListener('st:focus-field', onFocusField);
+    return () => window.removeEventListener('st:focus-field', onFocusField);
+  }, [foldedDiscKey, hasFoldedErr]);
 
   // 严禁在含 min= 旧链时自动改写浏览器地址栏（守卫已内建在 canonicalizeArenaRelicsInboundSp）。
   const canon = useMemo(
@@ -143,6 +158,7 @@ export function StrategyRelicControls({
     externalError: durErr,
     onCommit: commitDuration,
   });
+  const customOpen = (customOpenState.discKey === discKey ? customOpenState.open : !isPresetDur) || Boolean(durErr) || durInvalid;
 
   const hasGtr = civ === 'Hindustanis' && age >= 3 && (state.gtr || state.t.includes(506));
   const toggleGtr = () => {
@@ -333,7 +349,7 @@ export function StrategyRelicControls({
         type="button"
         className="st-disclosure-btn"
         aria-expanded={effectiveDetailOpen}
-        onClick={() => setDisclosure({ discKey, open: !effectiveDetailOpen, seenErr: hasFoldedErr })}
+        onClick={() => setDisclosure({ discKey: foldedDiscKey, open: !effectiveDetailOpen, seenErr: hasFoldedErr })}
       >
         <span>路程、科技与护送</span>
         <Icon name={effectiveDetailOpen ? 'chevron-up' : 'chevron-down'} className="ic" />

@@ -12,6 +12,7 @@ import {
   type FastImperialState,
 } from './strategyArenaFastImperial';
 import { computeWallGoldLedger } from './strategyArenaFastImperialEco';
+import type { StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import type {
   StrategyCivComparisonBadge,
@@ -35,12 +36,19 @@ export function buildFastImperialComparisonModel(opts: {
   readonly size: MapMatchSize;
   /** 波希米亚有效预攒（当前为波希米亚取 state.pre，其他文明按切入默认 true 评估）。 */
   readonly effectiveBohemiansPre: boolean;
+  readonly invalidFields?: readonly StrategyInvalidField[];
   readonly evidenceByCiv: ReadonlyMap<string, readonly StrategyEvidenceDisclosureItem[]>;
 }): StrategyCivComparisonModel {
-  const { state, core, trees, model, size, effectiveBohemiansPre, evidenceByCiv } = opts;
+  const { state, core, trees, model, size, effectiveBohemiansPre, invalidFields = [], evidenceByCiv } = opts;
+  const invalidParams = new Set(invalidFields.map((f) => f.param));
+  const routeBad = invalidParams.has('dtier') || invalidParams.has('drole') || invalidParams.has('size');
+  const spent5Bad = invalidParams.has('ar') || invalidParams.has('sw') || invalidParams.has('pre');
+  const spent5Reason = invalidParams.has('ar') ? '靶场数待修正'
+    : invalidParams.has('sw') ? '攻城厂数待修正'
+      : '预攒参数待修正';
   const goldSources = getArenaGoldSources(model);
   const bbcSpeed = core.unitById[36]?.spd ?? 0.7;
-  const route = getArenaRouteSnapshot(model, size, state.drole, state.dtier, bbcSpeed, false);
+  const route = getArenaRouteSnapshot(model, size, state.drole, state.dtier, bbcSpeed, routeBad);
 
   // 固定 post=5 独立求值「前 5 分耗金」（不随用户改 post 重算，但随 effectiveBohemiansPre 实时同步）
   const makeEvalState = (civEn: string): FastImperialState => ({
@@ -56,7 +64,7 @@ export function buildFastImperialComparisonModel(opts: {
   const vanillaChemWait = 100;
   const vanillaArriveDelta = route.marchSec !== null ? vanillaChemWait + vanillaBbcCycle + route.marchSec : null;
 
-  const activeConditionLine = `当前条件：${size} · 帝王 · ${state.ar} 靶场 / ${state.sw} 攻城厂 · ${route.label}${route.selectedTiles !== null ? `（${fmt2(route.selectedTiles)} 格）` : ''}`;
+  const activeConditionLine = `当前条件：${size} · 帝王 · ${invalidParams.has('ar') ? '靶场待修正' : `${state.ar} 靶场`} / ${invalidParams.has('sw') ? '攻城厂待修正' : `${state.sw} 攻城厂`} · ${route.label}${routeBad ? '（待修正）' : route.selectedTiles !== null ? `（${fmt2(route.selectedTiles)} 格）` : ''}`;
   const axisOrScopeLine = '左列为抵帝至首炮到墙耗时（31 国无手推炮标不适用）；右列为升代总资、前置木税及固定前 5 分耗金（中性，不标红）。';
 
   const baselines = [
@@ -123,7 +131,9 @@ export function buildFastImperialComparisonModel(opts: {
     if (c.en === 'Khmer') mechParts.push('免建筑前置');
     const mech = mechParts.join(' · ');
 
-    const arriveCell = access.hasBbc && arriveDelta !== null
+    const arriveCell = routeBad
+      ? { kind: 'na' as const, notApplicableReason: '距离或位置待修正' }
+      : access.hasBbc && arriveDelta !== null
       ? {
           kind: 'numeric' as const,
           primary: {
@@ -140,7 +150,7 @@ export function buildFastImperialComparisonModel(opts: {
         }
       : {
           kind: 'na' as const,
-          notApplicableReason: !access.hasBbc ? '无手推炮' : '缺少路程样本',
+          notApplicableReason: !access.hasBbc ? '无手推炮' : route.status === 'loading' ? '正在读取地图样本' : '缺少路程样本',
         };
 
     const econSecondary = [
@@ -155,7 +165,7 @@ export function buildFastImperialComparisonModel(opts: {
         baselineId: 'fi-vanilla',
         deltaRaw: prereq.effectiveWood - vanillaPrereqWood,
       },
-      ...(spent5 !== null
+      ...(!spent5Bad && spent5 !== null
         ? [{
             key: 'spent5Min',
             label: '前 5 分耗金',
@@ -172,6 +182,10 @@ export function buildFastImperialComparisonModel(opts: {
         : []),
     ];
 
+    const econSubParts: string[] = [];
+    if (c.en === 'Khmer') econSubParts.push('靶场 87 + 大学 209（最小前置）');
+    if (spent5Bad) econSubParts.push(`前 5 分耗金：${spent5Reason}`);
+
     const econCell = {
       kind: 'numeric' as const,
       primary: {
@@ -185,7 +199,7 @@ export function buildFastImperialComparisonModel(opts: {
         deltaRaw: ageUpTotal - vanillaAgeTotal,
       },
       secondary: econSecondary,
-      ...(c.en === 'Khmer' ? { subNote: '靶场 87 + 大学 209（最小前置）' } : {}),
+      ...(econSubParts.length > 0 ? { subNote: econSubParts.join(' · ') } : {}),
     };
 
     const hl = evidenceByCiv.get(c.en) ?? [];
@@ -242,5 +256,8 @@ export function buildFastImperialComparisonModel(opts: {
     ],
     rows,
     initialVisibleCount: 7,
+    ...(routeBad || spent5Bad
+      ? { scopeBanner: { message: '部分条件待修正，受影响比较项已暂停；升代总资与前置木税仍保留。', status: 'ready' as const } }
+      : {}),
   };
 }

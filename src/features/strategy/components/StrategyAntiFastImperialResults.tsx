@@ -121,7 +121,7 @@ export function StrategyAntiFastImperialResults({
   const marchSec = trush?.marchSec ?? raid?.marchSec ?? breach?.marchSec ?? null;
   const deltas = trush?.deltas ?? raid?.deltas ?? breach?.deltas ?? [];
   const departSec = trush ? state.ft * 60 : raid ? state.ct * 60 : state.bt * 60;
-  const wallBreakSec = !timeBad && !distMissing && arrivalSec !== null && breach && breach.tool !== 'petard' && breach.rows[0]?.catalogSec !== null && breach.rows[0]?.catalogSec !== undefined
+  const wallBreakSec = !timeBad && !bnBad && !distMissing && arrivalSec !== null && breach && breach.tool !== 'petard' && breach.rows[0]?.catalogSec !== null && breach.rows[0]?.catalogSec !== undefined
     ? arrivalSec + breach.rows[0].catalogSec
     : null;
 
@@ -157,11 +157,13 @@ export function StrategyAntiFastImperialResults({
             ? '缺少可通行距离，暂不估算到墙时刻。'
             : timeBad
               ? '请先修正时刻输入。'
-              : trush
-                ? '落塔与升代时刻，只作时间参考，无法保证打断经济。'
-                : breach && breach.tool !== 'petard'
-                  ? `含首击抵墙 ${arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'} 与破墙耗时；下方差值均按首击时刻比较。`
-                  : '首击与升代时刻，只作时间参考，无法保证打断经济。'}
+              : breach && bnBad
+                ? '请先修正出动数量，已暂停破墙时刻与支出。'
+                : trush
+                  ? '落塔与升代时刻，只作时间参考，无法保证打断经济。'
+                  : breach && breach.tool !== 'petard'
+                    ? `含首击抵墙 ${arrivalSec !== null ? formatAbsGameSec(arrivalSec) : '—'} 与破墙耗时；下方差值均按首击时刻比较。`
+                    : '首击与升代时刻，只作时间参考，无法保证打断经济。'}
         </p>
         <div className="st-afi-inline-stats">
           <span>出发 <strong className="num nw">{departBad ? '—' : formatAbsGameSec(departSec)}</strong></span>
