@@ -1,4 +1,5 @@
 dist
+dist-analyze
 node_modules
 data
 public

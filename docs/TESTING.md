@@ -30,7 +30,7 @@ CI 的当前执行范围以本节和仓库工作流为准。设计文档里的�
 
 下面保留完整检查命令供风险触发或手动诊断使用，不是普通更新的默认清单。普通更新只执行计划指定的相关测试；CI 的范围与复用规则见第 6 节。
 
-与 [AGENTS.md](../AGENTS.md)「命令」、`package.json` 一致。装依赖：`npm ci`（`.npmrc` 已设 `legacy-peer-deps`）。第一次跑 e2e 前：`npx playwright install chromium`。CI 用的是 `npx playwright install --with-deps chromium`。
+与 [AGENTS.md](../AGENTS.md)「命令」、`package.json` 一致。装依赖：`npm ci`。第一次跑 e2e 前：`npx playwright install chromium`。CI 用的是 `npx playwright install --with-deps chromium`。
 
 ```bash
 npm test                         # vitest run，等同 npx vitest run
@@ -165,7 +165,7 @@ npx playwright test tests/e2e/searchLoading371.spec.ts tests/e2e/aliases.spec.ts
 
 `npm run lint` 对全部 TS/TSX 的 500 行以上文件报警，对未列入固定存量基线的 600 行以上文件报错；计数包含空行与注释。`eslint.config.js` 的基线固定于本次改造前的提交，不会自动加入新文件。CSS 超过 800 行在 `lint:css` 报警，语法错误仍阻断；同时 `npm run lint:slim-guardrails`（已纳入 `npm run lint` 与 CI `static`）按 `data/reports/slim-guardrails-baseline.json` 执行只降不增防反弹门禁：禁止新增 `*-d2.css` 或带 3–4 位 Issue 号的覆写 CSS，未入基线 CSS 超过 600 行报错，存量超大 CSS 严禁涨行；禁止在 `tests/unit/` 与 `tests/e2e/` 新增按 3–4 位 Issue 号散建或单文明平铺的阵容测试文件。删除基线内既有文件时门禁静默通过；各波次收官后可运行 `node scripts/check-slim-guardrails.mjs --prune-baseline` 永久收紧基线。
 
-`npm run unused:check` 使用固定版本 ts-prune 输出未使用导出；发现本身不阻断 CI，工具安装或执行故障仍失败。报告用于后续逐项核实，不应据此直接删除动态入口或测试导出。阈值与报告退出行为由 `tests/unit/fileSize288.test.ts` 保护。
+`npm run unused:check` 使用 `knip --no-exit-code`（配置见根目录 `knip.json`）输出未使用的文件、导出、类型、重复导出与依赖问题；发现本身不阻断 CI，配置、安装或执行故障仍以非零码失败。报告用于后续逐项核实，不应据此直接删除动态入口或测试导出。排查分包构成或体积泄漏时，可按需运行 `npm run build:analyze`（即 `ANALYZE=1 npm run build`），在已忽略的 `dist-analyze/stats.html` 生成 treemap 报告，不影响默认 `dist/` 与 CI 产物。
 
 ### JSON 结构与公开来源（#285）
 

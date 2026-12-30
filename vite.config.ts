@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { visualizer } from 'rollup-plugin-visualizer';
 import { buildFamilies, unitCount } from './src/domain/family';
 import type { Unit } from './src/domain/types';
 // @ts-expect-error 纯 JS Vite 插件，没有类型声明
@@ -346,10 +347,26 @@ function manualChunks(id: string): string | undefined {
   return undefined;
 }
 
+const isAnalyze = process.env.ANALYZE === '1';
+
 // base './'：GitHub Pages 子路径 /aoe2-analyzer/ 与本地预览都可用（配合 HashRouter）
 export default defineConfig({
   base: './',
-  plugins: [react(), dataSlicesPlugin()],
+  plugins: [
+    react(),
+    dataSlicesPlugin(),
+    ...(isAnalyze
+      ? [
+          visualizer({
+            filename: 'dist-analyze/stats.html',
+            template: 'treemap',
+            gzipSize: true,
+            brotliSize: false,
+            open: false,
+          }),
+        ]
+      : []),
+  ],
   define: {
     __UNIT_COUNT__: JSON.stringify(UNIT_COUNT),
     __CATALOG_COUNTS__: JSON.stringify(CATALOG_COUNTS),

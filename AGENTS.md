@@ -71,7 +71,7 @@ Vite 6 + React 18 + TypeScript（strict、`noUncheckedIndexedAccess`）+ react-r
 ## 命令（均已在仓库核对）
 
 ```bash
-npm ci                     # .npmrc 已设 legacy-peer-deps
+npm ci                     # 依赖已对齐，无需 legacy-peer-deps
 npx playwright install chromium   # 首次跑 e2e 前
 npm run dev                # http://localhost:5173
 npm run lint               # ESLint + 颜色令牌检查 + CSS 检查 + 文档与数据边界检查

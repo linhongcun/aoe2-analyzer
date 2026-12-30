@@ -1,6 +1,7 @@
 scripts/.cache/
 node_modules
 dist/
+dist-analyze/
 test-results/
 playwright-report/
 /*.png

@@ -72,7 +72,7 @@ jobs:
         run: node scripts/check-docs-boundary.mjs
       - name: Install dependencies
         if: steps.scope.outputs.docs_only != 'true'
-        run: npm ci --legacy-peer-deps
+        run: npm ci
       - name: Static checks
         if: steps.scope.outputs.docs_only != 'true'
         run: node scripts/ci-commands.mjs static
