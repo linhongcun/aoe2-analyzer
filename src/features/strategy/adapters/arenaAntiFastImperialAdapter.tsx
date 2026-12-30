@@ -132,6 +132,13 @@ function buildRenderModel(
   const planZh = state.plan === 'trush' ? '封建塔爆' : state.plan === 'raid' ? '破墙劫掠' : '快速破墙';
   const conditionSummary = `${selfZh} · ${planZh}`;
 
+  const duelNotReady = deps.modelStatus !== 'ready';
+  const duelReason = invalidParams.size > 0
+    ? '修正条件后可用。'
+    : duelNotReady
+      ? (deps.modelStatus === 'error' ? '地图资料加载失败，请在上方重试。' : '正在读取地图资料…')
+      : undefined;
+
   return {
     physicalCards,
     sampleMetaLine: model ? `${size === '1v1' ? '单挑' : size} · 32 局排位实测 · 外墙距含 1 格墙厚` : '正在读取地图样本…',
@@ -144,7 +151,7 @@ function buildRenderModel(
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     conditionSummary,
-    footerExtra: <StrategyAntiFastImperialDuelCases disabled={invalidParams.size > 0} />,
+    footerExtra: <StrategyAntiFastImperialDuelCases disabled={invalidParams.size > 0 || duelNotReady} disabledReason={duelReason} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,

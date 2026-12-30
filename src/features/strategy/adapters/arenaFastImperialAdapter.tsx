@@ -158,6 +158,13 @@ function buildRenderModel(
 
   const conditionSummary = `${selfZh} · 抵帝 ${state.aimp} 分 · +${state.post} 分`;
 
+  const selfCheckNotReady = deps.modelStatus !== 'ready';
+  const selfCheckReason = invalidParams.size > 0
+    ? '修正条件后可用。'
+    : selfCheckNotReady
+      ? (deps.modelStatus === 'error' ? '地图资料加载失败，请在上方重试。' : '正在读取地图资料…')
+      : undefined;
+
   return {
     physicalCards,
     sampleMetaLine: model
@@ -172,7 +179,7 @@ function buildRenderModel(
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
     conditionSummary,
-    footerExtra: <StrategyFastImperialSelfChecks disabled={invalidParams.size > 0} />,
+    footerExtra: <StrategyFastImperialSelfChecks disabled={invalidParams.size > 0 || selfCheckNotReady} disabledReason={selfCheckReason} />,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,

@@ -47,7 +47,7 @@ test('3 routes, 5 presets, special civs, petard no-siege, Saracens construction 
   // Default Huns raid highlight & TC arrow rain 5/5/10 DPS
   await expect(page.locator('.st-afi-huns-box')).toContainText('5.39×');
   await expect(page.locator('.st-afi-rain-grid')).toContainText('10.0 DPS');
-  await expect(page.locator('.st-afi-duel-grid article')).toHaveCount(5);
+  await expect(page.locator('[data-testid="afi-case-studies"] .st-cs-q-btn')).toHaveCount(5);
 
   // Overwrite rn draft with bad value, then click preset -> clears overwritten draft
   const rnInput = page.locator('#afi-rn');
@@ -208,8 +208,8 @@ test('4 opp states fail-closed with stripped duel hrefs, reset focus, and respon
     });
     await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
     await expect(page.locator('.st-tools-card a')).toHaveCount(0);
-    await expect(page.locator('.st-afi-duel-grid a')).toHaveCount(0);
-    await expect(page.locator('.st-afi-duel-grid')).toContainText('修正条件后可用。');
+    await expect(page.locator('[data-testid="afi-case-studies"] a[href]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="afi-case-studies"]')).toContainText('修正条件后可用。');
   }
 
   // Reset returns to default Huns and focuses #strategy-civ-self
@@ -246,7 +246,7 @@ test('4 opp states fail-closed with stripped duel hrefs, reset focus, and respon
 
         // Zero text overlap across sibling duel/ledger grid cells
         const overlaps = await page.evaluate(() => {
-          const checkContainers = [...document.querySelectorAll('.st-afi-deltas, .st-afi-siege-grid, .st-afi-bench-grid, .st-afi-rain-grid, .st-afi-duel-split')];
+          const checkContainers = [...document.querySelectorAll('.st-afi-deltas, .st-afi-siege-grid, .st-afi-bench-grid, .st-afi-rain-grid, .st-cs-sg-grid')];
           let hits = 0;
           for (const box of checkContainers) {
             const children = [...box.children] as HTMLElement[];
@@ -302,4 +302,235 @@ test('R2 P1-3: invalid btool, bage, and ru pause hero, details, and comparison w
   await page.locator('#afi-ru').selectOption('38');
   await expect(page.locator('#strategy-results')).toContainText('15:01.2');
   await expect(page.locator('#strategy-results')).toContainText('133.2 秒');
+});
+
+test('AFI 5-group viewer: siege split, group 3 stochastic, byte-exact hrefs, q=999 reset, metrics & dock/reflow (issue 2695)', async ({ page, browser }) => {
+  test.setTimeout(90_000);
+  const EXPECTED_BYTES = [570, 569, 464, 494, 530] as const;
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '#afi-window-heading', {
+    viewport: { width: 1440, height: 980 },
+    waitFonts: true,
+  });
+  const section = page.locator('[data-testid="afi-case-studies"]');
+  await expect(section.locator('.st-cs-q-btn')).toHaveCount(5);
+  await expect(section.locator('#afi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('a[href]')).toHaveCount(1);
+  await expect(section).toContainText('建筑状态');
+  await expect(section).toContainText('终局与幸存');
+  await expect(section).not.toContainText(/中性标靶|封建编组|这\s*5\s*组|A\s*胜|B\s*胜/);
+
+  // Walk all 5 groups, verify key verbatim assertions and 5/5 byte-exact hrefs
+  const hrefBytes: number[] = [];
+  for (const id of ['1', '2', '3', '4', '5'] as const) {
+    if (id !== '1') await section.locator(`#afi-cs-btn-${id}`).click();
+    await expect(section.locator(`#afi-cs-detail-panel-${id}`)).toBeHidden();
+    const href = await section.locator(`#afi-cs-replay-${id}`).getAttribute('href');
+    hrefBytes.push(Buffer.byteLength(href!, 'utf8'));
+    if (id === '2') {
+      await expect(section.locator('#afi-cs-panel-2')).toContainText('余 1,149/2,400 HP');
+      await expect(section.locator('#afi-cs-panel-2')).toContainText('多花 120 资');
+    } else if (id === '3') {
+      await expect(section.locator('#afi-cs-panel-3')).toContainText('随机交战 · 无建筑目标');
+      await expect(section.locator('#afi-cs-panel-3')).toContainText('匈奴答刺罕');
+      await expect(section.locator('#afi-cs-panel-3')).toContainText('10 胜');
+      await expect(section.locator('#afi-cs-panel-3')).not.toContainText('188329');
+      await section.locator('#afi-cs-detail-btn-3').click();
+      await expect(section.locator('#afi-cs-detail-panel-3')).toContainText('188329');
+      await expect(section.locator('#afi-cs-detail-panel-3')).toContainText('38 次掷骰');
+      await expect(section.locator('#afi-cs-detail-panel-3')).toContainText('已移除无效化学科技');
+    } else if (id === '4') {
+      await expect(section.locator('#afi-cs-panel-4')).toContainText('74.5 伤');
+      await expect(section.locator('#afi-cs-panel-4')).toContainText('1 格盲区');
+      await expect(section.locator('#afi-cs-panel-4')).toContainText('0/6');
+    } else if (id === '5') {
+      await expect(section.locator('#afi-cs-panel-5')).toContainText('39.00 秒');
+      await expect(section.locator('#afi-cs-panel-5')).toContainText('181 箭伤');
+      await expect(section.locator('#afi-cs-panel-5')).toContainText('66.55 秒');
+      await expect(section.locator('#afi-cs-panel-5')).toContainText('0/3');
+      await expect(section.locator('#afi-cs-panel-5')).toContainText('必须配近战护航');
+    }
+  }
+  expect(hrefBytes).toEqual([...EXPECTED_BYTES]);
+  expect(page.url()).not.toMatch(/cs=|case=/);
+
+  // q=999 bad param keeps single alert & 0 links, allows switching to group 5 + details, reset restores only group 5
+  await page.goto('./#/about-data');
+  await expect(page.locator('#strategy-page')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial&q=999', '#afi-window-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(section.locator('a[href]')).toHaveCount(0);
+  await section.locator('#afi-cs-btn-5').click();
+  await section.locator('#afi-cs-detail-btn-5').click();
+  await expect(section.locator('#afi-cs-detail-panel-5')).toBeVisible();
+  await page.locator('#st-banner-reset').click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(section.locator('#afi-cs-btn-5')).toHaveAttribute('aria-expanded', 'true');
+  await expect(section.locator('a[href]')).toHaveCount(1);
+  await expect(section.locator('#afi-cs-replay-5')).toBeVisible();
+
+  // Metrics & Axe across 4 viewports x light/dark
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const theme of ['light', 'dark'] as const) {
+    for (const [width, height] of [[1440, 980], [1280, 900], [390, 844], [360, 800]] as const) {
+      await page.goto('./#/about-data');
+      await expect(page.locator('#strategy-page')).toHaveCount(0);
+      await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '#afi-window-heading', {
+        viewport: { width, height },
+        theme,
+        waitFonts: true,
+      });
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+      await nextFrames(page, 4);
+      const m = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="afi-case-studies"]') as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        const q5 = document.getElementById('afi-cs-btn-5')!.getBoundingClientRect();
+        const btns = Array.from(el.querySelectorAll<HTMLElement>('button, a[href]')).filter((n) => n.offsetParent !== null);
+        const minW = Math.min(...btns.map((n) => n.getBoundingClientRect().width));
+        const minH = Math.min(...btns.map((n) => n.getBoundingClientRect().height));
+        const minFont = Math.min(
+          ...Array.from(el.querySelectorAll<HTMLElement>('h2, h3, p, button, a, span, strong'))
+            .filter((n) => n.offsetParent !== null && n.textContent?.trim())
+            .map((n) => Number.parseFloat(getComputedStyle(n).fontSize)),
+        );
+        return {
+          h: Math.round(rect.height),
+          chars: el.innerText.replace(/\s+/g, '').length,
+          q5Top: Math.round(q5.top - rect.top),
+          minW: Math.round(minW),
+          minH: Math.round(minH),
+          minFont,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+      expect(m.overflow, `afi ${theme} ${width} overflow`).toBeLessThanOrEqual(1);
+      expect(m.minW, `afi ${theme} ${width} minW`).toBeGreaterThanOrEqual(100);
+      expect(m.minH, `afi ${theme} ${width} minH`).toBeGreaterThanOrEqual(44);
+      expect(m.minFont, `afi ${theme} ${width} minFont`).toBeGreaterThanOrEqual(12);
+      if (width === 390) expect(m.q5Top, `afi 390 q5Top`).toBeLessThanOrEqual(560);
+      if (width === 360) expect(m.q5Top, `afi 360 q5Top`).toBeLessThanOrEqual(580);
+      if (theme === 'light') {
+        console.log(`AFI_CASE_METRICS ${width}x${height}: h=${m.h}px chars=${m.chars} q5Top=${m.q5Top}px minW=${m.minW} minH=${m.minH} minFont=${m.minFont}`);
+      }
+      const axe = await new AxeBuilder({ page }).include('[data-testid="afi-case-studies"]').withTags(AXE_TAGS).analyze();
+      expect(axe.violations, `afi ${theme} ${width} axe`).toEqual([]);
+    }
+  }
+
+  // Mobile fixed-dock clearance & elementFromPoint 5-point check on 360/390
+  const waitScroll = async (p: typeof page) => {
+    let last = -1;
+    await expect.poll(async () => {
+      const y = await p.evaluate(() => Math.round(window.scrollY));
+      const same = y === last;
+      last = y;
+      return same;
+    }, { intervals: [100, 120, 150], timeout: 4000 }).toBe(true);
+  };
+  const hitCheck = (p: typeof page, sels: readonly string[]) => p.evaluate((ids) => {
+    const tb = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+    const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+      .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+    const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+    return ids.map((sel) => {
+      const el = document.querySelector(sel)!;
+      const r = el.getBoundingClientRect();
+      const pts: [number, number][] = [
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + 2, r.top + r.height / 2],
+        [r.right - 2, r.top + r.height / 2],
+        [r.left + r.width / 2, r.top + 2],
+        [r.left + r.width / 2, r.bottom - 2],
+      ];
+      const misses = pts.filter(([x, y]) => {
+        const h = document.elementFromPoint(x, y);
+        return !h || (h !== el && !el.contains(h));
+      }).length;
+      return { sel, top: Math.round(r.top), bottom: Math.round(r.bottom), tb: Math.round(tb), dkTop: Math.round(dkTop), misses };
+    });
+  }, sels);
+  for (const [w, h, targetY] of [[360, 800, 520], [390, 844, 564]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+    const p = await ctx.newPage();
+    await openRoute(p, '/strategy?map=arena&topic=anti-fast-imperial', '#afi-window-heading', { viewport: { width: w, height: h }, waitFonts: true });
+    await p.locator('#afi-cs-btn-5').tap();
+    await waitScroll(p);
+    await p.evaluate((y) => { const r = document.getElementById('afi-cs-btn-5')!.getBoundingClientRect(); window.scrollBy({ top: r.top - y, behavior: 'auto' }); }, targetY);
+    await nextFrames(p, 2);
+    await p.locator('#afi-cs-btn-2').tap();
+    await waitScroll(p);
+    await p.locator('#afi-cs-btn-5').tap();
+    await waitScroll(p);
+    for (const r of await hitCheck(p, ['#afi-cs-detail-btn-5', '#afi-cs-replay-5'])) {
+      expect(r.misses, `afi ${w} ${r.sel} misses`).toBe(0);
+      expect(r.bottom, `afi ${w} ${r.sel} above dock`).toBeLessThanOrEqual(r.dkTop - 10);
+      expect(r.top, `afi ${w} ${r.sel} below topbar`).toBeGreaterThanOrEqual(r.tb);
+    }
+    await p.locator('#afi-cs-detail-btn-5').tap();
+    await waitScroll(p);
+    const firstRow = await p.evaluate(() => {
+      const dk = Array.from(document.querySelectorAll('.tool-head-actions.tool-head-dock-fixed, .calc-dock'))
+        .find((e) => getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height > 0);
+      const dkTop = dk ? dk.getBoundingClientRect().top : window.innerHeight;
+      const first = document.querySelector('#afi-cs-detail-panel-5 .st-cs-detail-row')!.getBoundingClientRect();
+      return { bottom: Math.round(first.bottom), dkTop: Math.round(dkTop) };
+    });
+    expect(firstRow.bottom, `afi ${w} first detail above dock`).toBeLessThanOrEqual(firstRow.dkTop - 10);
+    await ctx.close();
+  }
+
+  // Cross-breakpoint & same-tier reflow focus visibility (1280 -> 901 -> 900 -> 360 -> 1280 -> 390 -> 1440)
+  await page.goto('./#/about-data');
+  await expect(page.locator('#strategy-page')).toHaveCount(0);
+  await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '#afi-window-heading', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.getByRole('button', { name: /查看全部 56 国/ }).click();
+  await page.locator('#afi-cs-btn-5').click();
+  await page.locator('#afi-cs-detail-btn-5').click();
+  await expect(page.locator('#afi-cs-detail-btn-5')).toBeFocused();
+  for (const [vw, vh] of [[901, 900], [900, 900], [360, 800], [1280, 900], [390, 844], [1440, 980]] as const) {
+    await page.setViewportSize({ width: vw, height: vh });
+    await nextFrames(page, 4);
+    await waitScroll(page);
+    expect(await page.evaluate(() => document.activeElement?.id), `afi focus@${vw}`).toBe('afi-cs-detail-btn-5');
+    const [rf] = await hitCheck(page, ['#afi-cs-detail-btn-5']);
+    expect(rf!.top, `afi reflow top@${vw}`).toBeGreaterThanOrEqual(rf!.tb);
+    expect(rf!.bottom, `afi reflow bottom@${vw}`).toBeLessThanOrEqual(rf!.dkTop);
+  }
+});
+
+test.describe('AFI map loading/error/retry guard (issue 2695)', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('stalled/failed mapModel-arena keeps 0 links while switchable, retry restores active group', async ({ page }) => {
+    let release!: () => void;
+    let shouldAbort = true;
+    await page.route(/mapModel-arena-1v1-.*\.js(\?|$)/, async (route) => {
+      await new Promise<void>((res) => { release = res; });
+      if (shouldAbort) await route.abort('failed');
+      else await route.continue();
+    });
+    await openRoute(page, '/strategy?map=arena&topic=anti-fast-imperial', '#afi-window-heading', { viewport: { width: 390, height: 844 }, waitFonts: true });
+    await expect.poll(() => Boolean(release)).toBe(true);
+    const section = page.locator('[data-testid="afi-case-studies"]');
+    await expect(section.locator('a[href]')).toHaveCount(0);
+    await expect(section).toContainText('正在读取地图资料…');
+    await section.locator('#afi-cs-btn-5').click();
+    await expect(section.locator('a[href]')).toHaveCount(0);
+
+    shouldAbort = true;
+    release();
+    await expect(section).toContainText('地图资料加载失败，请在上方重试。');
+    await expect(section.locator('a[href]')).toHaveCount(0);
+
+    shouldAbort = false;
+    await page.getByRole('button', { name: '重试' }).click();
+    await expect.poll(() => Boolean(release)).toBe(true);
+    release();
+    await expect(section.locator('#afi-cs-btn-5')).toHaveAttribute('aria-expanded', 'true');
+    await expect(section.locator('a[href]')).toHaveCount(1);
+    await expect(section.locator('#afi-cs-replay-5')).toBeVisible();
+  });
 });

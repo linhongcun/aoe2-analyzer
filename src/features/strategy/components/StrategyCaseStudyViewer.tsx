@@ -10,18 +10,29 @@ import {
   FIXED_SAMPLES_INTRO,
   NEUTRAL_TARGET_LINE,
   assertNever,
-  type StrategyCaseStudyItem,
+  type StrategyAnyCaseStudyItem,
+  type StrategyCaseDetailRow,
+  type StrategyCaseStudySectionPrefix,
 } from './strategyCaseStudyTypes';
+import {
+  DeterministicSiegeOutcomeBlock,
+  DualSchemeOutcomeBlock,
+  renderArenaTokens,
+} from './StrategyCaseStudyExtraOutcomes';
 import './strategy-case-study.css';
 
 export interface StrategyCaseStudyViewerProps {
-  readonly sectionPrefix: 'af' | 'pk';
+  readonly sectionPrefix: StrategyCaseStudySectionPrefix;
   readonly headingId: string;
   readonly heading: string;
-  readonly items: readonly StrategyCaseStudyItem[];
+  readonly items: readonly StrategyAnyCaseStudyItem[];
   readonly disabled: boolean;
   readonly disabledReason?: string;
   readonly fallbackDisabledReason: string;
+  readonly introLines?: readonly string[];
+  readonly missingHrefReason?: string;
+  readonly useArenaTokens?: boolean;
+  readonly variant?: 'default' | 'arena';
 }
 
 const TOKEN_RE =
@@ -86,8 +97,16 @@ interface PendingScrollAction {
   readonly id: string;
 }
 
-function renderOutcomeBlock(item: StrategyCaseStudyItem): ReactNode {
+function renderOutcomeBlock(
+  item: StrategyAnyCaseStudyItem,
+  opts: {
+    readonly sectionPrefix: string;
+    readonly dualHrefs: readonly [string | null, string | null] | null;
+    readonly fmt: (text: string) => ReactNode;
+  },
+): ReactNode {
   const { outcome } = item;
+  const { fmt } = opts;
   switch (outcome.kind) {
     case 'comparison':
       return (
@@ -111,8 +130,8 @@ function renderOutcomeBlock(item: StrategyCaseStudyItem): ReactNode {
               </div>
             ))}
           </div>
-          <p className="st-cs-metrics">{renderTokens(outcome.extraSummary)}</p>
-          <p className="st-cs-sample-note">{renderTokens(outcome.sampleNote)}</p>
+          <p className="st-cs-metrics">{fmt(outcome.extraSummary)}</p>
+          <p className="st-cs-sample-note">{fmt(outcome.sampleNote)}</p>
         </div>
       );
     case 'monte-carlo':
@@ -126,8 +145,8 @@ function renderOutcomeBlock(item: StrategyCaseStudyItem): ReactNode {
               </div>
             ))}
           </div>
-          <p className="st-cs-metrics">{renderTokens(outcome.metricsLine)}</p>
-          <p className="st-cs-sample-note">{renderTokens(outcome.sampleNote)}</p>
+          <p className="st-cs-metrics">{fmt(outcome.metricsLine)}</p>
+          <p className="st-cs-sample-note">{fmt(outcome.sampleNote)}</p>
         </div>
       );
     case 'deterministic':
@@ -136,21 +155,27 @@ function renderOutcomeBlock(item: StrategyCaseStudyItem): ReactNode {
           <div className="st-cs-mc-sides">
             <span className="st-cs-winner">{outcome.winner}</span>
           </div>
-          <p className="st-cs-metrics">{renderTokens(outcome.metricsLine)}</p>
-          <p className="st-cs-sample-note">{renderTokens(outcome.sampleNote)}</p>
+          <p className="st-cs-metrics">{fmt(outcome.metricsLine)}</p>
+          <p className="st-cs-sample-note">{fmt(outcome.sampleNote)}</p>
         </div>
       );
+    case 'dual-scheme-monte-carlo':
+      return (
+        <DualSchemeOutcomeBlock
+          outcome={outcome}
+          sectionPrefix={opts.sectionPrefix}
+          itemId={item.id}
+          replayHrefs={opts.dualHrefs}
+        />
+      );
+    case 'deterministic-siege':
+      return <DeterministicSiegeOutcomeBlock outcome={outcome} />;
     default:
       return assertNever(outcome);
   }
 }
 
-interface DetailRowSpec {
-  readonly label: string;
-  readonly lines: readonly string[];
-}
-
-function buildDetailRows(item: StrategyCaseStudyItem): DetailRowSpec[] {
+function buildDetailRows(item: StrategyAnyCaseStudyItem): readonly StrategyCaseDetailRow[] {
   const { details } = item;
   switch (details.kind) {
     case 'comparison':
@@ -164,7 +189,7 @@ function buildDetailRows(item: StrategyCaseStudyItem): DetailRowSpec[] {
         { label: '中性标靶', lines: [details.neutralTargetLine] },
       ];
     case 'monte-carlo': {
-      const rows: DetailRowSpec[] = [
+      const rows: StrategyCaseDetailRow[] = [
         { label: '封建编组', lines: details.matchupLines },
         { label: '双方科技', lines: details.techLines },
         { label: '费用', lines: [details.costLine] },
@@ -184,6 +209,10 @@ function buildDetailRows(item: StrategyCaseStudyItem): DetailRowSpec[] {
         { label: '说明', lines: [details.noteLine] },
         { label: '中性标靶', lines: [details.neutralTargetLine] },
       ];
+    case 'dual-scheme-monte-carlo':
+    case 'monte-carlo-arena':
+    case 'deterministic-siege':
+      return details.rows;
     default:
       return assertNever(details);
   }
@@ -197,7 +226,14 @@ export function StrategyCaseStudyViewer({
   disabled,
   disabledReason,
   fallbackDisabledReason,
+  introLines,
+  missingHrefReason,
+  useArenaTokens = false,
+  variant = 'default',
 }: StrategyCaseStudyViewerProps) {
+  const fmt = useArenaTokens ? renderArenaTokens : renderTokens;
+  const headerLines = introLines ?? [FIXED_SAMPLES_INTRO, NEUTRAL_TARGET_LINE];
+  const isArena = variant === 'arena';
   const { isCompact } = useStrategyBreakpoint();
   const rootRef = useRef<HTMLDivElement>(null);
   const focusedIdRef = useRef<string | null>(null);
@@ -217,6 +253,24 @@ export function StrategyCaseStudyViewer({
   const replayLinkId = (id: string) => `${sectionPrefix}-cs-replay-${id}`;
 
   // 断点切换（> 900px <-> <= 900px）时保留当前组、明细开合与同名控件焦点；仅原焦点属战例区且重排后离屏时就近滚入安全区。
+  const reflowTimerRef = useRef<number>(0);
+  const reflowRafRef = useRef<number>(0);
+
+  const scheduleFocusEnsure = (targetId: string) => {
+    window.cancelAnimationFrame(reflowRafRef.current);
+    window.clearTimeout(reflowTimerRef.current);
+    const run = () => {
+      const target = document.getElementById(targetId);
+      if (!target || !rootRef.current?.contains(target) || document.activeElement !== target) return;
+      ensureRangeVisible(target, target);
+    };
+    // 跨断点与同档重排时 sibling 布局/表格换行与滚动锚定可能晚 1–2 帧完成，稳定帧后再复核一次（issue 2695）。
+    reflowRafRef.current = window.requestAnimationFrame(() => {
+      reflowRafRef.current = window.requestAnimationFrame(run);
+    });
+    reflowTimerRef.current = window.setTimeout(run, 100);
+  };
+
   useLayoutEffect(() => {
     const changed = prevCompactRef.current !== isCompact;
     prevCompactRef.current = isCompact;
@@ -227,12 +281,28 @@ export function StrategyCaseStudyViewer({
     if (el && document.activeElement !== el) {
       el.focus({ preventScroll: true });
     }
-    const raf = window.requestAnimationFrame(() => {
-      const target = document.getElementById(savedId);
-      if (target) ensureRangeVisible(target, target);
-    });
-    return () => window.cancelAnimationFrame(raf);
+    focusedIdRef.current = savedId;
+    scheduleFocusEnsure(savedId);
+    return () => {
+      window.cancelAnimationFrame(reflowRafRef.current);
+      window.clearTimeout(reflowTimerRef.current);
+    };
   }, [isCompact]);
+
+  // 同档重排（如桌面 1280 -> 901 或 900 -> 360）时，仅原焦点仍属战例区且重排后离屏才就近纠偏（issue 2695）。
+  useEffect(() => {
+    const onResize = () => {
+      const savedId = focusedIdRef.current;
+      if (!savedId) return;
+      scheduleFocusEnsure(savedId);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.cancelAnimationFrame(reflowRafRef.current);
+      window.clearTimeout(reflowTimerRef.current);
+    };
+  }, []);
 
   // 仅在用户主动切组或开合明细后的稳定帧做视口避让，不干扰初次挂载与条件联动。
   useEffect(() => {
@@ -298,8 +368,9 @@ export function StrategyCaseStudyViewer({
     if (targetItem) document.getElementById(btnId(targetItem.id))?.focus();
   };
 
-  const renderQuestionButton = (item: StrategyCaseStudyItem, index: number) => {
+  const renderQuestionButton = (item: StrategyAnyCaseStudyItem, index: number) => {
     const isSelected = item.id === currentId;
+    const idLabel = item.displayId ?? item.id;
     const iconName = isCompact
       ? (isSelected ? 'chevron-up' : 'chevron-down')
       : (isSelected ? 'check' : 'chevron-right');
@@ -315,19 +386,47 @@ export function StrategyCaseStudyViewer({
           onClick={() => handleSelect(item.id)}
           onKeyDown={(ev) => handleHeadingKeyDown(ev, index)}
         >
-          <span className="st-cs-q-id num nw">{item.id}</span>
-          <span className="st-cs-q-text">{item.question}</span>
+          {!isCompact && item.groupLabel ? (
+            <span className="st-cs-q-heading-stack">
+              <span className="st-cs-q-meta">
+                <span className="st-cs-q-id num nw">{idLabel}</span>
+                <span className="st-cs-q-group">{item.groupLabel}</span>
+              </span>
+              <span className="st-cs-q-text">{item.question}</span>
+            </span>
+          ) : (
+            <>
+              <span className="st-cs-q-id num nw">{idLabel}</span>
+              <span className="st-cs-q-text">{item.question}</span>
+            </>
+          )}
           <Icon name={iconName} className="ic st-cs-q-icon" />
         </button>
       </h3>
     );
   };
 
-  const renderPanel = (item: StrategyCaseStudyItem) => {
+  const renderPanel = (item: StrategyAnyCaseStudyItem) => {
     const isSelected = item.id === currentId;
-    const href = isSelected && !disabled ? item.replay.href() : null;
+    const idLabel = item.displayId ?? item.id;
+    const isDualScheme = item.outcome.kind === 'dual-scheme-monte-carlo';
+    const singleReplay = 'replay' in item ? item.replay : undefined;
+    let dualHrefs: readonly [string | null, string | null] | null = null;
+    let singleHref: string | null = null;
+    if (isSelected && !disabled) {
+      if (item.outcome.kind === 'dual-scheme-monte-carlo') {
+        const h0 = item.outcome.schemes[0].href();
+        const h1 = item.outcome.schemes[1].href();
+        dualHrefs = h0 && h1 ? [h0, h1] : null;
+      } else if (singleReplay) {
+        singleHref = singleReplay.href();
+      }
+    }
+    const linksAvailable = isDualScheme ? dualHrefs !== null : singleHref !== null;
     const detailRows = isSelected && detailsOpen ? buildDetailRows(item) : null;
-    const reasonText = disabledReason ?? fallbackDisabledReason;
+    const reasonText = disabled
+      ? (disabledReason ?? fallbackDisabledReason)
+      : (missingHrefReason ?? fallbackDisabledReason);
     return (
       <div
         key={`p-${item.id}`}
@@ -339,12 +438,15 @@ export function StrategyCaseStudyViewer({
       >
         {isSelected && (
           <>
+            {isCompact && item.groupLabel && (
+              <p className="st-cs-panel-group">{item.groupLabel}</p>
+            )}
             <div className="st-cs-premise">
               {item.premise.map((line) => (
-                <p key={line} className="st-cs-premise-line">{renderTokens(line)}</p>
+                <p key={line} className="st-cs-premise-line">{fmt(line)}</p>
               ))}
             </div>
-            {renderOutcomeBlock(item)}
+            {renderOutcomeBlock(item, { sectionPrefix, dualHrefs, fmt })}
             <div className="st-cs-actions">
               <button
                 type="button"
@@ -352,38 +454,38 @@ export function StrategyCaseStudyViewer({
                 className="btn btn-secondary st-cs-btn st-cs-detail-btn"
                 aria-expanded={detailsOpen}
                 aria-controls={detailsPanelId(item.id)}
-                aria-label={`${detailsOpen ? '收起明细' : '查看明细'}（${item.id}）`}
+                aria-label={`${detailsOpen ? '收起明细' : '查看明细'}（${idLabel}）`}
                 onClick={() => handleToggleDetails(item.id)}
               >
                 <span>{detailsOpen ? '收起明细' : '查看明细'}</span>
                 <Icon name={detailsOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
               </button>
-              {href ? (
+              {!isDualScheme && singleHref && singleReplay ? (
                 <Link
                   id={replayLinkId(item.id)}
                   className="btn btn-primary st-cs-btn st-cs-replay-link"
-                  to={href}
-                  aria-label={item.replay.ariaLabel}
+                  to={singleHref}
+                  aria-label={singleReplay.ariaLabel}
                 >
-                  <span>{item.replay.label}</span>
+                  <span>{singleReplay.label}</span>
                   <Icon name="arrow-right" className="ic" />
                 </Link>
-              ) : (
+              ) : !linksAvailable ? (
                 <p className="st-cs-disabled-reason" role="status" aria-disabled="true">
                   {reasonText}
                 </p>
-              )}
+              ) : null}
             </div>
             <div id={detailsPanelId(item.id)} className="st-cs-details" hidden={!detailsOpen}>
               {detailRows && (
                 <dl className="st-cs-details-dl">
                   {detailRows.map((row) => (
                     <div key={row.label} className="st-cs-detail-row">
-                      <dt>{renderTokens(row.label)}</dt>
+                      <dt>{fmt(row.label)}</dt>
                       <dd>
                         {row.lines.map((line) => (
                           <span key={line} className="st-cs-detail-line">
-                            {row.label === '双方科技' ? renderTechLine(line) : renderTokens(line)}
+                            {row.label === '双方科技' ? renderTechLine(line) : fmt(line)}
                           </span>
                         ))}
                       </dd>
@@ -400,14 +502,15 @@ export function StrategyCaseStudyViewer({
 
   return (
     <section
-      className="st-card st-cs-section"
+      className={`st-card st-cs-section${isArena ? ' is-arena' : ''}`}
       aria-labelledby={headingId}
       data-testid={`${sectionPrefix}-case-studies`}
     >
-      <header className="st-cs-header">
+      <header className={`st-cs-header${isArena ? ' is-arena-header' : ''}`}>
         <h2 id={headingId}>{heading}</h2>
-        <p className="st-cs-boundary">{renderTokens(FIXED_SAMPLES_INTRO)}</p>
-        <p className="st-cs-boundary">{renderTokens(NEUTRAL_TARGET_LINE)}</p>
+        {headerLines.map((line) => (
+          <p key={line} className="st-cs-boundary">{fmt(line)}</p>
+        ))}
       </header>
       <div
         ref={rootRef}
