@@ -1,0 +1,92 @@
+/* issue 2700：单位 PK 十局结果面板专属样式（duelCssOnly：#duel 前缀、禁 +/~、禁裸 @keyframes、零硬编码色值）。 */
+#duel.pane .battle-replay:not(.br-fallback) .br-multi-status .br-bar { display: block; margin-bottom: 0; }
+#duel.pane .battle-replay .br-multi-empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+#duel.pane .battle-replay .br-multi-panel { padding: 10px; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-head {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 60px; align-items: center; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-title-group {
+  grid-column: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); min-width: 0;
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-title, #duel.pane .battle-replay .br-multi-panel .br-multi-returned {
+  font-size: var(--fs-body); line-height: 1.35; color: var(--color-text);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-title { font-weight: 700; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-returned { font-weight: 600; color: var(--color-text-2); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-current {
+  grid-column: 2; justify-self: start; min-width: 0; padding: 2px 0 2px var(--space-2); border-left: 3px solid var(--color-control-border);
+  font-size: var(--fs-sm); line-height: 1.4; color: var(--color-text-2);
+}
+#duel.pane .battle-replay:not(.br-fallback) .br-multi-panel .br-multi-head .br-multi-collapse {
+  grid-column: 3; justify-self: end; align-self: center; width: 60px; min-width: 60px; height: 44px; min-height: 44px; padding: 0 var(--space-2);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-collapse:focus-visible,
+#duel.pane .battle-replay .br-retry-wrap .br-sub-btn:focus-visible,
+#duel.pane .battle-replay .br-retry-wrap .br-link-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-lead {
+  margin: 0 0 var(--space-1); font-size: var(--fs-sm); line-height: 1.45; color: var(--color-text-2);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-env-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0 0 var(--space-2);
+  font-size: var(--fs-xs); line-height: 1.4; color: var(--color-text-2);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-env {
+  display: inline-block; max-width: 100%; padding: 3px var(--space-2); border-radius: var(--radius-sm);
+  white-space: normal; line-height: 1.45;
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-env-note { color: var(--color-text-2); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist { display: grid; gap: var(--space-1); margin: var(--space-2) 0; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-row {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px; align-items: center; gap: var(--space-2);
+  min-width: 0; font-size: var(--fs-sm); line-height: 1.35;
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-label { color: var(--color-text-2); font-weight: 700; white-space: nowrap; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar {
+  height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--color-border);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar i {
+  display: block; height: 100%; min-width: 0; border-radius: inherit; background: var(--color-muted);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar i.is-a { background: var(--color-accent); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar i.is-b { background: var(--duel-side-b); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar i.is-draw { background: var(--color-good); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-bar i.is-incomplete { background: var(--color-muted); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-dist-value { text-align: right; color: var(--color-text-2); }
+#duel.pane .battle-replay .br-multi-panel .br-multi-incomplete-note {
+  margin: 0 0 var(--space-2); font-size: var(--fs-xs); line-height: 1.45; color: var(--color-text-2);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0;
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-kpi {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; align-content: start; gap: 2px var(--space-2);
+  min-width: 0; padding: var(--space-2) 10px; border-radius: var(--radius-sm);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-kpi dt {
+  grid-column: 1; margin: 0; font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; color: var(--color-text-2);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-val {
+  grid-column: 2; justify-self: end; margin: 0; font-size: var(--fs-detail-sub); font-weight: 700; line-height: 1.25; color: var(--color-text);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-sub {
+  grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); line-height: 1.35; color: var(--color-muted);
+}
+#duel.pane .battle-replay .br-multi-panel .br-multi-sub.is-good { color: var(--color-good); font-weight: 600; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-sub.is-warn { color: var(--color-warn); font-weight: 600; }
+#duel.pane .battle-replay .br-multi-panel .br-multi-note {
+  margin: var(--space-2) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-muted);
+}
+@media (max-width: 900px) {
+  #duel.pane .battle-replay .br-multi-panel .br-multi-head {
+    grid-template-columns: minmax(0, 1fr) 60px; align-items: start; gap: var(--space-1) var(--space-2);
+  }
+  #duel.pane .battle-replay .br-multi-panel .br-multi-title-group { grid-column: 1; grid-row: 1; align-self: center; }
+  #duel.pane .battle-replay:not(.br-fallback) .br-multi-panel .br-multi-head .br-multi-collapse { grid-column: 2; grid-row: 1; align-self: start; }
+  #duel.pane .battle-replay .br-multi-panel .br-multi-current { grid-column: 1 / -1; grid-row: 2; }
+  #duel.pane .battle-replay .br-multi-panel .br-multi-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+}
+@media (max-width: 520px) {
+  #duel.pane .battle-replay .br-multi-panel { padding: var(--space-2); }
+  #duel.pane .battle-replay .br-multi-panel .br-multi-title-group { flex-direction: column; align-items: flex-start; gap: 2px; }
+  #duel.pane .battle-replay .br-multi-panel .br-multi-dist-row { grid-template-columns: 32px minmax(0, 1fr) 90px; gap: 6px; }
+}
