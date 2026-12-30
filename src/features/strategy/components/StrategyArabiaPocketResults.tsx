@@ -108,6 +108,15 @@ function renderRouteCard(route: PocketRouteEval, wide: boolean) {
   );
 }
 
+const ROUTE_DIFF_SENTENCE_RE = /这条(?:直攻|驰援)路线比普通斥候慢\s*\d+(?:\.\d+)?\s*秒（[+-]?\d+(?:\.\d+)?%）。/u;
+const SAME_ROAD_TAIL_RE = /同路需\s*\d+(?:\.\d+)?\s*秒，比普通斥候慢\s*\d+(?:\.\d+)?\s*秒。/u;
+
+export function sanitizePocketAlertForBlockedRoute(text: string): string {
+  return text
+    .replace(ROUTE_DIFF_SENTENCE_RE, '行军分位待修正，暂不比较路线用时。')
+    .replace(SAME_ROAD_TAIL_RE, '行军分位待修正，暂不估算同路用时。');
+}
+
 export function derivePocketInvalidMask(
   invalidFields: readonly StrategyInvalidField[],
   hasInvalidFallback = false,
@@ -275,12 +284,15 @@ export function StrategyArabiaPocketResults({
               </div>
             </div>
 
-            {panel.alerts.map((al, i) => (
-              <div key={i} className={`st-af-alert st-fi-mt${al.tone === 'danger' ? ' is-danger' : ''}`} role="note">
-                <Icon name={al.tone === 'info' ? 'info' : 'triangle-alert'} className="ic" />
-                <span>{al.text}</span>
-              </div>
-            ))}
+            {panel.alerts.map((al, i) => {
+              const alertText = mask.blockRoutes ? sanitizePocketAlertForBlockedRoute(al.text) : al.text;
+              return (
+                <div key={i} className={`st-af-alert st-fi-mt${al.tone === 'danger' ? ' is-danger' : ''}`} role="note">
+                  <Icon name={al.tone === 'info' ? 'info' : 'triangle-alert'} className="ic" />
+                  <span>{alertText}</span>
+                </div>
+              );
+            })}
           </>
         )}
 

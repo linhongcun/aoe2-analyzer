@@ -404,4 +404,60 @@ describe('Arabia 4-topic comparison models & P1/P2 invariants (issue 2682)', () 
     expect(okHtml).toContain('75.80 秒');
     expect(okHtml).toContain('10 人');
   });
+
+  it('R2 P1: masks route-dependent alert seconds for all 6 American civs x 4 sizes on bad/duplicate pt and recovers P10/P50/P90', () => {
+    const americas = ['Incas', 'Mapuche', 'Muisca', 'Tupi', 'Aztecs', 'Mayans'] as const;
+    const sizes = ['1v1', '2v2', '3v3', '4v4'] as const;
+
+    for (const civ of americas) {
+      for (const size of sizes) {
+        const model = arabiaModel(size);
+        const p50State = createDefaultArabiaPocketState(CORE, trees, civ, 2);
+        const p50Calc = computeArabiaPocket(p50State, civ, 2, size, model, CORE, trees);
+        const p50AlertSecMatches = p50Calc.panel.alerts
+          .flatMap((a) => [...a.text.matchAll(/(?:慢|同路需)\s*(\d+\.\d+)\s*秒/gu)].map((m) => m[1]!));
+        expect(p50AlertSecMatches.length, `${civ}:${size} baseline alerts`).toBeGreaterThan(0);
+
+        for (const qs of ['pt=bad', 'pt=p10&pt=p90']) {
+          const parsed = parseArabiaPocketQuery(new URLSearchParams(qs), CORE, trees, civ, 2);
+          const calc = computeArabiaPocket(parsed.state, civ, 2, size, model, CORE, trees);
+          const html = renderToStaticMarkup(createElement(StrategyArabiaPocketResults, {
+            core: CORE,
+            state: parsed.state,
+            calc,
+            hasInvalid: true,
+            invalidFields: parsed.invalidFields,
+          }));
+          const heroHtml = html.split('aria-labelledby="pk-supply-heading"')[0] ?? html;
+          expect(heroHtml, `${civ}:${size}:${qs} P50`).not.toContain('P50');
+          expect(heroHtml, `${civ}:${size}:${qs} alert`).toContain('无马厩，改由兵营训练');
+          for (const sec of p50AlertSecMatches) {
+            expect(heroHtml, `${civ}:${size}:${qs} leaked ${sec}`).not.toContain(sec);
+          }
+          expect(heroHtml, `${civ}:${size}:${qs} route diff`).not.toMatch(/慢\s*\d+\.\d+\s*秒|同路需\s*\d+\.\d+\s*秒/u);
+        }
+      }
+    }
+
+    // Incas 4v4 exact recovery on P10/P50/P90
+    const m4 = arabiaModel('4v4');
+    for (const [pt, expected] of [
+      ['p10', ['14.33', '54.31', '19.27']],
+      ['p50', ['15.71', '59.51', '21.12']],
+      ['p90', ['17.47', '66.20', '23.49']],
+    ] as const) {
+      const st = { ...createDefaultArabiaPocketState(CORE, trees, 'Incas', 2), pt };
+      const calc = computeArabiaPocket(st, 'Incas', 2, '4v4', m4, CORE, trees);
+      const html = renderToStaticMarkup(createElement(StrategyArabiaPocketResults, {
+        core: CORE,
+        state: st,
+        calc,
+        hasInvalid: false,
+        invalidFields: [],
+      }));
+      for (const sec of expected) {
+        expect(html, `Incas 4v4 ${pt}`).toContain(sec);
+      }
+    }
+  });
 });

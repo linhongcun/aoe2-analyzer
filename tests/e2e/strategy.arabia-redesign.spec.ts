@@ -238,6 +238,63 @@ test('pocket-cavalry masks fallback values for invalid/duplicate/out-of-range pt
   await expect(page.locator('#strategy-results')).toContainText('59.51 格');
 });
 
+test('pocket-cavalry American civs mask route-dependent alert seconds on bad/duplicate pt and restore on P10/P50/P90 (R2 P1)', async ({ page }) => {
+  for (const [civ, forbid] of [
+    ['Incas', ['15.71', '59.51', '21.12', 'P50']],
+    ['Aztecs', ['15.71', '59.51', 'P50']],
+  ] as const) {
+    for (const qs of ['pt=bad', 'pt=p10&pt=p90']) {
+      await openRoute(page, `/strategy?map=arabia&topic=pocket-cavalry&civ=${civ}&age=2&${qs}`, '#strategy-results', {
+        viewport: { width: 1280, height: 900 },
+        waitFonts: true,
+      });
+      await expect(page.locator('.st-banner-bad[role="alert"]'), `${civ}:${qs}`).toHaveCount(1);
+      const heroText = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+      expect(heroText, `${civ}:${qs} keeps barracks notice`).toContain('无马厩，改由兵营训练');
+      expect(heroText, `${civ}:${qs} no route sec`).not.toMatch(/慢\s*\d+\.\d+\s*秒|同路需\s*\d+\.\d+\s*秒/u);
+      for (const tok of forbid) {
+        expect(heroText, `${civ}:${qs} leaked ${tok}`).not.toContain(tok);
+      }
+      if (civ === 'Incas') {
+        expect(heroText).toContain('90 食、60 金');
+      }
+    }
+  }
+
+  // Incas recovery across P10 / P50 / P90
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Incas&age=2&pt=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  for (const [btnLabel, expected] of [
+    ['P10', ['14.33 秒', '54.31 秒', '19.27 秒']],
+    ['P50', ['15.71 秒', '59.51 秒', '21.12 秒']],
+    ['P90', ['17.47 秒', '66.20 秒', '23.49 秒']],
+  ] as const) {
+    await page.locator('#st-pocket-pt button', { hasText: btnLabel }).click();
+    await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+    const heroText = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+    for (const tok of expected) {
+      expect(heroText, `Incas ${btnLabel}`).toContain(tok);
+    }
+  }
+
+  // Aztecs recovery across P10 / P50 / P90 restores real alert seconds
+  await openRoute(page, '/strategy?map=arabia&topic=pocket-cavalry&civ=Aztecs&age=2&pt=bad', '#strategy-results', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await page.locator('#st-pocket-pt button', { hasText: 'P10' }).click();
+  const azP10 = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+  expect(azP10).toContain('14.33 秒');
+  await page.locator('#st-pocket-pt button', { hasText: 'P50' }).click();
+  const azP50 = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+  expect(azP50).toContain('15.71 秒');
+  await page.locator('#st-pocket-pt button', { hasText: 'P90' }).click();
+  const azP90 = (await page.locator('[aria-labelledby="pk-travel-heading"]').textContent()) ?? '';
+  expect(azP90).toContain('17.47 秒');
+});
+
 test('feudal-pressure dual cards, neutral gold losses, flank 6/7/14 volley + 5-tile flight, pocket cold age=3 & search/focus loop', async ({ page }) => {
   // Feudal: Franks default & Turks 60s
   await openRoute(page, '/strategy?map=arabia&topic=feudal-pressure', '#strategy-results', {
