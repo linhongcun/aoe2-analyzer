@@ -1,4 +1,5 @@
-/** 黑森林专题一「窄口封墙决战」纯单方懒加载适配器（issue 2666）。 */
+/** 黑森林专题一「窄口封墙与决战推进」纯单方懒加载适配器（issue 2666 / issue 2683）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { DATA_SOURCES } from '../../../data/sources';
 import { getTopicContent } from '../../../data/mapStrategies';
@@ -6,14 +7,13 @@ import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTyp
 import { MIXED_RULE } from '../../../domain/mixedFight';
 import {
   BF_CHOKE_OWN_QUERY_KEYS,
-  buildBfChokeMatrix56,
-  buildBfChokeRowEvidence,
   buildStrategyMixedDuelPendingBHref,
   computeBfChoke,
   createDefaultBfChokeState,
   encodeBfChokeQuery,
   parseBfChokeQuery,
   patchBfChokeShared,
+  resolveChokeSampleWidth,
   sanitizeBfChokeForCiv,
   type BfChokeState,
 } from '../../../domain/strategyBlackForestChoke';
@@ -23,17 +23,21 @@ import {
   buildStrategyMapsLink,
 } from '../../../domain/strategyDeepLinks';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import { buildBlackForestChokeComparisonModel } from '../components/blackForestChokeComparison';
 import { StrategyBlackForestChokeControls, StrategyBlackForestChokeResults } from '../components/StrategyBlackForestChokePanel';
-import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
+import { buildCalibrationMeta, fmt1, fmt2 } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
   StrategyToolLinkItem,
 } from '../strategyWorkbenchContract';
+
+const AGE_ZH: Readonly<Record<2 | 3 | 4, string>> = { 2: '封建', 3: '城堡', 4: '帝王' };
 
 function buildModel(
   state: BfChokeState,
@@ -45,15 +49,6 @@ function buildModel(
   const rt = getStrategyAdapterRuntimeCtx();
   const topicContent = getTopicContent('black-forest', 'chokepoint')!;
   const comp = computeBfChoke(state, civ, age, model, core, trees);
-  const matrixRaw = buildBfChokeMatrix56(core, trees, age, 3);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildBfChokeRowEvidence(r)],
-    };
-  });
 
   const cp = model?.chokepointProfile;
   const isSingleSample = cp?.sampleMatchCount === 1;
@@ -101,6 +96,7 @@ function buildModel(
         farm: '0',
       })
     : { href: null, disabledReason: '本文明不能修建石墙，已选木栅栏。' };
+  const civZh = civByEn(civ)?.zh ?? civ;
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
   const mixHref = buildStrategyMixedDuelPendingBHref(
     {
@@ -110,26 +106,50 @@ function buildModel(
     },
     DATA_SOURCES,
   );
+  const wallZh = state.wall === 'stone' ? '石墙' : '木栅栏';
+  const widthText = comp.effectiveWidth !== null ? `${comp.effectiveWidth} 格` : '—';
+  const srcText = state.width.source === 'custom' ? '自定义' : '样本默认';
+  const conditionSummary = `${civZh} · ${wallZh} · ${widthText} · ${state.builders} 民`;
+  const conditionSummaryAriaLabel = `当前条件：${size}，${AGE_ZH[age as 2 | 3 | 4] ?? '帝王'}时代，${civZh}，${wallZh}，窄口宽度 ${widthText}（${srcText}），${state.builders} 名施工村民`;
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（黑森林）', ...maps },
     { key: 'construction', tool: 'construction', label: `多人施工（单段 · ${state.builders} 名村民）`, ...cons },
     { key: 'duel-mix', tool: 'duel', label: '混编对战（窄口）', href: mixHref, note: '混编对战固定使用 4 格窄口，只带入己方，另一队进入工具后配置。' },
-    { key: 'formations', tool: 'formations', label: `阵容推荐（${civByEn(civ)?.zh ?? civ}）`, ...formations },
+    { key: 'formations', tool: 'formations', label: `阵容推荐（${civZh}）`, ...formations },
   ];
 
   return {
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...calMeta.warningLines, ...topicContent.boundaries],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生单段封墙造价与 3 民工期、窄口推进溅射线及远射压制火力依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function BlackForestChokeComparisonSlot({
+  shared, deps, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<BfChokeState>) {
+  // 跨时代 3 民单段石墙 0/56 差异，顶层 useMemo 仅依赖 [core, trees]。
+  const model = useMemo(
+    () => buildBlackForestChokeComparisonModel(deps.core, deps.trees),
+    [deps.core, deps.trees],
+  );
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const blackForestChokeAdapter: StrategyTopicAdapter<BfChokeState> = {
@@ -148,9 +168,7 @@ export const blackForestChokeAdapter: StrategyTopicAdapter<BfChokeState> = {
   encodeQuery: (state) => encodeBfChokeQuery(state),
   onSizeChange: (prev, _nextSize, nextModel) => {
     if (prev.width.source === 'custom') return prev;
-    const p50 = nextModel?.chokepointProfile?.mainChokeWidthTiles?.p50;
-    const val = typeof p50 === 'number' && Number.isFinite(p50) ? Math.min(12, Math.max(5, Math.round(p50))) : null;
-    return { ...prev, width: { value: val, source: 'sample_default' } };
+    return { ...prev, width: { value: resolveChokeSampleWidth(nextModel), source: 'sample_default' } };
   },
   onCivOrAgeChange: (prev, nextShared, deps) => sanitizeBfChokeForCiv(prev, nextShared.civ, nextShared.age, deps.core, deps.trees),
   patchSharedUrl(currentSp, patch, deps) {
@@ -178,4 +196,5 @@ export const blackForestChokeAdapter: StrategyTopicAdapter<BfChokeState> = {
       onResetTopic={props.onResetTopic}
     />
   ),
+  renderCivComparison: (props) => <BlackForestChokeComparisonSlot {...props} />,
 };

@@ -1,4 +1,5 @@
-/** 游牧专题一「抢海渔业账」纯单方懒加载适配器（issue 2666，零 buildSimPhysics 依赖）。 */
+/** 游牧专题一「抢海渔业账与省木回本」纯单方懒加载适配器（issue 2666 / issue 2683，零 buildSimPhysics 依赖）。 */
+import { useMemo } from 'react';
 import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -8,8 +9,6 @@ import {
   buildStrategySandboxHref,
 } from '../../../domain/strategyDeepLinks';
 import {
-  buildNomadDockMatrix56,
-  buildNomadDockRowEvidence,
   createDefaultNomadDockState,
   encodeNomadDockQuery,
   NOMAD_DOCK_OWN_QUERY_KEYS,
@@ -17,36 +16,46 @@ import {
   resolveNomadFishSampleDist,
   type NomadDockState,
 } from '../../../domain/strategyNomadDock';
+import { buildNomadDockComparisonModel } from '../components/nomadDockComparison';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyNomadDockControls, StrategyNomadDockResults } from '../components/StrategyNomadDockPanel';
-import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
+import { buildCalibrationMeta, fmt1, fmt2 } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
   StrategyToolLinkItem,
 } from '../strategyWorkbenchContract';
 
+function focusDockFishDistField() {
+  const panel = document.getElementById('st-controls-panel');
+  if (panel?.hidden) {
+    document.getElementById('st-cond-toggle')?.click();
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const input = document.getElementById('st-dock-fdist');
+        input?.scrollIntoView({ behavior: 'auto', block: 'center' });
+        input?.focus({ preventScroll: true });
+      });
+    });
+    return;
+  }
+  const input = document.getElementById('st-dock-fdist');
+  input?.scrollIntoView({ behavior: 'auto', block: 'center' });
+  input?.focus({ preventScroll: true });
+}
+
 function buildModel(
-  _state: NomadDockState,
+  state: NomadDockState,
   shared: StrategyTopicSharedContext,
   deps: StrategyTopicDataDeps,
 ): StrategyTopicRenderModel {
   const { core, trees, model } = deps;
   const { size, civ } = shared;
   const topicContent = getTopicContent('nomad', 'dock-boom')!;
-  const fishDist = model?.nomadProfile?.dockToDeepFishWaterTiles?.nearest1?.p50 ?? 3.71;
-  const matrixRaw = buildNomadDockMatrix56(core, trees, fishDist);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, 1);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: [...hl, buildNomadDockRowEvidence(r)],
-    };
-  });
 
   const np = model?.nomadProfile;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
@@ -78,6 +87,15 @@ function buildModel(
     },
   ];
 
+  const civZh = civByEn(civ)?.zh ?? civ;
+  const effectiveDist = state.fishDist.source === 'custom'
+    ? state.fishDist.value
+    : resolveNomadFishSampleDist(model, state.fishTier);
+  const distText = effectiveDist !== null ? `${fmt2(effectiveDist)} 格` : '缺样本';
+  const distSrc = state.fishDist.source === 'custom' ? '自定义' : '样本默认';
+  const conditionSummary = `${civZh} · ${state.boats} 艘 · ${state.minutes} 分 · ${distText}`;
+  const conditionSummaryAriaLabel = `当前条件：${size}，黑暗时代，${civZh}，${state.boats} 艘渔船，观察时长 ${state.minutes} 分钟，深海鱼水路距离 ${distText}（${distSrc}）`;
+
   const calMeta = buildCalibrationMeta('游牧', size, model, '渔业资源与水路中位数');
   const maps = buildStrategyMapsLink('nomad', size, 'dock-boom');
   const sandbox = buildStrategySandboxHref({ mapId: 'nomad', civ, size });
@@ -85,7 +103,7 @@ function buildModel(
 
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（游牧）', ...maps },
-    { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${civByEn(civ)?.zh ?? civ}）` : `沙盘（${civByEn(civ)?.zh ?? civ} · 改用 1v1）`, ...sandbox },
+    { key: 'sandbox', tool: 'sandbox', label: size === '1v1' ? `沙盘（${civZh}）` : `沙盘（${civZh} · 改用 1v1）`, ...sandbox },
     { key: 'production', tool: 'production', label: '生产与费用（渔船 · 1 座船坞）', ...prod },
   ];
 
@@ -93,14 +111,46 @@ function buildModel(
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生黑暗船坞与渔船木费、单船鱼食与 4 船折木回本、无爆破筏 6 国独舰及帝王水军准入依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function NomadDockComparisonSlot({
+  shared, state, deps, invalidFields, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<NomadDockState>) {
+  // 明传当前有效水路距离（缺样本传 null，绝不硬回退 3.71）；依赖仅限 [core, trees, effectiveFishDist, distInvalid]。
+  const effectiveFishDist = state.fishDist.source === 'custom'
+    ? state.fishDist.value
+    : resolveNomadFishSampleDist(deps.model, state.fishTier);
+  const distInvalid = invalidFields.some((f) => f.param === 'fdist' || f.param === 'fsrc' || f.param === 'ftier');
+
+  const model = useMemo(
+    () =>
+      buildNomadDockComparisonModel({
+        core: deps.core,
+        trees: deps.trees,
+        effectiveFishDist,
+        distInvalid,
+        onFocusFishDist: focusDockFishDistField,
+      }),
+    [deps.core, deps.trees, effectiveFishDist, distInvalid],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const nomadDockAdapter: StrategyTopicAdapter<NomadDockState> = {
@@ -139,7 +189,10 @@ export const nomadDockAdapter: StrategyTopicAdapter<NomadDockState> = {
       modelStatus={props.deps.modelStatus} onRetryModel={props.onRetryModel}
       civ={props.shared.civ}
       state={props.state} invalidFields={props.invalidFields}
+      onChangeState={props.onChangeState} onPatchQuery={props.onPatchQuery}
       onResetTopic={props.onResetTopic}
+      onFocusFishDist={focusDockFishDistField}
     />
   ),
+  renderCivComparison: (props) => <NomadDockComparisonSlot {...props} />,
 };

@@ -1,4 +1,4 @@
-/** 游牧专题一「抢海渔业账」纯单方控制与结果懒加载面板（issue 2666）。 */
+/** 游牧专题一「抢海渔业账与省木回本」纯单方控制与结论先行面板（issue 2666 / issue 2683）。 */
 import { useMemo } from 'react';
 import { civByEn, type Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -15,7 +15,10 @@ import { Icon } from '../../../shared/ui/Icon';
 import { fmt1, fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import type { StrategyLoadStatus } from '../strategyWorkbenchContract';
+import { buildNomadDockTimelineData } from './nomadDockTimeline';
+import { StrategyTimelineChart } from './StrategyTimelineChart';
 import '../strategy-topics.css';
+import '../strategy-bf-nomad.css';
 
 export interface StrategyNomadDockProps {
   readonly core: Core;
@@ -30,10 +33,11 @@ export interface StrategyNomadDockProps {
   readonly onChangeState: (next: NomadDockState) => void;
   readonly onPatchQuery?: (patch: Readonly<Record<string, string | undefined>>, note?: string) => void;
   readonly onResetTopic: () => void;
+  readonly onFocusFishDist?: () => void;
 }
 
 const TIER_LABELS: readonly [FishDistanceTier, string][] = [
-  ['nearest1', '最近深海鱼'],
+  ['nearest1', '最近'],
   ['nearest2', '第 2 近'],
   ['nearest3', '第 3 近'],
 ];
@@ -42,7 +46,7 @@ const fmtWood = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export function StrategyNomadDockControls({
   model, civ, state, invalidFields, onChangeShared, onChangeState, onPatchQuery,
-}: Omit<StrategyNomadDockProps, 'core' | 'trees' | 'modelStatus' | 'onRetryModel' | 'onResetTopic'>) {
+}: Omit<StrategyNomadDockProps, 'core' | 'trees' | 'modelStatus' | 'onRetryModel' | 'onResetTopic' | 'onFocusFishDist'>) {
   const sampleDist = resolveNomadFishSampleDist(model, state.fishTier);
   const shownDist = state.fishDist.source === 'custom' ? state.fishDist.value : sampleDist;
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
@@ -70,14 +74,15 @@ export function StrategyNomadDockControls({
 
   return (
     <section className="st-card st-controls" aria-label="抢海渔业推演条件">
-      <h2>抢海渔业条件（黑暗时代）</h2>
+      <h2>我的条件</h2>
+      <p className="st-muted-xs">黑暗时代 · 1 座船坞</p>
       <div className="st-field">
         <span className="st-label">己方文明</span>
         <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-dock-boats">渔船数量（<span className="num nw">1–12 艘</span>）</label>
+        <label className="st-label" htmlFor="st-dock-boats">渔船数量（艘）</label>
         <div className="st-stepper-row">
           <button
             type="button" className="st-step-btn" aria-label="减少渔船" disabled={state.boats <= 1}
@@ -101,12 +106,13 @@ export function StrategyNomadDockControls({
           >
             <Icon name="plus" className="ic" />
           </button>
+          <span className="st-muted-xs num nw">1–12 艘</span>
         </div>
       </div>
 
       <div className="st-field">
         <div className="st-label-row">
-          <span className="st-label">深海鱼水路距离（格）</span>
+          <label className="st-label" htmlFor="st-dock-fdist">深海鱼水路距离（格）</label>
           <span className={`st-source-badge${state.fishDist.source === 'sample_default' ? ' is-sample' : ''}`}>
             {state.fishDist.source === 'custom' ? '自定义' : '样本默认'}
           </span>
@@ -119,6 +125,7 @@ export function StrategyNomadDockControls({
                 key={tier}
                 type="button"
                 className="st-chip"
+                aria-label={p50 !== null ? `${label}，${fmt2(p50)} 格` : label}
                 aria-pressed={!hasErr('ftier') && state.fishDist.source === 'sample_default' && state.fishTier === tier}
                 onClick={() => {
                   distDraft.clear();
@@ -141,18 +148,17 @@ export function StrategyNomadDockControls({
             inputMode="decimal"
             className="st-num-input num"
             value={distDraft.text}
-            placeholder="读取中"
-            aria-label="自定义深海鱼水路距离"
+            placeholder="填写格数"
             aria-invalid={hasErr('fdist') || hasErr('fsrc') || distDraft.invalid || undefined}
             onChange={(e) => distDraft.onChange(e.target.value)}
             onBlur={distDraft.onBlur}
           />
-          <span className="st-muted-xs">格（自定义后切规模保留数值）</span>
+          <span className="st-muted-xs">自定义后切规模保留</span>
         </div>
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-dock-min">观察时长（<span className="num nw">1–60 分钟</span>）</label>
+        <label className="st-label" htmlFor="st-dock-min">观察时长（分钟）</label>
         <div className="st-stepper-row">
           <input
             id="st-dock-min"
@@ -164,7 +170,7 @@ export function StrategyNomadDockControls({
             onChange={(e) => minDraft.onChange(e.target.value)}
             onBlur={minDraft.onBlur}
           />
-          <span className="st-muted-xs">分钟（自船坞完工起算）</span>
+          <span className="st-muted-xs">范围 <span className="num nw">1–60 分钟</span></span>
         </div>
       </div>
     </section>
@@ -172,137 +178,245 @@ export function StrategyNomadDockControls({
 }
 
 export function StrategyNomadDockResults({
-  core, trees, model, modelStatus, onRetryModel, civ, state, invalidFields, onResetTopic,
-}: Pick<StrategyNomadDockProps, 'core' | 'trees' | 'model' | 'modelStatus' | 'onRetryModel' | 'civ' | 'state' | 'invalidFields' | 'onResetTopic'>) {
+  core, trees, model, modelStatus, onRetryModel, civ, state, invalidFields, onChangeState, onPatchQuery, onResetTopic, onFocusFishDist,
+}: Pick<StrategyNomadDockProps, 'core' | 'trees' | 'model' | 'modelStatus' | 'onRetryModel' | 'civ' | 'state' | 'invalidFields' | 'onChangeState' | 'onPatchQuery' | 'onResetTopic' | 'onFocusFishDist'>) {
   const blocked = invalidFields.length > 0;
   const selfZh = civByEn(civ)?.zh ?? civ;
+  const minInvalid = invalidFields.some((f) => f.param === 'min');
   const res = useMemo(
     () => (blocked ? null : computeNomadDock(state, civ, model, core, trees)),
     [blocked, state, civ, model, core, trees],
   );
 
+  const timelineData = useMemo(() => {
+    if (!res || !res.fishDistReady || res.selfShipFoodPerMin === null) return null;
+    return buildNomadDockTimelineData({
+      boats: state.boats,
+      trainTimeSec: res.trainTimeSec,
+      selfShipFoodPerMin: res.selfShipFoodPerMin,
+      farmWood: res.farmWood,
+      farmFood: res.farmFood,
+      totalWoodInvest: res.totalWoodInvest,
+      paybackMinutes: res.paybackMinutes,
+      selectedMinutes: state.minutes,
+    });
+  }, [res, state.boats, state.minutes]);
+
   if (blocked || !res) {
     return (
-      <section className="st-card" aria-label="抢海渔业回本结果">
-        <h2>渔业产出与省木回本</h2>
-        <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认。</p>
-        <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
+      <section className="st-answer-hero" aria-label="渔业产出与省木回本">
+        <p className="st-answer-kicker">抢海渔业账与省木回本</p>
+        <p className="st-answer-headline">{minInvalid ? '观察时长超出范围' : '存在无效条件，已暂停计算'}</p>
+        <p className="st-answer-sub">
+          {minInvalid
+            ? '观察时长须在 1–60 分钟之间。已保留其他条件。请修正时长后再复制方案或打开相关工具。'
+            : '已保留其他条件。请修正条件后再复制方案或打开相关工具。'}
+        </p>
+        <div>
+          <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
+        </div>
       </section>
     );
   }
 
-  if (!res.fishDistReady || !res.selectedMinutePoint || res.selfShipFoodPerMin === null || res.fullFleetFoodPerMin === null || res.farmersEq === null || res.woodSavedPerMin === null) {
+  if (
+    !res.fishDistReady
+    || !res.selectedMinutePoint
+    || res.selfShipFoodPerMin === null
+    || res.fullFleetFoodPerMin === null
+    || res.farmersEq === null
+    || res.woodSavedPerMin === null
+    || !timelineData
+  ) {
     const isErr = modelStatus === 'error';
+    const emptyMsg = isErr
+      ? '当前规模深海鱼样本加载失败，已暂停鱼距相关产出与回本计算。'
+      : `缺少同规模鱼距样本。1 座船坞与 ${state.boats} 艘渔船仍需 ${fmtWood(res.totalWoodInvest)} 木。`;
     return (
-      <section className="st-card" aria-label="渔业产出与省木回本">
-        <h2>渔业产出与省木回本</h2>
-        <p className={isErr ? 'st-note-warn' : 'st-note-info'} role="status">
-          {isErr
-            ? '当前规模深海鱼样本加载失败，已暂停鱼距相关产出与回本计算。'
-            : '正在读取当前规模深海鱼距离样本，暂不沿用其他规模读数。'}
-        </p>
-        {isErr && onRetryModel && (
-          <button type="button" className="st-btn st-btn-secondary" style={{ marginTop: 10 }} onClick={onRetryModel}>
-            重试加载样本
-          </button>
-        )}
-      </section>
+      <>
+        <section className="st-answer-hero" aria-label="渔业产出与省木回本">
+          <p className="st-answer-kicker">{selfZh} · 黑暗时代 · 1 座船坞</p>
+          <p className="st-answer-headline">暂时无法计算回本</p>
+          <p className="st-answer-sub" role="status">
+            {emptyMsg} 请填写水路距离，或换一个鱼距档位。
+          </p>
+          <div className="st-answer-kpis">
+            <div className="st-answer-kpi">
+              <span className="st-answer-kpi-label">初始木耗</span>
+              <strong className="st-answer-kpi-val num nw">{fmtWood(res.totalWoodInvest)} 木</strong>
+              <span className="st-answer-kpi-sub">
+                船坞 <span className="num nw">{fmtWood(res.dockWood)} 木</span> + <span className="num nw">{state.boats} 艘</span>×<span className="num nw">{fmtWood(res.boatWood)} 木</span>
+              </span>
+            </div>
+            <div className="st-answer-kpi">
+              <span className="st-answer-kpi-label">单船训练</span>
+              <strong className="st-answer-kpi-val num nw">{fmt2(res.trainTimeSec)} 秒</strong>
+              <span className="st-answer-kpi-sub">黑暗时代确定值</span>
+            </div>
+            <div className="st-answer-kpi">
+              <span className="st-answer-kpi-label">深海鱼水路</span>
+              <strong className="st-answer-kpi-val">缺样本</strong>
+              <span className="st-answer-kpi-sub">暂不沿用其他规模</span>
+            </div>
+          </div>
+          <div className="st-seg-row">
+            {onFocusFishDist && (
+              <button type="button" className="st-btn st-btn-secondary" onClick={onFocusFishDist}>
+                填写水路距离
+              </button>
+            )}
+            {isErr && onRetryModel && (
+              <button type="button" className="st-btn st-btn-ghost" onClick={onRetryModel}>
+                重试加载样本
+              </button>
+            )}
+          </div>
+        </section>
+
+        <StrategyTimelineChart
+          id="dock-timeline-chart"
+          title="累计省木"
+          subtitle="实心小点为下水时刻，横虚线为初始木耗。"
+          yUnitLabel="木"
+          xOriginLabel="船坞完工"
+          interpolation="piecewise-linear"
+          points={[]}
+          selectedX={state.minutes * 60}
+          emptyState={{
+            reason: '缺少水路距离样本，暂不绘制省木曲线。',
+            ...(onFocusFishDist ? { actionLabel: '填写水路距离', onAction: onFocusFishDist } : {}),
+          }}
+        />
+      </>
     );
   }
+
+  const selPt = res.selectedMinutePoint;
+  const obsGap = res.totalWoodInvest - selPt.woodSavedEq;
+  const handleSelectMinute = (pt: { readonly selectable: boolean; readonly commitValue?: number }) => {
+    if (!pt.selectable || pt.commitValue === undefined) return;
+    const nextMin = Math.min(60, Math.max(1, Math.round(pt.commitValue)));
+    if (onPatchQuery) onPatchQuery({ min: nextMin !== 10 ? String(nextMin) : undefined });
+    else onChangeState({ ...state, minutes: nextMin });
+  };
 
   return (
-    <section className="st-card" aria-label="渔业产出与省木回本">
-      <h2>渔业产出与省木回本</h2>
-      <div className="st-kpi-main">
-        <span className="st-kpi-kicker">{selfZh} · 总木耗 <span className="num nw">{fmtWood(res.totalWoodInvest)} 木</span>（船坞 <span className="num nw">{fmtWood(res.dockWood)}</span> + <span className="num nw">{state.boats} 艘</span>渔船）</span>
-        <span className="st-kpi-val num nw">
-          {res.paybackMinutes !== null ? `${fmt2(res.paybackMinutes)} 分钟回本` : '暂时无法估算回本时间。'}
-        </span>
-        <span className="st-kpi-sub">
-          满员 <span className="num nw">{fmt2(res.fullFleetFoodPerMin)} 食/分</span> · 折首圈农田 <span className="num nw">{fmt2(res.farmersEq)} 名农民</span> · 每分省 <span className="num nw">{fmt2(res.woodSavedPerMin)} 木</span>
-        </span>
-      </div>
-
-      <p className="st-muted-xs" style={{ marginBottom: 8 }}>
-        通用黑暗基线对照：<span className="num nw">{res.baselineTotalWood} 木</span> / <span className="num nw">{res.baselineShipFoodPerMin !== null ? `${fmt2(res.baselineShipFoodPerMin)} 食/分` : '—'}</span> / 回本 <span className="num nw">{res.baselinePaybackMinutes !== null ? `${fmt2(res.baselinePaybackMinutes)} 分` : '—'}</span>（单船训练 <span className="num nw">{fmt2(res.trainTimeSec)} 秒</span>）。
-      </p>
-
-      {res.selfShipGoldPerMin > 0 && (
-        <p className="st-note-info" style={{ marginBottom: 8 }}>
-          单船副产 <span className="num nw">{fmt2(res.selfShipGoldPerMin)} 金/分</span>，单独列示，不计入省木回本。
+    <>
+      <section className="st-answer-hero" aria-label="渔业产出与省木回本">
+        <p className="st-answer-kicker">
+          {selfZh} · 黑暗时代 · 1 座船坞 · <span className="num nw">{state.boats} 艘</span>渔船 · 水路{' '}
+          <span className="num nw">{res.effectiveFishDist !== null ? `${fmt2(res.effectiveFishDist)} 格` : '—'}</span>
         </p>
-      )}
-      {res.isVikingsNoWoodDiscount && (
-        <p className="st-note-info" style={{ marginBottom: 8 }}>黑暗时代船坞和渔船均无木材折扣。</p>
-      )}
-      {res.isMalayFishTrapNote && (
-        <p className="st-note-info" style={{ marginBottom: 8 }}>封建时代解锁养鱼场，每座 <span className="num nw">66.5 木</span>，产量 <span className="num nw">2,130 食</span>。未计入黑暗时代回本。</p>
-      )}
+        <p className="st-answer-headline">
+          {res.paybackMinutes !== null ? (
+            <>约 <span className="st-answer-em num nw">{fmt2(res.paybackMinutes)} 分钟</span>省回木耗</>
+          ) : (
+            '暂时无法计算回本'
+          )}
+        </p>
+        <p className="st-answer-sub">船坞完工起算，满员每分钟产出：</p>
+        <p className="st-nm-rate-row">
+          <strong className="num nw">{fmt2(res.fullFleetFoodPerMin)} 食/分</strong>
+          <span className="st-muted-xs">单船 <span className="num nw">{fmt2(res.selfShipFoodPerMin)} 食/分</span></span>
+        </p>
+        {res.selfShipGoldPerMin > 0 && (
+          <span className="st-nm-side-badge">
+            附产 <span className="num nw">+{fmt2(res.selfShipGoldPerMin)} 金/分/船</span>，不抵木耗
+          </span>
+        )}
+        {res.isVikingsNoWoodDiscount && (
+          <p className="st-note-info">维京在黑暗时代没有船坞或渔船木费折扣。</p>
+        )}
+        {res.isMalayFishTrapNote && (
+          <p className="st-note-info">马来养鱼场从封建时代起可用，未计入本题。</p>
+        )}
+        <div className="st-answer-kpis">
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">初始木耗</span>
+            <strong className="st-answer-kpi-val num nw">{fmtWood(res.totalWoodInvest)} 木</strong>
+            <span className="st-answer-kpi-sub">
+              船坞 <span className="num nw">{fmtWood(res.dockWood)}</span> + <span className="num nw">{state.boats}×{fmtWood(res.boatWood)}</span>
+            </span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">相当于农夫</span>
+            <strong className="st-answer-kpi-val num nw">{fmt2(res.farmersEq)} 人</strong>
+            <span className="st-answer-kpi-sub">
+              首圈 <span className="num nw">{fmt2(res.firstRingFarmRatePerMin)} 食/分</span>
+            </span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">当前观察 <span className="num nw">{state.minutes} 分</span></span>
+            <strong className="st-answer-kpi-val num nw">{fmt1(selPt.woodSavedEq)} 木</strong>
+            <span className="st-answer-kpi-sub">
+              {Math.abs(obsGap) < 0.05
+                ? '已收回木耗'
+                : obsGap > 0
+                  ? <>还差 <span className="num nw">{fmt1(obsGap)} 木</span></>
+                  : <>已多省 <span className="num nw">{fmt1(Math.abs(obsGap))} 木</span></>}
+            </span>
+          </div>
+        </div>
+      </section>
 
-      <div className="st-eq-grid">
-        <div className="st-eq-cell">
-          <span className="st-muted-xs">单船深海鱼产出</span>
-          <strong className="num nw">{fmt2(res.selfShipFoodPerMin)} 食/分</strong>
-        </div>
-        <div className="st-eq-cell">
-          <span className="st-muted-xs">首圈农田基线</span>
-          <strong className="num nw">{fmt2(res.firstRingFarmRatePerMin)} 食/分</strong>
-        </div>
-        <div className="st-eq-cell">
-          <span className="st-muted-xs"><span className="num nw">{state.minutes} 分钟</span>累计鱼食</span>
-          <strong className="num nw">{fmt1(res.selectedMinutePoint.extraFishFood)} 食</strong>
-        </div>
-      </div>
+      <StrategyTimelineChart
+        id="dock-timeline-chart"
+        title="累计省木"
+        subtitle="实心小点为下水时刻，横虚线为初始木耗。"
+        yUnitLabel="木"
+        xOriginLabel="船坞完工"
+        interpolation="piecewise-linear"
+        points={timelineData.points}
+        xTicks={timelineData.xTicks}
+        thresholds={timelineData.thresholds}
+        markers={timelineData.markers}
+        selectedX={timelineData.selectedX}
+        selectedPointId="selected"
+        onSelectPoint={handleSelectMinute}
+        tableToggleLabel="查看逐点读数"
+      />
 
-      <div className="st-table-wrap" tabIndex={0}>
-        <table className="st-table">
-          <caption>出海时间线（累计船秒与额外鱼食）</caption>
-          <thead>
-            <tr>
-              <th>时长</th>
-              <th>累计船秒</th>
-              <th>额外鱼食</th>
-              <th>折算省木</th>
-            </tr>
-          </thead>
-          <tbody>
-            {res.timeline.map((pt) => (
-              <tr key={pt.minute} className={pt.minute === state.minutes ? 'is-selected' : undefined}>
-                <td><span className="num nw">{pt.minute} 分钟</span></td>
-                <td><span className="num nw">{fmt1(pt.shipSeconds)} 秒</span></td>
-                <td><span className="num nw">{fmt1(pt.extraFishFood)} 食</span></td>
-                <td><span className="num nw">{fmt1(pt.woodSavedEq)} 木</span></td>
+      <section className="st-card" aria-label="出海明细">
+        <h2>出海明细</h2>
+        <p className="st-muted-xs">从船坞完工算起，每艘渔船按训练耗时 <span className="num nw">{fmt2(res.trainTimeSec)} 秒</span>阶梯下水。</p>
+        <div className="st-table-wrap" tabIndex={0}>
+          <table className="st-table">
+            <caption>出海明细（5 / 10 / 15 / 当前观察分钟）</caption>
+            <thead>
+              <tr>
+                <th scope="col">经过</th>
+                <th scope="col">累计船秒</th>
+                <th scope="col">累计鱼食</th>
+                <th scope="col">省木</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {res.timeline.map((pt) => (
+                <tr key={pt.minute} className={pt.minute === state.minutes ? 'is-selected' : undefined}>
+                  <th scope="row"><span className="num nw">{pt.minute} 分钟</span></th>
+                  <td><span className="num nw">{fmt1(pt.shipSeconds)} 秒</span></td>
+                  <td><span className="num nw">{fmt1(pt.extraFishFood)} 食</span></td>
+                  <td><span className="num nw">{fmt1(pt.woodSavedEq)} 木</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
-      <div className="st-table-wrap" tabIndex={0} style={{ marginTop: 14 }}>
-        <table className="st-table">
-          <caption>重点文明对照（瓦兰吉副产黄金单独列示，不并入回本）</caption>
-          <thead>
-            <tr>
-              <th>文明</th>
-              <th>总木耗</th>
-              <th>单船鱼食/分</th>
-              <th>回本时间</th>
-              <th>副产金/分</th>
-            </tr>
-          </thead>
-          <tbody>
-            {res.compareCivRows.map((row) => (
-              <tr key={row.civEn} className={row.civEn === civ ? 'is-selected' : undefined}>
-                <td><strong>{row.civZh}</strong></td>
-                <td><span className="num nw">{fmtWood(row.totalWood)} 木</span></td>
-                <td><span className="num nw">{row.foodPerShipPerMin !== null ? `${fmt2(row.foodPerShipPerMin)} 食` : '—'}</span></td>
-                <td><span className="num nw">{row.paybackMinutes !== null ? `${fmt2(row.paybackMinutes)} 分` : '—'}</span></td>
-                <td><span className="num nw">{row.goldPerShipPerMin !== null && row.goldPerShipPerMin > 0 ? `${fmt2(row.goldPerShipPerMin)} 金` : '—'}</span></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+      <section className="st-card" aria-label="怎么折成木料">
+        <h2>怎么折成木料</h2>
+        <p className="st-muted">
+          按无加成农田 <span className="num nw">{fmtWood(res.farmWood)} 木</span>产{' '}
+          <span className="num nw">{fmtWood(res.farmFood)} 食</span>折算省木，满员每分钟折省{' '}
+          <span className="num nw">{fmt2(res.woodSavedPerMin)} 木</span>。
+        </p>
+        <p className="st-muted-xs" style={{ marginTop: 6 }}>
+          通用黑暗白板参考（同船数同水路）：<span className="num nw">{fmtWood(res.baselineTotalWood)} 木</span> · 单船{' '}
+          <span className="num nw">{res.baselineShipFoodPerMin !== null ? `${fmt2(res.baselineShipFoodPerMin)} 食/分` : '—'}</span> · 回本{' '}
+          <span className="num nw">{res.baselinePaybackMinutes !== null ? `${fmt2(res.baselinePaybackMinutes)} 分` : '—'}</span>。
+        </p>
+      </section>
+    </>
   );
 }

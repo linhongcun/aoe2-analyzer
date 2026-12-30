@@ -23,14 +23,23 @@ test('all 6 topics pass zero overflow, single-line .num.nw, 44px touch targets, 
 
   for (const r of ROUTES) {
     await openRoute(page, r, '#strategy-results', { viewport: viewports[1], waitFonts: true });
-    // Single-civ contract check: no opp picker, no pair compare, 56/56 matrix evidence
+    // Single-civ contract check: no opp picker, no pair compare, 56/56 matrix evidence (supports both old and redesigned tables)
     await expect(page.locator('#strategy-civ-opp')).toHaveCount(0);
     await expect(page.locator('.st-pair-compare')).toHaveCount(0);
     await expect(page.locator('.is-opp')).toHaveCount(0);
-    await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
-    await expect(page.locator('#strategy-56-table .st-56-card')).toHaveCount(56);
-    await expect(page.locator('#strategy-56-table .st-56-card button[aria-controls]')).toHaveCount(56);
-    await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
+    const hasNewTable = (await page.locator('#strategy-civ-matrix.st-cmp-section').count()) > 0;
+    if (hasNewTable) {
+      const expandBtn = page.getByRole('button', { name: '查看全部 56 国' });
+      await expandBtn.click();
+      await expect(page.locator('#strategy-civ-matrix .st-cmp-row')).toHaveCount(56);
+      await expect(page.locator('#strategy-civ-matrix [data-civ-ev]')).toHaveCount(56);
+      await page.locator('#strategy-civ-matrix .st-cmp-expand-btn').click();
+    } else {
+      await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
+      await expect(page.locator('#strategy-56-table .st-56-card')).toHaveCount(56);
+      await expect(page.locator('#strategy-56-table .st-56-card button[aria-controls]')).toHaveCount(56);
+      await page.getByRole('button', { name: '逐国核对 · 56 国' }).click();
+    }
 
     for (const vp of viewports) {
       await page.setViewportSize(vp);

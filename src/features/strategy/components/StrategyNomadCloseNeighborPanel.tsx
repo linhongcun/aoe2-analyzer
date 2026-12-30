@@ -1,4 +1,4 @@
-/** 游牧专题二「近邻前置拍堡」纯单方控制与结果懒加载面板（issue 2666）。 */
+/** 游牧专题二「近邻前置拍堡与拆城」纯单方控制与结论先行面板（issue 2666 / issue 2683）。 */
 import { useMemo } from 'react';
 import { civByEn, type Core } from '../../../data';
 import type { MapPhysicalModel } from '../../../domain/mapModelTypes';
@@ -17,9 +17,11 @@ import { Icon } from '../../../shared/ui/Icon';
 import { fmt1, fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
 import '../strategy-topics.css';
+import '../strategy-bf-nomad.css';
 
 const fmtGap = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(2))));
 const fmtDmg = (n: number) => String(Number(n.toFixed(2)));
+const fmtCost = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export interface StrategyNomadCloseProps {
   readonly core: Core;
@@ -44,6 +46,7 @@ export function StrategyNomadCloseControls({
   const maxDrop = win?.max ?? 600;
   const defaultBldg: NomadBuildingKind = age === 2 ? 'tower' : 'castle';
   const hasErr = (p: string) => invalidFields.some((f) => f.param === p);
+  const towerLabel = civ === 'Sicilians' ? '城楼' : '箭塔';
 
   const patchParam = (patch: Readonly<Record<string, string | undefined>>, next: NomadCloseState) => {
     if (onPatchQuery) onPatchQuery(patch);
@@ -67,12 +70,12 @@ export function StrategyNomadCloseControls({
   });
 
   const bldgOptions: readonly [NomadBuildingKind, string][] = age >= 3
-    ? [['castle', '城堡'], ['tower', '箭塔 / 城楼']]
-    : [['tower', '箭塔 / 城楼']];
+    ? [['castle', '城堡'], ['tower', towerLabel]]
+    : [['tower', towerLabel]];
 
   return (
     <section className="st-card st-controls" aria-label="近邻前置拍堡条件">
-      <h2>近邻拍堡条件</h2>
+      <h2>我的条件</h2>
       <div className="st-field">
         <span className="st-label">己方文明</span>
         <CivPicker id="strategy-civ-self" label="己方文明" value={civ} onChange={(next) => onChangeShared({ civ: next })} compactTrigger fixedPopover />
@@ -98,6 +101,7 @@ export function StrategyNomadCloseControls({
               key={g}
               type="button"
               className="st-chip"
+              aria-label={`预设近邻间距 ${g} 格`}
               aria-pressed={!hasErr('gap') && state.gapTiles === g}
               onClick={() => { gapDraft.clear(); patchParam({ gap: g !== 18 ? String(g) : undefined }, { ...state, gapTiles: g }); }}
             >
@@ -148,7 +152,7 @@ export function StrategyNomadCloseControls({
         </div>
         {win && (
           <p className="st-muted-xs">
-            当前档位落基样本范围：<span className="num nw">{fmt2(win.min)}–{fmt2(win.max)} 秒</span>（P50 <span className="num nw">{fmt2(win.p50)} 秒</span>）。
+            样本范围：<span className="num nw">{fmt2(win.min)}–{fmt2(win.max)} 秒</span>（中位 <span className="num nw">{fmt2(win.p50)} 秒</span>）
           </p>
         )}
       </div>
@@ -168,10 +172,11 @@ export function StrategyNomadCloseControls({
             </button>
           ))}
         </div>
+        {civ === 'Sicilians' && <p className="st-muted-xs">无箭塔，城楼单列。</p>}
       </div>
 
       <div className="st-field">
-        <label className="st-label" htmlFor="st-close-b">施工村民数（<span className="num nw">1–200</span>）</label>
+        <label className="st-label" htmlFor="st-close-b">施工村民数（人）</label>
         <div className="st-stepper-row">
           <button type="button" className="st-step-btn" aria-label="减少施工村民" disabled={state.builders <= 1} onClick={() => { buildersDraft.clear(); const next = Math.max(1, state.builders - 1); patchParam({ b: next !== 8 ? String(next) : undefined }, { ...state, builders: next }); }}>
             <Icon name="minus" className="ic" />
@@ -207,93 +212,212 @@ export function StrategyNomadCloseResults({
 
   if (blocked || !res) {
     return (
-      <section className="st-card" aria-label="近邻拍堡结果">
-        <h2>落基节奏、施工与拆城</h2>
-        <p className="st-note-warn">条件无效，已暂停结果计算。请修正上方提示或恢复默认。</p>
-        <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
+      <section className="st-answer-hero" aria-label="落基节奏、施工与拆城">
+        <p className="st-answer-kicker">近邻前置拍堡与拆城</p>
+        <p className="st-answer-headline">存在无效条件，已暂停计算</p>
+        <p className="st-answer-sub">已保留其他条件。请修正条件后再复制方案或打开相关工具。</p>
+        <div>
+          <button type="button" className="st-btn st-btn-secondary" onClick={onResetTopic}>恢复默认条件</button>
+        </div>
       </section>
     );
   }
 
-  const bucketText = res.gapBucket === 'under18'
-    ? '落入极近贴脸（<18 格，同属 <25 格）'
-    : res.gapBucket === 'under25'
-      ? '落入近邻区间（18–25 格，仅属 <25 格）'
-      : '超过 25 格，不属于两组贴脸区间';
+  const isExtremeGap = res.gapBucket === 'under18';
+  const showGapAlert = res.gapBucket !== 'beyond25';
+  const gapAlertText = isExtremeGap ? '极近贴脸，间距小于 18 格。' : '近邻贴脸，间距小于 25 格。';
 
-  const deltaText = res.dropDeltaVsP50 === null
-    ? '缺少同规模落基样本，暂不计算时间差。'
+  const deltaHeadline = res.dropDeltaVsP50 === null
+    ? '缺少同规模落基样本'
     : Math.abs(res.dropDeltaVsP50) < 0.005
-      ? '与中位数同刻'
+      ? '落基与中位数同刻'
       : res.dropDeltaVsP50 < 0
-        ? `早 ${fmt2(Math.abs(res.dropDeltaVsP50))} 秒`
-        : `晚 ${fmt2(res.dropDeltaVsP50)} 秒`;
+        ? <>落基比中位数早 <span className="st-answer-em num nw">{fmt2(Math.abs(res.dropDeltaVsP50))} 秒</span></>
+        : <>落基比中位数晚 <span className="st-answer-em num nw">{fmt2(res.dropDeltaVsP50)} 秒</span></>;
+
+  const hasTower = res.selfTower.usable;
+  const hasDonjon = Boolean(res.selfDonjon?.usable);
+  const castleReady = Boolean(res.selfCastle?.usable);
+  const siegeDisplay = age >= 3 && res.siegeExample
+    ? (res.siegeExample.seconds !== null ? `${fmt1(res.siegeExample.seconds)} 秒` : '—')
+    : res.cumanFeudalRamSec !== null
+      ? `${fmt1(res.cumanFeudalRamSec)} 秒`
+      : '不适用';
+  const siegeSub = age >= 3 && res.siegeExample
+    ? res.siegeExample.unitZh
+    : res.cumanFeudalRamSec !== null
+      ? '库曼攻城锤'
+      : '封建无攻城器';
 
   return (
-    <section className="st-card" aria-label="落基节奏、施工与拆城">
-      <h2>落基节奏、施工与拆城</h2>
-      <div className="st-kpi-main">
-        <span className="st-kpi-kicker">{selfZh} · 预设近邻间距 <span className="num nw">{fmtGap(state.gapTiles)} 格</span> · 相对同规模 P50</span>
-        <span className="st-kpi-val num nw">{deltaText}</span>
-        <span className="st-kpi-sub">{bucketText}</span>
-      </div>
-
-      <p className="st-note-info" style={{ marginBottom: 10 }}>
-        首座城镇中心（3 民，无既有城镇中心）：<strong className="num nw">{res.firstTc.seconds !== null ? `${fmt2(res.firstTc.seconds)} 秒` : '—'}</strong>
-        ；完工后续建城镇中心（3 民）：<strong className="num nw">{res.nextTc.seconds !== null ? `${fmt2(res.nextTc.seconds)} 秒` : '—'}</strong>。
-        起始石料 <strong className="num nw">{res.startStone} 石</strong>。
-      </p>
-
-      <div className="st-split-cards">
-        <article className="st-sub-card">
-          <div className="st-sub-card-head"><span>{selfZh} · 建塔 / 城楼</span></div>
-          {res.selfTower.usable ? (
-            <>
-              <strong className="num nw">{res.selfTower.seconds !== null ? `${fmt2(res.selfTower.seconds)} 秒` : '—'}</strong>
-              <p className="st-muted-xs">瞭望箭塔 · <span className="num nw">{res.selfTower.stoneCost} 石 {res.selfTower.woodCost} 木</span></p>
-            </>
-          ) : res.selfDonjon ? (
-            <>
-              <strong className="num nw">{res.selfDonjon.seconds !== null ? `${fmt2(res.selfDonjon.seconds)} 秒` : '—'}</strong>
-              <p className="st-muted-xs">无瞭望箭塔；改建城楼（<span className="num nw">{res.selfDonjon.stoneCost} 石 {res.selfDonjon.woodCost} 木</span>）</p>
-            </>
-          ) : (
-            <strong>不可建造</strong>
-          )}
-        </article>
-
-        <article className="st-sub-card">
-          <div className="st-sub-card-head"><span>{selfZh} · 首座城堡</span></div>
-          {res.selfCastle && res.selfCastle.usable ? (
-            <>
-              <strong className="num nw">{res.selfCastle.seconds !== null ? `${fmt2(res.selfCastle.seconds)} 秒` : '—'}</strong>
-              <p className="st-muted-xs"><span className="num nw">{state.builders} 名村民</span> · <span className="num nw">{res.selfCastle.stoneCost} 石</span></p>
-            </>
-          ) : (
-            <>
-              <strong>{age < 3 ? '封建不可建' : '不可建造'}</strong>
-              <p className="st-muted-xs">切换至城堡时代后可查看首堡工期</p>
-            </>
-          )}
-        </article>
-      </div>
-
-      <div className="st-note-info" style={{ marginTop: 12 }}>
-        {age >= 3 && res.siegeExample ? (
-          <span>
-            {res.siegeExample.usedArmoredElephant ? '本文明没有攻城锤，已改用装甲战象。 ' : ''}
-            拆通用城堡城镇中心（<span className="num nw">{res.siegeExample.targetHp} HP</span>）：
-            <strong>{selfZh} {res.siegeExample.unitZh}</strong>{' '}
-            <span className="num nw">1 台</span>约{' '}
-            <strong className="num nw">{res.siegeExample.seconds !== null ? `${fmt1(res.siegeExample.seconds)} 秒` : '—'}</strong>
-            （<span className="num nw">{res.siegeExample.dmgPerHit !== null ? fmtDmg(res.siegeExample.dmgPerHit) : '—'} × {res.siegeExample.hits ?? '—'}</span> 下，不含塔或城堡火力）。
-          </span>
-        ) : res.cumanFeudalRamSec !== null ? (
-          <span>库曼封建时代可用攻城锤，单台拆通用封建城镇中心约需 <strong className="num nw">{fmt1(res.cumanFeudalRamSec)} 秒</strong>。</span>
-        ) : (
-          <span>封建时代暂无攻城锤拆城镇中心示例，请切换至城堡时代查看。</span>
+    <>
+      <section className="st-answer-hero" aria-label="落基节奏、施工与拆城">
+        {showGapAlert && (
+          <p className={`st-nm-gap-alert${isExtremeGap ? ' is-extreme' : ''}`} role="note">
+            <Icon name="triangle-alert" className="ic" />
+            <span>{gapAlertText}</span>
+          </p>
         )}
-      </div>
-    </section>
+        <p className="st-answer-kicker">
+          {selfZh} · 间距 <span className="num nw">{fmtGap(state.gapTiles)} 格</span> · {age === 2 ? '封建' : '城堡'} ·{' '}
+          <span className="num nw">{state.builders} 民</span>
+        </p>
+        <p className="st-answer-headline">{deltaHeadline}</p>
+        <p className="st-answer-sub">
+          起始石料 <span className="num nw">{res.startStone} 石</span>
+          {res.sampleP50Sec !== null && (
+            <> · 同规模中位落基 <span className="num nw">{fmt2(res.sampleP50Sec)} 秒</span></>
+          )}
+        </p>
+
+        <div className="st-answer-kpis">
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">首座城镇中心</span>
+            <strong className="st-answer-kpi-val num nw">
+              {res.firstTc.seconds !== null ? `${fmt2(res.firstTc.seconds)} 秒` : '—'}
+            </strong>
+            <span className="st-answer-kpi-sub">
+              <span className="num nw">3 民</span> · 续建 <span className="num nw">{res.nextTc.seconds !== null ? `${fmt2(res.nextTc.seconds)} 秒` : '—'}</span>
+            </span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">首堡</span>
+            <strong className="st-answer-kpi-val num nw">
+              {castleReady && res.selfCastle?.seconds !== null ? `${fmt2(res.selfCastle!.seconds!)} 秒` : '封建不可建'}
+            </strong>
+            <span className="st-answer-kpi-sub">
+              {castleReady && res.selfCastle ? (
+                <><span className="num nw">{state.builders} 民</span> · <span className="num nw">{fmtCost(res.selfCastle.stoneCost)} 石</span></>
+              ) : '切城堡可建'}
+            </span>
+          </div>
+          <div className="st-answer-kpi">
+            <span className="st-answer-kpi-label">拆城镇中心</span>
+            <strong className="st-answer-kpi-val num nw">{siegeDisplay}</strong>
+            <span className="st-answer-kpi-sub">{siegeSub}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="st-card" aria-label="从落基到拆城">
+        <div className="st-section-head" style={{ marginBottom: 4 }}>
+          <div>
+            <h2>从落基到拆城</h2>
+            <p className="st-muted-xs">各段独立计时，不串加成战局时间。</p>
+          </div>
+        </div>
+
+        <div className="st-nm-milestones">
+          <article className="st-nm-stage">
+            <div className="st-nm-stage-head"><span>1 · 落基</span></div>
+            <strong className="st-nm-stage-val num nw">
+              {res.selfDropEffective !== null ? `${fmt2(res.selfDropEffective)} 秒` : '—'}
+            </strong>
+            <p className="st-nm-stage-detail">
+              预设间距 <span className="num nw">{fmtGap(state.gapTiles)} 格</span>
+              {res.sampleP50Sec !== null && (
+                <> · 中位 <span className="num nw">{fmt2(res.sampleP50Sec)} 秒</span></>
+              )}
+            </p>
+          </article>
+
+          <article className="st-nm-stage">
+            <div className="st-nm-stage-head"><span>2 · 首座城镇中心</span></div>
+            <strong className="st-nm-stage-val num nw">
+              {res.firstTc.seconds !== null ? `${fmt2(res.firstTc.seconds)} 秒` : '—'}
+            </strong>
+            <p className="st-nm-stage-detail">
+              开局 <span className="num nw">3 民</span>（仅罗马加速）；完工后续建{' '}
+              <span className="num nw">{res.nextTc.seconds !== null ? `${fmt2(res.nextTc.seconds)} 秒` : '—'}</span>
+            </p>
+          </article>
+
+          <article className="st-nm-stage">
+            <div className="st-nm-stage-head">
+              <span>3 · {hasDonjon ? '城楼' : '箭塔'}</span>
+              {hasDonjon && <span className="st-source-badge">单列</span>}
+            </div>
+            {hasTower ? (
+              <>
+                <strong className="st-nm-stage-val num nw">
+                  {res.selfTower.seconds !== null ? `${fmt2(res.selfTower.seconds)} 秒` : '—'}
+                </strong>
+                <div className="st-nm-stage-meta">
+                  <span><span className="num nw">{state.builders} 民</span></span>
+                  <span className="num nw">{fmtCost(res.selfTower.stoneCost)} 石</span>
+                  <span className="num nw">{fmtCost(res.selfTower.woodCost)} 木</span>
+                </div>
+              </>
+            ) : res.selfDonjon ? (
+              <>
+                <strong className="st-nm-stage-val num nw">
+                  {res.selfDonjon.seconds !== null ? `${fmt2(res.selfDonjon.seconds)} 秒` : '—'}
+                </strong>
+                <div className="st-nm-stage-meta">
+                  <span className="num nw">{fmtCost(res.selfDonjon.stoneCost)} 石</span>
+                  <span className="num nw">{fmtCost(res.selfDonjon.woodCost)} 木</span>
+                </div>
+                <p className="st-muted-xs">无箭塔，城楼单列。</p>
+              </>
+            ) : (
+              <strong className="st-nm-stage-val">不可建造</strong>
+            )}
+          </article>
+
+          <article className="st-nm-stage">
+            <div className="st-nm-stage-head"><span>4 · 首堡</span></div>
+            {castleReady && res.selfCastle ? (
+              <>
+                <strong className="st-nm-stage-val num nw">
+                  {res.selfCastle.seconds !== null ? `${fmt2(res.selfCastle.seconds)} 秒` : '—'}
+                </strong>
+                <div className="st-nm-stage-meta">
+                  <span className="num nw">{state.builders} 民</span>
+                  <span className="num nw">{fmtCost(res.selfCastle.stoneCost)} 石</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <strong className="st-nm-stage-val">封建不可建</strong>
+                <p className="st-muted-xs">切换至城堡时代后可建。</p>
+              </>
+            )}
+          </article>
+
+          <article className="st-nm-stage is-wide">
+            <div className="st-nm-stage-head"><span>5 · 拆通用城镇中心</span></div>
+            {age >= 3 && res.siegeExample ? (
+              <>
+                <strong className="st-nm-stage-val num nw">
+                  {res.siegeExample.seconds !== null ? `${fmt1(res.siegeExample.seconds)} 秒` : '—'}
+                </strong>
+                <p className="st-nm-stage-detail">
+                  {res.siegeExample.usedArmoredElephant ? '本文明没有攻城锤，已改用装甲战象。 ' : ''}
+                  {selfZh} {res.siegeExample.unitZh} <span className="num nw">1 台</span>对通用城镇中心（
+                  <span className="num nw">{res.siegeExample.targetHp} HP</span>）：
+                  <span className="num nw">
+                    {res.siegeExample.dmgPerHit !== null ? fmtDmg(res.siegeExample.dmgPerHit) : '—'} × {res.siegeExample.hits ?? '—'}
+                  </span>{' '}
+                  下，不含行军、采石、维修与驻箭火力。
+                </p>
+              </>
+            ) : res.cumanFeudalRamSec !== null ? (
+              <>
+                <strong className="st-nm-stage-val num nw">{fmt1(res.cumanFeudalRamSec)} 秒</strong>
+                <p className="st-nm-stage-detail">
+                  库曼可用攻城锤。封建不能建城堡。单台拆通用封建城镇中心约{' '}
+                  <span className="num nw">{fmt1(res.cumanFeudalRamSec)} 秒</span>。
+                </p>
+              </>
+            ) : (
+              <>
+                <strong className="st-nm-stage-val">不适用</strong>
+                <p className="st-nm-stage-detail">封建无攻城器，也不能建城堡。</p>
+              </>
+            )}
+          </article>
+        </div>
+      </section>
+    </>
   );
 }

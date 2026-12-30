@@ -1,4 +1,6 @@
-/** 游牧专题二「近邻前置拍堡」纯单方懒加载适配器（issue 2666）。 */
+/** 游牧专题二「近邻前置拍堡与拆城」纯单方懒加载适配器（issue 2666 / issue 2683）。 */
+import { useMemo } from 'react';
+import { civByEn } from '../../../data';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
@@ -7,8 +9,6 @@ import {
   buildStrategySiegeLink,
 } from '../../../domain/strategyDeepLinks';
 import {
-  buildNomadCloseMatrix56,
-  buildNomadCloseRowEvidence,
   computeNomadClose,
   createDefaultNomadCloseState,
   encodeNomadCloseQuery,
@@ -19,17 +19,24 @@ import {
   type NomadCloseState,
 } from '../../../domain/strategyNomadCloseNeighbor';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
+import {
+  buildNomadCloseComparisonModel,
+  buildNomadCloseComparisonStage1,
+} from '../components/nomadCloseNeighborComparison';
+import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { StrategyNomadCloseControls, StrategyNomadCloseResults } from '../components/StrategyNomadCloseNeighborPanel';
-import { buildCalibrationMeta, fmt1, fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
+import { buildCalibrationMeta, fmt1, fmt2 } from '../strategyFormatHelpers';
 import type {
-  StrategyMatrixCivRow,
   StrategyPhysicalCardItem,
   StrategyTopicAdapter,
+  StrategyTopicCivComparisonSlotProps,
   StrategyTopicDataDeps,
   StrategyTopicRenderModel,
   StrategyTopicSharedContext,
   StrategyToolLinkItem,
 } from '../strategyWorkbenchContract';
+
+const fmtGap = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(Number(n.toFixed(2))));
 
 function buildModel(
   state: NomadCloseState,
@@ -40,15 +47,6 @@ function buildModel(
   const { size, civ, age } = shared;
   const topicContent = getTopicContent('nomad', 'close-neighbor')!;
   const comp = computeNomadClose(state, civ, age, model, core, trees);
-  const matrixRaw = buildNomadCloseMatrix56(core, trees, age, 8);
-  const evMap = groupEvidenceByCiv(topicContent.highlights, core, trees, age);
-  const matrixRows56: StrategyMatrixCivRow[] = matrixRaw.map((r) => {
-    const hl = evMap.get(r.civEn) ?? [];
-    return {
-      civEn: r.civEn, civZh: r.civZh, cols: r.cols,
-      evidenceItems: hl.length > 0 ? hl : [buildNomadCloseRowEvidence(r)],
-    };
-  });
 
   const np = model?.nomadProfile;
   const physicalCards: readonly [StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem, StrategyPhysicalCardItem] = [
@@ -79,6 +77,12 @@ function buildModel(
     },
   ];
 
+  const civZh = civByEn(civ)?.zh ?? civ;
+  const ageZh = age === 2 ? '封建' : '城堡';
+  const d1Src = state.selfDropSec.source === 'custom' ? '自定义' : '样本默认';
+  const conditionSummary = `${civZh} · ${fmtGap(state.gapTiles)} 格 · ${ageZh} · ${state.builders} 民`;
+  const conditionSummaryAriaLabel = `当前条件：${size}，${civZh}，预设近邻间距 ${fmtGap(state.gapTiles)} 格，落基时刻来源${d1Src}，${ageZh}时代，${state.builders} 名施工村民`;
+
   const calMeta = buildCalibrationMeta('游牧', size, model, '近邻落基与贴脸分布');
   const maps = buildStrategyMapsLink('nomad', size, 'close-neighbor');
   const targetBuild = state.building === 'castle' && comp.selfCastle ? comp.selfCastle : (comp.selfTower.usable ? comp.selfTower : comp.selfDonjon);
@@ -97,14 +101,39 @@ function buildModel(
     physicalCards,
     sampleMetaLine: calMeta.metaLine,
     sampleLimitsLines: [...topicContent.boundaries, ...calMeta.warningLines],
-    matrixRows56,
-    matrixSummaryLine: '全 56 国均已派生首座 TC 与续建 TC 工期、前置箭塔/城楼与首堡工期及城堡拆通用城镇中心主力依据。',
+    matrixRows56: [],
     methodologyNotes: topicContent.methodologyNotes ?? [],
     toolLinks,
+    conditionSummary,
+    conditionSummaryAriaLabel,
     firstErrorFieldId: null,
     statusAnnouncement: '',
     copyDisabled: false,
   };
+}
+
+function NomadCloseComparisonSlot({
+  shared, deps, invalidFields, onAssignCiv, onBackToWorkbench,
+}: StrategyTopicCivComparisonSlotProps<NomadCloseState>) {
+  // 两阶段 useMemo：Stage 1 缓存固定施工与城堡/封建库曼拆城；Stage 2 仅随时代切换拆城列。
+  const stage1 = useMemo(
+    () => buildNomadCloseComparisonStage1(deps.core, deps.trees),
+    [deps.core, deps.trees],
+  );
+  const ageInvalid = invalidFields.some((f) => f.param === 'age');
+  const model = useMemo(
+    () => buildNomadCloseComparisonModel(stage1, shared.age, ageInvalid),
+    [stage1, shared.age, ageInvalid],
+  );
+
+  return (
+    <StrategyCivComparisonTable
+      model={model}
+      selfCiv={shared.civ}
+      onAssignCiv={onAssignCiv}
+      onBackToWorkbench={onBackToWorkbench}
+    />
+  );
 }
 
 export const nomadCloseNeighborAdapter: StrategyTopicAdapter<NomadCloseState> = {
@@ -153,4 +182,5 @@ export const nomadCloseNeighborAdapter: StrategyTopicAdapter<NomadCloseState> = 
       onResetTopic={props.onResetTopic}
     />
   ),
+  renderCivComparison: (props) => <NomadCloseComparisonSlot {...props} />,
 };
