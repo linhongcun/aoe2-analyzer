@@ -13,12 +13,27 @@
 .tcell.unit-identity:is(.uq, .rg), .tl1.unit-identity:is(.uq, .rg) { border-color: var(--unit-border); }
 .tcell.unit-identity:not(.na), .tl1.unit-identity:is(.uq, .rg) { background: var(--unit-bg); box-shadow: var(--unit-shadow); }
 .tcell.unit-identity:not(.na):hover { box-shadow: 0 4px 12px var(--color-shadow); }
-.tcell.unit-identity.onlyA { --diff-ring: var(--c-up); }
-.tcell.unit-identity.onlyB { --diff-ring: var(--color-bad); }
-.tcell.unit-identity.onlyB, .tcell:is(.uq, .rg).onlyB { opacity: 1; }
+.civ-techtree .tscroll a.tcell.onlyA { --diff-ring: var(--c-up); }
+.civ-techtree .tscroll a.tcell.onlyB { --diff-ring: var(--color-bad); }
+.tcell.unit-identity.onlyB, .tcell:is(.uq, .rg).onlyB, .civ-techtree .tscroll a.tcell.na.onlyB { opacity: 1; }
 .tcell.uq:is(.onlyA, .onlyB), .tcell.unit-identity:is(.onlyA, .onlyB):not(:focus-visible) { box-shadow: none; }
 .tcell.unit-identity:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; z-index: var(--z-raised); }
-.tcell.unit-identity:is(.onlyA, .onlyB):focus-visible { box-shadow: 0 0 0 1px var(--color-surface), 0 0 0 4px var(--diff-ring); outline-offset: 5px; }
+/* 差异环与键盘焦点按 2px 差异色、1px 实底间隔、2px 焦点、1px 实底外缘叠层（issue 2713）。 */
+.civ-techtree .tscroll a.tcell.na:focus-visible,
+.civ-techtree .tscroll a.tcell:is(.onlyA, .onlyB):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.civ-techtree .tscroll a.tcell:is(.onlyA, .onlyB):focus-visible {
+  box-shadow: 0 0 0 2px var(--diff-ring), 0 0 0 3px var(--color-surface), 0 0 0 6px var(--color-surface);
+  z-index: var(--z-chapter-nav);
+}
+/* 图例不可用样块与格内细边同步，中央灰芯仅用于图例（issue 2713）。 */
+.civ-techtree .tl1.na {
+  position: relative; width: 16px; height: 16px; border: 1px solid var(--color-border); border-radius: 4px;
+  background: var(--color-surface-2); opacity: 1;
+}
+.civ-techtree .tl1.na::before {
+  content: ''; position: absolute; inset: 2px; border-radius: 2px;
+  background: color-mix(in srgb, var(--color-muted) 68%, transparent);
+}
 .tbld .tbld-name { display: block; line-height: var(--lh-tight); white-space: nowrap; }
 .tbld.has-kind { overflow: visible; }
 .tbld.has-kind img { width: 34px; height: 34px; margin: 1px auto 0; }
@@ -37,12 +52,18 @@
 .tbld:not(.is-media-ready) .tbld-img { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
 .tcell:not(.na):not(.unit-identity):is(.is-media-pending, .is-media-error) { background: var(--color-route-current); }
 .tcell:not(.na):not(.unit-identity):not(.rg):is(.is-media-pending, .is-media-error) { border-color: var(--color-accent); }
-.tcell.na { border-style: dashed; background: var(--color-control); }
-.tcell.na:not(.unit-identity):not(.uq):not(.rg) { border-color: var(--color-muted); }
+/* 普通不可用格改细实线并锁定 40×40 内容盒，特殊身份格保留 2px 实线与零内距（issue 2713）。 */
+.civ-techtree .tscroll a.tcell.na:not(.uq):not(.rg) {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  padding: 1px;
+}
+.civ-techtree .tscroll a.tcell.na:is(.uq, .rg) { border-width: 2px; border-style: solid; padding: 0; }
 .tcell-img { display: block; width: 100%; height: 100%; border-radius: 4px; pointer-events: none; }
 .tcell:not(.is-media-ready) .tcell-img { opacity: 0; visibility: hidden; }
 .tcell.is-media-ready .tcell-img { opacity: 1; visibility: visible; }
-.tcell.na.is-media-ready .tcell-img { filter: grayscale(1); opacity: 0.28; }
+.civ-techtree .tscroll a.tcell.na.is-media-ready .tcell-img { filter: grayscale(1) brightness(1); opacity: 0.5; }
+:root[data-theme='dark'] .civ-techtree .tscroll a.tcell.na.is-media-ready .tcell-img { filter: grayscale(1) brightness(1.24); opacity: 0.58; }
 .tcell-fallback {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   overflow: hidden; border-radius: calc(var(--radius-md) - 2px); pointer-events: none;
@@ -50,6 +71,7 @@
   opacity: 1; visibility: visible; transition: opacity 150ms ease, visibility 0s linear 0s;
 }
 .tcell.na .tcell-fallback { justify-content: space-between; color: var(--color-text); }
+.civ-techtree .tscroll a.tcell.na:not(.uq):not(.rg) .tcell-fallback { inset: 1px; }
 .tcell-short { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; line-height: 14px; }
 .tcell.na .tcell-short { flex: 0 0 26px; line-height: 13px; }
 .tcell-short > span { display: block; white-space: nowrap; }
