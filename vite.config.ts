@@ -307,6 +307,8 @@ function manualChunks(id: string): string | undefined {
   if (/\/node_modules\/(?:@radix-ui\/|react-remove-scroll(?:-bar)?\/|react-style-singleton\/|use-callback-ref\/|use-sidecar\/|get-nonce\/|detect-node-es\/|tslib\/)/.test(norm)) {
     return undefined;
   }
+  // 按需动态加载的 Floating UI 引擎独立分块，不得落入 vendor / civ-picker / civs-data / 首页主包（issue 2721）
+  if (/\/node_modules\/@floating-ui\//.test(norm) || relOf(norm) === 'src/shared/ui/floatingPopoverEngine.ts') return 'floating-ui';
   if (norm.includes('/node_modules/')) return 'vendor';
 
   const rel = relOf(norm);

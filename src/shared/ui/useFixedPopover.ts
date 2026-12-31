@@ -1,9 +1,10 @@
 /**
- * 桌面视口固定弹层定位（Issue 1280）：
- * >= 900px 时基于触发器 getBoundingClientRect() 计算 position: fixed 坐标并在下余空间不足时自动向上翻转；
- * < 900px 交由 CSS 底部抽屉接管；外部滚动导致触发器离开视口时自动关闭。
+ * 桌面视口固定弹层定位（Issue 1280 / Issue 2721）：
+ * >= 900px 时首帧同步计算坐标避免 (0,0) 闪烁，随后动态 import('./floatingPopoverEngine')
+ * 交由 @floating-ui/dom 接管测量、上下翻转、顶栏安全区避让、视口钳位与外部滚动跟随/离屏关闭；
+ * < 900px 交由 CSS 底部抽屉接管，不下载 Floating UI 分块。
  */
-import { useEffect, useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -35,6 +36,20 @@ export interface PopoverLayout {
   placement: PopoverPlacement;
   style?: CSSProperties;
 }
+
+type EngineModule = typeof import('./floatingPopoverEngine');
+let enginePromise: Promise<EngineModule> | null = null;
+const loadEngine = () => (enginePromise ??= import('./floatingPopoverEngine').catch((e) => { enginePromise = null; throw e; }));
+
+const sameLayout = (a: PopoverLayout, b: PopoverLayout) =>
+  a.mobile === b.mobile &&
+  a.offscreen === b.offscreen &&
+  a.placement === b.placement &&
+  a.style?.left === b.style?.left &&
+  a.style?.top === b.style?.top &&
+  a.style?.bottom === b.style?.bottom &&
+  a.style?.width === b.style?.width &&
+  a.style?.maxHeight === b.style?.maxHeight;
 
 export function computeFixedPopoverLayout(
   rect: Pick<DOMRect, 'left' | 'top' | 'bottom'> & { width?: number },
@@ -105,6 +120,8 @@ export function useFixedPopover(
   options?: FixedPopoverOptions,
 ): PopoverLayout {
   const [layout, setLayout] = useState<PopoverLayout>({ mobile: false, offscreen: false, placement: 'bottom' });
+  const closeRef = useRef(onOffscreenClose);
+  useIsomorphicLayoutEffect(() => { closeRef.current = onOffscreenClose; }, [onOffscreenClose]);
   const minWidth = options?.minWidth;
   const maxWidth = options?.maxWidth;
   const matchTriggerWidth = options?.matchTriggerWidth;
@@ -114,37 +131,60 @@ export function useFixedPopover(
 
   useIsomorphicLayoutEffect(() => {
     if (!open) return;
-    const resolvedOptions: FixedPopoverOptions | undefined =
-      minWidth !== undefined ||
-      maxWidth !== undefined ||
-      matchTriggerWidth !== undefined ||
-      maxHeight !== undefined ||
-      flipThreshold !== undefined ||
-      minComfortableHeight !== undefined
+    const opts: FixedPopoverOptions | undefined =
+      minWidth !== undefined || maxWidth !== undefined || matchTriggerWidth !== undefined ||
+      maxHeight !== undefined || flipThreshold !== undefined || minComfortableHeight !== undefined
         ? { minWidth, maxWidth, matchTriggerWidth, maxHeight, flipThreshold, minComfortableHeight }
         : undefined;
+    let dead = false, session = 0, attached = false, stopEngine: (() => void) | null = null, scrollOn = false;
+    const set = (next: PopoverLayout) => { if (!dead) setLayout((prev) => (sameLayout(prev, next) ? prev : next)); };
     const sync = () => {
       const trigger = triggerRef.current;
-      if (!trigger) return;
-      const next = computeFixedPopoverLayout(trigger.getBoundingClientRect(), window.innerWidth, window.innerHeight, resolvedOptions);
-      if (next.offscreen) {
-        onOffscreenClose();
-        return;
-      }
-      setLayout(next);
+      if (!trigger || dead) return false;
+      const next = computeFixedPopoverLayout(trigger.getBoundingClientRect(), window.innerWidth, window.innerHeight, opts);
+      if (next.offscreen) { closeRef.current(); return false; }
+      set(next);
+      return !next.mobile;
     };
-    const onScroll = (event: Event) => {
-      if (event.target instanceof Node && panelRef.current?.contains(event.target)) return;
-      sync();
+    const onScroll = (e: Event) => { if (!(e.target instanceof Node && panelRef.current?.contains(e.target))) sync(); };
+    const setScroll = (on: boolean) => {
+      if (on === scrollOn) return;
+      scrollOn = on;
+      if (on) window.addEventListener('scroll', onScroll, true);
+      else window.removeEventListener('scroll', onScroll, true);
     };
-    sync();
-    window.addEventListener('resize', sync);
-    window.addEventListener('scroll', onScroll, true);
-    return () => {
-      window.removeEventListener('resize', sync);
-      window.removeEventListener('scroll', onScroll, true);
+    const stop = () => { session += 1; attached = false; stopEngine?.(); stopEngine = null; };
+    const attach = () => {
+      if (dead || attached || window.innerWidth < MOBILE_BREAKPOINT) return;
+      const trigger = triggerRef.current, panel = panelRef.current;
+      if (!trigger || !panel) return;
+      attached = true;
+      const id = ++session;
+      void loadEngine().then((m) => {
+        if (dead || id !== session) return;
+        const t = triggerRef.current, p = panelRef.current;
+        if (!t || !p || window.innerWidth < MOBILE_BREAKPOINT) { attached = false; return; }
+        setScroll(false);
+        stopEngine = m.attachFloatingPopover(t, p, opts, {
+          isActive: () => !dead && id === session,
+          onMobile: () => { stop(); sync(); },
+          onOffscreen: () => closeRef.current(),
+          onLayout: set,
+        });
+      }).catch(() => {
+        if (dead || id !== session) return;
+        attached = false;
+        if (window.innerWidth >= MOBILE_BREAKPOINT) setScroll(true);
+      });
     };
-  }, [open, triggerRef, panelRef, onOffscreenClose, minWidth, maxWidth, matchTriggerWidth, maxHeight, flipThreshold, minComfortableHeight]);
+    const onResize = () => {
+      if (window.innerWidth < MOBILE_BREAKPOINT) { stop(); setScroll(false); sync(); }
+      else if (!attached && sync()) { setScroll(true); attach(); }
+    };
+    if (sync()) { setScroll(true); attach(); }
+    window.addEventListener('resize', onResize);
+    return () => { dead = true; stop(); setScroll(false); window.removeEventListener('resize', onResize); };
+  }, [open, triggerRef, panelRef, minWidth, maxWidth, matchTriggerWidth, maxHeight, flipThreshold, minComfortableHeight]);
 
   return layout;
 }

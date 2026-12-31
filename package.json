@@ -47,6 +47,7 @@
     "schema:types:check": "node scripts/gen-schema-types.mjs --check"
   },
   "dependencies": {
+    "@floating-ui/dom": "^1.8.1",
     "@radix-ui/react-dialog": "^1.3.8",
     "lucide-react": "^1.54.0",
     "react": "^18.3.1",
