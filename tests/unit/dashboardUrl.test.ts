@@ -1,4 +1,7 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { civs } from '../../src/data';
+import { BOARD_META } from '../../src/features/dashboard/boardMeta';
 import {
   boardAnchorTarget,
   dashboardLocationIsCurrent,
@@ -82,5 +85,25 @@ describe('dashboardUrl atomic 9-board protocol (issue 2643)', () => {
     expect(boardAnchorTarget('#dash-econ-trade')).toEqual({ slug: 'gold-and-cost', sub: 'relic', anchorId: 'dash-econ-trade' });
     expect(dashboardLocationIsCurrent({ pathname: '/dashboards/gathering', search: '?farms=24', hash: '#dash-econ-farm' }, '#/dashboards/gathering?farms=24#dash-econ-farm')).toBe(true);
     expect(dashboardLocationIsCurrent({ pathname: '/dashboard', search: '', hash: '' }, '#/dashboard')).toBe(false);
+  });
+});
+
+describe('civ-model metadata copy trim (issue 2744)', () => {
+  it('trims repeated 1v1 text from headerDesc while keeping title and disclosure boundaries intact', () => {
+    const meta = BOARD_META['civ-model'];
+    expect(meta.headerDesc).toBe('比较各时代强弱和后期缺金表现。');
+    expect(meta.headerDesc).not.toContain('1v1');
+    expect(meta.title).toBe('时代与缺金模型（1v1 参考）');
+    expect(meta.defaultScopeOpen).toBe(true);
+    expect(meta.scopeBrief).toContain('1v1');
+    expect(meta.scopeBrief).toContain('无贸易');
+    expect(meta.scopeBrief).toContain('不代表实战胜率');
+
+    const scopeBody = renderToStaticMarkup(meta.renderScopeDetail(188329));
+    expect(scopeBody).toContain('1v1');
+    expect(scopeBody).toContain('无贸易');
+    expect(scopeBody).toContain('不代表实战胜率');
+    expect(scopeBody).toContain('团战商路');
+    expect(scopeBody).toContain(`${civs.length} 国`);
   });
 });

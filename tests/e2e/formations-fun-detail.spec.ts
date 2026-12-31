@@ -321,3 +321,90 @@ test('合集筛选 10/4/4/2 返回恢复焦点、未收录空态与法兰克双�
   await page.goBack();
   await expect(page.getByTestId('fm-fun-detail-card')).toBeVisible();
 });
+
+test('趣味合集本页隐藏同名自链接、保留筛选与跨文明入口（issue 2744）', async ({ page, openHash }) => {
+  test.setTimeout(120_000);
+  const cards = page.locator('[data-testid^="fm-fun-card-"]');
+
+  for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      const label = `fun-collection ${vp.width}x${vp.height} ${theme}`;
+      await openHash('/formations?mode=fun', {
+        ready: '[data-testid="fm-fun-collection-view"]',
+        viewport: vp,
+        theme,
+      });
+      await applyTheme(page, theme);
+
+      await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+      await expect(page.getByTestId('fm-mode-standard')).toBeVisible();
+      await expect(page.getByTestId('fm-mode-fun')).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('#fm-fun-collection-title')).toHaveText('趣味玩法合集（10 国）');
+      await expect(cards).toHaveCount(10);
+
+      const layout = await page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="fm-mode-bar"]')!;
+        const links = bar.querySelector('.fm-mode-links')!;
+        const barCs = getComputedStyle(bar);
+        const barRect = bar.getBoundingClientRect();
+        const linksRect = links.getBoundingClientRect();
+        return {
+          linkCount: bar.querySelectorAll('a').length,
+          leftGap: Math.abs(linksRect.left - (barRect.left + parseFloat(barCs.paddingLeft))),
+        };
+      });
+      expect(layout.linkCount, `${label} 模式条仅保留双轨链接`).toBe(2);
+      expect(layout.leftGap, `${label} 双轨左对齐无占位`).toBeLessThanOrEqual(1);
+      await expectNoHorizontalOverflow(page, label);
+      await expectNoWrappedNums(page, '[data-testid="formations-page"]', label);
+      await expectTouchTargets(page, '[data-testid="fm-mode-bar"]', label);
+
+      // 合法筛选态仍隐藏自链接，点「全部（10）」恢复
+      await page.getByTestId('fm-fun-filter-tower-push').click();
+      await expect(page).toHaveURL(/funCategory=tower-push/);
+      await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+      await expect(cards).toHaveCount(4);
+      await page.getByTestId('fm-fun-filter-all').click();
+      await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+      await expect(cards).toHaveCount(10);
+
+      // 非法筛选态同样隐藏自链接并显示全部
+      await page.goto('./#/formations?mode=fun&funCategory=invalid');
+      await expect(page.getByTestId('fm-fun-filter-invalid')).toBeVisible();
+      await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+      await expect(cards).toHaveCount(10);
+
+      // 双轨切换回到常规页，恢复跨文明合集入口并可点击返回纯净合集
+      await page.getByTestId('fm-mode-standard').click();
+      await expect(page.getByTestId('fm-fun-collection-entry')).toBeVisible();
+      await expect(page.getByTestId('fm-mode-standard')).toHaveAttribute('aria-current', 'page');
+
+      // 常规页、未收录空态、单文明详情页均保留入口并可跳至纯净合集页
+      for (const route of [
+        { hash: '/formations', ready: '[data-testid="fm-fun-collection-entry"]' },
+        { hash: '/formations?civ=Franks', ready: '[data-testid="formations-result"]' },
+        { hash: '/formations?civ=Franks&mode=fun', ready: '[data-testid="fm-fun-uncollected-empty"]' },
+        { hash: '/formations?civ=Franks&mode=fun&funCategory=tower-push', ready: '[data-testid="fm-fun-uncollected-empty"]' },
+        { hash: '/formations?civ=Koreans&mode=fun', ready: '[data-testid="fm-fun-detail-card"]' },
+        { hash: '/formations?civ=Koreans&mode=fun&route=nonsense', ready: '[data-testid="formations-invalid-route"]' },
+      ] as const) {
+        await page.goto(`./#${route.hash}`);
+        await expect(page.locator(route.ready), `${label} ${route.hash}`).toBeVisible();
+        const entry = page.getByTestId('fm-fun-collection-entry');
+        await expect(entry, `${label} ${route.hash} 保留入口`).toBeVisible();
+        await entry.click();
+        await expect(page.getByTestId('fm-fun-collection-view'), `${label} ${route.hash} 返回合集`).toBeVisible();
+        await expect.poll(() => new URL(page.url()).hash).toBe('#/formations?mode=fun');
+        await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+      }
+    }
+  }
+
+  // 非法模式不渲染模式条，保留独立恢复入口
+  await openHash('/formations?mode=invalid', { ready: '[data-testid="formations-invalid-mode"]' });
+  await expect(page.getByTestId('fm-mode-bar')).toHaveCount(0);
+  await expect(page.getByTestId('fm-recover-fun')).toBeVisible();
+  await page.getByTestId('fm-recover-fun').click();
+  await expect(page.getByTestId('fm-fun-collection-view')).toBeVisible();
+  await expect(page.getByTestId('fm-fun-collection-entry')).toHaveCount(0);
+});

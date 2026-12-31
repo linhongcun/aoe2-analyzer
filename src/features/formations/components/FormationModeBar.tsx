@@ -6,10 +6,11 @@ interface FormationModeBarProps {
   readonly activeCivEn?: string;
 }
 
-/** 阵容推荐顶部「常规版 / 趣味版」双轨切换与跨文明「趣味玩法合集（10 国）」轻入口（issue 2635）。 */
+/** 阵容推荐顶部「常规版 / 趣味版」双轨切换与跨文明「趣味玩法合集（10 国）」轻入口（issue 2635，合集本页隐藏自链接见 issue 2744）。 */
 export function FormationModeBar({ activeMode, activeCivEn }: FormationModeBarProps) {
   const standardHref = activeCivEn ? `/formations?civ=${encodeURIComponent(activeCivEn)}` : '/formations';
   const funHref = activeCivEn ? `/formations?civ=${encodeURIComponent(activeCivEn)}&mode=fun` : '/formations?mode=fun';
+  const showCollectionEntry = !(activeMode === 'fun' && !activeCivEn);
 
   return (
     <nav className="fm-mode-bar" aria-label="阵容版本切换" data-testid="fm-mode-bar">
@@ -32,10 +33,12 @@ export function FormationModeBar({ activeMode, activeCivEn }: FormationModeBarPr
           <span>趣味版</span>
         </Link>
       </div>
-      <Link to="/formations?mode=fun" className="fm-fun-collection-entry" data-testid="fm-fun-collection-entry">
-        <span>趣味玩法合集（<span className="num nw">10 国</span>）</span>
-        <Icon name="chevron-right" />
-      </Link>
+      {showCollectionEntry && (
+        <Link to="/formations?mode=fun" className="fm-fun-collection-entry" data-testid="fm-fun-collection-entry">
+          <span>趣味玩法合集（<span className="num nw">10 国</span>）</span>
+          <Icon name="chevron-right" />
+        </Link>
+      )}
     </nav>
   );
 }
