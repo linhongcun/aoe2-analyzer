@@ -19,7 +19,7 @@ import { formatProductionNumber, ratePerMinute } from './formatTime';
 import { unitTrainCount } from './trainBatch';
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT } from './unitTrainingSites';
 import { collectUnconditionalPassiveByproducts, productionSupplyGather } from './productionSupplyGather';
-import { applyPassiveByproducts, applySupplyToResources, validateProductionSupply, zeroGatherRes } from './productionSupply';
+import { applyPassiveByproducts, applySupplyToResources, ceilCount, validateProductionSupply, zeroGatherRes } from './productionSupply';
 import { decodeProductionBase, decodeProductionBaseWithDiagnostics, encodeProductionBase } from './productionSupplyCodec';
 import type { ProductionCalculateOptions, ProductionSupplyLedger, SupplyByproductItem } from './productionSupplyTypes';
 import { parseSaxonsDropOffRate } from './productionCivSupply';
@@ -89,6 +89,7 @@ import { isAgeTech, NON_PRICING_RESOURCE_SET } from './gameIds';
 
 const VALID_PRODUCTION_OPS = new Set(['set', 'mul', 'add']);
 
+const isPositiveMul = (e: { op?: string; v?: number }) => e.op === 'mul' && typeof e.v === 'number' && Number.isFinite(e.v) && e.v > 0;
 const isValidOpVal = (op: string, v: number, positiveSet: boolean) =>
   VALID_PRODUCTION_OPS.has(op) && Number.isFinite(v) && !(v <= 0 && (op === 'mul' || (positiveSet && op === 'set')));
 const isValidProductionEcoEffect = (e: DatEco) => isValidOpVal(e.op, e.v, e.a === 13 || e.a === 101);
@@ -116,7 +117,7 @@ function mapucheSettlementMultipliers(
   for (const r of settlementRows) {
     const relevant = r.effects.filter((e) => e.kind === 'attr' && e.attr === 'trainTime' && e.target === `unit:${unitId}`);
     if (!relevant.length) continue;
-    if (relevant.some((e) => e.op !== 'mul' || !Number.isFinite(e.v) || (e.v ?? 0) <= 0)) {
+    if (relevant.some((e) => !isPositiveMul(e))) {
       invalidLabels.push(mapucheSettlementWarningLabel(r.age));
       continue;
     }
@@ -235,8 +236,9 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   applied.push(...(supplyGather?.appliedLabels ?? passive?.appliedLabels ?? []));
   // .dat 还有存放收益等资源指令，不能只扫描旧真实费用支持的属性号而静默漏掉；同源项按 DAT 归属合并为一条。
   const appliedSources = new Set(filteredGather.map((x) => x.source));
-  for (const text of supplyGather?.handledBonusTexts ?? passive?.handledBonusTexts ?? []) appliedSources.add(text);
-  const handledKeys = supplyGather?.handledUnsupportedKeys ?? (passive?.handledUnsupportedKeys.length ? new Set(passive.handledUnsupportedKeys) : null);
+  const meta = supplyGather ?? passive;
+  for (const text of meta?.handledBonusTexts ?? []) appliedSources.add(text);
+  const handledKeys = meta?.handledUnsupportedKeys ? new Set(meta.handledUnsupportedKeys) : null;
   const unsupportedGather = gatherUnsupportedSources(config.age, config.civ, gatherOpts).filter((source) => {
     if (handledKeys?.has(source.key)) return false;
     if (khmerNonFarmSupply && source.key === 'task:farm:workRate') return false;
@@ -273,10 +275,9 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
         (e) => e.kind === 'attr' && ((e.attr === 'trainTime' && matches(e, u)) || (e.attr === 'workRate' && e.target === `unit:${targetBuilding}`)),
       );
       if (!relevant.length) continue;
-      const needed = (r.requires ?? []).filter((id) => !!ctx.core.techById[id] && !isAgeTech(id));
-      if (needed.some((id) => !sel.has(id))) continue;
+      if ((r.requires ?? []).some((id) => Boolean(ctx.core.techById[id]) && !isAgeTech(id) && !sel.has(id))) continue;
       const appliedLabel = resolveCivTrainingAppliedLabel(config.civ, config.age, ctx.core.buildingById[row.building]?.zh, r, relevant);
-      if (relevant.some((e) => e.op !== 'mul' || !Number.isFinite(e.v) || (e.v ?? 0) <= 0)) {
+      if (relevant.some((e) => !isPositiveMul(e))) {
         warnings.push(`${appliedLabel}：训练效果未核实，未计入。`);
         continue;
       }
@@ -323,12 +324,11 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       let appliedGenericBt = false;
       for (const f of g.fx) {
         if (f.s !== 'bt') continue;
-        const op = f.op ?? 'add';
-        if (!['set', 'mul', 'add'].includes(op) || !Number.isFinite(f.v) || ((op === 'mul' || op === 'set') && f.v <= 0)) {
+        if (!isValidProductionTimeEffect(f)) {
           warnings.push(`${AGE_ZH[g.age] ?? `时代 ${g.age}`}自动训练时间修正：训练效果未核实，未计入。`);
           continue;
         }
-        cycleOps.push({ kind: 'train', op, v: f.v });
+        cycleOps.push({ kind: 'train', op: f.op ?? 'add', v: f.v });
         appliedGenericBt = true;
       }
       if (appliedGenericBt) notes.push(`${AGE_ZH[g.age] ?? `时代 ${g.age}`}自动训练时间修正`);
@@ -407,7 +407,7 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
     const spend = spendTotals[key];
     const income = ratePerMinute(gather.rate[task[key]], 1);
     const villagers = income > 0 && Number.isFinite(income) ? spend / income : 0;
-    const rounded = villagers > 0 ? Math.max(0, Math.ceil(villagers - 1e-9)) : 0;
+    const rounded = villagers > 0 ? ceilCount(villagers) : 0;
     return { key, spend, income, villagers, rounded };
   });
   const supplyLedger =

@@ -1,6 +1,6 @@
 import { pushUnique } from '../shared/utils/queryCodec';
-import { formatSaxonsDropOffRate, parseSaxonsDropOffRate, readCivSupplyData } from './productionCivSupply';
-import { LEDGER_RESOURCE_ORDER, type ProductionCivSupplyConfig, type ProductionSupplyConfig } from './productionSupplyTypes';
+import { formatSaxonsDropOffRate, normalizeLedgerResources, parseSaxonsDropOffRate, readCivSupplyData } from './productionCivSupply';
+import type { ProductionCivSupplyConfig, ProductionSupplyConfig } from './productionSupplyTypes';
 import type { GatherRes } from './realCost';
 
 const QUERY_LIMIT = 8;
@@ -14,45 +14,42 @@ const CIV_QUERY_KEYS = ['feit', 'fc', 'msheep', 'mcow', 'tunt', 'sdrop'] as cons
 export const formatCivSupplyUrlNotice = (ignoredLabels: readonly string[]): string =>
   `链接中部分不适用于当前文明或时代的专属供给参数（${ignoredLabels.join('、')}）已按默认值忽略；贡献为 0，其余配置已正常还原。`;
 
+export const badSupplyUrlMsg = (label: string) => `链接中的${label}格式无效，已使用默认值。`;
+
 const hasNonZeroRate = (raw: string | undefined): raw is string => raw !== undefined && raw !== '' && raw !== '0';
+const cleanAura = (aura: readonly GatherRes[] | undefined): GatherRes[] => (aura?.length ? normalizeLedgerResources(aura) : []);
+const normSdrop = (raw: string | undefined): string | undefined => {
+  if (!hasNonZeroRate(raw)) return undefined;
+  const parsed = parseSaxonsDropOffRate(raw);
+  return parsed !== null && parsed > 0 ? formatSaxonsDropOffRate(parsed) : undefined;
+};
 
 export function cleanCivSpecific(cs: ProductionCivSupplyConfig | undefined): ProductionCivSupplyConfig | undefined {
   if (!cs) return undefined;
   const out: ProductionCivSupplyConfig = {};
   for (const [, field] of COUNT_FIELDS) if (cs[field] !== undefined && cs[field] !== '0') out[field] = cs[field];
-  if (cs.churchAura?.length) {
-    const valid = LEDGER_RESOURCE_ORDER.filter((r) => cs.churchAura!.includes(r));
-    if (valid.length) out.churchAura = valid;
-  }
+  const aura = cleanAura(cs.churchAura);
+  if (aura.length) out.churchAura = aura;
   for (const flag of ['vineyards', 'paperMoney', 'tuntian'] as const) if (cs[flag] === true) out[flag] = true;
-  if (hasNonZeroRate(cs.saxonsDropOffRate)) {
-    const parsed = parseSaxonsDropOffRate(cs.saxonsDropOffRate);
-    if (parsed === null) out.saxonsDropOffRate = cs.saxonsDropOffRate;
-    else if (parsed > 0) out.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
-  }
+  if (hasNonZeroRate(cs.saxonsDropOffRate)) out.saxonsDropOffRate = normSdrop(cs.saxonsDropOffRate) ?? cs.saxonsDropOffRate;
   return Object.keys(out).length ? out : undefined;
 }
 
 export function appendCivSupplyParams(p: URLSearchParams, cs: ProductionCivSupplyConfig | undefined) {
   if (!cs) return;
   for (const [key, field] of COUNT_FIELDS) if (cs[field] !== undefined && cs[field] !== '0') p.set(key, cs[field]!);
-  if (cs.churchAura?.length) {
-    const tokens = LEDGER_RESOURCE_ORDER.filter((r) => cs.churchAura!.includes(r)).map((r) => r.toLowerCase());
-    if (tokens.length) p.set('fc', tokens.sort().join(','));
-  }
-  if (hasNonZeroRate(cs.saxonsDropOffRate)) {
-    const parsed = parseSaxonsDropOffRate(cs.saxonsDropOffRate);
-    if (parsed !== null && parsed > 0) p.set('sdrop', formatSaxonsDropOffRate(parsed));
-  }
+  const aura = cleanAura(cs.churchAura);
+  if (aura.length) p.set('fc', aura.map((r) => r.toLowerCase()).sort().join(','));
+  const sdrop = normSdrop(cs.saxonsDropOffRate);
+  if (sdrop) p.set('sdrop', sdrop);
 }
 
 export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civSpecific?: ProductionCivSupplyConfig; errors: string[] } {
   if (!CIV_QUERY_KEYS.some((k) => p.get(k) !== null)) return { hasAny: false, errors: [] };
   const errors: string[] = [], cs: ProductionCivSupplyConfig = {};
-  const bad = (label: string) => errors.push(`链接中的${label}格式无效，已使用默认值。`);
   for (const [key, field, label] of COUNT_FIELDS) {
     const raw = p.get(key);
-    if (raw !== null) { if (raw.length <= QUERY_LIMIT) cs[field] = raw; else bad(label); }
+    if (raw !== null) { if (raw.length <= QUERY_LIMIT) cs[field] = raw; else errors.push(badSupplyUrlMsg(label)); }
   }
   const fcRaw = p.get('fc');
   if (fcRaw !== null) {
@@ -65,8 +62,8 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
         if (!res || mapped.includes(res)) { invalid = true; break; }
         mapped.push(res);
       }
-      if (invalid) bad('强化教堂光环');
-      else cs.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => mapped.includes(r));
+      if (invalid) errors.push(badSupplyUrlMsg('强化教堂光环'));
+      else cs.churchAura = normalizeLedgerResources(mapped);
     }
   }
   const sdropValues = p.getAll('sdrop');
@@ -79,9 +76,7 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
     if (parsed === null) {
       cs.saxonsDropOffRate = sdropRaw;
       errors.push('请填 0–15 座/分，每次调整 0.5 座/分。');
-    } else if (parsed > 0) {
-      cs.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
-    }
+    } else if (parsed > 0) cs.saxonsDropOffRate = formatSaxonsDropOffRate(parsed);
   }
   return { hasAny: true, civSpecific: Object.keys(cs).length ? cs : undefined, errors };
 }
@@ -104,7 +99,7 @@ export function pruneCivSupplyForContext(
     Boolean(cs && civ === cs[k].civ && age >= cs[k].age);
   if (src.churchAura !== undefined) {
     if (okCiv('fortifiedChurch')) {
-      if (src.churchAura.length) next.churchAura = LEDGER_RESOURCE_ORDER.filter((r) => src.churchAura!.includes(r));
+      if (src.churchAura.length) next.churchAura = normalizeLedgerResources(src.churchAura);
     } else if (src.churchAura.length) pushUnique(ignoredLabels, '强化教堂光环');
   }
   keepCount('feitoria', Boolean(cs && civ === cs.feitoria.civ && age === cs.feitoria.age), '大商站');

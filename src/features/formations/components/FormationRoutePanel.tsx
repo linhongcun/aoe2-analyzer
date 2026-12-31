@@ -158,6 +158,7 @@ export function FormationRoutePanel({
             lineupOptions={visibleBundle.batch.lineupOptions}
             altTriggerRef={altTriggerRef}
             disabled={navSwitchDisabled}
+            hideAllocation={Boolean(isImperial && (isSplitDraftError || splitDisplayState?.isBlocked))}
             steadyConclusion={!isMobile ? conclusionNode : null}
             funTopicHref={funTopicRoute ? `/formations?civ=${encodeURIComponent(civ)}&mode=fun&route=${encodeURIComponent(funTopicRoute.id)}` : undefined}
             funTopicRouteId={funTopicRoute?.id}

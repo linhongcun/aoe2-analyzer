@@ -2,7 +2,8 @@ import { DAT } from './datEffects';
 import type { GatherRes } from './realCost';
 import type { RelicIncomeData } from './relicIncome';
 import type { ProductionConfig, ProductionContext } from './production';
-import { solveCivSupplyFacilities, validateCivSupplyConfig } from './productionCivSupply';
+import { checkSupplyCount, parseSupplyInt, solveCivSupplyFacilities, validateCivSupplyConfig } from './productionCivSupply';
+export { parseSupplyInt as parseSupplyCount };
 import { collectUnconditionalPassiveByproducts, fishingTechEarliestAge, type ProductionSupplyGatherModel } from './productionSupplyGather';
 import {
   LEDGER_RESOURCE_ORDER,
@@ -24,13 +25,9 @@ import {
 } from './productionSupplyTypes';
 
 const EPS = 1e-9;
-const ceilCount = (value: number) => Math.max(0, Math.ceil(value - EPS));
-const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+export const ceilCount = (value: number) => Math.max(0, Math.ceil(value - EPS));
+export const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
 export const zeroGatherRes = (): Record<GatherRes, number> => ({ Food: 0, Wood: 0, Gold: 0, Stone: 0 });
-
-export function parseSupplyCount(raw: string): number | null {
-  return /^\d+$/.test(raw) ? Number(raw) : null;
-}
 
 export function validateProductionSupply(
   ctx: ProductionContext,
@@ -39,16 +36,8 @@ export function validateProductionSupply(
 ): { errors: string[]; fieldErrors: SupplyFieldErrors } {
   const errors: string[] = [];
   const fieldErrors: SupplyFieldErrors = {};
-  const checkCnt = (key: 'relics' | 'ships', max: number, label: string) => {
-    const n = parseSupplyCount(supply[key]);
-    if (n === null || n > max) {
-      const message = `${label}须为 0–${max} 的整数。`;
-      errors.push(message);
-      fieldErrors[key] = message;
-    }
-  };
-  checkCnt('relics', SUPPLY_RELIC_MAX, '圣物数量');
-  checkCnt('ships', SUPPLY_SHIP_MAX, '捕鱼船数量');
+  checkSupplyCount('relics', supply.relics, SUPPLY_RELIC_MAX, '圣物数量', errors, fieldErrors);
+  checkSupplyCount('ships', supply.ships, SUPPLY_SHIP_MAX, '捕鱼船数量', errors, fieldErrors);
   if (!(SUPPLY_FISH_SOURCES as readonly string[]).includes(supply.fishSource)) errors.push('鱼源类型无效，请重新选择。');
   if (!SUPPLY_FISH_WALKS.includes(supply.fishWalk as (typeof SUPPLY_FISH_WALKS)[number])) errors.push('渔船参数无效，请调整。');
   if (!(SUPPLY_FOOD_TASKS as readonly string[]).includes(supply.foodTask)) errors.push('食物采集任务无效，请重新选择。');
@@ -149,7 +138,6 @@ export function computeByproductNetting(
   ratesPerMinute: Record<GatherRes, number>,
 ): { rows: Map<GatherRes, ByproductNettingRow>; byproductItems: SupplyByproductItem[] } {
   const byproductIncoming = zeroGatherRes();
-  const generated = zeroGatherRes();
   const rows = new Map<GatherRes, ByproductNettingRow>();
   for (const resource of order) {
     const balance = spend[resource] - external[resource] - byproductIncoming[resource];
@@ -159,7 +147,6 @@ export function computeByproductNetting(
     const villagers = netGap > 0 && income > 0 ? netGap / income : 0;
     const rounded = netGap > 0 ? ceilCount(villagers) : 0;
     rows.set(resource, { spend: spend[resource], external: external[resource], byproduct: byproductIncoming[resource], netGap, surplus, villagers, rounded });
-    generated[resource] = netGap;
     if (netGap > 0) {
       for (const edge of edges) {
         if (edge.source === resource) byproductIncoming[edge.target] += netGap * edge.ratio;
@@ -168,9 +155,26 @@ export function computeByproductNetting(
   }
   return {
     rows,
-    byproductItems: edges.map((edge) => ({ ...edge, amount: (generated[edge.source] ?? 0) * edge.ratio })),
+    byproductItems: edges.map((edge) => ({ ...edge, amount: (rows.get(edge.source)?.netGap ?? 0) * edge.ratio })),
   };
 }
+
+function assignNetRow(
+  row: { villagers: number; rounded: number; netGap?: number; surplus?: number; income?: number },
+  src: { villagers: number; rounded: number; netGap: number; surplus: number; income?: number },
+) {
+  if (src.income !== undefined) row.income = src.income;
+  row.villagers = src.villagers;
+  row.rounded = src.rounded;
+  row.netGap = src.netGap;
+  row.surplus = src.surplus;
+}
+
+const sumRounded = (items: Iterable<{ rounded: number }>) => {
+  let total = 0;
+  for (const item of items) total += item.rounded;
+  return total;
+};
 
 const CYCLE_ERROR = '副产联动规则出现循环依赖，已暂停计算。';
 
@@ -195,7 +199,7 @@ export function applyPassiveByproducts(
   const netted = computeByproductNetting(spendTotals, zeroGatherRes(), edges, order, rates);
   for (const row of resources) {
     const hit = netted.rows.get(row.key);
-    if (hit) Object.assign(row, { netGap: hit.netGap, surplus: hit.surplus, villagers: hit.villagers, rounded: hit.rounded });
+    if (hit) assignNetRow(row, hit);
   }
   return netted.byproductItems;
 }
@@ -211,22 +215,21 @@ export function solveProductionSupply(
   const order = topoSortByproductEdges(gather.byproductEdges);
   if (!order) return { ledger: emptySupplyLedger(), appliedLabels: [], error: CYCLE_ERROR };
 
-  const relicCount = parseSupplyCount(supply.relics) ?? 0;
-  const shipCount = parseSupplyCount(supply.ships) ?? 0;
+  const relicCount = parseSupplyInt(supply.relics) ?? 0;
+  const shipCount = parseSupplyInt(supply.ships) ?? 0;
   const relic = relicExternal(config, supply, relicCount, options);
   const fishFoodTotal = gather.fishing.foodPerShipPerMin * shipCount;
   const fishGoldTotal = gather.fishing.goldPerShipPerMin * shipCount;
   const civFacilities = solveCivSupplyFacilities(config, supply, selected);
 
   const externalItems: SupplyExternalItem[] = [];
-  for (const [sourceKind, resource, amount, count, label] of [
-    ['relic', 'Gold', relic.gold, relicCount, '圣物黄金'],
-    ['relic', 'Food', relic.food, relicCount, '圣物食物'],
-    ['fishing-ship', 'Food', fishFoodTotal, shipCount, '渔船食物'],
-    ['fishing-ship', 'Gold', fishGoldTotal, shipCount, '瓦兰吉渔船黄金'],
-  ] as const) {
+  const pushExt = (sourceKind: 'relic' | 'fishing-ship', resource: GatherRes, amount: number, count: number, label: string) => {
     if (amount > 0) externalItems.push({ sourceKind, resource, amount, count, label });
-  }
+  };
+  pushExt('relic', 'Gold', relic.gold, relicCount, '圣物黄金');
+  pushExt('relic', 'Food', relic.food, relicCount, '圣物食物');
+  pushExt('fishing-ship', 'Food', fishFoodTotal, shipCount, '渔船食物');
+  pushExt('fishing-ship', 'Gold', fishGoldTotal, shipCount, '瓦兰吉渔船黄金');
   externalItems.push(...civFacilities.externalItems);
 
   const external = zeroGatherRes();
@@ -240,16 +243,13 @@ export function solveProductionSupply(
     baseIncome: gather.baseRatesPerMinute[resource],
   }));
   const byproductItems = netted.byproductItems;
-  const villagerCount = orderedResources.reduce((sum, item) => sum + item.rounded, 0);
+  const villagerCount = sumRounded(orderedResources);
   const villagerUnitPop = mahayanaVillagerPop(Boolean(supply.mahayana));
   const populationVillagers = round6(villagerCount * villagerUnitPop);
   const facilityPopTotal = civFacilities.popFacilities.reduce((sum, item) => sum + item.population, 0);
   const populationTotal = round6(populationVillagers + shipCount + facilityPopTotal);
   const passiveEdges = collectUnconditionalPassiveByproducts(config.civ, config.age).edges;
-  const sameRateBaselineVillagers = [...computeByproductNetting(spend, zeroGatherRes(), passiveEdges, order, gather.baseRatesPerMinute).rows.values()].reduce(
-    (sum, item) => sum + item.rounded,
-    0,
-  );
+  const sameRateBaselineVillagers = sumRounded(computeByproductNetting(spend, zeroGatherRes(), passiveEdges, order, gather.baseRatesPerMinute).rows.values());
   const rawSavedPopulation = round6(sameRateBaselineVillagers - populationTotal);
   const savedPopulation = rawSavedPopulation === 0 ? 0 : rawSavedPopulation;
   const otherFoodExternal = external.Food - fishFoodTotal;
@@ -321,7 +321,7 @@ export function applySupplyToResources(
   for (const row of resources) {
     const ledger = solved.ledger.resources.find((item) => item.key === row.key);
     if (!ledger) continue;
-    Object.assign(row, { income: ledger.income, villagers: ledger.villagers, rounded: ledger.rounded, netGap: ledger.netGap, surplus: ledger.surplus });
+    assignNetRow(row, ledger);
   }
   return solved.ledger;
 }

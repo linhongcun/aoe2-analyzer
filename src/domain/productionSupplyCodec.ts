@@ -1,7 +1,7 @@
-import { clampSaxonControlled, formatFrontlineParam, isValidFrontlinePeriod, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
+import { clampSaxonControlled, formatFrontlineParam, hasDetinetsEligibleRow, isValidFrontlinePeriod, parseFrontlineParams, parseSaxonControlledParam } from './frontlineRoute';
 import { asSearchParams, setIfNotDefault } from '../shared/utils/queryCodec';
 import type { ProductionConfig, ProductionContext } from './productionCatalog';
-import { appendCivSupplyParams, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
+import { appendCivSupplyParams, badSupplyUrlMsg, formatCivSupplyUrlNotice, parseCivSupplyParams, pruneCivSupplyForContext } from './productionCivSupplyCodec';
 import { fishingTechEarliestAge } from './productionSupplyGather';
 import { DEFAULT_PRODUCTION_SUPPLY, SUPPLY_FISH_SOURCES, SUPPLY_FISH_TECH_IDS, SUPPLY_FISH_WALKS, SUPPLY_FOOD_TASKS, type ProductionSupplyConfig } from './productionSupplyTypes';
 
@@ -15,10 +15,14 @@ const BOOL_FLAGS = [['ath', 'atheism'], ['maha', 'mahayana'], ['gtr', 'grandTrun
 function appendProductionSupplyParams(p: URLSearchParams, supply: ProductionSupplyConfig | undefined) {
   if (!supply?.enabled) return;
   p.set('sup', '1');
+  if (supply.relics !== '0') p.set('relics', supply.relics);
+  if (supply.ships !== '0') p.set('ships', supply.ships);
   for (const [k, f] of [
-    ['relics', 'relics'], ['ships', 'ships'], ['fsrc', 'fishSource'], ['fwalk', 'fishWalk'], ['ftask', 'foodTask'],
+    ['fsrc', 'fishSource'], ['fwalk', 'fishWalk'], ['ftask', 'foodTask'],
   ] as const) setIfNotDefault(p, k, supply[f], DEFAULT_PRODUCTION_SUPPLY[f]);
-  for (const [k, f] of BOOL_FLAGS) if (supply[f] === true) p.set(k, '1');
+  if (supply.atheism) p.set('ath', '1');
+  if (supply.mahayana) p.set('maha', '1');
+  if (supply.grandTrunkRoad === true) p.set('gtr', '1');
   const fishTechs = sortedFishTechs(supply.fishTechs);
   if (fishTechs.length) p.set('ftech', fishTechs.join(','));
   appendCivSupplyParams(p, supply.civSpecific);
@@ -26,17 +30,16 @@ function appendProductionSupplyParams(p: URLSearchParams, supply: ProductionSupp
 
 function parseProductionSupplyParams(p: URLSearchParams): { supply?: ProductionSupplyConfig; errors: string[] } {
   const errors: string[] = [];
-  const bad = (label: string) => errors.push(`链接中的${label}格式无效，已使用默认值。`);
-  const extKeys = ['relics', 'ath', 'ships', 'fsrc', 'fwalk', 'ftech', 'ftask', 'maha', 'gtr'] as const;
+  const bad = (label: string) => errors.push(badSupplyUrlMsg(label));
   const sup = p.get('sup'), civParsed = parseCivSupplyParams(p);
   if (sup !== null && sup !== '1') errors.push('链接中的供给开关格式无效，已使用默认设置。');
-  if (sup !== '1' && !extKeys.some((k) => p.get(k) !== null) && !civParsed.hasAny) return { errors };
+  if (sup !== '1' && !SUPPLY_PARAM_KEYS.some((k) => k !== 'sup' && p.get(k) !== null) && !civParsed.hasAny) return { errors };
   const supply: ProductionSupplyConfig = { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, fishTechs: [], ...(civParsed.civSpecific ? { civSpecific: civParsed.civSpecific } : {}) };
   errors.push(...civParsed.errors);
-  for (const [k, field, label] of [['relics', 'relics', '圣物数量'], ['ships', 'ships', '渔船数量']] as const) {
-    const raw = p.get(k);
-    if (raw !== null) { if (raw.length <= 8) supply[field] = raw; else bad(label); }
-  }
+  const rRaw = p.get('relics');
+  if (rRaw !== null) { if (rRaw.length <= 8) supply.relics = rRaw; else bad('圣物数量'); }
+  const sRaw = p.get('ships');
+  if (sRaw !== null) { if (sRaw.length <= 8) supply.ships = sRaw; else bad('渔船数量'); }
   for (const [k, field] of BOOL_FLAGS) {
     const raw = p.get(k);
     if (raw !== null) { if (raw === '1') supply[field] = true; else bad('供给选项'); }
@@ -85,9 +88,6 @@ export function normalizeProductionSupplyForContext(ctx: ProductionContext, conf
   return { config: { ...config, supply: finalSupply }, supplyNotices };
 }
 
-const hasDetinetsTarget = (civ: string, age: number, rows?: readonly { buildingId: number }[]) =>
-  civ === 'Slavs' && age >= 3 && Boolean(rows?.some((r) => r.buildingId === 79 || r.buildingId === 234 || r.buildingId === 82));
-
 export function encodeProductionBase(config: ProductionConfig): string {
   const p = new URLSearchParams({
     civ: config.civ, age: String(config.age), walk: String(config.walk), farm: String(config.farm),
@@ -100,7 +100,7 @@ export function encodeProductionBase(config: ProductionConfig): string {
   if (config.frontline?.length && config.frontline.every((r) => isValidFrontlinePeriod(r.periodMin))) {
     p.set('fb', formatFrontlineParam(config.frontline));
   }
-  if (config.frontlineDetinets && hasDetinetsTarget(config.civ, config.age, config.frontline)) p.set('fb455', '1');
+  if (config.frontlineDetinets && config.civ === 'Slavs' && config.age >= 3 && hasDetinetsEligibleRow(config.frontline)) p.set('fb455', '1');
   return p.toString();
 }
 
@@ -127,7 +127,7 @@ export function decodeProductionBase(
   defaults: ProductionConfig,
   rowLimit: number,
   validCiv: (civ: string) => boolean,
-  rawInvalid?: MutableRawInvalid,
+  rawInvalid: MutableRawInvalid = {},
 ): { config: ProductionConfig; errors: string[] } {
   const p = asSearchParams(search), errors: string[] = [];
   const config: ProductionConfig = { ...defaults, rows: defaults.rows.map((r) => ({ ...r })), techs: [] };
@@ -135,32 +135,32 @@ export function decodeProductionBase(
   const civ = p.get('civ');
   if (civ !== null) {
     if (validCiv(civ)) config.civ = civ;
-    else { errors.push('链接中的文明无效，已使用法兰克。'); if (rawInvalid) rawInvalid.civ = civ; }
+    else { errors.push('链接中的文明无效，已使用法兰克。'); rawInvalid.civ = civ; }
   }
   for (const key of ['age', 'walk', 'farm'] as const) {
     const raw = p.get(key);
     if (raw === null) continue;
     const n = Number(raw);
     if (raw.trim() !== '' && Number.isFinite(n) && (key === 'age' ? [1, 2, 3, 4].includes(n) : n >= 0 && n <= 10)) config[key] = n;
-    else { errors.push(`链接中的${key === 'age' ? '时代' : '采集距离'}无效，已使用默认值。`); if (rawInvalid) rawInvalid[key] = raw; }
+    else { errors.push(`链接中的${key === 'age' ? '时代' : '采集距离'}无效，已使用默认值。`); rawInvalid[key] = raw; }
   }
-  if (p.has('techs')) {
-    const raw = p.get('techs')!;
-    if (raw && !TECHS_RE.test(raw)) { errors.push('链接中的科技格式无效，已清空。'); if (rawInvalid) rawInvalid.techs = raw; }
-    else config.techs = raw ? [...new Set(raw.split(',').map(Number))] : [];
+  const techsRaw = p.get('techs');
+  if (techsRaw !== null) {
+    if (techsRaw && !TECHS_RE.test(techsRaw)) { errors.push('链接中的科技格式无效，已清空。'); rawInvalid.techs = techsRaw; }
+    else config.techs = techsRaw ? [...new Set(techsRaw.split(',').map(Number))] : [];
   }
   const supplyParsed = parseProductionSupplyParams(p);
   errors.push(...supplyParsed.errors);
   if (supplyParsed.supply) config.supply = supplyParsed.supply;
-  if (p.has('rows')) {
-    const raw = p.get('rows')!;
-    if (!raw) config.rows = [];
+  const rowsRaw = p.get('rows');
+  if (rowsRaw !== null) {
+    if (!rowsRaw) config.rows = [];
     else {
-      const items = raw.split(',');
+      const items = rowsRaw.split(',');
       if (items.length > rowLimit) {
         config.rows = [];
         errors.push('链接的生产需求超过上限，已清空。');
-        if (rawInvalid) rawInvalid.rowsOverflowRaw = raw;
+        rawInvalid.rowsOverflowRaw = rowsRaw;
       } else {
         const dropped: string[] = [];
         config.rows = items.flatMap((item) => {
@@ -168,29 +168,27 @@ export function decodeProductionBase(
           if (!m) { errors.push('链接中的生产需求格式无效，该项已移除。'); dropped.push(item); return []; }
           return [{ unit: Number(m[1]), building: Number(m[2]), count: m[3]! }];
         });
-        if (rawInvalid && dropped.length > 0) rawInvalid.droppedRows = dropped;
+        if (dropped.length > 0) rawInvalid.droppedRows = dropped;
       }
     }
   }
-  if (p.has('stc')) {
-    const stcValues = p.getAll('stc');
-    const stcParsed = parseSaxonControlledParam(p.get('stc'));
-    if (stcValues.length > 1) { errors.push('链接中的已控数量参数重复。'); if (rawInvalid) rawInvalid.stc = stcValues.join(','); }
-    else if (stcParsed.error) { errors.push(stcParsed.error); if (rawInvalid && stcParsed.rawInvalid !== undefined) rawInvalid.stc = stcParsed.rawInvalid; }
-    else if (config.civ !== 'Saxons' && stcParsed.value > 0) { errors.push('已控数量仅适用于撒克逊人，已忽略。'); if (rawInvalid) rawInvalid.stc = String(stcParsed.value); }
+  const stcValues = p.getAll('stc');
+  if (stcValues.length) {
+    const stcParsed = parseSaxonControlledParam(stcValues[0] ?? null);
+    if (stcValues.length > 1) { errors.push('链接中的已控数量参数重复。'); rawInvalid.stc = stcValues.join(','); }
+    else if (stcParsed.error) { errors.push(stcParsed.error); if (stcParsed.rawInvalid !== undefined) rawInvalid.stc = stcParsed.rawInvalid; }
+    else if (config.civ !== 'Saxons' && stcParsed.value > 0) { errors.push('已控数量仅适用于撒克逊人，已忽略。'); rawInvalid.stc = String(stcParsed.value); }
     else if (stcParsed.value > 0) config.saxonTcCastles = stcParsed.value;
   }
   const fl = parseFrontlineParams(p);
   if (fl.errors.length) errors.push(...fl.errors);
   if (fl.rows.length) config.frontline = fl.rows;
-  if (fl.detinets && hasDetinetsTarget(config.civ, config.age, fl.rows)) {
+  if (fl.detinets && config.civ === 'Slavs' && config.age >= 3 && hasDetinetsEligibleRow(fl.rows)) {
     config.frontlineDetinets = true;
   }
-  if (rawInvalid) {
-    if (fl.rawInvalidFb !== undefined) rawInvalid.fb = fl.rawInvalidFb;
-    if (fl.rawInvalidFb455 !== undefined) rawInvalid.fb455 = fl.rawInvalidFb455;
-    if (fl.rawInvalidPeriods) rawInvalid.fbPeriods = fl.rawInvalidPeriods;
-  }
+  if (fl.rawInvalidFb !== undefined) rawInvalid.fb = fl.rawInvalidFb;
+  if (fl.rawInvalidFb455 !== undefined) rawInvalid.fb455 = fl.rawInvalidFb455;
+  if (fl.rawInvalidPeriods) rawInvalid.fbPeriods = fl.rawInvalidPeriods;
   return { config, errors };
 }
 
@@ -242,16 +240,17 @@ export function decodeProductionBaseWithDiagnostics(
   const rawInvalid: MutableRawInvalid = {};
   const base = decodeProductionBase(search, defaults, rowLimit, validCiv, rawInvalid);
   const p = asSearchParams(search);
-  if (base.errors.length > 0 && SUPPLY_PARAM_KEYS.some((key) => p.has(key))) {
+  if (base.errors.length > 0) {
     const badSupply: Record<string, string> = {};
     for (const key of SUPPLY_PARAM_KEYS) {
-      if (!p.has(key)) continue;
-      if (key === 'sdrop' && p.getAll('sdrop').length > 1) {
-        badSupply[key] = p.getAll('sdrop').join(',');
+      const vals = p.getAll(key);
+      if (!vals.length) continue;
+      if (key === 'sdrop' && vals.length > 1) {
+        badSupply[key] = vals.join(',');
         continue;
       }
-      const probe = decodeProductionBase(`civ=Franks&age=4&${key}=${encodeURIComponent(p.get(key)!)}`, defaults, rowLimit, validCiv);
-      if (probe.errors.length > 0) badSupply[key] = p.get(key)!;
+      const probe = decodeProductionBase(`civ=Franks&age=4&${key}=${encodeURIComponent(vals[0]!)}`, defaults, rowLimit, validCiv);
+      if (probe.errors.length > 0) badSupply[key] = vals[0]!;
     }
     if (Object.keys(badSupply).length > 0) rawInvalid.supply = badSupply;
   }
@@ -276,15 +275,15 @@ export function encodeProductionPreservingUnfixed(
   }
 
   if (editAction.kind !== 'supply-reset-all' && prevRawInvalid.supply) {
-    const cleared = editAction.kind === 'supply-keys' ? new Set<string>(editAction.keys) : new Set<string>();
-    for (const [key, value] of Object.entries(prevRawInvalid.supply)) if (!cleared.has(key)) p.set(key, value);
+    const cleared: readonly string[] = editAction.kind === 'supply-keys' ? editAction.keys : [];
+    for (const [key, value] of Object.entries(prevRawInvalid.supply)) if (!cleared.includes(key)) p.set(key, value);
   }
 
   if (editAction.kind !== 'rows-discard-dropped' && editAction.kind !== 'rows-restore-origin') {
     if (prevRawInvalid.rowsOverflowRaw !== undefined) {
       p.set('rows', prevRawInvalid.rowsOverflowRaw);
     } else if (prevRawInvalid.droppedRows?.length) {
-      const validRows = nextConfig.rows.map((row) => `${row.unit}:${row.building}:${row.count}`).join(',');
+      const validRows = p.get('rows') ?? '';
       const droppedRows = prevRawInvalid.droppedRows.join(',');
       p.set('rows', validRows ? `${validRows},${droppedRows}` : droppedRows);
     }

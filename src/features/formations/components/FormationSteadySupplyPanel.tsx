@@ -68,6 +68,7 @@ export function FormationSteadySupplyPanel({
   open,
   disabled,
   toolsDisabled = disabled,
+  hideSteadyResults = false,
   feitoriaAdjustNotice = null,
   relic,
   relicBlocked,
@@ -90,6 +91,7 @@ export function FormationSteadySupplyPanel({
   readonly open: boolean;
   readonly disabled: boolean;
   readonly toolsDisabled?: boolean;
+  readonly hideSteadyResults?: boolean;
   readonly feitoriaAdjustNotice?: string | null;
   readonly relic: RelicIncomeLoadState;
   readonly relicBlocked: boolean;
@@ -130,7 +132,9 @@ export function FormationSteadySupplyPanel({
       ? '缺少牧场储量数据，暂未估算补种木耗。'
       : reseedKind === 'unmodeled-pending'
         ? '持久农田实收待核，暂不估算补种木耗。'
-        : steady?.farmReseedClosed && reseedKind === 'zero-food'
+        : hideSteadyResults
+          ? null
+          : steady?.farmReseedClosed && reseedKind === 'zero-food'
           ? '无需农田供粮，补种为 0。'
           : isPastureCiv && steady && reseed?.kind === 'ok' && reseed.isPasture
             ? steady.farmReseedClosed
@@ -150,7 +154,7 @@ export function FormationSteadySupplyPanel({
 
   const chips = buildSupplyChips(civ, values);
   const nonDefault = hasNonDefaultSteadySupply(civ, values);
-  const prefillQty = civ === 'Wei' ? computeTuntianPrefillQty(steady, catalog) : 0;
+  const prefillQty = !hideSteadyResults && civ === 'Wei' ? computeTuntianPrefillQty(steady, catalog) : 0;
   const effectiveHref = toolsDisabled ? undefined : (productionHref ?? batch?.production.href);
   const feitoriaUnitPop =
     steady?.feitoriaUnitPopMilli === null
@@ -179,7 +183,7 @@ export function FormationSteadySupplyPanel({
             <span className="fm-switch-thumb" />
           </span>
         </button>
-        {steady?.farmReseedClosed && reseedKind === 'ok' && (
+        {!hideSteadyResults && steady?.farmReseedClosed && reseedKind === 'ok' && (
           <button
             type="button"
             className="fm-inline-btn fm-reseed-detail-link"

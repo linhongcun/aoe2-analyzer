@@ -5,7 +5,8 @@ import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { evaluateFrontlineBuildings, quoteFrontlineSpend } from '../../src/domain/frontlineBuildings';
-import { calculateProduction, decodeProduction, type ProductionConfig, type ProductionContext } from '../../src/domain/production';
+import { calculateProduction, decodeProduction, encodeProduction, type ProductionConfig, type ProductionContext } from '../../src/domain/production';
+import { encodeProductionPreservingUnfixed } from '../../src/domain/productionSupplyCodec';
 import { validateCivSupplyConfig } from '../../src/domain/productionCivSupply';
 import { collectUnconditionalPassiveByproducts, productionSupplyGather } from '../../src/domain/productionSupplyGather';
 import { DEFAULT_PRODUCTION_SUPPLY, type ProductionSupplyConfig } from '../../src/domain/productionSupplyTypes';
@@ -74,6 +75,7 @@ describe('常驻被动副产默认基线化与等价重构回归', () => {
   });
 
   it('全 56 国 × 4 时代持续生产 sup=OFF 与零外供 sup=ON 严格零偏差且零误报省人', () => {
+    let checked = 0;
     for (const civ of civs) {
       for (const age of [1, 2, 3, 4] as const) {
         const cfg: ProductionConfig = {
@@ -82,13 +84,16 @@ describe('常驻被动副产默认基线化与等价重构回归', () => {
           walk: 3,
           farm: 1,
           techs: [],
-          rows: [{ unit: 83, building: 109, count: '1' }, { unit: 4, building: 87, count: '1' }],
+          rows: [{ unit: 83, building: 109, count: '1' }],
         };
         const off = calculateProduction(ctx, cfg);
         const on = calculateProduction(ctx, { ...cfg, supply: zeroExternalSupply(false) });
-        if (off.errors.length || on.errors.length) continue;
+        expect(off.errors, `${civ.en} a${age} off errors`).toEqual([]);
+        expect(on.errors, `${civ.en} a${age} on errors`).toEqual([]);
         expect(off.supply).toBeUndefined();
         expect(on.supply).toBeDefined();
+        expect(on.supply!.savedVillagers, `${civ.en} a${age} savedVillagers`).toBe(0);
+        expect(on.supply!.savedPopulation, `${civ.en} a${age} savedPopulation`).toBe(0);
         expect(off.total, `${civ.en} a${age} total`).toBe(on.total);
         for (const key of ['Food', 'Wood', 'Gold', 'Stone'] as const) {
           const ro = off.resources.find((r) => r.key === key)!;
@@ -97,8 +102,10 @@ describe('常驻被动副产默认基线化与等价重构回归', () => {
           expect(Math.abs(ro.villagers - rn.villagers), `${civ.en} a${age} ${key} vil`).toBeLessThanOrEqual(1e-9);
           expect(Math.abs(ro.spend - rn.spend), `${civ.en} a${age} ${key} spend`).toBeLessThanOrEqual(1e-9);
         }
+        checked += 1;
       }
     }
+    expect(checked).toBe(civs.length * 4);
   });
 
   it('全 287 条正式帝王变体 × 3 档节奏默认态与 0 外供 ath=1 零偏差（含蜀 4 变体与 reseed=1）', () => {
@@ -258,5 +265,53 @@ describe('常驻被动副产默认基线化与等价重构回归', () => {
     }
     const khZeroFarm = productionSupplyGather({ civ: 'Khmer', age: 4, walk: 3, farm: 0, techs: [], rows: [], supply: zeroExternalSupply() }, new Set());
     expect(khZeroFarm.handledUnsupportedKeys.has('task:farm:workRate')).toBe(false);
+  });
+
+  it('P1-1 回归：relics/ships 仅原串 0 省略，空串与 00 原样往返且修改无关字段保留', () => {
+    const baseCfg: ProductionConfig = {
+      civ: 'Shu',
+      age: 4,
+      walk: 3,
+      farm: 1,
+      techs: [],
+      rows: [{ unit: 359, building: 12, count: '5' }, { unit: 6, building: 87, count: '6' }],
+      supply: zeroExternalSupply(false),
+    };
+    const encZero = encodeProduction(baseCfg);
+    expect(new URLSearchParams(encZero).has('relics')).toBe(false);
+    expect(new URLSearchParams(encZero).has('ships')).toBe(false);
+    expect(decodeProduction(`?${encZero}`).config.supply?.relics).toBe('0');
+    expect(decodeProduction(`?${encZero}`).config.supply?.ships).toBe('0');
+
+    const enc00 = encodeProduction({ ...baseCfg, supply: { ...zeroExternalSupply(false), relics: '00', ships: '00' } });
+    expect(enc00).toContain('relics=00');
+    expect(enc00).toContain('ships=00');
+    expect(decodeProduction(`?${enc00}`).config.supply?.relics).toBe('00');
+    expect(decodeProduction(`?${enc00}`).config.supply?.ships).toBe('00');
+
+    const encEmptyShip = encodeProduction({ ...baseCfg, supply: { ...zeroExternalSupply(false), relics: '2', ships: '' } });
+    expect(new URLSearchParams(encEmptyShip).get('ships')).toBe('');
+    expect(new URLSearchParams(encEmptyShip).get('relics')).toBe('2');
+    const encBothEmpty = encodeProduction({ ...baseCfg, supply: { ...zeroExternalSupply(false), relics: '', ships: '' } });
+    const pBoth = new URLSearchParams(encBothEmpty);
+    expect(pBoth.get('relics')).toBe('');
+    expect(pBoth.get('ships')).toBe('');
+
+    const decBoth = decodeProduction(`?${encBothEmpty}`);
+    expect(decBoth.config.supply?.relics).toBe('');
+    expect(decBoth.config.supply?.ships).toBe('');
+    const calcBoth = calculateProduction(ctx, decBoth.config);
+    expect(calcBoth.errors).toEqual(['圣物数量须为 0–20 的整数。', '捕鱼船数量须为 0–100 的整数。']);
+
+    const encEdited = encodeProductionPreservingUnfixed({ ...decBoth.config, walk: 4 }, {}, { kind: 'walk' });
+    const pEdited = new URLSearchParams(encEdited);
+    expect(pEdited.get('walk')).toBe('4');
+    expect(pEdited.get('relics')).toBe('');
+    expect(pEdited.get('ships')).toBe('');
+
+    const encRestored = encodeProduction({ ...baseCfg, walk: 4, supply: { ...zeroExternalSupply(false), relics: '0', ships: '0' } });
+    expect(new URLSearchParams(encRestored).has('relics')).toBe(false);
+    expect(new URLSearchParams(encRestored).has('ships')).toBe(false);
+    expect(calculateProduction(ctx, decodeProduction(`?${encRestored}`).config).errors).toEqual([]);
   });
 });

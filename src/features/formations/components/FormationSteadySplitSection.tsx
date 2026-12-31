@@ -323,6 +323,7 @@ export function FormationSteadySplitSection({
           paceMinutes={values.paceMinutes}
           analysis={analysis}
           disabled={modeSwitchDisabled}
+          hideModeHint={displayState.isDraftError}
           onSelectPace={(pace) => {
             if (!modeSwitchDisabled) onUpdateSteady({ mode: 'pace', paceMinutes: pace });
           }}

@@ -33,6 +33,7 @@ interface FormationLineupCardProps {
   readonly lineupOptions: readonly FormalLineupOption[];
   readonly altTriggerRef: RefObject<HTMLButtonElement>;
   readonly disabled: boolean;
+  readonly hideAllocation?: boolean;
   readonly steadyConclusion?: ReactNode;
   readonly funTopicHref?: string;
   readonly funTopicRouteId?: string;
@@ -44,7 +45,7 @@ interface FormationLineupCardProps {
 }
 
 export function FormationLineupCard({
-  civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled, steadyConclusion,
+  civ, view, batch, catalog, candidateRoutes, lineupOptions, altTriggerRef, disabled, hideAllocation = false, steadyConclusion,
   funTopicHref, funTopicRouteId, funTopicTitle, onOpenAltModal, onOpenCandidate, onBackToFormal, onEntityClick,
 }: FormationLineupCardProps) {
   const { route, readiness } = view;
@@ -119,7 +120,7 @@ export function FormationLineupCard({
                 {buildingZh && <span className="fm-roster-building">{buildingZh}</span>}
               </div>
               <div className="fm-roster-qty" data-testid={`fm-roster-qty-${uLink.id}`}>
-                {row ? (
+                {row && !hideAllocation ? (
                   <>
                     <span className="num nw"><b>{fmtInt(row.qty)}</b> 只</span>
                     {row.popPerUnit !== 1 && <span className="fm-roster-pop num nw">{fmtPopValue(row.popUsed)} 人口</span>}
@@ -132,7 +133,7 @@ export function FormationLineupCard({
       </div>
 
       {(() => {
-        if (evaluation.rows === null) return null;
+        if (hideAllocation || evaluation.rows === null) return null;
         const alloc = evaluation.allocation;
         if (!alloc.ok) return null;
         const unitName = (uid: number) => catalog.core.unitById[uid]?.zh ?? `单位 ${uid}`;

@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, expectAxeClean, expectNoHorizontalOverflow, test } from './fixtures';
 
 const SHOT_DIR = '/tmp/aoe2-2757-shots';
+const SHOT_DIR_R2 = '/tmp/aoe2-2757-shots-r2';
 const DESKTOP = { width: 1440, height: 900 } as const;
 const DESKTOP_1280 = { width: 1280, height: 800 } as const;
 const MOBILE_360 = { width: 360, height: 800 } as const;
@@ -14,6 +15,7 @@ const PT_R3_ZERO = '/formations?civ=Portuguese&route=portuguese-halberdier-skirm
 
 test.beforeAll(() => {
   mkdirSync(SHOT_DIR, { recursive: true });
+  mkdirSync(SHOT_DIR_R2, { recursive: true });
 });
 
 async function assertNumNwNoWrap(page: import('@playwright/test').Page, selector: string, label: string) {
@@ -276,4 +278,99 @@ test('AC4: 葡萄牙大商站越界深链、一键修复、草稿隐藏/Esc、�
   await expect(page.getByTestId('fm-action-production')).toBeDisabled();
   await ensureSteadySupplyOpen(page);
   await expect(page.getByTestId('fm-steady-supply-production')).toBeDisabled();
+});
+
+test('R1 返修回归: 清空圣物/渔船保留空串与报错互斥 + 坏草稿撤下阵容数/补种提示/失效明细与提示文案', async ({ page, openHash }) => {
+  test.setTimeout(180_000);
+
+  // P1-1: 清空渔船、圣物 -> URL 保留空串、aria-invalid、按圣物/渔船顺序报错、不显示成功合计，改距离不丢失，恢复 0 后恢复结果
+  await openHash('/production?civ=Shu&age=4&walk=3&farm=1&rows=359:12:5,6:87:6&sup=1&ships=3&relics=2', {
+    ready: '#production-supply-ships', viewport: DESKTOP, theme: 'light', waitFonts: true,
+  });
+  const shipsInput = page.locator('#production-supply-ships');
+  const relicsInput = page.locator('#production-supply-relics');
+  await shipsInput.fill('');
+  await expect(page).toHaveURL(/[?&]ships=(?:&|$)/);
+  await expect(shipsInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('production-total')).toHaveCount(0);
+  await expect(page.locator('#production-summary')).toContainText('捕鱼船数量须为 0–100 的整数。');
+
+  await relicsInput.fill('');
+  await expect(page).toHaveURL(/[?&]relics=(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]ships=(?:&|$)/);
+  await expect(relicsInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(shipsInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('production-total')).toHaveCount(0);
+  const errSummaryText = await page.locator('#production-summary').innerText();
+  expect(errSummaryText.indexOf('圣物数量须为 0–20 的整数。')).toBeGreaterThan(-1);
+  expect(errSummaryText.indexOf('捕鱼船数量须为 0–100 的整数。')).toBeGreaterThan(errSummaryText.indexOf('圣物数量须为 0–20 的整数。'));
+  await page.screenshot({ path: `${SHOT_DIR_R2}/01-p1-1-cleared-relics-ships-1440-light.png` });
+
+  // 修改无关字段（木金石单程距离）保留两个空串
+  await page.getByRole('combobox', { name: '木金石单程距离' }).selectOption('4');
+  await expect(page).toHaveURL(/[?&]walk=4(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]relics=(?:&|$)/);
+  await expect(page).toHaveURL(/[?&]ships=(?:&|$)/);
+  await expect(page.getByTestId('production-total')).toHaveCount(0);
+
+  // 恢复有效值 0 后移除查询键并回到成功汇总
+  await relicsInput.fill('0');
+  await shipsInput.fill('0');
+  await expect(page).not.toHaveURL(/[?&]relics=/);
+  await expect(page).not.toHaveURL(/[?&]ships=/);
+  await expect(page.getByTestId('production-total')).toBeVisible();
+
+  // P1-2 + P2-2 路径 1: feit=9, sv=17 -> 18 隐藏分兵数与模式提示，保留切回战损节奏，Esc 恢复
+  await openHash('/formations?civ=Portuguese&route=portuguese-arbalest-halberdier-bbc&unlock=47&sm=split&sv=17&feit=9', {
+    ready: '[data-testid="fm-steady-split-input"]', viewport: DESKTOP, theme: 'light', waitFonts: true,
+  });
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('5');
+  await expect(page.getByTestId('fm-roster-qty-359')).toContainText('5');
+  await expect(page.getByTestId('fm-roster-qty-36')).toContainText('1');
+  const splitInput = page.getByTestId('fm-steady-split-input');
+  await splitInput.fill('18');
+  await expect(page.getByTestId('fm-steady-split-error')).toBeVisible();
+  await expect(page.getByTestId('fm-roster-qty-492')).toHaveText('—');
+  await expect(page.getByTestId('fm-roster-qty-359')).toHaveText('—');
+  await expect(page.getByTestId('fm-roster-qty-36')).toHaveText('—');
+  await expect(page.getByTestId('fm-steady-ladder-mode-hint')).not.toContainText('按农军人口计算。比较三档需切回战损节奏。');
+  await expect(page.getByTestId('fm-steady-back-to-pace')).toBeEnabled();
+  await page.screenshot({ path: `${SHOT_DIR_R2}/02-p1-2-pt-9-draft-18-1440-light.png` });
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-roster-qty-492')).toContainText('5');
+  await expect(page.getByTestId('fm-steady-ladder-mode-hint')).toContainText('按农军人口计算。比较三档需切回战损节奏。');
+
+  // P1-2 + P2-2 路径 2: feit=6, sv=77, reseed=1, fb=82:4 -> 99 隐藏分兵数、补种说明与无目标「查看明细」，保留大商站/前线/模式切换，Esc 恢复
+  await openHash('/formations?civ=Portuguese&route=portuguese-arbalest-halberdier-bbc&unlock=47&sm=split&sv=77&feit=6&reseed=1&fb=82:4', {
+    ready: '[data-testid="fm-steady-reseed-details-link"]', viewport: DESKTOP, theme: 'light', waitFonts: true,
+  });
+  await expect(page.locator('.fm-supply-block')).toContainText('其中含补种伐木工');
+  const splitInput2 = page.getByTestId('fm-steady-split-input');
+  await splitInput2.fill('99');
+  await expect(page.getByTestId('fm-steady-split-error')).toBeVisible();
+  await expect(page.getByTestId('fm-roster-qty-492')).toHaveText('—');
+  await expect(page.getByTestId('fm-roster-qty-359')).toHaveText('—');
+  await expect(page.getByTestId('fm-roster-qty-36')).toHaveText('—');
+  await expect(page.locator('.fm-supply-block')).not.toContainText('其中含补种伐木工');
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toHaveCount(0);
+  await expect(page.getByTestId('fm-details-steady')).toHaveCount(0);
+  await expect(page.getByTestId('fm-steady-ladder-mode-hint')).not.toContainText('按农军人口计算。比较三档需切回战损节奏。');
+  await expect(page.getByTestId('fm-steady-mode-bldg')).toBeEnabled();
+  await expect(page.getByTestId('fm-steady-back-to-pace')).toBeEnabled();
+  await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+  await ensureSteadySupplyOpen(page);
+  await expect(page.getByTestId('fm-steady-feit-input')).toBeEnabled();
+  await expect(page.getByTestId('fm-steady-feit-input')).toHaveValue('6');
+  await expect(page.getByTestId('fm-steady-supply-panel')).not.toContainText('缺失');
+  await expect(page.getByTestId('fm-steady-supply-production')).toBeDisabled();
+  await expect(page.locator('.fm-fl-card')).toBeVisible();
+  await page.screenshot({ path: `${SHOT_DIR_R2}/03-p1-2-pt-6-reseed-fb-draft-99-1440-light.png` });
+
+  await splitInput2.focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fm-roster-qty-492')).not.toHaveText('—');
+  await expect(page.locator('.fm-supply-block')).toContainText('其中含补种伐木工');
+  await expect(page.getByTestId('fm-steady-reseed-details-link')).toBeVisible();
+  await expect(page.getByTestId('fm-steady-ladder-mode-hint')).toContainText('按农军人口计算。比较三档需切回战损节奏。');
+  await page.screenshot({ path: `${SHOT_DIR_R2}/04-p1-2-pt-6-reseed-fb-esc-restored-1440-light.png` });
 });

@@ -293,6 +293,7 @@ export function FormationSteadyWorkspace({
         open={supplyPanelOpen}
         disabled={inputsDisabled}
         toolsDisabled={productionOutboundDisabled}
+        hideSteadyResults={splitDisplayState.isDraftError}
         feitoriaAdjustNotice={feitoriaAdjustNotice}
         relic={relic}
         relicBlocked={false}
