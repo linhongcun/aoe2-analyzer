@@ -1,8 +1,8 @@
-import { createElement, useState } from 'react';
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement, Fragment, useState } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
-import { StaticRouter } from 'react-router-dom/server';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { setNomadTrialPublicEnabledForTest } from '../../src/domain/sandboxMapCapability';
 import {
@@ -13,6 +13,7 @@ import {
 import { cloneCustomBuildDraft, DEFAULT_CUSTOM_BUILD_DRAFT, type CustomBuildDraft } from '../../src/features/builds/custom/customBuildCodec';
 import * as plannerAdapter from '../../src/features/builds/custom/plannerAdapter';
 import { SandboxStartEditor } from '../../src/features/builds/custom/SandboxStartEditor';
+import { SandboxStartSwitchModal } from '../../src/features/builds/custom/SandboxStartSwitchModal';
 import { useCustomBuildPlanner } from '../../src/features/builds/custom/useCustomBuildPlanner';
 import * as mapModelsLoader from '../../src/data/mapModelsLoader';
 import { getMapPhysicalModel } from '../../src/data/mapModels';
@@ -25,6 +26,10 @@ import { useSandboxStartFlow } from '../../src/features/builds/custom/useSandbox
 import { trees } from './helpers';
 
 type FlowApi = ReturnType<typeof useSandboxStartFlow>;
+
+afterEach(() => {
+  cleanup();
+});
 
 function makeDraft(overrides: Partial<CustomBuildDraft> = {}): CustomBuildDraft {
   return {
@@ -62,28 +67,34 @@ function renderHarness(initialDraft: CustomBuildDraft) {
     });
     latestFlow = flow;
     return createElement(
-      StaticRouter,
-      { location: '/sandbox' },
-      createElement(SandboxStartEditor, {
-        draft,
-        opening,
-        openingDecodeError: null,
-        core: CORE,
-        flow,
-      }),
+      MemoryRouter,
+      { initialEntries: ['/sandbox'] },
+      createElement(
+        Fragment,
+        null,
+        createElement(SandboxStartEditor, {
+          draft,
+          opening,
+          openingDecodeError: null,
+          core: CORE,
+          flow,
+        }),
+        createElement(SandboxStartSwitchModal, {
+          pending: flow.pendingSwitch,
+          onConfirm: flow.confirmSwitch,
+          onCancel: flow.cancelSwitch,
+        }),
+      ),
     );
   }
 
-  let renderer!: ReactTestRenderer;
-  act(() => {
-    renderer = create(createElement(Harness));
-  });
+  const view = render(createElement(Harness));
 
   const inputValue = (field: 'food' | 'wood' | 'gold' | 'stone' | 'villagers' | 'scouts') =>
-    renderer.root.findByProps({ 'data-testid': `cbo-start-input-${field}` }).props.value as string;
+    (screen.getByTestId(`cbo-start-input-${field}`) as HTMLInputElement).value;
   const fieldOverridden = (field: 'food' | 'wood' | 'gold' | 'stone' | 'villagers' | 'scouts') =>
-    renderer.root.findByProps({ 'data-testid': `cbo-start-field-${field}` }).props['data-overridden'] as string;
-  const hasTestId = (testId: string) => renderer.root.findAllByProps({ 'data-testid': testId }).length > 0;
+    screen.getByTestId(`cbo-start-field-${field}`).getAttribute('data-overridden') ?? '';
+  const hasTestId = (testId: string) => screen.queryByTestId(testId) !== null;
 
   return {
     get flow() {
@@ -101,7 +112,7 @@ function renderHarness(initialDraft: CustomBuildDraft) {
     inputValue,
     fieldOverridden,
     hasTestId,
-    unmount: () => act(() => renderer.unmount()),
+    unmount: () => view.unmount(),
   };
 }
 
@@ -178,6 +189,7 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
       // 打开游牧切换确认弹窗后，模拟浏览器后退/前进触发外部 URL 同步
       act(() => h.flow.handleSelectPreset('nomad', null));
       expect(h.flow.pendingSwitch).not.toBeNull();
+      expect(screen.getByRole('dialog')).toBeTruthy();
 
       const targetDraft = makeDraft({
         civ: 'Franks',
@@ -189,6 +201,7 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
       expect(h.flow.fieldErrors).toEqual({});
       expect(h.flow.hasDraftErrors).toBe(false);
       expect(h.flow.pendingSwitch).toBeNull();
+      expect(screen.queryByRole('dialog')).toBeNull();
       expect(h.inputValue('wood')).toBe('500');
       expect(h.fieldOverridden('wood')).toBe('false');
     } finally {
@@ -243,6 +256,55 @@ describe('useSandboxStartFlow & SandboxStartEditor 交互与回归守卫', () =>
       hOverPop.unmount();
     }
   });
+
+  it('确认弹窗：初焦关闭钮、Tab/Shift+Tab 焦点陷阱、Esc 取消保态回焦与卸载解锁', async () => {
+    // jsdom 无布局引擎，getClientRects 默认空列表；局部 stub 以验证真实 focusTrap.ts 过滤逻辑。
+    const rectStub = () => {
+      const r = new DOMRect(0, 0, 80, 32);
+      return { length: 1, item: () => r, 0: r, [Symbol.iterator]: function* () { yield r; } } as unknown as DOMRectList;
+    };
+    const rectsSpy = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(rectStub);
+    const h = renderHarness(makeDraft({ civ: 'Franks' }));
+    try {
+      const trigger = screen.getByTestId('cbo-preset-nomad');
+      fireEvent.click(trigger);
+
+      const dialog = screen.getByRole('dialog');
+      expect(dialog.getAttribute('aria-modal')).toBe('true');
+      const closeBtn = screen.getByRole('button', { name: '关闭确认弹窗' });
+      const cancelBtn = screen.getByTestId('cbo-start-switch-cancel');
+      const confirmBtn = screen.getByTestId('cbo-start-switch-confirm');
+      expect(document.activeElement).toBe(closeBtn);
+      expect(document.body.style.overflow).toBe('hidden');
+
+      fireEvent.keyDown(window, { key: 'Tab' });
+      expect(document.activeElement).toBe(cancelBtn);
+      fireEvent.keyDown(window, { key: 'Tab' });
+      expect(document.activeElement).toBe(confirmBtn);
+      fireEvent.keyDown(window, { key: 'Tab' });
+      expect(document.activeElement).toBe(closeBtn);
+      fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(confirmBtn);
+      fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(cancelBtn);
+
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.body.style.overflow).toBe('');
+      expect([h.draft.civ, h.draft.opening.preset, h.inputValue('food')]).toEqual(['Franks', 'standard', '200']);
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
+
+      // 弹窗打开态直接卸载：释放 body 滚动锁且卸载后 Escape 无异常
+      fireEvent.click(trigger);
+      expect(document.body.style.overflow).toBe('hidden');
+      h.unmount();
+      expect(document.body.style.overflow).toBe('');
+      expect(() => fireEvent.keyDown(window, { key: 'Escape' })).not.toThrow();
+    } finally {
+      h.unmount();
+      rectsSpy.mockRestore();
+    }
+  });
 });
 
 describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => {
@@ -251,13 +313,11 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
     const rafQueue: FrameRequestCallback[] = [];
     const prevRaf = globalThis.requestAnimationFrame;
     const prevCancelRaf = globalThis.cancelAnimationFrame;
-    const prevDoc = globalThis.document;
     globalThis.requestAnimationFrame = (cb) => {
       rafQueue.push(cb);
       return rafQueue.length;
     };
     globalThis.cancelAnimationFrame = () => {};
-    globalThis.document = { getElementById: () => null, querySelector: () => null } as unknown as Document;
 
     const flushRaf = () => {
       let guard = 0;
@@ -278,11 +338,9 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
       return null;
     }
 
-    let root!: ReactTestRenderer;
+    let mountedView: ReturnType<typeof render> | null = null;
     try {
-      act(() => {
-        root = create(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness)));
-      });
+      mountedView = render(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness)));
 
       // 1. 生成前设置提示，手动生成成功后清空旧蓝条
       act(() => {
@@ -360,10 +418,9 @@ describe('useCustomBuildPlanner statusMessage 状态机（issue 2618）', () => 
       flushRaf();
       expect(planner.statusMessage).toBe('');
     } finally {
-      if (root) act(() => root.unmount());
+      mountedView?.unmount();
       globalThis.requestAnimationFrame = prevRaf;
       globalThis.cancelAnimationFrame = prevCancelRaf;
-      globalThis.document = prevDoc;
       mapModelsLoader.resetMapModelsLoaderForTest();
     }
   });
@@ -409,17 +466,14 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
     };
     let planner!: ReturnType<typeof useCustomBuildPlanner>;
     let navFn!: (to: string, opts?: { replace?: boolean }) => void;
-    let root: ReactTestRenderer | null = null;
-    const setRoot = (next: ReactTestRenderer) => { root = next; };
+    let mountedView: ReturnType<typeof render> | null = null;
     function Harness() {
       navFn = useNavigate();
       planner = useCustomBuildPlanner(CORE, trees);
       return null;
     }
     try {
-      act(() => {
-        setRoot(create(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness))));
-      });
+      mountedView = render(createElement(MemoryRouter, { initialEntries: ['/sandbox'] }, createElement(Harness)));
       // 1. 慢阿拉伯 -> 等待期点回通用取消，晚到达不覆盖草稿
       act(() => {
         planner.updateDraft((d) => ({ ...d, mapId: 'arabia' }), { syncUrl: true });
@@ -504,8 +558,7 @@ describe('沙盘异步地图切换门控与游牧 POP/失败重试契约（issue
       expect(planner.shareQuery.includes('map=')).toBe(false);
       expect([planner.preview.mode, planner.preview.ok]).toEqual(['plan', true]);
     } finally {
-      const mounted = root as ReactTestRenderer | null;
-      if (mounted) act(() => mounted.unmount());
+      mountedView?.unmount();
       loadSpy.mockRestore();
       mapModelsLoader.resetMapModelsLoaderForTest();
       globalThis.requestAnimationFrame = prevRaf;
