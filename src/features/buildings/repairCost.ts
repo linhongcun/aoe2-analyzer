@@ -12,6 +12,8 @@ export { TOWN_CENTER_ID };
 export const UNIT_REPAIR_RES = 270;
 export const BUILDING_REPAIR_RES = 271;
 export const GEORGIANS_EN = 'Georgians';
+export const SAXONS_EN = 'Saxons';
+const SAXON_REPAIR_TARGETS = ['unit:156', 'unit:222'] as const;
 export const REPAIR_ANCHOR = 'repair-cost';
 export const REPAIR_COST_HREF = `/building/${TOWN_CENTER_ID}#${REPAIR_ANCHOR}`;
 
@@ -23,8 +25,10 @@ export const UGC_BUILDING_REPAIR_EN = 'Building Repair Cost';
 
 interface RepairEffect {
   kind?: unknown;
+  attr?: unknown;
   op?: unknown;
   res?: unknown;
+  target?: unknown;
   v?: unknown;
 }
 
@@ -51,6 +55,7 @@ export interface RepairCostFacts {
   /** eco 与 effects 里出现了未能收成「仅这一条团队相乘」的 270/271。 */
   otherRepairEffects: boolean;
   georgians: RepairMul | null;
+  saxonRepairRatePct?: number | null;
 }
 
 export interface RepairDiscountDisplay {
@@ -145,6 +150,31 @@ function georgianMul(file: DatFile, eco: RepairEco): RepairMul | null {
   return { res: BUILDING_REPAIR_RES, op: 'mul', v: value, text: `×${formatRepairFactor(value)}` };
 }
 
+/**
+ * 撒克逊团队加成（issue 2745）：仅当 civEco.Saxons 的 team 行中 unit:156 与 unit:222
+ * 各自恰有一条 workRate mul 且乘数相等、有限、大于 1 时，派生百分比整数；否则 fail-closed 返回 null。
+ */
+export function saxonRepairRatePct(eco: RepairEco = ECO): number | null {
+  const rows = eco?.civEco?.[SAXONS_EN];
+  if (!Array.isArray(rows) || !rows.every((row) => row !== null && typeof row === 'object')) return null;
+  const teamEffects = (rows as RepairRow[])
+    .filter((row) => row.source === 'team')
+    .flatMap((row) => effectsOf(row.effects));
+  const values: number[] = [];
+  for (const target of SAXON_REPAIR_TARGETS) {
+    const hits = teamEffects.filter((effect) => effect.target === target);
+    const hit = hits[0];
+    if (hits.length !== 1 || !hit || hit.attr !== 'workRate' || hit.op !== 'mul') return null;
+    const value = finite(hit.v);
+    if (value == null || value <= 1) return null;
+    values.push(value);
+  }
+  const [first, second] = values;
+  if (first == null || second == null || first !== second) return null;
+  const pct = Math.round((first - 1) * 100);
+  return pct > 0 ? pct : null;
+}
+
 export function repairCostFacts(file: DatFile = DAT, eco: RepairEco = ECO): RepairCostFacts {
   const ecoHits: RepairEffect[] = [];
   const effectHits: RepairEffect[] = [];
@@ -156,5 +186,6 @@ export function repairCostFacts(file: DatFile = DAT, eco: RepairEco = ECO): Repa
     patch: patchOf(file, eco),
     otherRepairEffects: ecoHits.length + effectHits.length > 0 && !known,
     georgians,
+    saxonRepairRatePct: saxonRepairRatePct(eco),
   };
 }

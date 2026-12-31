@@ -33,6 +33,10 @@ export function RepairCosts({
   const data = facts ?? repairCostFacts();
   const patchLabel = formatRepairPatch(data.patch);
   const discount = data.georgians ? formatRepairDiscount(data.georgians.v) : null;
+  const saxonRatePct =
+    typeof data.saxonRepairRatePct === 'number' && Number.isInteger(data.saxonRepairRatePct) && data.saxonRepairRatePct > 0
+      ? data.saxonRepairRatePct
+      : null;
   const isNormal = patchLabel !== null && discount !== null && !data.otherRepairEffects;
 
   const isOwnGeorgians = currentCiv === GEORGIANS_EN;
@@ -107,7 +111,15 @@ export function RepairCosts({
           </p>
           <p>
             <strong className="bd-repair-source-k">团队加成</strong>
-            已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。
+            {saxonRatePct !== null ? (
+              <>
+                已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度；撒克逊团队加成使修理工修复速率{' '}
+                <span className="num nw">+{saxonRatePct}%</span>
+                （含建筑、船只与攻城武器），只加快修复速度，不改变建筑修复总费用。
+              </>
+            ) : (
+              '已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。'
+            )}
           </p>
           <div className="bd-repair-source-meta">
             <span className="bd-repair-patch num nw">{patchLabel}</span>

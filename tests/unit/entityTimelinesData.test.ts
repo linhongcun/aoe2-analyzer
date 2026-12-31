@@ -232,6 +232,13 @@ describe('实体更新日志分片：全目录映射、Schema 守卫、发布边
     const b = report.releaseBoundary!;
     expect([b.baselinePatchBuild, b.filteredEntries.length, b.emptiedGroupsRemoved.length, b.calibrations.length, b.noLogConverged.length]).toEqual([188329, 11, 8, 5, 2]);
     expect([civsShard.entities.Varangians!.status, unitsShard.pages['首领']!.status, unitsShard.idToPage['2708'], unitsShard.idToPage['2709']]).toEqual(['no-log', 'no-log', '首领', '首领']);
+    // 瓦兰吉人译名规范化（issue 2745）：三份分片与过滤审计报告均不含旧译名
+    for (const raw of [civsRaw, unitsRaw, buildingsRaw]) {
+      expect(raw.toString('utf8')).not.toContain('文德尔之遗');
+    }
+    const reportRaw = readFileSync('data/reports/entity-timelines-report.json', 'utf8');
+    expect(reportRaw).not.toContain('文德尔之遗');
+    expect(reportRaw).toContain('文德尔传承');
 
     const totalGzip = gzipSync(civsRaw, { level: 9 }).length + gzipSync(unitsRaw, { level: 9 }).length + gzipSync(buildingsRaw, { level: 9 }).length;
     expect(totalGzip).toBeLessThanOrEqual(MAX_GZIP_BYTES);

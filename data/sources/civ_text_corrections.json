@@ -162,5 +162,14 @@
         "note": "#2636：DE 188329 官方 _common/xs/Effects.xs:966-1035 (EffectFunction38/39: cInfantryClass + cArcherClass + cHandCannoneerClass) & bonEn[1] 实作用于全部徒步士兵（步兵、步弓手与掷矛手）。"
       }
     }
+  },
+  "Varangians": {
+    "ct": {
+      "original": "文德尔之遗 (骑士系可造成践踏伤害)",
+      "name_string_id": 517015,
+      "name_only": true,
+      "source": "https://raw.githubusercontent.com/SiegeEngineers/aoe2techtree/e56728e76b7d08301fba7b18d5f16bc8554c109a/data/locales/zh/strings.json",
+      "note": "#2745：文明介绍120210的译名与科技1473的名称517015不一致；仅统一名称为文德尔传承，保留原介绍的括号说明与英文。"
+    }
   }
 }
