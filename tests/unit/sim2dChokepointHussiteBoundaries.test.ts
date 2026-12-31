@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as scriptedMod from '../../src/domain/scriptedUnmodeled';
 import { detectScriptedUnmodeled } from '../../src/domain/scriptedUnmodeled';
 import {
   isChokepointMeleeBlockingBuilding,
@@ -347,6 +348,31 @@ describe('sim2d chokepoint defer, hussite cover dual-track, charge/trample & hea
         },
       ));
       expect(notifies, mode).toBe(0);
+    }
+  });
+
+  it('buildSim2dSpecialBundle forwards opponentHasBuildings to detectScriptedUnmodeled for field, ram garrison, and building garrison (issue 2762)', () => {
+    const spy = vi.spyOn(scriptedMod, 'detectScriptedUnmodeled');
+    try {
+      const wuArcher = mustRes({ uid: 1970, civ: 'Wu', age: 4, techs: [1080] });
+      const wuRam = mustRes({ uid: 1258, civ: 'Wu', age: 4, techs: [1080] });
+      const pal = mustRes({ uid: 569, civ: 'Franks', age: 4, techs: 'f' });
+      const castleB = buildFullGarrisonSlot({ civ: 'Spanish', age: 4, bid: 82, placement: 'front', garrison: [] });
+      const wuCastle = buildFullGarrisonSlot({ civ: 'Wu', age: 4, bid: 82, placement: 'front', garrison: [{ uid: 1970, count: 1, techs: [1080], entry: 'enter' }] });
+      const callsFor = (bBlds: Sim2dSpecialBuildingSlotContext[] | undefined) => {
+        spy.mockClear();
+        buildSim2dSpecialBundle(
+          ctx,
+          [{ resolved: wuArcher, count: 2 }, { resolved: wuRam, count: 1, ramGarrison: { resolved: wuArcher, countPerRam: 1 } }],
+          [{ resolved: pal, count: 2 }],
+          { a: [wuCastle], ...(bBlds ? { b: bBlds } : {}) },
+        );
+        return spy.mock.calls.filter(([arg]) => arg.civ === 'Wu').map(([arg]) => [arg.unit.id, arg.opponentHasBuildings]);
+      };
+      expect(callsFor([castleB])).toEqual([[1970, true], [1258, true], [1970, true], [1970, true]]);
+      expect(callsFor(undefined)).toEqual([[1970, false], [1258, false], [1970, false], [1970, false]]);
+    } finally {
+      spy.mockRestore();
     }
   });
 });

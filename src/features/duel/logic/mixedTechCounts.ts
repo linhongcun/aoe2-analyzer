@@ -7,7 +7,9 @@ import type { Core } from '../../../data';
 import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
 import { detectUnitUnmodeled } from '../../../domain/duelUnmodeled';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
-import { selectedTechsOf } from './duelSide';
+import { matchesScriptedTechUnit, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
+import type { Unit } from '../../../domain/types';
+import { selectedTechsOf, type Resolved } from './duelSide';
 import type { MixedSideView, MixedTechOption } from './mixedDuel';
 import type { MixedTechIssueAnalysis } from './mixedInvalidTechs';
 
@@ -65,25 +67,26 @@ function detectTech2dSpecialAndUnmodeled(
   input: MixedSideInput,
   sideView: MixedSideView,
   opt: MixedTechOption,
+  opponents?: readonly Unit[],
+  opponentHasBuildings?: boolean,
 ): { has2dSpecial: boolean; hasUnmodeledOnly: boolean } {
   let has2dSpecial = false;
   let hasUnmodeledOnly = false;
   const effAge = /^[1-4]$/.test(input.age) ? Number(input.age) : 4;
-  for (const rowIndex of opt.rows) {
-    const rv = sideView.rows[rowIndex];
-    const unit = rv?.unit;
-    if (!unit) continue;
-    const baseSel = rv.resolved ? selectedTechsOf(rv.resolved) : [];
+  const scanUnit = (unit: Unit, resolved: Resolved | undefined, excludeRowIndex?: number) => {
+    const baseSel = resolved ? selectedTechsOf(resolved) : [];
     const querySel = baseSel.some((x) => x.id === opt.t.id) ? baseSel : [...baseSel, opt.t];
     const allies = sideView.rows
-      .filter((other, idx) => idx !== rowIndex && other.unit && other.unit.id !== unit.id)
+      .filter((other, idx) => idx !== excludeRowIndex && other.unit && other.unit.id !== unit.id)
       .map((other) => other.unit!);
     const mechs = detectUnitUnmodeled({
       unit,
       civ: input.civ,
-      age: rv.resolved?.age ?? effAge,
+      age: resolved?.age ?? effAge,
       selectedTechs: querySel,
       allies,
+      opponents,
+      opponentHasBuildings,
       omitModeledMeleeTrample: true,
       omitModeledRangedSplash: true,
       omitModeledPassThrough: true,
@@ -91,6 +94,26 @@ function detectTech2dSpecialAndUnmodeled(
     for (const m of mechs) {
       if (m.sim2dMechId) has2dSpecial = true;
       else hasUnmodeledOnly = true;
+    }
+  };
+  for (const rowIndex of opt.rows) {
+    const rv = sideView.rows[rowIndex];
+    if (rv?.unit) scanUnit(rv.unit, rv.resolved, rowIndex);
+  }
+  const scriptedEntry = scriptedTechMechanism(opt.t.en);
+  if (scriptedEntry?.targets?.length) {
+    for (const rowIndex of opt.ramGarrisonRows ?? []) {
+      const rg = sideView.rows[rowIndex]?.ramGarrison;
+      if (rg?.unit && matchesScriptedTechUnit(scriptedEntry, rg.unit.id, rg.unit.cls)) {
+        scanUnit(rg.unit, rg.resolved);
+      }
+    }
+    for (const bIdx of opt.garrisonBuildingIndices ?? []) {
+      for (const gRow of sideView.buildings?.[bIdx]?.garrisonRows ?? []) {
+        if (!gRow.isRelic && gRow.unit && matchesScriptedTechUnit(scriptedEntry, gRow.unit.id, gRow.unit.cls)) {
+          scanUnit(gRow.unit, gRow.resolved);
+        }
+      }
     }
   }
   return { has2dSpecial, hasUnmodeledOnly };
@@ -100,9 +123,11 @@ function classifyEffectiveOrFallback(
   input: MixedSideInput,
   sideView: MixedSideView,
   opt: MixedTechOption,
+  opponents?: readonly Unit[],
+  opponentHasBuildings?: boolean,
 ): { bucket: 'effective' | 'unmodeled' | 'note-only'; category?: MixedTechEffectiveCategory } {
   if (opt.numeric || opt.buildingNumeric) return { bucket: 'effective', category: 'numeric' };
-  const { has2dSpecial, hasUnmodeledOnly } = detectTech2dSpecialAndUnmodeled(input, sideView, opt);
+  const { has2dSpecial, hasUnmodeledOnly } = detectTech2dSpecialAndUnmodeled(input, sideView, opt, opponents, opponentHasBuildings);
   if (has2dSpecial) return { bucket: 'effective', category: 'special' };
   if (
     opt.ballistics ||
@@ -119,7 +144,8 @@ function classifyEffectiveOrFallback(
   if (opt.passThrough) return { bucket: 'effective', category: 'pass-through' };
   if (opt.buildingGarrison || opt.buildingSpecial) return { bucket: 'effective', category: 'building' };
   if (opt.cost || opt.partial) return { bucket: 'effective', category: 'cost' };
-  if (hasUnmodeledOnly || opt.unmodeled) return { bucket: 'unmodeled' };
+  const isTargetScopedScripted = Boolean(scriptedTechMechanism(opt.t.en)?.targets?.length);
+  if (hasUnmodeledOnly || (!isTargetScopedScripted && opt.unmodeled)) return { bucket: 'unmodeled' };
   return { bucket: 'note-only' };
 }
 
@@ -154,8 +180,10 @@ export function buildMixedSideTechCountView(params: {
   input: MixedSideInput;
   sideView: MixedSideView;
   techAnalysis?: MixedTechIssueAnalysis | null;
+  opponents?: readonly Unit[];
+  opponentHasBuildings?: boolean;
 }): MixedSideTechCountView {
-  const { core, input, sideView, techAnalysis } = params;
+  const { core, input, sideView, techAnalysis, opponents, opponentHasBuildings } = params;
   const optById = new Map(sideView.techs.map((o) => [o.t.id, o]));
   const invalidIds = new Set<number>();
   const invalidRaws = new Set<string>();
@@ -216,7 +244,7 @@ export function buildMixedSideTechCountView(params: {
       continue;
     }
 
-    const res = classifyEffectiveOrFallback(input, sideView, opt);
+    const res = classifyEffectiveOrFallback(input, sideView, opt, opponents, opponentHasBuildings);
     if (res.bucket === 'effective') {
       effectiveCount++;
       switch (res.category) {

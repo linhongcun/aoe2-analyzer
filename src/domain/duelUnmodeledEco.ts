@@ -3,7 +3,7 @@
  * 100% 由固定 DAT 导出数据驱动，零硬编码单位或科技 ID 白名单。
  */
 import { DAT, type DatEco, type DatFile, type DatProjectileGuidanceScope } from './datEffects';
-import { matchesScriptedTechUnit, scriptedTechMechanism } from './scriptedUnmodeled';
+import { matchesScriptedTechUnit, matchesShipOrBuildingTarget, scriptedTechMechanism } from './scriptedUnmodeled';
 import type { Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
@@ -14,27 +14,28 @@ export interface TechChargeGrant {
   chargeEvent: number;
 }
 
-function aggregateEcoAttr(eco: readonly DatEco[] | undefined, unitId: number, attr: number) {
-  let addSum = 0,
-    mulProd = 1,
-    maxSet: number | null = null,
-    matched = false;
+const isUnitEco = (item: DatEco, unitId: number): item is DatEco & { v: number } =>
+  Boolean(item.t?.includes(unitId) && typeof item.v === 'number' && Number.isFinite(item.v));
+
+function aggregateEcoAttr(eco: readonly DatEco[] | undefined, unitId: number, attr: number): readonly [number, number, number | null] | null {
+  let addSum = 0, mulProd = 1, maxSet: number | null = null, matched = false;
   if (eco?.length) {
     for (const item of eco) {
-      if (item.a !== attr || !item.t?.includes(unitId) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
+      if (item.a !== attr || !isUnitEco(item, unitId)) continue;
       matched = true;
       if (item.op === 'add') addSum += item.v;
       else if (item.op === 'mul') mulProd *= item.v;
       else if (item.op === 'set') maxSet = maxSet === null ? item.v : Math.max(maxSet, item.v);
     }
   }
-  return { matched, addSum, mulProd, maxSet };
+  return matched ? [addSum, mulProd, maxSet] : null;
 }
 
 /** 针对单一属性号独立聚合 eco 效果净值，过滤正负抵消并严格区分 set 0 与正值 set。 */
 export function hasPositiveEcoAttr(eco: readonly DatEco[] | undefined, unitId: number, attr: number, minSet: number): boolean {
-  const { matched, addSum, mulProd, maxSet } = aggregateEcoAttr(eco, unitId, attr);
-  if (!matched) return false;
+  const agg = aggregateEcoAttr(eco, unitId, attr);
+  if (!agg) return false;
+  const [addSum, mulProd, maxSet] = agg;
   return addSum > EPS || mulProd > 1 + EPS || (maxSet !== null && (minSet > EPS ? maxSet >= minSet - EPS : maxSet > EPS));
 }
 
@@ -54,87 +55,56 @@ export function getProjectileGuidanceScope(techEn: string, dat: DatFile = DAT): 
 export const hasProjectileGuidance = (techEn: string, unitId: number): boolean => getProjectileGuidanceScope(techEn)?.units.includes(unitId) ?? false;
 
 type GuidanceScope = Pick<DatProjectileGuidanceScope, 'tracking' | 'speed'>;
-const guidanceMode = (s: GuidanceScope): 0 | 1 | 2 | null => (s.tracking && s.speed ? 0 : s.tracking ? 1 : s.speed ? 2 : null);
+function formatGuidance(s: GuidanceScope, kind: 0 | 1 | 2 | 3, techZh?: string): string | null {
+  const { tracking: t, speed: p } = s;
+  if (!t && !p) return null;
+  if (kind === 0) return `弹丸${t ? (p ? '追踪与提速' : '追踪') : '提速'}`;
+  const core = t && p ? '具备移动目标追踪并提升飞行速度' : t ? '具备移动目标追踪' : '飞行速度提升';
+  if (kind === 1) return `研究后该单位投射物${core}；面板数值${p ? '（含移速）' : ''}与 PK 伤害均未计入。`;
+  if (kind === 2) return `研究后本建筑投射物${core}；面板数值未计入。`;
+  const what = t && p ? '对移动目标的追踪提前量与弹丸飞行速度提升' : t ? '对移动目标的追踪提前量' : '飞行速度提升';
+  return `当前未计入弹丸${what}（已选科技「${techZh}」；未勾选该科技时本项不会触发）；面板与 PK 数值不变，对移动目标与${t ? '拉扯作战' : '远距离交火'}的实际命中表现可能更优。`;
+}
+export const projectileGuidanceLabel = (s: GuidanceScope): string | null => formatGuidance(s, 0);
+export const projectileGuidanceUnitScopeNote = (s: GuidanceScope): string | null => formatGuidance(s, 1);
+export const projectileGuidanceBuildingScopeNote = (s: GuidanceScope): string | null => formatGuidance(s, 2);
+export const projectileGuidanceDuelDetail = (s: GuidanceScope, techZh: string): string | null => formatGuidance(s, 3, techZh);
 
-export const projectileGuidanceLabel = (scope: GuidanceScope): string | null => {
-  const m = guidanceMode(scope);
-  return m === null ? null : (['弹丸追踪与提速', '弹丸追踪', '弹丸提速'] as const)[m];
-};
-
-export const projectileGuidanceUnitScopeNote = (scope: GuidanceScope): string | null => {
-  const m = guidanceMode(scope);
-  return m === null
-    ? null
-    : (
-        [
-          '研究后该单位投射物具备移动目标追踪并提升飞行速度；面板数值（含移速）与 PK 伤害均未计入。',
-          '研究后该单位投射物具备移动目标追踪；面板数值与 PK 伤害均未计入。',
-          '研究后该单位投射物飞行速度提升；面板数值（含移速）与 PK 伤害均未计入。',
-        ] as const
-      )[m];
-};
-
-export const projectileGuidanceBuildingScopeNote = (scope: GuidanceScope): string | null => {
-  const m = guidanceMode(scope);
-  return m === null
-    ? null
-    : (
-        [
-          '研究后本建筑投射物具备移动目标追踪并提升飞行速度；面板数值未计入。',
-          '研究后本建筑投射物具备移动目标追踪；面板数值未计入。',
-          '研究后本建筑投射物飞行速度提升；面板数值未计入。',
-        ] as const
-      )[m];
-};
-
-export const projectileGuidanceDuelDetail = (scope: GuidanceScope, techZh: string): string | null => {
-  const m = guidanceMode(scope);
-  if (m === null) return null;
-  const [what, tail] = (
-    [
-      ['弹丸对移动目标的追踪提前量与弹丸飞行速度提升', '对移动目标与拉扯作战'],
-      ['弹丸对移动目标的追踪提前量', '对移动目标与拉扯作战'],
-      ['弹丸飞行速度提升', '对移动目标与远距离交火'],
-    ] as const
-  )[m];
-  return `当前未计入${what}（已选科技「${techZh}」；未勾选该科技时本项不会触发）；面板与 PK 数值不变，${tail}的实际命中表现可能更优。`;
-};
-
-function applySeqOp(val: number, op: string, v: number): [number, boolean] {
-  if (op === 'set') return [v, true];
-  if (op === 'add') return [val + v, true];
-  if (op === 'mul') return [val * v, true];
-  return [val, false];
+function reduceSeqEcoAttr(eco: readonly DatEco[] | undefined, unitId: number, attr: number): number | null {
+  let matched = false, val = 0;
+  for (const item of eco ?? []) {
+    if (item.a !== attr || !isUnitEco(item, unitId)) continue;
+    const op = item.op;
+    if (op === 'set') { matched = true; val = item.v; }
+    else if (op === 'add') { matched = true; val += item.v; }
+    else if (op === 'mul') { matched = true; val *= item.v; }
+  }
+  return matched && Number.isFinite(val) ? val : null;
 }
 
 function hasAnyUnitMatchingAttr(eco: readonly DatEco[] | undefined, attr: number, pred: (unitId: number) => boolean): boolean {
   if (!eco?.length) return false;
-  const unitIds = new Set<number>();
-  for (const item of eco) if (item.a === attr && item.t?.length) for (const id of item.t) unitIds.add(id);
-  for (const id of unitIds) if (pred(id)) return true;
+  const seen = new Set<number>();
+  for (const item of eco) {
+    if (item.a !== attr || !item.t?.length) continue;
+    for (const id of item.t) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (pred(id)) return true;
+    }
+  }
   return false;
 }
 
 /** issue 1482 / issue 2045：按命令顺序解析近战伤害反弹比例（a:118），支持后续 set 0 / mul 0 / 负 add 抵消。 */
 export function resolveDamageReflectionRatio(eco: readonly DatEco[] | undefined, unitId: number): number {
-  if (!eco?.length) return 0;
-  let matched = false,
-    val = 0;
-  for (const item of eco) {
-    if (item.a !== 118 || !item.t?.includes(unitId) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
-    const [next, hit] = applySeqOp(val, item.op, item.v);
-    if (hit) {
-      matched = true;
-      val = next;
-    }
-  }
-  return matched && Number.isFinite(val) && val > EPS ? val : 0;
+  const val = eco?.length ? reduceSeqEcoAttr(eco, unitId, 118) : null;
+  return val !== null && val > EPS ? val : 0;
 }
 
 /** issue 1482：按命令顺序检测近战伤害反弹（a:118），支持后续 set 0 / mul 0 / 负 add 抵消。 */
-export function hasPositiveDamageReflection(eco: readonly DatEco[] | undefined, unitId: number): boolean {
-  return resolveDamageReflectionRatio(eco, unitId) > EPS;
-}
+export const hasPositiveDamageReflection = (eco: readonly DatEco[] | undefined, unitId: number): boolean =>
+  resolveDamageReflectionRatio(eco, unitId) > EPS;
 
 export const hasAnyPositiveDamageReflection = (eco: readonly DatEco[] | undefined): boolean =>
   hasAnyUnitMatchingAttr(eco, 118, (id) => hasPositiveDamageReflection(eco, id));
@@ -142,23 +112,11 @@ export const hasAnyPositiveDamageReflection = (eco: readonly DatEco[] | undefine
 /** issue 1482：解析科技赋予的充能攻击（a:62 chargeType 与伴生 a:61 chargeEvent），严格要求固有 baseChargeType <= 0。 */
 export function resolveTechChargeGrant(eco: readonly DatEco[] | undefined, unitId: number, baseChargeType = 0): TechChargeGrant | null {
   if (!eco?.length || typeof baseChargeType !== 'number' || !Number.isFinite(baseChargeType) || baseChargeType > EPS) return null;
-  let hasChargeTypeCmd = false,
-    ct = 0,
-    ce = 0;
-  for (const item of eco) {
-    if (!item.t?.includes(unitId) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
-    if (item.a === 62) {
-      const [next, hit] = applySeqOp(ct, item.op, item.v);
-      if (hit) {
-        hasChargeTypeCmd = true;
-        ct = next;
-      }
-    } else if (item.a === 61) {
-      [ce] = applySeqOp(ce, item.op, item.v);
-    }
-  }
-  const chargeType = Number.isFinite(ct) ? Math.trunc(ct) : 0;
-  return !hasChargeTypeCmd || chargeType <= 0 ? null : { chargeType, chargeEvent: Number.isFinite(ce) ? Math.trunc(ce) : 0 };
+  const ct = reduceSeqEcoAttr(eco, unitId, 62);
+  const chargeType = ct !== null ? Math.trunc(ct) : 0;
+  if (chargeType <= 0) return null;
+  const ce = reduceSeqEcoAttr(eco, unitId, 61);
+  return { chargeType, chargeEvent: ce !== null ? Math.trunc(ce) : 0 };
 }
 
 export const hasAnyPositiveTechCharge = (eco: readonly DatEco[] | undefined): boolean =>
@@ -166,10 +124,9 @@ export const hasAnyPositiveTechCharge = (eco: readonly DatEco[] | undefined): bo
 
 /** issue 1482：单发充能远程抑制冗余「额外弹矢」（零硬编码 ID）。 */
 export function isSingleShotChargeProjectileEco(eco: readonly DatEco[] | undefined, unitId: number, techCharge: TechChargeGrant | null): boolean {
-  if (!eco?.length || !techCharge || (techCharge.chargeType !== 6 && techCharge.chargeType !== 7)) return false;
-  if (hasPositiveEcoAttr(eco, unitId, 102, 1)) return false;
-  const { matched, addSum, mulProd, maxSet } = aggregateEcoAttr(eco, unitId, 107);
-  return matched && addSum <= EPS && mulProd <= 1 + EPS && maxSet !== null && maxSet >= 1 - EPS && maxSet <= 1 + EPS;
+  if (!eco?.length || !techCharge || (techCharge.chargeType !== 6 && techCharge.chargeType !== 7) || hasPositiveEcoAttr(eco, unitId, 102, 1)) return false;
+  const agg = aggregateEcoAttr(eco, unitId, 107);
+  return agg !== null && agg[0] <= EPS && agg[1] <= 1 + EPS && agg[2] !== null && agg[2] >= 1 - EPS && agg[2] <= 1 + EPS;
 }
 
 /** 统一裁剪按固定数据限定单位作用域的未建模科技。 */
@@ -210,13 +167,7 @@ export function allowsRangedChargeTarget(
   opponents?: readonly Unit[],
   opponentHasBuildings?: boolean,
 ): boolean {
-  const target = unit.chargeTarget;
-  if (typeof target !== 'number' || !Number.isInteger(target) || target <= 0) return true;
-  if ((target & 0xbf) !== 0) return true;
-  const hasKnownOpponent = (opponents !== undefined && opponents.length > 0) || opponentHasBuildings === true;
-  if (hasKnownOpponent) {
-    if (opponentHasBuildings === true && (target & 0x100) !== 0) return true;
-    return (target & 0x40) !== 0 && Boolean(opponents?.some((o) => o.cls.includes(16)));
-  }
-  return (target & 0x40) !== 0 && unit.cls.includes(16);
+  const t = unit.chargeTarget;
+  if (typeof t !== 'number' || !Number.isInteger(t) || t <= 0 || (t & 0xbf) !== 0) return true;
+  return matchesShipOrBuildingTarget((t & 0x40) !== 0, (t & 0x100) !== 0, Boolean(opponents?.length) || opponentHasBuildings === true, unit, opponents, opponentHasBuildings);
 }

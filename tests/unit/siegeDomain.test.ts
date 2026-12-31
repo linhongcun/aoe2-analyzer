@@ -491,4 +491,24 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
       expect(siegeBoundaryNotes(u, u.civs[0] ?? 'Danes').some((n) => n.startsWith('未计入对建筑的')), String(u.id)).toBe(false);
     }
   });
+
+  it('siegeBoundaryNotes 对吴国卧虎与赤壁战术精确归属（issue 2762，不误标 1948）', () => {
+    const tiger = '未计吴国卧虎副弹。';
+    const redCliff = '未计吴国赤壁战术对建筑持续火伤。';
+    expect(siegeBoundaryNotes(CORE.unitById[1942]!, 'Wu')).toContain(tiger);
+    expect(siegeBoundaryNotes(CORE.unitById[1942]!, 'Wu')).not.toContain(redCliff);
+    expect(siegeBoundaryNotes(CORE.unitById[1948]!, 'Wu')).toContain(tiger);
+    expect(siegeBoundaryNotes(CORE.unitById[1948]!, 'Wu')).not.toContain(redCliff);
+    expect(siegeBoundaryNotes(CORE.unitById[1968]!, 'Wu')).toContain(redCliff);
+    expect(siegeBoundaryNotes(CORE.unitById[1970]!, 'Wu')).toContain(redCliff);
+    expect(siegeBoundaryNotes(CORE.unitById[1968]!, 'Wu')).not.toContain(tiger);
+    expect(siegeBoundaryNotes(CORE.unitById[1970]!, 'Wu')).not.toContain(tiger);
+    for (const civ of ['Wei', 'Shu', 'Franks', '']) {
+      for (const id of [1942, 1948, 1968, 1970]) {
+        const notes = siegeBoundaryNotes(CORE.unitById[id]!, civ);
+        expect(notes, `${civ}:${id}`).not.toContain(tiger);
+        expect(notes, `${civ}:${id}`).not.toContain(redCliff);
+      }
+    }
+  });
 });

@@ -68,13 +68,11 @@ function getActiveCivBonuses(civ: string, age: number, selectedTechs: readonly T
 
 function applyEffectiveCombatAbility(
   baseCa: number | undefined, unitId: number, activeCivBonuses: readonly { eco: readonly DatEco[] }[],
-  selectedTechs: readonly Tech[], civMask?: number, techMask?: number,
+  selectedTechs: readonly Tech[], civMask = 32, techMask = 32,
 ): number {
   let ca = normalizeCombatAbility(baseCa);
-  if (civMask === undefined || (civMask & 32) !== 0) {
-    for (const e of activeCivBonuses) if ((getEcoAttrMask(e.eco) & 32) !== 0) ca = applyCombatAbilityEco(ca, e.eco, unitId);
-  }
-  if (techMask === undefined || (techMask & 32) !== 0) {
+  if ((civMask & 32) !== 0) for (const e of activeCivBonuses) if ((getEcoAttrMask(e.eco) & 32) !== 0) ca = applyCombatAbilityEco(ca, e.eco, unitId);
+  if ((techMask & 32) !== 0) {
     for (const t of selectedTechs) {
       const eco = DAT.techs[t.en]?.eco;
       if ((getEcoAttrMask(eco) & 32) !== 0) ca = applyCombatAbilityEco(ca, eco, unitId);
@@ -104,13 +102,13 @@ export function applicableUnmodeledTechIds(
     const eco = DAT.techs[t.en]?.eco;
     const mask = getEcoAttrMask(eco);
     if (
-      mask !== 0 &&
-      (((mask & 1) !== 0 && hasPositiveSplash(eco, unitId)) ||
-        ((mask & 2) !== 0 && hasPositiveExtraProjectiles(eco, unitId)) ||
-        ((mask & 4) !== 0 && hasPositiveRegen(eco, unitId)) ||
-        ((mask & 8) !== 0 && hasPositiveDamageReflection(eco, unitId)) ||
-        ((mask & 16) !== 0 && resolveTechChargeGrant(eco, unitId, baseChargeType) !== null) ||
-        ((mask & 32) !== 0 && unmodeledCombatAbilitySig(applyCombatAbilityEco(normBase, eco!, unitId)) !== baseSig))
+      mask &&
+      ((mask & 1 && hasPositiveSplash(eco, unitId)) ||
+        (mask & 2 && hasPositiveExtraProjectiles(eco, unitId)) ||
+        (mask & 4 && hasPositiveRegen(eco, unitId)) ||
+        (mask & 8 && hasPositiveDamageReflection(eco, unitId)) ||
+        (mask & 16 && resolveTechChargeGrant(eco, unitId, baseChargeType) !== null) ||
+        (mask & 32 && unmodeledCombatAbilitySig(applyCombatAbilityEco(normBase, eco!, unitId)) !== baseSig))
     ) ids.add(t.id);
   }
   return ids;
@@ -143,21 +141,13 @@ function detectChargeMechanism(
       return mech('charge', '充能多箭齐射', '当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射；实战爆发输出通常高于此处估算。', undefined, rcMechId);
     }
     const target = unit.chargeTarget;
-    const hasShipOpponent = opponents?.some((o) => o.cls.includes(16)) ?? false;
     const buildingChargeOnly =
-      typeof target === 'number' &&
-      Number.isInteger(target) &&
-      target > 0 &&
-      (target & 0xbf) === 0 &&
-      (target & 0x100) !== 0 &&
-      opponentHasBuildings === true &&
-      !hasShipOpponent;
-    const detail = buildingChargeOnly
-      ? typeof unit.chargeEvent === 'number' && unit.chargeEvent > 0
-        ? `当前仅按基础主攻击逐击结算，未计入对建筑的 ${unit.chargeEvent} 格远程充能攻击（火炬弹丸）；实战拆建输出或压制能力可能高于此处估算。`
-        : '当前仅按基础主攻击逐击结算，未计入对建筑的远程充能攻击；实战拆建输出或压制能力可能高于此处估算。'
-      : '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。';
-    return mech('charge', '充能远程攻击', detail, undefined, rcMechId);
+      typeof target === 'number' && Number.isInteger(target) && target > 0 && (target & 0x1bf) === 0x100 &&
+      opponentHasBuildings === true && !opponents?.some((o) => o.cls.includes(16));
+    const chargeDesc = buildingChargeOnly
+      ? `对建筑的${typeof unit.chargeEvent === 'number' && unit.chargeEvent > 0 ? ` ${unit.chargeEvent} 格远程充能攻击（火炬弹丸）` : '远程充能攻击'}；实战拆建输出或压制能力`
+      : '充能远程攻击；实战输出或压制能力';
+    return mech('charge', '充能远程攻击', `当前仅按基础主攻击逐击结算，未计入${chargeDesc}可能高于此处估算。`, undefined, rcMechId);
   }
   return mech('charge', '充能特殊机制', '当前未计入该单位的充能特殊机制；实战表现可能偏离此处估算。');
 }
@@ -206,15 +196,15 @@ export function detectUnitUnmodeled(input: {
       : `当前仅按常规近战主攻击结算，未计入额外远程弹矢伤害${note}；实战输出通常高于此处估算。`;
   const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1 && modeledFullProjectiles(unit) <= 1;
   const civMulti = (civMask & 2) !== 0 && activeCivBonuses.some((e) => hasPositiveExtraProjectiles(e.eco, unit.id));
-  const secondaryStaticModeled = unit.secondaryProjectile ? (unit.secondaryProjectile.passThrough ? ('single-target-only' as const) : ('full' as const)) : undefined;
-  const withSecondaryModeled = (item: UnmodeledMechanism): UnmodeledMechanism => ({ ...item, ...(secondaryStaticModeled ? { staticModeled: secondaryStaticModeled } : {}) });
+  const secMode = unit.secondaryProjectile ? (unit.secondaryProjectile.passThrough ? 'single-target-only' : 'full') : undefined;
+  const pushMulti = (item: UnmodeledMechanism) => out.push(secMode ? { ...item, staticModeled: secMode } : item);
   if (intrinsicMulti || civMulti) {
     const multiSim2d: Sim2dSpecialMechId | undefined = unit.secondaryProjectile || isOrganGunScatter(unit) ? 'secondary-projectile' : undefined;
-    out.push(withSecondaryModeled(mech('multi-projectile', '多弹丸 / 副弹丸', multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : ''), undefined, multiSim2d)));
+    pushMulti(mech('multi-projectile', '多弹丸 / 副弹丸', multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : ''), undefined, multiSim2d));
   }
   forTechBit(2, (tech, eco) => {
     if (!hasPositiveExtraProjectiles(eco, unit.id) || isSingleShotChargeProjectileEco(eco, unit.id, techChargeById.get(tech.id) ?? null)) return;
-    out.push(withSecondaryModeled(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech, unit.secondaryProjectile ? 'secondary-projectile' : undefined)));
+    pushMulti(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech, unit.secondaryProjectile ? 'secondary-projectile' : undefined));
   });
 
   // 3. 践踏 / 溅射伤害
@@ -224,11 +214,12 @@ export function detectUnitUnmodeled(input: {
       unit.chargeType === 3 && unit.chargeEvent === 1 && (unit.blastDamage ?? 0) > 0 ? 'charge-attack'
         : unit.rng <= 1 && unit.blastAttackLevel === 130 && (unit.blastDamage ?? 0) > 0 ? 'melee-pass-through'
           : undefined;
+    const splashDetail = (note: string) => `当前按单体逐击结算，未计入范围践踏/溅射伤害${note}；群战表现可能明显强于此处估算。`;
     if (unit.blast > 0 || ((civMask & 1) !== 0 && activeCivBonuses.some((e) => hasPositiveSplash(e.eco, unit.id)))) {
-      out.push(mech('splash', '固有溅射伤害', '当前按单体逐击结算，未计入范围践踏/溅射伤害；群战表现可能明显强于此处估算。', undefined, splashMech));
+      out.push(mech('splash', '固有溅射伤害', splashDetail(''), undefined, splashMech));
     }
     forTechBit(1, (tech, eco) => {
-      if (hasPositiveSplash(eco, unit.id)) out.push(mech('splash', '践踏 / 溅射伤害', `当前按单体逐击结算，未计入范围践踏/溅射伤害${techClause(tech)}；群战表现可能明显强于此处估算。`, tech));
+      if (hasPositiveSplash(eco, unit.id)) out.push(mech('splash', '践踏 / 溅射伤害', splashDetail(techClause(tech)), tech));
     });
   }
 
@@ -283,7 +274,7 @@ export function detectUnitUnmodeled(input: {
   }
 
   // 16. 脚本驱动未建模机制
-  for (const s of detectScriptedUnmodeled({ unit, civ, selectedTechs, allies, opponents })) {
+  for (const s of detectScriptedUnmodeled({ unit, civ, selectedTechs, allies, opponents, opponentHasBuildings })) {
     const sim2dMechId = mapScriptedSim2dMechId(s);
     out.push({ kind: s.kind, pill: s.pill, detail: s.detail, ...(s.techId !== undefined ? { techId: s.techId } : {}), ...(s.techEn !== undefined ? { techEn: s.techEn } : {}), ...(sim2dMechId ? { sim2dMechId } : {}) });
   }
@@ -296,23 +287,14 @@ export function collectDuelUnmodeled(
 ): DuelUnmodeledEntry[] {
   const seen = new Set<string>(), out: DuelUnmodeledEntry[] = [];
   for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]!, key = `${entry.side}:${entry.unit.id}`;
+    const entry = entries[i]!, { side, badge, unit, civ, rowIndex, count, fighter } = entry, key = `${side}:${unit.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const allies = entries.filter((e, idx) => idx !== i && e.side === entry.side && e.unit.id !== entry.unit.id).map((e) => e.unit);
-    const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
+    const allies = entries.filter((e, idx) => idx !== i && e.side === side && e.unit.id !== unit.id).map((e) => e.unit);
+    const opponents = entries.filter((e) => e.side !== side).map((e) => e.unit);
     const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents, ...options });
     if (mechanisms.length) {
-      out.push({
-        side: entry.side,
-        badge: entry.badge,
-        unit: entry.unit,
-        civ: entry.civ,
-        mechanisms,
-        ...(entry.rowIndex !== undefined ? { rowIndex: entry.rowIndex } : {}),
-        ...(entry.count !== undefined ? { count: entry.count } : {}),
-        ...(entry.fighter ? { fighter: entry.fighter } : {}),
-      });
+      out.push({ side, badge, unit, civ, mechanisms, ...(rowIndex !== undefined ? { rowIndex } : {}), ...(count !== undefined ? { count } : {}), ...(fighter ? { fighter } : {}) });
     }
   }
   return out;

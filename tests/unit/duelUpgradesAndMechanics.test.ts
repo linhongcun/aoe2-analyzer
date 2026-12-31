@@ -11,7 +11,7 @@ import { applicableTrainingTechs, quoteTraining, selectTrainingIds } from '../..
 import { applicableUnmodeledTechIds, collectDuelUnmodeled, detectUnitUnmodeled } from '../../src/domain/duelUnmodeled';
 import { varangianGold } from '../../src/domain/generateResource';
 import { duelToTrainTotal } from '../../src/domain/productionTransfer';
-import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
+import { detectScriptedUnmodeled, SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
 import { applicableSimCostTechs, presetCostTechIds } from '../../src/domain/simEffectiveCost';
 import { allNumeric, makeSimContext, presetUpTo, simTechs, simulate, type SimContext } from '../../src/domain/simulator';
 import { classifyTechDataConsumption } from '../../src/domain/techDataConsumption';
@@ -198,10 +198,22 @@ describe('满科技未建模盲区、马普切 1380、瓦兰吉产金/标注、�
       pickIds('f', CORE.unitById[359]!, 'Saxons', 4).ids.has(1464), pickIds('c', CORE.unitById[359]!, 'Saxons', 3).ids.has(1464),
     ]).toEqual([true, false, true, false, true, false, true, false, true, false]);
     const wuTechs = [...pickIds('f', CORE.unitById[1970]!, 'Wu', 4).ids].map((id) => CORE.techById[id]!);
+    const galley = CORE.unitById[442]!;
+    const demoShip = CORE.unitById[528]!;
+    const newPill = '对船与建筑火伤 · 赤壁战术';
     expect([
-      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [CORE.unitById[442]!] }).some((m) => m.pill === '对船火焰伤害 · 赤壁战术'),
+      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [galley] }).some((m) => m.pill === newPill),
       detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [champ] }).some((m) => m.techId === 1080),
-    ]).toEqual([true, false]);
+      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [], opponentHasBuildings: true }).some((m) => m.pill === newPill),
+      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [champ], opponentHasBuildings: true }).some((m) => m.pill === newPill),
+      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponents: [], opponentHasBuildings: false }).some((m) => m.techId === 1080),
+      detectUnitUnmodeled({ unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs }).some((m) => m.techId === 1080),
+      detectUnitUnmodeled({ unit: demoShip, civ: 'Wu', age: 4, selectedTechs: [CORE.techById[1080]!] }).some((m) => m.pill === newPill),
+      detectScriptedUnmodeled({ unit: CORE.unitById[1968]!, civ: 'Wu', selectedTechs: [CORE.techById[1080]!], opponents: [], opponentHasBuildings: true }).map((m) => m.pill),
+      detectScriptedUnmodeled({ unit: CORE.unitById[1968]!, civ: 'Wu', selectedTechs: [CORE.techById[1080]!], opponents: [champ], opponentHasBuildings: false }),
+      collectDuelUnmodeled([{ side: 'a', badge: 'A1', unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponentHasBuildings: true }])[0]?.mechanisms.some((m) => m.pill === newPill),
+      collectDuelUnmodeled([{ side: 'a', badge: 'A1', unit: CORE.unitById[1970]!, civ: 'Wu', age: 4, selectedTechs: wuTechs, opponentHasBuildings: false }]).some((e) => e.mechanisms.some((m) => m.techId === 1080)),
+    ]).toEqual([true, false, true, true, false, false, true, [newPill], [], true, false]);
 
     const halbRank = buildUnitCivRank(ctx, CORE.unitById[359]!, 4);
     expect([

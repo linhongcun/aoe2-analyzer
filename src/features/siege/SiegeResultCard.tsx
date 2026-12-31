@@ -419,7 +419,6 @@ export function SiegeResultCard({
           extraHowNotes={
             traction ? (
               <div className="siege-how" data-testid="siege-how">
-                {config.civ === 'Wu' && <p className="siege-wu-note">未计吴国卧虎副弹。</p>}
                 <p>假设每台主弹都命中。目录准确度为 30%，不是对这座建筑的实战命中率，不用于折算耗时。</p>
                 <p>
                   首轮在 <span className="num">0</span> 游戏秒，随后每隔 <span className="num">{formatSiegeSeconds(resolvedInterval)}</span> 游戏秒齐射。不含走位、展开、前摇、弹道飞行、维修或反击。

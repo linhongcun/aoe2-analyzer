@@ -5,7 +5,10 @@
  * 自身 1-TC 农民参考、通用五目标攻城（dciv=''）、火炮术 +2 格（12/13/14 格）、
  * 2 组自身 2D 自检与按键增量 URL 补丁。
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { StrategyFastImperialResults } from '../../src/features/strategy/components/StrategyFastImperialResults';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { civs } from '../../src/data';
@@ -429,5 +432,59 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
     const tp0Curve = buildFastImperialGoldCurve({ civ: 'Turks', core: CORE, state: tp0.st, ageUp: tp0.ageUp, chem: tp0.chem, timeline: tp0.timeline, access: tp0.access, wallGold: tp0.wallGold });
     expect(tp0Curve.points.length).toBeGreaterThanOrEqual(1);
     expect(tp0Curve.signedFinalBalance).toBe(7800);
+  });
+
+  it('prices South American settlement civs with 1 settlement, Muisca Tech 1368 discount, and .num.nw disclosure spans (issue 2762)', () => {
+    const baseDisclosure = '按升封建最小硬前置计 1 座聚落（125 木，替代磨坊与伐木场）；若实战另建第 2 座聚落分管林/金区另增 125 木，自带人口未折抵房木。';
+    const muiscaDisclosure = '按升封建最小硬前置计 1 座聚落（折后 84 木，替代磨坊与伐木场）；若实战另建第 2 座聚落另增 84 木，自带人口未折抵房木。';
+    const settlementHits: string[] = [];
+    for (const c of civs) {
+      const ledger = computePrereqWoodLedger(c.en, CORE, trees);
+      if (ledger.buildingIds.includes(2556)) settlementHits.push(c.en);
+    }
+    expect(settlementHits.sort()).toEqual(['Incas', 'Mapuche', 'Muisca', 'Tupi']);
+    for (const en of ['Incas', 'Mapuche', 'Tupi']) {
+      expect(computePrereqWoodLedger(en, CORE, trees)).toMatchObject({
+        baseWood: 1275,
+        effectiveWood: 1200,
+        savedWood: 75,
+        buildingIds: [2556, 103, 84, 209, 49, 12, 87],
+        disclosure: baseDisclosure,
+      });
+    }
+    expect(computePrereqWoodLedger('Muisca', CORE, trees)).toMatchObject({
+      baseWood: 1275,
+      effectiveWood: 1159,
+      savedWood: 116,
+      buildingIds: [2556, 103, 84, 209, 49, 12, 87],
+      disclosure: muiscaDisclosure,
+    });
+    expect(computePrereqWoodLedger('Khmer', CORE, trees)).toMatchObject({ buildingIds: [87, 209], effectiveWood: 375, savedWood: 900 });
+    expect(computePrereqWoodLedger('Armenians', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
+    expect(computePrereqWoodLedger('Georgians', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
+    expect(computePrereqWoodLedger('Poles', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
+    expect(computePrereqWoodLedger('Malians', CORE, trees)).toMatchObject({ effectiveWood: 1084, savedWood: 191 });
+
+    for (const [en, expectedText, expectedSpans] of [
+      ['Muisca', muiscaDisclosure, ['1 座', '84 木', '2 座', '84 木']],
+      ['Incas', baseDisclosure, ['1 座', '125 木', '2 座', '125 木']],
+    ] as const) {
+      const f = runFull(en);
+      const html = renderToStaticMarkup(createElement(StrategyFastImperialResults, {
+        core: CORE, civ: en, state: f.st, access: f.access, ageUp: f.ageUp,
+        prereqWood: computePrereqWoodLedger(en, CORE, trees),
+        chem: f.chem, route: f.route,
+        goldExp: getArenaGoldExposureSnapshot(modelOf('1v1'), '1v1', f.st.drole),
+        timeline: f.timeline, wallGold: f.wallGold,
+        selfVil: computeSelfVillagerRef(en, f.st.aimp, f.st.post, CORE),
+        rangeDiff: computeSafeRangeDiff(CORE, f.st.se, f.st.gart, f.st.gsu, f.access),
+        siege: computeFastImperialSiege(f.st, en, CORE, trees, f.access),
+        invalidParams: new Set<string>(),
+      }));
+      const m = html.match(/<p class="st-note-warn st-fi-mt">([\s\S]*?)<\/p>/);
+      expect(m, en).toBeTruthy();
+      expect(m![1]!.replace(/<[^>]+>/g, ''), en).toBe(expectedText);
+      expect([...m![1]!.matchAll(/<span class="num nw">([^<]+)<\/span>/g)].map((x) => x[1]), en).toEqual(expectedSpans);
+    }
   });
 });

@@ -1,4 +1,8 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { MixedTechOptionContent } from '../../src/features/duel/components/MixedTechReceipt';
+import { formatMixedTechEffectText } from '../../src/features/duel/components/MixedSideEditor';
 import { CORE } from '../../src/data/core';
 import { DUEL_DEFAULT_SEED } from '../../src/domain/duelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
@@ -477,5 +481,51 @@ describe('mixedTechReceipt unified per-row hints & telemetry cross-check', () =>
       expect(transfer.to).toContain('1012');
     }
     expect(r1.aView.rows[0]!.resolved!.training.price.cost).toEqual(r2.aView.rows[0]!.resolved!.training.price.cost);
+  });
+
+  it('handles Wu 1080 targetGarrison and preserves non-target garrison option receipts (issue 2762)', () => {
+    const castleGar = (uid: string, qty: string, entry: 'enter' | 'created') => [{ bid: '82', pos: 'front' as const, garrison: [{ uid, qty, entry }] }];
+    const renderOpt = (input: MixedSideInput, techId: number, opp: MixedTechReceiptContext) => {
+      const sv = resolveMixedSide(ctx, CORE, input, 'a');
+      const opt = sv.techs.find((o) => o.t.id === techId)!;
+      const html = renderToStaticMarkup(createElement(MixedTechOptionContent, { ctx, side: 'a', opt, input, sideView: sv, receiptCtx: opp, formatLegacyEffect: formatMixedTechEffectText }));
+      return { receipt: buildMixedTechOptionReceipt({ ctx, side: 'a', opt, input, sideView: sv, receiptCtx: opp }), html };
+    };
+    const opps: readonly [string, MixedTechReceiptContext, boolean][] = [
+      ['pending', { phase: 'idle', predictedOverCap: false, outcome: null }, false],
+      ['land', { phase: 'idle', predictedOverCap: false, outcome: null, opponents: [CORE.unitById[569]!], opponentHasBuildings: false }, false],
+      ['ship', { phase: 'idle', predictedOverCap: false, outcome: null, opponents: [CORE.unitById[442]!], opponentHasBuildings: false }, true],
+      ['castle', { phase: 'idle', predictedOverCap: false, outcome: null, opponents: [], opponentHasBuildings: true }, true],
+    ];
+    const setups: readonly [string, MixedSideInput, boolean][] = [
+      ['field', { civ: 'Wu', age: '4', techs: ['1080'], rows: [{ uid: '1970', qty: '20' }] }, true],
+      ['field+gar', { civ: 'Wu', age: '4', techs: ['1080'], rows: [{ uid: '1970', qty: '20' }], buildings: castleGar('1970', '1', 'enter') }, true],
+      ['pure-gar', { civ: 'Wu', age: '4', techs: ['1080'], rows: [], buildings: castleGar('1970', '1', 'enter') }, false],
+    ];
+    for (const [label, input, hasField] of setups) {
+      for (const [oName, oCtx, hit] of opps) {
+        const { receipt, html } = renderOpt(input, 1080, oCtx);
+        expect(html, `${label}/${oName}`).not.toContain('弹出驻军战斗数值计入');
+        expect(receipt.pills, `${label}/${oName}`).toEqual(hit ? [{ text: '未建模', tone: 'warn' }] : []);
+        if (hit && hasField) expect(receipt.segments.map((s) => s.text), `${label}/${oName}`).toContain('对船与建筑火伤');
+        if (hit && label !== 'field') expect(receipt.segments.find((s) => s.kind === 'garrison')?.text, `${label}/${oName}`).toBe('对船与建筑火伤');
+        if (!hit) expect(receipt.segments.find((s) => s.kind === 'excluded')?.rowCodes, `${label}/${oName}`).toEqual(
+          label === 'pure-gar' ? ['驻军（建筑 1）'] : label === 'field+gar' ? ['A1', '驻军（建筑 1）'] : ['A1'],
+        );
+      }
+    }
+    const landCtx: MixedTechReceiptContext = { phase: 'idle', predictedOverCap: false, outcome: null, opponents: [CORE.unitById[569]!], opponentHasBuildings: false };
+    const nonTargets: readonly [MixedSideInput, number, string][] = [
+      [{ civ: 'Khmer', age: '4', techs: ['623'], rows: [], buildings: castleGar('1122', '2', 'created') }, 623, '弹出驻军战斗数值计入'],
+      [{ civ: 'Saxons', age: '4', techs: ['1464'], rows: [], buildings: castleGar('359', '2', 'enter') }, 1464, '弹出驻军战斗数值计入'],
+      [{ civ: 'Shu', age: '4', techs: ['1070'], rows: [], buildings: castleGar('359', '2', 'enter') }, 1070, '弹出驻军战斗数值计入'],
+      [{ civ: 'Wu', age: '4', techs: ['199'], rows: [], buildings: castleGar('1970', '1', 'enter') }, 199, '防御建筑战斗数值计入'],
+      [{ civ: 'Wu', age: '4', techs: ['211', '212'], rows: [], buildings: castleGar('1970', '1', 'enter') }, 212, '弹出驻军战斗数值计入'],
+    ];
+    for (const [inp, tid, expectedText] of nonTargets) {
+      const { receipt, html } = renderOpt(inp, tid, landCtx);
+      expect(receipt.useLegacyFixedFormat, `${inp.civ}/${tid}`).toBe(true);
+      expect(html, `${inp.civ}/${tid}`).toContain(expectedText);
+    }
   });
 });

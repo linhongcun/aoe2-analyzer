@@ -3,6 +3,7 @@ import raw from '../../data/game/scripted_unmodeled_mechanisms.json';
 import type { Tech, Unit } from './types';
 
 export type ScriptedUnmodeledKind = 'kill-scaling' | 'aura' | 'on-hit' | 'damaged-bonus' | 'regen' | 'death-explosion';
+export type ScriptedUnmodeledTarget = 'ship' | 'building';
 
 export interface ScriptedUnitMechanismEntry {
   id: string; kind: ScriptedUnmodeledKind; civs: readonly string[]; units: readonly number[];
@@ -10,7 +11,7 @@ export interface ScriptedUnitMechanismEntry {
 }
 export interface ScriptedTechMechanismEntry {
   techEn: string; techId: number; kind: ScriptedUnmodeledKind; units?: readonly number[];
-  armorClasses?: readonly number[]; shipTargetOnly?: boolean; label: string; detail: string;
+  armorClasses?: readonly number[]; targets?: readonly ScriptedUnmodeledTarget[]; label: string; detail: string;
 }
 export interface ScriptedUnmodeledData {
   meta: { patch: string; verifiedDate: string; source: string };
@@ -35,13 +36,22 @@ export function hasScriptedUnmodeledTechForUnit(techEn: string, unitId: number, 
   return entry ? matchesScriptedTechUnit(entry, unitId, unitCls) : false;
 }
 
-const allowsShipOnlyTarget = (unit: Pick<Unit, 'cls'>, opponents?: readonly Unit[]) =>
-  opponents?.length ? opponents.some((o) => o.cls.includes(SHIP_ARMOR_CLASS)) : unit.cls.includes(SHIP_ARMOR_CLASS);
+export const matchesShipOrBuildingTarget = (
+  ship: boolean,
+  bldg: boolean,
+  hasCtx: boolean,
+  unit: Pick<Unit, 'cls'>,
+  opponents?: readonly Unit[],
+  opponentHasBuildings?: boolean,
+): boolean =>
+  hasCtx
+    ? (bldg && opponentHasBuildings === true) || (ship && Boolean(opponents?.some((o) => o.cls.includes(SHIP_ARMOR_CLASS))))
+    : ship && unit.cls.includes(SHIP_ARMOR_CLASS);
 
 export function detectScriptedUnmodeled(input: {
-  unit: Pick<Unit, 'id' | 'cls'>; civ: string; selectedTechs: readonly Tech[]; allies?: readonly Unit[]; opponents?: readonly Unit[];
+  unit: Pick<Unit, 'id' | 'cls'>; civ: string; selectedTechs: readonly Tech[]; allies?: readonly Unit[]; opponents?: readonly Unit[]; opponentHasBuildings?: boolean;
 }): ScriptedDetectedMechanism[] {
-  const { unit, civ, selectedTechs, allies, opponents } = input;
+  const { unit, civ, selectedTechs, allies, opponents, opponentHasBuildings } = input;
   const out: ScriptedDetectedMechanism[] = [];
   for (const e of SCRIPTED_UNMODELED_DATA.units) {
     if (!e.civs.includes(civ) || !e.units.includes(unit.id)) continue;
@@ -52,7 +62,17 @@ export function detectScriptedUnmodeled(input: {
   for (const tech of selectedTechs) {
     const e = TECH_BY_EN.get(tech.en);
     if (!e || !tech.civs.includes(civ) || !matchesScriptedTechUnit(e, unit.id, unit.cls)) continue;
-    if (e.shipTargetOnly && !allowsShipOnlyTarget(unit, opponents)) continue;
+    if (
+      e.targets?.length &&
+      !matchesShipOrBuildingTarget(
+        e.targets.includes('ship'),
+        e.targets.includes('building'),
+        Boolean(opponents?.length) || opponentHasBuildings !== undefined,
+        unit,
+        opponents,
+        opponentHasBuildings,
+      )
+    ) continue;
     out.push({ kind: e.kind, pill: `${e.label} · ${tech.zh}`, detail: e.detail, techId: tech.id, techEn: tech.en });
   }
   return out;
