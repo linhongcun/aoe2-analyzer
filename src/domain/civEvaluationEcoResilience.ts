@@ -6,7 +6,7 @@
  */
 import { buildingAge, trainingUnitAge } from './availabilityAge';
 import { ALL_MIL_BRANCHES } from './civEvaluationPool';
-import type { CivEvalContext, EvalAge, GoldState } from './civEvaluationTypes';
+import type { CivEvalContext, EvalAge, GenerateResourceLite, GoldState } from './civEvaluationTypes';
 import { DAT } from './datEffects';
 import type { CivEcoRow } from './ecoTypes';
 import { MARKET_DATA, marketHasGuilds } from './market';
@@ -197,6 +197,26 @@ export function collectEcoUnmodeled(
 }
 
 /** Independent raw-score component for market fees, relic bonuses, combat gold units, and passive gold streams under goldState='none'. */
+export function isGenerateResourceActiveForCiv(
+  gen: GenerateResourceLite,
+  core: Pick<CivEvalContext['core'], 'techById'>,
+  resMul: number,
+  civEn: string,
+  age: EvalAge,
+): boolean {
+  const base = gen.resources?.[String(resMul)]?.base ?? 0;
+  if (Number.isFinite(base) && base > 0) return true;
+  return (gen.modifiers ?? []).some(
+    (m) =>
+      m.res === resMul &&
+      m.civ === civEn &&
+      Number.isFinite(m.v) &&
+      m.v > 0 &&
+      (m.op === 'set' || m.op === 'add') &&
+      (m.auto === true || (core.techById[m.tech]?.age ?? 99) <= age),
+  );
+}
+
 export function scoreEcoNoGoldResilience(ctx: CivEvalContext, civEn: string, age: EvalAge, activeEcoRows: readonly EcoRowLike[]): number {
   let gain = 0;
   const uniqueMarket = MARKET_DATA.uniqueFees[civEn];
@@ -223,6 +243,7 @@ export function scoreEcoNoGoldResilience(ctx: CivEvalContext, civEn: string, age
     if (entry.resOut !== 3) continue;
     const u = ctx.core.unitById[Number(uidStr)];
     if (!u || !u.civs.includes(civEn) || trainingUnitAge(civEn, u.id, u.age) > age) continue;
+    if (!isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, entry.resMul, civEn, age)) continue;
     const autoMul = ctx.generateResource.resources?.[String(entry.resMul)]?.autoMul?.[civEn];
     combatGoldBonus = Math.max(combatGoldBonus, autoMul && autoMul > 1.01 ? 0.4 : 0.28);
   }

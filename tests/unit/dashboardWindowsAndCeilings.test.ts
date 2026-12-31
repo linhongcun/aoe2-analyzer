@@ -154,7 +154,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
       5,
       'Vietnamese',
       'Bohemians',
-      -48,
+      -47,
     ]);
     expect(computeNoGoldEcoShift(a3Full, a3None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians']);
     expect(computeNoGoldEcoShift(a2Full, a2None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians', 'Danes']);

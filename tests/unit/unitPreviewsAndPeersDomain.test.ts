@@ -60,6 +60,9 @@ import {
   statBarScale,
 } from '../../src/domain/unitPortrait';
 import { computeUnitSustainedPreview, PRODUCTION_PREVIEW_RES_TASK } from '../../src/domain/unitSustainedPreview';
+import { ECO } from '../../src/data/eco';
+import { evaluateUnitPreviewTools } from '../../src/features/units/logic/unitPreviewTools';
+import { productionBuildings, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import { upgradeComparison } from '../../src/domain/upgradeComparison';
 import { switchSideForm } from '../../src/features/duel/logic/duelSide';
 import {
@@ -288,5 +291,76 @@ describe('Unit sustained preview & peer comparisons (#1811 / #1881)', () => {
     // 未选文明通用态保留显式 techs=
     const genKnight = computeUnitSustainedPreview({ u: core.unitById[38]!, core, trees, canTrain: true, isAlternateForm: false, routeAge: 3 });
     expect(genKnight?.kind === 'ready' && [genKnight.mode, genKnight.productionHref.includes('techs=')]).toEqual(['generic', true]);
+  });
+
+  it('issue 2759: 主点 104 全量回归、异速附加 104 缺失反例、营垒/聚落边界与树未就绪守卫', () => {
+    const monk = core.unitById[125]!;
+    const monkCivs = monk.civs.filter((civ) => civ !== 'Armenians' && civ !== 'Georgians');
+    expect(monkCivs).toHaveLength(54);
+    for (const age of [3, 4] as const) {
+      for (const civ of monkCivs) {
+        const civObj = civByEn(civ)!;
+        const p = computeUnitSustainedPreview({ u: monk, core, trees, context: { en: civ, zh: civObj.zh }, canTrain: true, isAlternateForm: false, routeAge: age });
+        expect(p?.kind, `${civ}-${age}`).toBe('ready');
+        if (p?.kind === 'ready') {
+          expect(p.buildingId).toBe(104);
+          expect(p.seconds).toBeCloseTo(civ === 'Lithuanians' ? 51 / 1.2 : 51, 1);
+          expect(p.productionHref).toContain('rows=125%3A104%3A1');
+        }
+        const t = evaluateUnitPreviewTools({
+          unit: monk, core, trees, treesPending: false, treesError: false,
+          filterCiv: civ, filterAge: String(age), pickedCiv: '', pickedAge: '', pickedOppId: null, pickedOppCiv: '',
+        });
+        expect(t.production.ready, `tool-${civ}-${age}`).toBe(true);
+        expect(t.production.productionHref).toContain('rows=125%3A104%3A1');
+      }
+      const arm = computeUnitSustainedPreview({ u: monk, core, trees, context: { en: 'Armenians', zh: '亚美尼亚' }, canTrain: true, isAlternateForm: false, routeAge: age });
+      expect(arm?.kind === 'ready' && [arm.buildingId, arm.productionHref.includes('rows=125%3A1806%3A1')]).toEqual([1806, true]);
+    }
+
+    const missionary = core.unitById[775]!;
+    for (const age of [3, 4] as const) {
+      for (const ctxCiv of [{ en: 'Spanish', zh: '西班牙' }, undefined] as const) {
+        const mp = computeUnitSustainedPreview({ u: missionary, core, trees, context: ctxCiv, canTrain: Boolean(ctxCiv), isAlternateForm: false, routeAge: age });
+        expect(mp?.kind === 'ready' && [mp.buildingId, mp.seconds, mp.total, mp.productionHref.includes('rows=775%3A104%3A1')]).toEqual([104, 51, 9, true]);
+      }
+      const mt = evaluateUnitPreviewTools({
+        unit: missionary, core, trees, treesPending: false, treesError: false,
+        filterCiv: '', filterAge: String(age), pickedCiv: '', pickedAge: '', pickedOppId: null, pickedOppCiv: '',
+      });
+      expect([mt.production.ready, mt.production.productionHref?.includes('rows=775%3A104%3A1')]).toEqual([true, true]);
+    }
+
+    const etg = core.unitById[2587]!;
+    const pBar = computeUnitSustainedPreview({ u: etg, core, trees, context: { en: 'Muisca', zh: '穆伊斯卡' }, canTrain: true, isAlternateForm: false, routeAge: 4, selectedBuildingId: 12 });
+    const pMon = computeUnitSustainedPreview({ u: etg, core, trees, context: { en: 'Muisca', zh: '穆伊斯卡' }, canTrain: true, isAlternateForm: false, routeAge: 4, selectedBuildingId: 104 });
+    expect(pBar?.kind === 'ready' && [pBar.seconds, pBar.total, pBar.siteOptions.length, pBar.productionHref.includes('rows=2587%3A12%3A1')]).toEqual([24, 14, 2, true]);
+    expect(pMon?.kind === 'ready' && [pMon.seconds, pMon.total, pMon.siteOptions.length, pMon.productionHref.includes('rows=2587%3A104%3A1')]).toEqual([18, 18, 2, true]);
+
+    const origTimeAt = ECO.units[2587]!.timeAt;
+    try {
+      ECO.units[2587]!.timeAt = { 12: 24 };
+      const pMissing = computeUnitSustainedPreview({ u: etg, core, trees, context: { en: 'Muisca', zh: '穆伊斯卡' }, canTrain: true, isAlternateForm: false, routeAge: 4, selectedBuildingId: 104 });
+      expect(pMissing?.kind === 'ready' && [pMissing.buildingId, pMissing.seconds, pMissing.total, pMissing.siteOptions.length, pMissing.productionHref.includes('rows=2587%3A12%3A1')]).toEqual([12, 24, 14, 0, true]);
+      const tMissing = evaluateUnitPreviewTools({
+        unit: etg, core, trees, treesPending: false, treesError: false,
+        filterCiv: '', filterAge: '4', pickedCiv: '', pickedAge: '', pickedOppId: null, pickedOppCiv: '', pickedBuildingId: 104,
+      });
+      expect([tMissing.production.ready, tMissing.production.buildingId, tMissing.production.siteOptions.length, tMissing.production.productionHref?.includes('rows=2587%3A12%3A1')]).toEqual([true, 12, 0, true]);
+    } finally {
+      ECO.units[2587]!.timeAt = origTimeAt;
+    }
+
+    const petard = core.unitById[440]!;
+    const pKre = computeUnitSustainedPreview({ u: petard, core, trees, context: { en: 'Bulgarians', zh: '保加利亚' }, canTrain: true, isAlternateForm: false, routeAge: 4, selectedBuildingId: 1251 });
+    const pTrial = computeUnitSustainedPreview({ u: petard, core, trees, context: { en: 'Bulgarians', zh: '保加利亚' }, canTrain: true, isAlternateForm: false, routeAge: 4, selectedBuildingId: 1251, isTrial: true });
+    expect(pKre?.kind === 'ready' && [pKre.buildingId, pKre.siteOptions.length, pKre.productionHref.includes('rows=440%3A1251%3A1')]).toEqual([1251, 2, true]);
+    expect(pTrial?.kind === 'ready' && [pTrial.buildingId, pTrial.siteOptions.length]).toEqual([82, 0]);
+
+    const halb = core.unitById[359]!;
+    expect(productionBuildings({ core, trees }, { ...DEFAULT_PRODUCTION, civ: 'Mapuche', age: 4, techs: [], rows: [] }, halb)).toContain(2556);
+    expect(computeUnitSustainedPreview({ u: petard, core, trees: null, treesPending: true, canTrain: false, isAlternateForm: false })).toMatchObject({ kind: 'loading', mode: 'generic', productionHref: '/production' });
+    expect(computeUnitSustainedPreview({ u: halb, core, trees: null, treesError: true, canTrain: false, isAlternateForm: false })).toMatchObject({ kind: 'error', mode: 'generic', productionHref: '/production' });
+    expect(computeUnitSustainedPreview({ u: etg, core, trees: null, treesError: true, context: { en: 'Franks', zh: '法兰克' }, canTrain: false, isAlternateForm: false })).toBeNull();
   });
 });

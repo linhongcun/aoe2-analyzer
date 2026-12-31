@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
 import type { Unit } from '../../../domain/types';
+import { decodeBlastAttackLevel, type BlastModifierKind } from '../../../domain/unitBlast';
 import { Icon } from '../../../shared/ui/Icon';
 
 type BlastUnit = Pick<Unit, 'blast' | 'blastDamage' | 'blastAttackLevel' | 'friendlyFireDamage'>;
-const levelNames = ['含资源', '含树木', '周边单位', '仅主目标'] as const;
+const MODIFIER_CLASS: Readonly<Record<BlastModifierKind, string>> = {
+  safe: 'is-good',
+  friendly: 'is-warn',
+  decay: 'is-subtle',
+};
 const known = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n);
 // DAT stores single-precision floats. Keep their raw values in the catalog and drop binary tails for display.
 const displayValue = (n: number) => Number(n.toPrecision(7));
@@ -34,7 +39,7 @@ export function UnitBlast({ unit }: { unit: BlastUnit }) {
       );
   }
   const level = unit.blastAttackLevel;
-  const decoded = known(level) && Number.isSafeInteger(level) && level >= 0 ? levelNames[level] : undefined;
+  const decoded = decodeBlastAttackLevel(level);
 
   return (
     <>
@@ -45,21 +50,30 @@ export function UnitBlast({ unit }: { unit: BlastUnit }) {
             范围溅射
           </span>
           <div className="ud-trait-main">
-            <span>
-              范围{' '}
-              <strong className="num nw" data-blast-field="radius">
-                {displayValue(unit.blast)}
-              </strong>
+            <span className="ud-blast-metrics">
+              <span className="nw">
+                范围{' '}
+                <strong className="num nw" data-blast-field="radius">
+                  {displayValue(unit.blast)}
+                </strong>
+                <span className="ud-trait-sep" aria-hidden="true">
+                  {' '}·
+                </span>
+              </span>
+              <span className="nw">
+                次要伤害 <strong data-blast-field="damage">{damageNode}</strong>
+              </span>
             </span>
-            <span className="ud-trait-sep" aria-hidden="true">
-              ·
-            </span>
-            <span>
-              次要伤害 <strong data-blast-field="damage">{damageNode}</strong>
-            </span>
-            {decoded !== undefined && (
-              <span className="ud-trait-pill is-neutral" data-blast-field="level" data-blast-level={level}>
-                {decoded}
+            {decoded && (
+              <span className="ud-blast-pills">
+                <span className="ud-trait-pill is-neutral" data-blast-field="level" data-blast-level={level}>
+                  {decoded.primary}
+                </span>
+                {decoded.modifiers.map((mod) => (
+                  <span key={mod.kind} className={`ud-trait-pill ${MODIFIER_CLASS[mod.kind]}`} data-blast-field="modifier" data-blast-modifier={mod.kind}>
+                    {mod.label}
+                  </span>
+                ))}
               </span>
             )}
           </div>

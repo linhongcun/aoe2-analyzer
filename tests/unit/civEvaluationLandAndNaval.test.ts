@@ -20,6 +20,7 @@ import { useNavalEvaluation, type NavalEvaluationState, type NavalLoaderMod } fr
 import { auditMilitaryUnitPool, buildLandRubric, buildSliceSummary, evaluateCivs, topLandAxes } from '../../src/domain/civEvaluation';
 import { garrisonArrowsFor } from '../../src/domain/civEvaluationDefense';
 import { evaluateEconomyAxis, GENERIC_GATHER_11, isExtraVillagerEcoRow, isGsEcoRow, isPostTcEcoRow } from '../../src/domain/civEvaluationEco';
+import { isGenerateResourceActiveForCiv, scoreEcoNoGoldResilience } from '../../src/domain/civEvaluationEcoResilience';
 import { buildNavalRubric, buildNavalSliceSummary, EVAL_AGE_SHORT_ZH, EVAL_AGE_ZH, EVAL_GOLD_SHORT_ZH, EVAL_GOLD_ZH, EVAL_THEATER_SHORT_ZH, EVAL_THEATER_ZH } from '../../src/domain/civEvaluationMeta';
 import { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower, evaluateMilitaryAxes, EXCLUDED_MIL_UNIT_IDS, NON_COMBAT_BONUS_CLASSES } from '../../src/domain/civEvaluationMilitary';
 import { buildFreeGoldTechPrereqs, buildMilitaryGaps, FREE_GOLD_CONVERSION_TECHS, militaryEmptyReason } from '../../src/domain/civEvaluationMilitaryEvidence';
@@ -392,5 +393,59 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     expect(peekNavalEvaluation('naval_a2')).toBeNull();
     const loaded = await loadNavalEvaluation(2);
     expect([loaded.meta.slice.age, peekNavalEvaluation('naval_a2')]).toEqual([2, loaded]);
+  });
+
+  it('issue 2759: 产资源 resMul 激活守卫与穆伊斯卡 4 陆战切片真值回归', () => {
+    const genBase0Mul = {
+      resources: { '900': { base: 0 } },
+      modifiers: [{ res: 900, civ: 'Franks', tech: 47, op: 'mul' as const, v: 2, auto: true }],
+      units: { '2562': { resMul: 900, resOut: 3, value: 0.01 } },
+    };
+    const genBase0Add = {
+      resources: { '900': { base: 0 } },
+      modifiers: [{ res: 900, civ: 'Muisca', tech: 47, op: 'add' as const, v: 2, auto: false }],
+      units: { '2562': { resMul: 900, resOut: 3, value: 0.01 } },
+    };
+    const genBase0SetAuto = {
+      resources: { '900': { base: 0 } },
+      modifiers: [{ res: 900, civ: 'Muisca', tech: 99999, op: 'set' as const, v: 1.5, auto: true }],
+      units: { '2562': { resMul: 900, resOut: 3, value: 0.01 } },
+    };
+    expect([
+      isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, 213, 'Tatars', 3),
+      isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, 287, 'Muisca', 4),
+      isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, 287, 'Wei', 2),
+      isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, 287, 'Wei', 3),
+      isGenerateResourceActiveForCiv(genBase0Mul, ctx.core, 900, 'Franks', 4),
+      isGenerateResourceActiveForCiv(genBase0Add, ctx.core, 900, 'Muisca', 3),
+      isGenerateResourceActiveForCiv(genBase0Add, ctx.core, 900, 'Muisca', 4),
+      isGenerateResourceActiveForCiv(genBase0SetAuto, ctx.core, 900, 'Muisca', 3),
+    ]).toEqual([true, false, false, true, false, false, true, true]);
+
+    const synthCtx = { ...ctx, generateResource: genBase0Mul };
+    expect(scoreEcoNoGoldResilience(synthCtx, 'Muisca', 4, [])).toBe(scoreEcoNoGoldResilience({ ...ctx, generateResource: { resources: {}, modifiers: [], units: {} } }, 'Muisca', 4, []));
+    expect(buildNonTradeGoldProfile(synthCtx, 'Muisca', 4, []).combatGold).toBe('无战斗产金单位');
+
+    const rankOf = (data: CivEvaluationData, en: string) => {
+      const target = data.civs[en]!.axes.economy.score;
+      return 1 + Object.values(data.civs).filter((e) => e.axes.economy.score > target).length;
+    };
+
+    for (const [k, expScore, expRank] of [
+      ['a4_full', 6.5, 20],
+      ['a4_none', 4.0, 30],
+      ['a3_full', 6.0, 20],
+      ['a3_none', 4.1, 27],
+    ] as const) {
+      const m = pinnedLand[k].civs.Muisca!.axes.economy;
+      expect([m.score, rankOf(pinnedLand[k], 'Muisca'), m.factors.some((f) => f.includes('产资源'))], k).toEqual([expScore, expRank, false]);
+    }
+    for (const k of ['a4_full', 'a3_full'] as const) {
+      const keepers = Object.entries(pinnedLand[k].civs)
+        .filter(([, e]) => e.axes.economy.factors.some((f) => f.includes('产资源')))
+        .map(([en]) => en)
+        .sort();
+      expect(keepers, k).toEqual(['Byzantines', 'Danes', 'Saxons', 'Tatars', 'Varangians', 'Vikings']);
+    }
   });
 });

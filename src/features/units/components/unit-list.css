@@ -202,3 +202,18 @@
   #units .unit-filters-secondary[data-open='true'] { display: flex; flex-direction: column; gap: var(--space-2); }
   #units .unit-filters-secondary #udlc { width: 100%; max-width: none; }
 }
+
+/* 速览双点切换与结果摘要（作用域 #unit-preview 覆盖桌面侧栏与移动抽屉门户） */
+#unit-preview .usp-site-block { margin: 8px 0 6px; }
+#unit-preview .usp-site-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+#unit-preview .usp-site-title { color: var(--color-text); font-size: 14px; font-weight: 700; }
+#unit-preview .usp-site-sec { color: var(--color-text-2); font-size: 13px; font-weight: 600; }
+#unit-preview .usp-site-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#unit-preview .usp-site-option { position: relative; display: block; cursor: pointer; }
+#unit-preview .usp-site-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#unit-preview .usp-site-face { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: 14px; font-weight: 600; }
+#unit-preview .usp-site-face .ic { width: 15px; height: 15px; flex: none; }
+#unit-preview .usp-site-option.is-checked .usp-site-face { border-color: var(--color-accent-border); background: var(--color-selected); color: var(--color-on-selected); }
+#unit-preview .usp-site-input:focus-visible + .usp-site-face { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+#unit-preview .ec-preview-prod-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 0; color: var(--color-text-2); font-size: 13px; line-height: 1.5; }
+#unit-preview .ec-preview-prod-summary strong { color: var(--color-accent); font-weight: 700; }

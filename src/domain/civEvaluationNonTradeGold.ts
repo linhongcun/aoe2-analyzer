@@ -3,7 +3,7 @@
  * All age gates derive strictly from catalog/tree data (zero hardcoded age constants).
  */
 import { trainingUnitAge } from './availabilityAge';
-import { hasBuildingAtAge, hasEcoRes, hasMountedInAge, hasTechAtAge } from './civEvaluationEcoResilience';
+import { hasBuildingAtAge, hasEcoRes, hasMountedInAge, hasTechAtAge, isGenerateResourceActiveForCiv } from './civEvaluationEcoResilience';
 import type { CivEvalContext, EvalAge, NonTradeGoldProfile } from './civEvaluationTypes';
 import { MARKET_DATA, marketHasGuilds } from './market';
 import { fmtTrim } from './shared/formatNumbers';
@@ -60,6 +60,7 @@ function buildCombatGoldNote(ctx: CivEvalContext, civEn: string, age: EvalAge): 
     if (entry.resOut !== 3) continue;
     const u = ctx.core.unitById[Number(uidStr)];
     if (!u || !u.civs.includes(civEn) || trainingUnitAge(civEn, u.id, u.age) > age) continue;
+    if (!isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, entry.resMul, civEn, age)) continue;
     unitNames.push(u.zh);
     const autoMul = ctx.generateResource.resources?.[String(entry.resMul)]?.autoMul?.[civEn];
     if (autoMul && autoMul > 1.01) mulTag = `，文明产金倍率 ×${autoMul.toFixed(2)}`;

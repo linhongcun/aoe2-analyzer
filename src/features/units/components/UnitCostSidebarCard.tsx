@@ -1,5 +1,5 @@
 /** 单位详情右栏造价、单建筑持续出兵与跨工具入口卡片（科技模拟器、单位 PK、持续生产、训练总价、驻军与拆建筑）。 */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
 import type { Civ, Trees, Unit, UnitForm } from '../../../domain/types';
@@ -11,7 +11,7 @@ import { unitGarrisonSummary } from '../garrisonSummary';
 import type { UnitSiegeEntry } from '../siegeEntry';
 import { focusUnitElementAfterRender, openUnitCivFrom } from '../unitCivGuide';
 import type { UnitDetailToolLinksResult } from '../unitDetailToolLinks';
-import { CatalogCostColumn } from './unitDetailParts';
+import { CatalogCostColumn, type CatalogTrainingRow } from './unitDetailParts';
 import { FormAccess } from './UnitForms';
 import { UnitSustainedPreview } from './UnitSustainedPreview';
 
@@ -19,25 +19,51 @@ interface UnitCostSidebarCardProps {
   readonly u: Unit; readonly owner: Unit; readonly alternate: UnitForm | undefined; readonly isE: boolean;
   readonly formHref: (id: number) => string; readonly discount: ReturnType<typeof discountView>;
   readonly displayAge: number; readonly routeAge?: number; readonly buildingLabel: string;
+  readonly trainingRows?: readonly CatalogTrainingRow[]; readonly primaryTrainingLabel?: string;
   readonly context: Civ | undefined; readonly canTrain: boolean; readonly core: Core;
-  readonly trees: Trees | null; readonly treesPending: boolean; readonly toolLinks: UnitDetailToolLinksResult;
+  readonly trees: Trees | null; readonly treesPending: boolean; readonly treesError: boolean;
+  readonly retryTrees: () => void; readonly toolLinks: UnitDetailToolLinksResult;
   readonly setCiv: (en: string) => void; readonly siegeEntry: UnitSiegeEntry | null;
   readonly selectedTechIds?: readonly number[];
 }
 
 export function UnitCostSidebarCard({
   u, owner, alternate, isE, formHref, discount, displayAge, routeAge, buildingLabel,
-  context, canTrain, core, trees, treesPending, toolLinks, setCiv, siegeEntry, selectedTechIds,
+  trainingRows, primaryTrainingLabel, context, canTrain, core, trees, treesPending, treesError,
+  retryTrees, toolLinks, setCiv, siegeEntry, selectedTechIds,
 }: UnitCostSidebarCardProps) {
-  const sustainedPreview = computeUnitSustainedPreview({ u, core, trees, treesPending, context, canTrain, isAlternateForm: Boolean(alternate), routeAge, selectedTechIds });
+  const effectiveCivKey = context && canTrain ? context.en : !context && owner.civs.length === 1 ? owner.civs[0] ?? '' : '';
+  const siteScope = `${u.id}:${effectiveCivKey}`;
+  const [siteSel, setSiteSel] = useState<{ scope: string; buildingId: number | null }>({ scope: siteScope, buildingId: null });
+  const selectedBuildingId = siteSel.scope === siteScope ? siteSel.buildingId : null;
+  const retryFocusRef = useRef(false);
+
+  const sustainedPreview = computeUnitSustainedPreview({
+    u, core, trees, treesPending, treesError, context, canTrain,
+    isAlternateForm: Boolean(alternate), routeAge, selectedTechIds, selectedBuildingId,
+  });
+
+  useEffect(() => {
+    if (!retryFocusRef.current || sustainedPreview?.kind !== 'ready') return;
+    retryFocusRef.current = false;
+    const target = document.querySelector<HTMLElement>('.usp-site-input:checked') ?? document.getElementById('unit-aside-production');
+    target?.focus();
+  }, [sustainedPreview?.kind]);
+
+  const handleRetryTrees = () => {
+    retryFocusRef.current = true;
+    retryTrees();
+  };
+
   const garrisonCiv = !alternate && context && canTrain ? context.en : '';
   const garrisonSummary = useMemo(() => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null), [core, trees, u.id, garrisonCiv]);
   const firstGarrisonHost = garrisonSummary?.kind === 'hosts' ? garrisonSummary.rows.find((row) => Boolean(row.href)) : undefined;
 
+  const isProdUnready = sustainedPreview?.kind === 'loading' || sustainedPreview?.kind === 'error';
   const productionHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.productionHref : '/production';
   const trainTotalHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.trainTotalHref : '/production?mode=train-total';
   const defaultProductionCiv = sustainedPreview?.kind === 'ready' && sustainedPreview.mode === 'generic' ? sustainedPreview.defaultProductionCiv : null;
-  const sharedDefaultCiv = defaultProductionCiv ?? toolLinks.defaultCiv;
+  const sharedDefaultCiv = isProdUnready ? null : (defaultProductionCiv ?? toolLinks.defaultCiv);
   const hasSharedDefaultNote = Boolean(sharedDefaultCiv && !alternate);
   const blocked = Boolean(context && !canTrain);
   const isSingleCiv = owner.civs.length === 1;
@@ -94,8 +120,17 @@ export function UnitCostSidebarCard({
 
   return (
     <div className="ud-cost-col ds-card" data-t="unit-aside">
-      <CatalogCostColumn u={u} discount={discount} displayAge={displayAge} buildingLabel={buildingLabel} />
-      {sustainedPreview && <UnitSustainedPreview preview={sustainedPreview} />}
+      <CatalogCostColumn
+        u={u} discount={discount} displayAge={displayAge} buildingLabel={buildingLabel}
+        trainingRows={trainingRows} primaryTrainingLabel={primaryTrainingLabel}
+      />
+      {sustainedPreview && (
+        <UnitSustainedPreview
+          preview={sustainedPreview}
+          onSelectBuilding={(buildingId) => setSiteSel({ scope: siteScope, buildingId })}
+          onRetryTrees={handleRetryTrees}
+        />
+      )}
       <div className="ud-aside-ctas ds-stack-md">
         {simCta}
         {duelCta}

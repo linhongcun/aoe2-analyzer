@@ -1,5 +1,5 @@
-/* issue 1881 / issue 2627：单位详情右栏「1 座主建筑不停出兵所需村民」紧凑摘要组件（全语义令牌，数字+单位包 .num.nw 防折行）。 */
-import { useEffect, useRef, useState } from 'react';
+/* issue 1881 / issue 2627 / issue 2759：单位详情右栏「1 座主建筑不停出兵所需村民」紧凑摘要组件（全语义令牌，数字+单位包 .num.nw 防折行）。 */
+import { useId, useState } from 'react';
 import { formatProductionNumber } from '../../../domain/formatTime';
 import type { UnitSustainedPreviewResult } from '../../../domain/unitSustainedPreview';
 import { RK, StatIcon } from '../../../shared/ui/art';
@@ -7,30 +7,29 @@ import { Icon } from '../../../shared/ui/Icon';
 
 interface UnitSustainedPreviewProps {
   readonly preview: UnitSustainedPreviewResult;
+  readonly onSelectBuilding?: (buildingId: number) => void;
+  readonly onRetryTrees?: () => void;
 }
 
-export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
-  const mountedRef = useRef(false);
-  const lastSigRef = useRef<string | null>(null);
-  const [liveMsg, setLiveMsg] = useState('');
+export function UnitSustainedPreview({ preview, onSelectBuilding, onRetryTrees }: UnitSustainedPreviewProps) {
+  const radioName = useId();
+  const [liveState, setLiveState] = useState<{ sig: string | null; msg: string }>({ sig: null, msg: '' });
 
-  useEffect(() => {
-    if (preview.kind !== 'ready') return;
-    const sig = `${preview.mode}:${preview.civEn ?? ''}:${preview.age}:${preview.total}:${preview.inheritedTechIds.join(',')}:${preview.hasUnapplicableSelection ? 1 : 0}`;
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      lastSigRef.current = sig;
-      return;
-    }
-    if (lastSigRef.current !== sig) {
-      lastSigRef.current = sig;
-      setLiveMsg(
-        preview.inheritedTechNames.length > 0
-          ? `${preview.total} 名村民，已同步${preview.inheritedTechNames.join('、')}`
-          : `${preview.total} 名村民，零手动采集升级`,
-      );
-    }
-  }, [preview]);
+  const readySig =
+    preview.kind === 'ready'
+      ? `${preview.mode}:${preview.civEn ?? ''}:${preview.age}:${preview.buildingId}:${formatProductionNumber(preview.seconds)}:${preview.total}:${preview.inheritedTechIds.join(',')}:${preview.hasUnapplicableSelection ? 1 : 0}`
+      : null;
+  if (preview.kind === 'ready' && readySig !== null && liveState.sig !== readySig) {
+    const techTail = preview.inheritedTechNames.length > 0
+      ? `，已同步${preview.inheritedTechNames.join('、')}`
+      : preview.hasUnapplicableSelection
+        ? '，已选科技均不适用'
+        : '';
+    const msg = liveState.sig === null
+      ? ''
+      : `${preview.buildingName}，每批 ${formatProductionNumber(preview.seconds)} 秒，共 ${preview.total} 名村民${techTail}`;
+    setLiveState({ sig: readySig, msg });
+  }
 
   if (preview.kind === 'loading') {
     return (
@@ -41,7 +40,28 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
             {preview.buildingName}不停出兵
           </h3>
         </div>
+        {preview.mode === 'generic' && <p className="usp-basis-line ds-muted-xs">通用基准（未选文明 · 零手动升级）</p>}
         <p className="usp-loading-note ds-muted-xs">正在按科技树计算持续出兵村民…</p>
+      </div>
+    );
+  }
+
+  if (preview.kind === 'error') {
+    return (
+      <div className="usp-box usp-error" role="alert" data-t="unit-sustained-error">
+        <div className="usp-head ds-wrap">
+          <h3 className="usp-title ds-title-sm">
+            <span className="num nw">1 座</span>
+            {preview.buildingName}不停出兵
+          </h3>
+        </div>
+        {preview.mode === 'generic' && <p className="usp-basis-line ds-muted-xs">通用基准（未选文明 · 零手动升级）</p>}
+        <p className="usp-error-note ds-muted-xs">暂时无法核对训练点。</p>
+        {onRetryTrees && (
+          <button type="button" className="ud-btn usp-retry-btn" data-t="usp-retry-btn" onClick={onRetryTrees}>
+            重新核对
+          </button>
+        )}
       </div>
     );
   }
@@ -50,6 +70,37 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
 
   return (
     <div className="usp-box" data-t="unit-sustained-preview">
+      {preview.siteOptions.length >= 2 && onSelectBuilding && (
+        <div className="usp-site-block" data-t="usp-site-block">
+          <div className="usp-site-head">
+            <span className="usp-site-title">持续生产</span>
+            <span className="usp-site-sec num nw" data-t="usp-site-seconds">
+              每批 {formatProductionNumber(preview.seconds)} 秒
+            </span>
+          </div>
+          <div className="usp-site-group" role="radiogroup" aria-label="持续生产训练点">
+            {preview.siteOptions.map((opt) => {
+              const checked = opt.buildingId === preview.buildingId;
+              return (
+                <label key={opt.buildingId} className={`usp-site-option${checked ? ' is-checked' : ''}`}>
+                  <input
+                    type="radio"
+                    className="usp-site-input"
+                    name={`usp-site-${radioName}`}
+                    value={opt.buildingId}
+                    checked={checked}
+                    onChange={() => onSelectBuilding(opt.buildingId)}
+                  />
+                  <span className="usp-site-face">
+                    {checked && <Icon name="check" />}
+                    <span>{opt.buildingName}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="usp-head ds-wrap">
         <h3 className="usp-title ds-title-sm">
           <span className="num nw">1 座</span>
@@ -126,7 +177,7 @@ export function UnitSustainedPreview({ preview }: UnitSustainedPreviewProps) {
         </p>
       )}
       <span className="sr-only" role="status" aria-live="polite" data-t="usp-live-status">
-        {liveMsg}
+        {liveState.msg}
       </span>
     </div>
   );
