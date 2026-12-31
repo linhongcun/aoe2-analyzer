@@ -45,12 +45,14 @@ import {
   GEORGIANS_EN,
   REPAIR_ANCHOR,
   REPAIR_COST_HREF,
+  SAXONS_EN,
   TOWN_CENTER_ID,
   UGC_REPAIR_HREF,
   UNIT_REPAIR_RES,
   formatRepairDiscount,
   formatRepairPatch,
   repairCostFacts,
+  saxonRepairRatePct,
   type RepairEco,
 } from '../../src/features/buildings/repairCost';
 import { BonusRows } from '../../src/features/civs/components/BonusRows';
@@ -199,7 +201,12 @@ describe('农田/养鱼场食物量模型与修复费用边界', () => {
 
     // 真实数据校验与系数派生
     const facts = repairCostFacts();
-    expect([facts.otherRepairEffects, facts.georgians]).toEqual([false, { res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' }]);
+    expect([facts.otherRepairEffects, facts.georgians, facts.saxonRepairRatePct]).toEqual([
+      false,
+      { res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' },
+      25,
+    ]);
+    expect(saxonRepairRatePct()).toBe(25);
     expect(formatRepairPatch(facts.patch)).toBe('DE Update 188329');
     expect(formatRepairPatch('DE Update 188329 (2026-10-28)')).toBe('DE Update 188329');
     expect(formatRepairPatch('   ')).toBeNull();
@@ -234,6 +241,60 @@ describe('农田/养鱼场食物量模型与修复费用边界', () => {
     const extraFacts = repairCostFacts(extra, eco as unknown as RepairEco);
     expect(extraFacts.otherRepairEffects).toBe(true);
     expect(extraFacts.georgians).toEqual({ res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' });
+
+    // 撒克逊团队加成修理工速率 fail-closed（issue 2745）：缺项、错属性、错运算、非大于 1、不一致、重复行与非对象行均返回 null
+    const cloneSaxons = (
+      mutate: (rows: Array<{ source?: string; effects?: Array<Record<string, unknown>> }>) => void,
+    ): RepairEco => {
+      const copy = structuredClone(eco as unknown as RepairEco);
+      const rows = copy.civEco?.[SAXONS_EN] as Array<{ source?: string; effects?: Array<Record<string, unknown>> }>;
+      mutate(rows);
+      return copy;
+    };
+    const saxonDynamicEco = cloneSaxons((rows) => {
+      for (const eff of rows[0]!.effects!) eff.v = 1.4;
+    });
+    expect(saxonRepairRatePct(saxonDynamicEco)).toBe(40);
+    expect(repairCostFacts(DAT, saxonDynamicEco).saxonRepairRatePct).toBe(40);
+    const dynamicHtml = renderRepair({ facts: repairCostFacts(DAT, saxonDynamicEco) });
+    expect(plain(dynamicHtml)).toContain('撒克逊团队加成使修理工修复速率 +40%（含建筑、船只与攻城武器），只加快修复速度，不改变建筑修复总费用。');
+    expect(dynamicHtml).toContain('<span class="num nw">+40%</span>');
+
+    const withSaxons = (value: unknown): RepairEco => {
+      const copy = structuredClone(eco as unknown as RepairEco);
+      if (value === undefined) delete copy.civEco![SAXONS_EN];
+      else copy.civEco![SAXONS_EN] = value;
+      return copy;
+    };
+    const badSaxonCases: RepairEco[] = [
+      withSaxons(undefined),
+      withSaxons('invalid'),
+      withSaxons([null]),
+      cloneSaxons((rows) => { rows[0]!.source = 'civ'; }),
+      cloneSaxons((rows) => { rows[0]!.effects = rows[0]!.effects!.filter((eff) => eff.target !== 'unit:222'); }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.attr = 'other'; }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.op = 'add'; }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.v = 1; rows[0]!.effects![1]!.v = 1; }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.v = 0.8; rows[0]!.effects![1]!.v = 0.8; }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.v = Number.NaN; rows[0]!.effects![1]!.v = Number.NaN; }),
+      cloneSaxons((rows) => { rows[0]!.effects![0]!.v = 1.001; rows[0]!.effects![1]!.v = 1.001; }),
+      cloneSaxons((rows) => { rows[0]!.effects![1]!.v = 1.3; }),
+      cloneSaxons((rows) => { rows[0]!.effects!.push({ ...rows[0]!.effects![0]! }); }),
+    ];
+    for (const badEco of badSaxonCases) {
+      expect(saxonRepairRatePct(badEco)).toBeNull();
+      const fallbackHtml = renderRepair({ facts: repairCostFacts(DAT, badEco) });
+      expect(plain(fallbackHtml)).toContain('团队加成已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。');
+      expect(plain(fallbackHtml)).not.toContain('撒克逊');
+      expect(plain(fallbackHtml)).not.toContain('；');
+      expect(stripTagsKeepAria(fallbackHtml)).not.toMatch(FORBIDDEN_RE);
+    }
+    const omittedSaxonHtml = renderRepair({
+      facts: { patch: 'DE Update 188329', otherRepairEffects: false, georgians: { res: BUILDING_REPAIR_RES, op: 'mul', v: 0.75, text: '×0.75' } },
+    });
+    expect(plain(omittedSaxonHtml)).toContain('团队加成已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。');
+    expect(plain(omittedSaxonHtml)).not.toContain('撒克逊');
+    expect(stripTagsKeepAria(omittedSaxonHtml)).not.toMatch(FORBIDDEN_RE);
 
     for (const badFacts of [
       shiftedFacts,
@@ -284,7 +345,8 @@ describe('农田/养鱼场食物量模型与修复费用边界', () => {
       expect(text).toContain('说明与来源');
       expect(text).toContain('外部参考建筑和攻城单位、船只的修复费用分开计算，各按造价的一定比例收取。');
       expect(text).toContain('数据范围游戏数据未导出估算所需的基础比例、城镇中心和城门的特殊规则及修复速率。');
-      expect(text).toContain('团队加成已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度。');
+      expect(text).toContain('团队加成已核实的格鲁吉亚团队加成只降低建筑修复费用，不改变造价或修复速度；撒克逊团队加成使修理工修复速率 +25%（含建筑、船只与攻城武器），只加快修复速度，不改变建筑修复总费用。');
+      expect(html).toContain('<span class="num nw">+25%</span>');
       expect(text).toContain('格鲁吉亚文明');
       expect(text).toContain('外部参考资料');
       expect(stripTagsKeepAria(html)).not.toMatch(FORBIDDEN_RE);

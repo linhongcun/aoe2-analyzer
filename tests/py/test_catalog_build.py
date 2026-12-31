@@ -196,6 +196,7 @@ class CatalogBuildTests(unittest.TestCase):
             'Jurchens': {'help_string_id': 13, 'name_string_id': 14},
             'Mapuche': {'help_string_id': 15, 'name_string_id': 16},
             'Bohemians': {'help_string_id': 17, 'name_string_id': 18},
+            'Varangians': {'help_string_id': 19, 'name_string_id': 20},
         }
         zh = {
             '1': mk_zh('骆驼文明', ['市场交易费用仅 5%'], '马穆鲁克', 'A (a)', 'B (b)', '步弓手和掷矛手对建筑的攻击力 +2'), '2': '萨拉森',
@@ -207,7 +208,9 @@ class CatalogBuildTests(unittest.TestCase):
             '13': mk_zh('骑兵文明', ['b0', '从封建时代开始，骑乘单位和火枪骑兵的攻击速度 +25%'], '铁浮屠', '加固堡垒 (防御工事每分钟恢复 500 生命值)', '雷霆弹 (掷弹兵爆炸范围更大)', '火药单位视野 +2'), '14': '女真',
             '15': mk_zh('骑兵文明', ['b0', 'b1', 'b2', '骑兵单位击败敌军时生成的黄金 +3'], '掷石绳骑兵', 'Malon (突袭) (掷石绳骑兵、投石手和掷矛手可可造成穿透伤害)•', '布塔马普 (联盟增援)', '斥候视野 +2'), '16': '马普切',
             '17': mk_zh('火药文明', ['b0'], '胡斯派战车', '大车阵战术 (火药单位移动速度 +15%)', '胡斯革新 (僧侣和修道院科技消耗黄金，而不消耗食物)', '市场工作速度 +80%'), '18': '波希米亚',
+            '19': mk_zh('骑兵和海军文明', ['b0'], '首领', '文德尔之遗 (骑士系可造成践踏伤害)', '哥瑟砍 (瓦兰吉卫队定期投掷斧头)', '骑士系对步兵的攻击 +1'), '20': '瓦兰吉人',
             '17466': '强化<br>堡垒',
+            '517015': '文德尔传承',
             '17495': '马隆突袭',
             '28495': '研究<b>马隆突袭</b> (‹cost›)<br>掷石绳骑兵、投石手和掷矛手可造成穿透伤害。',
             '17351': '胡斯革新',
@@ -223,6 +226,7 @@ class CatalogBuildTests(unittest.TestCase):
             '13': mk_en('Cav', ['b0', 'Fire Lancers +25%'], 'IP', 'Fortified Bastions (Regen 500)', 'Thunderclap Bombs (Blast)', 'GP +2 LOS'), '14': 'Jurchens',
             '15': mk_en('Cav', ['b0', 'b1', 'b2', 'Mounted +3g'], 'BS', 'Malon (Pass-through)', 'Butalmapu (Ally)', 'Scout +2'), '16': 'Mapuche',
             '17': mk_en('GP', ['b0'], 'HW', 'Wagenburg Tactics (Speed)', 'Hussite Reforms (Food)', 'Market +80%'), '18': 'Bohemians',
+            '19': mk_en('Cav', ['b0'], 'Jarl', 'Vendel Legacy (Trample)', 'Gothikon (Axes)', 'Knight +1 vs inf'), '20': 'Varangians',
         }
         res, out = _run_civs_build(civ_spec, zh, en)
         self.assertEqual(res.returncode, 0, res.stderr)
@@ -238,6 +242,7 @@ class CatalogBuildTests(unittest.TestCase):
         self.assertEqual(by_en['Mapuche']['ct'], '马隆突袭 (掷石绳骑兵、投石手和掷矛手可造成穿透伤害)｜Malon')
         self.assertEqual(by_en['Mapuche']['bon'][3], '骑乘单位击败敌军时生成的黄金 +3')
         self.assertEqual(by_en['Bohemians']['it'], '胡斯革新 (僧侣和修道院科技消耗食物，而不消耗黄金)｜Hussite Reforms')
+        self.assertEqual(by_en['Varangians']['ct'], '文德尔传承 (骑士系可造成践踏伤害)｜Vendel Legacy')
 
         # 2) 全路径漂移 / 非法规则 fail-closed（逐条锁具体报错并验证零落盘）
         base_corr = json.loads((ROOT / 'data/sources/civ_text_corrections.json').read_text(encoding='utf-8'))
@@ -256,6 +261,8 @@ class CatalogBuildTests(unittest.TestCase):
             ('Jurchens unique-tech name is empty', {'Jurchens': civ_spec['Jurchens']}, {**zh, '17466': ' <br> '}, en, None),
             ('Jurchens unique-tech description separator changed', {'Jurchens': civ_spec['Jurchens']}, {**zh, '13': zh['13'].replace('加固堡垒 (防御工事每分钟恢复 500 生命值)', '加固堡垒：无括号')}, en, {'Jurchens': {'ct': {**base_corr['Jurchens']['ct'], 'original': '加固堡垒：无括号'}}}),
             ('Mapuche unique-tech correction is invalid', {'Mapuche': civ_spec['Mapuche']}, zh, en, {'Mapuche': {'ct': {'original': base_corr['Mapuche']['ct']['original'], 'name_string_id': 17495}}}),
+            ('Varangians unique-tech source changed', {'Varangians': civ_spec['Varangians']}, {**zh, '19': zh['19'].replace('文德尔之遗', '文德尔传承')}, en, None),
+            ('Varangians unique-tech name is empty', {'Varangians': civ_spec['Varangians']}, {**zh, '517015': '  '}, en, None),
         ]
         for needle, c_spec, z_map, e_map, corr_ov in fail_cases:
             with self.subTest(needle=needle, corr_override=bool(corr_ov)):
@@ -381,6 +388,8 @@ class CatalogBuildTests(unittest.TestCase):
         self.assertEqual(by_en['Chinese']['bon'][2], '城镇中心的视野 +7，提供的人口空间 +15')
         self.assertEqual(by_en['Saxons']['bon'][0], '磨坊、木料和采矿场建成后，提供的食物 +35、石料 +10')
         self.assertEqual(by_en['Saxons']['bon'][1], '每控制一个城镇中心或城堡，徒步士兵（步兵、步弓手与掷矛手）花费 -5% (最多 -20%)')
+        self.assertEqual(by_en['Varangians']['ct'], '文德尔传承 (骑士系可造成践踏伤害)｜Vendel Legacy')
+        self.assertNotIn('文德尔之遗', json.dumps(civs, ensure_ascii=False))
         arch_counts = {}
         for c in civs:
             self.assertIs(type(c['archSet']), int, c['en'])

@@ -111,6 +111,10 @@ PAGE_RELEASE_HEADING_OVERRIDES: dict[tuple[str, str, int], str] = {
 
 UNRELEASED_PLACEHOLDER_RE = re.compile(r'待补充|待定|TBD|PUP|预览|测试服|未实装|敬请期待')
 _DE_PLAIN_VERSION_RE = re.compile(r'[0-9]{5,6}')
+# 上游快照锁定不变，解析条目时统一已定正式译名（issue 2745）。
+ENTRY_TERM_NORMALIZATIONS: tuple[tuple[str, str], ...] = (
+    ('文德尔之遗', '文德尔传承'),
+)
 ENTRY_VERSION_CALIBRATIONS: tuple[dict[str, str], ...] = (
     {
         'sourceUrl': 'https://seicing.com/html/aoe2/unit/骑象射手.html',
@@ -779,6 +783,8 @@ def parse_change_section(
                     return
                 if t == 'li':
                     cleaned = normalize_text(''.join(self.li_parts))
+                    for old_term, new_term in ENTRY_TERM_NORMALIZATIONS:
+                        cleaned = cleaned.replace(old_term, new_term)
                     if not cleaned:
                         raise ValueError(f'Empty <li> entry in {page_url}')
                     if cleaned.endswith(':') or cleaned.endswith('：'):

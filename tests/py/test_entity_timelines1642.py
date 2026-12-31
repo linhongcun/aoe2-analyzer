@@ -224,6 +224,29 @@ class TestParsingAndZeroSilentGates(unittest.TestCase):
                 builder.verify_entry_version_calibrations(bad_hits)
         builder.verify_entry_version_calibrations([1] * len(builder.ENTRY_VERSION_CALIBRATIONS))
 
+        # issue 2745: ENTRY_TERM_NORMALIZATIONS runs in parse_change_section before release filtering
+        unfiltered = builder.parse_change_section(
+            WRAP('<b>维京传奇</b><ul><li>188329版本补丁后，文德尔之遗成本从500肉300金下调到250肉300金</li></ul>'),
+            f'{SEICING}/2/瓦兰吉.html',
+            {},
+        )['record']
+        unfiltered_entry = unfiltered['groups'][0]['entries'][0]
+        self.assertEqual(unfiltered_entry['text'], '188329版本补丁后，文德尔传承成本从500肉300金下调到250肉300金')
+        self.assertEqual(unfiltered_entry['versions'], ['188329'])
+        a_norm = mk_audit()
+        kept_norm = builder.apply_release_publication_rules(
+            unfiltered, entity_type='civs', record_key='Varangians', patch_build=188329, audit=a_norm
+        )
+        self.assertEqual(kept_norm['status'], 'ok')
+        self.assertNotIn('文德尔之遗', kept_norm['groups'][0]['entries'][0]['text'])
+        self.assertIn('文德尔传承', kept_norm['groups'][0]['entries'][0]['text'])
+        self.assertEqual(a_norm['filteredEntries'], [])
+
+        # Filtered audit report entry is also normalized at parse stage
+        rep_raw = (ROOT / 'data/reports/entity-timelines-report.json').read_text(encoding='utf-8')
+        self.assertNotIn('文德尔之遗', rep_raw)
+        self.assertIn('文德尔传承', rep_raw)
+
 
 class TestSemanticClassificationAndBuildAudit(unittest.TestCase):
     @classmethod

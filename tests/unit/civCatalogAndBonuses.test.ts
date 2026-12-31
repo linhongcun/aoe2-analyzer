@@ -382,11 +382,14 @@ describe('Civ browse, type taxonomy, return snapshot, kit assembly & metadata (#
     expect(allRegional.get('Cumans')!.find((item) => item.root.id === 329)!.stages.map((u) => u.id)).toEqual([329]);
     expect(allRegional.get('Dravidians')!.find((item) => item.root.id === 1132)!.stages.map((u) => u.id)).toEqual([1132]);
 
-    // Jurchens #518 & Tatars #1440 Silk Armor (687, 30 targets)
+    // Jurchens #518, Tatars #1440 Silk Armor (687, 30 targets) & Varangians Vendel Legacy (issue 2745)
     const jur = civsJson.find((c) => c.en === 'Jurchens')!;
     const tat = civsJson.find((c) => c.en === 'Tatars')!;
+    const varangians = civsJson.find((c) => c.en === 'Varangians')!;
     expect(jur.ct).toBe('强化堡垒 (防御工事每分钟恢复 500 生命值)｜Fortified Bastions');
     expect(tat.ct).toBe('丝护甲 (斥候骑兵系、草原枪兵和骑射手近战护甲 +1/远程护甲 +1)｜Silk Armor');
+    expect(varangians.ct).toBe('文德尔传承 (骑士系可造成践踏伤害)｜Vendel Legacy');
+    expect(JSON.stringify(civsJson)).not.toContain('文德尔之遗');
     const silkTargets = new Set(effectsJson.techs['Silk Armor'].rules.flatMap((r: { t: number[] }) => r.t));
     expect([silkTargets.size, silkTargets.has(39), silkTargets.has(474), silkTargets.has(1738)]).toEqual([30, true, true, true]);
   });
