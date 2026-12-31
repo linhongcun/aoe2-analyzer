@@ -406,4 +406,122 @@ describe('mixed formation view helpers', () => {
     expect(pairOpen.ok && [pairOpen.a.popCap, pairOpen.aOrigTotal, pairOpen.bOrigTotal]).toEqual([210, 118, 103]);
     expect(pairClosed.ok && [pairClosed.a.popCap, pairClosed.aOrigTotal, pairClosed.bOrigTotal]).toEqual([210, 112, 101]);
   });
+
+  it('issue 2741: single-B A-side garrison/relic/ram snapshot, null-view fallback, and match-pop invariance', async () => {
+    const trees = await loadTrees();
+    const engine = await loadMixedSteadyEngine();
+    const ctx = makeSimContext(CORE.techs, trees);
+    const snap = (
+      inputA: Parameters<typeof buildSingleBASnapshot>[2],
+      withView = true,
+    ) => buildSingleBASnapshot(CORE, ctx, inputA, withView ? resolveMixedSide(ctx, CORE, inputA, 'a') : null);
+
+    // 高丽双塔满驻 vs 空塔：实体 37 vs 27，野战人口同为 25000，且同人口配兵均为 13 游侠 + 12 精锐掷矛手
+    const koreanFullInput = {
+      civ: 'Koreans',
+      age: '4',
+      techs: [] as string[],
+      rows: [{ uid: '1903', qty: '25' }],
+      buildings: [
+        { bid: '235', pos: 'front' as const, garrison: [{ uid: '1903', qty: '5' }] },
+        { bid: '235', pos: 'front' as const, garrison: [{ uid: '1903', qty: '5' }] },
+      ],
+    };
+    const koreanEmptyInput = {
+      civ: 'Koreans',
+      age: '4',
+      techs: [] as string[],
+      rows: [{ uid: '1903', qty: '25' }],
+      buildings: [
+        { bid: '235', pos: 'front' as const },
+        { bid: '235', pos: 'front' as const },
+      ],
+    };
+    const kFull = snap(koreanFullInput);
+    const kEmpty = snap(koreanEmptyInput);
+    expect([kFull.buildingCount, kFull.combatGarrisonCount, kFull.buildingRelicCount, kFull.ramGarrisonTotal, kFull.aEntityTotal, kFull.fieldPopMilli]).toEqual([2, 10, 0, 0, 37, 25_000]);
+    expect([kEmpty.buildingCount, kEmpty.combatGarrisonCount, kEmpty.buildingRelicCount, kEmpty.ramGarrisonTotal, kEmpty.aEntityTotal, kEmpty.fieldPopMilli]).toEqual([2, 0, 0, 0, 27, 25_000]);
+
+    const frPalSkirm = listFormalImperialOptions('Franks', CORE, engine.civFormations).find((o) => o.routeId === 'franks-paladin-skirmisher')!;
+    const pvFull = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: kFull, bCiv: 'Franks', bCivZh: '法兰克', bAge: 4, bOption: frPalSkirm, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false });
+    const pvEmpty = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: kEmpty, bCiv: 'Franks', bCivZh: '法兰克', bAge: 4, bOption: frPalSkirm, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false });
+    expect(pvFull.ok && pvFull.bUnitRows.map((r) => `${r.qty} ${r.unitZh}`)).toEqual(['13 游侠', '12 精锐掷矛手']);
+    expect(pvEmpty.ok && pvEmpty.bUnitRows.map((r) => `${r.qty} ${r.unitZh}`)).toEqual(['13 游侠', '12 精锐掷矛手']);
+
+    // 马里城镇中心 10 驻军 vs 空城
+    const mFull = snap({ civ: 'Malians', age: '4', techs: [], rows: [{ uid: '330', qty: '16' }, { uid: '1015', qty: '20' }], buildings: [{ bid: '109', pos: 'front', garrison: [{ uid: '83', qty: '10' }] }] });
+    const mEmpty = snap({ civ: 'Malians', age: '4', techs: [], rows: [{ uid: '330', qty: '16' }, { uid: '1015', qty: '20' }], buildings: [{ bid: '109', pos: 'front' }] });
+    expect([mFull.buildingCount, mFull.combatGarrisonCount, mFull.aEntityTotal]).toEqual([1, 10, 47]);
+    expect([mEmpty.buildingCount, mEmpty.combatGarrisonCount, mEmpty.aEntityTotal]).toEqual([1, 0, 37]);
+
+    // 多建筑多组异种驻军累加
+    const multi = snap({
+      civ: 'Franks',
+      age: '4',
+      techs: [],
+      rows: [{ uid: '569', qty: '10' }],
+      buildings: [
+        { bid: '82', pos: 'front', garrison: [{ uid: '6', qty: '3' }, { uid: '83', qty: '4' }] },
+        { bid: '235', pos: 'rear', garrison: [{ uid: '6', qty: '2' }, { uid: '492', qty: '3' }] },
+      ],
+    });
+    expect([multi.buildingCount, multi.combatGarrisonCount, multi.buildingRelicCount, multi.aEntityTotal]).toEqual([2, 12, 0, 24]);
+
+    // 纯野战与纯防御双塔
+    const pureField = snap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '10' }] });
+    expect([pureField.buildingCount, pureField.combatGarrisonCount, pureField.buildingRelicCount, pureField.ramGarrisonTotal, pureField.aEntityTotal]).toEqual([0, 0, 0, 0, 10]);
+    const pureTowers = snap({ civ: 'Koreans', age: '4', techs: [], rows: [], buildings: [{ bid: '235', pos: 'front' }, { bid: '235', pos: 'front' }] });
+    expect([pureTowers.buildingCount, pureTowers.combatGarrisonCount, pureTowers.fieldPopMilli, pureTowers.aIsPureBuilding, pureTowers.matchPopAllowed]).toEqual([2, 0, 0, true, false]);
+
+    // 格鲁吉亚 5 圣物强化教堂（uid=285 与 entry=deposit 交叠仅计一次，不计入驻军与实体总数）
+    const georgiaChurch = snap({
+      civ: 'Georgians',
+      age: '4',
+      techs: [],
+      rows: [{ uid: '1805', qty: '20' }],
+      buildings: [
+        { bid: '1806', pos: 'front', garrison: [{ uid: '285', qty: '5', entry: 'deposit' }] },
+        { bid: '235', pos: 'front' },
+      ],
+    });
+    expect([georgiaChurch.buildingCount, georgiaChurch.combatGarrisonCount, georgiaChurch.buildingRelicCount, georgiaChurch.aEntityTotal]).toEqual([2, 0, 5, 22]);
+
+    // 兜底路径：viewA === null 时复算建筑驻军、圣物三路去重、有效/无效冲车乘员
+    const overlapInput = {
+      civ: 'Georgians',
+      age: '4',
+      techs: [] as string[],
+      rows: [{ uid: '1805', qty: '1' }],
+      buildings: [
+        {
+          bid: '1806',
+          pos: 'front' as const,
+          garrison: [
+            { uid: '285', qty: '2', entry: 'deposit' as const },
+            { uid: '285', qty: '2', entry: 'enter' as const },
+            { uid: '999', qty: '1', entry: 'deposit' as const },
+          ],
+        },
+        { bid: '235', pos: 'front' as const, garrison: [{ uid: '83', qty: '3' }] },
+      ],
+    };
+    const overlapNull = snap(overlapInput, false);
+    expect([overlapNull.valid, overlapNull.buildingCount, overlapNull.combatGarrisonCount, overlapNull.buildingRelicCount, overlapNull.aEntityTotal]).toEqual([false, 2, 3, 5, 6]);
+
+    // 立陶宛文明圣物独立于建筑圣物
+    const lith = snap({ civ: 'Lithuanians', age: '4', techs: [], relics: '4', rows: [{ uid: '1236', qty: '10' }] });
+    expect([lith.relics, lith.buildingRelicCount, lith.buildingCount, lith.combatGarrisonCount]).toEqual([4, 0, 0, 0]);
+
+    // 凯尔特 4 冲车 x 6 乘员与空冲车（含 viewA === null 有效与无效乘员兜底）
+    const celtsFullInput = { civ: 'Celts', age: '4', techs: [] as string[], rows: [{ uid: '548', qty: '4', garrison: { uid: '359', qty: '6' } }] };
+    const celtsEmptyInput = { civ: 'Celts', age: '4', techs: [] as string[], rows: [{ uid: '548', qty: '4' }] };
+    const celtsFull = snap(celtsFullInput);
+    const celtsFullNull = snap(celtsFullInput, false);
+    const celtsEmpty = snap(celtsEmptyInput);
+    const celtsInvalidNull = snap({ civ: 'Celts', age: '4', techs: [], rows: [{ uid: '548', qty: '4', garrison: { uid: '569', qty: '6' } }] }, false);
+    expect([celtsFull.buildingCount, celtsFull.ramGarrisonTotal, celtsFull.aEntityTotal]).toEqual([0, 24, 28]);
+    expect([celtsFullNull.valid, celtsFullNull.ramGarrisonTotal, celtsFullNull.aEntityTotal]).toEqual([false, 24, 28]);
+    expect([celtsEmpty.buildingCount, celtsEmpty.ramGarrisonTotal, celtsEmpty.aEntityTotal]).toEqual([0, 0, 4]);
+    expect([celtsInvalidNull.ramGarrisonTotal, celtsInvalidNull.aEntityTotal]).toEqual([0, 4]);
+  });
 });

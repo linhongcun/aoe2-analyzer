@@ -255,3 +255,8 @@
     padding: 0 var(--space-2);
   }
 }
+
+/* issue 2741：桌面端单侧 B 文明触发器补齐 44px 触控高度，不影响双侧模式。 */
+#duel #mix-single-b-civ {
+  min-height: 44px;
+}
