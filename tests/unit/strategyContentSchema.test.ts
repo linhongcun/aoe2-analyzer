@@ -82,10 +82,10 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     (badBare.strategies as LooseMap).maps[0]!.topics[0]!.shortTitle = '圣物 1811 争夺';
     expect(mapStrategiesSkeletonProblems(badBare).some((p) => p.message.includes('bare-entity-id'))).toBe(true);
 
-    // issue 2681: all 12 topics require question (1..60 chars, no bare entity IDs)
+    // issue 2681 / issue 2725: all 13 topics require question (1..60 chars, no bare entity IDs)
     type LooseQuestionMap = { maps: { topics: { question?: string }[] }[] };
     const topicsFlat = (rawStrategies as unknown as LooseQuestionMap).maps.flatMap((m) => m.topics);
-    expect(topicsFlat).toHaveLength(12);
+    expect(topicsFlat).toHaveLength(13);
     for (const t of topicsFlat) {
       expect(typeof t.question).toBe('string');
       expect(t.question!.trim().length).toBeGreaterThanOrEqual(1);
@@ -152,6 +152,12 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
       'src/features/strategy/adapters/blackForestTreeCutAdapter.tsx',
       'src/features/strategy/adapters/nomadDockAdapter.tsx',
       'src/features/strategy/adapters/nomadCloseNeighborAdapter.tsx',
+      'src/features/strategy/adapters/arenaFlankAntiRamAdapter.tsx',
+      'src/domain/strategyArenaFlankAntiRam.ts',
+      'src/domain/strategyArenaFlankAntiRamEco.ts',
+      'src/domain/strategyArenaFlankAntiRamComparison.ts',
+      'src/domain/strategyArenaFlankAntiRamCases.ts',
+      'src/features/strategy/components/StrategyFlankAntiRamDuelCases.tsx',
     ];
     for (const root of noSim2dRoots) {
       const closure = walkStaticClosure([root]);

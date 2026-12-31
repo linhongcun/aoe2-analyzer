@@ -17,6 +17,7 @@ const TOPIC_ICON_MAP: Readonly<Record<StrategyTopicSlug, IconName>> = {
   'castle-drop': 'castle',
   'fast-imperial': 'flask-conical',
   'anti-fast-imperial': 'shield',
+  'flank-anti-ram': 'shield-half',
   'hill-control': 'chevrons-up',
   'feudal-pressure': 'swords',
   'flank-archer': 'bow-arrow',

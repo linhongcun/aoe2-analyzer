@@ -1,0 +1,208 @@
+/** 竞技场第 5 专题「边路远程输出与前中期防冲车」全链路 E2E（issue 2725）。 */
+import AxeBuilder from '@axe-core/playwright';
+import { pickEntityOption } from './helpers/entityPicker';
+import { applyTheme, expect, expectNoHorizontalOverflow, nextFrames, openRoute, test } from './helpers/journey';
+
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+test('entries (#/maps 5 topics, Ctrl+K), collapsed triple-picker heights, 4 sizes, age/tgt sync, 9 civs & dynamic warnings', async ({ page }) => {
+  await openRoute(page, '/maps?map=arena', '[data-testid="map-strategy-card"]', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('5 个专题');
+
+  await page.keyboard.press('Control+k');
+  const searchInput = page.getByRole('combobox', { name: '全局搜索', exact: true });
+  for (const term of ['边路防冲车', '孟加拉战车', '胡斯派战车']) {
+    await searchInput.fill(term);
+    await expect(page.locator('.cmdk-list li').filter({ hasText: '战略 · 竞技场边路防冲车' })).toBeVisible();
+  }
+  await page.locator('.cmdk-list li').filter({ hasText: '战略 · 竞技场边路防冲车' }).click();
+  await expect(page).toHaveURL(/#\/strategy\?map=arena&topic=flank-anti-ram/);
+  await expect(page.locator('#far-verdict-heading')).toContainText('战车要切近战');
+
+  // 桌面三联下拉收起态 <= 96px 且无对手文明选框
+  const desktopTopH = await page.locator('.st-top-grid').evaluate((el) => el.getBoundingClientRect().height);
+  expect(desktopTopH).toBeLessThanOrEqual(96);
+  await expect(page.locator('.st-pair-compare')).toHaveCount(0);
+  await expect(page.locator('.is-opp')).toHaveCount(0);
+  await expect(page.locator('#strategy-results')).toContainText('25.91–28.50 秒');
+  await expect(page.locator('#strategy-results')).toContainText('18.33 秒');
+  await expect(page.locator('#strategy-results')).toContainText('6,465 资');
+
+  // 切换规模：1v1 切换为单挑推进参考
+  await pickEntityOption(page, '#st-size', '1v1');
+  await expect(page.locator('#far-verdict-heading')).toContainText('单挑守墙，先备好拆车兵力');
+  await expect(page.locator('#strategy-results')).toContainText('单挑无队友驰援');
+  await expect(page.locator('#strategy-results')).toContainText('77.32 秒');
+  await pickEntityOption(page, '#st-size', '4v4');
+
+  // 切帝王自动切换重冲，且波希米亚预警动态显示 +65；手选冲象显示 +35 与独立冲车破墙说明
+  await page.locator('#strategy-age').getByRole('button', { name: '帝王' }).click();
+  await expect(page.locator('#far-tgt').getByRole('button', { name: '重冲' })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.st-far-quick-grid').getByRole('button', { name: '波希米亚' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('+65 伤害');
+  await expect(page.locator('#strategy-results')).toContainText('2,000 资');
+  await page.locator('#far-tgt').getByRole('button', { name: '攻城象' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('破墙按冲车对照，下面单算冲象。');
+  await expect(page.locator('#strategy-results')).toContainText('+35 伤害');
+
+  // 亚美尼亚复合弓抵抗预警 & 蒙古 25 项预警 & 中国火箭术勘误
+  await page.locator('.st-far-quick-grid').getByRole('button', { name: '亚美尼亚' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('冲车和冲象能抵抗无视护甲');
+  await page.locator('.st-far-quick-grid').getByRole('button', { name: '蒙古' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('25 项陆上攻城单位');
+  await page.locator('.st-far-quick-grid').getByRole('button', { name: '中国' }).click();
+  await expect(page.locator('#strategy-results')).toContainText('火箭术对诸葛弩没有加成');
+});
+
+test('56-civ comparison search/filter/assign focus, R1-R8 switching, 5 tool links & bad params', async ({ page }) => {
+  await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram', '#far-verdict-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+
+  // 56 国比较表：筛选标签、搜索与点击切己方
+  const cmp = page.locator('#strategy-civ-matrix');
+  await expect(cmp).toContainText('56 国拆车对照');
+  await expect(cmp.getByRole('button', { name: '全部 (56)' })).toBeVisible();
+  await expect(cmp.getByRole('button', { name: '相关加成 (11)' })).toBeVisible();
+  await cmp.getByRole('button', { name: 'A 双形态与远程近战 (6)' }).click();
+  await expect(cmp).toContainText('6 / 56 国');
+  await cmp.getByRole('button', { name: 'B 多弹丸与攻城穿透 (5)' }).click();
+  await expect(cmp).toContainText('5 / 56 国');
+  await cmp.getByRole('button', { name: 'C 常规纯弓对照 (45)' }).click();
+  await expect(cmp).toContainText('45 / 56 国');
+  await cmp.getByRole('button', { name: '全部 (56)' }).click();
+
+  const searchBox = cmp.getByRole('searchbox', { name: /搜索文明/ });
+  await searchBox.fill('menggu');
+  await expect(cmp.locator('tr[data-civ-en="Mongols"]')).toBeVisible();
+  await cmp.locator('[data-civ-assign="Mongols"]').click();
+  await expect(page).toHaveURL(/civ=Mongols/);
+  await searchBox.fill('zzzz-not-found');
+  await expect(cmp).toContainText('没有匹配的文明。');
+  await cmp.getByRole('button', { name: '清空筛选' }).click();
+
+  // R1-R8 逐组切换与 R2/R5/R7 校准结果
+  const cases = page.getByTestId('far-case-studies');
+  await expect(cases).toContainText('8 组防守战例');
+  await expect(cases.locator('a')).toHaveCount(1);
+  await cases.locator('#far-cs-btn-R2').click();
+  await expect(cases.locator('#far-cs-panel-R2')).toContainText('24.80 秒');
+  await expect(cases.locator('#far-cs-panel-R2')).toContainText('12/22');
+  await expect(cases.locator('a')).toHaveCount(2);
+  await cases.locator('#far-cs-btn-R7').click();
+  await expect(cases.locator('#far-cs-panel-R7')).toContainText('另跑 10 局（不含默认局）');
+  await expect(cases.locator('#far-cs-panel-R7')).toContainText('433 次掷骰');
+  await expect(cases.locator('#far-cs-panel-R7')).toContainText('10.35 秒');
+
+  // 5 条工具深链完整可用
+  const tools = page.locator('.st-tools-card a.st-tool-link');
+  await expect(tools).toHaveCount(5);
+
+  // 坏参 ?opp= 与 bld=9：唯一顶部 alert、禁复制、战例与工具区 0 锚点、恢复默认回到 4v4 + 焦点回己方
+  await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram&opp=Britons&bld=9', '#strategy-page', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('不支持对手文明参数。');
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('出兵建筑座数（请重新选择。）');
+  await expect(page.getByRole('button', { name: '复制方案' })).toBeDisabled();
+  await expect(page.getByTestId('far-case-studies').locator('a')).toHaveCount(0);
+  await expect(page.locator('.st-tools-card a')).toHaveCount(0);
+
+  await page.locator('#st-banner-reset').click();
+  await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+  await expect(page).not.toHaveURL(/opp=|bld=|size=/);
+  await nextFrames(page, 4);
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe('strategy-civ-self');
+});
+
+test.describe('map model failure & retry recovery', () => {
+  test.use({ allowConsoleErrors: true });
+
+  test('aborts mapModel-arena-3v3, strips case/tool links, and restores on retry', async ({ page }) => {
+    await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram', '#far-verdict-heading', {
+      viewport: { width: 1280, height: 900 },
+      waitFonts: true,
+    });
+    let failOnce = true;
+    await page.route(/\/mapModel-arena-3v3-.*\.js(\?|$)/, async (route) => {
+      if (failOnce) {
+        failOnce = false;
+        await route.abort();
+      } else {
+        await route.continue();
+      }
+    });
+    await pickEntityOption(page, '#st-size', '3v3');
+    await expect(page.locator('.st-banner-bad[role="alert"]')).toContainText('加载失败');
+    await expect(page.getByTestId('far-case-studies').locator('a')).toHaveCount(0);
+    await expect(page.locator('.st-tools-card a')).toHaveCount(0);
+    await page.locator('.st-banner-bad').getByRole('button', { name: '重试' }).click();
+    await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
+    await expect(page.locator('#strategy-results')).toContainText('33.04–36.35 秒');
+    await expect(page.locator('.st-tools-card a.st-tool-link')).toHaveCount(5);
+  });
+});
+
+test('mobile 360px/390px natural DOM order, collapsed <= 160px, zero CSS order, R7 stack, touch >= 44px & 4-width dual-theme Axe', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram', '#far-verdict-heading', {
+    viewport: { width: 1440, height: 1024 },
+    waitFonts: true,
+  });
+  for (const vp of [
+    { width: 1440, height: 1024 },
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+    { width: 360, height: 800 },
+  ]) {
+    await page.setViewportSize(vp);
+    await nextFrames(page, 2);
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
+      await nextFrames(page, 4);
+      await expectNoHorizontalOverflow(page, `far ${vp.width} ${theme}`);
+      const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
+      expect(axe.violations, `Axe ${vp.width} ${theme}`).toEqual([]);
+    }
+    if (vp.width <= 390) {
+      const topH = await page.locator('.st-top-grid').evaluate((el) => el.getBoundingClientRect().height);
+      expect(topH, `mobile ${vp.width} top height`).toBeLessThanOrEqual(160);
+      // 严禁在顶部三联与专题内容区使用 CSS order
+      const hasCssOrder = await page.evaluate(() => {
+        const els = document.querySelectorAll('.st-top-grid *, .st-topic-wrap *');
+        for (const el of els) {
+          const ord = getComputedStyle(el).order;
+          if (ord && ord !== '0') return `${el.className}: order=${ord}`;
+        }
+        return null;
+      });
+      expect(hasCssOrder, `no CSS order at ${vp.width}`).toBeNull();
+      // 核验关键交互热区 >= 44px 且 .num.nw 单行不折行
+      const wrapBug = await page.evaluate(() => {
+        for (const el of document.querySelectorAll<HTMLElement>('.st-topic-wrap .num.nw')) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const lh = parseFloat(getComputedStyle(el).lineHeight) || 24;
+          if (r.height > lh * 1.6) return `${el.textContent}: h=${r.height} lh=${lh}`;
+        }
+        return null;
+      });
+      expect(wrapBug, `.num.nw no-wrap at ${vp.width}`).toBeNull();
+      // 窄屏展开 R2 双方案纵排（宽度相等、上下排布）
+      const r2Btn = page.locator('#far-cs-btn-R2');
+      if ((await r2Btn.getAttribute('aria-expanded')) !== 'true') {
+        await r2Btn.scrollIntoViewIfNeeded();
+        await r2Btn.click();
+      }
+      const boxes = await page.locator('#far-cs-panel-R2 .st-cs-flex-col').evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect()),
+      );
+      expect(boxes).toHaveLength(2);
+      expect(boxes[1]!.top).toBeGreaterThanOrEqual(boxes[0]!.bottom - 1);
+    }
+  }
+});

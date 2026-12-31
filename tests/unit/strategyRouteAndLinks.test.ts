@@ -5,6 +5,7 @@ import dataSources from '../../data/sources/data_sources.json';
 import {
   buildStrategyHref,
   parseStrategyBaseParams,
+  resolveStrategyDefaultSize,
   STRATEGY_MAP_REGISTRY,
 } from '../../src/domain/strategyRoute';
 import {
@@ -37,6 +38,9 @@ import { trees } from './helpers';
 describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 2666)', () => {
   it('registers all four maps in order, updates cardSummaries, and prevents extra from overriding common keys', () => {
     expect(STRATEGY_MAP_REGISTRY.map((r) => r.mapId)).toEqual(['arena', 'arabia', 'black-forest', 'nomad']);
+    expect(STRATEGY_MAP_REGISTRY[0]!.cardSummary).toBe('算墙外圣物、隔墙拍堡、直帝推进与反直帝施压，也能评估边路远程防冲车。');
+    expect(resolveStrategyDefaultSize('arena', 'flank-anti-ram')).toBe('4v4');
+    expect(resolveStrategyDefaultSize('arena', 'relics')).toBe('1v1');
     expect(STRATEGY_MAP_REGISTRY[1]!.cardSummary).toBe('算高地控坡、开放快攻、边路步弓与中路骑兵支援。');
     expect(STRATEGY_MAP_REGISTRY[3]!.cardSummary).toBe('算抢海回本、落基节奏和前置施工。');
     const href = buildStrategyHref({
@@ -75,7 +79,7 @@ describe('strategyRoute pure single-civ codecs & 10-topic ?opp= guard (issue 266
         }
       }
     }
-    expect(checks).toBe(72);
+    expect(checks).toBe(78);
   });
 
   it('rejects duplicate, blank, unknown, and cross-topic conflicting query params', () => {

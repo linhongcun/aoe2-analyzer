@@ -12,13 +12,13 @@ const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
   it('registers all 25 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(26);
+    expect(SEARCH_SUB_TASKS).toHaveLength(27);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
     const byId = new Map(SEARCH_SUB_TASKS.map((it) => [it.id, it]));
     expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '看板')).toHaveLength(7);
-    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(12);
+    expect(SEARCH_SUB_TASKS.filter((it) => it.badge === '战略')).toHaveLength(13);
     expect(byId.get('strategy-arena-relics')?.href).toBe('/strategy?map=arena&topic=relics');
     expect(byId.get('strategy-arena-castle-drop')).toMatchObject({
       zh: '战略 · 竞技场隔墙拍堡与破墙',
@@ -50,6 +50,16 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     });
     expect(byId.get('strategy-arena-anti-fast-imperial')?.aliases).toEqual(
       expect.arrayContaining(['竞技场战略', '反直帝', '塔爆', 'Trush', '答刺罕', '火把骑兵', '破墙奇袭', '库曼冲车', '爆破兵']),
+    );
+    expect(byId.get('strategy-arena-flank-anti-ram')).toMatchObject({
+      zh: '战略 · 竞技场边路防冲车',
+      py: 'zhanlvejingjichangbianlufangchongche',
+      pyi: 'zljjcblfcc',
+      href: '/strategy?map=arena&topic=flank-anti-ram',
+      sub: '比较边路远程拆车、破墙和骑兵驰援时间',
+    });
+    expect(byId.get('strategy-arena-flank-anti-ram')?.aliases).toEqual(
+      expect.arrayContaining(['竞技场战略', '竞技场边路', '边路防冲车', 'Flank', '冲车', '蒙古突骑', '孟加拉战车', '中国诸葛弩', '胡斯派战车', '钦察', '首领']),
     );
     expect(byId.get('strategy-arabia-hill-control')?.href).toBe('/strategy?map=arabia&topic=hill-control');
     expect(byId.get('strategy-arabia-feudal-pressure')?.href).toBe('/strategy?map=arabia&topic=feudal-pressure');

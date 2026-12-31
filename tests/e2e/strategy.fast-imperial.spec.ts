@@ -23,7 +23,7 @@ test('home 1100px 3-col preview, #/maps 4-topic return, and Ctrl+K search to sin
   await expect(page.locator('[data-k="strategy"]')).toContainText('反直帝');
 
   await openRoute(page, '/maps?map=arena', '[data-testid="map-strategy-card"]', { viewport: { width: 390, height: 844 }, waitFonts: true });
-  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('4 个专题');
+  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('5 个专题');
   const link = page.locator('[data-testid="map-strategy-link"]');
   await link.scrollIntoViewIfNeeded();
   await link.click();

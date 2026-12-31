@@ -422,12 +422,14 @@ export function StrategyWorkbenchShell({
           />
         )}
 
-        <StrategyEvidenceFooter
-          sourceSummaryLine={sourceSummaryLine}
-          methodologyNotes={renderModel.methodologyNotes}
-          boundaries={boundaries ?? []}
-          toolLinks={renderModel.toolLinks}
-        />
+        {!renderModel.suppressDefaultEvidenceFooter && (
+          <StrategyEvidenceFooter
+            sourceSummaryLine={sourceSummaryLine}
+            methodologyNotes={renderModel.methodologyNotes}
+            boundaries={boundaries ?? []}
+            toolLinks={renderModel.toolLinks}
+          />
+        )}
         {renderModel.footerExtra}
       </div>
     </section>

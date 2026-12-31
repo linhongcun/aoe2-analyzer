@@ -4,7 +4,7 @@
     {
       "mapId": "arena",
       "title": "竞技场战略",
-      "cardSummary": "算墙外圣物、隔墙拍堡和直帝推进，也能看何时起塔或破墙反直帝。",
+      "cardSummary": "算墙外圣物、隔墙拍堡、直帝推进与反直帝施压，也能评估边路远程防冲车。",
       "defaultSize": "1v1",
       "defaultTopic": "relics",
       "topics": [
@@ -2171,6 +2171,356 @@
             {
               "tool": "sandbox",
               "label": "沙盘推演（单挑）"
+            }
+          ]
+        },
+        {
+          "slug": "flank-anti-ram",
+          "title": "边路远程输出与前中期防冲车",
+          "shortTitle": "边路防冲车",
+          "question": "边路远程怎么扛住前中期冲车破墙？",
+          "searchTitle": "战略 · 竞技场边路防冲车",
+          "searchSub": "比较边路远程拆车、破墙和骑兵驰援时间",
+          "defaultCiv": "Bengalis",
+          "defaultSize": "4v4",
+          "supportedAges": [
+            3,
+            4
+          ],
+          "defaultAge": 3,
+          "columns": [
+            {
+              "key": "A",
+              "title": "双形态与远程近战",
+              "shortTitle": "近战硬拆",
+              "subtitle": "双形态切近战或远程近战伤，前中期可直接硬拆冲车。",
+              "exactCivSet": [
+                "Bengalis",
+                "Malians",
+                "Varangians",
+                "Saracens",
+                "Franks",
+                "Gurjaras"
+              ],
+              "representativeCivs": [
+                "Bengalis",
+                "Malians",
+                "Varangians",
+                "Saracens"
+              ]
+            },
+            {
+              "key": "B",
+              "title": "多弹丸与攻城穿透",
+              "shortTitle": "多弹攻城",
+              "subtitle": "多弹丸咬负近甲或攻城武器加成，兼顾远程输出与拆车。",
+              "exactCivSet": [
+                "Mongols",
+                "Chinese",
+                "Cumans",
+                "Bohemians",
+                "Shu"
+              ],
+              "representativeCivs": [
+                "Mongols",
+                "Chinese",
+                "Cumans",
+                "Bohemians"
+              ]
+            },
+            {
+              "key": "C",
+              "title": "常规纯弓对照",
+              "shortTitle": "纯弓对照",
+              "subtitle": "纯穿刺常规远程拆车较慢，须配合近战、僧侣、城堡或支援。",
+              "representativeCivs": [
+                "Britons",
+                "Armenians",
+                "Mayans",
+                "Vietnamese"
+              ]
+            }
+          ],
+          "highlights": [
+            {
+              "civ": "Bengalis",
+              "column": "A",
+              "summary": "战车切近战对轻冲每击十五伤、对重冲十七伤，纯木金不耗粮，但战车不享象兵减伤。",
+              "condition": "城堡至帝王 · 城堡训练战车并按需切换近战与远程形态",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "孟加拉战车与派系科技面板",
+                "unitIds": [
+                  1759,
+                  1761
+                ],
+                "techIds": [
+                  833
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Malians",
+              "column": "A",
+              "summary": "飞刀女兵远程造成近战伤害，城堡至帝王都能直穿冲车负近甲，且研发投入偏轻。",
+              "condition": "城堡至帝王 · 城堡训练飞刀女兵并配步兵近攻防",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "马里飞刀女兵远程近战面板",
+                "unitIds": [
+                  1013,
+                  1015
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Varangians",
+              "column": "A",
+              "summary": "首领远程造成近战伤害且无弓手护甲类，掷矛兵对弓手加成无效，须留意射程与食物开销。",
+              "condition": "城堡至帝王 · 城堡训练首领并配骑兵攻防",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瓦兰吉人首领护甲类与远程近战面板",
+                "unitIds": [
+                  2708,
+                  2709
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Saracens",
+              "column": "A",
+              "summary": "马穆鲁克远程造成近战伤害且带机动优势，拆冲车效率高，但造价偏贵且偏短手。",
+              "condition": "城堡至帝王 · 城堡训练马穆鲁克并配骑兵科技",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "萨拉森马穆鲁克面板",
+                "unitIds": [
+                  282,
+                  556
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Franks",
+              "column": "A",
+              "summary": "掷斧兵远程造成近战伤害，可直接拆冲车与防步兵，但射程偏短且需食物供给。",
+              "condition": "城堡至帝王 · 城堡训练掷斧兵",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "法兰克掷斧兵面板",
+                "unitIds": [
+                  281,
+                  531
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "A",
+              "summary": "飞轮刃投手远程造成近战伤害且具穿透效果，配合刹帝利减粮后前中期拆冲车更顺手。",
+              "condition": "城堡至帝王 · 城堡训练飞轮刃投手",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瞿折罗飞轮刃投手面板",
+                "unitIds": [
+                  1741,
+                  1743
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mongols",
+              "column": "B",
+              "summary": "蒙古突骑对全部陆上攻城单位均有额外加成，纯木金不耗粮，但缺射手锁甲忌站桩对射。",
+              "condition": "城堡至帝王 · 城堡训练蒙古突骑并保持拉扯",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "蒙古突骑对攻城武器加成面板",
+                "unitIds": [
+                  11,
+                  561
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Chinese",
+              "column": "B",
+              "summary": "诸葛弩凭多支副箭咬轻冲负近甲且不耗粮，但火箭术对其无加成，帝王面对重冲伤害下降。",
+              "condition": "城堡至帝王 · 城堡训练诸葛弩并配射手科技",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "中国诸葛弩独立副弹丸与周期面板",
+                "unitIds": [
+                  73,
+                  559
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Cumans",
+              "column": "B",
+              "summary": "钦察多支副箭可咬轻冲负近甲且机动高、不耗粮，但缺护腕导致帝王射程受限。",
+              "condition": "城堡至帝王 · 城堡训练钦察并配骑射科技",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "库曼钦察独立副弹丸面板",
+                "unitIds": [
+                  1231,
+                  1233
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Bohemians",
+              "column": "B",
+              "summary": "胡斯派战车多发火药副弹可高速拆车，但自身带攻城武器护甲类会被冲车反克，忌单挑贴脸。",
+              "condition": "城堡至帝王 · 城堡训练胡斯派战车并集群或拉扯",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "波希米亚胡斯派战车面板",
+                "unitIds": [
+                  1704,
+                  1706
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Shu",
+              "column": "B",
+              "summary": "城堡时代按弩手计算；帝王研究弩箭匣后劲弩多射两支近战副箭，靶场出兵无需先建城堡。",
+              "condition": "帝王 · 靶场劲弩配弩箭匣科技",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "蜀步弓系与弩箭匣科技面板",
+                "unitIds": [
+                  24,
+                  492
+                ],
+                "techIds": [
+                  1069
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Britons",
+              "column": "C",
+              "summary": "常规纯弓面对高远甲冲车单兵每击仅一伤，须配近战、僧侣、城堡或队友提前支援。",
+              "condition": "城堡至帝王 · 靶场弩手与劲弩对照",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "不列颠常规步弓系面板",
+                "unitIds": [
+                  24,
+                  492
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Armenians",
+              "column": "C",
+              "summary": "冲车与攻城战象能抵抗无视护甲，复合弓箭手对其每箭也仅一伤，无法单兵硬拆。",
+              "condition": "城堡至帝王 · 常规纯弓对照与复合弓抵抗校验",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "亚美尼亚复合弓箭手抵抗校验",
+                "unitIds": [
+                  1800,
+                  1802
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Mayans",
+              "column": "C",
+              "summary": "羽箭手与劲弩均属纯穿刺伤害，前中期面对冲车破墙缺乏单兵硬拆手段。",
+              "condition": "城堡至帝王 · 靶场常规步弓对照",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "玛雅常规步弓系面板",
+                "unitIds": [
+                  24,
+                  492
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Vietnamese",
+              "column": "C",
+              "summary": "藤弓手与劲弩均属纯穿刺伤害，无法独自挡住三车破墙，须搭配近战或城堡。",
+              "condition": "城堡至帝王 · 靶场常规步弓对照",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "越南常规步弓系面板",
+                "unitIds": [
+                  24,
+                  492
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            }
+          ],
+          "boundaries": [
+            "本专题为纯单方工作台，攻城目标采用白板通用冲车与冲象基准，不设对手文明选框。",
+            "三车破石墙按首击从零同时撞击估算，不含行军、反应、集合与村民维修。",
+            "中路驰援耗时按动态出门段加可通行边路距离估算，仅计纯行军，未计侦察与反应延迟。",
+            "页尾八组战例为固定二维样本，远近战按整局分测，不模拟战中动态切形，不代表实战胜率。"
+          ],
+          "methodologyNotes": [
+            "单兵静态伤害与拆车耗时统一经独立副弹丸单源模型与单向击杀引擎派生，首发按零时刻起算。",
+            "持续产兵与生产工具同源；首堡补采 450 石显式区分采石科技前提，不将缺竖井采石术误作缺采石术。",
+            "帝王战斗研究费单列且不计入训练价，波希米亚不含攻城技师并附含攻城技师参照。",
+            "比较表产速列恒按单座建筑计算并标为中性灰字，避免将高供给压力误标优劣。"
+          ],
+          "toolLinks": [
+            {
+              "tool": "maps",
+              "label": "地图资料"
+            },
+            {
+              "tool": "siege",
+              "label": "攻城拆建筑"
+            },
+            {
+              "tool": "production",
+              "label": "生产与费用"
+            },
+            {
+              "tool": "duel",
+              "label": "单位 PK"
+            },
+            {
+              "tool": "formations",
+              "label": "阵容推荐"
             }
           ]
         }

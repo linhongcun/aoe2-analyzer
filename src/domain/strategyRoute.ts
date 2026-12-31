@@ -11,6 +11,7 @@ export type StrategyTopicSlug =
   | 'castle-drop'
   | 'fast-imperial'
   | 'anti-fast-imperial'
+  | 'flank-anti-ram'
   | 'hill-control'
   | 'feudal-pressure'
   | 'flank-archer'
@@ -42,9 +43,10 @@ export const STRATEGY_MAP_REGISTRY: readonly StrategyMapRegistration[] = Object.
     mapId: 'arena',
     defaultSize: '1v1',
     defaultTopic: 'relics',
-    topics: ['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial'] as const,
+    topicDefaultSizes: { 'flank-anti-ram': '4v4' },
+    topics: ['relics', 'castle-drop', 'fast-imperial', 'anti-fast-imperial', 'flank-anti-ram'] as const,
     title: '竞技场战略',
-    cardSummary: '算墙外圣物、隔墙拍堡和直帝推进，也能看何时起塔或破墙反直帝。',
+    cardSummary: '算墙外圣物、隔墙拍堡、直帝推进与反直帝施压，也能评估边路远程防冲车。',
   },
   {
     mapId: 'arabia',
