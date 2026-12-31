@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { entityCivLink } from '../../../domain/civRoute';
+import { formatProductionNumber } from '../../../domain/formatTime';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { DEFAULT_AGE, fmtClock, gatherModel, realCost } from '../../../domain/realCost';
 import type { UnitRelatedTech } from '../../../domain/relatedTechs';
@@ -49,13 +50,21 @@ export function CatalogStats({ u, base, elite, meleeForm, preview, showRadar = f
   );
 }
 
-export function CatalogCostColumn({ u, discount, displayAge, buildingLabel }: {
+export interface CatalogTrainingRow {
+  readonly buildingId: number;
+  readonly buildingName: string;
+  readonly seconds: number | null;
+}
+
+export function CatalogCostColumn({ u, discount, displayAge, buildingLabel, trainingRows, primaryTrainingLabel }: {
   u: Unit; discount: ReturnType<typeof discountView>; displayAge: number; buildingLabel: string;
+  trainingRows?: readonly CatalogTrainingRow[]; primaryTrainingLabel?: string;
 }) {
   const tc = unitTrainCount(u);
   const isPair = tc > 1;
   const basePop = unitBasePopSpace(u);
   const basePopText = String(Math.round(basePop * 1000) / 1000);
+  const hasDualRows = Boolean(trainingRows && trainingRows.length >= 2);
   return (
     <div className="ud-cost-inner">
       <h2 className="ds-card-title">权威造价与训练</h2>
@@ -82,18 +91,39 @@ export function CatalogCostColumn({ u, discount, displayAge, buildingLabel }: {
         </div>
       )}
       {discount.kind === 'unapplied' && <p className="ud-discount ds-inset ds-stack-md ds-muted-sm" data-t="discount-unapplied">折扣未计入</p>}
-      <dl className="ud-train-summary ds-grid-sm" data-t="catalog-training">
-        <div>
-          <dt>{isPair ? '训练时间（每对）' : '训练时间'}</dt>
-          <dd className="num nw"><Icon name="clock" />{u.tt} 秒</dd>
+      {hasDualRows && trainingRows && (
+        <div className="ud-train-sites" data-t="catalog-training-sites">
+          <div className="ud-train-sites-head" aria-hidden="true">
+            <span>训练建筑</span>
+            <span>基础耗时</span>
+          </div>
+          <dl className="ud-train-sites-dl">
+            {trainingRows.map((row) => (
+              <div className="ud-train-site-row" key={row.buildingId}>
+                <dt>{row.buildingName}</dt>
+                <dd className="num nw">
+                  <Icon name="clock" />
+                  {row.seconds !== null ? `${formatProductionNumber(row.seconds)} 秒` : '资料待核'}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
+      )}
+      <dl className={`ud-train-summary ds-grid-sm${hasDualRows ? ' is-after-sites' : ''}`} data-t="catalog-training">
+        {!hasDualRows && (
+          <div>
+            <dt>{primaryTrainingLabel ?? (isPair ? '训练时间（每对）' : '训练时间')}</dt>
+            <dd className="num nw"><Icon name="clock" />{u.tt} 秒</dd>
+          </div>
+        )}
         {isPair && (
           <div data-t="ud-per-unit">
             <dt>折合每只（参考）</dt>
             <dd className="ud-per-unit-val num"><CostView c={perUnitCost(u.cost, tc)} /><span className="num nw"> · {perUnitTime(u.tt, tc)} 秒</span></dd>
           </div>
         )}
-        <div><dt>训练建筑</dt><dd>{buildingLabel}</dd></div>
+        {!hasDualRows && <div><dt>训练建筑</dt><dd>{buildingLabel}</dd></div>}
         <div><dt>最早时代</dt><dd>{AGE_ZH[displayAge] ?? displayAge}</dd></div>
       </dl>
     </div>

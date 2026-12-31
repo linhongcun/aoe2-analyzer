@@ -63,7 +63,19 @@ export const NAVAL_AXES: readonly NavalAxisMeta[] = Object.freeze([
 ]);
 
 export interface RelicIncomeLite { modifiers: Record<string, { civ: string; techId?: number | null; displayValue?: number; value?: number; operation?: string }> }
-export interface GenerateResourceLite { resources?: Record<string, { base: number; autoMul?: Record<string, number> }>; units: Record<string, { resMul: number; resOut: number; value: number }> }
+export interface GenerateResourceModifierLite {
+  res: number;
+  civ: string;
+  tech: number;
+  op: 'set' | 'add' | 'mul';
+  v: number;
+  auto?: boolean;
+}
+export interface GenerateResourceLite {
+  resources?: Record<string, { base: number; autoMul?: Record<string, number> }>;
+  modifiers?: readonly GenerateResourceModifierLite[];
+  units: Record<string, { resMul: number; resOut: number; value: number }>;
+}
 export interface ArmyResearchModLite { A: number; B: number; C: number; D: number; Type: number }
 export interface ArmyResearchLite { civs: Record<string, { mods: readonly ArmyResearchModLite[] }> }
 export interface CivEvalContext {

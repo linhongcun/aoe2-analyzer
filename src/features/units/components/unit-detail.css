@@ -232,6 +232,10 @@
 #unit-notes .ud-trait-pill.is-link, #unit-notes .ud-trait-link-pill { background: var(--color-link-soft); color: var(--color-link); }
 #unit-notes .ud-trait-pill.is-neutral { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-2); }
 #unit-notes .ud-trait-pill.is-civ { border: 1px solid var(--color-accent); background: var(--color-surface); color: var(--color-accent); }
+#unit-notes .ud-trait-pill.is-good { background: var(--color-good-soft); color: var(--color-good); }
+#unit-notes .ud-trait-pill.is-subtle { background: var(--color-control); color: var(--color-text-2); }
+#unit-notes .ud-blast-metrics { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-1); }
+#unit-notes .ud-blast-pills { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 #unit-notes .ud-trait-pill.is-warn { background: var(--color-warn-soft); color: var(--color-warn); }
 #unit-notes :is(.ud-trait-link, .ud-trait-links a) { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--color-link); text-decoration: none; }
 #unit-notes .ud-trait-link:hover .ud-trait-link-pill, #unit-notes .ud-trait-links a:hover { text-decoration: underline; }
@@ -407,6 +411,8 @@
   .ud-stat-grid > .ud-stat, .ud-attack-timing > .ud-stat { padding: 14px 10px; }
   .ud-stat-grid > .ud-stat:nth-child(odd) { padding-left: 0; }
   .ud-stat-val { font-size: 24px; }
+  .ud-obtain-sites { flex-direction: column; align-items: flex-start; gap: 6px; }
+  #unit-notes [data-blast='offense'] .ud-trait-main { flex: 1 0 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #unit.ud * { scroll-behavior: auto; transition: none; animation: none; }
@@ -543,3 +549,27 @@
 }
 .usp-exact, .usp-basis-line { margin: 0; }
 .usp-basis { display: grid; gap: 2px; }
+.ud-obtain-sites { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.ud-obtain-site-item { display: inline-flex; align-items: center; gap: 6px; }
+.ud-obtain-site-item > span .ic { width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--color-text-2); }
+.ud-train-sites { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
+.ud-train-sites-head { display: flex; justify-content: space-between; margin-bottom: 4px; color: var(--color-muted); font-size: 12px; font-weight: 600; }
+.ud-train-sites-dl { display: grid; gap: 6px; margin: 0; }
+.ud-train-site-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+.ud-train-site-row dt { color: var(--color-text); font-weight: 600; }
+.ud-train-site-row dd { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--color-text); font-weight: 600; }
+.ud-train-site-row dd .ic { width: 14px; height: 14px; color: var(--color-text-2); }
+.ud-train-summary.is-after-sites { margin-top: var(--space-2); padding-top: var(--space-2); }
+.usp-site-block { margin-bottom: var(--space-3); }
+.usp-site-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.usp-site-title { color: var(--color-text); font-size: 14px; font-weight: 700; }
+.usp-site-sec { color: var(--color-text-2); font-size: 13px; font-weight: 600; }
+.usp-site-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#unit.ud label.usp-site-option { position: relative; display: block; width: 100%; cursor: pointer; }
+.usp-site-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.usp-site-face { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--color-control-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-text); font-size: 14px; font-weight: 600; }
+.usp-site-face .ic { width: 15px; height: 15px; flex: none; }
+.usp-site-option.is-checked .usp-site-face { border-color: var(--color-accent-border); background: var(--color-selected); color: var(--color-on-selected); }
+.usp-site-input:focus-visible + .usp-site-face { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.usp-error-note { margin: var(--space-2) 0 0; }
+.usp-retry-btn { width: 100%; margin-top: var(--space-2); color: var(--color-text); font-weight: 600; }

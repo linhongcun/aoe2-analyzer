@@ -12,7 +12,7 @@ import { unitTrainCount } from '../../../domain/trainBatch';
 import { defaultTrainQty, encodeTrainTotal } from '../../../domain/trainTotal';
 import type { Trees, Unit } from '../../../domain/types';
 import { resolveDefaultPeerPkCandidate, resolveUnitPeers } from '../../../domain/unitPeers';
-import { computeUnitSustainedPreview } from '../../../domain/unitSustainedPreview';
+import { computeUnitSustainedPreview, type UnitSustainedSiteOption } from '../../../domain/unitSustainedPreview';
 import { parsePreviewAge, resolvePreviewCiv } from '../../../shared/utils/entityPreviewShared';
 
 export interface UnitPreviewToolsInput {
@@ -27,11 +27,19 @@ export interface UnitPreviewToolsInput {
   pickedAge: string;
   pickedOppId: number | null;
   pickedOppCiv: string;
+  pickedBuildingId?: number | null;
 }
 
 export interface UnitProductionToolState {
   ready: boolean;
   isTrial: boolean;
+  civZh: string;
+  ageLabel: string;
+  buildingId: number | null;
+  buildingName: string;
+  seconds: number | null;
+  totalVillagers: number | null;
+  siteOptions: readonly UnitSustainedSiteOption[];
   summary: string;
   productionHref: string | null;
   trainTotalHref: string | null;
@@ -78,7 +86,8 @@ const duelMinAge = (u: Pick<Unit, 'id' | 'age'>, civ: string): number =>
   u.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(u.age, 2) : u.age;
 
 const prodFail = (isTrial: boolean, note: string): UnitProductionToolState => ({
-  ready: false, isTrial, summary: '', productionHref: null, trainTotalHref: null, note,
+  ready: false, isTrial, civZh: '', ageLabel: '', buildingId: null, buildingName: '',
+  seconds: null, totalVillagers: null, siteOptions: [], summary: '', productionHref: null, trainTotalHref: null, note,
 });
 
 const duelFail = (
@@ -91,7 +100,7 @@ const duelFail = (
 });
 
 export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPreviewToolsResult {
-  const { unit, core, trees, treesPending, treesError, filterCiv, filterAge, pickedCiv, pickedAge, pickedOppId, pickedOppCiv } = input;
+  const { unit, core, trees, treesPending, treesError, filterCiv, filterAge, pickedCiv, pickedAge, pickedOppId, pickedOppCiv, pickedBuildingId = null } = input;
   const isFreeSummon = unit.id === CUMAN_MERCENARY_KIPCHAK_ID;
   const { effectiveCiv, civLocked, civZh, civBadge } = resolvePreviewCiv(unit.civs, { filterCiv, pickedCiv });
 
@@ -134,9 +143,11 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
     const civObj = prodAge >= prodMinAge ? civByEn(prodCiv) : null;
     const sustained = civObj
       ? computeUnitSustainedPreview({
-          u: unit, core, trees, treesPending,
+          u: unit, core, trees, treesPending, treesError,
           context: { en: civObj.en, zh: civObj.zh },
           canTrain: true, isAlternateForm: false, routeAge: prodAge,
+          selectedBuildingId: prodIsTrial ? null : pickedBuildingId,
+          isTrial: prodIsTrial,
         })
       : null;
 
@@ -151,11 +162,22 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
       production = {
         ready: true,
         isTrial: prodIsTrial,
+        civZh: civObj!.zh,
+        ageLabel: AGE_ZH[prodAge] ?? String(prodAge),
+        buildingId: sustained.buildingId,
+        buildingName: sustained.buildingName,
+        seconds: sustained.seconds,
+        totalVillagers: sustained.total,
+        siteOptions: sustained.siteOptions,
         summary: `${prodIsTrial ? `以${civObj!.zh}试算` : civObj!.zh} · ${AGE_ZH[prodAge] ?? prodAge} · ${sustained.buildingName} 1 座 · 每批 ${unitTrainCount(unit)} 名`,
         productionHref: sustained.productionHref,
         trainTotalHref: totalHref,
         note: '',
       };
+    } else if (sustained && sustained.kind === 'error') {
+      production = prodFail(prodIsTrial, '暂时无法核对工具条件。');
+    } else if (sustained && sustained.kind === 'loading') {
+      production = prodFail(prodIsTrial, '正在核对训练条件…');
     } else {
       production = prodFail(prodIsTrial, UNTRAINABLE_NOTE);
     }

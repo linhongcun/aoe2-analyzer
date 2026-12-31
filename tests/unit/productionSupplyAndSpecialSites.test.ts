@@ -291,4 +291,67 @@ describe('Army supply handoff, Fortified Church 56-civ tree audit & Mapuche Sett
     expect(m1.resources.find((r) => r.key === 'Food')!.income).toBeCloseTo(26.37, 2);
     expect(villagerCivNotes(baseCfg('Mayans', 1, mkSup('farm')), mkSup('farm')).join()).toContain('选择农田时与基础方案采用相同的采集速率');
   });
+
+  it('issue 2759: 全 56 国同 ID 多训练建筑不变量及神庙护卫修道院/保加利亚营垒双点契约', () => {
+    const multiSiteIds = new Set<number>();
+    for (const c of civs) {
+      const blocks = ctx.trees.t[c.en];
+      if (!blocks) continue;
+      const byUnit = new Map<number, Set<number>>();
+      for (const [bid, , , cells] of blocks) {
+        for (const [, , kind, id, avail] of cells) {
+          if (kind !== 'u' || avail !== 1 || !ctx.core.unitById[id] || !eco.units[id]) continue;
+          const set = byUnit.get(id) ?? new Set<number>();
+          set.add(bid);
+          byUnit.set(id, set);
+        }
+      }
+      for (const [id, bs] of byUnit) if (bs.size >= 2) multiSiteIds.add(id);
+    }
+    expect([...multiSiteIds].sort((a, b) => a - b)).toEqual([6, 7, 93, 358, 359, 440, 2586, 2587]);
+
+    const u7 = ctx.core.unitById[7]!;
+    const u440 = ctx.core.unitById[440]!;
+    const u2586 = ctx.core.unitById[2586]!;
+    const u2587 = ctx.core.unitById[2587]!;
+
+    expect(trainingAtBuilding(u7, 2556)).toEqual({ civs: ['Mapuche'] });
+    expect(trainingAtBuilding(u7, 87)).toBeNull();
+    expect(trainingAtBuilding(u440, 1251)).toEqual({ civs: ['Bulgarians'] });
+    expect(trainingAtBuilding(u440, 82)).toBeNull();
+    expect(trainingAtBuilding(u2586, 104)).toEqual({ civs: ['Muisca'] });
+    expect(trainingAtBuilding(u2586, 12)).toBeNull();
+    expect(trainingAtBuilding(u2587, 104)).toEqual({ civs: ['Muisca'] });
+    expect(trainingAtBuilding(u2587, 12)).toBeNull();
+
+    expect(trainingSites(u440, 'Bulgarians')).toEqual({
+      kind: 'available',
+      primary: { building: 82, civ: 'Bulgarians' },
+      additional: [{ building: 1251, civ: 'Bulgarians' }],
+    });
+    expect(trainingSites(u440, 'Franks')).toBeNull();
+    expect(trainingSites(u2587, 'Muisca')).toEqual({
+      kind: 'available',
+      primary: { building: 12, civ: 'Muisca' },
+      additional: [{ building: 104, civ: 'Muisca' }],
+    });
+    expect(trainingSites(u2587, 'Franks')).toEqual({ kind: 'unavailable' });
+
+    const calc = (cfg: Partial<ProductionConfig> & Pick<ProductionConfig, 'civ' | 'age' | 'rows'>) =>
+      calculateProduction({ core: ctx.core, trees: ctx.trees }, { ...DEFAULT_PRODUCTION, techs: [], ...cfg });
+
+    expect(calc({ civ: 'Muisca', age: 3, rows: [{ unit: 2586, building: 12, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(28, 4);
+    expect(calc({ civ: 'Muisca', age: 3, rows: [{ unit: 2586, building: 104, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(25, 4);
+    expect(calc({ civ: 'Muisca', age: 4, techs: [315], rows: [{ unit: 2586, building: 12, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(28 / 1.33, 2);
+    expect(calc({ civ: 'Muisca', age: 4, techs: [315], rows: [{ unit: 2586, building: 104, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(25, 4);
+    expect(calc({ civ: 'Muisca', age: 4, rows: [{ unit: 2587, building: 12, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(24, 4);
+    expect(calc({ civ: 'Muisca', age: 4, rows: [{ unit: 2587, building: 104, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(18, 4);
+    expect(calc({ civ: 'Muisca', age: 4, techs: [315], rows: [{ unit: 2587, building: 12, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(24 / 1.33, 2);
+    expect(calc({ civ: 'Muisca', age: 4, techs: [315], rows: [{ unit: 2587, building: 104, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(18, 4);
+    expect(calc({ civ: 'Bulgarians', age: 4, rows: [{ unit: 440, building: 1251, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(25, 4);
+    expect(calc({ civ: 'Bulgarians', age: 4, techs: [315], rows: [{ unit: 440, building: 1251, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(25 / 1.33, 2);
+    expect(calc({ civ: 'Bulgarians', age: 4, techs: [315], rows: [{ unit: 440, building: 82, count: '1' }] }).lines[0]!.seconds).toBeCloseTo(25 / 1.33, 2);
+    expect(calc({ civ: 'Franks', age: 4, rows: [{ unit: 440, building: 1251, count: '1' }] }).errors.length).toBeGreaterThan(0);
+    expect(calc({ civ: 'Franks', age: 4, rows: [{ unit: 2587, building: 104, count: '1' }] }).errors.length).toBeGreaterThan(0);
+  });
 });

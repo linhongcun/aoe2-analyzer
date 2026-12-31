@@ -10,7 +10,7 @@ import { CostView, UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import type { TargetLinkSpec } from './UnitFormArchetypeSwitch';
 import UnitGarrison from './UnitGarrison';
-import { UnitTrainingConditions } from './UnitTrainingConditions';
+import { hasDistinctDualSiteIdentity, UnitTrainingConditions } from './UnitTrainingConditions';
 import { UpgradeLine } from './UpgradeLine';
 
 export function UnitObtainSection({
@@ -38,7 +38,9 @@ export function UnitObtainSection({
     <>
       <section className="ud-section" id="unit-obtain" aria-label="如何获得与升级">
         <h2>如何获得与升级</h2>
-        <p className="ud-obtain ds-row-wrap">{trainingBuilding}<span className="num nw"><Icon name="clock" />{u.tt}秒</span></p>
+        {!hasDistinctDualSiteIdentity(training) && (
+          <p className="ud-obtain ds-row-wrap">{trainingBuilding}<span className="num nw"><Icon name="clock" />{u.tt}秒</span></p>
+        )}
         <UnitTrainingConditions training={training} core={core} unit={u} civ={context?.en} />
         {showPrior && u.up && <p>从上一级升级为{u.zh}：<CostView c={u.up[0]} />{' '}<span className="num nw"><Icon name="clock" />{u.up[1]}秒</span></p>}
         {showEliteResearch && elite?.up && <p id="ediff">精锐升级研究：<CostView c={elite.up[0]} />{' '}<span className="num nw"><Icon name="clock" />{elite.up[1]}秒</span></p>}

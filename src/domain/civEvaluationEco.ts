@@ -5,7 +5,7 @@
  */
 import { earlyEcoGatherTechAge, militaryTechAge, trainingUnitAge } from './availabilityAge';
 import {
-  collectEcoUnmodeled, findVillagerPopReductionTech, hasBuildingAtAge, pushUnique, scoreEcoNoGoldResilience,
+  collectEcoUnmodeled, findVillagerPopReductionTech, hasBuildingAtAge, isGenerateResourceActiveForCiv, pushUnique, scoreEcoNoGoldResilience,
   scoreExtraF2Bonuses, scoreExtraF4Bonuses, scoreLandCostDiscounts,
   type EcoEffectLike, type EcoRowLike, type VillagerPopTechInfo,
 } from './civEvaluationEcoResilience';
@@ -235,7 +235,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     if (Object.entries(ctx.generateResource.units).some(([uid, entry]) => {
       if (isNone && entry.resOut === 3) return false;
       const u = ctx.core.unitById[Number(uid)];
-      return !!u && u.civs.includes(c.en) && trainingUnitAge(c.en, u.id, u.age) <= age;
+      return !!u && u.civs.includes(c.en) && trainingUnitAge(c.en, u.id, u.age) <= age && isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, entry.resMul, c.en, age);
     })) { f6 += 0.25; addF('战斗/特色单位具备产资源机制'); }
     f6 = evalClamp(f6, 0, 2.0);
 

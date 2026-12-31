@@ -16,7 +16,8 @@ import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { resolveUnitPeers } from '../../../domain/unitPeers';
 import { cleanBuildingName } from '../../../domain/unitOrder';
 import { upgradeLine } from '../../../domain/units';
-import { trainingSites } from '../../../domain/unitTrainingSites';
+import { SETTLEMENT, trainingSites } from '../../../domain/unitTrainingSites';
+import { ECO } from '../../../data/eco';
 import ChampiReferences from '../../../shared/ui/ChampiReferences';
 import { DetailShell } from '../../../shared/ui/DetailShell';
 import { EntityTimeline } from '../../../shared/ui/EntityTimeline';
@@ -177,18 +178,33 @@ export default function UnitDetail() {
   const rel = simCtx ? unitRelatedTechs(simCtx, u, activeCivEn ?? (coreState.isSingleCiv ? owner.civs[0] : undefined)) : null;
   const peers = alternate ? [] : dupPeers(base, core.units);
   const insights = unitInsights(u.id);
-  const training = alternate ? null : trainingSites(u, activeCivEn);
+  const ownerSiteCiv = activeCivEn ?? (!coreState.cannotTrain && coreState.isSingleCiv ? owner.civs[0] : undefined);
+  const training = alternate ? null : trainingSites(u, ownerSiteCiv);
   const site = training?.kind === 'available' ? training.primary : null;
   const buildingId = site?.building ?? u.b;
   const building = core.buildingById[buildingId];
   const trainingBuilding =
     training?.kind !== 'unavailable' ? <BuildingTag id={buildingId} zh={site ? (building?.zh ?? '资料待核') : (building?.zh ?? cleanBuildingName(u.bz))} building={building} civ={site?.civ} /> : null;
-  const extraBuildings =
-    activeCiv && training?.kind === 'available'
-      ? (training.additional ?? []).filter((e) => e.civ === activeCiv.en).map((e) => core.buildingById[e.building]?.zh ?? '资料待核')
+  const activeAdditional =
+    ownerSiteCiv && training?.kind === 'available'
+      ? (training.additional ?? []).filter((e) => e.civ === ownerSiteCiv)
       : [];
+  const extraBuildings = activeAdditional.map((e) => core.buildingById[e.building]?.zh ?? '资料待核');
   const baseBuildingLabel = training?.kind === 'unavailable' ? '当前文明不可训练' : site ? (building?.zh ?? '资料待核') : (building?.zh ?? cleanBuildingName(u.bz));
   const trainingBuildingLabel = extraBuildings.length ? [baseBuildingLabel, ...extraBuildings].join('、') : baseBuildingLabel;
+  const ecoUnit = ECO.units[u.id];
+  const validPos = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null);
+  const trainingRows = activeAdditional.some((e) => e.building === 104 && e.building !== buildingId)
+    ? [
+        { buildingId, buildingName: baseBuildingLabel, seconds: validPos(ecoUnit?.timeAt?.[buildingId] ?? ecoUnit?.trainTime) },
+        ...activeAdditional.map((e) => ({
+          buildingId: e.building,
+          buildingName: core.buildingById[e.building]?.zh ?? '资料待核',
+          seconds: e.building === 104 ? validPos(ecoUnit?.timeAt?.[104]) : validPos(ecoUnit?.timeAt?.[e.building] ?? ecoUnit?.trainTime),
+        })),
+      ]
+    : undefined;
+  const primaryTrainingLabel = activeAdditional.some((e) => e.building === SETTLEMENT) ? `${baseBuildingLabel}训练时间` : undefined;
   const siegeEntry: UnitSiegeEntry | null = buildUnitSiegeEntry(u, core.buildingById[82], {
     context,
     canTrain,
@@ -307,7 +323,9 @@ export default function UnitDetail() {
             <UnitCostSidebarCard
               u={u} owner={owner} alternate={alternate} isE={isE} formHref={formHref} discount={discount}
               displayAge={displayAge} routeAge={effectiveAgeForCost ?? undefined} buildingLabel={trainingBuildingLabel}
+              trainingRows={trainingRows} primaryTrainingLabel={primaryTrainingLabel}
               context={context} canTrain={canTrain} core={core} trees={trees} treesPending={resources.treesPending}
+              treesError={resources.treesError} retryTrees={resources.retryTrees}
               toolLinks={toolLinks} setCiv={setCiv} siegeEntry={siegeEntry}
               selectedTechIds={coreState.effectiveMode === 'base' ? [] : coreState.activeSelIds}
             />

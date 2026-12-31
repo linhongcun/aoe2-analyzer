@@ -33,19 +33,35 @@ export interface UnitSustainedPreviewResource {
   readonly villagers: number;
   readonly rounded: number;
 }
+export interface UnitSustainedSiteOption {
+  readonly buildingId: number;
+  readonly buildingName: string;
+  readonly isPrimary: boolean;
+}
 export interface UnitSustainedPreviewInput {
   readonly u: Unit;
   readonly core: Core;
   readonly trees: Trees | null;
   readonly treesPending?: boolean;
+  readonly treesError?: boolean;
   readonly context?: Pick<Civ, 'en' | 'zh'>;
   readonly canTrain: boolean;
   readonly isAlternateForm: boolean;
   readonly routeAge?: number;
   readonly selectedTechIds?: readonly number[];
+  readonly selectedBuildingId?: number | null;
+  readonly isTrial?: boolean;
 }
 export interface UnitSustainedPreviewLoading {
   readonly kind: 'loading';
+  readonly mode: 'civ' | 'generic';
+  readonly buildingId: number;
+  readonly buildingName: string;
+  readonly productionHref: '/production';
+}
+export interface UnitSustainedPreviewError {
+  readonly kind: 'error';
+  readonly mode: 'civ' | 'generic';
   readonly buildingId: number;
   readonly buildingName: string;
   readonly productionHref: '/production';
@@ -60,6 +76,8 @@ export interface UnitSustainedPreviewReady {
   readonly ageLabel: string;
   readonly buildingId: number;
   readonly buildingName: string;
+  readonly seconds: number;
+  readonly siteOptions: readonly UnitSustainedSiteOption[];
   readonly unlockTechId: number | null;
   readonly unlockTechName: string | null;
   readonly inheritedTechIds: readonly number[];
@@ -74,7 +92,16 @@ export interface UnitSustainedPreviewReady {
   readonly productionHref: string;
   readonly trainTotalHref: string;
 }
-export type UnitSustainedPreviewResult = UnitSustainedPreviewLoading | UnitSustainedPreviewReady;
+export type UnitSustainedPreviewResult = UnitSustainedPreviewLoading | UnitSustainedPreviewError | UnitSustainedPreviewReady;
+
+const MONASTERY = 104;
+const validSiteSeconds = (unitId: number, buildingId: number, isDistinctAdditional = false): number | null => {
+  const data = eco.units[unitId];
+  const sec = isDistinctAdditional && buildingId === MONASTERY
+    ? data?.timeAt?.[buildingId]
+    : (data?.timeAt?.[buildingId] ?? data?.trainTime);
+  return typeof sec === 'number' && Number.isFinite(sec) && sec > 0 ? sec : null;
+};
 
 const regularCostTotal = (cost: Cost | undefined) =>
   PRODUCTION_RES.reduce((sum, k) => {
@@ -99,6 +126,16 @@ function preferredTrainingBuilding(u: Unit, civ?: string): number {
   return u.b;
 }
 
+function additionalBuildingsOf(u: Unit, civ: string, preferred: number): number[] {
+  const sites = trainingSites(u, civ);
+  if (sites?.kind !== 'available' || !sites.additional?.length) return [];
+  const out: number[] = [];
+  for (const add of sites.additional) {
+    if (add.civ === civ && add.building !== preferred && !out.includes(add.building)) out.push(add.building);
+  }
+  return out;
+}
+
 function buildProductionAndTrainTotal(
   u: Unit,
   core: Core,
@@ -107,8 +144,11 @@ function buildProductionAndTrainTotal(
   age: number,
   preferred: number,
   selectedTechIds: readonly number[] = [],
+  selectedBuildingId: number | null = null,
+  allowAdditional = false,
 ): {
   buildingId: number;
+  siteOptions: UnitSustainedSiteOption[];
   unlockTechId: number | null;
   inheritedIds: number[];
   hasUnapplicableSelection: boolean;
@@ -116,7 +156,10 @@ function buildProductionAndTrainTotal(
   productionHref: string;
   trainTotalHref: string;
 } | null {
+  const additionalList = additionalBuildingsOf(u, civ, preferred);
+  const additionalSet = new Set(additionalList);
   let buildingId: number | null = preferred;
+  let siteOptions: UnitSustainedSiteOption[] = [];
   if (trees) {
     const candTech = resolveRequiredUnlockTech(u, preferred) ?? (u.b !== preferred ? resolveRequiredUnlockTech(u, u.b) : undefined);
     const probe: ProductionConfig = {
@@ -127,8 +170,17 @@ function buildProductionAndTrainTotal(
       farm: DEFAULT_PRODUCTION.farm,
       rows: [],
     };
-    const buildings = productionBuildings({ core, trees }, probe, u);
-    buildingId = !buildings.length ? null : buildings.includes(preferred) ? preferred : buildings[0]!;
+    const validBuildings = productionBuildings({ core, trees }, probe, u);
+    const ordered = [preferred, ...(allowAdditional ? additionalList : [])];
+    const candidates = ordered.filter((bid) => validBuildings.includes(bid) && validSiteSeconds(u.id, bid, additionalSet.has(bid)) !== null);
+    if (candidates.length >= 2) {
+      siteOptions = candidates
+        .map((bid) => ({ buildingId: bid, buildingName: resolveBuildingName(core, bid, u.bz), isPrimary: bid === preferred }))
+        .filter((opt) => Boolean(opt.buildingName));
+    }
+    buildingId = candidates.length > 0
+      ? (selectedBuildingId !== null && candidates.includes(selectedBuildingId) ? selectedBuildingId : candidates[0]!)
+      : (validBuildings.find((bid) => validSiteSeconds(u.id, bid, additionalSet.has(bid)) !== null) ?? null);
   }
   if (buildingId === null) return null;
   const unlockTechId = resolveRequiredUnlockTech(u, buildingId) ?? null;
@@ -166,6 +218,7 @@ function buildProductionAndTrainTotal(
   // 2) 训练总价（trainTotalHref）：严格沿用原 unlockOnlyTechs，绝不带入 213/249 或非训练总价科技
   return {
     buildingId,
+    siteOptions,
     unlockTechId,
     inheritedIds,
     hasUnapplicableSelection,
@@ -177,25 +230,41 @@ function buildProductionAndTrainTotal(
 
 /** 计算单位详情右栏「1 座主建筑不停出兵所需村民」摘要。 */
 export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): UnitSustainedPreviewResult | null {
-  const { u, core, trees, treesPending = false, context, canTrain, isAlternateForm, routeAge, selectedTechIds = [] } = input;
+  const {
+    u, core, trees, treesPending = false, treesError = false, context, canTrain, isAlternateForm,
+    routeAge, selectedTechIds = [], selectedBuildingId = null, isTrial = false,
+  } = input;
   if (isAlternateForm || (context && !canTrain) || u.id === CUMAN_MERCENARY_KIPCHAK_ID) return null;
   const ecoUnit = eco.units[u.id];
   if (!ecoUnit || regularCostTotal(ecoUnit.cost) <= 0) return null;
 
   const effectiveCiv = context && canTrain ? context.en : !context && u.civs.length === 1 ? u.civs[0] : undefined;
+  if (!trees) {
+    const mode: 'civ' | 'generic' = effectiveCiv ? 'civ' : 'generic';
+    if (!effectiveCiv && (context || u.civs.length <= 1)) return null;
+    if (effectiveCiv && !civByEn(effectiveCiv)) return null;
+    const preferred = effectiveCiv ? preferredTrainingBuilding(u, effectiveCiv) : preferredTrainingBuilding(u);
+    if (validSiteSeconds(u.id, preferred, false) === null) return null;
+    if (!treesError && !treesPending) return null;
+    const buildingName = resolveBuildingName(core, preferred, u.bz);
+    if (!buildingName) return null;
+    return treesError
+      ? { kind: 'error', mode, buildingId: preferred, buildingName, productionHref: '/production' }
+      : { kind: 'loading', mode, buildingId: preferred, buildingName, productionHref: '/production' };
+  }
+
   if (effectiveCiv) {
     const civMeta = civByEn(effectiveCiv);
     if (!civMeta) return null;
     const preferred = preferredTrainingBuilding(u, effectiveCiv);
-    const preferredSeconds = ecoUnit.timeAt?.[preferred] ?? ecoUnit.trainTime;
-    if (!Number.isFinite(preferredSeconds) || preferredSeconds <= 0) return null;
-    if (!trees) {
-      if (!treesPending) return null;
-      const buildingName = resolveBuildingName(core, preferred, u.bz);
-      return buildingName ? { kind: 'loading', buildingId: preferred, buildingName, productionHref: '/production' } : null;
-    }
+    if (validSiteSeconds(u.id, preferred, false) === null) return null;
     const age = clampAge(trainingUnitAge(effectiveCiv, u.id, u.age), routeAge);
-    const resolved = buildProductionAndTrainTotal(u, core, trees, effectiveCiv, age, preferred, context && canTrain ? selectedTechIds : []);
+    const resolved = buildProductionAndTrainTotal(
+      u, core, trees, effectiveCiv, age, preferred,
+      context && canTrain ? selectedTechIds : [],
+      selectedBuildingId,
+      !isTrial,
+    );
     if (!resolved) return null;
     const result = calculateProduction({ core, trees }, resolved.config);
     const line = !result.errors.length ? result.lines[0] : undefined;
@@ -223,6 +292,8 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
       ageLabel: AGE_ZH[age] ?? String(age),
       buildingId: resolved.buildingId,
       buildingName,
+      seconds: line.seconds,
+      siteOptions: resolved.siteOptions,
       unlockTechId: resolved.unlockTechId,
       unlockTechName: resolved.unlockTechId !== null ? (core.techById[resolved.unlockTechId]?.zh ?? null) : null,
       inheritedTechIds: resolved.inheritedIds,
@@ -240,9 +311,9 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
   }
 
   if (context || u.civs.length <= 1) return null;
-  const buildingId = preferredTrainingBuilding(u),
-    seconds = ecoUnit.timeAt?.[buildingId] ?? ecoUnit.trainTime;
-  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  const buildingId = preferredTrainingBuilding(u);
+  const seconds = validSiteSeconds(u.id, buildingId, false);
+  if (seconds === null) return null;
   const age = clampAge(u.age, routeAge);
   const gather = gatherModel(age, '', { techIds: new Set(), walkTiles: DEFAULT_PRODUCTION.walk, farmTiles: DEFAULT_PRODUCTION.farm });
   const trainCount = unitTrainCount(u),
@@ -281,6 +352,8 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     ageLabel: AGE_ZH[age] ?? String(age),
     buildingId,
     buildingName,
+    seconds,
+    siteOptions: [],
     unlockTechId: null,
     unlockTechName: null,
     inheritedTechIds: [],

@@ -5,6 +5,8 @@ import { StaticRouter } from 'react-router-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadCore, loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
+import { ECO } from '../../src/data/eco';
+import { decodeBlastAttackLevel } from '../../src/domain/unitBlast';
 import { effectKey, effectParts, techAffects } from '../../src/domain/affects';
 import { damageByClass, damagePerHit, fighterFrom } from '../../src/domain/duel';
 import { baseStats, simTechs, simulate } from '../../src/domain/simulator';
@@ -323,5 +325,73 @@ describe('扳指精确间隔投影与罗马百夫长蓄力参数', () => {
     const tech884 = renderToStaticMarkup(createElement(StaticRouter, { location: '/tech/884' }, createElement(Routes, null, createElement(Route, { path: '/tech/:id', element: createElement(TechDetail) }))));
     expect(tech884).toContain('aria-label="攻击类蓄力参数"');
     expect(visible(tech884)).toContain('+50% 训练速度');
+  });
+
+  it('issue 2759: 复合 blastAttackLevel 全位掩码解码、合成高位边界与主点/异速附加修道院 104 SSR', () => {
+    const cases: Array<[number, { primary: string; modifiers: Array<{ kind: string; label: string }> }]> = [
+      [6, { primary: '周边单位', modifiers: [{ kind: 'safe', label: '免友军误伤' }] }],
+      [11, { primary: '周边单位', modifiers: [{ kind: 'friendly', label: '含友军误伤' }] }],
+      [66, { primary: '周边单位', modifiers: [{ kind: 'decay', label: '随距离衰减' }] }],
+      [130, { primary: '前向直线穿透', modifiers: [] }],
+      [162, { primary: '前向扇形溅射', modifiers: [] }],
+      [418, { primary: '前向扇形溅射', modifiers: [] }],
+      [267, { primary: '周边单位', modifiers: [{ kind: 'friendly', label: '含友军误伤' }] }],
+      [326, { primary: '周边单位', modifiers: [{ kind: 'safe', label: '免友军误伤' }, { kind: 'decay', label: '随距离衰减' }] }],
+      [256, { primary: '范围溅射', modifiers: [] }],
+      [12, { primary: '周边单位', modifiers: [{ kind: 'friendly', label: '含友军误伤' }] }],
+    ];
+    for (const [lvl, expected] of cases) expect(decodeBlastAttackLevel(lvl), String(lvl)).toEqual(expected);
+    expect([decodeBlastAttackLevel(undefined), decodeBlastAttackLevel(-1), decodeBlastAttackLevel(1.5)]).toEqual([null, null, null]);
+
+    const balUnits = CORE.units.filter((u) => (u.blastAttackLevel ?? 0) > 3);
+    expect(balUnits).toHaveLength(11);
+    for (const u of balUnits) {
+      const html = renderUnit(u.id);
+      const expected = decodeBlastAttackLevel(u.blastAttackLevel)!;
+      expect(html, String(u.id)).toContain(`data-blast-field="level" data-blast-level="${u.blastAttackLevel}">${expected.primary}</span>`);
+      for (const m of expected.modifiers) {
+        expect(html, `${u.id}-${m.kind}`).toContain(`data-blast-field="modifier" data-blast-modifier="${m.kind}">${m.label}</span>`);
+      }
+      if (u.id === 1911) {
+        expect(html).not.toContain('仅主目标');
+        expect(html).not.toContain('免友军误伤');
+        expect(html).toContain('data-blast="friendly-fire"');
+      }
+      if (u.id === 1747 || u.id === 1749 || u.id === 2582 || u.id === 2584) {
+        expect(html).not.toContain('data-blast-field="level" data-blast-level="' + u.blastAttackLevel + '">周边单位');
+        expect(html).not.toContain('33%');
+      }
+    }
+
+    const renderPath = (loc: string) => renderToStaticMarkup(createElement(StaticRouter, { location: loc }, createElement(UnitDetail)));
+    for (const [loc, needle] of [
+      ['/unit/125?civ=Franks', 'rows=125%3A104%3A1'],
+      ['/unit/125?civ=Armenians', 'rows=125%3A1806%3A1'],
+      ['/unit/775', 'rows=775%3A104%3A1'],
+      ['/unit/775?civ=Spanish', 'rows=775%3A104%3A1'],
+    ] as const) {
+      const html = renderPath(loc);
+      expect(html, loc).toContain('data-t="unit-sustained-preview"');
+      expect(html, loc).toContain(needle);
+    }
+
+    const normal2587 = renderPath('/unit/2587');
+    expect(normal2587).toContain('data-t="ud-obtain-sites"');
+    expect(normal2587).toContain('data-t="catalog-training-sites"');
+    expect(normal2587).toContain('基础 24 秒');
+    expect(normal2587).toContain('基础 18 秒');
+
+    const origTimeAt = ECO.units[2587]!.timeAt;
+    try {
+      ECO.units[2587]!.timeAt = { 12: 24 };
+      const missingHtml = renderPath('/unit/2587');
+      expect(missingHtml).toContain('data-t="ud-obtain-sites"');
+      expect(missingHtml).toContain('data-t="catalog-training-sites"');
+      expect(missingHtml.match(/资料待核/g)).toHaveLength(2);
+      expect(missingHtml).toContain('rows=2587%3A12%3A1');
+      expect(missingHtml).not.toContain('rows=2587%3A104%3A1');
+    } finally {
+      ECO.units[2587]!.timeAt = origTimeAt;
+    }
   });
 });

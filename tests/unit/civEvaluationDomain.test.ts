@@ -331,7 +331,7 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
 
     const ecoOracles: Record<string, [number, number]> = {
       Armenians: [4.1, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
-      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.3], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
+      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.4], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
@@ -344,7 +344,7 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
       a2None.civs.Saxons!.axes.economy.score,
       a3None.civs.Saxons!.axes.economy.score,
       a4None.civs.Saxons!.axes.economy.score,
-    ]).toEqual([3.7, 3.7, 4.3, 3.3, 3.6, 4.0]);
+    ]).toEqual([3.7, 3.7, 4.3, 3.3, 3.6, 4.1]);
     for (const [key, data] of Object.entries(pinned) as [LandEvalSliceKey, CivEvaluationData][]) {
       const saxEco = data.civs.Saxons!.axes.economy;
       expect(saxEco.factors.some((f) => f.includes('1469')), key).toBe(true);
@@ -402,10 +402,10 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[LandEvalSliceKey, string]>([
-    ['a4_full', '19d6a8e67772a2137c2143606ed7f1a32a57f82f54aeccf7058ac1cf105ef3a0'],
-    ['a4_none', '0dccea982b87f1b183a6b4e54da333513de344d4c45b575af7beb13a13622cef'],
-    ['a3_full', '96c3db01f1ced837a8bd1bab15fd09ab981b958ae9b18abc9df4b625916862eb'],
-    ['a3_none', 'dd9dbcc1a45dd5c01b57291fa985635252a6d19785e42b328479051004aab36b'],
+    ['a4_full', '013a46e59086c065ae2be59f428a8f692880caad1a744a021e9a69655e052770'],
+    ['a4_none', '5531d16bcdab5a4a28b04235ba4e737010a882f6878523673cdbb7fb95f07365'],
+    ['a3_full', '27b22ffb46221076ebae652c7e55b15a6d92b5462c6344606d55a84a54d33dce'],
+    ['a3_none', 'd696fdf647980397274f70ab050da46d2c33df98f06d71eea1554aec2242c4f7'],
     ['a2_full', '29e941c3ea8c06be1210221b7d8f728434b3cde41c897f80a9ddf6e1f8ed9d7a'],
     ['a2_none', '7dab868d51f0d9042fc4b04f044bc0c05a7496a71990b4f984d6ca22d592d9d8'],
   ])('locks monk+eco hash for land slice %s', (key, hash) => {
