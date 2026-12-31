@@ -12,6 +12,7 @@ import {
   damagePerHit,
   duel,
   expectedHit,
+  fighterCycleRof,
   fighterFrom,
   groupFight,
   modeledFullProjectiles,
@@ -427,14 +428,18 @@ describe('海战同型满额多弹丸建模、保底与未建模精准豁免', (
       ).not.toContain('multi-projectile');
     }
     const target = fullAt(567, 'Spanish', 4);
+    // 手构/未注入 secondaryVolley 的 fighterFrom 保持 1× 向后兼容
+    const uninjected559 = fullAt(559, 'Chinese', 4);
+    expect(uninjected559.projectiles).toBe(1);
+    expect(uninjected559.secondaryVolley).toBeUndefined();
+    expect(damagePerHit(uninjected559, target)).toBe(totalDamage(damageByClass(uninjected559, target)));
+    // 5 条非独立多弹反向守卫严格维持单发主攻击 + multi-projectile 告警
     for (const [uid, civ] of [
-      [559, 'Chinese'],
       [1001, 'Portuguese'],
       [1904, 'Jurchens'],
       [1795, 'Byzantines'],
       [831, 'Koreans'],
       [1962, 'Shu'],
-      [1750, 'Chinese'],
     ] as const) {
       const f = fullAt(uid, civ, 4);
       expect(f.projectiles, `guard projectiles ${uid}`).toBe(1);
@@ -443,6 +448,18 @@ describe('海战同型满额多弹丸建模、保底与未建模精准豁免', (
         detectUnitUnmodeled({ unit: uById.get(uid)!, civ, age: 4, selectedTechs: [] }).map((m) => m.kind),
         `guard unmodeled ${uid}`,
       ).toContain('multi-projectile');
+    }
+    // issue 2726：经真实 resolve 入口，559（中国）与 1750（达罗毗荼）走独立副弹丸（projectiles=1 + secondaryVolley.count=4）
+    for (const [uid, civ, expectedCycle] of [
+      [559, 'Chinese', 3.286668],
+      [1750, 'Dravidians', 3.45],
+    ] as const) {
+      const r = resolve(ctx, uRecord, { uid, civ, age: 4, ageSet: true, techs: 'f' }, uid);
+      if ('unavail' in r) throw new Error(`unavailable ${uid} ${civ}`);
+      expect(r.F.projectiles, `resolved projectiles ${uid}`).toBe(1);
+      expect(r.F.secondaryVolley?.count, `resolved secondary count ${uid}`).toBe(4);
+      expect(damagePerHit(r.F, target), `resolved secondary dmg ${uid}`).toBeGreaterThan(totalDamage(damageByClass(r.F, target)));
+      expect(fighterCycleRof(r.F), `resolved cycle ${uid}`).toBeCloseTo(expectedCycle, 5);
     }
     // 文明与科技额外弹矢提示维持不变
     expect(detectUnitUnmodeled({ unit: uById.get(539)!, civ: 'Armenians', age: 2, selectedTechs: [] }).map((m) => m.kind)).toContain('multi-projectile');

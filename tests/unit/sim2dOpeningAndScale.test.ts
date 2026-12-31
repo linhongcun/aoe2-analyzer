@@ -129,7 +129,7 @@ describe('2D 远程先手真源、五类截止、建筑攻速与 OpeningTracker'
     expect(organYes.out.summary.keyTimes.meleeContactAt).toBeCloseTo(8.05, 6);
 
     expect(runUnits([item(559, 'Chinese', 5)], [item(569, 'Franks', 8)]).out.summary.opening).toMatchObject({
-      side: 'a', startAt: 0.7, endAt: 5.4, duration: 4.7, endReason: 'melee-contact', volleys: 2, volleyTimes: [0.7, 3.1], releaseCount: 10, isMixedRof: false,
+      side: 'a', startAt: 0.7, endAt: 5.4, duration: 4.7, endReason: 'melee-contact', volleys: 2, volleyTimes: [0.7, 4], releaseCount: 10, isMixedRof: false,
     });
     expect(runUnits([item(1901, 'Chinese', 5)], [item(569, 'Franks', 8)]).out.summary.opening).toMatchObject({
       side: 'a', startAt: 0.85, endAt: 2.2, duration: 1.35, endReason: 'melee-contact', volleys: 1, releaseCount: 5,

@@ -142,7 +142,8 @@ describe('ownTeamBonus (#1481) & Lithuanians Relics (#1383)', () => {
     const nA = resolveSideBudgetCount('r', aAuto.training.price.cost, 0, { bud: 3000, vils: 10, mins: 10 }, unitTrainCount(aAuto.u)).count!;
     const nB = resolveSideBudgetCount('r', bAuto.training.price.cost, 0, { bud: 3000, vils: 10, mins: 10 }, unitTrainCount(bAuto.u)).count!;
     expect([nA, nB]).toEqual([26, 20]);
-    expect(groupFight(aAuto.F, nA, bAuto.F, nB)).toMatchObject({ status: 'win', winner: 'a', aAlive: 18 });
+    // issue 2726：高棉 542 满科含双箭弩 623，静态/解析计入独立副弹单目标伤后罗马仍胜、残存由 18 校准为 15
+    expect(groupFight(aAuto.F, nA, bAuto.F, nB)).toMatchObject({ status: 'win', winner: 'a', aAlive: 15 });
   });
 
   it('isolates Lithuanians relic bonus (0-4), age gating, URL/swap/upgradeComparison & mixed codec', () => {

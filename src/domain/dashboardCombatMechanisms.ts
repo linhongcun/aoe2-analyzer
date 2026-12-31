@@ -3,10 +3,10 @@ import { civBonuses } from './civBonus';
 import { hasIgnoreArmor, hasResistIgnoreArmor, hitCount, totalDamage } from './damageCore';
 import { buildDuelHref, evaluateCombatSide } from './dashboardCombatBreakpoints';
 import { DAT } from './datEffects';
-import { damageByClass, damagePerHit } from './duel';
-import { detectUnitUnmodeled, type UnmodeledMechanism } from './duelUnmodeled';
+import { damageByClass, damagePerHit, fighterCycleRof } from './duel';
 import { CIV_INSIGHTS, UNIT_INSIGHTS, type InsightItem, type InsightPart } from './insights';
 import { buildReverseCounterCatalogMeta } from './reverseCounters';
+import { secondarySingleDamage } from './secondaryProjectileModel';
 import type { SimContext } from './simulator';
 import type { Civ, Tech, Unit } from './types';
 import { upgradeLine } from './units';
@@ -53,9 +53,12 @@ export interface ChuKoNuBoundary {
   readonly attackerUnitId: number;
   readonly defenderUnitId: number;
   readonly mainArrowDamage: number;
+  readonly secondaryCount: number;
+  readonly secondarySingleDamage: number;
   readonly totalRowsDamage: number;
-  readonly defenderArmor: number;
-  readonly mechanisms: readonly UnmodeledMechanism[];
+  readonly defenderMeleeArmor: number;
+  readonly defenderHp: number;
+  readonly effectiveCycleRof: number;
   readonly duelHref: string;
   readonly attackerHref: string;
   readonly defenderHref: string;
@@ -199,23 +202,33 @@ function computeChuBoundary(input: SpecialMechanismsInput): ChuKoNuBoundary {
     defenderSpec = side(548, 'Celts');
   const attacker = evaluateCombatSide(input.ctx, input.unitById, attackerSpec, 0);
   const defender = evaluateCombatSide(input.ctx, input.unitById, defenderSpec, 0);
-  const selectedTechs = input.ctx.techs.filter((t) => attacker.sel.has(t.id));
+  const secondaryVolley = attacker.fighter.secondaryVolley;
   return {
     attackerUnitId: attacker.unit.id,
     defenderUnitId: defender.unit.id,
     mainArrowDamage: totalDamage(damageByClass(attacker.fighter, defender.fighter)),
+    secondaryCount: secondaryVolley?.count ?? 0,
+    secondarySingleDamage: secondarySingleDamage(attacker.fighter, defender.fighter),
     totalRowsDamage: damagePerHit(attacker.fighter, defender.fighter),
-    defenderArmor: defender.fighter.armor['穿刺'] ?? 0,
-    mechanisms: detectUnitUnmodeled({ unit: attacker.unit, civ: attackerSpec.civ, age: attackerSpec.age, selectedTechs, opponents: [defender.unit] }),
+    defenderMeleeArmor: defender.fighter.armor['近战'] ?? 0,
+    defenderHp: defender.fighter.hp,
+    effectiveCycleRof: fighterCycleRof(attacker.fighter),
     duelHref: buildDuelHref(attackerSpec, defenderSpec, '1'),
     attackerHref: `/unit/${attacker.unit.id}`,
     defenderHref: `/unit/${defender.unit.id}`,
   };
 }
 
+/** issue 2726：诸葛弩/精锐诸葛弩（73/559）独立副弹丸伤害已由单挑工具完整计入并列于左栏首卡，右栏「工具尚未完全模拟」不再重复收录。 */
+const MODELED_DASHBOARD_INSIGHT_UNIT_IDS = new Set([73, 559]);
+
 function computeInsightGroups(input: SpecialMechanismsInput): { groups: InsightGroup[]; uniqueCount: number } {
   const unitIds = new Map<readonly InsightItem[], number[]>();
-  for (const [idText, items] of Object.entries(UNIT_INSIGHTS)) (unitIds.get(items) ?? (unitIds.set(items, []), unitIds.get(items)!)).push(Number(idText));
+  for (const [idText, items] of Object.entries(UNIT_INSIGHTS)) {
+    const id = Number(idText);
+    if (MODELED_DASHBOARD_INSIGHT_UNIT_IDS.has(id)) continue;
+    (unitIds.get(items) ?? (unitIds.set(items, []), unitIds.get(items)!)).push(id);
+  }
   const groups: InsightGroup[] = [
     ...[...unitIds.entries()].map(([items, ids]): InsightGroup => {
       ids.sort((a, b) => a - b);

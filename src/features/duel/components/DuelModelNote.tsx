@@ -77,6 +77,11 @@ export function DuelModelNote({
               {isSim2d && <p>蓄力、护盾、光环和命中效果等特色机制，有适用项时见战果区「本场已计入特色机制」。</p>}
             </>
           )}
+          <p>
+            只有诸葛弩、钦察和研发弩箭匣的蜀步弓系延长周期。每支副箭增加 <span className="num nw">0.221667</span> 秒。钦察和蜀弩箭匣按诸葛弩的间隔估算，待实机复测。
+          </p>
+          <p>单挑静态对照和快速解析按整轮估算。2D 仿真逐箭释放，发射者阵亡后停止发射。</p>
+          <p>本局实际贡献见『机制核算与边界』。</p>
           {kiteOpt && !isStatic && (
             <p>
               <KiteContactBoundary />

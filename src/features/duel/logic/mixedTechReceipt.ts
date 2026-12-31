@@ -84,6 +84,7 @@ const PILL_ACTIVE: MixedReceiptPill = { text: '已生效', tone: 'good' };
 const PILL_INACTIVE: MixedReceiptPill = { text: '已判断，未触发', tone: 'neutral' };
 const PILL_ZERO_REGEN: MixedReceiptPill = { text: '已计算，无回复', tone: 'neutral' };
 const PILL_SCOPE_ONLY: MixedReceiptPill = { text: '仅说明适用范围', tone: 'neutral' };
+const PILL_ONLY_2D: MixedReceiptPill = { text: '仅 2D 实算', tone: 'neutral' };
 const PILL_UNMODELED: MixedReceiptPill = { text: '未建模', tone: 'warn' };
 const PILL_PARTIAL_COST: MixedReceiptPill = { text: '带入时按估算', tone: 'neutral' };
 const PILL_NEEDS_CHECK: MixedReceiptPill = { text: '待核对适用范围', tone: 'neutral' };
@@ -146,6 +147,14 @@ function fallbackPillFor(engineKind: 'analytic-fallback' | 'static-fallback', no
     return { text: `${notice.isTimeout ? '推演超时' : '推演异常'}，${engineName}未计入`, tone: 'warn' };
   }
   return { text: `${engineName}未计入`, tone: 'warn' };
+}
+
+function staticCountedPill(engineKind: 'analytic-fallback' | 'static-fallback', predicted: boolean): MixedReceiptPill {
+  return { text: `${engineKind === 'static-fallback' ? '静态对照' : '快速解析'}${predicted ? '将计入' : '已计入'}`, tone: 'neutral' };
+}
+
+function staticFallbackKind(receiptCtx: MixedTechReceiptContext): 'analytic-fallback' | 'static-fallback' {
+  return receiptCtx.outcome?.engineKind === 'static-fallback' ? 'static-fallback' : 'analytic-fallback';
 }
 
 function resolvePending2dStatus(receiptCtx: MixedTechReceiptContext, isSelected: boolean): { kind: VerdictKind; pill: MixedReceiptPill | null } {
@@ -294,6 +303,18 @@ function classifyTechOnRow(
   for (const m of techMechs) {
     if (m.sim2dMechId) {
       const label = specialMechEffectLabel(m, tech.zh);
+      const isComputedFallback = receiptCtx.phase === 'result' && Boolean(receiptCtx.outcome && receiptCtx.outcome.engineKind !== 'sim2d');
+      const isPredictedFallback = receiptCtx.phase !== 'result' && receiptCtx.predictedOverCap && receiptCtx.phase !== 'invalid' && receiptCtx.phase !== 'legacy';
+      if (m.staticModeled && isSelected && (isComputedFallback || isPredictedFallback)) {
+        const countedPill = staticCountedPill(staticFallbackKind(receiptCtx), !isComputedFallback);
+        if (m.staticModeled === 'full') {
+          push('sim2d-special', false, label, label, 'active', countedPill);
+        } else {
+          push('sim2d-special', false, '单目标副弹伤害', '单目标副弹伤害', 'active', countedPill);
+          push('sim2d-special', true, '副弹穿透后排', '副弹穿透后排', 'scope-only', PILL_ONLY_2D);
+        }
+        continue;
+      }
       const st =
         !isSelected || receiptCtx.phase !== 'result' || !receiptCtx.outcome
           ? resolvePending2dStatus(receiptCtx, isSelected)

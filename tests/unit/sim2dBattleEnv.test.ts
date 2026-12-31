@@ -83,6 +83,7 @@ describe('DE 188329 elevation additive formula, floor max(1,...) & special exemp
         mustOk(runSim2d({ a: bnd.a, b: [dummyRow], options: { seed: SIM2D_DEFAULT_SEED, maxTime: 4, recordReplay: false, enabledHookIds: bnd.enabledHookIds } })),
         mustOk(runSim2d({ a: bnd.a, b: [dummyRow], options: { seed: SIM2D_DEFAULT_SEED, maxTime: 4, recordReplay: false, enabledHookIds: bnd.enabledHookIds, elevation: 'a' } })),
       ];
+      expect(rF.summary.specialTelemetry!.a.secondaryDamage).toBeGreaterThan(0);
       expect(rH.summary.specialTelemetry!.a.secondaryDamage).toBeCloseTo(rF.summary.specialTelemetry!.a.secondaryDamage, 6);
       expect(rH.summary.a.total.damageDealt).toBeGreaterThan(rF.summary.a.total.damageDealt);
     }

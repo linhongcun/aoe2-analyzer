@@ -30,6 +30,10 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
   if (!model.hasContent) return null;
 
   const hasChips = model.chipsA.length > 0 || model.chipsB.length > 0;
+  const hasTrueFallbackNoData = model.tableRows.some((row) => row.status === 'fallback-no-data');
+  const hasStaticModeled = model.tableRows.some((row) => row.status === 'static-modeled');
+  const staticEngineLabel = props.engineKind === 'analytic-fallback' ? '快速解析' : '静态对照';
+  const fallbackBadge = hasTrueFallbackNoData || !hasStaticModeled ? '回落无数据' : `${staticEngineLabel}已计入`;
 
   return (
     <aside className="duel-ledger pk-modeled" data-t="pk-modeled-card" role="region" aria-label="本局机制贡献账本">
@@ -38,11 +42,13 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
         <div className="ds-flex-1">
           <div className="duel-ledger-title-row">
             <h3 className="duel-ledger-title">本局机制贡献账本</h3>
-            <span className="ds-pill">{model.isFallback ? '回落无数据' : '2D 引擎实算'}</span>
+            <span className="ds-pill">{model.isFallback ? fallbackBadge : '2D 引擎实算'}</span>
           </div>
           <p className="duel-ledger-sub">
             {model.isFallback
-              ? '当前非 2D 逐单位仿真，未计入以下二期特色机制（回落无数据）。'
+              ? hasTrueFallbackNoData || !hasStaticModeled
+                ? '当前非 2D 逐单位仿真，未计入以下二期特色机制（回落无数据）。'
+                : `当前${staticEngineLabel}已计入独立副弹丸对单目标伤害；不记录逐发命中和实际贡献。`
               : model.hasAnyInactive
                 ? '以下机制已接入 2D 仿真；未触发或缺失行级遥测的项已在明细中标注原因：'
                 : '按 A / B 分侧汇总本局终局的二期特色机制贡献（拖动回放不改变累计值）。'}
@@ -66,7 +72,7 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
                     {...(chip.mechId ? { 'data-mech': chip.mechId } : {})}
                     data-state={chip.active ? 'active' : 'inactive'}
                   >
-                    <Icon name={chip.active ? 'check' : 'ban'} className="ic" />
+                    <Icon name={chip.neutralInfo ? 'info' : chip.active ? 'check' : 'ban'} className="ic" />
                     <span><NumWrappedText text={chip.label} /></span>
                   </span>
                 ))}
@@ -87,7 +93,7 @@ export function DuelMechLedger(props: DuelMechLedgerProps) {
                     {...(chip.mechId ? { 'data-mech': chip.mechId } : {})}
                     data-state={chip.active ? 'active' : 'inactive'}
                   >
-                    <Icon name={chip.active ? 'check' : 'ban'} className="ic" />
+                    <Icon name={chip.neutralInfo ? 'info' : chip.active ? 'check' : 'ban'} className="ic" />
                     <span><NumWrappedText text={chip.label} /></span>
                   </span>
                 ))}

@@ -59,22 +59,25 @@ export function contactFighterError(f: Fighter): string | null {
   const { radiusX, radiusY, speed, minRange, firstHitDelay } = f.contact;
   if (radiusX === undefined || radiusY === undefined || !(radiusX > 0 && radiusY > 0) || !Number.isFinite(8 * radiusX) || !Number.isFinite(30 * radiusY))
     return '缺少有效碰撞数据';
+  const sv = f.secondaryVolley;
   if (
-    ![f.hp, f.rof, f.acc, f.rng, speed, minRange, firstHitDelay, ...Object.values(f.attack), ...Object.values(f.armor)].every(Number.isFinite) ||
+    ![
+      f.hp, f.rof, f.acc, f.rng, speed, minRange, firstHitDelay,
+      ...Object.values(f.attack), ...Object.values(f.armor),
+      ...(sv ? [sv.count, sv.acc, sv.effectiveCycleRof] : []),
+    ].every(Number.isFinite) ||
     f.hp <= EPS ||
     f.acc < 0 ||
     f.acc > 1 ||
     f.rng < 0 ||
     minRange < 0 ||
     minRange > f.rng ||
-    firstHitDelay < 0
+    firstHitDelay < 0 ||
+    (sv !== undefined && (sv.count <= 0 || sv.acc < 0 || sv.acc > 1 || sv.effectiveCycleRof <= 0))
   )
     return '战斗属性无效';
-  if (f.trample !== undefined && (!Number.isFinite(f.trample.radius) || f.trample.radius < 0 || !Number.isFinite(f.trample.damage))) {
-    return '战斗属性无效';
-  }
-  if (f.rangedSplash !== undefined && (!Number.isFinite(f.rangedSplash.radius) || f.rangedSplash.radius < 0 || !Number.isFinite(f.rangedSplash.damage))) {
-    return '战斗属性无效';
+  for (const aoe of [f.trample, f.rangedSplash]) {
+    if (aoe !== undefined && (!Number.isFinite(aoe.radius) || aoe.radius < 0 || !Number.isFinite(aoe.damage))) return '战斗属性无效';
   }
   if (f.passThrough !== undefined && (!Number.isFinite(f.passThrough.ratio) || f.passThrough.ratio < 0)) {
     return '战斗属性无效';
@@ -205,6 +208,7 @@ export function applyVolleyAttacks<
   targetRows: readonly R[],
   targetSetback: readonly number[],
   damage: readonly (readonly number[])[],
+  primaryDamage?: readonly (readonly number[] | null)[],
 ): void {
   let to = 0;
   attackRows: for (const [from, ranks] of shots.entries()) {
@@ -278,11 +282,12 @@ export function applyVolleyAttacks<
             }
           }
         }
+        const aoeRow = primaryDamage?.[from] ?? damage[from]!;
         if (rangedSplash) {
-          applyRangedSplashSecondary(rangedSplash, row, targetRows, targetSetback, damage[from]!, to, count, hit, touchedBackRows);
+          applyRangedSplashSecondary(rangedSplash, row, targetRows, targetSetback, aoeRow, to, count, aoeRow[to]!, touchedBackRows);
         }
         if (passThrough) {
-          applyPassThroughSecondary(passThrough, row, targetRows, damage[from]!, to, count, hit, touchedBackRows);
+          applyPassThroughSecondary(passThrough, row, targetRows, aoeRow, to, count, aoeRow[to]!, touchedBackRows);
         }
         removeDeadUnits(row);
         for (const backRow of touchedBackRows) removeDeadUnits(backRow);

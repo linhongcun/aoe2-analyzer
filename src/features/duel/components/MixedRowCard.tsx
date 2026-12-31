@@ -1,7 +1,7 @@
 /** 混编对战单行兵种编辑器（内置行内形态切换与生效属性核对）。 */
 import type { ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
-import { fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
+import { fighterCanAttack, fighterCycleRof, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import { formatHp } from '../../../domain/hpFormat';
 import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
@@ -64,7 +64,7 @@ export function MixedRowCard({
         ['生命值', formatHp(r.F.hp), 'num nw'],
         ['攻击力', fighterCanAttack(r.F) ? `${formatHp(r.S.atk)}（${mainAttackType(r.u)}）` : NO_NORMAL_ATTACK_REASON, fighterCanAttack(r.F) ? 'num nw' : undefined],
         ['护甲（近战 / 穿刺）', `${formatHp(r.S.ma)} / ${formatHp(r.S.pa)}`, 'num nw'],
-        ['攻击间隔', !fighterCanAttack(r.F) ? NO_NORMAL_ATTACK_REASON : r.F.rof > 0 ? `${formatHp(r.F.rof)} 游戏秒` : '—', fighterCanAttack(r.F) && r.F.rof > 0 ? 'num nw' : undefined],
+        ['攻击间隔', !fighterCanAttack(r.F) ? NO_NORMAL_ATTACK_REASON : fighterCycleRof(r.F) > 0 ? `${formatHp(fighterCycleRof(r.F))} 游戏秒` : '—', fighterCanAttack(r.F) && fighterCycleRof(r.F) > 0 ? 'num nw' : undefined],
       ]
     : [];
 

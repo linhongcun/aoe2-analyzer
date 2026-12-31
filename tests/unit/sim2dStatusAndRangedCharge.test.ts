@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { BALLISTICS_TECH_ID, isBallisticsActiveForUnit } from '../../src/domain/ballistics';
-import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeled';
+import { collectDuelUnmodeled } from '../../src/domain/duelUnmodeled';
+import { partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeledPartition';
 import {
   runSim2d, SIM2D_DEFAULT_SEED, SIM2D_PROJ_STRIDE, SIM2D_SIDE_SPECIAL_STRIDE,
   SIM2D_SPECIAL_MECH_ORDER, SIM2D_UNIT_SPECIAL_STRIDE, type Sim2dRowInput, type Sim2dRuntimeProjectile,

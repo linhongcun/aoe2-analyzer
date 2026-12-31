@@ -128,9 +128,9 @@ test.describe('duel ram garrison & land mechanics ledger', () => {
     await openRoute(page, '/duel?a=492.Shu.4.47-437-1069&b=359.Japanese.4.n&m=n&na=5&nb=15');
     await page.locator('[data-t="duel-ledger-disclosure"] summary').click();
     const shuTable = page.locator('[data-t="duel-ledger-table"]');
-    await expect(shuTable).toContainText('每轮额外发射 2 枚独立副弹丸');
+    await expect(shuTable).toContainText('每轮最多依次发射 2 支副箭');
     await expect(shuTable).not.toContainText('额外发射 1 枚');
-    await expect(shuTable).toContainText('发射 106 枚');
+    await expect(shuTable).toContainText('发射 68 枚');
 
     // P2-2: Bulgarians dismounted Konnik subform 1252 displays cleanly
     const konnikUrl = mixHash(

@@ -17,6 +17,7 @@ import {
   type BaseDamageCache,
   type OverrideFighterCache,
 } from './combatDamage';
+import { advanceActiveBursts } from './combatBurst';
 import { commitPendingDots } from './combatDot';
 import { applyChargeBlast, applyMeleePassThroughCorridor, applyMeleeTrampleSplash, recordEnemyBreakdownHit } from './combatMeleeBlast';
 import {
@@ -283,7 +284,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (!u.alive) continue;
     if (u.entityKind === 'building' && !u.canFire) continue;
 
-    if (allowNewStarts && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
+    if (allowNewStarts && u.activeBurst == null && u.windupEndAt === null && time >= u.nextAttackStartAt - EPS && u.targetId >= 0 && u.targetId < units.length) {
       const target = units[u.targetId]!;
       if (target.alive && u.state !== SIM2D_UNIT_STATE.Kiting && u.state !== SIM2D_UNIT_STATE.Moving) {
         const rcCfg = ctx.specialLookup ? unitSpecialConfig(ctx.specialLookup, u)?.rangedCharge : undefined;
@@ -307,7 +308,9 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
     if (u.windupEndAt !== null && time >= u.windupEndAt - EPS) {
       const target = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId]! : undefined;
       const windupStart = u.windupStartAt ?? time;
+      const windupEndAt = u.windupEndAt ?? time;
       const wasRangedCharge = u.windupIsRangedCharge;
+      u.lastWindupEndAt = windupEndAt;
       u.windupStartAt = null;
       u.windupEndAt = null;
       u.windupTargetId = -1;
@@ -351,6 +354,7 @@ export function runPhase2WindupAndFire(ctx: CombatContext, allowNewStarts: boole
       else releaseMeleeAttack(ctx, u, target);
     }
   }
+  advanceActiveBursts(ctx);
 }
 
 /** Phase 4：同步伤害提交、阵亡清前摇（零幽灵攻击、保留在途弹道）与 Hook 派发 */
@@ -458,6 +462,7 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
       u.windupEndAt = null;
       u.windupTargetId = -1;
       u.windupIsRangedCharge = false;
+      u.activeBurst = null;
       u.state = SIM2D_UNIT_STATE.Dead;
       deadList.push(u);
     }

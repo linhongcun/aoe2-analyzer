@@ -47,6 +47,7 @@ export interface KiteAttackClock {
 
 export interface KiteRowState {
   index: number;
+  rof: number;
   count: number;
   alive: number;
   speed: number;
@@ -135,7 +136,7 @@ function earliestAliveCooldownEnd(row: KiteRowState): number | null {
   let minCd = Infinity;
   for (let i = firstSurvivor; i < end; i++) {
     const c = row.clocks[i];
-    if (c && c.cycles > 0) minCd = Math.min(minCd, c.cycleStart + c.cycles * row.fighter.rof);
+    if (c && c.cycles > 0) minCd = Math.min(minCd, c.cycleStart + c.cycles * row.rof);
   }
   return Number.isFinite(minCd) ? minCd : null;
 }
@@ -149,7 +150,7 @@ function frontAimInfo(row: KiteRowState, time: number): { hasActiveAim: boolean;
   for (let i = firstSurvivor; i < end; i++) {
     const c = row.clocks[i];
     if (!c) continue;
-    const cd = c.cycleStart + c.cycles * row.fighter.rof;
+    const cd = c.cycleStart + c.cycles * row.rof;
     if (c.cycles > 0) maxRemCd = Math.max(maxRemCd, Math.max(0, cd - time));
     if (c.aimAt !== null) {
       hasActiveAim = true;
@@ -207,7 +208,7 @@ export function computeKiteStep(left: KiteFormation, right: KiteFormation, kA: K
 
   const updateMinEsc = (front: KiteRowState, other: KiteRowState, ks: KiteRuntime, active: boolean, otherNotChasing: boolean) => {
     // 合成防御：与高速追击冷却内收深度 safeStop 一致，按 rof + delay 估算对手有效射程
-    const otherWait = other.fighter.rof + other.delay;
+    const otherWait = other.rof + other.delay;
     const otherEffectiveRng = other.fighter.rng - (other.speed > front.speed + EPS ? front.speed * otherWait + CHASE_MARGIN : 0);
     const otherSpd = otherNotChasing
       ? 0
@@ -260,7 +261,7 @@ export function computeKiteStep(left: KiteFormation, right: KiteFormation, kA: K
     if ((oRet || oEngaged) && oSpd > EPS) {
       const info = frontAimInfo(front, time);
       if (front.speed > oSpd + EPS) {
-        const safeStop = Math.max(front.minRange, front.fighter.rng - oSpd * (front.fighter.rof + front.delay) - CHASE_MARGIN);
+        const safeStop = Math.max(front.minRange, front.fighter.rng - oSpd * (front.rof + front.delay) - CHASE_MARGIN);
         const freeMoveWindow = info.remCooldown - front.delay;
         if (freeMoveWindow > EPS && gap - safeStop > EPS) {
           return { speed: Math.max(0, front.speed), stopAt: safeStop, freeMove: freeMoveWindow };

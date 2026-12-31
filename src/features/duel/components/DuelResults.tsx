@@ -184,6 +184,7 @@ export function Group({
               simSummary={s}
               fallbackLimit={outcome.fallbackNotice?.limit}
               fallbackReason={outcome.fallbackNotice?.reason}
+              fallbackNotice={outcome.fallbackNotice}
               friendlyFireOnAllies={friendlyFireOnAllies}
               hasModeledSplash={hasModeledSplash}
               friendlyFireResult={s ? buildSingleFriendlyFireResultView(s, A, B) : null}

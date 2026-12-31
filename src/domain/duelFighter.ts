@@ -22,6 +22,26 @@ export interface FighterPassThrough {
   ratio: number;
 }
 
+/** issue 2726：已解析的独立副弹丸单轮模型（由 secondaryProjectileModel.ts 派生并注入，duelFighter 零 DAT 依赖）。 */
+export interface FighterSecondaryVolley {
+  /** 每轮额外独立副弹丸枚数 */
+  readonly count: number;
+  /** 副弹丸独立攻击数组 */
+  readonly attack: Readonly<Record<string, number>>;
+  /** 副弹丸有效命中率 0..1 */
+  readonly acc: number;
+  /** 是否使用独立于主弹的专属命中率 */
+  readonly hasIndependentAcc?: boolean;
+  /** 副弹丸恒免疫高地坡度倍率 */
+  readonly exemptFromElevation: true;
+  /** 是否为逐发连射多箭 */
+  readonly isBurstSequential: boolean;
+  /** 单支副箭连射增量（秒） */
+  readonly burstStepSeconds: number;
+  /** 含连射耗时后的实效单轮攻击周期（秒） */
+  readonly effectiveCycleRof: number;
+}
+
 export interface FighterFromOptions {
   /** issue 2015：是否启用弹道学（t:93 一阶提前量，由调用方按 isBallisticsActiveForUnit 传入，投石车/非葡萄牙手推炮恒 false） */
   ballistics?: boolean;
@@ -31,6 +51,8 @@ export interface FighterFromOptions {
   projectileSpeedDelta?: number;
   /** issue 2022：经 .dat 属性 119 折叠后的受击友军误伤倍率（缺省回退 u.friendlyFireDamage） */
   friendlyFireDamage?: number;
+  /** issue 2726：可选独立副弹丸单轮模型（缺省表示无独立副弹丸） */
+  secondaryVolley?: FighterSecondaryVolley;
 }
 
 export interface Fighter {
@@ -54,6 +76,8 @@ export interface Fighter {
   bonusDamageResistance?: number;
   /** 每轮已建模同型满额弹丸数；缺省按 1 计以兼容手构测试对象。 */
   projectiles?: number;
+  /** issue 2726：已建模独立副弹丸模型；缺省时一切行为与历史兼容。 */
+  secondaryVolley?: FighterSecondaryVolley;
   /** 群战/混编近战践踏参数；缺省表示无已建模常规近战圆形践踏。 */
   trample?: FighterTrample;
   /** 群战/混编单发主弹远程圆形溅射参数；缺省表示无已建模远程溅射。 */
@@ -198,12 +222,30 @@ export function fighterFrom(u: Unit, S: StatSet, opts?: FighterFromOptions): Fig
     combatAbility: S.ca,
     bonusDamageResistance: S.bdr,
     projectiles: canAttack ? modeledFullProjectiles(u) : 1,
+    ...(canAttack && opts?.secondaryVolley?.count ? { secondaryVolley: opts.secondaryVolley } : {}),
     ranged: u.rng > 1,
     rng: S.rng,
     cost: u.cost,
     contact,
   };
 }
+
+/** 实效单轮攻击周期（秒）：有有效独立副弹丸周期且基础 rof > 0 时取 effectiveCycleRof，否则回退 f.rof。 */
+export const fighterCycleRof = (f: Pick<Fighter, 'rof' | 'secondaryVolley'>): number =>
+  f.rof > 0 && f.secondaryVolley && f.secondaryVolley.effectiveCycleRof > 0 ? f.secondaryVolley.effectiveCycleRof : f.rof;
+
+const secDmg = (
+  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility' | 'secondaryVolley'>,
+  d: Pick<Fighter, 'armor' | 'combatAbility' | 'bonusDamageResistance'>,
+): number => {
+  const s = a.secondaryVolley;
+  return s && s.count > 0 ? s.count * totalDamage(damageByClass({ ...a, attack: s.attack as Record<string, number> }, d)) : 0;
+};
+
+const priDmg = (
+  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility' | 'projectiles'>,
+  d: Pick<Fighter, 'armor' | 'combatAbility' | 'bonusDamageResistance'>,
+): number => totalDamage(damageByClass(a, d)) * fighterProjectiles(a);
 
 /** 本场匹配的攻击类别；计算和展示共用，保留零伤害、负攻击扣减及额外伤害减免（属性 24）。 */
 export function damageByClass(
@@ -221,17 +263,20 @@ export function damageByClass(
 }
 /** 每轮命中伤害（不含命中率；同型满额多弹丸按每发独立保底再乘发数）；无普通攻击返回 0。 */
 export function damagePerHit(
-  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility' | 'projectiles'>,
+  a: Pick<Fighter, 'attack' | 'canAttack' | 'contact' | 'combatAbility' | 'projectiles' | 'secondaryVolley'>,
   d: Pick<Fighter, 'armor' | 'combatAbility' | 'bonusDamageResistance'>,
 ): number {
-  if (!fighterCanAttack(a)) return 0;
-  const single = totalDamage(damageByClass(a, d));
-  return single * fighterProjectiles(a);
+  return fighterCanAttack(a) ? priDmg(a, d) + secDmg(a, d) : 0;
 }
-/** 期望每次攻击伤害（无普通攻击为 0；近战与目录 0% 特殊远程按每击命中估算；常规远程乘命中率）。 */
-export function expectedHit(a: Fighter, d: Fighter): number {
+
+/** 仅主弹每轮期望伤害（供穿透/溅射副目标矩阵使用，绝不混入副弹）。 */
+export const primaryExpectedHit = (a: Fighter, d: Fighter): number => {
   if (!fighterCanAttack(a)) return 0;
-  const dmg = damagePerHit(a, d);
-  if (!a.ranged || a.accuracyMode === 'assume-hit') return dmg;
-  return dmg * a.acc;
+  const p = priDmg(a, d);
+  return !a.ranged || a.accuracyMode === 'assume-hit' ? p : p * a.acc;
+};
+
+/** 期望每轮伤害（无普通攻击为 0；主副弹分别乘各自命中率）。 */
+export function expectedHit(a: Fighter, d: Fighter): number {
+  return fighterCanAttack(a) ? primaryExpectedHit(a, d) + (a.secondaryVolley ? secDmg(a, d) * a.secondaryVolley.acc : 0) : 0;
 }

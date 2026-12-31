@@ -19,6 +19,7 @@ export interface AttackClock {
 
 export interface RowState extends ArmyRow, Omit<MeleeExpandState, 'fighter'> {
   index: number;
+  rof: number;
   minRange: number;
   delay: number;
   headHp: number;
@@ -196,13 +197,13 @@ export function collectReadyShots(params: {
         const clock = (row.clocks[i] ??= { aimAt: null, cycleStart: 0, cycles: 0 });
         if (clock.aimAt === null) {
           if (!row.fighter.ranged && row.canFightAtMultipleDepths && time === lastAttack) {
-            const stepDelay = row.speed > EPS ? (2 * row.radiusX) / row.speed : row.fighter.rof;
+            const stepDelay = row.speed > EPS ? (2 * row.radiusX) / row.speed : row.rof;
             clock.aimAt = time + Math.max(row.delay, stepDelay);
           } else {
             clock.aimAt = time === lastAttack ? time + Math.max(row.delay, 2 * EPS) : time + row.delay;
           }
         }
-        const due = Math.max(clock.aimAt, clock.cycleStart + clock.cycles * row.fighter.rof);
+        const due = Math.max(clock.aimAt, clock.cycleStart + clock.cycles * row.rof);
         if (withinHorizon(due) && due - time <= EPS) clocks.push(clock);
         else if (
           !leaving &&

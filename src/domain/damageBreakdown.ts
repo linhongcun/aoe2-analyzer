@@ -7,8 +7,9 @@ import {
   type DamageRow,
   type IgnoreArmorEvaluation,
 } from './damageCore';
-import { damageByClass, damagePerHit, expectedHit, fighterCanAttack, fighterFrom } from './duel';
-import { fighterProjectiles } from './duelFighter';
+import { damageByClass, fighterCanAttack, fighterFrom } from './duel';
+import { fighterProjectiles, type FighterSecondaryVolley } from './duelFighter';
+import { secondaryDamageByClass } from './secondaryProjectileModel';
 import { baseStats, simulate, type SimContext, type SimStep } from './simulator';
 import type { Unit } from './types';
 
@@ -63,18 +64,67 @@ type DamageBreakdownResult =
       minimum: number;
       perProjectile: number;
       projectiles: number;
+      primaryTotal: number;
+      primaryAcc: number;
+      /** 主弹全轮期望伤害，供穿透/溅射副伤展示严格隔离副弹。 */
+      primaryExpected: number;
+      /** 整轮命中伤害 = 主弹 + 独立副弹。 */
       total: number;
+      /** 整轮期望伤害 = 主弹期望 + 独立副弹期望。 */
       expected: number;
       ignoreArmor: IgnoreArmorEvaluation;
       bonusDamageReduction: BonusDamageReductionEvaluation;
+      secondary?: {
+        rows: DamageRow[];
+        count: number;
+        subtotal: number;
+        minimum: number;
+        single: number;
+        total: number;
+        acc: number;
+        hasIndependentAcc: boolean;
+        expected: number;
+        ignoreArmor: IgnoreArmorEvaluation;
+        bonusDamageReduction: BonusDamageReductionEvaluation;
+        isBurstSequential: boolean;
+        burstStepSeconds: number;
+        effectiveCycleRof: number;
+        exemptFromElevation: true;
+      };
     };
 
 export function damageBreakdown(a: ReturnType<typeof fighterFrom>, b: ReturnType<typeof fighterFrom>): DamageBreakdownResult {
   if (!fighterCanAttack(a)) return { canAttack: false, rows: [], subtotal: 0, minimum: 0, total: 0, expected: 0 };
   const rows = damageByClass(a, b);
+  const secondaryRows = a.secondaryVolley ? secondaryDamageByClass(a, b) : [];
   const subtotal = rows.reduce((sum, row) => sum + row.damage, 0);
   const perProjectile = totalDamage(rows);
   const projectiles = fighterProjectiles(a);
+  const primaryTotal = perProjectile * projectiles;
+  const primaryAcc = !a.ranged || a.accuracyMode === 'assume-hit' ? 1 : a.acc;
+  const primaryExpected = primaryTotal * primaryAcc;
+  const secondaryVolley: FighterSecondaryVolley | undefined = a.secondaryVolley;
+  const secondarySubtotal = secondaryRows.reduce((sum, row) => sum + row.damage, 0);
+  const secondarySingle = totalDamage(secondaryRows);
+  const secondary = secondaryVolley && secondaryVolley.count > 0
+    ? {
+        rows: secondaryRows,
+        count: secondaryVolley.count,
+        subtotal: secondarySubtotal,
+        minimum: Math.max(0, 1 - secondarySubtotal),
+        single: secondarySingle,
+        total: secondarySingle * secondaryVolley.count,
+        acc: secondaryVolley.acc,
+        hasIndependentAcc: secondaryVolley.hasIndependentAcc === true,
+        expected: secondarySingle * secondaryVolley.count * secondaryVolley.acc,
+        ignoreArmor: evaluateIgnoreArmor({ attack: secondaryVolley.attack as Record<string, number>, canAttack: a.canAttack, combatAbility: a.combatAbility }, b),
+        bonusDamageReduction: evaluateBonusDamageReduction(secondaryRows),
+        isBurstSequential: secondaryVolley.isBurstSequential,
+        burstStepSeconds: secondaryVolley.burstStepSeconds,
+        effectiveCycleRof: secondaryVolley.effectiveCycleRof,
+        exemptFromElevation: true as const,
+      }
+    : undefined;
   return {
     canAttack: true,
     rows,
@@ -82,9 +132,13 @@ export function damageBreakdown(a: ReturnType<typeof fighterFrom>, b: ReturnType
     minimum: Math.max(0, 1 - subtotal),
     perProjectile,
     projectiles,
-    total: damagePerHit(a, b),
-    expected: expectedHit(a, b),
+    primaryTotal,
+    primaryAcc,
+    primaryExpected,
+    total: primaryTotal + (secondary?.total ?? 0),
+    expected: primaryExpected + (secondary?.expected ?? 0),
     ignoreArmor: evaluateIgnoreArmor(a, b),
     bonusDamageReduction: evaluateBonusDamageReduction(rows),
+    ...(secondary ? { secondary } : {}),
   };
 }

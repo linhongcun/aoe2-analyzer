@@ -217,7 +217,7 @@ describe('sim2d chokepoint defer, hussite cover dual-track, charge/trample & hea
       entityKind: 'field', isDynamicSpawn: false, maxHp: 100, hp: 100, alive: true, x: 0, y: 0, vx: 0, vy: 0,
       facing: 0, state: 0, targetId: -1, nextAttackStartAt: 0, lastWindupStartAt: 0, windupStartAt: null,
       windupEndAt: null, windupTargetId: -1, windupIsRangedCharge: false, attackFlashUntil: -1,
-      hasAttackedBefore: false, lastAttackAt: 0, stuckTime: 0, lastProgressDist: 99, rngState: 1,
+      hasAttackedBefore: false, lastAttackAt: 0, stuckTime: 0, lastProgressDist: 99, rngState: 1, activeBurst: null, lastWindupEndAt: 0,
       special: { charge: 0, maxCharge: 0, shieldCharges: 0, kills: 0, killStacks: 0, bonusAttack: 0, bonusMaxHp: 0, armorStripMelee: 0, armorStripPierce: 0, auraSpeedMult: 1, auraReloadReduce: 0, auraRegenPerSec: 0, formationAttackBonus: 0, formationArmorBonus: 0, formationHpBonus: 0, formationHpPct: 0, meleeShieldMax: 0, meleeShieldCharge: 0, meleeShieldCharges: 0, dotInstances: [], slowSpeedMult: 1, slowUntil: -1, atkSpeedExpiries: [], attackSpeedReduce: 0, lowHpTransformed: false, lowHpAttackDelta: 0, lowHpMeleeArmorDelta: 0, lowHpPierceArmorDelta: 0, lowHpSpeedDelta: 0, lowHpRofDelta: 0, rangedCharge: 0, rangedChargeMax: 0 },
       ...over,
     });
