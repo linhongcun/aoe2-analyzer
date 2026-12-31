@@ -54,12 +54,11 @@ export function MixedRules({ hasBuildings = false, hasKite = false }: { hasBuild
               <span className="num nw">-50%</span>。近战践踏与直线穿透不伤友军。
             </p>
             {hasBuildings && <p>支持 <span className="num nw">9 种</span>陆战防御建筑与驻军协同，计入齐射、近射死角与建筑倒塌后驻军满血出战。</p>}
-            <p>蓄力、护盾、光环和命中效果等特色机制，有适用项时见战果区「本场已计入特色机制」。</p>
             <p>
               只有诸葛弩、钦察和研发弩箭匣的蜀步弓系延长周期。每支副箭增加 <span className="num nw">0.221667</span> 秒。钦察和蜀弩箭匣按诸葛弩的间隔估算，待实机复测。
             </p>
             <p>快速解析只估算野战兵，按每轮期望和实效周期计算。建筑驻军齐射不增加连射耗时。</p>
-            <p>本局实际贡献见『机制核算与边界』。</p>
+            <p>蓄力、护盾、光环、命中效果等特色机制及本局实际贡献，见战果区『机制核算与边界』。</p>
             {hasKite && <p><KiteContactBoundary /></p>}
           </section>
           <section className="mix-rules-sec">

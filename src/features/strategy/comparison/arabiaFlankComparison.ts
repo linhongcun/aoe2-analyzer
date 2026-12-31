@@ -157,13 +157,13 @@ export function buildArabiaFlankComparisonModel(opts: {
   const rows: StrategyCivComparisonRow[] = rawRows.map((r) => {
     const civObj = civByEn(r.civEn);
     const totalVils = r.woodVillagers2Ranges + r.goldVillagers2Ranges;
-    const isReseedLimited = r.civEn === 'Khitans' || r.civEn === 'Mayans';
+    const isReseedLimited = r.civEn === 'Mayans';
     const groupKeys: string[] = [r.tier];
     if (isReseedLimited) groupKeys.push('reseed-limited');
 
     const sideBadges: StrategyCivComparisonBadge[] = [];
     if (r.missingPaddedArmor) sideBadges.push({ label: '缺射手皮甲', kind: 'neutral' });
-    if (r.civEn === 'Khitans') sideBadges.push({ label: '牧场代田', detail: '稳态补种木耗未闭环', kind: 'side-yield' });
+    if (r.civEn === 'Khitans') sideBadges.push({ label: '牧场代田', detail: '稳态补种按牧场储量实算，产食速率暂按通用农田代理', kind: 'side-yield' });
     if (r.civEn === 'Mayans') sideBadges.push({ label: '补种待核', detail: '资源持续更久，耗尽前实收待核', kind: 'neutral' });
     if (r.civEn === 'Saxons') sideBadges.push({ label: '0 座基准', detail: 'URL 默认 stc=1 为 67 资 / 4 木 9 金', kind: 'neutral' });
 

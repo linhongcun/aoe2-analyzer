@@ -7,16 +7,9 @@ import { resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d';
-import {
-  buildDuelMechLedgerModel,
-  LEDGER_CUMULATIVE_KEYS,
-  LEDGER_INSTANT_KEYS,
-  LEDGER_NULLABLE_TIME_KEYS,
-  LEDGER_PEAK_KEYS,
-  LEDGER_UNIQUE_KEYS,
-  NON_FIELD_CUMULATIVE_LABEL,
-  resolveStrictRowTelemetry,
-} from '../../src/features/duel/logic/duelMechLedgerView';
+import { buildDuelMechLedgerModel, LEDGER_CUMULATIVE_KEYS, LEDGER_INSTANT_KEYS, LEDGER_NULLABLE_TIME_KEYS, LEDGER_PEAK_KEYS, LEDGER_UNIQUE_KEYS, NON_FIELD_CUMULATIVE_LABEL, resolveStrictRowTelemetry } from '../../src/features/duel/logic/duelMechLedgerView';
+import { summarizeContribution } from '../../src/features/duel/logic/duelMechLedgerTelemetry';
+import { buildModeledMechanismView } from '../../src/features/duel/logic/duelModeledCopy';
 import { isUnavail, resolve, selectedTechsOf } from '../../src/features/duel/logic/duelSide';
 import { buildMixedSimSetup } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
@@ -459,6 +452,46 @@ describe('issue 2586 / issue 2628: 53 scalar classification, strict missing-row 
       const css = readFileSync(resolvePath(process.cwd(), file), 'utf8');
       expect(css.split('\n').length, file).toBeLessThanOrEqual(600);
       expect(duelCssOnly(null, css), `duelCssOnly failed for ${file}`).toBe(true);
+    }
+  });
+
+  it('unifies fmtNum rounding across all 12 ledger items (14 places) plus meleePassThrough/deathHeal and preserves integer counters', () => {
+    const baseZero = {
+      ...Object.fromEntries(LEDGER_CUMULATIVE_KEYS.map((k) => [k, 0])),
+      ...Object.fromEntries(LEDGER_PEAK_KEYS.map((k) => [k, 0])),
+      slowUniqueTargets: 0,
+      auraLostAt: null,
+    };
+    const cases: readonly { label: string; uid: number; mechId: Parameters<typeof summarizeContribution>[0]; techId?: number; patch: Record<string, number>; wantVal: string; wantInt?: string }[] = [
+      { label: 'unit-aura auraHealed', uid: 1966, mechId: 'unit-aura', patch: { auraPeakCovered: 5, auraHealed: 114.45000000000609 }, wantVal: '114.5', wantInt: '5 名' },
+      { label: 'charge-attack chargeBonusDamage', uid: 1793, mechId: 'charge-attack', techId: 884, patch: { chargeHits: 3, chargeBonusDamage: 12.46 }, wantVal: '12.5', wantInt: '3 次' },
+      { label: 'dismount dismountDamage', uid: 1225, mechId: 'dismount', patch: { dismountCount: 2, dismountDamage: 88.45 }, wantVal: '88.5', wantInt: '2 次' },
+      { label: 'regen regenHealed (Georgians 114.45)', uid: 1805, mechId: 'regen', patch: { regenHealed: 114.45000000000609 }, wantVal: '114.5' },
+      { label: 'secondary-projectile combined', uid: 442, mechId: 'secondary-projectile', techId: 959, patch: { secondaryHits: 4, secondaryPassThroughHits: 2, secondaryDamage: 10.4, secondaryPassThroughDamage: 5.06 }, wantVal: '15.5', wantInt: '6 发' },
+      { label: 'dodge-shield shieldBlockedDamage', uid: 1753, mechId: 'dodge-shield', patch: { shieldBlocks: 7, shieldBlockedDamage: 99.45 }, wantVal: '99.5', wantInt: '7 ' },
+      { label: 'hussite-cover strip-zero', uid: 1699, mechId: 'hussite-cover', patch: { hussiteMitigated: 100 }, wantVal: '100' },
+      { label: 'hussite-cover [N.45,N.5)', uid: 1699, mechId: 'hussite-cover', patch: { hussiteMitigated: 45.45 }, wantVal: '45.5' },
+      { label: 'melee-shield meleeShieldBlockedDamage', uid: 1962, mechId: 'melee-shield', patch: { meleeShieldBlocks: 4, meleeShieldBlockedDamage: 64.45 }, wantVal: '64.5', wantInt: '4 次' },
+      { label: 'melee-reflection meleeReflectionDamage', uid: 1922, mechId: 'melee-reflection', patch: { meleeReflectionHits: 9, meleeReflectionDamage: 543.3 }, wantVal: '543.3', wantInt: '9 次' },
+      { label: 'melee-pass-through meleePassThroughDamage', uid: 567, mechId: 'melee-pass-through', patch: { meleePassThroughHits: 5, meleePassThroughDamage: 33.45 }, wantVal: '33.5', wantInt: '5 次' },
+      { label: 'on-hit-dot poisonDamage', uid: 492, mechId: 'on-hit-dot', techId: 1393, patch: { poisonTriggers: 8, poisonDamage: 22.46 }, wantVal: '22.5', wantInt: '8 次' },
+      { label: 'on-hit-dot poisonDamage 22.45-parity', uid: 492, mechId: 'on-hit-dot', techId: 1393, patch: { poisonTriggers: 8, poisonDamage: 22.45 }, wantVal: '22.4', wantInt: '8 次' },
+      { label: 'on-hit-dot bleedDamage', uid: 1922, mechId: 'on-hit-dot', patch: { bleedTriggers: 81, bleedDamage: 723.1 }, wantVal: '723.1', wantInt: '81 次' },
+      { label: 'damaged-bonus hamaskBonusDamage', uid: 567, mechId: 'damaged-bonus', techId: 1484, patch: { hamaskBonusMaxAtk: 3, hamaskBonusDamage: 18.46 }, wantVal: '18.5', wantInt: '+3 攻' },
+      { label: 'damaged-bonus damagedBonusDamage', uid: 2568, mechId: 'damaged-bonus', patch: { damagedBonusMaxAtk: 4, damagedBonusDamage: 27.46 }, wantVal: '27.5', wantInt: '+4 攻' },
+      { label: 'ranged-charge rangedChargeDamage', uid: 567, mechId: 'ranged-charge', techId: 1474, patch: { rangedChargeShots: 6, rangedChargeDamage: 41.45 }, wantVal: '41.5', wantInt: '6 ' },
+      { label: 'death-heal strip-zero', uid: 2564, mechId: 'death-heal', patch: { deathHealZones: 2, deathHealHealed: 100 }, wantVal: '100', wantInt: '2 ' },
+    ];
+    for (const c of cases) {
+      const unit = CORE.unitById[c.uid]!;
+      const tel = { ...baseZero, ...c.patch } as never;
+      const mech = { kind: 'charge' as const, pill: c.label, detail: '', sim2dMechId: c.mechId, ...(c.techId ? { techId: c.techId } : {}) };
+      const entry = { side: 'a' as const, badge: 'A', unit, civ: 'Khitans', mechanisms: [mech] };
+      const view = buildModeledMechanismView(entry, mech, [{ side: 'a', badge: 'A', unit, civ: 'Khitans', age: 4, selectedTechs: [], count: 5 }], tel, { group: true });
+      const contrib = summarizeContribution(c.mechId, unit, tel, true, undefined, c.techId);
+      expect(view.detail, `${c.label} detail`).toContain(`${c.wantVal} 点`);
+      expect(contrib, `${c.label} contrib`).toContain(`${c.wantVal} 点`);
+      if (c.wantInt) expect(contrib, `${c.label} int`).toContain(c.wantInt);
     }
   });
 });

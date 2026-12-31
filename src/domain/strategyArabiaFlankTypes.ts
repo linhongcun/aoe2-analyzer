@@ -51,7 +51,7 @@ export interface FlankFarmReseedInfo {
     readonly woodCost: number;
     readonly currentFood: number | null;
     readonly ageFoodRef: readonly [number, number, number, number];
-    readonly steadyRateClosed: false;
+    readonly steadyRateClosed: boolean;
   } | null;
 }
 

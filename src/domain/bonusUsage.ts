@@ -95,7 +95,32 @@ export function bonusTechs(b: CivBonusEnt): { techs: number[]; treeOnly: boolean
 }
 
 const mkSim = (on: boolean | null, note: string): BonusUsageLine => ({ tool: 'sim', name: USAGE_TOOL_ZH.sim, on, note });
-const mkRepairOff = (): BonusUsageLine => ({ tool: 'repair', name: USAGE_TOOL_ZH.repair, on: false, note: '没有工具计算修理，未计入' });
+const mkRepairLine = (id: string): BonusUsageLine => {
+  if (id === 'Georgians-team') {
+    return {
+      tool: 'repair',
+      name: USAGE_TOOL_ZH.repair,
+      on: true,
+      partial: true,
+      href: '/building/109?civ=Georgians#repair-cost',
+      note: '已计入：建筑修复费用说明已核实并展示本方 -25% 折扣（基础修复比例与工期暂未计算）',
+    };
+  }
+  if (id === 'Saxons-team') {
+    return {
+      tool: 'repair',
+      name: USAGE_TOOL_ZH.repair,
+      on: false,
+      note: '未计入计算：建筑修复费用说明已附注修理工速率 +25%（含建筑、船只与攻城器），修理工期与基础修复比例暂未计算',
+    };
+  }
+  return {
+    tool: 'repair',
+    name: USAGE_TOOL_ZH.repair,
+    on: false,
+    note: '未计入计算：建筑修复费用说明仅收录格鲁吉亚折扣与撒克逊脚注，村民修理速率与工期暂未计算',
+  };
+};
 
 const DIRECT_USAGE_IDS = new Set(['Poles-0', 'Poles-2', 'Gurjaras-0', 'Gurjaras-1', 'Mapuche-1', 'Chinese-2', 'Sicilians-4']);
 
@@ -115,7 +140,7 @@ function baseUsage(b: CivBonusEnt): BonusUsageLine[] {
       ...(g.length ? [{ tool: 'gather' as const, name: USAGE_TOOL_ZH.gather, on: true, note: `采集速度已计入（${g.map((l) => l.label).join('、')}）` }] : []),
     ];
   }
-  if (b.team) return b.src === 'eco' ? teamUsageLines(b) : b.src === 'text' && /repair/i.test(b.en) ? [mkRepairOff()] : [];
+  if (b.team) return b.src === 'eco' ? teamUsageLines(b) : b.src === 'text' && /repair/i.test(b.en) ? [mkRepairLine(b.id)] : [];
   if (typeof b.idx !== 'number') return [];
   const nb = b as CivBonusEnt & { idx: number };
   if (b.src === 'text') {
@@ -157,7 +182,7 @@ function usageLines(b: CivBonusEnt & { idx: number }): BonusUsageLine[] {
   const cf = BONUS_SIM_SLICE.construction[b.id];
   if (cf?.builder) out.push({ tool: 'construction', name: USAGE_TOOL_ZH.construction, on: true, note: '建造者工作速率已计入' });
   else if (cf?.buildTime) out.push({ tool: 'construction', name: USAGE_TOOL_ZH.construction, on: true, note: '施工工期已计入' });
-  if (/repair/i.test(b.en)) out.push(mkRepairOff());
+  if (/repair/i.test(b.en)) out.push(mkRepairLine(b.id));
   return out;
 }
 
@@ -178,7 +203,7 @@ function teamUsageLines(b: CivBonusEnt): BonusUsageLine[] {
   }
   if ((eco.civEco[b.civ] ?? []).some((r) => r.source === 'team' && r.effects.some((e) => e.res === 191 || e.res === 225)))
     out.push({ tool: 'relic', name: USAGE_TOOL_ZH.relic, on: true, note: '已计入：本方选用该文明时自动生效', href: '/dashboards/gold-and-cost' });
-  if (/repair/i.test(b.en)) out.push(mkRepairOff());
+  if (/repair/i.test(b.en)) out.push(mkRepairLine(b.id));
   return out;
 }
 

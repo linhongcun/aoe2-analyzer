@@ -15,7 +15,7 @@ const khmerPassThroughUnmodeled = (item: UnmodeledMechanism): UnmodeledMechanism
   detail: '已计入主弹和副弹对单个目标的伤害。副弹对后排的穿透伤害仅在 2D 仿真中计算。',
 });
 
-/** 按当前真实引擎模式与实际启用的 2D 机制集合，将检测结果无损分流为「本场已计入特色机制」与「剩余未建模提示」。 */
+/** 按当前真实引擎模式与实际启用的 2D 机制集合，将检测结果无损分流为『机制核算与边界』已计入项与剩余未建模提示。 */
 export function partitionDuelSpecialMechanisms(
   entries: readonly DuelUnmodeledEntry[],
   opts: { engineMode: 'sim2d' | 'analytic' | 'static'; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId> },

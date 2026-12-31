@@ -7,7 +7,7 @@ import { ECO } from '../data/eco';
 import { evaluateArmyCost } from './armyCost';
 import { discountedCost } from './costDiscount';
 import { evaluateFarmFoodForKnown } from './foodAmountFacts';
-import { khitanPastureFoodForTechs, readKhitanPastureSpec } from './khitanPasture';
+import { khitanPastureFoodForAge, readKhitanPastureSpec } from './khitanPasture';
 import type { MapMatchSize, MapPhysicalModel, TileRange } from './mapModelTypes';
 import { calculateTravelTime, createMapAnalysisContext } from './mapTravelCore';
 import { calculateProduction, freeProductionTechs, type ProductionConfig, type ProductionResult } from './production';
@@ -78,20 +78,22 @@ export function evaluateFlankFarmReseed(
 ): FlankFarmReseedInfo {
   if (civ === 'Khitans') {
     const spec = readKhitanPastureSpec(ECO);
-    if (!spec) {
+    const ageFood = khitanPastureFoodForAge(age, ECO);
+    if (!spec || ageFood === null || !Number.isFinite(ageFood) || ageFood <= 0) {
       return { status: 'unknown', farmWoodCost: null, foodPerFarm: null, woodPerMin: null, pendingReason: '缺少有效牧场数据。', khitan: null };
     }
+    const woodPerMin = foodSpendPerMin <= 0 ? 0 : (foodSpendPerMin * spec.woodCost) / ageFood;
     return {
       status: 'khitan',
       farmWoodCost: spec.woodCost,
-      foodPerFarm: khitanPastureFoodForTechs(knownEcoTechIds, ECO),
-      woodPerMin: null,
-      pendingReason: '稳态补种木耗未闭环（双牧民实收待测）。',
+      foodPerFarm: ageFood,
+      woodPerMin,
+      pendingReason: null,
       khitan: {
         woodCost: spec.woodCost,
-        currentFood: khitanPastureFoodForTechs(knownEcoTechIds, ECO),
+        currentFood: ageFood,
         ageFoodRef: spec.ageFood,
-        steadyRateClosed: false,
+        steadyRateClosed: true,
       },
     };
   }
@@ -411,7 +413,7 @@ export function computeArabiaFlank(
       reseedWoodPerMin: mythSelfReseed.woodPerMin,
       totalVillagers: mythSelfProd.total,
       killLoomVilSec: null,
-      extraNote: civ === 'Khitans' ? '牧场补种未闭环，不报木耗。' : '步弓本身耗食为 0，余粮可留作升城。',
+      extraNote: '步弓本身耗食为 0，余粮可留作升城。',
     },
     {
       key: 'maa-skirm',

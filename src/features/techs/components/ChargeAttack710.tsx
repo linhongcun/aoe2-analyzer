@@ -8,7 +8,10 @@ export default function ChargeAttack710() {
     <section aria-label="攻击类蓄力参数" className="panel">
       <h2>攻击类蓄力参数</h2>
       <p>
-        以下是固定DE数据中，单次应用野战军效果的静态字段；容量不等于额外伤害，静态换算不是运行时冷却。初始蓄力、首次及部分蓄力攻击、冲锋额外伤害、每次攻击消耗、运行时恢复及触发距离均待确认，不计入PK。
+        以下是固定 DE 数据中，单次应用野战军效果的静态字段（涵盖民兵系、骑士系与百夫长，另含训练速度{' '}
+        <span className="num nw">+50%</span>）；容量不等于免甲固定伤害。单位 PK 的二维逐单位仿真已按开局满充、近战满充附{' '}
+        <span className="num nw">+5</span> 攻击（经护甲结算）及 <span className="num nw">0.25/秒</span>（
+        <span className="num nw">20 秒</span>满充）恢复计入；静态对照与快速解析回落态不计入，部分蓄力释放等未核实运行时细节亦未模拟。
       </p>
       {!core || !trees ? (
         <p>数据加载中</p>

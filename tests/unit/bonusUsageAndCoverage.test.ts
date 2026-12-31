@@ -18,6 +18,10 @@ import { CIV_MECHANISM_KEYS } from '../../src/domain/buildSim';
 import { allCivBonuses, bonusExample, type CivBonusEnt } from '../../src/domain/civBonus';
 import { linkify } from '../../src/domain/linker';
 import { BONUS_USAGE_EXCLUDED, PARITY_EXCLUDED } from '../../src/domain/mechanismExclusions';
+import { UNHANDLED_RES } from '../../src/domain/unhandledRes';
+import { DuelModelNote } from '../../src/features/duel/components/DuelModelNote';
+import { MixedRules } from '../../src/features/duel/components/MixedStaticBuildingFallback';
+import ChargeAttack710 from '../../src/features/techs/components/ChargeAttack710';
 import { PRODUCTION_UNLOCK_TECH_IDS, productionUnits } from '../../src/domain/production';
 import { PRODUCTION_MODE_LABELS } from '../../src/domain/productionMode';
 import BonusBody, { arrangeUsageLines, BonusBodyContent, bonusWordingKind, type UsageDisplayLine } from '../../src/shared/ui/BonusBody';
@@ -146,7 +150,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
 
   it('三档/104 已编码/五类仅文本子态、281 条双入口 SSR 审计与数字 .num.nw 包裹', () => {
     expect([ALL.length, ALL.filter((b) => bonusLevel(b) === 'all').length, ALL.filter((b) => bonusLevel(b) === 'part').length, ALL.filter((b) => bonusLevel(b) === 'none').length]).toEqual([
-      281, 200, 41, 40,
+      281, 200, 42, 39,
     ]);
     const encoded = ALL.filter((b) => b.encoded);
     const uProps = encoded.filter(isUnitProp);
@@ -161,7 +165,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
       const u = bonusUsage(b).length > 0;
       if (u) sub.usage++; else if (m > 0 && r) sub.both++; else if (m > 0) sub.mention++; else if (r) sub.raw++; else sub.none++;
     }
-    expect(sub).toEqual({ none: 4, mention: 10, raw: 4, both: 6, usage: 16 });
+    expect(sub).toEqual({ none: 4, mention: 10, raw: 4, both: 6, usage: 15 });
 
     expect(Object.keys(USAGE_TOOL_ZH)).toHaveLength(18);
     for (const [k, label] of Object.entries(USAGE_TOOL_ZH)) {
@@ -233,5 +237,60 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
       { tool: 'true-second', name: '已计入2', on: true, note: '是' },
     ];
     expect(arrangeUsageLines(rows).map((r) => r.tool)).toEqual(['true-first', 'true-second', 'false-first', 'unknown']);
+  });
+
+  it('已上线机制提示真值、旧卡片名/旧译名清零与野战军说明文案', () => {
+    const geo = bonusUsage(byId('Georgians-team')).find((l) => l.tool === 'repair')!;
+    expect(geo).toMatchObject({
+      on: true,
+      partial: true,
+      href: '/building/109?civ=Georgians#repair-cost',
+      note: '已计入：建筑修复费用说明已核实并展示本方 -25% 折扣（基础修复比例与工期暂未计算）',
+    });
+    const sax = bonusUsage(byId('Saxons-team')).find((l) => l.tool === 'repair')!;
+    expect(sax).toMatchObject({
+      on: false,
+      note: '未计入计算：建筑修复费用说明已附注修理工速率 +25%（含建筑、船只与攻城器），修理工期与基础修复比例暂未计算',
+    });
+    expect(sax.href).toBeUndefined();
+    const rom = bonusUsage(byId('Romans-0')).find((l) => l.tool === 'repair')!;
+    expect(rom).toMatchObject({
+      on: false,
+      note: '未计入计算：建筑修复费用说明仅收录格鲁吉亚折扣与撒克逊脚注，村民修理速率与工期暂未计算',
+    });
+    for (const row of [geo, sax, rom]) {
+      expect(row.note).not.toContain('没有工具计算修理');
+      expect(row.note).not.toContain('修理费已核算');
+    }
+    const arm4 = bonusUsage(byId('Armenians-4')).find((l) => l.tool === 'duel2d')!;
+    expect(arm4).toMatchObject({
+      on: true,
+      partial: true,
+      note: '箭船系额外副炮弹在静态对照、快速解析与二维推演均已计入；德罗蒙战舰未建模',
+    });
+    expect(arm4.note).not.toContain('静态对照未建模');
+    expect(UNHANDLED_RES[254]).toBe('瞿折罗家畜机制未建模');
+    expect(Object.values(UNHANDLED_RES).join('')).not.toContain('古尔贾拉');
+
+    const chargeHtml = renderToStaticMarkup(createElement(StaticRouter, { location: '/tech/884?civ=Romans' }, createElement(ChargeAttack710)));
+    const firstP = /<p>([\s\S]*?)<\/p>/u.exec(chargeHtml)?.[1] ?? '';
+    expect(firstP.replace(/<[^>]+>/gu, '')).toBe(
+      '以下是固定 DE 数据中，单次应用野战军效果的静态字段（涵盖民兵系、骑士系与百夫长，另含训练速度 +50%）；容量不等于免甲固定伤害。单位 PK 的二维逐单位仿真已按开局满充、近战满充附 +5 攻击（经护甲结算）及 0.25/秒（20 秒满充）恢复计入；静态对照与快速解析回落态不计入，部分蓄力释放等未核实运行时细节亦未模拟。',
+    );
+    expect(chargeHtml).toContain('<span class="num nw">+50%</span>');
+    expect(chargeHtml).toContain('<span class="num nw">+5</span>');
+    expect(chargeHtml).toContain('<span class="num nw">0.25/秒</span>');
+    expect(chargeHtml).toContain('<span class="num nw">20 秒</span>');
+    expect(chargeHtml).not.toContain('均待确认，不计入PK');
+
+    const ledgerRef = '蓄力、护盾、光环、命中效果等特色机制及本局实际贡献，见战果区『机制核算与边界』。';
+    for (const mode of ['1', 'n'] as const) {
+      const noteHtml = renderToStaticMarkup(createElement(DuelModelNote, { formulaTitle: 'f', damageFormula: 'a-b', kiteOpt: undefined, mode, resultKind: 'sim2d' }));
+      expect(noteHtml).not.toContain('本场已计入特色机制');
+      expect(occurrences(noteHtml, ledgerRef)).toBe(1);
+    }
+    const mixedHtml = renderToStaticMarkup(createElement(MixedRules, { hasBuildings: true, hasKite: true }));
+    expect(mixedHtml).not.toContain('本场已计入特色机制');
+    expect(occurrences(mixedHtml, ledgerRef)).toBe(1);
   });
 });

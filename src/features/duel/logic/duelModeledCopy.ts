@@ -2,6 +2,7 @@
 import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from '../../../domain/duelUnmodeled';
 import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
+import { fmtNum } from './duelMechLedgerTelemetry';
 import { buildStatusChargeMechanismView, statusChargeBasePillLabel } from './duelModeledStatusCopy';
 import { computeSecondaryProjectileExtraCount, isSequentialBurstSecondary } from '../../../domain/secondaryProjectileModel';
 import { fmtTrim } from '../../../domain/shared/formatNumbers';
@@ -94,7 +95,7 @@ function buildUnitAuraView(item: DuelUnmodeledEntry, m: UnmodeledMechanism, base
   const [effect, target, extra] = uid === 1954
     ? ['缩短约 8.7% 攻击间隔（攻速约 +9.5%', '为 10 格内非攻城陆地军事友军', '']
     : uid === 1966
-      ? ['每秒回复 +0.75 点生命（+45 / 分', '为 10 格内非攻城陆地军事友军（含战车）', `，光环累计为友军回复 ${fmtInt(tel?.auraHealed ?? 0)} 点生命`]
+      ? ['每秒回复 +0.75 点生命（+45 / 分', '为 10 格内非攻城陆地军事友军（含战车）', `，光环累计为友军回复 ${fmtNum(tel?.auraHealed ?? 0)} 点生命`]
       : ['提供 +15% 移速（', '为 10 格内非攻城陆地军事友军', ''];
   const sep = effect.endsWith('（') ? '' : '，';
   const detail = active
@@ -109,11 +110,11 @@ function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMech
     const isCom = m.techId === 884;
     const bonus = isCom ? 5 : (unit.maxCharge ?? 0);
     const dur = isCom ? 20 : (unit.rechargeDuration ?? (unit.maxCharge && unit.rechargeRate ? unit.maxCharge / unit.rechargeRate : 0));
-    const bonusDmg = fmtInt(tel?.chargeBonusDamage ?? 0);
+    const bonusDmg = fmtNum(tel?.chargeBonusDamage ?? 0);
     return `按 ${fmtSec(dur)} 秒周期蓄满 +${fmtInt(bonus)} 额外近战爆发；本场累计触发蓄力重击 ${fmtInt(tel?.chargeHits ?? 0)} 次（实际额外伤害 ${bonusDmg} 点）。`;
   }
-  if (id === 'dismount') return `骑乘阵亡后原地生成下马步兵续战并继承本方步兵科技；本场实算下马 ${fmtInt(tel?.dismountCount ?? 0)} 次，下马阶段续战输出 ${fmtInt(tel?.dismountDamage ?? 0)} 点伤害。`;
-  if (id === 'regen') return `作战全程按周期持续恢复生命（不超过生命上限）；本场累计回复 ${fmtInt(tel?.regenHealed ?? 0)} 点生命。`;
+  if (id === 'dismount') return `骑乘阵亡后原地生成下马步兵续战并继承本方步兵科技；本场实算下马 ${fmtInt(tel?.dismountCount ?? 0)} 次，下马阶段续战输出 ${fmtNum(tel?.dismountDamage ?? 0)} 点伤害。`;
+  if (id === 'regen') return `作战全程按周期持续恢复生命（不超过生命上限）；本场累计回复 ${fmtNum(tel?.regenHealed ?? 0)} 点生命。`;
   if (id === 'armor-strip') return `每次近战命中永久削减目标近/远护甲各 1 点（最低 0，持续至目标阵亡）；本场单名敌军最高被剥除 ${fmtInt(tel?.maxArmorStrippedBySelf ?? 0)} 点护甲。`;
   if (id === 'kill-scaling') {
     const peak = fmtInt(tel?.maxKillStacks ?? 0);
@@ -127,8 +128,8 @@ function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMech
       ? computeSecondaryProjectileExtraCount(item.civ, matched?.age ?? 4, unit, matched?.selectedTechs ?? [])
       : Math.max(0, (unit.totalProjectiles ?? 1) - 1);
     const extra = computedExtra > 0 ? computedExtra : Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
-    const hits = fmtInt(tel?.secondaryHits ?? 0);
-    const dmg = fmtInt(tel?.secondaryDamage ?? 0);
+    const hits = fmtInt((tel?.secondaryHits ?? 0) + (tel?.secondaryPassThroughHits ?? 0));
+    const dmg = fmtNum((tel?.secondaryDamage ?? 0) + (tel?.secondaryPassThroughDamage ?? 0));
     if (unit.id === 1001 || unit.id === 1003) {
       return `每轮主弹外额外散射 ${extra} 枚全伤弹丸并在 2D 空间独立判定命中；本场散射副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`;
     }
@@ -141,13 +142,13 @@ function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMech
   }
   if (id === 'dodge-shield') {
     const dur = unit.rechargeDuration ?? (unit.maxCharge && unit.rechargeRate ? unit.maxCharge / unit.rechargeRate : 0);
-    const blockedDmg = fmtInt(tel?.shieldBlockedDamage ?? 0);
+    const blockedDmg = fmtNum(tel?.shieldBlockedDamage ?? 0);
     return `满盾 ${fmtInt(unit.maxCharge ?? 0)} 层直接吸收远程弹道并按 ${fmtSec(dur)} 秒回充；本场累计拦截 ${fmtInt(tel?.shieldBlocks ?? 0)} 支远程弹道（吸收约 ${blockedDmg} 点伤害）。`;
   }
-  if (id === 'hussite-cover') return `敌方远程弹道穿过战车几何投影时，为身后友军减免 50% 伤害；本场累计为后排减免 ${fmtInt(tel?.hussiteMitigated ?? 0)} 点远程伤害。`;
+  if (id === 'hussite-cover') return `敌方远程弹道穿过战车几何投影时，为身后友军减免 50% 伤害；本场累计为后排减免 ${fmtNum(tel?.hussiteMitigated ?? 0)} 点远程伤害。`;
   if (id === 'melee-pass-through') {
     const hits = Math.max(0, Math.round(tel?.meleePassThroughHits ?? 0));
-    const dmg = Math.round((tel?.meleePassThroughDamage ?? 0) * 10) / 10;
+    const dmg = fmtNum(tel?.meleePassThroughDamage ?? 0);
     return `从主目标向前穿透 1.0 格，按各目标独立计甲后的 50% 结算，至少 1 点。通道半宽按 0.25 格加目标碰撞半径估算，尚未经游戏实测。只计主目标后方，不伤友军；本行额外命中 ${hits} 次 · ${dmg} 点。`;
   }
   return m.detail;
@@ -182,7 +183,7 @@ export function buildModeledMechanismView(
     return {
       mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active,
       detail: active
-        ? `开局满充 1 层，每 ${dur} 秒回充，格挡 1 次非投射物近战攻击并完全抵消伤害（不耗敌方蓄力槽）；本行本场累计格挡 ${blocks} 次近战攻击，共抵消 ${fmtInt(tel?.meleeShieldBlockedDamage ?? 0)} 点伤害。`
+        ? `开局满充 1 层，每 ${dur} 秒回充，格挡 1 次非投射物近战攻击并完全抵消伤害（不耗敌方蓄力槽）；本行本场累计格挡 ${blocks} 次近战攻击，共抵消 ${fmtNum(tel?.meleeShieldBlockedDamage ?? 0)} 点伤害。`
         : `开局满充 1 层，每 ${dur} 秒回充，仅拦截非投射物近战攻击；本场对手无非投射物近战单位（弓箭与近战投射物不触发），本行触发 0 次（抵消 0 点伤害）。`,
     };
   }
@@ -191,7 +192,7 @@ export function buildModeledMechanismView(
     return {
       mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active,
       detail: active
-        ? `受非投射物近战攻击时，按护甲结算后实际伤害的 25% 无视攻击者护甲直接反伤（不递归触发、被格挡归 0 不触发）；本行本场累计触发 ${hits} 次反伤，共反弹 ${fmtInt(tel?.meleeReflectionDamage ?? 0)} 点真实伤害。`
+        ? `受非投射物近战攻击时，按护甲结算后实际伤害的 25% 无视攻击者护甲直接反伤（不递归触发、被格挡归 0 不触发）；本行本场累计触发 ${hits} 次反伤，共反弹 ${fmtNum(tel?.meleeReflectionDamage ?? 0)} 点真实伤害。`
         : '受非投射物近战攻击时反弹 25% 护甲结算后伤害（无视护甲）；本场对手无非投射物近战攻击（远程与近战投射物不触发），本行触发 0 次（反伤 0 点）。',
     };
   }

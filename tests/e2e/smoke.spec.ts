@@ -545,7 +545,7 @@ test('#27 火焰骆驼：攻击间隔原因小字；击杀用时「—」不为 
   await page.locator('#duel-compare-edit-a').click(); await expect(page.locator('#duel-a [data-t="rof-reason"]')).toHaveText('爆炸单位，无攻击间隔');
   await expect(page.locator('#duel-a .duel-stats')).not.toContainText('-爆炸');
   const killRow = page.locator('#duel tr', { hasText: '击杀用时' }).first();
-  await expect(killRow.locator('td').nth(1)).toHaveText('—');
+  await expect(killRow.locator('td').nth(0)).toHaveText('—');
 });
 
 test('#38 PK 火焰弓箭手满科技：对建筑射程随射程科技变为 12', async ({ page }) => {

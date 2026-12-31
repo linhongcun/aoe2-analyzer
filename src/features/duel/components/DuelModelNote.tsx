@@ -26,7 +26,6 @@ export function DuelModelNote({
   const isOne = mode === '1';
   const isAnalytic = resultKind === 'analytic-fallback';
   const isStatic = resultKind === 'static-fallback';
-  const isSim2d = resultKind === 'sim2d';
 
   return (
     <details id="duel-model" className="duel-note ds-disclosure" data-t="duel-model">
@@ -61,7 +60,6 @@ export function DuelModelNote({
           ) : isOne ? (
             <>
               <p>碰撞数据有效且有常规普攻时，2D 单挑计入移动、碰撞、攻击前摇与弹道飞行。高地按固定高差和文明被动结算。</p>
-              {isSim2d && <p>蓄力、护盾、光环和命中效果等特色机制，有适用项时见战果区「本场已计入特色机制」。</p>}
             </>
           ) : (
             <>
@@ -74,14 +72,13 @@ export function DuelModelNote({
                 计入溅射、践踏与穿透。标准远程溅射默认开启友伤，可关闭作对照。女真军事单位所受友伤{' '}
                 <span className="num nw">-50%</span>。近战践踏与直线穿透不伤友军。
               </p>
-              {isSim2d && <p>蓄力、护盾、光环和命中效果等特色机制，有适用项时见战果区「本场已计入特色机制」。</p>}
             </>
           )}
           <p>
             只有诸葛弩、钦察和研发弩箭匣的蜀步弓系延长周期。每支副箭增加 <span className="num nw">0.221667</span> 秒。钦察和蜀弩箭匣按诸葛弩的间隔估算，待实机复测。
           </p>
           <p>单挑静态对照和快速解析按整轮估算。2D 仿真逐箭释放，发射者阵亡后停止发射。</p>
-          <p>本局实际贡献见『机制核算与边界』。</p>
+          <p>蓄力、护盾、光环、命中效果等特色机制及本局实际贡献，见战果区『机制核算与边界』。</p>
           {kiteOpt && !isStatic && (
             <p>
               <KiteContactBoundary />

@@ -32,6 +32,8 @@ import {
   type ArabiaFlankComputation,
 } from '../../src/domain/strategyArabiaFlank';
 import { ARABIA_FLANK_DUEL_CASES, buildArabiaFlankMatrix56, buildArabiaFlankRowEvidence } from '../../src/domain/strategyArabiaFlankMatrix';
+import { computeArabiaPocket } from '../../src/domain/strategyArabiaPocket';
+import { buildArabiaFlankComparisonModel } from '../../src/features/strategy/comparison/arabiaFlankComparison';
 import { STRATEGY_COMMON_QUERY_KEYS, type StrategyAge } from '../../src/domain/strategyRoute';
 import { trees } from './helpers';
 import { SIM_CTX } from './helpers/coreContext';
@@ -241,8 +243,29 @@ describe('DE 188329 calibration, UX errata, Teutons reseed & Khitans pasture (is
     expect(khitanPastureFoodForTechs([202, 203, 55, 213], ECO)).toBe(345);
     const kReseed = evaluateFlankFarmReseed(CORE, trees, 'Khitans', 3, 120, new Set([202, 203, 55, 213]));
     expect(kReseed.status).toBe('khitan');
-    expect(kReseed.woodPerMin).toBeNull();
-    expect(kReseed.khitan?.currentFood).toBe(345);
+    expect(kReseed.foodPerFarm).toBe(690);
+    expect(kReseed.woodPerMin).toBeCloseTo((120 * 110) / 690, 6);
+    expect(kReseed.pendingReason).toBeNull();
+    expect(kReseed.khitan?.currentFood).toBe(690);
+    expect(kReseed.khitan?.steadyRateClosed).toBe(true);
+    const kReseedFeudal = evaluateFlankFarmReseed(CORE, trees, 'Khitans', 2, 120, new Set([202]));
+    expect(kReseedFeudal.foodPerFarm).toBe(460);
+    expect(kReseedFeudal.woodPerMin).toBeCloseTo((120 * 110) / 460, 6);
+    expect(evaluateFlankFarmReseed(CORE, trees, 'Khitans', 2, 0, new Set([202])).woodPerMin).toBe(0);
+    const flankKh = runFlank('Khitans', 3, FEUD_C, 0, true);
+    expect(flankKh.mythRows[0]?.extraNote).toBe('步弓本身耗食为 0，余粮可留作升城。');
+    expect(flankKh.mythRows[0]?.reseedWoodPerMin).toBeCloseTo((120 * 110) / 460, 6);
+    expect(flankKh.ledger.reseedActive.woodPerMin).toBeCloseTo((120 * 110) / 690, 6);
+    const pocketKh = computeArabiaPocket({ buildings: 1, unitId: 38, paidTechs: [], pt: 'p50' }, 'Khitans', 3, '1v1', arabiaModels.get('1v1') ?? null, CORE, trees);
+    const pocketFoodSpend = pocketKh.ledger.prodWithTc.resources.find((r) => r.key === 'Food')!.spend!;
+    const pocketRatio = pocketKh.ledger.reseed.woodPerMin! / pocketFoodSpend;
+    expect(flankKh.ledger.reseedActive.woodPerMin! / flankKh.ledger.activeFoodSpend).toBeCloseTo(pocketRatio, 6);
+    const khMatrixRow = buildArabiaFlankMatrix56(CORE, trees).find((r) => r.civEn === 'Khitans')!;
+    expect(khMatrixRow.cols[2]).toContain('牧场代田');
+    expect(khMatrixRow.cols[2]).not.toContain('牧场未闭环');
+    const khCmpRow = buildArabiaFlankComparisonModel({ core: CORE, trees, evidenceByCiv: new Map() }).rows.find((r) => r.civEn === 'Khitans')!;
+    expect(khCmpRow.groupKeys).not.toContain('reseed-limited');
+    expect((khCmpRow.sideBadges ?? []).some((b) => b.label === '牧场代田' && b.detail && !b.detail.includes('未闭环'))).toBe(true);
   });
 });
 
