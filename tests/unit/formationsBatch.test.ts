@@ -1,11 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import { projectFormationBundle, type FormationBatchEvaluation } from '../../src/domain/civFormations';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
+import { buildBatchDuelAction } from '../../src/domain/formationBatchActions';
 import {
   allocateFormationPop,
   computeFormationMinPop,
@@ -17,7 +18,7 @@ import {
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
 import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
-import { selectEraMixedCombatTechIds } from '../../src/domain/mixedCombatTechs';
+import * as mixedCombatTechs from '../../src/domain/mixedCombatTechs';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
@@ -522,11 +523,14 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
           expect(duel.aTechIds.length, `${key} non-empty`).toBeGreaterThan(0);
           const fieldInput = { civ: entry.civ, age: String(route.age), techs: [] as string[], rows: duel.aFieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })) };
           const probe = resolveMixedSide(simCtx, FORMATION_CATALOG.core, fieldInput, 'a');
-          const rawExpected = selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age);
-          const expectedIds = selectEraMixedCombatTechIds(probe.techs.filter((t) => !isPureCostUnique(t)), entry.civ, route.age);
+          const rawExpected = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age);
+          const expectedIds = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs.filter((t) => !isPureCostUnique(t)), entry.civ, route.age);
           if (rawExpected.length !== expectedIds.length) {
             leakedOff += 1;
             leakedKeys.push(`${key}:${rawExpected.filter((id) => !expectedIds.includes(id)).join(',')}`);
+            expect(duel.href, `${key} off href`).toBeTruthy();
+            const decOff = decodeMixedDuel(new URL(`https://test.local${duel.href!}`).searchParams);
+            expect([decOff.errors, decOff.input.a.techs.map(Number)], `${key} off ma.techs`).toEqual([[], expectedIds]);
           }
           expect(duel.aTechIds, `${key} ctech=OFF`).toEqual(expectedIds);
           if (duel.aFieldTotal <= 200) expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, { ...fieldInput, techs: duel.aTechIds.map(String) }, 'a').errors, `${key}`).toEqual([]);
@@ -541,9 +545,11 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
           ctechOnCount += 1;
           const onB = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, unlockTechIds: reqUnlocks, costTechIds: ctechIds }) }))!;
           const onDuel = onB.batch.duel;
-          const onExpected = selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age, ctechIds);
+          const onExpected = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age, ctechIds);
           expect(onDuel.aTechIds, `${key} ctech=ON`).toEqual(onExpected);
-          if (onDuel.href) expect(decodeMixedDuel(new URL(`https://test.local${onDuel.href}`).searchParams).input.a.techs.map(Number), `${key} ma.techs`).toEqual(onExpected);
+          expect(onDuel.href, `${key} on href`).toBeTruthy();
+          const decOn = decodeMixedDuel(new URL(`https://test.local${onDuel.href!}`).searchParams);
+          expect([decOn.errors, decOn.input.a.techs.map(Number)], `${key} on ma.techs`).toEqual([[], onExpected]);
           if (entry.civ === 'Georgians' && ctechIds.includes(924)) {
             geo924 += 1;
             expect(duel.aTechIds).not.toContain(924);
@@ -559,6 +565,15 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     expect(leakedKeys.some((k) => k.startsWith('Gurjaras/gurjaras-castle-camels/') && k.endsWith(':835'))).toBe(true);
     expect(FORMATION_CATALOG.core.techById[373]?.type).not.toBe('UniqueTech');
     expect([scale120Count > 0, scale200Count > 0]).toEqual([true, true]);
+    const mkSyn = (id: number, type: string, extra: Partial<mixedCombatTechs.MixedTechOption>): [number, mixedCombatTechs.MixedTechOption] => [id, { t: { id, type, age: 4, zh: '合成', en: 'syn' } as never, numeric: false, cost: false, rows: [0], ...extra }];
+    const malayOff = await projectBundle('Malay', 'malay-two-handed-swordsman-sustain');
+    const spy = vi.spyOn(mixedCombatTechs, 'collectFieldMixedTechOptions').mockReturnValueOnce(new Map([
+      mkSyn(9901, 'UniqueTech', { cost: true }), mkSyn(9902, 'UniqueTech', { partial: true }), mkSyn(9903, 'UniqueTech', { cost: true, numeric: true }), mkSyn(9904, 'UniqueTech', { cost: true, ballistics: true }), mkSyn(9905, 'UniqueTech', { partial: true, trample: true }),
+      mkSyn(9906, 'UniqueTech', { cost: true, rangedSplash: true }), mkSyn(9907, 'UniqueTech', { cost: true, passThrough: true }), mkSyn(9908, 'UniqueTech', { cost: true, unmodeled: true }), mkSyn(9909, 'Research', { cost: true }), mkSyn(9910, 'UniqueTech', { popSpace: true }),
+    ]));
+    try {
+      expect(buildBatchDuelAction(malayOff.batch.evaluation, FORMATION_CATALOG).aTechIds).toEqual([9903, 9904, 9905, 9906, 9907, 9908, 9909]);
+    } finally { spy.mockRestore(); }
 
     // 法兰克三时代精确科技 ID 与动作区「本次参战」SSR 标注
     const frFeudal = await projectBundle('Franks', 'franks-feudal-scouts');

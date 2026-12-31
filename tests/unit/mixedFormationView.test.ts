@@ -586,7 +586,7 @@ describe('mixed formation view helpers', () => {
     }
     const geo160 = snap({ civ: 'Georgians', age: '4', techs: ['924'], rows: [{ uid: '1805', qty: '200' }] }), geo1608 = snap({ civ: 'Georgians', age: '4', techs: ['924'], rows: [{ uid: '1805', qty: '196' }, { uid: '359', qty: '4' }] }), pop200 = snap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '200' }] });
     expect([geo160.fieldPopMilli, geo1608.fieldPopMilli]).toEqual([160_000, 160_800]);
-    for (const [aSnap, bCiv, bKey, qty, over, tier] of [[geo160, 'Georgians', 'monaspa-towers', 200, false, 'analytic-field'], [geo1608, 'Georgians', 'monaspa-towers', 201, true, 'over-hard-cap'], [pop200, 'Tupi', 'tupi-blackwood-halberdier', 300, true, 'over-hard-cap']] as const) {
+    for (const [aSnap, bCiv, bKey, qty, over, tier] of [[geo160, 'Georgians', 'monaspa-towers', 200, false, 'analytic-field'], [geo1608, 'Georgians', 'monaspa-towers', 201, true, 'over-hard-cap'], [pop200, 'Georgians', 'monaspa-towers', 250, true, 'over-hard-cap'], [pop200, 'Tupi', 'tupi-blackwood-halberdier', 300, true, 'over-hard-cap']] as const) {
       expect(computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: aSnap, bCiv, bCivZh: bCiv, bAge: 4, bOption: findOpt(bCiv, bKey), scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false }), `${bCiv}/${bKey}/${qty}`).toMatchObject({ ok: true, bTotal: qty, overHardCap: over, fallbackTier: tier });
     }
   }, 240_000);
