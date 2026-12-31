@@ -10,7 +10,7 @@ import {
   type StartConditionPresetId,
   type StartOverrideField,
 } from '../../../domain/sandboxStartConfig';
-import { parseIntParam } from '../../../domain/shared/queryCodec';
+import { parseIntParam } from '../../../shared/utils/queryCodec';
 
 export const SANDBOX_START_KEYS = Object.freeze(['sv', 'sp', 'so_tc', 'so_sc', 'so_v', 'so_f', 'so_w', 'so_g', 'so_s'] as const);
 

@@ -8,7 +8,7 @@ import type { AppliedLine } from './costDiscount';
 import { collapse, type Families, type FamilyEntry } from './family';
 import { hasGarrisonHealing } from './garrisonHealingData';
 import { norm, pyMatch } from './searchText';
-import { asSearchParams } from './shared/queryCodec';
+import { asSearchParams } from '../shared/utils/queryCodec';
 import { uniqueBy } from './shared/rankViewHelpers';
 import { diffEntityCost, type CostDelta } from './simEffectiveCost';
 import type { Cost, Unit } from './types';

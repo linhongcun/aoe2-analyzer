@@ -7,7 +7,7 @@ import {
   normalizeBoardParams,
   serializeBoardSearch,
 } from './dashboardUrl';
-import { asSearchParams } from './shared/queryCodec';
+import { asSearchParams } from '../shared/utils/queryCodec';
 
 type LegacyTab = 'windows' | 'nogold' | 'ceilings' | 'early' | 'economy' | 'combat';
 

@@ -2,7 +2,7 @@
 import { TC_BUSY_ZH, type Anomaly, type BuildTimeline, type ErrBand, type Res } from '../../domain/buildSim';
 import { floorSec, formatClock } from '../../domain/formatTime';
 import { AGE_SHORT_ZH, RES_ZH as RESOURCE_NAMES } from '../../domain/ratings';
-import { parseEnumParam, parseIntParam } from '../../domain/shared/queryCodec';
+import { parseEnumParam, parseIntParam } from '../../shared/utils/queryCodec';
 import { villagerGroups } from './timelineFollowups';
 
 export type RowKey = 'tc' | 'food' | 'wood' | 'gold' | 'stone' | 'military';

@@ -342,6 +342,9 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
       'Italians', CORE, trees,
     );
     expect([san.state.gsu, san.state.se, san.state.gart]).toEqual([36, false, false]);
+    const sanDefaultBoh = sanitizeFastImperialForCiv(createDefaultFastImperialState(), 'Italians', CORE, trees);
+    expect([sanDefaultBoh.state.pre, sanDefaultBoh.state.preExplicit]).toEqual([false, false]);
+    expect(sanDefaultBoh.removedLabels).not.toContain('升帝途中预攒');
 
     const fiTopic = rawStrategies.maps.find((m) => m.mapId === 'arena')!.topics.find((t) => t.slug === 'fast-imperial')!;
     const malHl = fiTopic.highlights.find((h) => h.civ === 'Malians' && h.column === 'A')!;

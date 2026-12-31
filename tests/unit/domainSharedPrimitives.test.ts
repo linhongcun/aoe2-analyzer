@@ -6,8 +6,8 @@ import {
   fmtTrim, MINUS, normalizeCost, normalizeZero, RESOURCE_KEYS, round2, roundTo, toDisplayMinus,
 } from '../../src/domain/shared/formatNumbers';
 import {
-  asSearchParams, encodeCompactParams, parseBoolParam, parseEnumParam, parseIdListParam, parseIntParam,
-} from '../../src/domain/shared/queryCodec';
+  asSearchParams, encodeCompactParams, parseBoolParam, parseEnumParam, parseIdListParam, parseIntInRange, parseIntParam,
+} from '../../src/shared/utils/queryCodec';
 import {
   buildGridRingPaths, buildRadarSegments, buildRadarVertices, buildRegularPolygonPath,
   clampAxisRatio, polarPoint, type RadarPolygonSpec,
@@ -25,6 +25,8 @@ describe('domain/shared/formatNumbers', () => {
     expect(normalizeZero(-3.5)).toBe(-3.5);
     expect([finiteOr(42), finiteOr(Number.NaN, 7), finiteOr(Number.POSITIVE_INFINITY, -1)]).toEqual([42, 7, -1]);
     expect([roundTo(1.2345, 2), roundTo(-0.001, 2), roundTo(Number.NaN, 2), round2(3.456)]).toEqual([1.23, 0, 0, 3.46]);
+    expect(round2(-1.797693134862316e+306)).toBe(-1.797693134862316e+306);
+    expect(Number.isFinite(round2(-1.797693134862316e+306))).toBe(true);
     expect(Object.is(round2(-0.0001), 0)).toBe(true);
     expect([clamp(5, 0, 10), clamp(-2, 0, 10), clamp(20, 0, 10), clamp(5, 10, 0), clamp(Number.NaN, 2, 8), clamp(Infinity, 2, 8)]).toEqual([
       5, 0, 10, 5, 2, 8,
@@ -172,13 +174,15 @@ describe('domain/shared/rankViewHelpers & backward-compatible shims', () => {
   });
 });
 
-describe('domain/shared/queryCodec', () => {
+describe('shared/utils/queryCodec', () => {
   it('parses ints, enums, id lists, booleans and encodes compact deterministic queries', () => {
     expect([
       parseIntParam('3', 1, 4, 2), parseIntParam(' 4 ', 1, 4, 2), parseIntParam('9', 1, 4, 2),
       parseIntParam('9', 1, 4, 2, { clamp: true }), parseIntParam('-5', 1, 4, 2, { clamp: true }),
       parseIntParam('3.5', 1, 4, 2), parseIntParam(null, 1, 4, 2),
     ]).toEqual([3, 4, 2, 4, 1, 2, 2]);
+    expect(Object.is(parseIntParam('-0', -10, 10, 0), 0)).toBe(true);
+    expect(Object.is(parseIntInRange('-0', -10, 10), 0)).toBe(true);
 
     const modes = ['land', 'naval'] as const;
     expect([
