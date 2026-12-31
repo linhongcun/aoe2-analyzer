@@ -22,6 +22,17 @@ const PACE_OPTIONS: ReadonlyArray<{ readonly value: FormationSteadyPace; readonl
   { value: 2, label: '激战 2.0 分' },
 ];
 
+function renderBudgetNotice(notice: string) {
+  const match = notice.match(/^(.*?)(\d+(?:\.\d+)? 人口(?:配兵)?。)$/);
+  if (!match) return notice;
+  return (
+    <>
+      {match[1]}
+      <span className="num nw">{match[2]}</span>
+    </>
+  );
+}
+
 export interface MixedSteadySinglePanelProps {
   readonly loadStatus: 'loading' | 'ready' | 'error';
   readonly unitById: Core['unitById'];
@@ -72,6 +83,8 @@ export function MixedSteadySinglePanel({
   onChangeReseed,
 }: MixedSteadySinglePanelProps) {
   const showSteadyControls = bAge === 4 && scaleMode === 'steady';
+  // issue 2741：按成功预览返回的 effective scaleMode 展示同人口口径，避免未生效按钮状态误示。
+  const showMatchPopScope = Boolean(preview?.ok && preview.scaleMode === 'match-pop' && aSnapshot.fieldPopMilli > 0);
   const aPopText = `${fmtTrim(aSnapshot.fieldPopMilli / 1000, 1)} 人口`;
   const aInvalid = !aSnapshot.valid;
   const controlsDisabled = loadStatus !== 'ready' || aInvalid;
@@ -96,7 +109,13 @@ export function MixedSteadySinglePanel({
           )}
           <span className="num nw">野战 {aSnapshot.totalQty} 名 / {aPopText}</span>
           <span className="num nw">科技 {aSnapshot.techCount} 项</span>
-          {aSnapshot.buildingCount > 0 && <span className="num nw">建筑 {aSnapshot.buildingCount} 座</span>}
+          {aSnapshot.buildingCount > 0 && (
+            <strong className="num nw">
+              建筑 {aSnapshot.buildingCount} 座 · {aSnapshot.combatGarrisonCount > 0 ? `驻军 ${aSnapshot.combatGarrisonCount} 名` : '无驻军'}
+            </strong>
+          )}
+          {aSnapshot.buildingRelicCount > 0 && <strong className="num nw">教堂圣物 {aSnapshot.buildingRelicCount} 件</strong>}
+          {aSnapshot.ramGarrisonTotal > 0 && <strong className="num nw">冲车乘员 {aSnapshot.ramGarrisonTotal} 名</strong>}
           {aSnapshot.hasKite && <span>含拉扯</span>}
           {aSnapshot.relics > 0 && <span className="num nw">圣物 {aSnapshot.relics} 件</span>}
         </p>
@@ -188,7 +207,9 @@ export function MixedSteadySinglePanel({
       {bAge === 4 && (
         <div className="mix-steady-controls">
           <div className="mix-steady-pace-block">
-            <span className="mix-steady-lbl">B 方规模</span>
+            <span className="mix-steady-lbl">
+              {showMatchPopScope ? 'B 方规模 · 按 A 方野战人口匹配，驻军另计' : 'B 方规模'}
+            </span>
             <div className="mix-steady-pace-group" role="group" aria-label="B 方规模">
               <button
                 type="button"
@@ -262,8 +283,15 @@ export function MixedSteadySinglePanel({
           <p className="mix-steady-preview-model">
             <strong>
               {preview.bCivZh} · {AGE_ZH[preview.bAge]} ·{' '}
-              {preview.scaleMode === 'steady' ? '帝王稳态' : `同人口 ${fmtTrim(preview.budgetPop ?? 0, 1)}`}
+              {preview.scaleMode === 'steady' ? (
+                '帝王稳态'
+              ) : aSnapshot.fieldPopMilli <= 0 ? (
+                <span className="num nw">默认 {fmtTrim(preview.budgetPop ?? 0, 1)} 人口</span>
+              ) : (
+                <span className="num nw">同人口 {fmtTrim(preview.budgetPop ?? 0, 1)}</span>
+              )}
             </strong>
+            {' · '}
             <span className="num nw">共 {preview.bTotal} 名</span>
           </p>
           <p className="mix-single-b-units" data-testid="mix-single-b-units">
@@ -273,7 +301,7 @@ export function MixedSteadySinglePanel({
               </span>
             ))}
           </p>
-          {preview.budgetNotice && <p className="mix-steady-note">{preview.budgetNotice}</p>}
+          {preview.budgetNotice && <p className="mix-steady-note">{renderBudgetNotice(preview.budgetNotice)}</p>}
           {preview.fallbackNotice && (
             <p
               className={preview.overHardCap || preview.staticFallbackBlocked ? 'mix-steady-err' : 'mix-steady-note'}
@@ -285,7 +313,18 @@ export function MixedSteadySinglePanel({
           )}
           {preview.trebExcluded && <p className="mix-steady-note">B 方已忽略巨型投石机。</p>}
           <p className="mix-steady-note">
-            {AGE_ZH[preview.bAge]}满战斗科技（<span className="num nw">{preview.techCount} 项</span>） · 仅写入 B 方，完整保留当前 A 方、种子与环境参数。
+            {showMatchPopScope && preview.bAge !== 4 ? (
+              <>
+                按 A 方野战人口匹配，驻军另计。{' '}
+                <span className="nw">
+                  {AGE_ZH[preview.bAge]}满战斗科技（<span className="num nw">{preview.techCount} 项</span>）
+                </span>
+              </>
+            ) : (
+              <>
+                {AGE_ZH[preview.bAge]}满战斗科技（<span className="num nw">{preview.techCount} 项</span>）
+              </>
+            )}
           </p>
         </div>
       )}

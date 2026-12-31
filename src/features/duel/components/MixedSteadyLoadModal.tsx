@@ -483,8 +483,8 @@ export function MixedSteadyLoadModal({
           <p className="mix-steady-foot-note">
             {mode === 'single-b'
               ? singleBPreview?.ok && singleBPreview.trebExcluded
-                ? '已选搭配含巨型投石机，PK 结算自动忽略；仅写入 B 方。'
-                : '仅写入 B 方，完整保留当前 A 方。'
+                ? '仅写入 B 方，保留 A 方、种子与环境。巨投不参战。'
+                : '仅写入 B 方，完整保留 A 方、种子与环境。'
               : preview?.ok && (preview.a.trebExcluded || preview.b.trebExcluded)
                 ? '已选搭配含巨型投石机，PK 结算自动忽略；将替换双方并清除建筑与拉扯。'
                 : '将替换双方配置，清除建筑和拉扯。'}

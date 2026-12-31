@@ -7,18 +7,22 @@ import type { Core } from '../../../data/core';
 import type { CivFormationRoute } from '../../../domain/civFormations';
 import type { FormationDuelScaleInputRow } from '../../../domain/formationDuelScale';
 import { defaultFormationSteadyValues, type FormationSteadyPace } from '../../../domain/formationSteadyRoute';
+import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { TREBUCHET_UNIT_ID } from '../../../domain/gameIds';
-import { selectEraMixedCombatTechIds } from '../../../domain/mixedCombatTechs';
+import { computeMixedSideEntityTotal, selectEraMixedCombatTechIds } from '../../../domain/mixedCombatTechs';
 import { encodeMixedDuel, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE } from '../../../domain/mixedFight';
+import { canGarrisonInRam, isRamUnitId, RAM_GARRISON_CAPACITY } from '../../../domain/ramGarrison';
 import { AGE_ZH } from '../../../domain/ratings';
 import { parseRelicCount } from '../../../domain/relicParams';
 import { fmtTrim } from '../../../domain/shared/formatNumbers';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/types';
 import type { SimContext } from '../../../domain/simulator';
 import type { Trees } from '../../../domain/types';
+import { unitAvailable } from '../../../domain/unitAvailability';
+import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { resolveEffectiveUnitPopSpaceMilli } from '../../../domain/unitPopulation';
-import { resolveMixedSide, type MixedSideView } from './mixedDuel';
+import { positiveId, resolveMixedSide, type MixedSideView } from './mixedDuel';
 import type { MixedSteadyOriginSession } from './mixedQuickLoadBridge';
 
 export type MixedSteadyAge = 2 | 3 | 4;
@@ -90,6 +94,9 @@ export interface MixedSingleBASnapshot {
   readonly fieldPopMilli: number;
   readonly techCount: number;
   readonly buildingCount: number;
+  readonly combatGarrisonCount: number;
+  readonly buildingRelicCount: number;
+  readonly ramGarrisonTotal: number;
   readonly hasKite: boolean;
   readonly relics: number;
   readonly aEntityTotal: number;
@@ -300,10 +307,29 @@ export function buildSingleBASnapshot(
   });
   const totalQty = rows.reduce((s, r) => s + r.qty, 0);
   const fieldPopMilli = rows.reduce((s, r) => s + r.popUsedMilli, 0);
-  const buildingCount = inputA.buildings?.length ?? 0;
+  // issue 2741：优先复用 viewA.entityCounts；兜底仅复用 computeMixedSideEntityTotal 与已校验冲车乘员口径。
+  const validCiv = Boolean(civByEn(inputA.civ) && ctx.trees.t[inputA.civ]);
+  const validAge = /^[1-4]$/.test(inputA.age);
+  const ramGarrisonFallback = viewA?.entityCounts
+    ? 0
+    : rows.reduce((sum, r, i) => {
+        if (r.qty <= 0) return sum;
+        const viewGar = viewA?.rows[i]?.ramGarrison;
+        if (viewGar) return viewGar.valid ? sum + r.qty * viewGar.countPerRam : sum;
+        const gar = inputA.rows[i]?.garrison;
+        if (!gar || !isRamUnitId(r.uid)) return sum;
+        const gUid = positiveId(gar.uid);
+        const gQty = positiveId(gar.qty);
+        if (gUid === null || gQty === null || gQty > RAM_GARRISON_CAPACITY) return sum;
+        const gRes = resolveUnitOrForm(core.units, core.unitById, gUid);
+        if (!gRes || !gRes.owner.civs.length || isDuelExcludedUnit(gRes.unit.id) || !canGarrisonInRam(gRes.unit)) return sum;
+        if (!validCiv || !validAge || !gRes.owner.civs.includes(inputA.civ) || !unitAvailable({ core, trees: ctx.trees }, inputA.civ, gRes.owner.id, age)) return sum;
+        return sum + r.qty * gQty;
+      }, 0);
+  const counts = viewA?.entityCounts ?? computeMixedSideEntityTotal(totalQty, inputA.buildings, ramGarrisonFallback);
+  const buildingCount = counts.buildingCount;
   const aIsPureBuilding = inputA.rows.length === 0 && buildingCount > 0;
   const aHasBuildings = buildingCount > 0;
-  const aEntityTotal = viewA?.entityCounts?.entityTotal ?? totalQty;
   return {
     valid: Boolean(viewA && viewA.errors.length === 0 && viewA.army),
     civZh: civByEn(inputA.civ)?.zh ?? inputA.civ,
@@ -314,9 +340,12 @@ export function buildSingleBASnapshot(
     fieldPopMilli,
     techCount: new Set(inputA.techs.filter(Boolean)).size,
     buildingCount,
+    combatGarrisonCount: counts.combatGarrisonCount,
+    buildingRelicCount: counts.relicCount,
+    ramGarrisonTotal: counts.ramGarrisonTotal,
     hasKite: inputA.kite === true,
     relics: parseRelicCount(inputA.relics),
-    aEntityTotal,
+    aEntityTotal: counts.entityTotal,
     aIsPureBuilding,
     aHasBuildings,
     matchPopAllowed: fieldPopMilli > 0 && fieldPopMilli <= 200_000,
