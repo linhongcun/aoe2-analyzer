@@ -232,3 +232,44 @@ test('R1 regressions: legacy naval conflict single-replace, state preservation, 
   expect(scopeTops).not.toBeNull();
   expect(new Set(scopeTops!).size).toBe(1);
 });
+
+test('civ-model trims repeated lead copy while keeping 1v1 disclosure boundaries across 1440/390 dual themes (issue 2744)', async ({ page }) => {
+  for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      const label = `civ-model ${theme}@${vp.width}x${vp.height}`;
+      await page.setViewportSize(vp);
+      await page.goto('./#/dashboards/civ-model');
+      await applyTheme(page, theme);
+      await expect(page.locator('#dashboard')).toBeVisible();
+      await expect(page.locator('#dashboard-title')).toHaveText('时代与缺金模型（1v1 参考）');
+      const desc = page.locator('.dash-head-desc');
+      await expect(desc).toHaveText('比较各时代强弱和后期缺金表现。');
+      const descLineTops = await desc.evaluate((el) => {
+        const node = el.firstChild;
+        if (!node) return null;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).map((r) => Math.round(r.top));
+      });
+      expect(descLineTops, `${label} 导语节点存在`).not.toBeNull();
+      expect(new Set(descLineTops!).size, `${label} 导语单行显示`).toBe(1);
+
+      const scopeBar = page.locator('details.dash-scope-bar');
+      await expect(scopeBar).toHaveAttribute('open', '');
+      await expect(scopeBar.locator('.dash-scope-summary')).toBeVisible();
+      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('1v1');
+      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('无贸易');
+      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('不代表实战胜率');
+
+      const scopeBody = scopeBar.locator('.dash-scope-body');
+      await expect(scopeBody).toBeVisible();
+      await expect(scopeBody).toContainText('1v1');
+      await expect(scopeBody).toContainText('无贸易');
+      await expect(scopeBody).toContainText('不代表实战胜率');
+      await expect(scopeBody).toContainText('团战商路');
+
+      await expectNoHorizontalOverflow(page, label);
+      await expectNoWrappedNums(page, '#dashboard', label);
+    }
+  }
+});

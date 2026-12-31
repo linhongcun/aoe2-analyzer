@@ -169,7 +169,7 @@ export const BOARD_META: Readonly<Record<DashboardSlug, DashboardBoardMeta>> = O
     path: '/dashboards/civ-model',
     shortLabel: '时代与缺金模型',
     title: '时代与缺金模型（1v1 参考）',
-    headerDesc: '1v1 无贸易启发式模型：比较各时代强势能力与后期缺金表现。',
+    headerDesc: '比较各时代强弱和后期缺金表现。',
     basisKind: 'model',
     scopeBrief: '模型评分 · 1v1 无贸易启发式模型，不代表实战胜率',
     defaultScopeOpen: true,

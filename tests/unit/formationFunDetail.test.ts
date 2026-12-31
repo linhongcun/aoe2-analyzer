@@ -12,6 +12,8 @@ import { projectFunFormation } from '../../src/domain/formationFunDuel';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { civs } from '../../src/data';
 import { FormationFunDetailCard } from '../../src/features/formations/components/FormationFunDetailCard';
+import { FormationModeBar } from '../../src/features/formations/components/FormationModeBar';
+import { InvalidModeState } from '../../src/features/formations/components/FormationStateCards';
 import { CORE_CATALOG } from './helpers/coreContext';
 
 const PRD_ORDER_EXPECTED: readonly {
@@ -188,5 +190,56 @@ describe('issue 2698: 趣味阵容详情信息守恒、层级顺序与 10 条链
       if (s.hasBuildings) expect(html).toContain('快速解析不模拟建筑');
       else expect(html).not.toContain('快速解析不模拟建筑');
     }
+  });
+});
+
+describe('issue 2744: FormationModeBar 趣味合集本页隐藏同名自链接', () => {
+  const renderBar = (location: string, activeMode: 'standard' | 'fun', activeCivEn?: string) =>
+    renderToStaticMarkup(
+      createElement(StaticRouter, { location }, createElement(FormationModeBar, { activeMode, activeCivEn })),
+    );
+
+  it('mode=fun 无文明（默认、合法/非法 funCategory 及空串）隐藏自链接并保留双轨切换', () => {
+    const cases = [
+      { location: '/formations?mode=fun', civ: undefined },
+      { location: '/formations?mode=fun&funCategory=tower-push', civ: undefined },
+      { location: '/formations?mode=fun&funCategory=invalid', civ: undefined },
+      { location: '/formations?mode=fun', civ: '' },
+    ] as const;
+
+    for (const c of cases) {
+      const html = renderBar(c.location, 'fun', c.civ);
+      expect(html, c.location).not.toContain('data-testid="fm-fun-collection-entry"');
+      expect(html, c.location).toContain('data-testid="fm-mode-standard"');
+      expect(html, c.location).toContain('data-testid="fm-mode-fun"');
+      expect(html, c.location).toMatch(/data-testid="fm-mode-fun"[^>]*aria-current="page"|aria-current="page"[^>]*data-testid="fm-mode-fun"/);
+      expect(html.match(/<a\b/g)?.length, c.location).toBe(2);
+    }
+  });
+
+  it('常规默认/单文明、未收录文明空态与单文明趣味详情均保留合集入口，非法模式保留独立恢复入口', () => {
+    const cases = [
+      { location: '/formations', mode: 'standard' as const, civ: undefined, standardHref: '/formations', funHref: '/formations?mode=fun' },
+      { location: '/formations?civ=Franks', mode: 'standard' as const, civ: 'Franks', standardHref: '/formations?civ=Franks', funHref: '/formations?civ=Franks&amp;mode=fun' },
+      { location: '/formations?civ=Franks&mode=fun', mode: 'fun' as const, civ: 'Franks', standardHref: '/formations?civ=Franks', funHref: '/formations?civ=Franks&amp;mode=fun' },
+      { location: '/formations?civ=Koreans&mode=fun', mode: 'fun' as const, civ: 'Koreans', standardHref: '/formations?civ=Koreans', funHref: '/formations?civ=Koreans&amp;mode=fun' },
+    ];
+
+    for (const c of cases) {
+      const html = renderBar(c.location, c.mode, c.civ);
+      expect(html, c.location).toContain('data-testid="fm-fun-collection-entry"');
+      expect(html, c.location).toContain('href="/formations?mode=fun"');
+      expect(html, c.location).toContain('data-testid="fm-mode-standard"');
+      expect(html, c.location).toContain('data-testid="fm-mode-fun"');
+      expect(html, c.location).toContain(`href="${c.standardHref}"`);
+      expect(html, c.location).toContain(`href="${c.funHref}"`);
+      expect(html.match(/<a\b/g)?.length, c.location).toBe(3);
+    }
+
+    const invalidHtml = renderToStaticMarkup(
+      createElement(StaticRouter, { location: '/formations?mode=invalid' }, createElement(InvalidModeState)),
+    );
+    expect(invalidHtml).toContain('data-testid="fm-recover-fun"');
+    expect(invalidHtml).toContain('href="/formations?mode=fun"');
   });
 });
