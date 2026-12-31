@@ -1,7 +1,17 @@
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { trapFocusTab } from './focusTrap';
 import { Icon } from './Icon';
+
+export interface PickerPortalHost {
+  readonly container: HTMLElement | null;
+  readonly registerNestedOpen: () => () => void;
+}
+
+/** 供模态弹窗宿主（如 Radix Dialog）接管嵌套选择器门户挂载点与顶层 Escape 协调，避免散落 DOM 类名补丁。 */
+export const PickerPortalHostContext = createContext<PickerPortalHost | null>(null);
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function useResetOnDisable(disabled: boolean | undefined, open: boolean, onDisable: () => void) {
   const [prev, setPrev] = useState(disabled);
@@ -174,6 +184,12 @@ export function PickerPortalDialog({
   onKeyDown,
   children,
 }: PickerPortalDialogProps) {
+  const portalHost = useContext(PickerPortalHostContext);
+  useIsomorphicLayoutEffect(() => {
+    if (!isOpen || !portalHost) return;
+    return portalHost.registerNestedOpen();
+  }, [isOpen, portalHost]);
+
   if (!isOpen || typeof document === 'undefined') return null;
   const p = sheetPrefix;
   return createPortal(
@@ -209,7 +225,7 @@ export function PickerPortalDialog({
         {children}
       </div>
     </>,
-    document.body,
+    portalHost?.container ?? document.body,
   );
 }
 
