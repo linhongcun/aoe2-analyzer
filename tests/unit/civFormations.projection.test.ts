@@ -7,19 +7,14 @@ import { CORE } from '../../src/data/core';
 import {
   formationLineup,
   projectFormationBundle,
-  projectFormationRoute,
-  projectFormationRoutes,
   type CivFormationRoute,
-  type FormationRouteView,
+  type FormationBatchProjection,
 } from '../../src/domain/civFormations';
 import { countForBudget } from '../../src/domain/duel';
-import { parseSide, type SideSpec } from '../../src/domain/duelState';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import { mixedFighterError } from '../../src/domain/mixedFight';
 import { calculateProduction, decodeProduction, DEFAULT_PRODUCTION, productionBuildings } from '../../src/domain/production';
 import { makeSimContext, presetUpTo, simTechs, simulate } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
-import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { renderProtectedCopy } from '../../src/features/formations/logic/formationCopyText';
 import { formationEntityDomId } from '../../src/features/formations/logic/useFormationsReturn';
@@ -28,7 +23,6 @@ const trees = treesJson as unknown as Trees;
 const catalog = { core: CORE, trees };
 const simCtx = makeSimContext(CORE.techs, trees);
 const byCiv = new Map(civFormationContent.map((entry) => [entry.civ, entry] as const));
-const DEFAULT_SIDE: SideSpec = { uid: 4, civ: 'Britons', age: 4, ageSet: true, techs: [] };
 const FORBIDDEN_HREFS = ['#/construction', '#/team-plan', '#/matchup', '#/maps'] as const;
 const TREBUCHET_ID = 331;
 
@@ -38,40 +32,53 @@ function requireRoute(civ: string, routeId: string): CivFormationRoute {
   return route;
 }
 
-function decodeMixed(view: FormationRouteView) {
-  if (!view.duelHref) throw new Error(`missing duelHref for ${view.route.id}`);
-  const params = new URL(`https://test.local${view.duelHref}`).searchParams;
-  expect(params.get('m'), view.route.id).toBe('mix');
+async function projectUnlockedBundle(civ: string, route: CivFormationRoute, pick?: string) {
+  let bundle = await projectFormationBundle(civ, route, catalog, pick === undefined ? {} : { pick });
+  const requiredUnlocks = bundle?.batch.evaluation.requiredUnlocks.map((u) => u.techId) ?? [];
+  if (requiredUnlocks.length > 0) {
+    bundle = await projectFormationBundle(civ, route, catalog, {
+      ...(pick === undefined ? {} : { pick }),
+      batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, unlockTechIds: requiredUnlocks } },
+    });
+  }
+  expect(bundle, `${civ}/${route.id}/${pick ?? 'default'}`).not.toBeNull();
+  return bundle!;
+}
+
+function decodeMixed(batch: FormationBatchProjection, routeId: string) {
+  if (!batch.duel.href) throw new Error(`missing batch duel.href for ${routeId}`);
+  const params = new URL(`https://test.local${batch.duel.href}`).searchParams;
+  expect(params.get('m'), routeId).toBe('mix');
   const decoded = decodeMixedDuel(params);
-  expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b], view.route.id).toEqual([[], [], [], []]);
+  expect([decoded.errors, decoded.sharedErrors, decoded.sideErrors.a, decoded.sideErrors.b], routeId).toEqual([[], [], [], []]);
+  expect(decoded.bPending, routeId).toBe(true);
   return decoded.input;
 }
 
-function decodeProd(view: FormationRouteView) {
-  if (!view.productionHref) throw new Error(`missing productionHref for ${view.route.id}`);
-  const decoded = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
-  expect(decoded.errors, view.route.id).toEqual([]);
+function decodeProdHref(href: string | undefined, routeId: string) {
+  if (!href) throw new Error(`missing production href for ${routeId}`);
+  const decoded = decodeProduction(new URL(`https://test.local${href}`).search);
+  expect(decoded.errors, routeId).toEqual([]);
   return decoded.config;
 }
 
 describe('Civ formations runtime projection invariants (all 56 civs / 325 routes)', () => {
   it('projects every route into valid duel & production links with unique DOM ids and trebuchet exclusion', async () => {
-    let single = 0;
-    let mixed = 0;
+    let singleRow = 0;
+    let multiRow = 0;
     let choicePicksChecked = 0;
 
     for (const entry of civFormationContent) {
       const stdRoutes = entry.routes.filter((r) => r.style !== 'fun');
-      const views = await projectFormationRoutes(entry.civ, stdRoutes, catalog);
-      expect(views, entry.civ).toHaveLength(stdRoutes.length);
       const civDomIds = new Set<string>();
 
-      for (const view of views) {
+      for (const route of stdRoutes) {
+        const { view, batch } = await projectUnlockedBundle(entry.civ, route);
         const tag = `${entry.civ}/${view.route.id}`;
         expect(view.unavailable, tag).toBe(false);
-        expect(view.duelHref && view.productionHref, tag).toBeTruthy();
+        expect(batch.duel.href && batch.production.href && view.readiness.productionHref, tag).toBeTruthy();
 
-        for (const href of [view.duelHref!, view.productionHref!]) {
+        for (const href of [batch.duel.href!, batch.production.href!, view.readiness.productionHref!]) {
           expect(FORBIDDEN_HREFS.some((bad) => href.includes(bad)), tag).toBe(false);
           expect(href, tag).not.toContain('1260');
         }
@@ -98,65 +105,59 @@ describe('Civ formations runtime projection invariants (all 56 civs / 325 routes
         }
 
         const lineup = formationLineup(view.route);
-        const duelUrl = new URL(`https://test.local${view.duelHref}`);
-        if (duelUrl.searchParams.get('m') === 'mix') {
-          mixed++;
-          const decoded = decodeMixedDuel(duelUrl.searchParams);
-          expect(decoded.errors, tag).toEqual([]);
-          expect(resolveMixedSide(simCtx, CORE, decoded.input.a, 'a').errors, tag).toEqual([]);
-          expect(resolveMixedSide(simCtx, CORE, decoded.input.b, 'b').errors, tag).toEqual([]);
-          const expectedPreset = new Set<number>();
-          for (const row of decoded.input.a.rows) {
-            for (const tid of presetUpTo(simTechs(simCtx, CORE.unitById[Number(row.uid)]!, entry.civ), view.route.age, entry.civ)) {
-              expectedPreset.add(tid);
-            }
+        const duelInput = decodeMixed(batch, tag);
+        if (duelInput.a.rows.length === 1) singleRow++;
+        else multiRow++;
+        expect(resolveMixedSide(simCtx, CORE, duelInput.a, 'a').errors, tag).toEqual([]);
+        const duelTechSet = new Set(duelInput.a.techs);
+        for (const row of duelInput.a.rows) {
+          for (const tid of presetUpTo(simTechs(simCtx, CORE.unitById[Number(row.uid)]!, entry.civ), view.route.age, entry.civ)) {
+            expect(duelTechSet.has(String(tid)), `${tag} mixed duel includes preset tech ${tid}`).toBe(true);
           }
-          expect(decoded.input.a.techs, `${tag} mixed duel preset techs`).toEqual([...expectedPreset].sort((x, y) => x - y).map(String));
-          if (lineup.includes(TREBUCHET_ID)) {
-            expect(decoded.input.a.rows.map((r) => Number(r.uid)), `${tag} trebuchet excluded from duel`).not.toContain(TREBUCHET_ID);
-          }
-        } else {
-          single++;
-          for (const key of ['a', 'b'] as const) {
-            const side = parseSide(duelUrl.searchParams.get(key), DEFAULT_SIDE);
-            const res = resolve(simCtx, CORE.unitById, side, side.uid);
-            expect(isUnavail(res), `${tag} side ${key}`).toBe(false);
-            if (!isUnavail(res)) expect(mixedFighterError(res.F), `${tag} fighter ${key}`).toBeNull();
-          }
-          if (lineup.includes(TREBUCHET_ID)) {
-            expect(view.duelHref, `${tag} trebuchet excluded from single duel`).not.toContain('331');
-          }
-        }
-
-        const prod = decodeProd(view);
-        expect([prod.civ, prod.age], tag).toEqual([entry.civ, view.route.age]);
-        for (const row of prod.rows) {
-          expect(productionBuildings(catalog, prod, CORE.unitById[row.unit]!), `${tag} building for ${row.unit}`).toContain(row.building);
         }
         if (lineup.includes(TREBUCHET_ID)) {
-          expect(prod.rows.map((r) => r.unit), `${tag} trebuchet kept in production`).toContain(TREBUCHET_ID);
+          expect(batch.duel.trebuchetExcluded, `${tag} trebuchet flag`).toBe(true);
+          expect(duelInput.a.rows.map((r) => Number(r.uid)), `${tag} trebuchet excluded from duel`).not.toContain(TREBUCHET_ID);
+        }
+
+        const readinessProd = decodeProdHref(view.readiness.productionHref, tag);
+        expect([readinessProd.civ, readinessProd.age], tag).toEqual([entry.civ, view.route.age]);
+        for (const row of readinessProd.rows) {
+          expect(row.count, `${tag} readiness single-site count for ${row.unit}`).toBe('1');
+          expect(productionBuildings(catalog, readinessProd, CORE.unitById[row.unit]!), `${tag} readiness building for ${row.unit}`).toContain(row.building);
+        }
+        if (lineup.includes(TREBUCHET_ID)) {
+          expect(readinessProd.rows.map((r) => r.unit), `${tag} trebuchet kept in readiness production`).toContain(TREBUCHET_ID);
+        }
+
+        const batchProd = decodeProdHref(batch.production.href, tag);
+        expect([batchProd.civ, batchProd.age], tag).toEqual([entry.civ, view.route.age]);
+        for (const row of batchProd.rows) {
+          expect(productionBuildings(catalog, batchProd, CORE.unitById[row.unit]!), `${tag} batch building for ${row.unit}`).toContain(row.building);
+        }
+        if (lineup.includes(TREBUCHET_ID)) {
+          expect(batchProd.rows.map((r) => r.unit), `${tag} trebuchet kept in batch production`).toContain(TREBUCHET_ID);
         }
 
         if (view.route.units.choices?.length) {
-          expect(view.actionHint, tag).toContain('方案 1');
           for (let i = 1; i < view.route.units.choices.length; i++) {
             const pick = view.route.units.choices[i]!.join('.');
-            const alt = await projectFormationRoute(entry.civ, view.route, catalog, { pick });
-            expect(alt?.unavailable, `${tag} pick=${pick}`).toBe(false);
-            expect(alt?.actionHint, `${tag} pick=${pick}`).toContain(`方案 ${i + 1}`);
-            expect(alt?.productionHref, `${tag} pick=${pick}`).toBeTruthy();
-            expect(decodeProd(alt!).rows.map((r) => r.unit), `${tag} pick=${pick} units`).toEqual([
-              ...new Set([...view.route.units.core, ...view.route.units.choices[i]!]),
-            ]);
+            const alt = await projectUnlockedBundle(entry.civ, view.route, pick);
+            const expectedUnits = [...new Set([...view.route.units.core, ...view.route.units.choices[i]!])];
+            expect(alt.view.unavailable, `${tag} pick=${pick}`).toBe(false);
+            expect(alt.view.selectedGroupIndex, `${tag} pick=${pick}`).toBe(i);
+            expect(alt.view.readiness.productionHref && alt.batch.production.href, `${tag} pick=${pick}`).toBeTruthy();
+            expect(decodeProdHref(alt.view.readiness.productionHref, `${tag} pick=${pick}`).rows.map((r) => r.unit), `${tag} pick=${pick} readiness units`).toEqual(expectedUnits);
+            expect(decodeProdHref(alt.batch.production.href, `${tag} pick=${pick}`).rows.map((r) => r.unit), `${tag} pick=${pick} batch units`).toEqual(expectedUnits);
             choicePicksChecked++;
           }
         }
       }
     }
 
-    expect(single + mixed).toBe(civFormationContent.reduce((sum, entry) => sum + entry.routes.filter((r) => r.style !== 'fun').length, 0));
-    expect(single).toBeGreaterThan(0);
-    expect(mixed).toBeGreaterThan(0);
+    expect(singleRow + multiRow).toBe(civFormationContent.reduce((sum, entry) => sum + entry.routes.filter((r) => r.style !== 'fun').length, 0));
+    expect(singleRow).toBeGreaterThan(0);
+    expect(multiRow).toBeGreaterThan(0);
     expect(choicePicksChecked).toBeGreaterThan(50);
   }, 30000);
 
@@ -180,20 +181,20 @@ describe('Representative civ domain & projection regressions', () => {
       const sel = presetUpTo(simTechs(simCtx, CORE.unitById[uid]!, 'Jurchens'), 3, 'Jurchens');
       expect([sel.has(377), simulate(simCtx, CORE.unitById[uid]!, 'Jurchens', 3, sel, new Set()).rng]).toEqual([true, 8]);
     }
-    const [jurchenView] = await projectFormationRoutes('Jurchens', [requireRoute('Jurchens', 'jurchens-castle-steppe-siege')], catalog);
-    const jInput = decodeMixed(jurchenView!);
+    const jurchenBundle = await projectUnlockedBundle('Jurchens', requireRoute('Jurchens', 'jurchens-castle-steppe-siege'));
+    const jInput = decodeMixed(jurchenBundle.batch, 'jurchens-castle-steppe-siege');
     expect([jInput.a.age, jInput.a.rows.map((r) => Number(r.uid)), jInput.a.techs.includes('377')]).toEqual(['3', [1370, 1904], true]);
 
-    const [persianCastle] = await projectFormationRoutes('Persians', [requireRoute('Persians', 'persians-castle-parthian-cav-archer')], catalog);
-    const pSide = parseSide(new URL(`https://test.local${persianCastle!.duelHref}`).searchParams.get('a'), DEFAULT_SIDE);
-    const pRes = resolve(simCtx, CORE.unitById, pSide, pSide.uid);
-    expect(isUnavail(pRes)).toBe(false);
-    if (!isUnavail(pRes)) expect([pRes.age, pRes.sel.has(436), pRes.S.hp, pRes.S.ma, pRes.S.pa]).toEqual([3, true, 70, 3, 4]);
+    const persianCastle = await projectUnlockedBundle('Persians', requireRoute('Persians', 'persians-castle-parthian-cav-archer'));
+    const pInput = decodeMixed(persianCastle.batch, 'persians-castle-parthian-cav-archer');
+    const pRes = resolveMixedSide(simCtx, CORE, pInput.a, 'a');
+    expect(pRes.errors).toEqual([]);
+    expect([pInput.a.age, pInput.a.techs.includes('436'), pRes.rows[0]?.resolved?.S.hp, pRes.rows[0]?.resolved?.S.ma, pRes.rows[0]?.resolved?.S.pa]).toEqual(['3', true, 70, 3, 4]);
   });
 
   it('isolates Gurjaras Frontier Guards armor swing & Kshatriyas food-only discount', async () => {
-    const [view] = await projectFormationRoutes('Gurjaras', [requireRoute('Gurjaras', 'gurjaras-camel-elephant-archer')], catalog);
-    const input = decodeMixed(view!);
+    const bundle = await projectUnlockedBundle('Gurjaras', requireRoute('Gurjaras', 'gurjaras-camel-elephant-archer'));
+    const input = decodeMixed(bundle.batch, 'gurjaras-camel-elephant-archer');
     expect(input.a.techs).toContain('836');
     expect(input.a.techs).not.toContain('835');
 
@@ -203,7 +204,8 @@ describe('Representative civ domain & projection regressions', () => {
     expect([sim(330, selected).ma, sim(330, withoutGuards).ma]).toEqual([7, 3]);
     expect([sim(875, selected).ma, sim(875, withoutGuards).ma]).toEqual([6, 2]);
 
-    const rows = decodeProd(view!).rows;
+    const rows = decodeProdHref(bundle.view.readiness.productionHref, 'gurjaras-camel-elephant-archer').rows;
+    expect(bundle.batch.production.href).toBeTruthy();
     const base = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Gurjaras', age: 4, techs: [], rows });
     const discounted = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Gurjaras', age: 4, techs: [835], rows });
     expect(base.lines.map((line) => line.cost)).toEqual([{ Food: 55, Gold: 60 }, { Food: 70, Gold: 80 }]);
@@ -215,16 +217,15 @@ describe('Representative civ domain & projection regressions', () => {
   });
 
   it('keeps Persians Kamandaran manual-only and Incas zero-gold Slinger exact', async () => {
-    const [persianLow, persianHigh] = await projectFormationRoutes(
-      'Persians',
-      [requireRoute('Persians', 'persians-halberdier-crossbow-zero-gold'), requireRoute('Persians', 'persians-savar-handcannon')],
-      catalog,
-    );
-    expect(decodeMixed(persianLow!).a.techs).not.toContain('488');
-    expect(decodeProd(persianLow!).techs).toEqual([]);
-    expect(decodeProd(persianHigh!).techs).toEqual([47]);
+    const pLow = await projectUnlockedBundle('Persians', requireRoute('Persians', 'persians-halberdier-crossbow-zero-gold'));
+    const pHigh = await projectUnlockedBundle('Persians', requireRoute('Persians', 'persians-savar-handcannon'));
+    expect(decodeMixed(pLow.batch, 'persians-halberdier-crossbow-zero-gold').a.techs).not.toContain('488');
+    expect(decodeProdHref(pLow.view.readiness.productionHref, 'persians-halberdier-crossbow-zero-gold').techs).toEqual([]);
+    expect(decodeProdHref(pLow.batch.production.href, 'persians-halberdier-crossbow-zero-gold').techs).not.toContain(488);
+    expect(decodeProdHref(pHigh.view.readiness.productionHref, 'persians-savar-handcannon').techs).toEqual([47]);
+    expect(decodeProdHref(pHigh.batch.production.href, 'persians-savar-handcannon').techs).toContain(47);
 
-    const pRows = decodeProd(persianLow!).rows;
+    const pRows = decodeProdHref(pLow.view.readiness.productionHref, 'persians-halberdier-crossbow-zero-gold').rows;
     const pBase = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Persians', age: 4, techs: [], rows: pRows });
     const pKam = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Persians', age: 4, techs: [488], rows: pRows });
     expect(pBase.lines[1]?.cost).toEqual({ Gold: 45, Wood: 25 });
@@ -232,20 +233,17 @@ describe('Representative civ domain & projection regressions', () => {
     expect(pKam.lines[1]?.spend.Gold).toBe(0);
     expect(pKam.lines[1]?.applied).toContain('波斯步弓手');
 
-    const slingerBundle = await projectFormationBundle('Incas', requireRoute('Incas', 'incas-halberdier-slinger-zero-gold'), catalog, { pick: '185' });
-    const incasCalc = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Incas', age: 4, techs: [], rows: decodeProd(slingerBundle!.view).rows });
+    const slingerBundle = await projectUnlockedBundle('Incas', requireRoute('Incas', 'incas-halberdier-slinger-zero-gold'), '185');
+    const incasCalc = calculateProduction(catalog, { ...DEFAULT_PRODUCTION, civ: 'Incas', age: 4, techs: [], rows: decodeProdHref(slingerBundle.view.readiness.productionHref, 'incas-halberdier-slinger-zero-gold').rows });
     expect(incasCalc.lines[1]?.cost).toEqual({ Food: 35, Wood: 25 });
     expect(incasCalc.lines[1]?.spend.Gold).toBe(0);
   });
 
   it('preserves Sicilians Chainmail isolation, Georgians budget duel & unique-tech projection boundaries', async () => {
     // Sicilians Chainmail (757) armor swing on Cavalier (283) without affecting Arbalester (492)
-    const [serjeantView, cavalierView] = await projectFormationRoutes(
-      'Sicilians',
-      [requireRoute('Sicilians', 'sicilians-serjeant-light-cavalry'), requireRoute('Sicilians', 'sicilians-cavalier-arbalester')],
-      catalog,
-    );
-    const cavInput = decodeMixed(cavalierView!);
+    const serjeantBundle = await projectUnlockedBundle('Sicilians', requireRoute('Sicilians', 'sicilians-serjeant-light-cavalry'));
+    const cavalierBundle = await projectUnlockedBundle('Sicilians', requireRoute('Sicilians', 'sicilians-cavalier-arbalester'));
+    const cavInput = decodeMixed(cavalierBundle.batch, 'sicilians-cavalier-arbalester');
     expect(cavInput.a.techs).toContain('757');
     const withoutChain = cavInput.a.techs.filter((id) => id !== '757');
     const withCm = resolveMixedSide(simCtx, CORE, cavInput.a, 'a');
@@ -253,23 +251,24 @@ describe('Representative civ domain & projection regressions', () => {
     expect([withCm.rows[0]?.resolved?.S.ma, withCm.rows[0]?.resolved?.S.pa]).toEqual([6, 8]);
     expect([noCm.rows[0]?.resolved?.S.ma, noCm.rows[0]?.resolved?.S.pa]).toEqual([5, 6]);
     expect([withCm.rows[1]?.resolved?.S.ma, noCm.rows[1]?.resolved?.S.ma]).toEqual([2, 2]);
-    expect(decodeProd(serjeantView!).rows[0]).toEqual({ unit: 1661, building: 1665, count: '1' });
+    expect(decodeProdHref(serjeantBundle.view.readiness.productionHref, 'sicilians-serjeant-light-cavalry').rows[0]).toEqual({ unit: 1661, building: 1665, count: '1' });
+    expect(decodeProdHref(serjeantBundle.batch.production.href, 'sicilians-serjeant-light-cavalry').rows[0]).toMatchObject({ unit: 1661, building: 1665 });
 
     // Georgians equal-resource single duel budget: 28 Monaspa vs 22 Paladins at 3000
-    const [geoField] = await projectFormationRoutes('Georgians', [requireRoute('Georgians', 'georgians-monaspa-field')], catalog);
-    expect(geoField!.duelHref).toBe('/duel?a=1805.Georgians.4.f&b=569.Franks.4.f&m=r');
+    const geoBundle = await projectUnlockedBundle('Georgians', requireRoute('Georgians', 'georgians-monaspa-field'));
+    expect(decodeMixed(geoBundle.batch, 'georgians-monaspa-field').a.rows.map((r) => r.uid)).toEqual(['1805']);
     expect([countForBudget(CORE.unitById[1805]!.cost, 3000), countForBudget(CORE.unitById[569]!.cost, 3000)]).toEqual([28, 22]);
 
     // Magyars Corvinian Army cost premise + Recurve Bow included + frontline pick order
     expect(CORE.unitById[871]?.cost).toMatchObject({ Food: 35, Gold: 45 });
-    const [magView] = await projectFormationRoutes('Magyars', [requireRoute('Magyars', 'magyars-huszar-hca')], catalog);
-    expect(decodeMixed(magView!).a.techs).toContain('515');
-    const magLow = await projectFormationBundle('Magyars', requireRoute('Magyars', 'magyars-huszar-trash-zero-gold'), catalog, { pick: '359.871' });
-    expect(decodeMixed(magLow!.view).a.rows.map((r) => r.uid)).toEqual(['359', '871']);
+    const magBundle = await projectUnlockedBundle('Magyars', requireRoute('Magyars', 'magyars-huszar-hca'));
+    expect(decodeMixed(magBundle.batch, 'magyars-huszar-hca').a.techs).toContain('515');
+    const magLow = await projectUnlockedBundle('Magyars', requireRoute('Magyars', 'magyars-huszar-trash-zero-gold'), '359.871');
+    expect(decodeMixed(magLow.batch, 'magyars-huszar-trash-zero-gold').a.rows.map((r) => r.uid)).toEqual(['359', '871']);
 
     // Bulgarians Bagains (686) combat inclusion & melee-armor counterfactual (+5 ma on 473)
-    const [bagainsView] = await projectFormationRoutes('Bulgarians', [requireRoute('Bulgarians', 'bulgarians-bagains-ths-siege')], catalog);
-    const bagainsInput = decodeMixed(bagainsView!);
+    const bagainsBundle = await projectUnlockedBundle('Bulgarians', requireRoute('Bulgarians', 'bulgarians-bagains-ths-siege'));
+    const bagainsInput = decodeMixed(bagainsBundle.batch, 'bulgarians-bagains-ths-siege');
     expect(bagainsInput.a.techs).toContain('686');
     const bagainsWith = resolveMixedSide(simCtx, CORE, bagainsInput.a, 'a');
     const bagainsWithout = resolveMixedSide(simCtx, CORE, { ...bagainsInput.a, techs: bagainsInput.a.techs.filter((id) => id !== '686') }, 'a');
@@ -282,14 +281,16 @@ describe('Representative civ domain & projection regressions', () => {
       readonly pick?: string;
       readonly include?: readonly string[];
       readonly exclude?: readonly string[];
+      readonly mixedAlsoIncluded?: readonly string[];
       readonly prodTechs?: readonly number[];
       readonly prodExclude?: readonly number[];
+      readonly batchProdAllow?: readonly number[];
     }
     const boundaries: readonly TechBoundary[] = [
       { civ: 'Armenians', id: 'armenians-composite-bowman-infantry', exclude: ['921'] },
       { civ: 'Armenians', id: 'armenians-composite-bowman-infantry', pick: '567', include: ['921'] },
       { civ: 'Bengalis', id: 'bengalis-elephant-elephant-archer', include: ['833'], exclude: ['834'], prodExclude: [833, 834] },
-      { civ: 'Berbers', id: 'berbers-camel-genitour-zero-castle', exclude: ['579'] },
+      { civ: 'Berbers', id: 'berbers-camel-genitour-zero-castle', mixedAlsoIncluded: ['579'] },
       { civ: 'Bulgarians', id: 'bulgarians-bagains-ths-siege', include: ['686'] },
       { civ: 'Burgundians', id: 'burgundians-flemish-militia-handcannon', prodTechs: [47], prodExclude: [755] },
       { civ: 'Burmese', id: 'burmese-champion-skirmisher', exclude: ['627'], prodExclude: [627] },
@@ -299,27 +300,36 @@ describe('Representative civ domain & projection regressions', () => {
       { civ: 'Huns', id: 'huns-hussar-hca', exclude: ['483'], prodExclude: [483] },
       { civ: 'Italians', id: 'italians-pirotechnia-hc-hussar-bbc', prodTechs: [47], prodExclude: [902] },
       { civ: 'Khitans', id: 'khitans-liaodao-rocket-cart', include: ['377'] },
-      { civ: 'Mapuche', id: 'mapuche-imperial-bolas-hold', exclude: ['93', '1379', '1380'] },
-      { civ: 'Portuguese', id: 'portuguese-cavalier-gunpowder-bbc', exclude: ['573', '1003'], prodTechs: [47], prodExclude: [1003] },
+      { civ: 'Mapuche', id: 'mapuche-imperial-bolas-hold', exclude: ['1380'], mixedAlsoIncluded: ['93', '1379'] },
+      { civ: 'Portuguese', id: 'portuguese-cavalier-gunpowder-bbc', exclude: ['1003'], mixedAlsoIncluded: ['573'], prodTechs: [47], prodExclude: [1003] },
       { civ: 'Romans', id: 'romans-halberdier-heavy-scorpion', exclude: ['884'], prodExclude: [884] },
-      { civ: 'Romans', id: 'romans-legionary-centurion-push', include: ['884'], prodExclude: [884] },
-      { civ: 'Saxons', id: 'saxons-arbalester-guard', exclude: ['1464'], prodExclude: [1464] },
-      { civ: 'Shu', id: 'shu-crossbow-arbalester', exclude: ['1069', '1070'] },
-      { civ: 'Shu', id: 'shu-arbalester-anti-cavalry', exclude: ['1070'], prodExclude: [1070] },
-      { civ: 'Varangians', id: 'varangians-gothikon-vg-skirmisher', exclude: ['1474'] },
+      { civ: 'Romans', id: 'romans-legionary-centurion-push', include: ['884'], prodExclude: [884], batchProdAllow: [884] },
+      { civ: 'Saxons', id: 'saxons-arbalester-guard', mixedAlsoIncluded: ['1464'], prodExclude: [1464] },
+      { civ: 'Shu', id: 'shu-crossbow-arbalester', exclude: ['1070'], mixedAlsoIncluded: ['1069'] },
+      { civ: 'Shu', id: 'shu-arbalester-anti-cavalry', mixedAlsoIncluded: ['1070'], prodExclude: [1070] },
+      { civ: 'Varangians', id: 'varangians-gothikon-vg-skirmisher', mixedAlsoIncluded: ['1474'] },
     ];
     for (const item of boundaries) {
       const route = requireRoute(item.civ, item.id);
-      const view = item.pick
-        ? await projectFormationRoute(item.civ, route, catalog, { pick: item.pick })
-        : (await projectFormationRoutes(item.civ, [route], catalog))[0];
-      expect(view, `${item.civ}/${item.id}`).toBeDefined();
-      const duelTechs = decodeMixed(view!).a.techs;
-      for (const tid of item.include ?? []) expect(duelTechs, `${item.civ}/${item.id} includes ${tid}`).toContain(tid);
-      for (const tid of item.exclude ?? []) expect(duelTechs, `${item.civ}/${item.id} excludes ${tid}`).not.toContain(tid);
-      const prodTechs = decodeProd(view!).techs;
-      expect(prodTechs, `${item.civ}/${item.id} prod techs`).toEqual(item.prodTechs ?? []);
-      for (const tid of item.prodExclude ?? []) expect(prodTechs, `${item.civ}/${item.id} prod excludes ${tid}`).not.toContain(tid);
+      const bundle = await projectUnlockedBundle(item.civ, route, item.pick);
+      const tag = `${item.civ}/${item.id}`;
+      const duelTechs = decodeMixed(bundle.batch, tag).a.techs;
+      const presetUniqueIds = bundle.view.presetUniqueTechs.map((t) => String(t.techId));
+      for (const tid of item.include ?? []) expect(duelTechs, `${tag} includes ${tid}`).toContain(tid);
+      for (const tid of item.exclude ?? []) expect(duelTechs, `${tag} excludes ${tid}`).not.toContain(tid);
+      for (const tid of item.mixedAlsoIncluded ?? []) {
+        expect(duelTechs, `${tag} mixed duel includes ${tid}`).toContain(tid);
+        expect(presetUniqueIds, `${tag} pure-stat preset excludes ${tid}`).not.toContain(tid);
+      }
+      const readinessProdTechs = decodeProdHref(bundle.view.readiness.productionHref, tag).techs;
+      expect(readinessProdTechs, `${tag} readiness prod techs`).toEqual(item.prodTechs ?? []);
+      for (const tid of item.prodExclude ?? []) expect(readinessProdTechs, `${tag} readiness prod excludes ${tid}`).not.toContain(tid);
+      const batchProdTechs = decodeProdHref(bundle.batch.production.href, tag).techs;
+      for (const tid of item.prodTechs ?? []) expect(batchProdTechs, `${tag} batch prod includes ${tid}`).toContain(tid);
+      for (const tid of item.prodExclude ?? []) {
+        if (item.batchProdAllow?.includes(tid)) expect(batchProdTechs, `${tag} batch prod allows ${tid}`).toContain(tid);
+        else expect(batchProdTechs, `${tag} batch prod excludes ${tid}`).not.toContain(tid);
+      }
     }
   });
 

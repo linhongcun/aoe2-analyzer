@@ -47,10 +47,6 @@ export function Linked({ text, nl, wrapNums = false }: { text: string; nl?: bool
   );
 }
 
-export function Join({ items, sep }: { items: ReactNode[]; sep: ReactNode }) {
-  return <>{items.map((x, i) => <Fragment key={i}>{i > 0 && sep}{x}</Fragment>)}</>;
-}
-
 export function SearchInput({
   id, value, onChange, placeholder, describedBy, label,
   onCompositionStart, onCompositionEnd, onKeyDown,

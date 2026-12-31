@@ -4,7 +4,6 @@ import { civFormationContent, civFormationPlaybooks } from '../../../src/data/ci
 import {
   findFormationRoute,
   projectFormationBundle,
-  projectFormationRoute,
   type CivFormationRoute,
   type FormationCatalog,
 } from '../../../src/domain/civFormations';
@@ -82,9 +81,16 @@ export function civEntryOrThrow(civ: string) {
 }
 
 export async function projectRoute(civ: string, route: CivFormationRoute, pick: string | null = null) {
-  const view = await projectFormationRoute(civ, route, FORMATION_CATALOG, { pick });
-  expect(view, `${civ}/${route.id}/${pick ?? '默认'} 投影`).toBeTruthy();
-  return view!;
+  let bundle = await projectFormationBundle(civ, route, FORMATION_CATALOG, { pick });
+  const req = bundle?.batch.evaluation.requiredUnlocks.map((u) => u.techId) ?? [];
+  if (req.length) {
+    bundle = await projectFormationBundle(civ, route, FORMATION_CATALOG, {
+      pick,
+      batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, unlockTechIds: req } },
+    });
+  }
+  expect(bundle, `${civ}/${route.id}/${pick ?? '默认'} 投影`).toBeTruthy();
+  return bundle!;
 }
 
 export async function projectBundle(

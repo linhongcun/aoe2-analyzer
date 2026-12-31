@@ -6,7 +6,7 @@ import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import {
   allFunFormationEntries, findFormationRoute, formationRoutesFor, formationRoutesForAge,
-  projectFormationBundle, projectFormationRoute, projectFormationRoutes, resolveFormationPick,
+  projectFormationBundle, resolveFormationPick,
   type CivFormationRoute,
 } from '../../src/domain/civFormations';
 import {
@@ -265,8 +265,9 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
       'src/features/duel/logic/mixedSteadyLoad.ts',
       'src/features/formations/logic/formationsLoader.ts',
       'src/features/production/useProductionFormationOrigin.ts',
+      'src/features/strategy/useLazyCivFormations.ts',
     ]);
-    for (const dynConsumer of ['src/features/duel/logic/mixedSteadyLoad.ts', 'src/features/production/useProductionFormationOrigin.ts']) {
+    for (const dynConsumer of ['src/features/duel/logic/mixedSteadyLoad.ts', 'src/features/production/useProductionFormationOrigin.ts', 'src/features/strategy/useLazyCivFormations.ts']) {
       expect(
         (parseImports(join(ROOT, dynConsumer)) as { typeOnly?: boolean; to?: string; dynamic?: boolean }[])
           .filter((e) => !e.typeOnly && e.to === 'src/domain/civFormations.ts')
@@ -275,6 +276,7 @@ describe('Single dynamic chunk & zero heavy static dependency guards', () => {
     }
     for (const forbidden of ['src/domain/civFormations.ts', 'src/data/civFormations.ts', 'data/content/civ-formations.json']) {
       expect(reachableFrom('src/features/production/Production.tsx', buildStaticImportGraph(false)).has(forbidden), `Production.tsx 静态图不得直达 ${forbidden}`).toBe(false);
+      expect(reachableFrom('src/features/strategy/StrategyPage.tsx', buildStaticImportGraph(false)).has(forbidden), `StrategyPage.tsx 静态图不得直达 ${forbidden}`).toBe(false);
     }
     for (const edge of parseImports(join(ROOT, 'src/features/formations/logic/formationActions.ts'))) {
       if (edge.to === 'src/domain/civFormations.ts') expect(edge.typeOnly).toBe(true);
@@ -338,37 +340,39 @@ describe('Formation actions description, Trebuchet 331 exceptions, partial suppo
     expect([partialActions.duelHref, partialActions.canOpenProductionModal, partialActions.productionHref]).toEqual([undefined, false, undefined]);
 
     const fixtureRoute: CivFormationRoute = { id: 'armenians-composite-bowman-infantry', title: '复合弓手配步兵', age: 4, units: { core: [1802], choices: [[359], [567]] }, weakness: '测试夹具短板' };
-    const [view] = await projectFormationRoutes('Armenians', [fixtureRoute], CORE_CATALOG);
-    expect(view!.unavailable).toBe(false);
-    expect(view!.actionHint).toBe('当前带入「方案 1」主力，进页后可自由换兵与调量。');
-    const decodedDuel = decodeMixedDuel(new URL(`https://test.local${view!.duelHref}`).searchParams);
-    expect([decodedDuel.errors, decodedDuel.input.a.rows]).toEqual([[], [{ uid: '1802', qty: '10' }, { uid: '359', qty: '10' }]]);
-    const decodedProd = decodeProduction(new URL(`https://test.local${view!.productionHref}`).search);
-    expect([decodedProd.errors, decodedProd.config.rows]).toEqual([[], [{ unit: 1802, building: 82, count: '1' }, { unit: 359, building: 12, count: '1' }]]);
+    const fixtureBundle = (await projectFormationBundle('Armenians', fixtureRoute, CORE_CATALOG))!;
+    expect([fixtureBundle.view.unavailable, fixtureBundle.view.selectedGroupIndex]).toEqual([false, 0]);
+    const decodedDuel = decodeMixedDuel(new URL(`https://test.local${fixtureBundle.batch.duel.href}`).searchParams);
+    expect([decodedDuel.errors, decodedDuel.input.a.rows.map((r) => r.uid)]).toEqual([[], ['1802', '359']]);
+    const decodedReadinessProd = decodeProduction(new URL(`https://test.local${fixtureBundle.view.readiness.productionHref}`).search);
+    expect([decodedReadinessProd.errors, decodedReadinessProd.config.rows]).toEqual([[], [{ unit: 1802, building: 82, count: '1' }, { unit: 359, building: 12, count: '1' }]]);
+    const decodedBatchProd = decodeProduction(new URL(`https://test.local${fixtureBundle.batch.production.href}`).search);
+    expect([decodedBatchProd.errors, decodedBatchProd.config.rows.map(({ unit, building }) => ({ unit, building }))]).toEqual([[], [{ unit: 1802, building: 82 }, { unit: 359, building: 12 }]]);
     expect(decodedDuel.input.a.rows.map((r) => r.uid)).not.toContain('567');
-    expect(decodedProd.config.rows.map((r) => r.unit)).not.toContain(567);
+    expect(decodedReadinessProd.config.rows.map((r) => r.unit)).not.toContain(567);
+    expect(decodedBatchProd.config.rows.map((r) => r.unit)).not.toContain(567);
   });
 
   it('derives automatic continuation ledgers and preserves validated explicit assumptions', async () => {
     expect(civFormationContent.flatMap((entry) => entry.routes).filter((route) => Object.hasOwn(route, 'priorTechs'))).toHaveLength(17);
-    const china = await projectFormationRoute('Chinese', findFormationRoute('Chinese', 'china-arbalest-zero-castle')!, CORE_CATALOG, { pick: '359' });
-    expect(china?.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 773.5, Gold: 884 } });
+    const china = await projectFormationBundle('Chinese', findFormationRoute('Chinese', 'china-arbalest-zero-castle')!, CORE_CATALOG, { pick: '359' });
+    expect(china?.view.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 773.5, Gold: 884 } });
 
     const vikingsRoute = findFormationRoute('Vikings', 'vikings-bogsveigar-arbalest-pikeman')!;
-    const vikings = await projectFormationRoute('Vikings', vikingsRoute, CORE_CATALOG);
-    expect(vikings?.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 610, Gold: 440 } });
-    expect(vikings?.readiness.upgradeContinuationNote).toBe('若已完成弩手升级，还需 610 食物 440 黄金。');
-    expect((await projectFormationRoute('Vikings', vikingsRoute, CORE_CATALOG, { pick: '567' }))?.readiness.continuation).toEqual({
+    const vikings = await projectFormationBundle('Vikings', vikingsRoute, CORE_CATALOG);
+    expect(vikings?.view.readiness.continuation).toEqual({ priorLabels: ['弩手'], remainingCost: { Food: 610, Gold: 440 } });
+    expect(vikings?.view.readiness.upgradeContinuationNote).toBe('若已完成弩手升级，还需 610 食物 440 黄金。');
+    expect((await projectFormationBundle('Vikings', vikingsRoute, CORE_CATALOG, { pick: '567' }))?.view.readiness.continuation).toEqual({
       priorLabels: ['弩手', '长剑士'], remainingCost: { Food: 1300, Gold: 800 },
     });
 
-    const spanish = await projectFormationRoute('Spanish', findFormationRoute('Spanish', 'paladin-skirmisher')!, CORE_CATALOG);
-    expect(spanish?.readiness.continuation).toEqual({ priorLabels: ['重装骑士'], remainingCost: { Food: 1300, Wood: 230, Gold: 880 } });
+    const spanish = await projectFormationBundle('Spanish', findFormationRoute('Spanish', 'paladin-skirmisher')!, CORE_CATALOG);
+    expect(spanish?.view.readiness.continuation).toEqual({ priorLabels: ['重装骑士'], remainingCost: { Food: 1300, Wood: 230, Gold: 880 } });
 
     const saxonsRoute = findFormationRoute('Saxons', 'saxons-mounted-crossbow-field')!;
-    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG))?.readiness.continuation).toBeNull();
-    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG, { pick: '2704' }))?.readiness.continuation).toBeNull();
-    expect((await projectFormationRoute('Saxons', saxonsRoute, CORE_CATALOG, { pick: '492' }))?.readiness.continuation).toEqual({
+    expect((await projectFormationBundle('Saxons', saxonsRoute, CORE_CATALOG))?.view.readiness.continuation).toBeNull();
+    expect((await projectFormationBundle('Saxons', saxonsRoute, CORE_CATALOG, { pick: '2704' }))?.view.readiness.continuation).toBeNull();
+    expect((await projectFormationBundle('Saxons', saxonsRoute, CORE_CATALOG, { pick: '492' }))?.view.readiness.continuation).toEqual({
       priorLabels: ['弩手'], remainingCost: { Food: 450, Gold: 350 },
     });
   });

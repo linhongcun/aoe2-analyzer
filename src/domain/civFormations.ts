@@ -1,6 +1,5 @@
 import { civFormationContent, civFormationPlaybooks } from '../data/civFormations';
 import type { Core } from '../data/core';
-import { DATA_SOURCES } from '../data/sources';
 import { REPO } from '../shared/utils/dataInfo';
 import { FUN_FORMATION_CIVS } from './civFormationLegacyRedirect';
 import { entityCivLink } from './civRoute';
@@ -62,7 +61,7 @@ export interface FormationRouteView {
   route: CivFormationRoute; ageLabel: '封建时代' | '城堡时代' | '帝王时代'; candidate: boolean; selectedGroupIndex: number;
   activeUnits: FormationEntityLink[]; coreUnits: FormationEntityLink[]; choiceGroups: FormationEntityLink[][]; supportEntities: FormationEntityLink[];
   unavailable: boolean; readiness: FormationReadiness; guidance: FormationGuidance;
-  presetUniqueTechs: { techId: number; label: string; href: string }[]; duelHref?: string; productionHref?: string; actionHint: string;
+  presetUniqueTechs: { techId: number; label: string; href: string }[];
 }
 export type FormationPickResolution =
   | { ok: true; groupIndex: number; units: number[]; pick?: string }
@@ -121,16 +120,6 @@ function entity(kind: FormationEntityLink['kind'], id: number, civ: string, cata
   return { id, kind, zh: item?.zh ?? String(id), href: entityCivLink(kind, id, civ), unavailable: !item };
 }
 
-const benchmarkSingle = (civ: string, uid: number, age: 2 | 3 | 4) =>
-  age === 4 ? (civ === 'Franks' && uid === 569 ? { civ: 'Japanese', uid: 359 } : { civ: 'Franks', uid: 569 })
-  : age === 3 ? (civ === 'Franks' && uid === 38 ? { civ: 'Japanese', uid: 38 } : { civ: 'Franks', uid: 38 })
-  : civ === 'Britons' && uid === 4 ? { civ: 'Franks', uid: 4 } : { civ: 'Britons', uid: 4 };
-
-const benchmarkMixed = (civ: string, age: 2 | 3 | 4) =>
-  age === 4 ? (civ === 'Franks' ? { civ: 'Japanese', rows: [283, 359] } : { civ: 'Franks', rows: [569, 359] })
-  : age === 3 ? { civ: civ === 'Franks' ? 'Japanese' : 'Franks', rows: [38, 24] }
-  : { civ: civ === 'Britons' ? 'Franks' : 'Britons', rows: [4, 93] };
-
 function routeGuidance(civ: string, route: CivFormationRoute, selectedGroupIndex = 0, activeCostTechIds: readonly number[] = []): FormationGuidance {
   const pb = route.playbook ? civFormationPlaybooks.find((i) => i.id === route.playbook && i.age === route.age) : undefined;
   const issue = route.reviewIssue ?? pb?.reviewIssue ?? 2176;
@@ -156,10 +145,10 @@ function routeGuidance(civ: string, route: CivFormationRoute, selectedGroupIndex
 }
 
 async function loadProjectorModules() {
-  const [duelState, simulator, duelFighter, mixedFight, mixedParams, economics] = await Promise.all([
-    import('./duelState'), import('./simulator'), import('./duelFighter'), import('./mixedFight'), import('./mixedDuelParams'), import('./formationEconomics'),
+  const [simulator, economics] = await Promise.all([
+    import('./simulator'), import('./formationEconomics'),
   ]);
-  return { duelState, simulator, duelFighter, mixedFight, mixedParams, economics };
+  return { simulator, economics };
 }
 
 function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<ReturnType<typeof loadProjectorModules>>) {
@@ -172,27 +161,6 @@ function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<Re
     }
     return [...selected].sort((a, b) => a - b);
   };
-  const fighterError = (uid: number) => {
-    const u = catalog.core.unitById[uid];
-    return u ? mod.mixedFight.mixedFighterError(mod.duelFighter.fighterFrom(u, mod.simulator.baseStats(u))) : 'missing unit';
-  };
-  const duelHref = (route: CivFormationRoute, ids: readonly number[]): string | undefined => {
-    if (!ids.length) return undefined;
-    const preset = route.age === 4 ? 'f' : 'c';
-    if (ids.length === 1) {
-      const uid = ids[0]!;
-      const other = benchmarkSingle(civ, uid, route.age);
-      if (fighterError(uid)) return `/duel?a=${mod.duelState.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: 'c' })}&m=1`;
-      return `/duel?${new URLSearchParams({ a: mod.duelState.fmtSide({ uid, civ, age: route.age, ageSet: true, techs: preset }), b: mod.duelState.fmtSide({ uid: other.uid, civ: other.civ, age: route.age, ageSet: true, techs: preset }), m: 'r' })}`;
-    }
-    const valid = ids.filter((uid) => !fighterError(uid));
-    if (valid.length === 1) return duelHref(route, valid);
-    if (!valid.length) return '/duel';
-    const other = benchmarkMixed(civ, route.age);
-    const makeSide = (c: string, rows: readonly number[]) => ({ civ: c, age: String(route.age), techs: combatTechIds(c, route.age, rows).map(String), rows: rows.map((uid) => ({ uid: String(uid), qty: '10' })) });
-    return `/duel?${mod.mixedParams.encodeMixedDuel({ rule: mod.mixedFight.MIXED_RULE, data: mod.mixedParams.mixedDataVersion(DATA_SOURCES), a: makeSide(civ, valid), b: makeSide(other.civ, other.rows) })}`;
-  };
-
   return (route: CivFormationRoute, selectedGroupIndex = 0, activeCostTechIds: readonly number[] = []): FormationRouteView => {
     const selectedUnits = unique([...route.units.core, ...(route.units.choices?.[selectedGroupIndex] ?? route.units.choices?.[0] ?? [])]);
     const active = selectedUnits.filter((id) => catalog.core.unitById[id] && unitAvailable(catalog, civ, id, route.age));
@@ -208,49 +176,20 @@ function createProjector(civ: string, catalog: FormationCatalog, mod: Awaited<Re
     const readiness = unavailable
       ? { status: 'unavailable' as const, unavailableReason: '阵容包含当前文明或时代不可用的单位', trainBatchCost: null, upgradeFromZeroCost: null, continuation: null, prerequisites: [], queues: [], repeatedBuildingIds: [], sustainPerMinute: {}, presetUniqueTechs: [] }
       : mod.economics.evaluateFormationReadiness({ civ, age: route.age, unitIds: active, ctx: catalog, priorTechIds: route.priorTechs ?? pb?.priorTechs, presetUniqueTechIds: presetTechIds });
-    const cfg = unavailable ? null : mod.economics.buildFormationProductionConfig(civ, route.age, active, catalog);
-    const href = !cfg ? undefined : cfg.rows.length ? mod.economics.encodeFormationProduction(cfg) : `/production?civ=${encodeURIComponent(civ)}&age=${route.age}`;
     return {
       route, ageLabel: AGE_LABEL[route.age], candidate: route.candidate === true, selectedGroupIndex,
       activeUnits: selectedUnits.map((id) => entity('unit', id, civ, catalog)),
       coreUnits: route.units.core.map((id) => entity('unit', id, civ, catalog)),
       choiceGroups: (route.units.choices ?? []).map((g) => g.map((id) => entity('unit', id, civ, catalog))),
       supportEntities: [...(route.buildings ?? []).map((id) => entity('building', id, civ, catalog)), ...(route.techs ?? []).map((id) => entity('tech', id, civ, catalog))],
-      unavailable, readiness: { ...readiness, ...(href ? { productionHref: href } : {}) }, guidance: routeGuidance(civ, route, selectedGroupIndex, activeCostTechIds),
-      presetUniqueTechs, duelHref: unavailable ? undefined : duelHref(route, combat), productionHref: href,
-      actionHint: route.units.choices?.length ? `当前带入「方案 ${selectedGroupIndex + 1}」主力，进页后可自由换兵与调量。` : combat.length === 1 ? '按本文明与当前时代带入主力单兵等资源 PK 与持续生产。' : '按本文明与当前时代带入主力混编 PK 与持续生产。',
+      unavailable, readiness, guidance: routeGuidance(civ, route, selectedGroupIndex, activeCostTechIds),
+      presetUniqueTechs,
     };
   };
 }
 
 const resolvePickOption = (route: CivFormationRoute, pick?: string | readonly number[] | null) =>
   typeof pick === 'string' || pick == null ? resolveFormationPick(route, pick ?? null) : resolveFormationPick(route, pick);
-
-export async function projectFormationRoute(
-  civ: string, route: CivFormationRoute, catalog: FormationCatalog, options: { pick?: string | readonly number[] | null; groupIndex?: number; activeCostTechIds?: readonly number[] } = {},
-): Promise<FormationRouteView | null> {
-  const pick = resolvePickOption(route, options.pick);
-  return pick.ok ? createProjector(civ, catalog, await loadProjectorModules())(route, options.groupIndex ?? pick.groupIndex, options.activeCostTechIds ?? []) : null;
-}
-
-export async function projectFormationReadiness(
-  civ: string, age: 2 | 3 | 4, units: readonly number[], catalog: FormationCatalog,
-  options: { priorTechs?: readonly number[]; completedTechIds?: readonly number[]; includePresetUniqueProbe?: boolean; priorTechIds?: readonly number[]; presetUniqueTechIds?: readonly number[] } = {},
-): Promise<FormationReadiness> {
-  const { evaluateFormationReadiness } = await import('./formationEconomics');
-  let presetUniqueTechIds = options.presetUniqueTechIds ?? [];
-  if (options.includePresetUniqueProbe) {
-    const sim = await import('./simulator');
-    const simCtx = sim.makeSimContext(catalog.core.techs, catalog.trees);
-    const selected = new Set(presetUniqueTechIds);
-    for (const uid of unique(units)) {
-      const u = catalog.core.unitById[uid];
-      if (u) for (const t of sim.presetUpTo(sim.simTechs(simCtx, u, civ), age, civ)) selected.add(t);
-    }
-    presetUniqueTechIds = [...selected];
-  }
-  return evaluateFormationReadiness({ civ, age, unitIds: units, ctx: catalog, priorTechIds: options.priorTechIds ?? options.priorTechs, completedTechIds: options.completedTechIds, presetUniqueTechIds });
-}
 
 export async function projectFormationBundle(
   civ: string, route: CivFormationRoute, catalog: FormationCatalog,
@@ -286,9 +225,4 @@ export async function projectFormationBundle(
         .map((opt) => opt.techId);
   const view = createProjector(civ, catalog, await loadProjectorModules())(route, selectedGroupIndex, activeCostTechIds);
   return { view, batch };
-}
-
-export async function projectFormationRoutes(civ: string, routes: readonly CivFormationRoute[], catalog: FormationCatalog): Promise<FormationRouteView[]> {
-  const project = createProjector(civ, catalog, await loadProjectorModules());
-  return routes.map((route) => project(route, 0));
 }
