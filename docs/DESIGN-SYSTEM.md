@@ -85,7 +85,7 @@
 
 优先复用而不是新建平行组件：
 
-- 资料页：`ListHead`、`DetailHero` / `DetailShell`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
+- 资料页：`DetailHero` / `DetailShell`、`DetailChapterNav`、`DetailSection`、`DetailSource`、`CopyPageLink`、`StatTiles`。
 - 工具页：`ToolShell`、`ToolPageHeader`、`ToolGrid`、`ToolFooter`、`CalcDock`、`SearchInput`、`CivPicker`、`UnitPicker`、`UnitOptionPicker`、`AgePicker`。
   - **文明单选统一约定**：凡从文明名单单选一个文明的控件，必须复用 `src/shared/ui/CivPicker.tsx`，禁止新增文明 `<select>`；宿主布局必须采用 `<label htmlFor={id}>` 兄弟结构，严禁使用 `<label>` 包裹 `<CivPicker>`（避免弹层内非交互区点击被转发给触发器导致误关闭）；位于页面右侧列的实例须在 `@media (min-width: 901px)` 为 `.cp-panel` 设置 `left: auto; right: 0;` 防右溢；特殊空值走 `none`、无效旧值走 `emptyText` + `invalid`、瞬态跳转走 `value=""` + `restoreFocusOnSelect={false}`。
   - **时代单选统一约定**：凡从游戏时代（黑暗/封建/城堡/帝王及可选全量首项）单选一个时代的控件，必须复用 `src/shared/ui/AgePicker.tsx`，禁止新增原生时代 `<select>` 或手写平铺时代按钮组；表单配置与紧凑筛选用 `variant="popover"`（采用 `<label htmlFor={id}>` 兄弟结构，严禁 `<label>` 包裹组件，紧凑横排传 `widthMode="auto"`）；原有一键切换（目录图标栏、工作台、对比、攻城、数据看板）用 `variant="inline"`（`inlineStyle="chips" | "segmented" | "grid"`，统一 `radiogroup`/`radio`/`radioKeyboard`）；空选项（「全部」「全部时代」「不限」「全时代最高」）与无效旧值（「无效时代：…」）严禁借用具体时代图标；单代只读说明维持静态文本，不渲染单选项控件。

@@ -89,19 +89,6 @@ function computeTechResearchSeconds(techId: number, civ: string, location: numbe
   return { base, eff: (base * timeMul) / workRateMul };
 }
 
-function computeUpgradeChainTimes(res: ArmyCostResult, civ: string): { readonly baseSec: number; readonly effSec: number } {
-  let baseSec = 0;
-  let effSec = 0;
-  const nodes = (res as { readonly research?: { readonly lines?: readonly { readonly id: number }[] } }).research?.lines ?? [];
-  for (const line of nodes) {
-    const loc = ARMY_RESEARCH.nodes[String(line.id)]?.location ?? 49;
-    const t = computeTechResearchSeconds(line.id, civ, loc);
-    baseSec += t.base;
-    effSec += t.eff;
-  }
-  return { baseSec, effSec };
-}
-
 function resolveUnitUpgradeTechIds(unitId: number, civ: string, age: StrategyAge): readonly number[] {
   if (unitId === 550) return [257];
   if (unitId === 588) return age >= 4 ? [257, 320] : [257];
@@ -152,18 +139,15 @@ export function listTreeCutRoutesForCivAge(
       targets: [],
     });
     const buildingId = unit.id === 1120 || unit.id === 1122 || unit.id === 331 ? 82 : 49;
-    const chainTimes = computeUpgradeChainTimes(res, civ);
-    let upgradeBaseTimeSec = chainTimes.baseSec;
-    let upgradeTimeSec = chainTimes.effSec;
-    if (upgradeBaseTimeSec === 0) {
-      for (const tid of resolveUnitUpgradeTechIds(unit.id, civ, age)) {
-        const node = ARMY_RESEARCH.nodes[String(tid)];
-        if (!node) continue;
-        const loc = node.location >= 0 ? node.location : buildingId;
-        const t = computeTechResearchSeconds(tid, civ, loc);
-        upgradeBaseTimeSec += t.base;
-        upgradeTimeSec += t.eff;
-      }
+    let upgradeBaseTimeSec = 0;
+    let upgradeTimeSec = 0;
+    for (const tid of resolveUnitUpgradeTechIds(unit.id, civ, age)) {
+      const node = ARMY_RESEARCH.nodes[String(tid)];
+      if (!node) continue;
+      const loc = node.location >= 0 ? node.location : buildingId;
+      const t = computeTechResearchSeconds(tid, civ, loc);
+      upgradeBaseTimeSec += t.base;
+      upgradeTimeSec += t.eff;
     }
     const upgradeCost = sumCostFields(res.researchTotal);
     const hasUpgradeCost = Object.values(upgradeCost).some((v) => (v ?? 0) > 0);

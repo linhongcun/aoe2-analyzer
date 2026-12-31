@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import type { Unit, UnitForm } from '../../../domain/types';
-import { Icon } from '../../../shared/ui/Icon';
 import { OrderedCost } from '../../../shared/ui/sim/SimEffectiveCost';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 
@@ -11,74 +10,6 @@ export interface FormRelation {
   elite: boolean;
   href: (id: number) => string;
   otherTier?: UnitForm;
-}
-
-export function FormBar({ owner, form, alternate, elite, otherTier, href }: FormRelation) {
-  const tier = elite ? '精锐' : '普通';
-  const dismount = form.kind === 'dismount';
-  const ratha = form.kind === 'weapon';
-  const civ = ratha ? '孟加拉' : dismount ? '保加利亚' : '蜀';
-  const labels = ratha ? ['远程模式', '近战模式'] : ['集中射击', '掩护模式'];
-  return (
-    <section className={'ud-form-bar' + (dismount ? ' ud-form-one-way' : '')} aria-label="形态关系">
-      <div>
-        <strong className={'ud-form-badge' + (dismount && alternate ? ' neutral' : '')}>
-          <Icon name={dismount ? (alternate ? 'arrow-left' : 'arrow-right') : 'move-horizontal'} />
-          {dismount ? (alternate ? '下马替身 · 单向触发' : '单向触发 · 被击倒后') : '主动切换（双向）'}
-        </strong>{' '}
-        <small>
-          {civ} · {form.kind === 'barrage' ? '独特单位（无精锐档）' : tier + '档'}
-        </small>
-        <p>
-          {dismount
-            ? alternate
-              ? '由' + owner.zh + '被击倒后单向生成。此返回按钮仅用于页面导航回原资料，游戏内无法重新上马。'
-              : '骑乘单位被击倒后以步兵形态继续战斗；游戏内不可主动切换，也不能重新上马。'
-            : ratha
-              ? '同一单位在游戏内可随时来回切换近战／远程武器；与右上角「普通／精锐」升级档互不混同。'
-              : '同一单位在游戏内可主动切换集中射击与掩护模式。'}
-        </p>
-      </div>
-      {dismount ? (
-        <div className="ud-form-actions">
-          {alternate ? (
-            <>
-              <Link className="ud-btn" to={href(owner.id)}>
-                <Icon name="arrow-left" />
-                返回骑乘原资料
-              </Link>
-              {otherTier && <Link to={href(otherTier.id)}>另见：{elite ? '普通' : '精锐'}下马</Link>}
-            </>
-          ) : (
-            <>
-              <small>
-                生命 <span className="num nw">{form.hp}</span> · 移速 <span className="num nw">{form.spd}</span>
-                {form.armc.some(([c]) => c === '步兵') && ' · 护甲类别改为步兵'}
-              </small>
-              <Link className="ud-btn" to={href(form.id)}>
-                查看下马步兵
-                <Icon name="arrow-right" />
-              </Link>
-            </>
-          )}
-        </div>
-      ) : (
-        <div role="group" aria-label="形态模式" className="eseg ud-form-segment">
-          {[owner.id, form.id].map((id, i) =>
-            i === Number(alternate) ? (
-              <span key={id} aria-current="page">
-                {labels[i]}
-              </span>
-            ) : (
-              <Link key={id} to={href(id)}>
-                {labels[i]}
-              </Link>
-            ),
-          )}
-        </div>
-      )}
-    </section>
-  );
 }
 
 export function FormDifference({ owner, form }: { owner: Unit; form: UnitForm }) {

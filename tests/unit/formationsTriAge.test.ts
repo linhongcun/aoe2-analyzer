@@ -15,18 +15,15 @@ import { availableUnitAge, militaryTechAge, treeNodeEarliestAge } from '../../sr
 import {
   findFormationRoute,
   formationRoutesForAge,
-  projectFormationReadiness,
   resolveFormationPick,
   type CivFormationRoute,
+  type FormationBatchProjection,
   type FormationRouteView,
 } from '../../src/domain/civFormations';
-import { parseUpgradeSide } from '../../src/domain/duelState';
 import { evaluateFormationReadiness, inferFormationPriorTechIds } from '../../src/domain/formationEconomics';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
-import { mixedFighterError } from '../../src/domain/mixedFight';
 import { calculateProduction, decodeProduction, productionBuildings } from '../../src/domain/production';
 import { techAvailable, unitAvailable } from '../../src/domain/unitAvailability';
-import { resolve } from '../../src/features/duel/logic/duelSide';
 import { isPresetSelectableMixedTech, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { LEGACY_FORMATION_ROUTE_IDS } from './legacyFormations';
 import { buildStaticImportGraph, reachableFrom, SIM_CTX, uniqueIds } from './helpers/coreContext';
@@ -129,7 +126,7 @@ function referencePriorIds(civ: string, age: number, activeUnits: readonly numbe
   return { expected: [...prior].sort((a, b) => a - b), terminals, payable };
 }
 
-function expectLinksAndTopology(civ: string, route: CivFormationRoute, units: readonly number[], view: FormationRouteView) {
+function expectLinksAndTopology(civ: string, route: CivFormationRoute, units: readonly number[], view: FormationRouteView, batch: FormationBatchProjection) {
   const ids = new Set(view.readiness.prerequisites.map((p) => p.id));
   const pos = new Map(view.readiness.prerequisites.map((p, i) => [p.id, i] as const));
   for (const prereq of view.readiness.prerequisites) {
@@ -143,33 +140,22 @@ function expectLinksAndTopology(civ: string, route: CivFormationRoute, units: re
     expect((kind === 'tech' ? CORE.techById[Number(rawId)] : CORE.unitById[Number(rawId)])?.civs.includes(civ), label).toBe(true);
     for (const dep of directLedgerDependencies(prereq.id, ids)) expect(pos.get(dep), label).toBeLessThan(pos.get(prereq.id)!);
   }
-  expect(view.duelHref, route.id).toBeTruthy();
-  const params = new URL(`https://test.local${view.duelHref}`).searchParams;
+  expect(batch.duel.href, route.id).toBeTruthy();
+  const params = new URL(`https://test.local${batch.duel.href}`).searchParams;
   const combat = combatUnits(units);
-  if (combat.length === 1) {
-    expect(params.get('m'), route.id).toBe('r');
-    for (const key of ['a', 'b'] as const) {
-      const side = parseUpgradeSide(params.get(key));
-      expect(side?.age, route.id).toBe(route.age);
-      const state = resolve(SIM_CTX, CORE.unitById, side!, side!.uid);
-      expect('unavail' in state, route.id).toBe(false);
-      if (!('unavail' in state)) expect(mixedFighterError(state.F), route.id).toBeNull();
-    }
-    expect(params.get('a')!.split('.').slice(0, 2), route.id).toEqual([String(combat[0]), civ]);
-  } else {
-    expect(params.get('m'), route.id).toBe('mix');
-    const decoded = decodeMixedDuel(params);
-    expect([decoded.errors, decoded.input.a.civ, decoded.input.a.age, decoded.input.a.rows], route.id).toEqual([
-      [],
-      civ,
-      String(route.age),
-      combat.map((uid) => ({ uid: String(uid), qty: '10' })),
-    ]);
-    expect(resolveMixedSide(SIM_CTX, CORE, decoded.input.a, 'a').errors, route.id).toEqual([]);
-    expect(resolveMixedSide(SIM_CTX, CORE, decoded.input.b, 'b').errors, route.id).toEqual([]);
-  }
-  expect(view.productionHref, route.id).toBeTruthy();
-  const prod = decodeProduction(new URL(`https://test.local${view.productionHref}`).search);
+  expect(params.get('m'), route.id).toBe('mix');
+  const decoded = decodeMixedDuel(params);
+  expect([decoded.errors, decoded.bPending, decoded.input.a.civ, decoded.input.a.age, decoded.input.a.rows.map((r) => Number(r.uid))], route.id).toEqual([
+    [],
+    true,
+    civ,
+    String(route.age),
+    combat,
+  ]);
+  expect(decoded.input.a.rows.every((r) => Number(r.qty) >= 1), route.id).toBe(true);
+  expect(resolveMixedSide(SIM_CTX, CORE, decoded.input.a, 'a').errors, route.id).toEqual([]);
+  expect(view.readiness.productionHref, route.id).toBeTruthy();
+  const prod = decodeProduction(new URL(`https://test.local${view.readiness.productionHref}`).search);
   expect([prod.errors, prod.config.civ, prod.config.age, prod.config.rows], route.id).toEqual([
     [],
     civ,
@@ -178,6 +164,16 @@ function expectLinksAndTopology(civ: string, route: CivFormationRoute, units: re
   ]);
   for (const row of prod.config.rows) expect(productionBuildings(FORMATION_CATALOG, prod.config, CORE.unitById[row.unit]!), route.id).toContain(row.building);
   expect(calculateProduction(FORMATION_CATALOG, prod.config).errors, route.id).toEqual([]);
+  expect(batch.production.href, route.id).toBeTruthy();
+  const batchProd = decodeProduction(new URL(`https://test.local${batch.production.href}`).search);
+  expect([batchProd.errors, batchProd.config.civ, batchProd.config.age, batchProd.config.rows.map(({ unit, building }) => ({ unit, building }))], route.id).toEqual([
+    [],
+    civ,
+    route.age,
+    units.map((unit) => ({ unit, building: view.readiness.queues.find((q) => q.unitId === unit)?.buildingId })),
+  ]);
+  expect(batchProd.config.rows.every((r) => Number(r.count) >= 1), route.id).toBe(true);
+  expect(calculateProduction(FORMATION_CATALOG, batchProd.config).errors, route.id).toEqual([]);
 }
 
 describe('三时代阵容全量合法性、续升账本与转兵文案', () => {
@@ -232,7 +228,7 @@ describe('三时代阵容全量合法性、续升账本与转兵文案', () => {
           if (route.units.choices?.length) {
             expect(resolveFormationPick(route, units.filter((id) => !route.units.core.includes(id))).ok, route.id).toBe(true);
           }
-          const view = await projectRoute(entry.civ, route, pick);
+          const { view, batch } = await projectRoute(entry.civ, route, pick);
           expect([view.unavailable, view.readiness.status, view.readiness.queues.map((q) => q.unitId)], route.id).toEqual([false, 'ready', units]);
           expect(view.readiness.trainBatchCost && view.readiness.upgradeFromZeroCost && view.readiness.queues.every((q) => q.trainCount >= 1)).toBeTruthy();
           for (const q of view.readiness.queues) {
@@ -242,12 +238,12 @@ describe('三时代阵容全量合法性、续升账本与转兵文案', () => {
             const closure = new Set(view.readiness.prerequisites.filter((p) => !p.free).map((p) => p.id));
             expect(route.priorTechs.every((id) => closure.has(id)), route.id).toBe(true);
           }
-          expectLinksAndTopology(entry.civ, route, units, view);
+          expectLinksAndTopology(entry.civ, route, units, view, batch);
           expect(view.guidance.when.length > 0 && view.guidance.keepOrStop.length > 0 && view.guidance.next.length > 0 && view.guidance.reviewIssue > 0).toBe(true);
           expect(view.guidance.nextLabel, route.id).toBe(route.age === 2 ? '到城堡时代后' : route.age === 3 ? '到帝王时代后' : '换兵前再看');
           if (units.includes(TREBUCHET)) {
             trebuchetRoutes.push(`${route.id}/${pick ?? '默认'}`);
-            expect(view.duelHref, route.id).not.toMatch(/333|%22331%22/);
+            expect(batch.duel.href, route.id).not.toMatch(/333|%22331%22/);
           }
           const config = zeroConfig(entry.civ, route.age, units);
           const zero = evaluateArmyCost(FORMATION_CATALOG, config);
@@ -313,52 +309,53 @@ describe('三时代阵容全量合法性、续升账本与转兵文案', () => {
 
 describe('三时代代表路径、续升明示与分包查询契约', () => {
   it('不列颠、亚美尼亚、土耳其、阿兹特克与马普切代表路线精确锁定', async () => {
-    const britImp = await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-imperial-arbalester-halberdier'));
-    expectExactCost((await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-archer-progression'))).readiness.trainBatchCost, { Wood: 25, Gold: 45 });
-    expectExactCost((await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-castle-crossbow-pikeman'))).readiness.upgradeFromZeroCost, { Food: 335, Gold: 190 });
+    const britImp = (await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-imperial-arbalester-halberdier'))).view;
+    expectExactCost((await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-archer-progression'))).view.readiness.trainBatchCost, { Wood: 25, Gold: 45 });
+    expectExactCost((await projectRoute('Britons', findRouteOrThrow('Britons', 'britons-castle-crossbow-pikeman'))).view.readiness.upgradeFromZeroCost, { Food: 335, Gold: 190 });
     expectExactCost(britImp.readiness.upgradeFromZeroCost, { Food: 1085, Gold: 1140 });
     expect(britImp.readiness.continuation).toEqual({ priorLabels: ['弩手', '长枪兵'], remainingCost: { Food: 750, Gold: 950 } });
     expect(britImp.readiness.upgradeContinuationNote).toBe('若已完成弩手、长枪兵升级，还需 750 食物 950 黄金。');
     expect(britImp.readiness.prerequisites.map((p) => p.id)).toEqual([100, 237, 197, 429]);
-    expect((await projectFormationReadiness('Britons', 4, [492, 359], FORMATION_CATALOG, { priorTechs: [100, 197] })).continuation?.remainingCost).toEqual({ Food: 750, Gold: 950 });
+    expect(evaluateFormationReadiness({ civ: 'Britons', age: 4, unitIds: [492, 359], ctx: FORMATION_CATALOG, priorTechIds: [100, 197] }).continuation?.remainingCost).toEqual({ Food: 750, Gold: 950 });
 
     expect([unitAvailable(FORMATION_CATALOG, 'Armenians', 359, 3), unitAvailable(FORMATION_CATALOG, 'Armenians', 1802, 3), techAvailable(FORMATION_CATALOG, 'Armenians', 921, 3)]).toEqual([true, false, false]);
     const armImp = findRouteOrThrow('Armenians', 'armenians-composite-bowman-infantry');
     const armFirst = await projectRoute('Armenians', armImp, null);
     const armSecond = await projectRoute('Armenians', armImp, '567');
-    expect([armFirst.presetUniqueTechs, armSecond.presetUniqueTechs]).toEqual([[], [{ techId: 921, label: '费雷特斯', href: '/tech/921?civ=Armenians' }]]);
-    expect(decodeMixedDuel(new URL(`https://test.local${armFirst.duelHref}`).searchParams).input.a.techs).not.toContain('921');
-    expect(decodeMixedDuel(new URL(`https://test.local${armSecond.duelHref}`).searchParams).input.a.techs).toContain('921');
+    expect([armFirst.view.presetUniqueTechs, armSecond.view.presetUniqueTechs]).toEqual([[], [{ techId: 921, label: '费雷特斯', href: '/tech/921?civ=Armenians' }]]);
+    expect(decodeMixedDuel(new URL(`https://test.local${armFirst.batch.duel.href}`).searchParams).input.a.techs).not.toContain('921');
+    expect(decodeMixedDuel(new URL(`https://test.local${armSecond.batch.duel.href}`).searchParams).input.a.techs).toContain('921');
 
     const turks = await projectRoute('Turks', findRouteOrThrow('Turks', 'turks-hussar-handcannon'));
-    expect(turks.readiness.prerequisites.map((p) => [p.id, p.free])).toEqual([[254, true], [428, true], [47, true]]);
-    expectExactCost(turks.readiness.upgradeFromZeroCost, {});
-    expect(turks.productionHref).toContain('techs=47');
+    expect(turks.view.readiness.prerequisites.map((p) => [p.id, p.free])).toEqual([[254, true], [428, true], [47, true]]);
+    expectExactCost(turks.view.readiness.upgradeFromZeroCost, {});
+    expect(turks.view.readiness.productionHref).toContain('techs=47');
+    expect(decodeProduction(new URL(`https://test.local${turks.batch.production.href}`).search).config.techs).toContain(47);
 
     const aztecCastle = formationRoutesForAge('Aztecs', 3);
     expect(aztecCastle.find((r) => r.id === 'aztecs-eagle-skirmisher')?.candidate).toBe(true);
     expect(aztecCastle.filter((r) => r.candidate !== true).map((r) => r.id)).toContain('aztecs-castle-crossbowmen');
 
     const mapImp = findRouteOrThrow('Mapuche', 'mapuche-imperial-bolas-hold');
-    expect((await projectRoute('Mapuche', mapImp, '2568')).readiness.queues.map((q) => [q.unitId, q.buildingId])).toEqual([[2571, 87], [2568, 82]]);
+    expect((await projectRoute('Mapuche', mapImp, '2568')).view.readiness.queues.map((q) => [q.unitId, q.buildingId])).toEqual([[2571, 87], [2568, 82]]);
     const mapSide = resolveMixedSide(SIM_CTX, CORE, { civ: 'Mapuche', age: '4', techs: [], rows: [{ uid: '2571', qty: '10' }, { uid: '359', qty: '10' }] }, 'a');
     for (const id of [1379, 1380]) expect(isPresetSelectableMixedTech(mapSide.techs.find((t) => t.t.id === id)!)).toBe(true);
   });
 
   it('勃艮第、鞑靼、波希米亚、翼骑兵、图皮与四条非目录前置链接锁定', async () => {
     expect(unitAvailable(FORMATION_CATALOG, 'Burgundians', 1699, 2)).toBe(true);
-    expectExactCost((await projectFormationReadiness('Burgundians', 2, [1699], FORMATION_CATALOG)).trainBatchCost, { Food: 35, Gold: 25 });
-    expect((await projectRoute('Tatars', findRouteOrThrow('Tatars', 'tatars-steppe-hca-zero-castle'))).presetUniqueTechs).toEqual([
+    expectExactCost(evaluateFormationReadiness({ civ: 'Burgundians', age: 2, unitIds: [1699], ctx: FORMATION_CATALOG }).trainBatchCost, { Food: 35, Gold: 25 });
+    expect((await projectRoute('Tatars', findRouteOrThrow('Tatars', 'tatars-steppe-hca-zero-castle'))).view.presetUniqueTechs).toEqual([
       { techId: 687, label: '丝护甲', href: '/tech/687?civ=Tatars' },
     ]);
-    const boh = await projectRoute('Bohemians', findRouteOrThrow('Bohemians', 'bohemians-halberdier-arbalester-artillery'), '1709');
+    const boh = (await projectRoute('Bohemians', findRouteOrThrow('Bohemians', 'bohemians-halberdier-arbalester-artillery'), '1709')).view;
     expectExactCost(boh.readiness.upgradeFromZeroCost, { Food: 2485, Gold: 2140 });
     expect(boh.readiness.prerequisites.map((p) => p.id).indexOf(47)).toBeLessThan(boh.readiness.prerequisites.map((p) => p.id).indexOf(787));
     for (const [civ, routeId] of [['Poles', 'poles-obuch-winged-hussar'], ['Lithuanians', 'lithuanians-winged-hussar-handcannon']] as const) {
-      const winged = (await projectRoute(civ, findRouteOrThrow(civ, routeId))).readiness.prerequisites.find((p) => p.id === 786);
+      const winged = (await projectRoute(civ, findRouteOrThrow(civ, routeId))).view.readiness.prerequisites.find((p) => p.id === 786);
       expect([winged?.age, winged?.href]).toEqual([4, `/unit/1707?civ=${civ}`]);
     }
-    const tupi = await projectRoute('Tupi', findRouteOrThrow('Tupi', 'tupi-blackwood-halberdier'));
+    const tupi = (await projectRoute('Tupi', findRouteOrThrow('Tupi', 'tupi-blackwood-halberdier'))).view;
     expect(tupi.readiness.queues.find((q) => q.unitId === 2581)?.trainCount).toBe(2);
     expectExactCost(tupi.readiness.trainBatchCost, { Food: 35, Wood: 65, Gold: 45 });
     for (const [civ, routeId, pick, techId, href, label, free] of [
@@ -367,7 +364,7 @@ describe('三时代代表路径、续升明示与分包查询契约', () => {
       ['Goths', 'goths-huskarl-halberdier', '359', 365, '/unit/761?civ=Goths', '精锐近卫军', false],
       ['Sicilians', 'sicilians-serjeant-light-cavalry', null, 753, '/unit/1661?civ=Sicilians', '精锐萨金特卫兵', false],
     ] as const) {
-      expect((await projectRoute(civ, findRouteOrThrow(civ, routeId), pick)).readiness.prerequisites.find((i) => i.id === techId)).toMatchObject({ href, label, free });
+      expect((await projectRoute(civ, findRouteOrThrow(civ, routeId), pick)).view.readiness.prerequisites.find((i) => i.id === techId)).toMatchObject({ href, label, free });
     }
   });
 
@@ -424,10 +421,12 @@ describe('三时代代表路径、续升明示与分包查询契约', () => {
       'src/features/duel/logic/mixedSteadyLoad.ts',
       'src/features/formations/logic/formationsLoader.ts',
       'src/features/production/useProductionFormationOrigin.ts',
+      'src/features/strategy/useLazyCivFormations.ts',
     ]);
     expect((parseImports(join(ROOT, 'src/features/duel/logic/mixedSteadyLoad.ts')) as { typeOnly?: boolean; to?: string; dynamic?: boolean }[]).every((e) => e.typeOnly || e.to !== 'src/domain/civFormations.ts' || e.dynamic)).toBe(true);
     expect((parseImports(join(ROOT, 'src/features/formations/logic/formationsLoader.ts')) as { to?: string; dynamic?: boolean }[]).some((e) => e.to === 'src/domain/civFormations.ts' && e.dynamic)).toBe(true);
     expect((parseImports(join(ROOT, 'src/features/production/useProductionFormationOrigin.ts')) as { to?: string; dynamic?: boolean }[]).every((e) => e.to !== 'src/domain/civFormations.ts' || e.dynamic)).toBe(true);
+    expect((parseImports(join(ROOT, 'src/features/strategy/useLazyCivFormations.ts')) as { typeOnly?: boolean; to?: string; dynamic?: boolean }[]).every((e) => e.typeOnly || e.to !== 'src/domain/civFormations.ts' || e.dynamic)).toBe(true);
 
     const arm = findFormationRoute('Armenians', 'armenians-composite-bowman-infantry')!;
     expect(findFormationRoute('Armenians', 'britons-feudal-archer')).toBeUndefined();
