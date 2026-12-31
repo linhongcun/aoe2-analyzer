@@ -173,7 +173,7 @@ function AccuracyGainNotes({ side, attacker, d }: { side: string; attacker: Side
               ，每轮期望 <span className="num nw">{n(afterExp)}</span> 点。
             </p>
             {sec && <p>{sec.hasIndependentAcc ? <>副弹命中率保持 <span className="num nw">{fmtAcc(sec.acc * 100)}%</span>。</> : '副弹沿用主弹命中率。'}</p>}
-            <p>每轮期望增加 <span className="num nw">{delta.toFixed(2)}</span> 点。</p>
+            <p>每轮期望增加 <span className="nw"><span className="num">{delta.toFixed(2)}</span> 点。</span></p>
           </section>
         );
       })}
@@ -190,7 +190,7 @@ export function DamageBreakdown({ ctx, a, b }: { ctx: SimContext; a: Side; b: Si
     <details className="damage-breakdown" data-t="damage-breakdown">
       <summary>{multiVolley ? '查看每轮伤害与加成来源' : '查看逐击伤害与加成来源'}</summary>
       <p className="note">
-        各类攻击扣除同类护甲后相加，负攻击可扣减伤害。主弹和独立副弹丸分开扣甲，每枚至少造成 <span className="num nw">1</span> 点伤害。期望伤害按各自命中率加总。同型满额弹丸先算单发，再乘发数。常规近战圆形践踏、远程溅射与直线穿透的副目标伤害只在群战与混编交战中结算，不叠加到主目标；独立副弹丸不乘高地倍率。
+        各类攻击扣除同类护甲后相加，负攻击可扣减伤害。主弹和独立副弹丸分开扣甲，每枚至少造成 <span className="nw"><span className="num">1</span> 点伤害。</span>期望伤害按各自命中率加总。同型满额弹丸先算单发，再乘发数。常规近战圆形践踏、远程溅射与直线穿透的副目标伤害只在群战与混编交战中结算，不叠加到主目标；独立副弹丸不乘高地倍率。
       </p>
       <div className="damage-breakdown-grid">
       {([['A', a, b], ['B', b, a]] as const).map(([side, attacker, defender]) => {

@@ -219,9 +219,16 @@ function computeChuBoundary(input: SpecialMechanismsInput): ChuKoNuBoundary {
   };
 }
 
+/** issue 2726：诸葛弩/精锐诸葛弩（73/559）独立副弹丸伤害已由单挑工具完整计入并列于左栏首卡，右栏「工具尚未完全模拟」不再重复收录。 */
+const MODELED_DASHBOARD_INSIGHT_UNIT_IDS = new Set([73, 559]);
+
 function computeInsightGroups(input: SpecialMechanismsInput): { groups: InsightGroup[]; uniqueCount: number } {
   const unitIds = new Map<readonly InsightItem[], number[]>();
-  for (const [idText, items] of Object.entries(UNIT_INSIGHTS)) (unitIds.get(items) ?? (unitIds.set(items, []), unitIds.get(items)!)).push(Number(idText));
+  for (const [idText, items] of Object.entries(UNIT_INSIGHTS)) {
+    const id = Number(idText);
+    if (MODELED_DASHBOARD_INSIGHT_UNIT_IDS.has(id)) continue;
+    (unitIds.get(items) ?? (unitIds.set(items, []), unitIds.get(items)!)).push(id);
+  }
   const groups: InsightGroup[] = [
     ...[...unitIds.entries()].map(([items, ids]): InsightGroup => {
       ids.sort((a, b) => a - b);

@@ -289,25 +289,40 @@ describe('secondary projectile static/domain model', () => {
     const mayaInput = { civ: 'Mayans', age: '4', techs: ['485'], rows: [{ uid: '6', qty: '121' }] };
     const mayaView = resolveMixedSide(ctx, CORE, mayaInput, 'a');
     const mayaOpt = mayaView.techs.find((o) => o.t.id === 485)!;
-    const receiptCtx = { phase: 'idle' as const, predictedOverCap: true, outcome: null };
-    const mayaReceipt = buildMixedTechOptionReceipt({ ctx, side: 'a', opt: mayaOpt, input: mayaInput, sideView: mayaView, receiptCtx });
-    expect(mayaReceipt.pills).toEqual([{ text: 'A1 快速解析已计入', tone: 'neutral' }]);
-    expect(mayaReceipt.segments).toMatchObject([{ kind: 'effect', rowCodes: ['A1'], text: '额外独立副弹丸' }]);
-    expect(buildMixedRowTechReceipts({ ctx, side: 'a', rowIndex: 0, input: mayaInput, sideView: mayaView, receiptCtx })).toEqual([
+    const draftReceiptCtx = { phase: 'stale' as const, predictedOverCap: true, outcome: null };
+    const mayaDraftReceipt = buildMixedTechOptionReceipt({ ctx, side: 'a', opt: mayaOpt, input: mayaInput, sideView: mayaView, receiptCtx: draftReceiptCtx });
+    expect(mayaDraftReceipt.pills).toEqual([{ text: 'A1 快速解析将计入', tone: 'neutral' }]);
+    expect(mayaDraftReceipt.segments).toMatchObject([{ kind: 'effect', rowCodes: ['A1'], text: '额外独立副弹丸' }]);
+    expect(buildMixedRowTechReceipts({ ctx, side: 'a', rowIndex: 0, input: mayaInput, sideView: mayaView, receiptCtx: draftReceiptCtx })).toEqual([
+      expect.objectContaining({ techId: 485, effectText: '额外独立副弹丸', pill: { text: '快速解析将计入', tone: 'neutral' } }),
+    ]);
+
+    const resultReceiptCtx = {
+      phase: 'result' as const,
+      predictedOverCap: true,
+      outcome: { engineKind: 'analytic-fallback' as const },
+    } as Parameters<typeof buildMixedTechOptionReceipt>[0]['receiptCtx'];
+    const mayaResultReceipt = buildMixedTechOptionReceipt({ ctx, side: 'a', opt: mayaOpt, input: mayaInput, sideView: mayaView, receiptCtx: resultReceiptCtx });
+    expect(mayaResultReceipt.pills).toEqual([{ text: 'A1 快速解析已计入', tone: 'neutral' }]);
+    expect(buildMixedRowTechReceipts({ ctx, side: 'a', rowIndex: 0, input: mayaInput, sideView: mayaView, receiptCtx: resultReceiptCtx })).toEqual([
       expect.objectContaining({ techId: 485, effectText: '额外独立副弹丸', pill: { text: '快速解析已计入', tone: 'neutral' } }),
     ]);
 
     const khmerInput = { civ: 'Khmer', age: '4', techs: ['623'], rows: [{ uid: '542', qty: '121' }] };
     const khmerView = resolveMixedSide(ctx, CORE, khmerInput, 'a');
     const khmerOpt = khmerView.techs.find((o) => o.t.id === 623)!;
-    const khmerReceipt = buildMixedTechOptionReceipt({ ctx, side: 'a', opt: khmerOpt, input: khmerInput, sideView: khmerView, receiptCtx });
+    const khmerReceipt = buildMixedTechOptionReceipt({ ctx, side: 'a', opt: khmerOpt, input: khmerInput, sideView: khmerView, receiptCtx: draftReceiptCtx });
     expect(khmerReceipt.pills).toEqual([
-      { text: 'A1 快速解析已计入', tone: 'neutral' },
+      { text: 'A1 快速解析将计入', tone: 'neutral' },
       { text: 'A1 仅 2D 实算', tone: 'neutral' },
     ]);
     expect(khmerReceipt.segments).toMatchObject([
       { kind: 'effect', rowCodes: ['A1'], text: '单目标副弹伤害' },
       { kind: 'effect', modePrefix: '仅 2D', rowCodes: ['A1'], text: '副弹穿透后排' },
+    ]);
+    expect(buildMixedTechOptionReceipt({ ctx, side: 'a', opt: khmerOpt, input: khmerInput, sideView: khmerView, receiptCtx: resultReceiptCtx }).pills).toEqual([
+      { text: 'A1 快速解析已计入', tone: 'neutral' },
+      { text: 'A1 仅 2D 实算', tone: 'neutral' },
     ]);
   });
 

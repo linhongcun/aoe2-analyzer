@@ -121,9 +121,10 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
             >
               <p>
                 重型冲车的近战护甲为 <span className="num nw">{formatCombatNumber(chu.defenderMeleeArmor)}</span>。主箭和每支副箭各造成{' '}
-                <span className="num nw">{formatCombatNumber(chu.mainArrowDamage)}</span> 点近战伤害，合计{' '}
-                <span className="num nw">{formatCombatNumber(chu.mainArrowDamage)}</span> + <span className="num nw">{chu.secondaryCount}</span> ×{' '}
-                <span className="num nw">{formatCombatNumber(chu.secondarySingleDamage)}</span> = <span className="num nw">{formatCombatNumber(chu.totalRowsDamage)}</span> 点。
+                <span className="nw"><span className="num">{formatCombatNumber(chu.mainArrowDamage)}</span> 点</span>近战伤害，合计{' '}
+                <span className="nw"><span className="num">{formatCombatNumber(chu.mainArrowDamage)}</span></span>{' '}
+                <span className="nw">+ <span className="num">{chu.secondaryCount}</span> × <span className="num">{formatCombatNumber(chu.secondarySingleDamage)}</span></span>{' '}
+                <span className="nw">= <span className="num">{formatCombatNumber(chu.totalRowsDamage)}</span> 点。</span>
               </p>
             </MechanismCard>
 

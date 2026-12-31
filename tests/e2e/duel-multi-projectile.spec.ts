@@ -21,8 +21,12 @@ async function expectNoWrappedNumNw(page: import('@playwright/test').Page, scope
     for (const el of root.querySelectorAll('.num.nw, .nw')) {
       const style = getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
-      const rects = el.getClientRects();
-      if (rects.length > 1) {
+      const tops = new Set(
+        Array.from(el.getClientRects())
+          .filter((r) => r.width > 0 && r.height > 0)
+          .map((r) => Math.round(r.top)),
+      );
+      if (tops.size > 1) {
         const text = (el.textContent ?? '').trim();
         if (text) bad.push(text);
       }
@@ -144,6 +148,7 @@ test.describe('multi-projectile calibration & UI alignment', () => {
     const warn = page.locator('[data-t="pk-unmodeled"]');
     await expect(warn).toBeVisible();
     await expect(warn).toContainText('快速解析未计入以下效果');
+    await expect(warn).toContainText('A 方有 121 个实体，B 方有 121 个实体。两侧均需减至 120 个以内才可使用 2D 仿真。');
     await expect(warn).toContainText('双箭弩 · 副弹穿透');
     await expect(warn).toContainText('已计入主弹和副弹对单个目标的伤害。副弹对后排的穿透伤害仅在 2D 仿真中计算。');
     await expect(warn).toContainText('风琴炮散射');
@@ -176,9 +181,14 @@ test.describe('multi-projectile calibration & UI alignment', () => {
     await expect(chuCard).toBeVisible();
     await expect(modeledPane.locator('article.combat-mini-card').first()).toHaveAttribute('data-mechanism-id', 'chu-ko-nu-vs-heavy-ram');
     await expect(chuCard).toContainText('全中每轮 5 伤');
-    await expect(chuCard).toContainText('1 + 4 × 1 = 5');
+    await expect(chuCard).toContainText('1 + 4 × 1 = 5 点。');
     await expect(unmodeledPane.locator('[data-mechanism-id="chu-ko-nu-vs-heavy-ram"]')).toHaveCount(0);
+    await expect(unmodeledPane).not.toContainText('诸葛弩');
+    await expect(unmodeledPane).not.toContainText('精锐诸葛弩');
+    await expect(unmodeledPane).not.toContainText('次级弹含');
+    await expect(unmodeledPane).toContainText('统一收录 6 个锚点组、8 条去重短句');
     await expectNoHorizontalOverflow(page);
+    await expectNoWrappedNumNw(page, '#dash-combat-special');
     await expectAxeClean(page, { tags: AXE_TAGS });
 
     await chuCard.getByRole('link', { name: 'PK 验证' }).click();

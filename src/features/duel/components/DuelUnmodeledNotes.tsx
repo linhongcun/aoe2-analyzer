@@ -119,6 +119,7 @@ export function DuelUnmodeledNotes({
     );
   }
 
+  const bothOverCap = Boolean(fallbackNotice?.kind === 'over-unit-cap' && fallbackNotice.na > fallbackNotice.limit && fallbackNotice.nb > fallbackNotice.limit);
   const overCapSide = fallbackNotice?.side ?? (fallbackNotice && fallbackNotice.na > fallbackNotice.limit ? 'a' : 'b');
   const overCapCount = overCapSide === 'a' ? fallbackNotice?.na ?? 0 : fallbackNotice?.nb ?? 0;
   const exactFallbackTitle = fallbackNotice
@@ -128,7 +129,9 @@ export function DuelUnmodeledNotes({
     : null;
   const warnTitle = exactFallbackTitle ?? (hasRecoverable ? '当前降级口径未计入以下特色机制，结果可能明显偏离实战' : '本场存在未计入机制，结果可能明显偏离实战');
   const subtitle = fallbackNotice?.kind === 'over-unit-cap'
-    ? `${overCapSide.toUpperCase()} 方有 ${overCapCount} 个实体。减至 ${fallbackNotice.limit} 个以内可使用 2D 仿真。`
+    ? bothOverCap
+      ? `A 方有 ${fallbackNotice.na} 个实体，B 方有 ${fallbackNotice.nb} 个实体。两侧均需减至 ${fallbackNotice.limit} 个以内才可使用 2D 仿真。`
+      : `${overCapSide.toUpperCase()} 方有 ${overCapCount} 个实体。减至 ${fallbackNotice.limit} 个以内可使用 2D 仿真。`
     : fallbackNotice?.kind === 'worker-error'
       ? '本次 2D 推演超时或异常，已改用快速解析。可重新尝试 2D 推演。'
       : fallbackNotice?.kind === 'static-fallback'

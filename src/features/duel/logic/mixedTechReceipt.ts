@@ -149,8 +149,8 @@ function fallbackPillFor(engineKind: 'analytic-fallback' | 'static-fallback', no
   return { text: `${engineName}未计入`, tone: 'warn' };
 }
 
-function staticCountedPill(engineKind: 'analytic-fallback' | 'static-fallback'): MixedReceiptPill {
-  return { text: `${engineKind === 'static-fallback' ? '静态对照' : '快速解析'}已计入`, tone: 'neutral' };
+function staticCountedPill(engineKind: 'analytic-fallback' | 'static-fallback', predicted: boolean): MixedReceiptPill {
+  return { text: `${engineKind === 'static-fallback' ? '静态对照' : '快速解析'}${predicted ? '将计入' : '已计入'}`, tone: 'neutral' };
 }
 
 function staticFallbackKind(receiptCtx: MixedTechReceiptContext): 'analytic-fallback' | 'static-fallback' {
@@ -303,14 +303,10 @@ function classifyTechOnRow(
   for (const m of techMechs) {
     if (m.sim2dMechId) {
       const label = specialMechEffectLabel(m, tech.zh);
-      const useStaticCounted = Boolean(
-        m.staticModeled &&
-          isSelected &&
-          ((receiptCtx.phase === 'result' && receiptCtx.outcome && receiptCtx.outcome.engineKind !== 'sim2d') ||
-            (receiptCtx.phase !== 'result' && receiptCtx.predictedOverCap && receiptCtx.phase !== 'invalid' && receiptCtx.phase !== 'legacy')),
-      );
-      if (useStaticCounted) {
-        const countedPill = staticCountedPill(staticFallbackKind(receiptCtx));
+      const isComputedFallback = receiptCtx.phase === 'result' && Boolean(receiptCtx.outcome && receiptCtx.outcome.engineKind !== 'sim2d');
+      const isPredictedFallback = receiptCtx.phase !== 'result' && receiptCtx.predictedOverCap && receiptCtx.phase !== 'invalid' && receiptCtx.phase !== 'legacy';
+      if (m.staticModeled && isSelected && (isComputedFallback || isPredictedFallback)) {
+        const countedPill = staticCountedPill(staticFallbackKind(receiptCtx), !isComputedFallback);
         if (m.staticModeled === 'full') {
           push('sim2d-special', false, label, label, 'active', countedPill);
         } else {
