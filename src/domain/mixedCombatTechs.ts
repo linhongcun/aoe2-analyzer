@@ -98,6 +98,55 @@ const pushUnique = (arr: number[], v: number) => {
   if (!arr.includes(v)) arr.push(v);
 };
 
+export interface MixedUnitCombatFlagSummary {
+  readonly numeric: boolean;
+  readonly ballistics: boolean;
+  readonly trample: boolean;
+  readonly rangedSplash: boolean;
+  readonly passThrough: boolean;
+  readonly unmodeled: boolean;
+}
+
+/**
+ * 仅映射单条单位战斗科技的 6 类布尔标记（issue 2749 单源共享 helper）。
+ * 严禁向野战行索引字段（splashRows / passThroughRows / unmodeledRows / chargeOnlyRows / popSpaceRows）写入任何索引。
+ */
+export function applyUnitCombatTechFlags(
+  opt: MixedTechOption,
+  params: {
+    readonly unit: Unit;
+    readonly civ: string;
+    readonly tech: Tech;
+    readonly hasNumericEffect: boolean;
+    readonly chargeOnly?: boolean;
+    readonly unmodeledIds: ReadonlySet<number>;
+  },
+): MixedUnitCombatFlagSummary {
+  const { unit, civ, tech, hasNumericEffect, chargeOnly, unmodeledIds } = params;
+  const numeric = hasNumericEffect;
+  const ballistics = tech.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(unit.id) === 'normal';
+  const trample = isModeledMeleeTrampleTech(unit, tech);
+  const rangedSplash = isModeledRangedSplashTech(unit, tech);
+  const passThrough = isModeledPassThroughTech(unit, tech, civ);
+  const unmodeled = unmodeledIds.has(tech.id);
+  if (numeric) opt.numeric = true;
+  if (ballistics) opt.ballistics = true;
+  if (trample) opt.trample = true;
+  if (rangedSplash) opt.rangedSplash = true;
+  if (passThrough) opt.passThrough = true;
+  if (unmodeled) opt.unmodeled = true;
+  return { numeric, ballistics, trample, rangedSplash, passThrough, unmodeled };
+}
+
+/** 仅映射单条单位训练费用科技的 cost / partial 布尔标记（不写入野战行索引与 popSpace）。 */
+export function applyUnitTrainingCostFlags(
+  opt: MixedTechOption,
+  item: { readonly supported: boolean; readonly partial?: boolean },
+): void {
+  if (item.supported && !item.partial) opt.cost = true;
+  if (item.partial) opt.partial = true;
+}
+
 /**
  * 保留全部候选字段（含 garrisonBuildingIndices，不做全局硬编码 ID 剔除）；
  * issue 2616 单源收紧：仅因纯文本驻军关联而不具备野战/建筑数值、弹道、机制或费用效果的科技（如 489/315/461）不自动预选。
@@ -145,31 +194,26 @@ export function collectFieldMixedTechOptions({
     for (const { t, ef, chargeOnly } of avail) {
       if ((ef === null && !keepsScopedUnmodeledTech(t, civ, u.id, u.chargeType ?? 0, u.cls)) || !status['t' + t.id]) continue;
       const opt = ensureOpt(t, i, isRamGarrison);
-      const trample = isModeledMeleeTrampleTech(u, t);
-      const rangedSplash = isModeledRangedSplashTech(u, t);
-      const passThrough = isModeledPassThroughTech(u, t, civ);
-      const rawUnmodeled = unmodeledIds.has(t.id);
-      if (ef) opt.numeric = true;
-      if (t.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(u.id) === 'normal') opt.ballistics = true;
-      if (trample) opt.trample = true;
-      if (rangedSplash) {
-        opt.rangedSplash = true;
-        if (!isRamGarrison) pushUnique((opt.splashRows ??= []), i);
+      const flags = applyUnitCombatTechFlags(opt, {
+        unit: u,
+        civ,
+        tech: t,
+        hasNumericEffect: Boolean(ef),
+        chargeOnly,
+        unmodeledIds,
+      });
+      if (!isRamGarrison) {
+        if (flags.rangedSplash) pushUnique((opt.splashRows ??= []), i);
+        if (flags.passThrough) pushUnique((opt.passThroughRows ??= []), i);
+        if (flags.unmodeled && !flags.trample && !flags.rangedSplash && !flags.passThrough) pushUnique((opt.unmodeledRows ??= []), i);
+        if (chargeOnly) pushUnique((opt.chargeOnlyRows ??= []), i);
       }
-      if (passThrough) {
-        opt.passThrough = true;
-        if (!isRamGarrison) pushUnique((opt.passThroughRows ??= []), i);
-      }
-      if (rawUnmodeled) opt.unmodeled = true;
-      if (rawUnmodeled && !trample && !rangedSplash && !passThrough && !isRamGarrison) pushUnique((opt.unmodeledRows ??= []), i);
-      if (chargeOnly && !isRamGarrison) pushUnique((opt.chargeOnlyRows ??= []), i);
     }
     if (!isRamGarrison) {
-      for (const { tech, supported, partial } of applicableTrainingTechs(ctx, owner, civ, age ?? 4)) {
-        if (!status['t' + tech.id]) continue;
-        const opt = ensureOpt(tech, i, false);
-        if (supported && !partial) opt.cost = true;
-        if (partial) opt.partial = true;
+      for (const item of applicableTrainingTechs(ctx, owner, civ, age ?? 4)) {
+        if (!status['t' + item.tech.id]) continue;
+        const opt = ensureOpt(item.tech, i, false);
+        applyUnitTrainingCostFlags(opt, item);
       }
       for (const { tech } of applicablePopSpaceTechs(ctx, u, civ, age ?? 4)) {
         if (!status['t' + tech.id]) continue;

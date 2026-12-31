@@ -3,11 +3,13 @@
  * 显式接收 ctx: GeneralGarrisonContext，严禁静态 import src/data/core.ts（守住 Issue 412 懒加载分包门禁）。
  */
 import type { Building, StatSet, Tech, Unit } from './types';
+import { militaryTechAge } from './availabilityAge';
 import { BALLISTICS_TECH_ID, ballisticsAffectsBuilding } from './ballistics';
 import { simulateBuilding } from './buildingSim';
-import { discountedCost } from './costDiscount';
 import { DAT } from './datEffects';
+import { defenseBuildingUnitCost } from './defenseBuildingCost';
 import type { Fighter } from './duelFighter';
+import { DETINETS_TECH_ID } from './frontlineRoute';
 import { explainGeneralGarrison } from './garrison/calculate';
 import { computeGarrisonTechs } from './garrison/techFilter';
 import { GENERAL_GARRISON_DATA, type GeneralGarrisonContext, type GeneralGarrisonData } from './garrison/types';
@@ -228,7 +230,8 @@ export function compileSim2dBuildingSlot(
     const t = ctx.core.techById[tid];
     if (!t || !st['t' + tid]) continue;
     if (t.type === 'UniqueTech' && !t.civs.includes(spec.civ)) continue;
-    if (t.age > spec.age) continue;
+    // issue 2749：按文明提前解锁军事科技时代过滤（对齐 mixedBuildings.ts:267，覆盖波希米亚城堡化学 47）
+    if (militaryTechAge(spec.civ, tid, t.age) > spec.age) continue;
     validBuildingTechSet.add(tid);
   }
 
@@ -308,7 +311,13 @@ export function compileSim2dBuildingSlot(
     };
   }
 
-  const discounted = discountedCost(b, spec.civ, spec.age).cost;
+  const discounted = defenseBuildingUnitCost(
+    b,
+    spec.civ,
+    spec.age,
+    validBuildingTechSet.has(DETINETS_TECH_ID),
+    ctx.core.techById,
+  );
   const fighter = buildBuildingFighter(b, S, primaryShots, secondary, flags, discounted);
   const slot: Sim2dBuildingSlotInput = {
     bid: b.id,
