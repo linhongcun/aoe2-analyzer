@@ -82,10 +82,10 @@ describe('19 个文明物理力学与反事实对照', () => {
     expect(full.steps.at(-1)!.stock.wood).toBeGreaterThan(noRes.steps.at(-1)!.stock.wood);
   });
 
-  it('Bengalis：升级时代按已完成 TC 赠 2 村（4 上下文），非法 TC/时代与已完成不重复触发', () => {
+  it('Bengalis：升级时代按已完成 TC 赠 2 村（3 条标准升时代上下文），非法 TC/时代与已完成不重复触发', () => {
     const fam = bengaliRewardFamily(E.civEco.Bengalis!);
     expect(fam).not.toBeNull();
-    expect(fam!.length).toBeGreaterThanOrEqual(3);
+    expect(fam).toHaveLength(3);
     expect(bengaliRewardsForReachedAge(null, 2, 1, new Set())).toEqual([]);
     const r2 = bengaliRewardsForReachedAge(fam, 2, 1, new Set());
     expect(r2.reduce((s, x) => s + x.count, 0)).toBe(2);
@@ -93,7 +93,7 @@ describe('19 个文明物理力学与反事实对照', () => {
     expect(bengaliRewardsForReachedAge(fam, 2, 1, new Set(r2.map((x) => x.tech)))).toEqual([]);
     expect(bengaliRewardsForReachedAge(fam, 2, -1, new Set())).toEqual([]);
     const archers = boById('archers-19');
-    expect(sim(archers, 'Bengalis').steps.at(-1)!.stock.food).toBeGreaterThan(sim(archers, 'Bengalis', withoutTechs('Bengalis', [847, 848, 849, 873])).steps.at(-1)!.stock.food);
+    expect(sim(archers, 'Bengalis').steps.at(-1)!.stock.food).toBeGreaterThan(sim(archers, 'Bengalis', withoutTechs('Bengalis', [847, 848, 849])).steps.at(-1)!.stock.food);
   });
 
   it('Chinese：6 村 -200F/-50W、TC 人口 +15、科技折扣仅作用于普通研究而不改升时代价', () => {

@@ -19,7 +19,7 @@ RESEARCH_SITES = (14, 22, 199, 202, 203, 55, 182, 278, 221, 279)
 # (civ, field_key, tech_ids, schema_kind: 'full' | 'spawn')
 CIV_TECH_SPECS = [
     ('Armenians', 'armenianTech', (949, 957, 958, 960, 961, 962, 963, 964, 965, 966), 'full'),
-    ('Bengalis', 'ageSpawn', (847, 848, 849, 873), 'spawn'),
+    ('Bengalis', 'ageSpawn', (847, 848, 849), 'spawn'),
     ('Chinese', 'chineseTech', (226, 302, 304, 350, 351, 352, 425), 'full'),
     ('Georgians', 'georgianTech', (925, 926, 934), 'full'),
     ('Gurjaras', 'gurjaraTech', (856, 857), 'full'),
@@ -184,7 +184,7 @@ class EcoCivs197ExportTests(unittest.TestCase):
         self.assertEqual(out['mapucheInfrastructure']['enable']['commands'][-1], UNKNOWN_CMD)
         for tid in range(1039, 1055):
             self.assertEqual(by_tech('Wei')[tid]['spawn']['commands'][-1], UNKNOWN_CMD)
-        for tid in (847, 848, 849, 873):
+        for tid in (847, 848, 849):
             self.assertEqual(by_tech('Bengalis')[tid]['ageSpawn']['commands'][-1], UNKNOWN_CMD)
         self.assertEqual([r for r in out['civEco']['Slavs'] if 'slavicTree' in r][0]['slavicTree']['commands'][-1], UNKNOWN_CMD)
 

@@ -871,6 +871,27 @@ def report_view(out, report):
     return '\n'.join(md) + '\n'
 
 
+def unreachable_hidden_techs(techs):
+    """基于 .dat 结构计算标准排位不可达的隐藏模式/起始时代科技及其依赖传播闭包。"""
+    bad = {
+        i for i, t in enumerate(techs)
+        if t['ResearchLocation'] == -1 and (bool(t.get('Cost')) or (t.get('ResearchTime') or 0) > 0)
+    }
+    while True:
+        added = set()
+        for i, t in enumerate(techs):
+            if i in bad:
+                continue
+            reqs = [x for x in t.get('RequiredTechs', []) if x >= 0]
+            cnt = t.get('RequiredTechCount', 0)
+            if reqs and cnt > 0 and any(x in bad for x in reqs) and len([x for x in reqs if x not in bad]) < cnt:
+                added.add(i)
+        if not added:
+            break
+        bad |= added
+    return bad
+
+
 def main():
     d = load(); U = d['Civs'][1]['Units']; T = d['Techs']
     units = json.load(open(ROOT / 'data/game/units.json')); techs = json.load(open(ROOT / 'data/game/techs.json'))
@@ -1004,6 +1025,7 @@ def main():
     }
     eco_tech_disabled = {str(tid): [] for tid in sorted(gather_eco_tech_ids)}
     # 文明经济效果
+    unreachable = unreachable_hidden_techs(T)
     out['civEco'] = {}
     for c in civs:
         k = dat_civ.get(c['en'], dat_civ.get({v: kk for kk, v in CIV_DAT.items()}.get(c['en'])))
@@ -1035,7 +1057,7 @@ def main():
             gurjara_context = c['en'] == 'Gurjaras' and i in GURJARA_CONTEXT_TECHS
             poles_context = c['en'] == 'Poles' and i in POLES_CONTEXT_TECHS
             roman_context = c['en'] == 'Romans' and i in ROMAN_CONTEXT_TECHS
-            if not (armenian_context or georgian_context or slavic_context or khmer_context or jurchen_context or chinese_context or mapuche_context or gurjara_context or poles_context or roman_context) and (t['Civ'] != k or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or '+ BL' in t['Name']): continue
+            if not (armenian_context or georgian_context or slavic_context or khmer_context or jurchen_context or chinese_context or mapuche_context or gurjara_context or poles_context or roman_context) and (t['Civ'] != k or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or '+ BL' in t['Name'] or i in unreachable): continue
             ef = decode(eff(d, t['EffectID']), T)
             if ef or armenian_context or georgian_context or slavic_context or khmer_context or jurchen_context or chinese_context or mapuche_context or gurjara_context or poles_context or roman_context:
                 row = {'source': 'bonus', 'tech': i, 'name': t['Name'], 'age': age_of(i), 'requires': [x for x in t['RequiredTechs'] if x >= 0], 'effects': ef}
@@ -1047,7 +1069,7 @@ def main():
                                     'researchTime': t['ResearchTime'], 'cost': t['Cost'],
                                     'commands': eff(d, t['EffectID'])}
                 # Bengali cap0 age rewards use a separate reviewed family; keep raw companions intact.
-                if c['en'] == 'Bengalis' and i in (847, 848, 849, 873):
+                if c['en'] == 'Bengalis' and i in (847, 848, 849):
                     row['ageSpawn'] = {'effectId': t['EffectID'], 'requiredCount': t['RequiredTechCount'],
                                        'researchLocation': t['ResearchLocation'], 'researchAt': t['ResearchAt'],
                                        'researchTime': t['ResearchTime'], 'cost': t['Cost'],

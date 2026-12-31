@@ -4,9 +4,9 @@ import { validateSpawnRewardFamily, type SpawnRewardRow, type WeiReward, type We
 
 export type BengaliSpawnContext = WeiSpawnContext;
 export type BengaliReward = WeiReward;
-const IDS = [847, 848, 849, 873];
-const TRIGGERS = [...AGE_TECH_IDS, 298];
-const AGES = [2, 3, 4, 1];
+const IDS = [847, 848, 849];
+const TRIGGERS = [...AGE_TECH_IDS];
+const AGES = [2, 3, 4];
 export const BENGALI_CONTEXT_REASON = '孟加拉时代赠村民缺少完整已核前置和生成命令，未计入';
 export const BENGALI_SPAWN_NOTE =
   '到达新时代时，每座已完成城镇中心赠送2个村民，直接加入开局任务分配；满住房仍计入赠送，普通训练继续受住房限制。住房政策未经当前版本客户端实测；具体出生位置、集结与驻扎未模拟。';

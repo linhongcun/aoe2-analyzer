@@ -114,7 +114,7 @@ import {
   type Stage1PrefixCache,
 } from './buildSimStage1Checkpoint';
 import type { CustomSimOptions, CustomTimelineTrace } from './customBuildPlanner/types';
-import { HOUSE_ID, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
+import { HOUSE_ID, isGsEcoRow, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
 import { effectiveGatherRate } from './gatherRate';
 import { georgianResearchSites, type GeorgianInfrastructure, type GeorgianRawTech } from './georgianEconomy';
 import type { GurjaraRawTech } from './gurjaraEconomy';
@@ -190,6 +190,7 @@ export interface EffectRow {
   source: string;
   age: number;
   tech?: number;
+  name?: string;
   requires?: number[];
   spawn?: WeiSpawnContext;
   ageSpawn?: BengaliSpawnContext;
@@ -554,6 +555,7 @@ function filterTimelineRows(eco: EcoData, civ: string, scope: ReturnType<typeof 
   return (eco.civEco[civ] ?? []).filter(
     (r) =>
       (includeTeam || r.source !== 'team') &&
+      !isGsEcoRow(r) &&
       mechanismRowAllowed(r, scope, uniqueMayanTree) &&
       mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
       techAtomicOk(r, scope),
@@ -3675,7 +3677,7 @@ const isHouse = (a: Action) => a.type === 'build' && a.building === HOUSE_ID;
 export function civNoHouses(eco: EcoData, civ: string): boolean {
   let bonus = 0;
   for (const r of eco.civEco[civ] ?? [])
-    if (r.age === 1 && r.source !== 'team') for (const e of r.effects) if (e.kind === 'res' && e.res === 4 && e.op === 'add') bonus += e.v ?? 0;
+    if (r.age === 1 && r.source !== 'team' && !isGsEcoRow(r)) for (const e of r.effects) if (e.kind === 'res' && e.res === 4 && e.op === 'add') bonus += e.v ?? 0;
   return 5 + bonus >= 200;
 }
 
@@ -3709,14 +3711,14 @@ export function noHouseCompare(civTl: BuildTimeline, genericTl: BuildTimeline, e
   if (!c || !g) return null;
   let startWoodDelta = 0;
   for (const r of eco.civEco[civ] ?? [])
-    if (r.age === 1 && r.source !== 'team') for (const e of r.effects) if (e.kind === 'res' && e.res === 92 && e.op === 'add') startWoodDelta += e.v ?? 0;
+    if (r.age === 1 && r.source !== 'team' && !isGsEcoRow(r)) for (const e of r.effects) if (e.kind === 'res' && e.res === 92 && e.op === 'add') startWoodDelta += e.v ?? 0;
   const housesSaved = genericTl.housePaidAt.filter((t) => t <= g.reachAt).length;
   return { earlierSec: r1(g.reachAt - c.reachAt), startWoodDelta, housesSaved, woodNet: housesSaved * (eco.buildings[HOUSE_ID]?.cost.Wood ?? 25) + startWoodDelta };
 }
 
 export function huntFoodMul(eco: EcoData, civ: string): number {
   const m = baseMods();
-  for (const r of eco.civEco[civ] ?? []) if (r.age === 1 && r.source !== 'team') applyEffects(m, r.effects.filter((e) => e.kind === 'res' && e.res === RES_HUNT_FOOD));
+  for (const r of eco.civEco[civ] ?? []) if (r.age === 1 && r.source !== 'team' && !isGsEcoRow(r)) applyEffects(m, r.effects.filter((e) => e.kind === 'res' && e.res === RES_HUNT_FOOD));
   return m.huntFoodMul;
 }
 export const animalFood = (eco: EcoData, civ: string, animal: string): number | undefined => {
@@ -3731,7 +3733,7 @@ export function gatherRate(eco: EcoData, civ: string, ecoTask: string, tiles: nu
   m.farmNoWalk = !!mechanism.farmNoWalk?.(scope);
   const uniqueMayanTree = hasUniqueMayanTree(eco);
   for (const r of eco.civEco[civ] ?? []) {
-    if (r.age === 1 && r.source !== 'team' && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismGatherMarkerAllowed(r, scope) && (!mechanism.atomicGather || techAtomicOk(r, scope))) {
+    if (r.age === 1 && r.source !== 'team' && !isGsEcoRow(r) && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismGatherMarkerAllowed(r, scope) && (!mechanism.atomicGather || techAtomicOk(r, scope))) {
       applyEffects(m, r.effects, rowApplication(civ, r, scope, 'gather', () => techAtomicOk(r, scope)));
     }
   }

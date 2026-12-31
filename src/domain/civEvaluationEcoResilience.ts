@@ -13,7 +13,7 @@ import { MARKET_DATA, marketHasGuilds } from './market';
 import type { Civ } from './types';
 
 export type EcoEffectLike = Omit<CivEcoRow['effects'][number], 'res'> & { res?: number | string };
-export type EcoRowLike = { age: number; source?: string; label?: string; name?: string; tech?: number; effects: readonly EcoEffectLike[] };
+export type EcoRowLike = { age: number; source?: string; label?: string; name?: string; tech?: number; requires?: readonly number[]; effects: readonly EcoEffectLike[] };
 
 export interface VillagerPopTechInfo {
   techId: number;

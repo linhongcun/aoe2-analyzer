@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
-import '../../src/data/mapModels';
+import { getMapPhysicalModel } from '../../src/data/mapModels';
+import { resolveDarkAgeVillagerSpeed } from '../../src/domain/blackForestTrial';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild } from '../../src/domain/buildSim';
 import type { CustomSimOptions } from '../../src/domain/customBuildPlanner';
+import { buildCivCampPhysicsSnapshot } from '../../src/domain/customBuildPlanner/planCampExpansion';
+import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner/validateGoal';
+import { resolveMapStartingAssets } from '../../src/domain/mapModel';
+import { runNomadFirstVillagerTrial } from '../../src/domain/nomadTrial';
 import {
   DEFAULT_INITIAL_SETUP_CONFIG, evaluateZeroTcOpening, getNomadModelProvider, registerNomadModelProvider,
   resolveOpeningState, START_CONFIG_SCHEMA_VERSION, START_PRESET_METAS, type InitialSetupConfig,
@@ -142,5 +147,80 @@ describe('sandboxStartConfig: 56 文明 × 5 预设与首城延迟全量核验',
       expect(openFor('Franks', nomadCfg, 'nomad').playability).toEqual({ kind: 'playable', mode: 'nomad_first_vil_trial' });
     } finally { registerNomadModelProvider(defaultProvider); }
     expect(getNomadModelProvider()).toBe(defaultProvider);
+  });
+
+  it('全 56 国标准/游牧起资与地图差值精确锁定、游牧首民对齐及非 GS 后缀 requires=[298] 合成注入免疫（issue 2751）', () => {
+    const stdExpected: Record<string, { food: number; wood: number; gold: number; stone: number }> = {
+      Aztecs: { food: 200, wood: 200, gold: 150, stone: 200 },
+      Chinese: { food: 0, wood: 150, gold: 100, stone: 200 },
+      Huns: { food: 200, wood: 100, gold: 100, stone: 200 },
+      Mayans: { food: 150, wood: 200, gold: 100, stone: 200 },
+      Persians: { food: 250, wood: 250, gold: 100, stone: 200 },
+      Sicilians: { food: 200, wood: 200, gold: 100, stone: 300 },
+      Tupi: { food: 225, wood: 225, gold: 125, stone: 225 },
+    };
+    const nomadExpected: Record<string, { food: number; wood: number; gold: number; stone: number }> = {
+      Chinese: { food: 0, wood: 425, gold: 100, stone: 300 },
+      Huns: { food: 200, wood: 375, gold: 100, stone: 300 },
+      Mayans: { food: 150, wood: 475, gold: 100, stone: 300 },
+    };
+    const baseStd = { food: 200, wood: 200, gold: 100, stone: 200 };
+    const baseNomad = { food: 200, wood: 475, gold: 100, stone: 300 };
+    const arena1v1 = getMapPhysicalModel('arena', '1v1')!;
+    const nomad1v1 = getMapPhysicalModel('nomad', '1v1')!;
+    // 注：立陶宛首 TC +100F（T697 Attr 57）属既有未建模边界，标准起步维持 200F；达罗毗荼标准/游牧木为 200/475，埃塞标准食/金为 200/100。
+    for (const c of civs) {
+      const expStd = stdExpected[c.en] ?? baseStd;
+      const expNomad = nomadExpected[c.en] ?? baseNomad;
+      const stdOpen = openFor(c.en, DEFAULT_INITIAL_SETUP_CONFIG);
+      const nomadOpen = openFor(c.en, { version: 1, preset: 'nomad', overrides: {} }, 'nomad');
+      expect(stdOpen.stock, `${c.en} standard`).toEqual(expStd);
+      expect(nomadOpen.stock, `${c.en} nomad`).toEqual(expNomad);
+      expect(nomadOpen.firstTcEffectiveCost, `${c.en} firstTc`).toEqual({ food: 0, wood: 275, gold: 0, stone: 100 });
+      const mapDelta = resolveMapStartingAssets(arena1v1, c.en, { core: CORE, trees: TREES }).startingResourceDeltas;
+      expect(mapDelta, `${c.en} mapDelta`).toEqual({
+        food: expStd.food - baseStd.food, wood: expStd.wood - baseStd.wood,
+        gold: expStd.gold - baseStd.gold, stone: expStd.stone - baseStd.stone,
+      });
+    }
+    expect(resolveMapStartingAssets(arena1v1, 'Dravidians', { core: CORE, trees: TREES }).startingResourceDeltas).toEqual({ food: 0, wood: 0, gold: 0, stone: 0 });
+    expect(resolveMapStartingAssets(arena1v1, 'Ethiopians', { core: CORE, trees: TREES }).startingResourceDeltas).toEqual({ food: 0, wood: 0, gold: 0, stone: 0 });
+
+    for (const civ of ['Generic', 'Dravidians', 'Ethiopians'] as const) {
+      const opening = openFor(civ, { version: 1, preset: 'nomad', overrides: {} }, 'nomad');
+      const trial = runNomadFirstVillagerTrial({ civ, tier: 'typical', opening, loom: 'none', targetAge: 3, eco: ECO_DATA, modelOverride: nomad1v1 });
+      expect(trial.status, civ).toBe('completed');
+      if (trial.status !== 'completed') continue;
+      expect(trial.startStock, `${civ} start`).toEqual(baseNomad);
+      expect(trial.afterTcDropStock, `${civ} drop`).toEqual(baseStd);
+      expect(trial.endStock, `${civ} end`).toEqual({ food: 150, wood: 200, gold: 100, stone: 200 });
+      expect([trial.tcDropAtSec, trial.tcCompleteAtSec, trial.firstVilQueueAtSec, trial.firstVilCompleteAtSec], `${civ} timing`).toEqual([
+        67.425, 157.425, 157.425, 182.425,
+      ]);
+    }
+
+    // 合成注入（无 GS 后缀、requires: [298]）：验证开局、游牧 TC workRate、黑森林与营地（Saracens 非 Generic 防短路假绿）
+    const injectedEco = structuredClone(ECO_DATA);
+    injectedEco.civEco.Generic = [
+      ...(injectedEco.civEco.Generic ?? []),
+      { source: 'bonus', tech: 9991, name: 'C-Bonus, hidden wood', age: 1, requires: [298], effects: [{ kind: 'res', res: 1, op: 'add', v: 200 }] } as never,
+      { source: 'bonus', tech: 9992, name: 'C-Bonus, hidden tc speed', age: 1, requires: [298], effects: [{ kind: 'attr', target: 'unit:109', attr: 'workRate', op: 'mul', v: 1.05 }] } as never,
+    ];
+    injectedEco.civEco.Saracens = [
+      ...(injectedEco.civEco.Saracens ?? []),
+      { source: 'bonus', tech: 9993, name: 'C-Bonus, hidden vil speed', age: 1, requires: [298], effects: [{ kind: 'attr', target: 'class:4', attr: 'speed', op: 'mul', v: 1.05 }] } as never,
+    ];
+    const gStdInj = resolveOpeningState({ config: DEFAULT_INITIAL_SETUP_CONFIG, civ: 'Generic', effectiveMapId: null, core: CORE, eco: injectedEco });
+    const gNomadInj = resolveOpeningState({ config: { version: 1, preset: 'nomad', overrides: {} }, civ: 'Generic', effectiveMapId: 'nomad', core: CORE, eco: injectedEco });
+    expect([gStdInj.stock.wood, gNomadInj.stock.wood]).toEqual([200, 475]);
+    const nomadInj = runNomadFirstVillagerTrial({ civ: 'Generic', tier: 'typical', opening: gNomadInj, loom: 'none', targetAge: 3, eco: injectedEco, modelOverride: nomad1v1 });
+    expect(nomadInj.status).toBe('completed');
+    if (nomadInj.status === 'completed') expect(nomadInj.firstVilCompleteAtSec).toBe(182.425);
+    expect(resolveDarkAgeVillagerSpeed('Saracens', injectedEco)).toBe(0.8);
+    const goalRes = validateCustomBuildGoal({ core: CORE, trees: TREES, eco: injectedEco }, { civ: 'Saracens', targetAge: 2, techs: { ecoTechs: [] }, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] });
+    expect(goalRes.ok).toBe(true);
+    if (goalRes.ok) {
+      expect(buildCivCampPhysicsSnapshot(injectedEco, goalRes.normalized, [], 1).byTask.wood.speed).toBe(0.8);
+    }
   });
 });

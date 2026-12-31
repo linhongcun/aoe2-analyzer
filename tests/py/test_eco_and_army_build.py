@@ -259,6 +259,37 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         for dead in ('396', '598'):
             self.assertEqual((ar['nodes'][dead]['enables'], ar['nodes'][dead]['combatUnits']), ([], []))
 
+    def test_unreachable_hidden_techs_closure_and_eco_guard(self):
+        # 1) 真实固定 .dat 不可达闭包命中非标准起始/后帝王与 GS 衍生行，且不误杀建筑影子/部分依赖/Loc=0 文明身份科技
+        techs = self.data['Techs']
+        bad = eco_build.unreachable_hidden_techs(techs)
+        self.assertTrue({298, 309, 311, 606, 636, 790, 791, 871, 872, 873, 310}.issubset(bad))
+        self.assertTrue({107, 307, 308, 722}.isdisjoint(bad))
+        self.assertTrue({45, 135, 1221}.isdisjoint(bad))
+        loc0_ids = {i for i, t in enumerate(techs) if t['ResearchLocation'] == 0}
+        self.assertGreaterEqual(len(loc0_ids), 62)
+        self.assertTrue(loc0_ids.isdisjoint(bad))
+
+        # 2) 已提交 data/game/eco.json civEco 共 258 行，零包含剔除 5 行及非标准起始依赖
+        all_rows = [r for rows in self.checked_eco['civEco'].values() for r in rows]
+        self.assertEqual(len(all_rows), 258)
+        for r in all_rows:
+            self.assertNotIn(r.get('tech'), {871, 872, 873, 790, 791})
+            self.assertTrue(set(r.get('requires', [])).isdisjoint({298, 309, 311, 636, 606}))
+
+        # 3) 合成用例：两跳依赖传播、部分依赖放行、reqs==[] 影子科技保护、Loc=0 非种子
+        synthetic = [
+            {'ResearchLocation': -1, 'Cost': [[0, 1, 1]], 'ResearchTime': 0, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 0},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 1, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 0},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 0, 'RequiredTechs': [0], 'RequiredTechCount': 1},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 0, 'RequiredTechs': [2], 'RequiredTechCount': 1},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 0, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 1},
+            {'ResearchLocation': 0, 'Cost': [[1, 1, 1]], 'ResearchTime': 5, 'RequiredTechs': [-1] * 6, 'RequiredTechCount': 0},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 0, 'RequiredTechs': [0, 4, 5], 'RequiredTechCount': 2},
+            {'ResearchLocation': -1, 'Cost': [], 'ResearchTime': 0, 'RequiredTechs': [1, 4], 'RequiredTechCount': 2},
+        ]
+        self.assertEqual(eco_build.unreachable_hidden_techs(synthetic), {0, 1, 2, 3, 7})
+
 
 if __name__ == '__main__':
     unittest.main()

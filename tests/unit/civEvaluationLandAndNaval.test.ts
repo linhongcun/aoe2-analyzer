@@ -104,7 +104,20 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
     for (const [en, e] of Object.entries(monkDirect)) expect([e.ownedTechs.length + e.missingTechs.length, 'gaps' in e], en).toEqual([10, false]);
     expect(monkDirect.Aztecs!.score).toBeGreaterThanOrEqual(9);
 
-    expect([isGsEcoRow({ name: 'C-Bonus, Cheap buildings' }), isGsEcoRow({ name: 'GS +2 villagers' }), isPostTcEcoRow({ name: 'Post-TC +50f' })]).toEqual([false, true, true]);
+    expect([
+      isGsEcoRow({ name: 'C-Bonus, Cheap buildings' }),
+      isGsEcoRow({ name: 'C-Bonus, buildings cost -15% w' }),
+      isGsEcoRow({ requires: [101], name: 'Feudal bonus' }),
+      isGsEcoRow({ name: 'GS +2 villagers' }),
+      isGsEcoRow({ label: 'GS +2 villagers' }),
+      isGsEcoRow({ name: 'gs lowercase' }),
+      isGsEcoRow({ requires: [298], name: 'C-Bonus, hidden wood' }),
+      isGsEcoRow({ requires: [309], name: 'Castle start bonus' }),
+      isGsEcoRow({ requires: [311], name: 'Imperial start bonus' }),
+      isGsEcoRow({ requires: [636], name: 'Post-Imperial start bonus' }),
+      isGsEcoRow({ requires: [606], name: 'Elite post-imp bonus' }),
+      isPostTcEcoRow({ name: 'Post-TC +50f' }),
+    ]).toEqual([false, false, false, true, true, true, true, true, true, true, true, true]);
     for (const ex of ['Armenians', 'Georgians', 'Gurjaras', 'Huns']) expect((ECO.civEco[ex] ?? []).filter(isExtraVillagerEcoRow)).toHaveLength(0);
     for (const inc of ['Chinese', 'Mayans', 'Bengalis', 'Wei']) expect((ECO.civEco[inc] ?? []).filter(isExtraVillagerEcoRow).length).toBeGreaterThan(0);
     expect([evaluateEconomyAxis(ctx, 4).Khmer!.score, evaluateEconomyAxis(ctx, 4).Persians!.score]).toEqual([7.2, 8.9]);

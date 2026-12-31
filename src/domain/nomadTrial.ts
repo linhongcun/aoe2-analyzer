@@ -11,7 +11,7 @@ import { simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, applyMod, baseMods, type Mods } from './buildSimEffects';
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, resolveBuilderMultiplier, rowApplication } from './buildSimMechanisms';
 import { createCashflowRecorder, partitionAge1RowsForZeroTc } from './buildSimOpening';
-import { TC_BY_AGE } from './gameIds';
+import { isGsEcoRow, TC_BY_AGE } from './gameIds';
 import type { DistanceTier, MapPhysicalModel } from './mapModelTypes';
 import { AGE_SHORT_ZH } from './ratings';
 import { isNomadTrialPublicEnabled } from './sandboxMapCapability';
@@ -51,6 +51,7 @@ function derivePostTcDarkMods(civ: string, eco: EcoData) {
     (r) =>
       r.age === 1 &&
       r.source !== 'team' &&
+      !isGsEcoRow(r) &&
       mechanismRowAllowed(r, scope, uniqueMayanTree) &&
       mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
       techAtomicOk(r, scope),

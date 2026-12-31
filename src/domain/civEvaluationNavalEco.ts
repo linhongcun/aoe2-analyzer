@@ -7,7 +7,7 @@ import { militaryTechAge } from './availabilityAge';
 import { buildingRankCategory } from './buildingCivRankMeta';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
 import { garrisonArrowsFor } from './civEvaluationDefense';
-import { isGsEcoRow } from './civEvaluationEco';
+import { isGsEcoRow } from './gameIds';
 import { hasBuildingAtAge, pushUnique, tierAtAge, type EcoEffectLike, type EcoRowLike } from './civEvaluationEcoResilience';
 import { cachedUnitRank } from './civEvaluationMilitary';
 import { techCostMultiplier } from './civEvaluationNavalCombat';
