@@ -1,13 +1,18 @@
 /** 黑森林双专题（窄口封墙 + 薄林切林）纯单方 DE 188329 实算单测（issue 2666）。 */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
+import rawStrategies from '../../data/content/map-strategies.json';
 import dataSources from '../../data/sources/data_sources.json';
 import rawMapModels from '../../data/game/mapModels.json';
+import { DAT } from '../../src/domain/datEffects';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
+import { resolveHighlightEvidence } from '../../src/domain/strategyEvidence';
+import type { StrategyCivHighlight } from '../../src/data/mapStrategies';
 import { buildCalibrationMeta } from '../../src/features/strategy/strategyFormatHelpers';
 import {
   buildBfChokeMatrix56,
@@ -164,5 +169,97 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     const meta1 = buildCalibrationMeta('黑森林', '1v1', m1, '主隘口与通道分布');
     expect(meta1.metaLine).toContain('非排位标准 2 人局');
     expect(meta1.warningLines.join(' ')).toContain('常规视野 26 局 / 探索视野 6 局');
+  });
+
+  it('derives Ethiopians Torsion Engines (T575) blast boost uniquely across 56x4 without importing unitAoeProfile (issue 2752)', () => {
+    const src = readFileSync('src/domain/strategyBlackForestChoke.ts', 'utf8');
+    expect(src).not.toMatch(/from\s+['"][^'"]*unitAoeProfile/u);
+    expect(src).not.toMatch(/0\.45/u);
+
+    const m4 = bfModel('4v4');
+    const hits: string[] = [];
+    for (const c of civs) {
+      for (const age of [1, 2, 3, 4] as const) {
+        const res = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, c.en, age, m4, CORE, trees);
+        if (res.blastTechBoost) hits.push(`${c.en}@${age}`);
+      }
+    }
+    expect(hits).toEqual(['Ethiopians@4']);
+
+    const eth4 = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Ethiopians', 4, m4, CORE, trees);
+    expect(eth4.onagerBlast).toBe(1.25);
+    expect(eth4.siegeOnagerBlast).toBe(1.5);
+    expect(eth4.bombardCannonBlast).toBe(0.5);
+    expect(eth4.blastTechBoost).toEqual({
+      techIds: [575],
+      techNames: [CORE.techById[575]!.zh],
+      researchBuildingZh: '城堡',
+      delta: 0.45,
+      byUnitId: {
+        550: { unitId: 550, base: 1.25, boosted: 1.7, delta: 0.45 },
+        588: { unitId: 588, base: 1.5, boosted: 1.95, delta: 0.45 },
+        36: { unitId: 36, base: 0.5, boosted: 0.95, delta: 0.45 },
+      },
+    });
+    expect(eth4.blastTechBoost!.techNames[0]).toBe('扭绞机');
+
+    for (const age of [1, 2, 3] as const) {
+      expect(computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Ethiopians', age, m4, CORE, trees).blastTechBoost).toBeUndefined();
+    }
+  });
+
+  it('applies team.eco building discounts in strategyEvidence for Vikings and Mayans with zero regression on remaining 270 highlights (issue 2752)', () => {
+    const findHighlight = (mapId: string, slug: string, civ: string) =>
+      rawStrategies.maps
+        .find((m) => m.mapId === mapId)!
+        .topics.find((t) => t.slug === slug)!
+        .highlights.find((h) => h.civ === civ)! as unknown as StrategyCivHighlight;
+
+    const vikEv = resolveHighlightEvidence(findHighlight('nomad', 'dock-boom', 'Vikings'), CORE, trees, 1, null);
+    expect(vikEv.dataBasis).toContain('船坞：维京实付 127.5 木（原价 150 木）');
+    expect(vikEv.sourceLabel).toBe('维京团队加成（船坞省木 15%）');
+
+    const mayEv = resolveHighlightEvidence(findHighlight('black-forest', 'chokepoint', 'Mayans'), CORE, trees, 4, null);
+    expect(mayEv.dataBasis).toContain('石墙：玛雅实付 2.5 石（原价 5 石）');
+    expect(mayEv.dataBasis).toContain('木栅栏：玛雅实付 1.5 木（原价 3 木）');
+
+    const byzBf = resolveHighlightEvidence(findHighlight('black-forest', 'chokepoint', 'Byzantines'), CORE, trees, 4, null);
+    const byzAr = resolveHighlightEvidence(findHighlight('arabia', 'feudal-pressure', 'Byzantines'), CORE, trees, 2, null);
+    for (const ev of [byzBf, byzAr]) {
+      expect(ev.condition).toBe('适用时代：黑暗时代起 · 所有建筑的生命值随时代提高（黑暗 +10%、封建 +20%、城堡 +30%、帝王 +40%）。');
+    }
+
+    const ethEv = resolveHighlightEvidence(findHighlight('black-forest', 'chokepoint', 'Ethiopians'), CORE, trees, 4, null);
+    expect(ethEv.dataBasis).toContain('扭绞机（帝王时代）');
+
+    const sicHighlight = findHighlight('nomad', 'close-neighbor', 'Sicilians');
+    expect(sicHighlight.summary).not.toContain('拍城楼与首堡全场最快');
+    expect(sicHighlight.summary).toContain('25.00 秒');
+    expect(sicHighlight.summary).toContain('24.00 秒');
+
+    // Verify team.eco affects ONLY Vikings nomad dock-boom and Mayans BF chokepoint among all 272 highlights
+    const changed: string[] = [];
+    let total = 0;
+    for (const map of rawStrategies.maps) {
+      for (const topic of map.topics) {
+        for (const h of topic.highlights) {
+          total += 1;
+          const age = (h.evidenceRef.minAge ?? 1) as 1 | 2 | 3 | 4;
+          const withTeam = resolveHighlightEvidence(h as unknown as StrategyCivHighlight, CORE, trees, age, null);
+          const origEco = DAT.civs[h.civ]!.team.eco;
+          try {
+            DAT.civs[h.civ]!.team.eco = [];
+            const withoutTeam = resolveHighlightEvidence(h as unknown as StrategyCivHighlight, CORE, trees, age, null);
+            if (JSON.stringify(withTeam) !== JSON.stringify(withoutTeam)) {
+              changed.push(`${map.mapId}:${topic.slug}:${h.column}:${h.civ}`);
+            }
+          } finally {
+            DAT.civs[h.civ]!.team.eco = origEco;
+          }
+        }
+      }
+    }
+    expect(total).toBe(272);
+    expect(changed.sort()).toEqual(['black-forest:chokepoint:A:Mayans', 'nomad:dock-boom:C:Vikings']);
   });
 });

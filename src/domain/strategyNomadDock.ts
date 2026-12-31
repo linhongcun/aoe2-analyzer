@@ -20,7 +20,7 @@ import {
 import type { ResolvedEvidenceDetail } from './strategyEvidence';
 import type { StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
-import { unitCost } from './unitCost';
+import { isUnitCostAttribute, unitCost } from './unitCost';
 
 export type FishDistanceTier = 'nearest1' | 'nearest2' | 'nearest3';
 export const NOMAD_DOCK_OWN_QUERY_KEYS = ['boats', 'ftier', 'fdist', 'fsrc', 'min'] as const;
@@ -78,7 +78,7 @@ export interface NomadDockComputation {
   readonly timeline: readonly NomadDockTimelinePoint[];
   readonly selectedMinutePoint: NomadDockTimelinePoint | null;
   readonly compareCivRows: readonly NomadDockCivCompareRow[];
-  readonly isVikingsNoWoodDiscount: boolean;
+  readonly teamDockDiscountApplied: boolean;
   readonly isMalayFishTrapNote: boolean;
 }
 
@@ -93,6 +93,7 @@ export interface NomadDockMatrixRow {
   readonly foodPerShipPerMin: number | null;
   readonly goldPerShipPerMin: number;
   readonly payback4Min: number | null;
+  readonly teamDockDiscountApplied: boolean;
   readonly hasDemoRaft: boolean;
   readonly hasFireGalley: boolean;
   readonly uniqueWarships: readonly string[];
@@ -282,9 +283,21 @@ export function computeDarkAgeDeepFishRates(
   return { foodPerShipPerMin, goldPerShipPerMin: foodPerShipPerMin * varangianGold, ratioGold: varangianGold };
 }
 
+/** 读取己方团队船坞费用效果（issue 2752：对齐 civEvaluationNavalEco / construction / strategyBlackForestChoke）。 */
+function resolveTeamDockWoodQuote(core: Core, civEn: string): { readonly cost: number; readonly teamDiscountApplied: boolean } {
+  const dock = core.buildingById[45]!;
+  const teamCostEco = (DAT.civs[civEn]?.team?.eco ?? []).filter((e) => isUnitCostAttribute(e.a));
+  const teamTechs = teamCostEco.length
+    ? [{ id: 0, en: `${civEn}-team`, zh: '团队加成', effects: teamCostEco }]
+    : [];
+  const baseCost = unitCost(dock, civEn, 1, []).cost.Wood ?? 150;
+  const effCost = unitCost(dock, civEn, 1, teamTechs).cost.Wood ?? baseCost;
+  return { cost: effCost, teamDiscountApplied: effCost < baseCost - EPS };
+}
+
 function buildCivRow(core: Core, civEn: string, fishDist: number | null, boats: number, farmWood: number, farmFood: number): NomadDockCivCompareRow {
   const civZh = civByEn(civEn)?.zh ?? civEn;
-  const dockWood = unitCost(core.buildingById[45]!, civEn, 1, []).cost.Wood ?? 150;
+  const dockWood = resolveTeamDockWoodQuote(core, civEn).cost;
   const boatWood = unitCost(core.unitById[13]!, civEn, 1, []).cost.Wood ?? 75;
   const totalWood = dockWood + boats * boatWood;
   const baseTt = core.unitById[13]?.tt ?? 40;
@@ -314,7 +327,8 @@ export function computeNomadDock(
   const baselineTotalWood = baselineDockWood + state.boats * baselineBoatWood;
   const baseTrainTimeSec = core.unitById[13]?.tt ?? 40;
 
-  const dockWood = unitCost(core.buildingById[45]!, civ, 1, []).cost.Wood ?? baselineDockWood;
+  const dockQuote = resolveTeamDockWoodQuote(core, civ);
+  const dockWood = dockQuote.cost;
   const boatWood = unitCost(core.unitById[13]!, civ, 1, []).cost.Wood ?? baselineBoatWood;
   const totalWoodInvest = dockWood + state.boats * boatWood;
   const trainTimeSec = baseTrainTimeSec / resolveDockWorkRateMulDark(civ);
@@ -336,7 +350,7 @@ export function computeNomadDock(
       fullFleetFoodPerMin: null, farmersEq: null, woodSavedPerMin: null, paybackMinutes: null,
       timeline: [], selectedMinutePoint: null,
       compareCivRows: SPOTLIGHT_CIVS.map((en) => buildCivRow(core, en, null, state.boats, farmWood, farmFood)),
-      isVikingsNoWoodDiscount: civ === 'Vikings',
+      teamDockDiscountApplied: dockQuote.teamDiscountApplied,
       isMalayFishTrapNote: civ === 'Malay',
     };
   }
@@ -375,7 +389,7 @@ export function computeNomadDock(
     selfShipFoodPerMin, selfShipGoldPerMin,
     fullFleetFoodPerMin, farmersEq, woodSavedPerMin, paybackMinutes,
     timeline, selectedMinutePoint, compareCivRows,
-    isVikingsNoWoodDiscount: civ === 'Vikings',
+    teamDockDiscountApplied: dockQuote.teamDiscountApplied,
     isMalayFishTrapNote: civ === 'Malay',
   };
 }
@@ -419,7 +433,8 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
   const baseTt = core.unitById[13]?.tt ?? 40;
 
   return civs.map((c) => {
-    const dockWood = unitCost(core.buildingById[45]!, c.en, 1, []).cost.Wood ?? 150;
+    const dockQuote = resolveTeamDockWoodQuote(core, c.en);
+    const dockWood = dockQuote.cost;
     const boatWood = unitCost(core.unitById[13]!, c.en, 1, []).cost.Wood ?? 75;
     const totalWood4 = dockWood + 4 * boatWood;
     const trainTimeSec = baseTt / resolveDockWorkRateMulDark(c.en);
@@ -447,7 +462,7 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
       dockWood, boatWood, totalWood4, trainTimeSec,
       foodPerShipPerMin: rates?.foodPerShipPerMin ?? null,
       goldPerShipPerMin: rates?.goldPerShipPerMin ?? 0,
-      payback4Min, hasDemoRaft, hasFireGalley,
+      payback4Min, teamDockDiscountApplied: dockQuote.teamDiscountApplied, hasDemoRaft, hasFireGalley,
       uniqueWarships: unique.base,
       uniqueWarshipsFull: unique.full,
       hasGalleon, hasFastFireShip, hasHeavyDemoShip, hasShipwright, hasDryDock, warshipBonusNote,

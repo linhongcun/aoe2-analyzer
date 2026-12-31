@@ -301,6 +301,20 @@ export function StrategyNomadDockResults({
 
   const selPt = res.selectedMinutePoint;
   const obsGap = res.totalWoodInvest - selPt.woodSavedEq;
+  const dockDiscountPct = res.baselineDockWood > 0 ? Math.round((1 - res.dockWood / res.baselineDockWood) * 100) : 0;
+  const maliRow = res.compareCivRows.find((r) => r.civEn === 'Malians');
+  const isVikingsDefaultTieThird = civ === 'Vikings'
+    && res.teamDockDiscountApplied
+    && model?.matchSize === '1v1'
+    && state.fishTier === 'nearest1'
+    && state.fishDist.source === 'sample_default'
+    && state.boats === 4
+    && res.effectiveFishDist !== null
+    && Math.abs(res.effectiveFishDist - 3.71) < 1e-6
+    && res.paybackMinutes !== null
+    && maliRow?.paybackMinutes !== null
+    && maliRow?.paybackMinutes !== undefined
+    && Math.abs(res.paybackMinutes - maliRow.paybackMinutes) < 1e-9;
   const handleSelectMinute = (pt: { readonly selectable: boolean; readonly commitValue?: number }) => {
     if (!pt.selectable || pt.commitValue === undefined) return;
     const nextMin = Math.min(60, Math.max(1, Math.round(pt.commitValue)));
@@ -332,8 +346,17 @@ export function StrategyNomadDockResults({
             附产 <span className="num nw">+{fmt2(res.selfShipGoldPerMin)} 金/分/船</span>，不抵木耗
           </span>
         )}
-        {res.isVikingsNoWoodDiscount && (
-          <p className="st-note-info">维京在黑暗时代没有船坞或渔船木费折扣。</p>
+        {res.teamDockDiscountApplied && (
+          <p className="st-note-info">
+            黑暗时代起，团队加成让船坞省木 <span className="num nw">{dockDiscountPct}%</span>，实付{' '}
+            <span className="num nw">{fmtWood(res.dockWood)} 木</span>。渔船仍为{' '}
+            <span className="num nw">{fmtWood(res.boatWood)} 木</span>。
+            {isVikingsDefaultTieThird && (
+              <>
+                <span className="num nw">4 船</span>回本与马里并列<span className="num nw">第 3 快</span>。
+              </>
+            )}
+          </p>
         )}
         {res.isMalayFishTrapNote && (
           <p className="st-note-info">马来养鱼场从封建时代起可用，未计入本题。</p>

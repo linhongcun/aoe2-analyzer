@@ -72,13 +72,16 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await openRoute(page, '/strategy?map=black-forest&topic=tree-cut&civ=Franks&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('当前时代没有可用路线。');
 
-  // Nomad dock-boom (Italians 15.35, Persians 38.10s, Varangians gold separate, Vikings no discount, Malay note)
+  // Nomad dock-boom (Italians 15.35, Persians 38.10s, Varangians gold separate, Vikings team dock -15%, Malay note)
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Italians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('约 15.35 分钟省回木耗');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Varangians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('2.17 金/分');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Vikings', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
-  await expect(page.locator('#strategy-results')).toContainText('维京在黑暗时代没有船坞或渔船木费折扣。');
+  await expect(page.locator('#strategy-results')).toContainText('黑暗时代起，团队加成让船坞省木 15%，实付 127.5 木。渔船仍为 75 木。4 船回本与马里并列第 3 快。');
+  await expect(page.locator('#strategy-results')).toContainText('427.5 木');
+  await expect(page.locator('#strategy-results')).toContainText('16.08 分钟');
+  await expect(page.locator('#strategy-results')).not.toContainText('没有船坞或渔船木费折扣');
   await openRoute(page, '/strategy?map=nomad&topic=dock-boom&civ=Malay', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('马来养鱼场从封建时代起可用，未计入本题。');
 
@@ -311,6 +314,11 @@ test('R1 regressions: hill static KPI, monk no-2D, fixed evidence, dock unique s
     const cmp = await openCmpCivRowAndEvidence(page, zh, en);
     await expect(cmp.row).toContainText('维京长船（城堡）');
     await expect(cmp.row).toContainText('大型战舰');
+    if (en === 'Vikings') {
+      await expect(cmp.row).toContainText('团队船坞省木 15%');
+      await expect(cmp.row).toContainText('船坞 127.5 木 · 渔船 75 木 · 团队折扣自黑暗时代起生效');
+      await expect(cmp.panel).toContainText('船坞：维京实付 127.5 木（原价 150 木）');
+    }
     await expect(cmp.panel).toContainText('帝王水军：');
     await expect(cmp.panel).toContainText('战船加成：');
   }

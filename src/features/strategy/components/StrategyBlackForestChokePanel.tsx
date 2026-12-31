@@ -6,6 +6,7 @@ import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTyp
 import {
   BF_CHOKE_WIDTH_PRESETS,
   computeBfChoke,
+  type BfChokeBlastSlotId,
   type BfChokeState,
   type ChokeWallKind,
 } from '../../../domain/strategyBlackForestChoke';
@@ -254,12 +255,16 @@ export function StrategyBlackForestChokeResults({
   const sel = res.selectedWall;
   const resUnitZh = sel.resourceKey === 'Stone' ? '石' : '木';
   const wallZh = state.wall === 'stone' ? '石墙' : '木栅栏';
-  const blastItems: string[] = [];
-  if (res.onagerBlast !== null) blastItems.push(`中型投石车 ${res.onagerBlast.toFixed(2)} 格`);
-  if (res.siegeOnagerBlast !== null) blastItems.push(`重型投石车 ${res.siegeOnagerBlast.toFixed(2)} 格`);
-  if (res.heavyRocketCartBlast !== null) blastItems.push(`重型火箭推车 ${res.heavyRocketCartBlast.toFixed(2)} 格`);
-  if (res.houfniceBlast !== null) blastItems.push(`榴弹炮 ${res.houfniceBlast.toFixed(2)} 格`);
-  if (res.bombardCannonBlast !== null) blastItems.push(`手推炮 ${res.bombardCannonBlast.toFixed(2)} 格`);
+  const blastSlots: readonly { readonly id: BfChokeBlastSlotId; readonly label: string; readonly base: number | null }[] = [
+    { id: 550, label: '中型投石车', base: res.onagerBlast },
+    { id: 588, label: '重型投石车', base: res.siegeOnagerBlast },
+    { id: 1907, label: '重型火箭推车', base: res.heavyRocketCartBlast },
+    { id: 1709, label: '榴弹炮', base: res.houfniceBlast },
+    { id: 36, label: '手推炮', base: res.bombardCannonBlast },
+  ];
+  const activeBlastSlots = blastSlots.filter((s): s is { id: BfChokeBlastSlotId; label: string; base: number } => s.base !== null);
+  const blastBoost = res.blastTechBoost;
+  const hasAnyBlastBoost = Boolean(blastBoost && activeBlastSlots.some((s) => blastBoost.byUnitId[s.id]));
 
   return (
     <>
@@ -381,10 +386,55 @@ export function StrategyBlackForestChokeResults({
       <section className="st-card" aria-label="帝王推进与远射">
         <h2>帝王推进与远射</h2>
         <p className="st-muted">
-          {blastItems.length > 0 ? `当前时代溅射半径：${blastItems.join('、')}` : '当前时代无已核实圆形溅射单位。'}
-          {res.scorpionPassThrough ? ' 重型弩炮具备直线贯穿。' : ''}
+          {activeBlastSlots.length === 0 ? (
+            '当前时代无已核实圆形溅射单位。'
+          ) : hasAnyBlastBoost ? (
+            <>
+              当前时代溅射半径：
+              {activeBlastSlots.map((s) => {
+                const item = blastBoost?.byUnitId[s.id];
+                return (
+                  <span key={s.id}>
+                    <br />
+                    {s.label} 基础 <span className="num nw">{s.base.toFixed(2)} 格</span>
+                    {item && (
+                      <>
+                        ，研究后 <span className="num nw">{item.boosted.toFixed(2)} 格</span>
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+            </>
+          ) : (
+            <>
+              当前时代溅射半径：
+              {activeBlastSlots.map((s, idx) => (
+                <span key={s.id}>
+                  {idx > 0 ? '、' : ''}
+                  {s.label} <span className="num nw">{s.base.toFixed(2)} 格</span>
+                </span>
+              ))}
+            </>
+          )}
+          {res.scorpionPassThrough ? (
+            hasAnyBlastBoost ? (
+              <>
+                <br />
+                重型弩炮具备直线贯穿。
+              </>
+            ) : (
+              ' 重型弩炮具备直线贯穿。'
+            )
+          ) : null}
         </p>
         <div className="st-bf-access-list">
+          {blastBoost && (
+            <span className="st-bf-tag is-accent">
+              需在{blastBoost.researchBuildingZh}研究「{blastBoost.techNames.join('、')}」 · 半径{' '}
+              <span className="num nw">+{blastBoost.delta.toFixed(2)} 格</span>
+            </span>
+          )}
           <span className="st-bf-tag is-accent">帝王推进：{imp.pushText}</span>
           <span className="st-bf-tag">帝王远射：{imp.rangedText}</span>
           <span className={`st-bf-tag${imp.hasFortifiedWall ? '' : ' is-warn'}`}>

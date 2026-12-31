@@ -66,9 +66,9 @@ test('dock-boom SVG timeline, Mayans precision, Varangians side-yield, bad min m
   await page.locator('#dock-timeline-chart').getByRole('button', { name: '查看逐点读数' }).click();
   await expect(page.locator('#dock-timeline-chart table')).toContainText('第 4 艘下水');
 
-  // Featured 9 civs + Mayans subNote + 4-decimal evidence
+  // Featured 10 civs (incl. Vikings team dock -15%) + Mayans subNote + 4-decimal evidence
   await page.locator('#strategy-civ-matrix').getByRole('button', { name: '有渔业/经济加成' }).click();
-  await expect(page.locator('#strategy-civ-matrix .st-cmp-row')).toHaveCount(9);
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-row')).toHaveCount(10);
   const mayanRow = page.locator('#strategy-civ-matrix tr[data-civ-en="Mayans"]');
   await expect(mayanRow).toContainText('快不到 0.01 分');
   await mayanRow.locator('button[data-civ-ev="Mayans"]').click();
@@ -185,6 +185,54 @@ test('close-neighbor gap alerts, discrete milestones, Sicilians donjon, and feud
   await expect(gurRow).toContainText('不适用（封建无攻城器）');
   await gurRow.locator('button[data-civ-ev="Gurjaras"]').click();
   await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).not.toContainText('57.0 秒');
+});
+
+test('issue 2752 facts: Vikings tie-3rd toggle, Byzantines dark HP evidence, Sicilians donjon note, Ethiopians Torsion Engines blast boost', async ({ page }) => {
+  // Vikings 1v1 default shows tie-3rd; switching to 2v2 removes tie-3rd while keeping team discount
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&size=1v1&civ=Vikings', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const hero = page.locator('#strategy-results .st-answer-hero');
+  await expect(hero).toContainText('黑暗时代起，团队加成让船坞省木 15%，实付 127.5 木。渔船仍为 75 木。4 船回本与马里并列第 3 快。');
+  const vikRow = page.locator('#strategy-civ-matrix tr[data-civ-en="Vikings"]');
+  await vikRow.locator('button[data-civ-ev="Vikings"]').click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('船坞：维京实付 127.5 木（原价 150 木）');
+  await openRoute(page, '/strategy?map=nomad&topic=dock-boom&size=2v2&civ=Vikings', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await expect(hero).toContainText('黑暗时代起，团队加成让船坞省木 15%，实付 127.5 木。渔船仍为 75 木。');
+  await expect(hero).not.toContainText('并列第 3 快');
+  await expect(hero).toContainText('15.69 分钟');
+
+  // Sicilians close-neighbor evidence matches 25.00s vs 24.00s
+  await openRoute(page, '/strategy?map=nomad&topic=close-neighbor&size=1v1&civ=Sicilians&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.locator('#strategy-civ-matrix tr[data-civ-en="Sicilians"] button[data-civ-ev="Sicilians"]').click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('8 民建城楼需 25.00 秒，慢于普通箭塔的 24.00 秒');
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).not.toContainText('拍城楼与首堡全场最快');
+
+  // Byzantines chokepoint evidence starts from Dark Age without duplicate prefix
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Byzantines&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  await page.locator('#strategy-civ-matrix tr[data-civ-en="Byzantines"] button[data-civ-ev="Byzantines"]').click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('适用时代：黑暗时代起 · 所有建筑的生命值随时代提高');
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).not.toContainText('黑暗时代起 · 黑暗时代起');
+
+  // Celts Imperial Age has no blastTechBoost tag or boosted values
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Celts&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const celtBlastCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
+  await expect(celtBlastCard).not.toContainText('扭绞机');
+  await expect(celtBlastCard).not.toContainText('研究后');
+
+  // Ethiopians Imperial Age shows Torsion Engines (扭绞机) parallel blast lines and accent tag
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Ethiopians&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const blastCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
+  await expect(blastCard).toContainText('中型投石车 基础 1.25 格，研究后 1.70 格');
+  await expect(blastCard).toContainText('重型投石车 基础 1.50 格，研究后 1.95 格');
+  await expect(blastCard).toContainText('手推炮 基础 0.50 格，研究后 0.95 格');
+  await expect(blastCard.locator('.st-bf-access-list .st-bf-tag.is-accent').first()).toContainText('需在城堡研究「扭绞机」 · 半径 +0.45 格');
+  await expect(blastCard).not.toContainText('扭力机');
+  await page.locator('#strategy-civ-matrix tr[data-civ-en="Ethiopians"] button[data-civ-ev="Ethiopians"]').click();
+  await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('扭绞机（帝王时代）');
+
+  // Castle Age hides boost tag & boosted values
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Ethiopians&age=3', '#strategy-results', { viewport: { width: 390, height: 844 }, waitFonts: true });
+  await expect(blastCard).not.toContainText('扭绞机');
+  await expect(blastCard).not.toContainText('研究后');
 });
 
 test('all 4 BF/Nomad topics pass 4 widths x light/dark zero overflow, .num.nw, 44px targets, and Axe', async ({ page }) => {
