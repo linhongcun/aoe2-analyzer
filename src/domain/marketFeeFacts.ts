@@ -3,7 +3,7 @@
  * 行会、铸币术、银行业只读 effects.json 对应科技，并与 eco.json ecoTechs 的同一条 set 对上。
  * 萨拉森市场文明奖只读 eco.json civEco.Saracens，并与 effects.json 里同一条文明奖对上。
  * 默认 30% 不在这两份导出的基准 set 里，只标 UGC 资源 78 / 46（核对 2026-11-07）。
- * 意大利丝绸之路（资源 78 设为 0.1）不在本条范围，读取时不扫其它科技。
+ * DE .dat 改资源 78（交易费）严格仅 3 条：行会 15（0.15）、萨拉森 355（0.05）、印度斯坦大干道 506（0.1，见 eco.civEcoTechs['506']）。
  */
 import { DAT, type DatFile } from './datEffects';
 import { ECO } from '../data/eco';
@@ -17,6 +17,8 @@ export const BANKING_TECH_ID = 17;
 export const SARACEN_MARKET_TECH = 355;
 export const SARACENS_EN = 'Saracens';
 export const MARKET_FEE_TECH_IDS = [GUILDS_TECH_ID, COINAGE_TECH_ID, BANKING_TECH_ID] as const;
+export const GRAND_TRUNK_ROAD_TECH_ID = 506;
+export const HINDUSTANIS_EN = 'Hindustanis';
 
 /** UGC Resources。默认交易费 / 进贡税只来自这里，站内导出没有基准 set。 */
 export const UGC_MARKET_HREF = 'https://ugc.aoe2.rocks/general/resources/resources/';
@@ -44,6 +46,7 @@ interface MarketCivRow {
 export interface MarketEco {
   meta?: { patch?: unknown };
   ecoTechs?: Record<string, MarketEcoTech | null | undefined>;
+  civEcoTechs?: Record<string, MarketEcoTech | null | undefined>;
   civEco?: Record<string, unknown>;
 }
 
@@ -66,6 +69,7 @@ export interface MarketFeeFacts {
   guilds: MarketRate | null;
   coinage: MarketRate | null;
   banking: MarketRate | null;
+  hindustanisGtr: (MarketRate & { tech: number }) | null;
   saracens: (MarketRate & { tech: number }) | null;
 }
 
@@ -163,6 +167,13 @@ function saracenRate(file: DatFile, eco: MarketEco): MarketFeeFacts['saracens'] 
   return { ...rate(TRADE_FEE_RES, fromEco), tech: SARACEN_MARKET_TECH };
 }
 
+function hindustanisGtrRate(file: DatFile, eco: MarketEco): MarketFeeFacts['hindustanisGtr'] {
+  const fromEffects = singleSet(techById(file, GRAND_TRUNK_ROAD_TECH_ID)?.eco, TRADE_FEE_RES);
+  const fromEco = singleSet(eco.civEcoTechs?.[String(GRAND_TRUNK_ROAD_TECH_ID)]?.effects, TRADE_FEE_RES);
+  if (fromEffects == null || fromEffects !== fromEco) return null;
+  return { ...rate(TRADE_FEE_RES, fromEffects), tech: GRAND_TRUNK_ROAD_TECH_ID };
+}
+
 function ugcDefault(res: number, baselineExported: boolean): MarketDefault | null {
   if (baselineExported) return null;
   return { ...rate(res, UGC_DEFAULT_RATE), source: 'ugc' };
@@ -178,6 +189,7 @@ export function marketFeeFacts(file: DatFile = DAT, eco: MarketEco = ECO): Marke
     guilds: techRate(file, eco, GUILDS_TECH_ID, TRADE_FEE_RES),
     coinage: techRate(file, eco, COINAGE_TECH_ID, TRIBUTE_TAX_RES),
     banking: techRate(file, eco, BANKING_TECH_ID, TRIBUTE_TAX_RES),
+    hindustanisGtr: hindustanisGtrRate(file, eco),
     saracens: saracenRate(file, eco),
   };
 }

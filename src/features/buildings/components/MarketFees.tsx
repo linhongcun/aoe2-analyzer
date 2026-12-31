@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
@@ -8,12 +8,13 @@ import { useSuppressAnchorOnHistoryPop } from '../../../shared/utils/routeScroll
 import {
   BANKING_TECH_ID,
   COINAGE_TECH_ID,
+  GRAND_TRUNK_ROAD_TECH_ID,
   GUILDS_TECH_ID,
+  HINDUSTANIS_EN,
   MARKET_BUILDING_ID,
   SARACENS_EN,
   UGC_MARKET_CHECKED,
   UGC_MARKET_HREF,
-  formatMarketRate,
   marketFeeFacts,
   type MarketFeeFacts,
   type MarketRate,
@@ -33,11 +34,12 @@ function TechName({ id }: { id: number }) {
   return <>{core?.techById[id]?.zh ?? String(id)}</>;
 }
 
-function SetClause({ before, rate }: { before: ReactNode; rate: MarketRate | null }) {
-  if (!rate) return <span>{before}待确认。</span>;
-  // 保持「）把资源」之间没有换行空格。
-  // prettier-ignore
-  return <span>{before}把资源 <span className="detail-number num nw">{rate.res}</span> 设为 <span className="detail-number num nw">{formatMarketRate(rate.value)}。</span></span>;
+function formatPatchLabel(patch: string | null): string | null {
+  if (!patch) return null;
+  const trimmed = patch.trim();
+  if (!trimmed) return null;
+  const match = /DE\s+Update\s+(\d+)/i.exec(trimmed);
+  return match ? `DE 更新 ${match[1]}` : trimmed;
 }
 
 /**
@@ -65,6 +67,8 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
   if (!shown) return null;
   const data = facts ?? marketFeeFacts();
   const civ = civByEn(SARACENS_EN)?.zh ?? SARACENS_EN;
+  const hindustanis = civByEn(HINDUSTANIS_EN)?.zh ?? HINDUSTANIS_EN;
+  const patchLabel = formatPatchLabel(data.patch);
   return (
     <div id={MARKET_FEE_ANCHOR}>
       <DetailSection title="交易费与进贡税">
@@ -85,6 +89,15 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
               </dt>
               <dd>
                 <Rate rate={data.guilds} />
+              </dd>
+            </div>
+            <div data-step="hindustanis-gtr">
+              <dt>
+                {hindustanis}（
+                <TechName id={GRAND_TRUNK_ROAD_TECH_ID} />）
+              </dt>
+              <dd>
+                <Rate rate={data.hindustanisGtr} />
               </dd>
             </div>
             <div data-step="saracens">
@@ -132,22 +145,16 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
             </p>
           )}
           <p className="note" data-t="market-fee-export">
-            <SetClause before="行会" rate={data.guilds} />
-            <SetClause before="铸币术" rate={data.coinage} />
-            <SetClause before="银行业" rate={data.banking} />
-            {data.saracens ? (
-              // prettier-ignore
-              <SetClause before={<>{civ}市场文明奖（civEco tech <span className="detail-number num nw">{data.saracens.tech}）</span></>} rate={data.saracens} />
-            ) : (
-              <>{civ}市场文明奖待确认。</>
-            )}
-            {data.patch ? (
+            研究行会可降低交易费。
+            {data.hindustanisGtr ? (
               <>
-                来源：effects.json 与 eco.json civEco · <span className="detail-number num nw">{data.patch}。</span>
+                印度斯坦研究城堡时代特色科技「大干道」后，交易费降至 <span className="detail-number num nw">{data.hindustanisGtr.percent}</span>。
               </>
             ) : (
-              <>版本待确认。</>
+              '印度斯坦研究「大干道」后的交易费待确认。'
             )}
+            萨拉森自带交易费减免。铸币术降低进贡税，银行业免除进贡税。以上效果来自游戏数据（
+            {patchLabel ? <span className="num nw">{patchLabel}</span> : '版本待确认'}）。
           </p>
           <div className="community-tool-row ds-row-wrap">
             <Link className="community-tool-entry market-budget-primary" to="/market" data-testid="market-fees-budget-entry">
@@ -156,6 +163,9 @@ export function MarketFees({ buildingId, facts }: { buildingId: number; facts?: 
             </Link>
             <Link className="community-tool-entry" to={`/tech/${GUILDS_TECH_ID}`}>
               <TechName id={GUILDS_TECH_ID} />
+            </Link>
+            <Link className="community-tool-entry" to={`/tech/${GRAND_TRUNK_ROAD_TECH_ID}`}>
+              <TechName id={GRAND_TRUNK_ROAD_TECH_ID} />
             </Link>
             <Link className="community-tool-entry" to={`/tech/${COINAGE_TECH_ID}`}>
               <TechName id={COINAGE_TECH_ID} />

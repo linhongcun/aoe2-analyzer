@@ -31,6 +31,13 @@ export default function BuildingSimulator({ b, focusUnlock, onClearFocusUnlock, 
   const civ = requested && uniqueCivs.includes(requested) ? requested : null;
   const unavailable = !civ && Boolean(requested && civByEn(requested));
   const hasLegacyTeam = q.has('team');
+  const tcBasisNotice = b.id === 109 ? (
+    <p className="bd-inline-notice" data-t="sim-tc-basis">
+      <span>
+        单个村民建造城镇中心的基础工期为 <span className="num nw">150 秒</span>，黑暗时代按首座计算，封建时代库曼按增建、其余文明按首座，城堡时代起均按增建计算。
+      </span>
+    </p>
+  ) : null;
 
   useEffect(() => {
     if (!civ || !hasLegacyTeam) return;
@@ -51,6 +58,7 @@ export default function BuildingSimulator({ b, focusUnlock, onClearFocusUnlock, 
             onChange={(en) => { if (en) nav({ pathname: `/building/${b.id}`, search: patchBuildingSearch(loc.search, { tab: 'sim', civ: en }) }, { replace: true }); }}
           />
         </div>
+        {tcBasisNotice}
       </div>
     );
   }
@@ -156,6 +164,7 @@ export default function BuildingSimulator({ b, focusUnlock, onClearFocusUnlock, 
       )}
       {cascadeNotice && <p className="bd-inline-notice" role="status" aria-live="polite" data-t="sim-cascade-notice">{cascadeNotice}</p>}
       {isGarrisonHost && <p><Link to={`/building/${b.id}?${garrisonSearch()}`}>查看驻军配置与弹丸预览</Link></p>}
+      {tcBasisNotice}
       <p className="note" data-t="sim-headings">目录基础 / 当前设置下的近似模拟值 / 对照</p>
       <SimPanel
         panelTitle="建筑科技模拟" civs={uniqueCivs} minAge={minAge} civ={civ} age={age} sel={sel} cmp={cmp} avail={[...avail]}

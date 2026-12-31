@@ -84,7 +84,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(imp.rows.filter((r) => r.noneMilPeakAxes.some((p) => p.axis === 'monk')).map((r) => r.en)).toEqual(['Bohemians']);
     expect(imp.representative).toEqual({ a: 'Hindustanis', b: 'Byzantines' });
     expect(imp.kpis.largestDrop.ens).toEqual(['Hindustanis', 'Teutons']);
-    expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(8);
+    expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(9);
     expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.drop, 5)).toHaveLength(5);
     expect(sliceTopWithTies(computeScissorsRanking(a2Full, a2None, civs).rankings.noneMilPeak)).toHaveLength(10);
     expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.noneMilPeak)).toHaveLength(9);
@@ -139,9 +139,9 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(computePolarization(a4Full, civs).rows).toHaveLength(56);
 
     const cliff34 = computeLandEcoCliff(a3Full, a4Full, '34', civs);
-    // Armenians -25 -> -26 为 issue 2738 直接变化；Aztecs -16 / 榜长 6 -> 5 等为基线既有陈旧断言（自 9554321a3 第一父提交起已存在）
+    // Armenians -26 -> -25（#2764 行会/市场派生更新后）；Aztecs -16 / 榜长 5 等与当前基线一致
     expect(cliff34.topWithTies.slice(0, 4).map((r) => [r.item.en, r.item.delta10])).toEqual([
-      ['Armenians', -26],
+      ['Armenians', -25],
       ['Celts', -20],
       ['Aztecs', -16],
       ['Danes', -14],

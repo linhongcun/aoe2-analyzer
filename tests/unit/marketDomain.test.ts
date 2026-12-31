@@ -27,8 +27,11 @@ import {
   COINAGE_TECH_ID,
   exportHasMarketBaseline,
   formatMarketPercent,
+  GRAND_TRUNK_ROAD_TECH_ID,
   GUILDS_TECH_ID,
+  HINDUSTANIS_EN,
   MARKET_BUILDING_ID,
+  MARKET_FEE_TECH_IDS,
   marketFeeFacts,
   SARACEN_MARKET_TECH,
   SARACENS_EN,
@@ -84,6 +87,7 @@ describe('市场模型：费率、顺序成交、分享编码与双案视图状�
     expect([marketFee(f), marketFee({ ...f, guilds: true }), marketFee({ ...f, civ: 'Saracens' }), marketFee({ ...f, civ: 'Hindustanis', unique: true }), marketHasGuilds('Saracens'), marketHasGuilds('Hindustanis')]).toEqual([
       0.3, 0.15, 0.05, 0.1, false, false,
     ]);
+    expect([MARKET_DATA.guilds.civs.length, marketHasGuilds('Bulgarians'), marketHasGuilds('Japanese'), marketHasGuilds('Malay')]).toEqual([38, false, false, true]);
     expect(marketErrors({ ...f, civ: 'Saracens', guilds: true })).toContain('该文明没有行会，请取消已研究状态。');
 
     expect([marketQuote(115, 0.3), marketQuote(100, 0.3), marketQuote(130, 0.3), marketQuote(20, 0.05).buy, marketQuote(20, 0.15).buy]).toEqual([
@@ -265,13 +269,15 @@ describe('市场交易费/进贡税真源交叉一致性与建筑/科技页互�
 
   it('marketFeeFacts 与 MARKET_DATA 交叉一致、畸形回退与三科技/市场页互链 SSR', () => {
     const facts = marketFeeFacts();
-    expect([UGC_DEFAULT_RATE, exportHasMarketBaseline(DAT, liveEco), facts.baselineExported, MARKET_DATA.baseFee, MARKET_DATA.guilds.fee, MARKET_DATA.civFees.Saracens?.fee]).toEqual([
-      0.3, false, false, facts.tradeDefault?.value, facts.guilds?.value, facts.saracens?.value,
+    expect([UGC_DEFAULT_RATE, exportHasMarketBaseline(DAT, liveEco), facts.baselineExported, MARKET_DATA.baseFee, MARKET_DATA.guilds.fee, MARKET_DATA.uniqueFees.Hindustanis?.fee, MARKET_DATA.civFees.Saracens?.fee]).toEqual([
+      0.3, false, false, facts.tradeDefault?.value, facts.guilds?.value, facts.hindustanisGtr?.value, facts.saracens?.value,
     ]);
-    expect([facts.guilds, facts.coinage, facts.banking, facts.saracens]).toEqual([
+    expect([GRAND_TRUNK_ROAD_TECH_ID, HINDUSTANIS_EN, MARKET_FEE_TECH_IDS]).toEqual([506, 'Hindustanis', [15, 23, 17]]);
+    expect([facts.guilds, facts.coinage, facts.banking, facts.hindustanisGtr, facts.saracens]).toEqual([
       { res: 78, value: 0.15, percent: formatMarketPercent(0.15) },
       { res: 46, value: 0.2, percent: formatMarketPercent(0.2) },
       { res: 46, value: 0, percent: formatMarketPercent(0) },
+      { res: 78, value: 0.1, percent: formatMarketPercent(0.1), tech: 506 },
       { res: 78, value: 0.05, percent: formatMarketPercent(0.05), tech: SARACEN_MARKET_TECH },
     ]);
 
@@ -287,22 +293,70 @@ describe('市场交易费/进贡税真源交叉一致性与建筑/科技页互�
     dupGuildsDat.techs.Guilds!.eco.push({ res: 78, op: 'set', v: 0.15, name: '资源78' });
     const missingSarEco = structuredClone(liveEco);
     missingSarEco.civEco = { ...missingSarEco.civEco, [SARACENS_EN]: [] };
+    const missingGtrEco = structuredClone(liveEco);
+    missingGtrEco.civEcoTechs = { ...missingGtrEco.civEcoTechs, '506': undefined };
+    const shiftedGtrEco = structuredClone(liveEco);
+    (shiftedGtrEco.civEcoTechs?.['506']?.effects as { res?: number; v?: number }[]).find((e) => e.res === 78)!.v = 0.12;
+    const shiftedGtrDat = structuredClone(DAT);
+    shiftedGtrDat.techs['Grand Trunk Road']!.eco.find((e) => e.res === 78)!.v = 0.12;
+    const dupGtrDat = structuredClone(DAT);
+    dupGtrDat.techs['Grand Trunk Road']!.eco.push({ res: 78, op: 'set', v: 0.1, name: '资源78' });
+    const nonSetGtrDat = structuredClone(DAT);
+    nonSetGtrDat.techs['Grand Trunk Road']!.eco.find((e) => e.res === 78)!.op = 'add';
+    const nanGtrDat = structuredClone(DAT);
+    nanGtrDat.techs['Grand Trunk Road']!.eco.find((e) => e.res === 78)!.v = Number.NaN;
     expect([
       marketFeeFacts(shiftedDat, structuredClone(liveEco)).guilds,
       marketFeeFacts(dupGuildsDat, liveEco).guilds,
       marketFeeFacts(DAT, missingSarEco).saracens,
-    ]).toEqual([null, null, null]);
+      marketFeeFacts(DAT, missingGtrEco).hindustanisGtr,
+      marketFeeFacts(DAT, shiftedGtrEco).hindustanisGtr,
+      marketFeeFacts(shiftedGtrDat, liveEco).hindustanisGtr,
+      marketFeeFacts(dupGtrDat, liveEco).hindustanisGtr,
+      marketFeeFacts(nonSetGtrDat, liveEco).hindustanisGtr,
+      marketFeeFacts(nanGtrDat, liveEco).hindustanisGtr,
+    ]).toEqual([null, null, null, null, null, null, null, null, null]);
 
     const baseDat = structuredClone(DAT);
     baseDat.techs['Grand Trunk Road']?.eco.push({ res: 46, op: 'set', v: 0.3, name: '资源46' });
     expect(marketFeeFacts(baseDat, liveEco)).toMatchObject({ baselineExported: true, tradeDefault: null, tributeDefault: null });
 
     const feesHtml = renderToStaticMarkup(createElement(StaticRouter, { location: `/building/${MARKET_BUILDING_ID}` }, createElement(MarketFees, { buildingId: MARKET_BUILDING_ID })));
+    const tradeSteps = [...(feesHtml.match(/<dl[^>]*data-t="market-fee-trade"[^>]*>([\s\S]*?)<\/dl>/)?.[1] ?? '').matchAll(/data-step="([^"]+)"/g)].map((m) => m[1]);
+    expect(tradeSteps).toEqual(['trade-default', 'guilds', 'hindustanis-gtr', 'saracens']);
     expect([
-      cell(feesHtml, 'market-fee-trade', 'trade-default'), cell(feesHtml, 'market-fee-trade', 'guilds'), cell(feesHtml, 'market-fee-trade', 'saracens'),
-      cell(feesHtml, 'market-fee-tribute', 'tribute-default'), cell(feesHtml, 'market-fee-tribute', 'coinage'), cell(feesHtml, 'market-fee-tribute', 'banking'),
-    ]).toEqual(['30%', '15%', '5%', '30%', '20%', '0%']);
+      cell(feesHtml, 'market-fee-trade', 'trade-default'),
+      cell(feesHtml, 'market-fee-trade', 'guilds'),
+      cell(feesHtml, 'market-fee-trade', 'hindustanis-gtr'),
+      cell(feesHtml, 'market-fee-trade', 'saracens'),
+      cell(feesHtml, 'market-fee-tribute', 'tribute-default'),
+      cell(feesHtml, 'market-fee-tribute', 'coinage'),
+      cell(feesHtml, 'market-fee-tribute', 'banking'),
+    ]).toEqual(['30%', '15%', '10%', '5%', '30%', '20%', '0%']);
+    const gtrRow = feesHtml.match(/<div[^>]*data-step="hindustanis-gtr"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+    expect(visible(gtrRow)).toContain('印度斯坦（大干道）');
     expect(visible(feesHtml)).toContain(`UGC #78 / #46（核对 ${UGC_MARKET_CHECKED}）`);
+    const exportText = (html: string) => visible(html.match(/<p[^>]*data-t="market-fee-export"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '');
+    expect(exportText(feesHtml)).toBe('研究行会可降低交易费。印度斯坦研究城堡时代特色科技「大干道」后，交易费降至 10%。萨拉森自带交易费减免。铸币术降低进贡税，银行业免除进贡税。以上效果来自游戏数据（DE 更新 188329）。');
+    const nullGtrHtml = renderToStaticMarkup(createElement(StaticRouter, { location: `/building/${MARKET_BUILDING_ID}` }, createElement(MarketFees, { buildingId: MARKET_BUILDING_ID, facts: { ...facts, hindustanisGtr: null } })));
+    expect([cell(nullGtrHtml, 'market-fee-trade', 'hindustanis-gtr'), exportText(nullGtrHtml)]).toEqual([
+      '待确认',
+      '研究行会可降低交易费。印度斯坦研究「大干道」后的交易费待确认。萨拉森自带交易费减免。铸币术降低进贡税，银行业免除进贡税。以上效果来自游戏数据（DE 更新 188329）。',
+    ]);
+    const nullPatchHtml = renderToStaticMarkup(createElement(StaticRouter, { location: `/building/${MARKET_BUILDING_ID}` }, createElement(MarketFees, { buildingId: MARKET_BUILDING_ID, facts: { ...facts, patch: null } })));
+    expect(exportText(nullPatchHtml)).toBe('研究行会可降低交易费。印度斯坦研究城堡时代特色科技「大干道」后，交易费降至 10%。萨拉森自带交易费减免。铸币术降低进贡税，银行业免除进贡税。以上效果来自游戏数据（版本待确认）。');
+    const toolRow = feesHtml.match(/<div[^>]*class="community-tool-row ds-row-wrap"[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+    const toolLinks = [...toolRow.matchAll(/<a[^>]*class="([^"]*)"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], m[2], visible(m[3]!)]);
+    expect(toolLinks.map(([, href, label]) => [href, label])).toEqual([
+      ['/market', '前往市场买卖预算'],
+      ['/tech/15', '行会'],
+      ['/tech/506', '大干道'],
+      ['/tech/23', '铸币术'],
+      ['/tech/17', '银行业'],
+      ['/civ/Saracens', '萨拉森'],
+      ['https://ugc.aoe2.rocks/general/resources/resources/', 'UGC 资源表'],
+    ]);
+    expect(toolLinks.filter(([cls]) => cls!.includes('market-budget-primary'))).toHaveLength(1);
     expect(feesHtml).toContain(`id="${MARKET_FEE_ANCHOR}"`);
     expect(feesHtml).not.toContain('<table');
 

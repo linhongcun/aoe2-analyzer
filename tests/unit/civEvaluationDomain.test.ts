@@ -252,7 +252,7 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     expect([
       beforeFull.Bengalis!.score, beforeNone.Bengalis!.score,
       evaluateEconomyAxis(mutMah, 4, 'full').Bengalis!.score, evaluateEconomyAxis(mutMah, 4, 'none').Bengalis!.score,
-    ]).toEqual([8.6, 9.1, 7.0, 6.7]);
+    ]).toEqual([8.5, 9.1, 7.0, 6.7]);
     expect(readFileSync('src/domain/civEvaluationEco.ts', 'utf8')).not.toContain("c.en === 'Bengalis'");
     expect(a4Full.civs.Georgians!.axes.economy.factors.join(' ')).not.toMatch(/阿兹瑙里|924/);
 
@@ -330,8 +330,8 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
     for (const [en, scores] of Object.entries(milOracles)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
 
     const ecoOracles: Record<string, [number, number]> = {
-      Armenians: [4.1, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
-      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.4], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
+      Armenians: [4.2, 1.5], Bengalis: [8.5, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
+      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.4], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.6, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
@@ -402,8 +402,8 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[LandEvalSliceKey, string]>([
-    ['a4_full', '013a46e59086c065ae2be59f428a8f692880caad1a744a021e9a69655e052770'],
-    ['a4_none', '5531d16bcdab5a4a28b04235ba4e737010a882f6878523673cdbb7fb95f07365'],
+    ['a4_full', '01fcb8b3d880f6188811dd17d451f525bf13f5595c9bca3775b319bb97662554'],
+    ['a4_none', 'd64011c28eb059eaaffa5d023e199aa1acf2fb96042ca0666fa836a324e84cef'],
     ['a3_full', '27b22ffb46221076ebae652c7e55b15a6d92b5462c6344606d55a84a54d33dce'],
     ['a3_none', 'd696fdf647980397274f70ab050da46d2c33df98f06d71eea1554aec2242c4f7'],
     ['a2_full', '29e941c3ea8c06be1210221b7d8f728434b3cde41c897f80a9ddf6e1f8ed9d7a'],

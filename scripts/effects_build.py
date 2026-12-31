@@ -869,6 +869,12 @@ def main():
     fx_triggered_ids = fx_triggered_techs(AE)
 
     dcls = {i: u['Class'] for i, u in enumerate(AC[0]['Units']) if u}
+    builder_cls = dcls.get(118)
+    villager_blds = sorted(
+        b['id']
+        for b in blds
+        if 118 in [x[0] for x in (AC[1]['Units'][621 if b['id'] == 109 else b['id']].get('TrainAt') or [])]
+    )
 
 
     def targets(a, b):
@@ -883,11 +889,12 @@ def main():
         op = {0: 'set', 4: 'add', 5: 'mul'}[t]
         ids = targets(a, b)
         if a in BUILDER and attr == 13 and op == 'mul':
-            return [(i, {'s': 'bt', 'op': 'mul', 'v': r6(1 / d)}) for i in ours if ours[i].get('_b')], None
+            return [(i, {'s': 'bt', 'op': 'mul', 'v': r6(1 / d)}) for i in villager_blds], None
+        if a < 0 and b == builder_cls and attr == 13 and op == 'mul':
+            bt_fx = [(i, {'s': 'bt', 'op': 'mul', 'v': r6(1 / d)}) for i in villager_blds]
+            eco_item = {'a': attr, 'op': op, 'v': r6(d), 't': sorted(ids), 'cls': b, 'unit': None}
+            return bt_fx, eco_item
         if attr in (19, 23): return [], None  # 投射物/搜索半径：与面板无关
-        if attr == 13 and op == 'mul' and ids and all(ours[i]['en'] == 'Villager' for i in ids) and a in BUILDER:
-            # 建造者工作效率 ×k ⇒ 建筑建造时间 ×1/k（Treadmill Crane、西班牙建造者等）
-            return [(i, {'s': 'bt', 'op': 'mul', 'v': r6(1 / d)}) for i in ours if ours[i].get('_b')], None
         if attr in ECO_ATTR and (attr not in ATTR or attr == 101):
             if attr == 101 and ids:
                 return [(i, {'s': 'bt', 'op': op, 'v': r6(d)}) for i in ids], None
