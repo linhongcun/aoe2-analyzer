@@ -23,11 +23,12 @@ import { scaleFormationDuelRows, type FormationDuelScaledRow } from './formation
 import { buildFormalLineupOptions, evaluateImperialGoldTiers, type FormalLineupOption, type ImperialGoldTiersProjection } from './formationGoldTiers';
 import { CUMAN_MERCENARY_KIPCHAK_ID, TREBUCHET_UNIT_ID } from './gameIds';
 import { encodeMixedDuelPendingB, mixedDataVersion } from './mixedDuelParams';
-import { computeEraMixedCombatTechIds } from './mixedCombatTechs';
+import { collectFieldMixedTechOptions, selectEraMixedCombatTechIds } from './mixedCombatTechs';
 import { MIXED_RULE, mixedFighterError } from './mixedFight';
 import { calculateProduction, encodeProduction, freeProductionTechs, productionTechs, type ProductionConfig } from './production';
 import { baseStats, makeSimContext } from './simulator';
 import { unitAvailable } from './unitAvailability';
+import { resolveUnitOrForm } from './unitForm';
 import { applicablePopSpaceTechs } from './unitPopulation';
 
 export interface BatchTrainTotalAction {
@@ -106,18 +107,34 @@ export function buildBatchDuelAction(batch: FormationBatchEvaluation, catalog: F
     }
     for (const tid of batch.activeCostTechIds) if (eligibleSet.has(tid)) duelEligibleCostIds.push(tid);
   }
-  const aTechIds =
-    aFieldRows.length > 0
-      ? computeEraMixedCombatTechIds({
-          ctx: simCtx,
-          units: catalog.core.units,
-          unitById: catalog.core.unitById,
-          civ: batch.civ,
-          age: batch.age,
-          unitIds: aFieldRows.map((r) => r.unitId),
-          extraTechIds: duelEligibleCostIds,
-        })
-      : [];
+  let aTechIds: number[] = [];
+  if (aFieldRows.length > 0 && Object.hasOwn(catalog.trees.t, batch.civ)) {
+    const fieldCandidates = collectFieldMixedTechOptions({
+      ctx: simCtx,
+      civ: batch.civ,
+      age: batch.age,
+      rows: aFieldRows.map((r) => {
+        const resolved = resolveUnitOrForm(catalog.core.units, catalog.core.unitById, r.unitId);
+        return { unit: resolved?.unit, owner: resolved?.owner };
+      }),
+    });
+    const activeCostSet = new Set(duelEligibleCostIds);
+    const filteredOptions = [...fieldCandidates.values()].filter(
+      (opt) =>
+        activeCostSet.has(opt.t.id) ||
+        !(
+          opt.t.type === 'UniqueTech' &&
+          (opt.cost || opt.partial) &&
+          !opt.numeric &&
+          !opt.ballistics &&
+          !opt.trample &&
+          !opt.rangedSplash &&
+          !opt.passThrough &&
+          !opt.unmodeled
+        ),
+    );
+    aTechIds = selectEraMixedCombatTechIds(filteredOptions, batch.civ, batch.age, duelEligibleCostIds);
+  }
 
   const batchPrefix = isManualBatch ? '手动本批' : '';
   const countText = trebuchetExcluded ? `带入野战单位 ${aFieldTotal} 名` : `实编 ${aFieldTotal} 名`;

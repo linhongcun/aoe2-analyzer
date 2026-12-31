@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { projectFormationBatch } from '../../src/domain/formationBatchActions';
+import { mergeImperialSteadyAllocation } from '../../src/domain/formationBatchSteadyMerge';
+import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { CORE_CATALOG } from './helpers/coreContext';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
 import { civFormationContent } from '../../src/data/civFormations';
-import { quoteFormationBatchLineup } from '../../src/domain/formationBatch';
+import { evaluateFormationBatch, quoteFormationBatchLineup } from '../../src/domain/formationBatch';
 import { resolveFormationBatchRole } from '../../src/domain/formationBatchAlloc';
 import { buildFormalLineupOptions, IMPERIAL_GOLD_TIER_ORDER, resolveImperialRouteGoldTier } from '../../src/domain/formationGoldTiers';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
@@ -320,8 +322,55 @@ describe('帝王黄金档位投影、报价、回退与分批标定', () => {
       civ: 'Goths', route: gZero, effectiveUnitIds: [359, 6], activePick: '', catalog: CORE_CATALOG,
       queueQuery: { kind: 'explicit', rows: [{ unit: 359, building: 12, count: 0 }, { unit: 6, building: 87, count: 1 }] },
       steadyQuery: { kind: 'valid', values: { ...defaultFormationSteadyValues(true), mode: 'bldg' } },
+      trialPopQuery: { kind: 'valid', total: 30 },
     });
     expect(gProj.evaluation.total).toBe(201);
+    expect(gProj.evaluation.allocation.ok && gProj.evaluation.allocation.maxPop).toBe(210);
+    expect(gProj.evaluation.maxTotal).toBe(210);
+    expect(gProj.evaluation.allocation.ok && gProj.evaluation.allocation.popBudget).toBe(201);
+    expect([gProj.duel.aFieldTotal, gProj.duel.href, Boolean(gProj.duel.duelOverCapNotice), gProj.manualTrial?.maxTotal]).toEqual([201, undefined, true, 200]);
     expect(gProj.goldTiers?.slots.every((s) => s.status !== 'available' || s.quote.allocation.ok)).toBe(true);
   });
+
+  it('全 56 国 287 条正式帝王变体守住 maxPop/maxTotal 不变量，并覆盖 hero-only 与非整千毫人口边界', () => {
+    const defaultSteady = { kind: 'valid' as const, values: defaultFormationSteadyValues(false) };
+    let count = 0;
+    let gothCount = 0;
+    for (const entry of civFormationContent) {
+      const imperialRoutes = entry.routes.filter((r) => r.age === 4 && r.candidate !== true && r.style !== 'fun');
+      for (const route of imperialRoutes) {
+        const groups = route.units.choices?.length ? route.units.choices : [[]];
+        for (let i = 0; i < groups.length; i += 1) {
+          count += 1;
+          const unitIds = [...new Set([...route.units.core, ...(groups[i] ?? [])])];
+          const pick = i > 0 ? groups[i]!.join('.') : '';
+          const probe = evaluateFormationBatch({ civ: entry.civ, age: 4, effectiveOurUnits: unitIds, catalog: CORE_CATALOG });
+          const unlockTechIds = probe.requiredUnlocks.filter((u) => u.selectable).map((u) => u.techId);
+          const batchQuery = unlockTechIds.length ? makeBatchQuery({ unlockTechIds }) : undefined;
+          const proj = projectFormationBatch({ civ: entry.civ, route, effectiveUnitIds: unitIds, activePick: pick, catalog: CORE_CATALOG, batchQuery, steadyQuery: defaultSteady, ageRoutes: imperialRoutes });
+          const expectedMax = entry.civ === 'Goths' ? 210 : 200;
+          if (entry.civ === 'Goths') gothCount += 1;
+          expect(proj.evaluation.allocation.ok, `${entry.civ}/${route.id}/${pick}`).toBe(true);
+          if (!proj.evaluation.allocation.ok) continue;
+          expect([proj.evaluation.allocation.maxPop, proj.evaluation.maxTotal], `${entry.civ}/${route.id}/${pick}`).toEqual([expectedMax, expectedMax]);
+          expect(proj.evaluation.allocation.popBudget, `${entry.civ}/${route.id}/${pick}`).toBeLessThanOrEqual(proj.evaluation.allocation.maxPop);
+          expect(proj.evaluation.total, `${entry.civ}/${route.id}/${pick}`).toBeLessThanOrEqual(proj.evaluation.maxTotal);
+        }
+      }
+    }
+    expect([count, gothCount]).toEqual([287, 3]);
+
+    const heroEval = evaluateFormationBatch({ civ: 'Wei', age: 4, effectiveOurUnits: [1954], catalog: CORE_CATALOG });
+    const heroSteady = solveFormationImperialSteady({ ctx: CORE_CATALOG, civ: 'Wei', refillUnitIds: [], heroUnitIds: [1954], activePaidUnlockIds: [], activeCostTechIds: [], steady: defaultFormationSteadyValues(false) });
+    expect(heroSteady.ok && [heroSteady.status, heroSteady.allocation]).toEqual(['hero-only', null]);
+    if (!heroSteady.ok) return;
+    const mergedHero = mergeImperialSteadyAllocation(heroEval, heroSteady);
+    expect([mergedHero.total, mergedHero.maxTotal, mergedHero.allocation.ok && mergedHero.allocation.maxPop]).toEqual([1, 200, 200]);
+    const undef2055 = mergeImperialSteadyAllocation(heroEval, { ...heroSteady, allocation: undefined as never, popCapMilli: 205_500 });
+    expect([undef2055.maxTotal, undef2055.allocation.ok && undef2055.allocation.maxPop]).toEqual([206, 206]);
+    const okLow2055 = mergeImperialSteadyAllocation(heroEval, { ...heroSteady, allocation: { ok: true, maxPop: 200, rows: [], siegeCapApplied: false } as never, popCapMilli: 205_500 });
+    expect([okLow2055.maxTotal, okLow2055.allocation.ok && okLow2055.allocation.maxPop]).toEqual([206, 206]);
+    const low150 = mergeImperialSteadyAllocation(heroEval, { ...heroSteady, allocation: undefined as never, popCapMilli: 150_000 });
+    expect([low150.maxTotal, low150.allocation.ok && low150.allocation.maxPop]).toEqual([200, 200]);
+  }, 60_000);
 });

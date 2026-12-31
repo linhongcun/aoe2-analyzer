@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { civFormationContent } from '../../src/data/civFormations';
 import { CORE } from '../../src/data/core';
 import { TREBUCHET_UNIT_ID } from '../../src/domain/gameIds';
+import { evaluateFormationBatch } from '../../src/domain/formationBatch';
 import { coScaleFormationDuelPair } from '../../src/domain/formationDuelScale';
 import { solveFormationImperialSteady } from '../../src/domain/formationImperialSteady';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
@@ -24,6 +25,7 @@ import {
   resolveDynamicReseedAvailability,
 } from '../../src/features/duel/logic/mixedSteadyLoad';
 import { isPresetSelectableMixedTech, resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+import { analyzeMixedTechIssues } from '../../src/features/duel/logic/mixedInvalidTechs';
 import { militaryTechAge } from '../../src/domain/availabilityAge';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { mixedDataVersion } from '../../src/domain/mixedDuelParams';
@@ -524,4 +526,68 @@ describe('mixed formation view helpers', () => {
     expect([celtsEmpty.buildingCount, celtsEmpty.ramGarrisonTotal, celtsEmpty.aEntityTotal]).toEqual([0, 0, 4]);
     expect([celtsInvalidNull.ramGarrisonTotal, celtsInvalidNull.aEntityTotal]).toEqual([0, 4]);
   });
+
+  it('aligns cost and pop-space unique techs across 401 formal variants, solver inputs, and over-hard-cap probes', async () => {
+    const trees = await loadTrees(), baseEngine = await loadMixedSteadyEngine(), ctx = makeSimContext(CORE.techs, trees), catalog = { core: CORE, trees };
+    const recordedCalls: number[][] = [];
+    const engine = { ...baseEngine, steady: { ...baseEngine.steady, solveFormationImperialSteady: ((arg: Parameters<typeof baseEngine.steady.solveFormationImperialSteady>[0]) => { recordedCalls.push([...(arg.activeCostTechIds ?? [])].sort((a, b) => a - b)); return baseEngine.steady.solveFormationImperialSteady(arg); }) as typeof baseEngine.steady.solveFormationImperialSteady } };
+    const snap = (inputA: Parameters<typeof buildSingleBASnapshot>[2]) => buildSingleBASnapshot(CORE, ctx, inputA, resolveMixedSide(ctx, CORE, inputA, 'a'));
+    const pop100 = snap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '100' }] });
+    const costPopOf = (civ: string, age: 2 | 3 | 4, techs: readonly string[], unitIds: readonly number[]) => {
+      const probe = resolveMixedSide(ctx, CORE, { civ, age: String(age), techs: [], rows: unitIds.map((u) => ({ uid: String(u), qty: '1' })) }, 'a');
+      const allowed = new Set(probe.techs.filter((t) => t.t.type === 'UniqueTech' && (t.cost || t.partial || t.popSpace)).map((t) => String(t.t.id)));
+      return [...new Set(techs.filter((id) => allowed.has(id)))].map(Number).sort((a, b) => a - b);
+    };
+    const checkSide = (side: { civ: string; age: string; techs: string[]; rows: { uid: string; qty: string }[] }, label: string) => {
+      const v = resolveMixedSide(ctx, CORE, side, 'a'), iss = analyzeMixedTechIssues(CORE, side, v);
+      expect([v.errors, iss.inapplicable, iss.conditional], label).toEqual([[], [], []]);
+    };
+    const ageCounts = { 2: 0, 3: 0, 4: 0 };
+    let matched = 0;
+    for (const c of civFormationContent) {
+      for (const age of [2, 3, 4] as const) {
+        for (const opt of listFormalAgeOptions(c.civ, age, CORE, engine.civFormations)) {
+          ageCounts[age] += 1;
+          const expected = evaluateFormationBatch({ civ: c.civ, age, effectiveOurUnits: opt.unitIds, catalog }).costTechOptions.map((o) => o.techId).sort((a, b) => a - b);
+          if (expected.length > 0) matched += 1;
+          const tag = `${c.civ}/${opt.key}@${age}`;
+          const mp = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pop100, bCiv: c.civ, bCivZh: c.civ, bAge: age, bOption: opt, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false });
+          expect(mp.ok, `${tag}:mp`).toBe(true);
+          if (!mp.ok) continue;
+          expect(costPopOf(c.civ, age, mp.bSide.techs, opt.unitIds), `${tag}:mp-t`).toEqual(expected);
+          if (age < 4) for (const tid of mp.bSide.techs) expect(CORE.techById[Number(tid)]?.type === 'UniqueTech' && militaryTechAge(c.civ, Number(tid), CORE.techById[Number(tid)]!.age) > age, tag).toBe(false);
+          checkSide(mp.bSide, `${tag}:mp`);
+          if (age !== 4) continue;
+          recordedCalls.length = 0;
+          const sb = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pop100, bCiv: c.civ, bCivZh: c.civ, bAge: 4, bOption: opt, scaleMode: 'steady', paceMinutes: 3, closeFarmReseed: false });
+          expect([sb.ok, recordedCalls], `${tag}:sb`).toEqual([true, [expected]]);
+          if (sb.ok) { expect(costPopOf(c.civ, 4, sb.bSide.techs, opt.unitIds), `${tag}:sb-t`).toEqual(expected); checkSide(sb.bSide, `${tag}:sb`); }
+          recordedCalls.length = 0;
+          const pair = computeMixedSteadyPairPreview({ engine, ctx, core: CORE, trees, aCiv: c.civ, aCivZh: c.civ, aOption: opt, bCiv: c.civ, bCivZh: c.civ, bOption: opt, paceMinutes: 3, closeFarmReseed: false });
+          expect([pair.ok, recordedCalls], `${tag}:pair`).toEqual([true, [expected, expected]]);
+          if (pair.ok) { expect([costPopOf(c.civ, 4, pair.unscaledSides.a.techs, opt.unitIds), costPopOf(c.civ, 4, pair.unscaledSides.b.techs, opt.unitIds)], `${tag}:pair-t`).toEqual([expected, expected]); checkSide(pair.unscaledSides.a, `${tag}:a`); checkSide(pair.unscaledSides.b, `${tag}:b`); }
+        }
+      }
+    }
+    expect([ageCounts, matched]).toEqual([{ 2: 56, 3: 58, 4: 287 }, 20]);
+    const findOpt = (civ: string, key: string) => listFormalImperialOptions(civ, CORE, engine.civFormations).find((o) => o.key === key)!;
+    const cases: readonly [string, string, number, number, string, boolean][] = [
+      ['Georgians', 'monaspa-towers', 108, 125, '924', false], ['Georgians', 'georgians-monaspa-field', 108, 125, '924', false], ['Georgians', 'georgians-monaspa-field|441.474', 101, 125, '924', false], ['Georgians', 'georgians-cavalry-so-ranged', 88, 123, '924', false],
+      ['Georgians', 'georgians-cavalry-so-ranged|1805.588.6', 86, 111, '924', false], ['Georgians', 'georgians-halberdier-hussar-zero-gold', 119, 112, '924', false], ['Malay', 'malay-two-handed-swordsman-sustain', 111, 100, '625', false], ['Malay', 'malay-two-handed-swordsman-sustain', 110, 100, '625', true],
+      ['Mapuche', 'mapuche-imperial-bolas-hold', 104, 100, '1380', false], ['Mapuche', 'mapuche-imperial-bolas-hold|2568', 97, 100, '1380', false], ['Gurjaras', 'gurjaras-hussar-elephant-archer', 92, 100, '835', false], ['Gurjaras', 'gurjaras-camel-chakram', 88, 100, '835', false],
+      ['Gurjaras', 'gurjaras-camel-elephant-archer', 72, 100, '835', false], ['Persians', 'persian-savar-crossbow-bombard', 80, 100, '488', false], ['Franks', 'franks-heavy-mounted-crossbow-light-cav', 102, 100, '1496', false], ['Magyars', 'magyars-huszar-hca', 76, 95, '514', false],
+    ];
+    for (const [civ, key, sQty, mpQty, tid, reseed] of cases) {
+      const opt = findOpt(civ, key);
+      const pair = computeMixedSteadyPairPreview({ engine, ctx, core: CORE, trees, aCiv: civ, aCivZh: civ, aOption: opt, bCiv: civ, bCivZh: civ, bOption: opt, paceMinutes: 3, closeFarmReseed: reseed });
+      expect(pair.ok && [pair.aOrigTotal, pair.bOrigTotal, pair.a.techIds.includes(tid), pair.b.techIds.includes(tid)], `${civ}/${key}`).toEqual([sQty, sQty, true, true]);
+      const mp = computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: pop100, bCiv: civ, bCivZh: civ, bAge: 4, bOption: opt, scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: reseed });
+      expect(mp.ok && [mp.bTotal, mp.bSide.techs.includes(tid)], `${civ}/${key}:mp`).toEqual([mpQty, true]);
+    }
+    const geo160 = snap({ civ: 'Georgians', age: '4', techs: ['924'], rows: [{ uid: '1805', qty: '200' }] }), geo1608 = snap({ civ: 'Georgians', age: '4', techs: ['924'], rows: [{ uid: '1805', qty: '196' }, { uid: '359', qty: '4' }] }), pop200 = snap({ civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '200' }] });
+    expect([geo160.fieldPopMilli, geo1608.fieldPopMilli]).toEqual([160_000, 160_800]);
+    for (const [aSnap, bCiv, bKey, qty, over, tier] of [[geo160, 'Georgians', 'monaspa-towers', 200, false, 'analytic-field'], [geo1608, 'Georgians', 'monaspa-towers', 201, true, 'over-hard-cap'], [pop200, 'Tupi', 'tupi-blackwood-halberdier', 300, true, 'over-hard-cap']] as const) {
+      expect(computeMixedSingleBPreview({ engine, ctx, core: CORE, trees, aSnapshot: aSnap, bCiv, bCivZh: bCiv, bAge: 4, bOption: findOpt(bCiv, bKey), scaleMode: 'match-pop', paceMinutes: 3, closeFarmReseed: false }), `${bCiv}/${bKey}/${qty}`).toMatchObject({ ok: true, bTotal: qty, overHardCap: over, fallbackTier: tier });
+    }
+  }, 240_000);
 });

@@ -323,12 +323,12 @@ describe('Representative civ domain & projection regressions', () => {
     }
   });
 
-  it('derives dynamic guidance for all 17 choice routes (35 groups) and 2 free-gold ctech routes (6 states)', async () => {
+  it('derives dynamic guidance for all 17 choice routes (35 groups) and 3 free-gold ctech routes (7 states)', async () => {
     const dynamicRoutes = civFormationContent.flatMap((c) => c.routes.filter((r) => r.choiceWeaknesses || r.costTechGuidance).map((r) => [c.civ, r] as const));
-    expect(dynamicRoutes).toHaveLength(19);
+    expect(dynamicRoutes).toHaveLength(20);
     const choiceOnlyRoutes = dynamicRoutes.filter(([, r]) => r.choiceWeaknesses);
     const ctechRoutes = dynamicRoutes.filter(([, r]) => r.costTechGuidance);
-    expect([choiceOnlyRoutes.length, ctechRoutes.length]).toEqual([17, 2]);
+    expect([choiceOnlyRoutes.length, ctechRoutes.length]).toEqual([17, 3]);
     expect(choiceOnlyRoutes.reduce((s, [, r]) => s + r.units.choices!.length, 0)).toBe(35);
 
     const keepStop = '保留已成形的主力。若资源或产能跟不上，优先补足眼前最需要的兵种，暂停其他生产。';
@@ -373,6 +373,18 @@ describe('Representative civ domain & projection regressions', () => {
       expect([Boolean(mBad.batch.evaluation.linkError), mBad.view.guidance.weakness]).toEqual([true, st.weaknessOff]);
       expect(mOff.view.guidance.weakness).not.toContain('514');
     }
+
+    // Malay 625 (1 state) default OFF, ON, and invalid ctech fallback
+    const malayRoute = requireRoute('Malay', 'malay-two-handed-swordsman-sustain');
+    const mlSt = malayRoute.costTechGuidance!.states[0]!;
+    const mlOff = (await projectFormationBundle('Malay', malayRoute, catalog))!;
+    const mlOn = (await projectFormationBundle('Malay', malayRoute, catalog, { batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [625] } } }))!;
+    const mlBad = (await projectFormationBundle('Malay', malayRoute, catalog, { batchQuery: { kind: 'valid', values: { total: 30, hasExplicitTotal: false, costTechIds: [488] } } }))!;
+    expect([malayRoute.costTechGuidance!.techId, malayRoute.weakness, malayRoute.when]).toEqual([625, mlSt.weaknessOff, mlSt.whenOff]);
+    expect([mlOff.batch.evaluation.totals?.Gold, mlOff.view.guidance.weakness, mlOff.view.guidance.when]).toEqual([1400, mlSt.weaknessOff, mlSt.whenOff]);
+    expect([mlOn.batch.evaluation.totals?.Gold, mlOn.view.guidance.weakness, mlOn.view.guidance.when]).toEqual([0, mlSt.weaknessOn, mlSt.whenOn]);
+    expect([Boolean(mlBad.batch.evaluation.linkError), mlBad.view.guidance.weakness, mlBad.view.guidance.when]).toEqual([true, mlSt.weaknessOff, mlSt.whenOff]);
+    expect(renderToStaticMarkup(createElement('p', null, renderProtectedCopy(mlOff.view.guidance.weakness))).replace(/<[^>]+>/g, '')).toBe(mlSt.weaknessOff);
 
     // Remaining 58 non-category-A choices routes (57 pure shared + Magyars free-gold ctech route)
     const nonChoiceWeaknessRoutes = civFormationContent.flatMap((c) => c.routes.filter((r) => r.units.choices?.length && !r.choiceWeaknesses).map((r) => [c.civ, r] as const));

@@ -9,7 +9,7 @@ import type { FormationDuelScaleInputRow } from '../../../domain/formationDuelSc
 import { defaultFormationSteadyValues, type FormationSteadyPace } from '../../../domain/formationSteadyRoute';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { TREBUCHET_UNIT_ID } from '../../../domain/gameIds';
-import { computeMixedSideEntityTotal, selectEraMixedCombatTechIds } from '../../../domain/mixedCombatTechs';
+import { collectFieldMixedTechOptions, computeMixedSideEntityTotal, selectEraMixedCombatTechIds } from '../../../domain/mixedCombatTechs';
 import { encodeMixedDuel, type MixedDuelInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { MIXED_RULE } from '../../../domain/mixedFight';
 import { canGarrisonInRam, isRamUnitId, RAM_GARRISON_CAPACITY } from '../../../domain/ramGarrison';
@@ -208,16 +208,34 @@ export function matchInitialRouteOption(
   return matches.length === 1 ? matches[0]! : null;
 }
 
+/** 单源筛选路线命中的非免费费用与人口独科（collectFieldMixedTechOptions 内部已按 militaryTechAge <= age 过滤）。 */
+function resolveRouteCostAndPopTechIds(
+  engine: MixedSteadyEngine, ctx: SimContext, core: Core, trees: Trees,
+  civ: string, age: MixedSteadyAge, unitIds: readonly number[],
+  freeSet: ReadonlySet<number> = engine.production.freeProductionTechs({ core, trees }, { civ, age }),
+): number[] {
+  const rows = unitIds.map((uid) => {
+    const resolved = resolveUnitOrForm(core.units, core.unitById, uid);
+    return { unit: resolved?.unit, owner: resolved?.owner };
+  });
+  const candidates = collectFieldMixedTechOptions({ ctx, civ, age, rows });
+  return Array.from(candidates.values())
+    .filter((opt) => opt.t.type === 'UniqueTech' && (opt.cost || opt.partial || opt.popSpace) && !freeSet.has(opt.t.id))
+    .map((opt) => opt.t.id)
+    .sort((a, b) => a - b);
+}
+
 function fullEraCombatTechIds(
   ctx: SimContext,
   core: Core,
   civ: string,
   age: MixedSteadyAge,
-  rows: readonly { readonly uid: string; readonly qty: string }[],
+  unitIds: readonly number[],
+  extraTechIds: readonly number[] = [],
 ): { readonly ok: true; readonly techIds: string[] } | { readonly ok: false; readonly message: string } {
-  const probeInput: MixedSideInput = { civ, age: String(age), techs: [], rows: rows.map((r) => ({ uid: r.uid, qty: r.qty })) };
+  const probeInput: MixedSideInput = { civ, age: String(age), techs: [], rows: unitIds.map((uid) => ({ uid: String(uid), qty: '1' })) };
   const probeView = resolveMixedSide(ctx, core, probeInput, 'a');
-  const techIds = selectEraMixedCombatTechIds(probeView.techs, civ, age).map(String);
+  const techIds = selectEraMixedCombatTechIds(probeView.techs, civ, age, extraTechIds).map(String);
   const verifiedView = resolveMixedSide(ctx, core, { ...probeInput, techs: techIds }, 'a');
   if (verifiedView.errors.length > 0 || !verifiedView.army) {
     return { ok: false, message: verifiedView.errors[0]?.message ?? '战斗科技校验失败，请更换搭配。' };
@@ -379,7 +397,7 @@ function solveSideForDuel(
     ),
   )].sort((x, y) => x - y);
 
-  const costTechIds = option.route.costTechGuidance ? [option.route.costTechGuidance.techId] : [];
+  const costTechIds = resolveRouteCostAndPopTechIds(engine, ctx, core, trees, civ, 4, option.unitIds, freeSet);
   const steadyValues = { ...defaultFormationSteadyValues(false), mode: 'pace' as const, paceMinutes, closeFarmReseed };
   const res = engine.steady.solveFormationImperialSteady({
     ctx: catalog, civ, refillUnitIds, heroUnitIds,
@@ -411,7 +429,7 @@ function solveSideForDuel(
   const trebExcluded = rawRows.some((r) => r.unitId === TREBUCHET_UNIT_ID);
   const fieldRows = rawRows.filter((r) => r.unitId !== TREBUCHET_UNIT_ID && r.qty > 0);
   if (fieldRows.length === 0) return { ok: false, side, message: `${sideLabel}没有可参战的野战兵，请更换搭配。` };
-  const techRes = fullEraCombatTechIds(ctx, core, civ, 4, fieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })));
+  const techRes = fullEraCombatTechIds(ctx, core, civ, 4, fieldRows.map((r) => r.unitId), costTechIds);
   if (!techRes.ok) return { ok: false, side, message: `${sideLabel}${techRes.message}` };
   const reseedInfo = engine.steady.resolveImperialFarmReseedAvailability(catalog, civ);
   const popCap = Math.floor(res.popCapMilli / 1000);
@@ -504,12 +522,13 @@ export function computeMixedSingleBPreview({
     }
 
     const popCtx = { unitById: core.unitById, techById: core.techById, trees, age: bAge };
+    const costTechIds = resolveRouteCostAndPopTechIds(engine, ctx, core, trees, bCiv, bAge, bOption.unitIds);
     const constraints = bOption.unitIds.map((uid) => {
       const unit = core.unitById[uid];
       return {
         unitId: uid,
         unitZh: unit?.zh ?? `单位 ${uid}`,
-        popPerUnit: resolveEffectiveUnitPopSpaceMilli(uid, bCiv, [], popCtx) / 1000,
+        popPerUnit: resolveEffectiveUnitPopSpaceMilli(uid, bCiv, costTechIds, popCtx) / 1000,
         ...(unit?.trainCount !== undefined ? { trainCount: unit.trainCount } : {}),
         ...(unit?.trainLimit !== undefined ? { trainLimit: unit.trainLimit } : {}),
       };
@@ -519,7 +538,7 @@ export function computeMixedSingleBPreview({
     trebExcluded = alloc.rows.some((r) => r.unitId === TREBUCHET_UNIT_ID);
     fieldRows = alloc.rows.filter((r) => r.unitId !== TREBUCHET_UNIT_ID && r.qty > 0).map((r) => ({ unitId: r.unitId, qty: r.qty }));
     if (fieldRows.length === 0) return { ok: false, message: '没有可参战的野战单位，请更换搭配。' };
-    const techRes = fullEraCombatTechIds(ctx, core, bCiv, bAge, fieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })));
+    const techRes = fullEraCombatTechIds(ctx, core, bCiv, bAge, fieldRows.map((r) => r.unitId), costTechIds);
     if (!techRes.ok) return { ok: false, message: '战斗科技校验失败，请更换搭配。' };
     techIds = techRes.techIds;
     if (budgetPop !== null && budgetNotice === null && bAge !== 4 && aSnapshot.fieldPopMilli !== Math.round(budgetPop * 1000)) {
