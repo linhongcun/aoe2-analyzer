@@ -388,11 +388,11 @@ export function sanitizeFastImperialForCiv(
   if (gsu === 1709 && !access.hasBombard) { gsu = 36; removed.push('榴弹炮（切回手推炮）'); }
   if (se && !access.hasSe) { se = false; removed.push('攻城技师'); }
   if (gart && !access.hasArtillery) { gart = false; removed.push('火炮术'); }
-  if (nextCiv !== 'Bohemians' && (preExplicit || !pre)) {
+  if (nextCiv !== 'Bohemians') {
     if (preExplicit) removed.push('升帝途中预攒');
     pre = false;
     preExplicit = false;
-  } else if (nextCiv === 'Bohemians' && !preExplicit) {
+  } else if (!preExplicit) {
     pre = true;
   }
   return { state: { ...prev, gsu, se, gart, pre, preExplicit }, removedLabels: removed };

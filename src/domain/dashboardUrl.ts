@@ -2,7 +2,7 @@
 import { civByEn } from '../data';
 import type { DashboardSlug } from '../shared/nav/pageRegistry';
 import type { EvalTheater } from './civEvaluationTypes';
-import { asSearchParams } from './shared/queryCodec';
+import { asSearchParams } from '../shared/utils/queryCodec';
 
 export type { DashboardSlug };
 

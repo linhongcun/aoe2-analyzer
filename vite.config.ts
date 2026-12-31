@@ -97,7 +97,6 @@ const SHARED_DOMAIN_KIT_FILES = new Set([
   'src/domain/ratings.ts',
   'src/domain/farmPhysicsConstants.ts',
   'src/domain/mechanismExclusions.ts',
-  'src/domain/shared/queryCodec.ts',
   'src/domain/hpFormat.ts',
 ]);
 
@@ -304,6 +303,10 @@ function manualChunks(id: string): string | undefined {
   if (norm === '\0virtual:bonus-sim-slice') return 'bonusUsage';
   const mapModelMatch = /^\0virtual:map-model\/([^/]+)\/([^/]+)$/.exec(norm);
   if (mapModelMatch) return `mapModel-${mapModelMatch[1]}-${mapModelMatch[2]}`;
+  // 按需引入的 Radix Dialog 及其专属传递依赖不得落入首页共享 vendor 包，交由懒加载业务分块自然归属（issue 2720）
+  if (/\/node_modules\/(?:@radix-ui\/|react-remove-scroll(?:-bar)?\/|react-style-singleton\/|use-callback-ref\/|use-sidecar\/|get-nonce\/|detect-node-es\/|tslib\/)/.test(norm)) {
+    return undefined;
+  }
   if (norm.includes('/node_modules/')) return 'vendor';
 
   const rel = relOf(norm);

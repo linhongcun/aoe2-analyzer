@@ -13,7 +13,7 @@ import {
   normalizeRoleForMatchSize,
   normalizeRoleForModel,
 } from '../../domain/mapSpatial';
-import { parseEnumParam } from '../../domain/shared/queryCodec';
+import { parseEnumParam } from '../../shared/utils/queryCodec';
 import { allowedPrimaryRoutesFor, defaultPrimaryRouteFor, normalizePrimaryRouteId, resolveRouteFamilyForModel } from './mapSpatialUi';
 import type { MapAnalysisState } from './mapWorkbenchContract';
 
