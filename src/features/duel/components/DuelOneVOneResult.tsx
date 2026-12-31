@@ -252,6 +252,7 @@ export function OneVOne({
             simSummary={s}
             fallbackLimit={outcome.fallbackNotice?.limit}
             fallbackReason={outcome.fallbackNotice?.reason}
+            fallbackNotice={outcome.fallbackNotice}
             hasStaticNotes={hasOneStaticNotes}
             staticNotes={<DuelMechNotes a={A} b={B} />}
             onSwitchToMix={onSwitchToMix}

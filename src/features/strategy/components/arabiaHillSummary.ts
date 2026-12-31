@@ -160,15 +160,17 @@ export function buildHillSummaryView(
   const isRanged = Boolean(res.selfUnit && (res.selfUnit.rng ?? 0) > 1);
   const hitWord: '发' | '次' = isRanged ? '发' : '次';
   const canCompareHtk = res.targetCheck.neutral && isFinitePos(sHigh.htkAB) && isFinitePos(sFlat.htkAB);
+  const outputLabel = res.hasIndependentSecondary && selectedPos !== 'flat' ? '主弹输出' : '输出';
+  const outputNote = res.hasIndependentSecondary && selectedPos !== 'flat' ? '（副弹不乘高地）' : '';
 
   let headline: string;
   let subline: string;
   if (!res.targetCheck.neutral) {
-    headline = `输出 ×${fmt2(active.kAB)} · 承伤 ×${fmt2(active.kBA)}`;
+    headline = `${outputLabel} ×${fmt2(active.kAB)}${outputNote} · 承伤 ×${fmt2(active.kBA)}`;
     subline = '此组合尚未核实通用标靶，暂不复验。仅展示地形倍率，不估算单伤、击杀次数和余血。';
   } else if (active.simStatus === 'both-no-attack') {
     headline = '双方均无法普攻，无法计算击杀次数';
-    subline = `当前站位固有倍率：输出 ×${fmt2(active.kAB)} · 承伤 ×${fmt2(active.kBA)}。无法进行 2D 战斗复核。`;
+    subline = `当前站位固有倍率：${outputLabel} ×${fmt2(active.kAB)}${outputNote} · 承伤 ×${fmt2(active.kBA)}。无法进行 2D 战斗复核。`;
   } else if (canCompareHtk) {
     const diff = sFlat.htkAB - sHigh.htkAB;
     if (diff > 0) {
@@ -180,10 +182,10 @@ export function buildHillSummaryView(
     }
     subline = active.simStatus === 'fallback'
       ? '当前单位仅有静态伤害，暂无法估算 2D 余血，无法进行 2D 战斗复核。'
-      : `当前${HILL_ELEV_TITLE[selectedPos]}：输出 ×${fmt2(active.kAB)} · 承伤 ×${fmt2(active.kBA)} · ${active.summaryText}`;
+      : `当前${HILL_ELEV_TITLE[selectedPos]}：${outputLabel} ×${fmt2(active.kAB)}${outputNote} · 承伤 ×${fmt2(active.kBA)} · ${active.summaryText}`;
   } else {
     headline = '当前单位暂无法计算有限击杀次数';
-    subline = `当前站位固有倍率：输出 ×${fmt2(active.kAB)} · 承伤 ×${fmt2(active.kBA)}。`;
+    subline = `当前站位固有倍率：${outputLabel} ×${fmt2(active.kAB)}${outputNote} · 承伤 ×${fmt2(active.kBA)}。`;
   }
 
   let randomNotice: string | null = null;

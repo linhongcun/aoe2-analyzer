@@ -13,7 +13,8 @@ import type {
   Sim2dSummary,
 } from '../../../domain/sim2d/types';
 import type { LedgerSummaryChip, LedgerTableRow } from './duelMechLedgerView';
-import { computeSecondaryProjectileExtraCount } from './sim2dSpecialAdapter';
+import { computeSecondaryProjectileExtraCount, isSequentialBurstSecondary } from '../../../domain/secondaryProjectileModel';
+import { fmtTrim } from '../../../domain/shared/formatNumbers';
 
 const fmtInt = (v: number) => String(Math.max(0, Math.round(v)));
 const fmtNum = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(1))));
@@ -98,6 +99,13 @@ function appendBreakdownRowsForRow(params: {
   const extraCount = unit && entry
     ? computeSecondaryProjectileExtraCount(entry.civ, entry.age ?? 4, unit, entry.selectedTechs ?? [])
     : 0;
+  const burstMode = Boolean(unit && entry && isSequentialBurstSecondary(unit.id, entry.selectedTechs ?? []));
+  const staticCycle = entry?.fighter?.secondaryVolley?.effectiveCycleRof ?? entry?.fighter?.rof ?? unit?.rof ?? 0;
+  const volleyPrefix = extraCount > 0
+    ? burstMode
+      ? `每轮最多依次发射 ${extraCount} 支副箭。`
+      : `每轮随主弹齐射 ${extraCount} 枚独立副弹丸，周期仍为 ${fmtTrim(staticCycle, 3)} 秒。`
+    : '';
 
   if (isUrumi) {
     const regularHits = Math.max(0, bd.primaryDirect.hits - bd.chargePrimary.hits);
@@ -186,7 +194,7 @@ function appendBreakdownRowsForRow(params: {
       status: pPtActive ? 'triggered' : 'idle', statusLabel: pPtActive ? '已触发' : '已启用 · 本局未触发',
     }, 'good', pPtActive);
     const sDirActive = bd.secondaryDirect.hits > 0;
-    const perVolleyNote = extraCount > 0 ? `每轮额外发射 ${extraCount} 枚独立副弹丸；` : '';
+    const perVolleyNote = volleyPrefix;
     pushPair(rows, chips, {
       key: `${baseKey}-kh-sd`, side, sideBadge: badge, kind: 'field', unit, unitTitle: unitName,
       mechLabel: '副弹首中', rowNote: note,
@@ -222,7 +230,7 @@ function appendBreakdownRowsForRow(params: {
       }, 'neutral', true);
     }
     const secHit = bd.secondaryDirect.hits > 0;
-    const perVolleyNote = extraCount > 0 ? `每轮额外发射 ${extraCount} 枚独立副弹丸；` : '';
+    const perVolleyNote = volleyPrefix;
     pushPair(rows, chips, {
       key: `${baseKey}-shu-sec`, side, sideBadge: badge, kind: 'field', unit, unitTitle: unitName,
       mechLabel: '副弹首中', rowNote: note,

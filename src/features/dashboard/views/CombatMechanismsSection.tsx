@@ -106,13 +106,27 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
       <div className="combat-subhead">
         <div>
           <h3>特殊战斗机制与工具边界</h3>
-          <p>左栏是 PK 已按共享伤害核心建模的机制，右栏是仍需人工注意的工具尚未完全模拟的边界。</p>
+          <p>先看单挑已计入的伤害，再核对仍需留意的模拟边界。</p>
         </div>
       </div>
       <div className="combat-special-grid ds-grid-2">
         <section className="combat-special-pane" aria-labelledby="combat-modeled-title">
           <h4 id="combat-modeled-title">单挑工具已算入</h4>
           <div className="combat-mini-stack ds-grid">
+            <MechanismCard
+              id="chu-ko-nu-vs-heavy-ram"
+              title="精锐诸葛弩 vs 重型冲车"
+              badge={<span className="num nw">全中每轮 {formatCombatNumber(chu.totalRowsDamage)} 伤</span>}
+              links={[{ to: chu.duelHref, label: 'PK 验证', primary: true }, { to: chu.attackerHref, label: '诸葛弩' }, { to: chu.defenderHref, label: '冲车' }]}
+            >
+              <p>
+                重型冲车的近战护甲为 <span className="num nw">{formatCombatNumber(chu.defenderMeleeArmor)}</span>。主箭和每支副箭各造成{' '}
+                <span className="num nw">{formatCombatNumber(chu.mainArrowDamage)}</span> 点近战伤害，合计{' '}
+                <span className="num nw">{formatCombatNumber(chu.mainArrowDamage)}</span> + <span className="num nw">{chu.secondaryCount}</span> ×{' '}
+                <span className="num nw">{formatCombatNumber(chu.secondarySingleDamage)}</span> = <span className="num nw">{formatCombatNumber(chu.totalRowsDamage)}</span> 点。
+              </p>
+            </MechanismCard>
+
             <MechanismCard
               id="royal-heirs-class39"
               title={`护甲类 39（${rh.armorClassName}）不受无视护甲穿透`}
@@ -193,17 +207,6 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
         <section className="combat-special-pane" aria-labelledby="combat-unmodeled-title">
           <h4 id="combat-unmodeled-title">工具尚未完全模拟</h4>
           <div className="combat-mini-stack ds-grid">
-            <MechanismCard
-              className="combat-warning-card"
-              title="精锐诸葛弩 vs 重型冲车"
-              badge={<span className="num nw">主箭 {formatCombatNumber(chu.mainArrowDamage)} 伤</span>}
-              links={[{ to: chu.duelHref, label: 'PK 验证', primary: true }, { to: chu.attackerHref, label: '诸葛弩' }, { to: chu.defenderHref, label: '冲车' }]}
-            >
-              <p>重型冲车远防 <span className="num nw">{chu.defenderArmor}</span>，主箭被夹到最低伤害；次级弹丸与多箭机制不能只按面板主攻击推断。</p>
-              <div className="combat-pills ds-wrap">
-                {chu.mechanisms.slice(0, 4).map((m) => <span key={m.pill} className="combat-pill" title={m.detail}>{m.pill}</span>)}
-              </div>
-            </MechanismCard>
             <div className="combat-insight-grid ds-grid">
               {catalog.insightGroups.map((group) => (
                 <article key={group.key} className="combat-mini-card combat-insight-card">

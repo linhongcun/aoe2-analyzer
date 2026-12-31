@@ -167,6 +167,14 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     }
     if (u.entityKind === 'building') aliveBuildings.push(u);
 
+    // issue 2726：逐发连射期间锁步，保留后续被动碰撞分离但禁止选敌、后撤与新前摇。
+    if (u.activeBurst != null) {
+      u.vx = 0;
+      u.vy = 0;
+      u.state = SIM2D_UNIT_STATE.Attacking;
+      continue;
+    }
+
     // 活跃前摇期间原地完成挥击/拉弓（目标仍合法时绝不打断；issue 2046 放行近战先手远程充能前摇窗口）
     if (u.windupEndAt !== null) {
       const wt = u.windupTargetId >= 0 && u.windupTargetId < units.length ? units[u.windupTargetId] : undefined;

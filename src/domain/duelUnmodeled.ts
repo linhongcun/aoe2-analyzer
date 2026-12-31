@@ -1,6 +1,6 @@
 /** 单位 PK 未建模核心战斗机制检测（纯函数，数据驱动，零硬编码单位或科技 ID 白名单）。 */
 import { applyCombatAbilityEco, DAT, type DatEco } from './datEffects';
-import { modeledFullProjectiles } from './duelFighter';
+import { modeledFullProjectiles, type Fighter } from './duelFighter';
 import {
   allowsRangedChargeTarget, getProjectileGuidanceScope, hasPositiveDamageReflection, hasPositiveEcoAttr,
   hasPositiveExtraProjectiles, hasPositiveRegen, hasPositiveSplash, hasProjectileGuidance, hasProjectilePassThrough,
@@ -19,15 +19,16 @@ export { hasPositiveDamageReflection, hasPositiveEcoAttr, isSingleShotChargeProj
 
 export interface UnmodeledMechanism {
   kind: UnmodeledKind; pill: string; detail: string; techId?: number; techEn?: string; readonly sim2dMechId?: Sim2dSpecialMechId;
+  /** issue 2726：独立副弹丸在快速解析/静态对照中的单目标计入口径。 */
+  readonly staticModeled?: 'full' | 'single-target-only';
 }
 export interface DuelUnmodeledInput {
   side: 'a' | 'b'; badge: string; unit: Unit; civ: string; age: number; selectedTechs: readonly Tech[]; rowIndex?: number; count?: number;
+  readonly fighter?: Fighter;
 }
 export interface DuelUnmodeledEntry {
   side: 'a' | 'b'; badge: string; unit: Unit; civ: string; mechanisms: UnmodeledMechanism[]; rowIndex?: number; count?: number;
-}
-export interface DuelSpecialPartition {
-  readonly modeled: DuelUnmodeledEntry[]; readonly unmodeled: DuelUnmodeledEntry[]; readonly hasRecoverable: boolean;
+  readonly fighter?: Fighter;
 }
 
 const EPS = 1e-9;
@@ -187,13 +188,15 @@ export function detectUnitUnmodeled(input: {
       : `当前仅按常规近战主攻击结算，未计入额外远程弹矢伤害${note}；实战输出通常高于此处估算。`;
   const intrinsicMulti = (unit.totalProjectiles ?? 0) > 1 && modeledFullProjectiles(unit) <= 1;
   const civMulti = (civMask & 2) !== 0 && activeCivBonuses.some((e) => hasPositiveExtraProjectiles(e.eco, unit.id));
+  const secondaryStaticModeled = unit.secondaryProjectile ? (unit.secondaryProjectile.passThrough ? ('single-target-only' as const) : ('full' as const)) : undefined;
+  const withSecondaryModeled = (item: UnmodeledMechanism): UnmodeledMechanism => ({ ...item, ...(secondaryStaticModeled ? { staticModeled: secondaryStaticModeled } : {}) });
   if (intrinsicMulti || civMulti) {
     const multiSim2d: Sim2dSpecialMechId | undefined = unit.secondaryProjectile || isOrganGunScatter(unit) ? 'secondary-projectile' : undefined;
-    out.push(mech('multi-projectile', '多弹丸 / 副弹丸', multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : ''), undefined, multiSim2d));
+    out.push(withSecondaryModeled(mech('multi-projectile', '多弹丸 / 副弹丸', multiDetail(intrinsicMulti && civMulti ? '（含固有与文明加成额外弹矢）' : civMulti ? '（含文明加成额外弹矢）' : ''), undefined, multiSim2d)));
   }
   forTechBit(2, (tech, eco) => {
     if (!hasPositiveExtraProjectiles(eco, unit.id) || isSingleShotChargeProjectileEco(eco, unit.id, techChargeById.get(tech.id) ?? null)) return;
-    out.push(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech, unit.secondaryProjectile ? 'secondary-projectile' : undefined));
+    out.push(withSecondaryModeled(mech('multi-projectile', '额外弹矢', multiDetail(`（已选科技「${tech.zh}」）`), tech, unit.secondaryProjectile ? 'secondary-projectile' : undefined)));
   });
 
   // 3. 践踏 / 溅射伤害
@@ -269,27 +272,6 @@ export function detectUnitUnmodeled(input: {
   return out;
 }
 
-/** 按当前真实引擎模式与实际启用的 2D 机制集合，将检测结果无损分流为「本场已计入特色机制」与「剩余未建模提示」。 */
-export function partitionDuelSpecialMechanisms(
-  entries: readonly DuelUnmodeledEntry[],
-  opts: { engineMode: 'sim2d' | 'analytic' | 'static'; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId> },
-): DuelSpecialPartition {
-  const modeled: DuelUnmodeledEntry[] = [], unmodeled: DuelUnmodeledEntry[] = [];
-  let hasRecoverable = false;
-  for (const entry of entries) {
-    if (opts.engineMode === 'sim2d' && opts.activeSim2dMechs?.size) {
-      const mList: UnmodeledMechanism[] = [], uList: UnmodeledMechanism[] = [];
-      for (const item of entry.mechanisms) (item.sim2dMechId && opts.activeSim2dMechs.has(item.sim2dMechId) ? mList : uList).push(item);
-      if (mList.length) modeled.push({ ...entry, mechanisms: mList });
-      if (uList.length) unmodeled.push({ ...entry, mechanisms: uList });
-    } else {
-      if (entry.mechanisms.some((m) => m.sim2dMechId !== undefined)) hasRecoverable = true;
-      unmodeled.push(entry);
-    }
-  }
-  return { modeled, unmodeled, hasRecoverable };
-}
-
 export function collectDuelUnmodeled(
   entries: readonly DuelUnmodeledInput[],
   options: { omitModeledMeleeTrample?: boolean; omitModeledRangedSplash?: boolean; omitModeledPassThrough?: boolean } = {},
@@ -303,7 +285,16 @@ export function collectDuelUnmodeled(
     const opponents = entries.filter((e) => e.side !== entry.side).map((e) => e.unit);
     const mechanisms = detectUnitUnmodeled({ ...entry, allies, opponents, ...options });
     if (mechanisms.length) {
-      out.push({ side: entry.side, badge: entry.badge, unit: entry.unit, civ: entry.civ, mechanisms, ...(entry.rowIndex !== undefined ? { rowIndex: entry.rowIndex } : {}), ...(entry.count !== undefined ? { count: entry.count } : {}) });
+      out.push({
+        side: entry.side,
+        badge: entry.badge,
+        unit: entry.unit,
+        civ: entry.civ,
+        mechanisms,
+        ...(entry.rowIndex !== undefined ? { rowIndex: entry.rowIndex } : {}),
+        ...(entry.count !== undefined ? { count: entry.count } : {}),
+        ...(entry.fighter ? { fighter: entry.fighter } : {}),
+      });
     }
   }
   return out;

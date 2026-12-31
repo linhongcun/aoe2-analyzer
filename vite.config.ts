@@ -338,7 +338,7 @@ function manualChunks(id: string): string | undefined {
   if (rel === 'src/domain/sim2d/camera.ts' || rel === 'src/domain/sim2d/interpolation.ts') return 'duel-helpers';
   if (rel.startsWith('src/domain/sim2d/')) return 'sim2d-runtime';
   if (rel === 'src/domain/duelToSimulator.ts' || rel === 'src/domain/civUnitFallback.ts') return 'duel-helpers';
-  if (rel.startsWith('src/domain/duel') || rel === 'src/domain/relicParams.ts') return 'duel-engine';
+  if (rel.startsWith('src/domain/duel') || rel === 'src/domain/relicParams.ts' || rel === 'src/domain/secondaryProjectileModel.ts') return 'duel-engine';
   if (rel.startsWith('src/features/duel/logic/') && !rel.includes('mixed')) return 'duel-helpers';
   if (rel.startsWith('src/shared/ui/sim/') || rel === 'src/shared/hooks/useSimState.ts' || rel === 'src/domain/upgradeComparison.ts' || rel === 'src/shared/utils/productionTransferState.ts' || rel === 'src/shared/ui/RealCost.tsx' || rel === 'src/shared/ui/RangeB.tsx' || rel === 'src/shared/ui/ProductionTransferBanner.tsx') return 'sim-ui-kit';
   if (CIV_PICKER_FILES.has(rel)) return 'civ-picker';

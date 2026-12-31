@@ -14,6 +14,7 @@ import type {
   Sim2dInput,
   Sim2dOutcome,
   Sim2dProjectileKindCode,
+  Sim2dRowSecondaryProjConfig,
   Sim2dSide,
   Sim2dUnitStateCode,
 } from './types';
@@ -75,6 +76,19 @@ export interface UnitSpecialState {
   custom?: Record<string, number | boolean>;
 }
 
+/** issue 2726：逐发连射副箭运行中队列（连续浮点时间轴，绝不按 tick 量化）。 */
+export interface Sim2dActiveBurst {
+  remaining: number;
+  nextShotIndex: number;
+  readonly totalInVolley: number;
+  nextShotAt: number;
+  readonly stepSeconds: number;
+  targetId: number;
+  dirX: number;
+  dirY: number;
+  readonly config: Sim2dRowSecondaryProjConfig;
+}
+
 export interface Sim2dRuntimeUnit {
   readonly id: number;
   readonly side: Sim2dSide;
@@ -121,6 +135,10 @@ export interface Sim2dRuntimeUnit {
   lastWindupStartAt: number;
   windupStartAt: number | null;
   windupEndAt: number | null;
+  /** issue 2726：最近一次主弹前摇释放的连续浮点时刻。 */
+  lastWindupEndAt?: number;
+  /** issue 2726：活跃逐发连射队列；null/缺省表示无连射。 */
+  activeBurst?: Sim2dActiveBurst | null;
   windupTargetId: number;
   windupIsRangedCharge: boolean;
   attackFlashUntil: number;

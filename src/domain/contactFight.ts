@@ -1,4 +1,4 @@
-import { expectedHit } from './duelFighter';
+import { expectedHit, fighterCycleRof, primaryExpectedHit } from './duelFighter';
 import { createTraceRecorder, type ContactReplayTrace } from './contactReplayTrace';
 import {
   advanceKiteRetreat,
@@ -98,6 +98,7 @@ function makeRows(army: readonly ArmyRow[], enemyHasAoe: boolean): RowState[] {
     return {
       ...row,
       index,
+      rof: fighterCycleRof(row.fighter),
       radiusX: rx,
       radiusY: ry,
       radius: unitFootprintRadius(rx, ry),
@@ -151,6 +152,10 @@ export function contactFight(
   const B = makeRows(b, a.some((r) => fighterHasAnyAoe(r.fighter)));
   const ab = a.map((r) => b.map((t) => expectedHit(r.fighter, t.fighter)));
   const ba = b.map((r) => a.map((t) => expectedHit(r.fighter, t.fighter)));
+  const priMat = (side: readonly ArmyRow[], target: readonly ArmyRow[]) =>
+    side.map((r) => (r.fighter.secondaryVolley ? target.map((x) => primaryExpectedHit(r.fighter, x.fighter)) : null));
+  const abP = priMat(a, b);
+  const baP = priMat(b, a);
   if ([...ab.flat(), ...ba.flat()].some((d) => !Number.isFinite(d) || d < 0)) return error('每击期望伤害无法解析');
 
   let gap = 1 + Math.max(...[...A, ...B].map((row) => row.fighter.rng));
@@ -319,7 +324,7 @@ export function contactFight(
           }
           for (const { clocks } of ranks) {
             for (const clock of clocks) {
-              const cooldown = clock.cycleStart + clock.cycles * row.fighter.rof;
+              const cooldown = clock.cycleStart + clock.cycles * row.rof;
               if (clock.aimAt! > cooldown) {
                 clock.cycleStart = clock.aimAt!;
                 clock.cycles = 0;
@@ -351,8 +356,8 @@ export function contactFight(
       const prevAliveA = recorder ? A.map((r) => r.alive) : null,
         prevAliveB = recorder ? B.map((r) => r.alive) : null;
       recorder?.addFired(aFiredCount, bFiredCount);
-      applyVolleyAttacks(aShots, left.rows, right.rows, right.setback, ab);
-      applyVolleyAttacks(bShots, right.rows, left.rows, left.setback, ba);
+      applyVolleyAttacks(aShots, left.rows, right.rows, right.setback, ab, abP);
+      applyVolleyAttacks(bShots, right.rows, left.rows, left.setback, ba, baP);
       const previousDepth = (side: Formation) => side.setback[side.rows.findIndex((row) => row.alive)] ?? 0;
       const aStep = previousDepth(left),
         bStep = previousDepth(right);

@@ -2,7 +2,8 @@
 import { useMemo, type Ref, type RefObject } from 'react';
 import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
-import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeled } from '../../../domain/duelUnmodeled';
+import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { fighterUsesAssumeHit } from '../../../domain/duel';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import { makeSimContext } from '../../../domain/simulator';
@@ -131,7 +132,7 @@ function MixedResultContent({
   const sidePairs = useMemo(() => ([['a', a], ['b', b]] as const), [a, b]);
   const unmodeledEntries = useMemo(
     () => sidePairs.flatMap(([side, sv]) => sv.rows.flatMap((row, i) =>
-      row.resolved ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1) }] : [],
+      row.resolved ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), fighter: row.resolved.F, rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1) }] : [],
     )),
     [sidePairs, input],
   );
@@ -292,6 +293,7 @@ function MixedResultContent({
               simSummary={sim?.summary}
               fallbackLimit={outcome.fallbackNotice?.limit}
               fallbackReason={outcome.fallbackNotice?.reason}
+              fallbackNotice={outcome.fallbackNotice}
               hasRamGarrison={Boolean(input.a.rows.some((r) => Boolean(r.garrison)) || input.b.rows.some((r) => Boolean(r.garrison)))}
               friendlyFireOnAllies={friendlyFireOnAllies}
               hasModeledSplash={hasModeledSplash}

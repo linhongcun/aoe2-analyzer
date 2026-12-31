@@ -24,6 +24,7 @@ import type { Families } from '../../../domain/family';
 import { resolveMeleeTrample, type MeleeTrampleInfo } from '../../../domain/meleeTrample';
 import { prereqChain } from '../../../domain/prereq';
 import { resolvePassThrough, resolveRangedSplash, type PassThroughInfo, type RangedSplashInfo, type TechAccBoostInfo } from '../../../domain/rangedAoe';
+import { resolveSecondaryVolley } from '../../../domain/secondaryProjectileModel';
 import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Unit } from '../../../domain/types';
 import type { SideSpec } from '../../../domain/duelState';
@@ -56,6 +57,8 @@ export interface Resolved {
   rangedSplash?: RangedSplashInfo;
   /** 本侧生效的单发主弹直线穿透信息（群战/混编入模，1v1 仅用于边界披露）。 */
   passThrough?: PassThroughInfo;
+  /** issue 2726：本侧全部真实命中率增益（含扳指），供主/副弹命中收益拆解。 */
+  accBoosts?: readonly TechAccBoostInfo[];
   /** issue 2022：纯 .dat 折叠后的受击友军误伤倍率与女真文明减免信息。 */
   friendlyFire: FriendlyFireDamageInfo;
   earlyAgeMarker?: TrainingAgeMarker;
@@ -319,11 +322,14 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     }) ||
     (civ === 'Spanish' && (u.id === 420 || u.id === 691));
   const friendlyFire = resolveFriendlyFireDamage(u, civ, age, selectedTechs);
+  const secondaryVolley = resolveSecondaryVolley(u, S, { civ, age, selectedTechs });
+  const accBoosts = [...accBoostByTechId.values()].filter((boost) => boost.to > boost.from);
   const baseFighter = fighterFrom(u, S, {
     ballistics,
     projectileGuidance,
     ...(projectileSpeedDelta > 0 ? { projectileSpeedDelta } : {}),
     friendlyFireDamage: friendlyFire.effective,
+    ...(secondaryVolley ? { secondaryVolley } : {}),
   });
   return {
     spec: resolvedSpec,
@@ -348,6 +354,7 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
     ...(trample ? { trample } : {}),
     ...(rangedSplash ? { rangedSplash } : {}),
     ...(passThrough ? { passThrough } : {}),
+    ...(accBoosts.length ? { accBoosts } : {}),
     friendlyFire,
     ...(earlyAgeMarker ? { earlyAgeMarker } : {}),
     relics: effectiveRelics,

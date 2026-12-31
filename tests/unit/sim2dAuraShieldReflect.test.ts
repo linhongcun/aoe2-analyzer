@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
-import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeled';
+import { collectDuelUnmodeled } from '../../src/domain/duelUnmodeled';
+import { partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeledPartition';
 import { runSim2d, SIM2D_SIDE_SPECIAL_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, type Sim2dRowInput } from '../../src/domain/sim2d/index';
 import { buildPeerDuelSpec, resolveUnitPeers } from '../../src/domain/unitPeers';
 import { buildModeledMechanismView, collectUniqueHeroLimitNotices, resolveRowSpecialTelemetry } from '../../src/features/duel/logic/duelModeledCopy';

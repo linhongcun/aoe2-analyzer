@@ -135,6 +135,8 @@ export interface Sim2dRowSecondaryProjConfig {
   readonly passThrough?: boolean;
   readonly passThroughRatio?: number;
   readonly accuracy?: number;
+  /** issue 2726：逐发连射副箭间隔（秒）；缺省保持同帧齐射。 */
+  readonly burstStepSeconds?: number;
 }
 
 export interface Sim2dRowMeleePassThroughConfig {

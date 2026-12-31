@@ -156,6 +156,8 @@ export function createRuntimeUnit(p: CreateUnitParams): Sim2dRuntimeUnit {
     lastWindupStartAt: 0,
     windupStartAt: null,
     windupEndAt: null,
+    lastWindupEndAt: 0,
+    activeBurst: null,
     windupTargetId: -1,
     windupIsRangedCharge: false,
     attackFlashUntil: -1,

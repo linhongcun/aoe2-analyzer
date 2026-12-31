@@ -438,6 +438,7 @@
 
 /* —— 属性格、不可用状态与卡底科技/跳转 —— */
 #duel.pane .duel-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); width: 100%; margin: var(--space-3) 0; padding: 0; }
+#duel.pane .duel-stats--multi-proj { grid-template-columns: repeat(auto-fit, minmax(max(124px, 30%), 1fr)); }
 #duel.pane .duel-stat-cell {
   min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md);
   background: var(--color-surface-2);
@@ -453,6 +454,9 @@
   display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-good-soft);
   color: var(--color-good); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35;
 }
+#duel .duel-rof-val { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+#duel .duel-rof-sub { font-size: var(--fs-xs); font-weight: 400; color: var(--color-muted); line-height: 1.35; }
+#duel .duel-acc-split { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 #duel .duel-acc-assume { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 #duel .duel-acc-sub { font-size: var(--fs-xs); font-weight: 400; color: var(--color-muted); line-height: 1.35; }
 #duel .duel-no-atk-cell {

@@ -1,5 +1,6 @@
 import { trainingUnitAge } from './availabilityAge';
 import { duel, fighterFrom } from './duel';
+import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import type { Trees, Unit } from './types';
 import { unitAvailable } from './unitAvailability';
@@ -35,9 +36,12 @@ export function ageComparison(ctx: SimContext, byId: Record<number, Unit>, a: Ag
   const resolve = (side: AgeSide, age: number) => {
     const u = unitAtAge(byId, side.uid, side.civ, age, ctx.trees);
     if (!u) return null;
-    const sel = presetUpTo(simTechs(ctx, u, side.civ), age, side.civ);
+    const avail = simTechs(ctx, u, side.civ);
+    const sel = presetUpTo(avail, age, side.civ);
     const stats = simulate(ctx, u, side.civ, age, sel, new Set(), undefined, side.relics ?? 0);
-    return { u, stats, fighter: fighterFrom(u, stats) };
+    const selectedTechs = avail.filter(({ t }) => sel.has(t.id)).map(({ t }) => t);
+    const secondaryVolley = resolveSecondaryVolley(u, stats, { civ: side.civ, age, selectedTechs });
+    return { u, stats, fighter: fighterFrom(u, stats, secondaryVolley ? { secondaryVolley } : undefined) };
   };
   return [1, 2, 3, 4].map((age) => {
     const A = resolve(a, age),

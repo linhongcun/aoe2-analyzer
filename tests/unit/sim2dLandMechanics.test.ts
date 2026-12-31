@@ -269,12 +269,12 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     const shu = buildLedger(mustResolve(492, 'Shu', 4, [47, 437, 1069]));
     const shuRows = shu.model.tableRows.filter((r) => r.side === 'a');
     expect(shuRows.map((r) => r.mechLabel)).toEqual(['主弹首中', '主弹偏矢', '副弹首中']);
-    expect(shuRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('49 次 · 448.5 点');
+    expect(shuRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('32 次 · 291.5 点');
     expect(shuRows.find((r) => r.mechLabel === '主弹偏矢')?.contribution).toBe('1 次 · 5 点');
     const shuSec = shuRows.find((r) => r.mechLabel === '副弹首中')!;
-    expect(shuSec.contribution).toContain('发射 106 枚');
-    expect(shuSec.contribution).toContain('命中 65 次 · 123.5 点');
-    expect(shuSec.detail).toContain('每轮额外发射 2 枚独立副弹丸');
+    expect(shuSec.contribution).toContain('发射 68 枚');
+    expect(shuSec.contribution).toContain('命中 49 次 · 98.5 点');
+    expect(shuSec.detail).toContain('每轮最多依次发射 2 支副箭');
     expect(shuSec.detail).not.toContain('额外发射 1 枚');
   });
 

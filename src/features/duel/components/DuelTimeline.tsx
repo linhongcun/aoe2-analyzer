@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MAX_TIMELINE_HITS, sampleContactHitTimes } from '../../../domain/battleReplay';
-import type { DuelResult, GroupOutcome, OneVOneResult } from '../../../domain/duel';
+import { fighterCycleRof, type DuelResult, type GroupOutcome, type OneVOneResult } from '../../../domain/duel';
 import type { Sim2dSide, Sim2dStatus } from '../../../domain/sim2d/types';
 import type { Resolved } from '../logic/duelSide';
 import type { ReplaySeekHandler } from '../logic/replayReview';
@@ -375,8 +375,8 @@ export function OneTimeline({
           const fillPct = isContact ? (result.duration / T) * 100 : !w.canAttack ? 0 : (Math.min(w.time ?? result.duration, result.duration) / T) * 100;
           const hitTimes = isContact
             ? sampleContactHitTimes(result.replay, k, MAX_TIMELINE_HITS)
-            : w.canAttack && s.F.rof > 0
-              ? Array.from({ length: Math.min(w.hits, MAX_TIMELINE_HITS) }, (_, i) => i * s.F.rof).filter((t) => t <= result.duration + 1e-9)
+            : w.canAttack && fighterCycleRof(s.F) > 0
+              ? Array.from({ length: Math.min(w.hits, MAX_TIMELINE_HITS) }, (_, i) => i * fighterCycleRof(s.F)).filter((t) => t <= result.duration + 1e-9)
               : [];
           const killTime = isContact
             ? (result.status === 'win' && result.winner === k) || result.status === 'draw'

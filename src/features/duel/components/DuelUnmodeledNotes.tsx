@@ -1,7 +1,9 @@
 /** 单位 PK 动态诚实机制提示卡（回落/未建模黄卡、每击命中与瓦兰吉说明；issue 2586 已将 modeledCard 迁出至 DuelMechLedger）。 */
 import type { ReactNode } from 'react';
 import { civByEn } from '../../../data';
-import { collectDuelUnmodeled, partitionDuelSpecialMechanisms, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeled, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
+import { isOrganGunScatter } from '../../../domain/duelUnmodeledMeta';
+import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
@@ -51,12 +53,27 @@ function renderCoexistingMechanism(m: UnmodeledMechanism, key: string, mixed: bo
   );
 }
 
+function renderMechanismDetail(unit: Unit, m: UnmodeledMechanism, key: string, mixed: boolean) {
+  if (isOrganGunScatter(unit) && m.kind === 'multi-projectile') {
+    return (
+      <p key={key} className="pk-unm-desc ds-text2-xs">
+        <strong>风琴炮散射：</strong>目录准确度 <span className="num nw">0%</span>。主弹按每击命中主目标估算，散射弹的伤害未计入。
+      </p>
+    );
+  }
+  return (
+    <p key={key} className="pk-unm-desc ds-text2-xs">
+      <strong>{m.pill}：</strong><MechanismNoteText text={m.detail} mixedTech={mixed && m.techId !== undefined} />
+    </p>
+  );
+}
+
 export function DuelUnmodeledNotes({
-  entries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason,
+  entries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason, fallbackNotice,
 }: {
   entries: readonly DuelUnmodeledNoteEntry[]; vgSides: readonly VgSide[]; group?: boolean; usesContact?: boolean; mixed?: boolean;
   engineKind?: DuelEngineKind; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>; specialTelemetry?: Sim2dSpecialTelemetry;
-  simSummary?: Sim2dSummary; fallbackLimit?: number; fallbackReason?: Sim2dFallbackNotice['reason'];
+  simSummary?: Sim2dSummary; fallbackLimit?: number; fallbackReason?: Sim2dFallbackNotice['reason']; fallbackNotice?: Sim2dFallbackNotice;
 }) {
   const allItems = collectDuelUnmodeled(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
   const engineMode = engineKind === 'sim2d' ? 'sim2d' : engineKind === 'analytic-fallback' ? 'analytic' : 'static';
@@ -102,8 +119,21 @@ export function DuelUnmodeledNotes({
     );
   }
 
-  const warnTitle = hasRecoverable ? '当前降级口径未计入以下特色机制，结果可能明显偏离实战' : '本场存在未计入机制，结果可能明显偏离实战';
-  const subtitle = hasRecoverable
+  const overCapSide = fallbackNotice?.side ?? (fallbackNotice && fallbackNotice.na > fallbackNotice.limit ? 'a' : 'b');
+  const overCapCount = overCapSide === 'a' ? fallbackNotice?.na ?? 0 : fallbackNotice?.nb ?? 0;
+  const exactFallbackTitle = fallbackNotice
+    ? fallbackNotice.kind === 'static-fallback'
+      ? '静态对照未计入以下效果'
+      : '快速解析未计入以下效果'
+    : null;
+  const warnTitle = exactFallbackTitle ?? (hasRecoverable ? '当前降级口径未计入以下特色机制，结果可能明显偏离实战' : '本场存在未计入机制，结果可能明显偏离实战');
+  const subtitle = fallbackNotice?.kind === 'over-unit-cap'
+    ? `${overCapSide.toUpperCase()} 方有 ${overCapCount} 个实体。减至 ${fallbackNotice.limit} 个以内可使用 2D 仿真。`
+    : fallbackNotice?.kind === 'worker-error'
+      ? '本次 2D 推演超时或异常，已改用快速解析。可重新尝试 2D 推演。'
+      : fallbackNotice?.kind === 'static-fallback'
+        ? '静态对照只按理论单目标口径估算，以下效果未计入。'
+        : hasRecoverable
     ? fallbackReason === 'worker-error'
       ? '本次 2D 后台推演超时或异常，已自动回落快速解析引擎；标有「2D 可实算 · 降级未计入」的机制当前未计入，可重新尝试 2D 推演或适当减少兵力后重算：'
       : engineKind === 'analytic-fallback'
@@ -128,7 +158,8 @@ export function DuelUnmodeledNotes({
         </div>
         <div className="pk-unm-list ds-stack-md">
           {items.map((item) => {
-            const hasAssumeHit = assumeHitKeys.has(`${item.side}:${item.unit.id}`);
+            const organScatter = isOrganGunScatter(item.unit) && item.mechanisms.some((m) => m.kind === 'multi-projectile');
+            const hasAssumeHit = !organScatter && assumeHitKeys.has(`${item.side}:${item.unit.id}`);
             return (
               <div key={`${item.side}-${item.rowIndex ?? 's'}-${item.unit.id}`} className="pk-unm-item" data-t="pk-unmodeled-item" data-side={item.side} data-unit={item.unit.id}>
                 <MechItemRow
@@ -138,8 +169,10 @@ export function DuelUnmodeledNotes({
                   unit={item.unit}
                   pills={item.mechanisms.map((m, i) => (
                     <span key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-pill-wrap ds-inline-sm">
-                      <span className="pk-unm-pill ds-pill ds-tone-warn" data-kind={m.kind}>{m.pill}</span>
-                      {hasRecoverable && m.sim2dMechId && <span className="pk-unm-rec-badge ds-pill" data-t="pk-unmodeled-recoverable-badge">2D 可实算 · 降级未计入</span>}
+                      <span className="pk-unm-pill ds-pill ds-tone-warn" data-kind={m.kind}>
+                        {isOrganGunScatter(item.unit) && m.kind === 'multi-projectile' ? '风琴炮散射' : m.pill}
+                      </span>
+                      {hasRecoverable && m.sim2dMechId && <span className="pk-unm-rec-badge ds-pill" data-t="pk-unmodeled-recoverable-badge">仅 2D 实算</span>}
                     </span>
                   ))}
                 />
@@ -151,13 +184,9 @@ export function DuelUnmodeledNotes({
                     {item.mechanisms.map((m, i) => renderCoexistingMechanism(m, `${m.kind}-${m.techId ?? 'base'}-${i}`, mixed))}
                   </>
                 ) : item.mechanisms.length === 1 ? (
-                  <p className="pk-unm-desc ds-text2-xs"><MechanismNoteText text={item.mechanisms[0]!.detail} mixedTech={mixed && item.mechanisms[0]!.techId !== undefined} /></p>
+                  renderMechanismDetail(item.unit, item.mechanisms[0]!, `${item.mechanisms[0]!.kind}-${item.mechanisms[0]!.techId ?? 'base'}-single`, mixed)
                 ) : (
-                  item.mechanisms.map((m, i) => (
-                    <p key={`${m.kind}-${m.techId ?? 'base'}-${i}`} className="pk-unm-desc ds-text2-xs">
-                      <strong>{m.pill}：</strong><MechanismNoteText text={m.detail} mixedTech={mixed && m.techId !== undefined} />
-                    </p>
-                  ))
+                  item.mechanisms.map((m, i) => renderMechanismDetail(item.unit, m, `${m.kind}-${m.techId ?? 'base'}-${i}`, mixed))
                 )}
               </div>
             );

@@ -5,7 +5,8 @@
 import { civs, type Core } from '../data';
 import { hitCount } from './damageCore';
 import { DAT, resolveCivElevationModifiers } from './datEffects';
-import { damagePerHit, fighterCanAttack, fighterFrom } from './duelFighter';
+import { fighterCanAttack, fighterFrom } from './duelFighter';
+import { damagePerHitWithElevation, resolveSecondaryVolley } from './secondaryProjectileModel';
 import { resolveDuelSelection } from './duelSideContract';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { TECH_EFFECTS } from './effects';
@@ -175,12 +176,13 @@ export function buildArabiaHillStatic56(
     ? resolveDuelSelection('c', simTechs(simCtx, unit, HILL_NEUTRAL_TARGET_CIV), age, applicableTrainingTechs(simCtx, unit, HILL_NEUTRAL_TARGET_CIV, age), HILL_NEUTRAL_TARGET_CIV, unit)
     : new Set<number>();
 
-  const fB = unit && targetCheck.neutral
-    ? fighterFrom(unit, simulate(simCtx, unit, HILL_NEUTRAL_TARGET_CIV, age, selB, selB))
-    : null;
-  const fVanillaA = unit && targetCheck.neutral
-    ? fighterFrom(unit, computeVanillaFighterStats(core, simCtx, unit, age, selB))
-    : null;
+  const selectedTechsB = simCtx.techs.filter((t) => selB.has(t.id));
+  const statsB = unit && targetCheck.neutral ? simulate(simCtx, unit, HILL_NEUTRAL_TARGET_CIV, age, selB, selB) : null;
+  const secB = unit && statsB ? resolveSecondaryVolley(unit, statsB, { civ: HILL_NEUTRAL_TARGET_CIV, age, selectedTechs: selectedTechsB }) : undefined;
+  const fB = unit && statsB ? fighterFrom(unit, statsB, secB ? { secondaryVolley: secB } : undefined) : null;
+  const vanillaStats = unit && targetCheck.neutral ? computeVanillaFighterStats(core, simCtx, unit, age, selB) : null;
+  const secVanillaA = unit && vanillaStats ? resolveSecondaryVolley(unit, vanillaStats, { civ: '', age, selectedTechs: selectedTechsB }) : undefined;
+  const fVanillaA = unit && vanillaStats ? fighterFrom(unit, vanillaStats, secVanillaA ? { secondaryVolley: secVanillaA } : undefined) : null;
 
   const canAttack = Boolean(fVanillaA && fB && fighterCanAttack(fVanillaA) && fighterCanAttack(fB));
   const isRanged = Boolean(unit && (unit.rng ?? 0) > 1);
@@ -193,8 +195,8 @@ export function buildArabiaHillStatic56(
 
   if (targetCheck.neutral && fVanillaA && fB && canAttack) {
     const baseCtx = createElevationContext({ elevation: 'a', elevationModifiers: { a: modZero, b: modZero } });
-    const dAB = damagePerHit(fVanillaA, fB) * baseCtx.kAB;
-    const dBA = damagePerHit(fB, fVanillaA) * baseCtx.kBA;
+    const dAB = damagePerHitWithElevation(fVanillaA, fB, baseCtx.kAB);
+    const dBA = damagePerHitWithElevation(fB, fVanillaA, baseCtx.kBA);
     baselineDmgHigh = dAB > 0 && Number.isFinite(dAB) ? dAB : null;
     baselineHtkHigh = baselineDmgHigh !== null ? hitCount(fB.hp, baselineDmgHigh) : null;
     baselineDmgBackHigh = dBA > 0 && Number.isFinite(dBA) ? dBA : null;
@@ -241,14 +243,16 @@ export function buildArabiaHillStatic56(
         ? resolveDuelSelection('c', simTechs(simCtx, unit, c.en), age, applicableTrainingTechs(simCtx, unit, c.en, age), c.en, unit)
         : new Set<number>();
       const sA = simulate(simCtx, unit, c.en, age, selA, selA);
-      const fA = fighterFrom(unit, sA);
+      const selectedTechsA = simCtx.techs.filter((t) => selA.has(t.id));
+      const secA = resolveSecondaryVolley(unit, sA, { civ: c.en, age, selectedTechs: selectedTechsA });
+      const fA = fighterFrom(unit, sA, secA ? { secondaryVolley: secA } : undefined);
       selfHp = sA.hp;
       selfRange = sA.rng;
       selfRof = sA.rof;
       selfMa = sA.ma;
       selfPa = sA.pa;
-      const dAB = damagePerHit(fA, fB) * highDmgMul;
-      const dBA = damagePerHit(fB, fA) * highDefMul;
+      const dAB = damagePerHitWithElevation(fA, fB, highDmgMul);
+      const dBA = damagePerHitWithElevation(fB, fA, highDefMul);
       if (dAB > 0 && Number.isFinite(dAB)) {
         dmgHigh = dAB;
         const hits = hitCount(fB.hp, dAB);

@@ -3,10 +3,10 @@ import { civBonuses } from './civBonus';
 import { hasIgnoreArmor, hasResistIgnoreArmor, hitCount, totalDamage } from './damageCore';
 import { buildDuelHref, evaluateCombatSide } from './dashboardCombatBreakpoints';
 import { DAT } from './datEffects';
-import { damageByClass, damagePerHit } from './duel';
-import { detectUnitUnmodeled, type UnmodeledMechanism } from './duelUnmodeled';
+import { damageByClass, damagePerHit, fighterCycleRof } from './duel';
 import { CIV_INSIGHTS, UNIT_INSIGHTS, type InsightItem, type InsightPart } from './insights';
 import { buildReverseCounterCatalogMeta } from './reverseCounters';
+import { secondarySingleDamage } from './secondaryProjectileModel';
 import type { SimContext } from './simulator';
 import type { Civ, Tech, Unit } from './types';
 import { upgradeLine } from './units';
@@ -53,9 +53,12 @@ export interface ChuKoNuBoundary {
   readonly attackerUnitId: number;
   readonly defenderUnitId: number;
   readonly mainArrowDamage: number;
+  readonly secondaryCount: number;
+  readonly secondarySingleDamage: number;
   readonly totalRowsDamage: number;
-  readonly defenderArmor: number;
-  readonly mechanisms: readonly UnmodeledMechanism[];
+  readonly defenderMeleeArmor: number;
+  readonly defenderHp: number;
+  readonly effectiveCycleRof: number;
   readonly duelHref: string;
   readonly attackerHref: string;
   readonly defenderHref: string;
@@ -199,14 +202,17 @@ function computeChuBoundary(input: SpecialMechanismsInput): ChuKoNuBoundary {
     defenderSpec = side(548, 'Celts');
   const attacker = evaluateCombatSide(input.ctx, input.unitById, attackerSpec, 0);
   const defender = evaluateCombatSide(input.ctx, input.unitById, defenderSpec, 0);
-  const selectedTechs = input.ctx.techs.filter((t) => attacker.sel.has(t.id));
+  const secondaryVolley = attacker.fighter.secondaryVolley;
   return {
     attackerUnitId: attacker.unit.id,
     defenderUnitId: defender.unit.id,
     mainArrowDamage: totalDamage(damageByClass(attacker.fighter, defender.fighter)),
+    secondaryCount: secondaryVolley?.count ?? 0,
+    secondarySingleDamage: secondarySingleDamage(attacker.fighter, defender.fighter),
     totalRowsDamage: damagePerHit(attacker.fighter, defender.fighter),
-    defenderArmor: defender.fighter.armor['穿刺'] ?? 0,
-    mechanisms: detectUnitUnmodeled({ unit: attacker.unit, civ: attackerSpec.civ, age: attackerSpec.age, selectedTechs, opponents: [defender.unit] }),
+    defenderMeleeArmor: defender.fighter.armor['近战'] ?? 0,
+    defenderHp: defender.fighter.hp,
+    effectiveCycleRof: fighterCycleRof(attacker.fighter),
     duelHref: buildDuelHref(attackerSpec, defenderSpec, '1'),
     attackerHref: `/unit/${attacker.unit.id}`,
     defenderHref: `/unit/${defender.unit.id}`,

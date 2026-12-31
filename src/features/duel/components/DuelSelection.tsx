@@ -4,13 +4,14 @@ import { civByEn } from '../../../data';
 import { useCore } from '../../../data/hooks';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { BALLISTICS_TECH_ID, ballisticsScope } from '../../../domain/ballistics';
-import { DPS_UNAVAILABLE_REASON, fighterCanAttack, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
+import { DPS_UNAVAILABLE_REASON, fighterCanAttack, fighterCycleRof, fighterUsesAssumeHit, mainAttackType, NO_NORMAL_ATTACK_REASON } from '../../../domain/duel';
 import type { SideSpec } from '../../../domain/duelState';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { TEAM_BONUSES, type CivRelicBonus } from '../../../domain/effects';
 import { baseUnit, isElite, type collapse } from '../../../domain/family';
 import { formatHp } from '../../../domain/hpFormat';
 import type { ProductionContext } from '../../../domain/production';
+import { fmtTrim } from '../../../domain/shared/formatNumbers';
 import { duelToTrainTotal } from '../../../domain/productionTransfer';
 import { baseStats, civBonusNotes, makeSimContext, type SimContext } from '../../../domain/simulator';
 import { unitTrainCount } from '../../../domain/trainBatch';
@@ -135,6 +136,14 @@ export function Side({
     onChange(isSubform ? switchSideForm(simCtx, core.unitById, spec, nextUid) : switchSideUnit(core.techById, spec, nextUid, targetTier.chargeType ?? 0, targetTier.cls), 'clear');
   };
 
+  const secVolley = side.F.secondaryVolley;
+  const isBurst = secVolley?.isBurstSequential === true;
+  const cycleRof = fighterCycleRof(side.F);
+  const burstExtraSeconds = isBurst ? secVolley.count * secVolley.burstStepSeconds : 0;
+  const primaryAccPct = Math.round(side.F.acc * 100);
+  const secondaryAccPct = secVolley ? Math.round(secVolley.acc * 100) : primaryAccPct;
+  const splitAcc = Boolean(secVolley && Math.abs(secVolley.acc - side.F.acc) > 1e-9);
+
   const statCells: readonly (readonly [string, string, ReactNode])[] = [
     ['hp', '生命值', <span className="num nw">{formatHp(side.F.hp)}</span>],
     [
@@ -146,6 +155,9 @@ export function Side({
           {(side.F.projectiles ?? 1) > 1 && (
             <span className="duel-proj-pill num nw" data-t={`pk-proj-stat-${k}`} title={`每轮发出 ${side.F.projectiles} 发同型满额弹丸（已计入伤害）`}>每轮 ×{side.F.projectiles}</span>
           )}
+          {secVolley && secVolley.count > 0 && (
+            <span className="duel-proj-pill num nw" data-t={`pk-sec-proj-stat-${k}`} title={`每轮主弹外附加 ${secVolley.count} 枚独立副弹丸（已计入伤害）`}>1 + {secVolley.count} 副弹</span>
+          )}
         </span>
       ) : (
         <span data-t={`pk-no-atk-${k}`}>{NO_NORMAL_ATTACK_REASON}</span>
@@ -154,11 +166,16 @@ export function Side({
     ['marm', '护甲', <span className="num nw">{`${r1(side.S.ma)} / ${r1(side.S.pa)}`}</span>],
     [
       'rof',
-      '攻击间隔',
+      isBurst ? '实效周期' : '攻击间隔',
       !fighterCanAttack(side.F) ? (
         <span>{NO_NORMAL_ATTACK_REASON}</span>
       ) : side.S.rof > 0 ? (
-        <span className="num nw">{`${Math.round(side.S.rof * 100) / 100}s`}</span>
+        <span className="duel-rof-val">
+          <span className="num nw">{isBurst ? `${fmtTrim(cycleRof, 3)} 秒` : `${Math.round(side.S.rof * 100) / 100}s`}</span>
+          {isBurst && (
+            <small className="note duel-rof-sub" data-t={`pk-burst-rof-sub-${k}`}>含连射 <span className="num nw">{fmtTrim(burstExtraSeconds, 3)} 秒</span></small>
+          )}
+        </span>
       ) : (
         <>—<small className="note rof-reason" data-t="rof-reason">{DPS_UNAVAILABLE_REASON}</small></>
       ),
@@ -175,7 +192,16 @@ export function Side({
               <small className="note duel-acc-sub">目录准确度 <span className="num nw">0%</span></small>
             </span>,
           ]
-        : ['acc', '命中率', <span className="num nw">{`${Math.round(side.F.acc * 100)}%`}</span>],
+        : splitAcc
+          ? [
+              'acc',
+              '命中率',
+              <span className="duel-acc-split" data-t={`pk-split-acc-stat-${k}`}>
+                <span className="nw">主弹 <span className="num">{primaryAccPct}%</span></span>
+                <span className="nw">副弹 <span className="num">{secondaryAccPct}%</span></span>
+              </span>,
+            ]
+          : ['acc', '命中率', <span className="num nw">{`${primaryAccPct}%`}</span>],
   ];
 
   return (
@@ -295,7 +321,7 @@ export function Side({
           originNote={u.formOrigin ? subformBudgetNote(u.formOrigin) : undefined}
         />
       )}
-      <dl className="duel-stats">
+      <dl className={secVolley ? 'duel-stats duel-stats--multi-proj' : 'duel-stats'}>
         {statCells.map(([ic, n, v]) => (
           <div className="duel-stat-cell" key={n}>
             <dt><StatIcon k={ic} t={n} />{n}</dt>

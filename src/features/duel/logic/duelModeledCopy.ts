@@ -3,7 +3,8 @@ import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from 
 import type { Sim2dRowSpecialTelemetry, Sim2dSideSpecialTelemetry, Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
 import { buildStatusChargeMechanismView, statusChargeBasePillLabel } from './duelModeledStatusCopy';
-import { computeSecondaryProjectileExtraCount } from './sim2dSpecialAdapter';
+import { computeSecondaryProjectileExtraCount, isSequentialBurstSecondary } from '../../../domain/secondaryProjectileModel';
+import { fmtTrim } from '../../../domain/shared/formatNumbers';
 
 export type ModeledTelemetrySource = Sim2dRowSpecialTelemetry | Sim2dSideSpecialTelemetry;
 export interface ModeledMechanismView { readonly mech: UnmodeledMechanism; readonly baseLabel: string; readonly pillLabel: string; readonly active: boolean; readonly detail: string }
@@ -128,9 +129,15 @@ function buildExistingMechanismDetail(item: DuelUnmodeledEntry, m: UnmodeledMech
     const extra = computedExtra > 0 ? computedExtra : Math.max(1, (unit.totalProjectiles ?? 1) - 1 + (m.techId || !unit.hasSecondaryProjectile ? (unit.totalProjectiles && unit.totalProjectiles > 1 ? 0 : 1) : 0));
     const hits = fmtInt(tel?.secondaryHits ?? 0);
     const dmg = fmtInt(tel?.secondaryDamage ?? 0);
-    return unit.id === 1001 || unit.id === 1003
-      ? `每轮主弹外额外散射 ${extra} 枚全伤弹丸并在 2D 空间独立判定命中；本场散射副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`
-      : `每轮主弹后额外发射 ${extra} 枚独立副弹丸并在 2D 空间独立判定命中与护甲；本场副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`;
+    if (unit.id === 1001 || unit.id === 1003) {
+      return `每轮主弹外额外散射 ${extra} 枚全伤弹丸并在 2D 空间独立判定命中；本场散射副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`;
+    }
+    const isBurst = isSequentialBurstSecondary(unit.id, matched?.selectedTechs ?? []);
+    const cycle = item.fighter?.secondaryVolley?.effectiveCycleRof ?? item.fighter?.rof ?? unit.rof;
+    const modeSentence = isBurst
+      ? `每轮最多依次发射 ${extra} 支副箭。`
+      : `每轮随主弹齐射 ${extra} 枚独立副弹丸，周期仍为 ${fmtTrim(cycle, 3)} 秒。`;
+    return `${modeSentence}本场副弹丸命中 ${hits} 发，累计造成 ${dmg} 点伤害。`;
   }
   if (id === 'dodge-shield') {
     const dur = unit.rechargeDuration ?? (unit.maxCharge && unit.rechargeRate ? unit.maxCharge / unit.rechargeRate : 0);

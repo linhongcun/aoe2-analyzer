@@ -2,6 +2,7 @@
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { duel, fighterCanAttack, fighterFrom, type DuelOutcome, type Fighter } from './duel';
 import { unitRelicBonus } from './effects';
+import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { civStatus, presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import type { Cost, StatSet, Tech, Unit } from './types';
 import { resolveUnitOrFormFromMap } from './unitForm';
@@ -98,6 +99,8 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
   const relics =
     relicBonus && typeof spec.relics === 'number' && Number.isInteger(spec.relics) && spec.relics >= 1 && spec.relics <= relicBonus.maxRelics ? spec.relics : 0;
   const S = simulate(ctx, u, spec.civ, spec.age, sel, new Set(), undefined, relics);
+  const selectedTechs = ids.map((id) => techById[id]!);
+  const secondaryVolley = resolveSecondaryVolley(u, S, { civ: spec.civ, age: spec.age, selectedTechs });
   const { relics: _ignored, ...restSpec } = spec;
   void _ignored;
   return {
@@ -106,8 +109,8 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
     u,
     sel,
     S,
-    F: fighterFrom(u, S),
-    techs: ids.map((id) => techById[id]!),
+    F: fighterFrom(u, S, secondaryVolley ? { secondaryVolley } : undefined),
+    techs: selectedTechs,
     prerequisites: ids.filter((id) => prerequisites.has(id)).map((id) => techById[id]!),
   };
 }

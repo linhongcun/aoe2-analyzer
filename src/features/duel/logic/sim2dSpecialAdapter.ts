@@ -2,12 +2,13 @@
  * issue 2017：#/duel 单兵与混编共用的 2D 特色战斗机制配置适配器（纯函数，零 React/UI）。
  * 严守：副弹丸增量仅聚合 a === 107（禁叠加 a === 102）；下马步兵经 projectSubformUnit + simTechs + selectTrainingIds 精确派生且 cost = {}。
  */
-import { DAT, extractRegenPerMinEffects, type DatEco } from '../../../domain/datEffects';
+import { DAT, extractRegenPerMinEffects } from '../../../domain/datEffects';
 import { fighterFrom } from '../../../domain/duel';
 import { selectTrainingIds } from '../../../domain/duelTrainingCost';
 import { resolveDamageReflectionRatio, resolveTechChargeGrant } from '../../../domain/duelUnmodeledEco';
 import { isOrganGunScatter } from '../../../domain/duelUnmodeledMeta';
 import { detectScriptedUnmodeled, hasScriptedUnmodeledTechForUnit, SCRIPTED_UNMODELED_DATA, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
+import { resolveSecondaryVolley, toSim2dSecondaryConfig } from '../../../domain/secondaryProjectileModel';
 import {
   SIM2D_SPECIAL_MECH_ORDER,
   type Sim2dBuildingsBySide,
@@ -43,33 +44,6 @@ function applyOp(val: number, op: string | undefined, v: number): number {
 
 function activeCivBonusEntries(civ: string, age: number, selectedEn: ReadonlySet<string>) {
   return (DAT.civs[civ]?.bonus ?? []).filter((entry) => entry.age <= age && (!entry.req.length || entry.req.every((reqEn) => selectedEn.has(reqEn))));
-}
-
-/** 仅聚合 a === 107（TotalProjectiles）正增量，严禁叠加 a === 102（MaxTotalProjectiles）防止副弹双计。 */
-function extraProjFromEcoA107(eco: readonly DatEco[] | undefined, unitId: number): number {
-  if (!eco?.length) return 0;
-  let delta = 0;
-  for (const item of eco) {
-    if (item.a !== 107 || !item.t?.includes(unitId) || typeof item.v !== 'number' || !Number.isFinite(item.v)) continue;
-    if (item.op === 'add' && item.v > 0) delta += item.v;
-    else if (item.op === 'set' && item.v > 1) delta = Math.max(delta, item.v - 1);
-  }
-  return Math.max(0, Math.round(delta));
-}
-
-/** 实算副弹丸每轮额外枚数（单一真源，供 sim2d 配置与 L1 账本文案共用）。 */
-export function computeSecondaryProjectileExtraCount(
-  civ: string,
-  age: number,
-  unit: Unit,
-  selectedTechs: readonly Tech[],
-): number {
-  const selectedEn = new Set(selectedTechs.map((t) => t.en));
-  const activeBonuses = activeCivBonusEntries(civ, age, selectedEn);
-  let extraProj = 0;
-  for (const bonus of activeBonuses) extraProj += extraProjFromEcoA107(bonus.eco, unit.id);
-  for (const tech of selectedTechs) extraProj += extraProjFromEcoA107(DAT.techs[tech.en]?.eco, unit.id);
-  return Math.max(0, (unit.totalProjectiles ?? 1) - 1) + extraProj;
 }
 
 function deriveChargeConfig(u: Unit, selectedTechs: readonly Tech[]): Sim2dRowChargeConfig | undefined {
@@ -298,22 +272,9 @@ function deriveRowSpecial(
 
   // ⑥ 独立副弹丸与风琴炮散射（含 issue 2628 高棉 623 穿透副弹、1120/1122 化学 +1、蜀 1069 弓手独立精度）
   if (u.secondaryProjectile) {
-    const count = computeSecondaryProjectileExtraCount(resolved.civ, resolved.age, u, selectedTechs);
-    if (count > 0) {
-      const attacks: Record<string, number> = {};
-      for (const [clsName, amt] of u.secondaryProjectile.atks) attacks[clsName] = amt;
-      if ((u.id === 1120 || u.id === 1122) && selectedTechs.some((t) => t.id === 47)) {
-        attacks['穿刺'] = (attacks['穿刺'] ?? 0) + 1;
-      }
-      secondaryProjectile = {
-        mode: 'secondary-entity',
-        count,
-        speed: u.secondaryProjectile.speed,
-        attacks,
-        ...(u.secondaryProjectile.passThrough ? { passThrough: true, passThroughRatio: 0.5 } : {}),
-        ...(u.secondaryProjectile.acc !== undefined ? { accuracy: u.secondaryProjectile.acc / 100 } : {}),
-        ...(u.secondaryProjectile.disp !== undefined ? { dispersion: u.secondaryProjectile.disp } : {}),
-      };
+    const volley = resolveSecondaryVolley(u, resolved.S, { civ: resolved.civ, age: resolved.age, selectedTechs });
+    if (volley) {
+      secondaryProjectile = toSim2dSecondaryConfig(u, volley);
       mechIds.push('secondary-projectile');
     }
   } else if (isOrganGunScatter(u)) {

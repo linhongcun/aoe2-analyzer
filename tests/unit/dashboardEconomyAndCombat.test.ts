@@ -273,6 +273,16 @@ describe('dashboard combat: 17 breakpoints, 25 high counters, mechanisms & 54 te
       ['Sicilians', 0.4, 197],
       ['Bengalis', 0.25, 10],
     ]);
+    expect(data.specialMechanisms.chuKoNuBoundary).toMatchObject({
+      mainArrowDamage: 1,
+      secondaryCount: 4,
+      secondarySingleDamage: 1,
+      totalRowsDamage: 5,
+      defenderMeleeArmor: -1,
+      defenderHp: 378,
+      duelHref: '/duel?a=559.Chinese.4.f&b=548.Celts.4.f&m=1',
+    });
+    expect(data.specialMechanisms.chuKoNuBoundary.effectiveCycleRof).toBeCloseTo(3.286668, 6);
     expect([data.teamBonuses.totalCivs, data.teamBonuses.tradeOnlyCivs.map((r) => r.civEn).sort()]).toEqual([56, ['Bengalis', 'Spanish']]);
     expect(data.teamBonuses.countsByCategory).toEqual({ trade: 3, unlock: 3, speed: 11, eco: 16, combat: 12, vision: 11 });
     expect(data.teamBonuses.countsByScope).toEqual({ all: 56, solo: 54, 'team-trade': 3, 'shared-unit': 3 });

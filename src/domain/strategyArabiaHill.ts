@@ -5,10 +5,12 @@
 import { civs, type Core } from '../data';
 import { hitCount } from './damageCore';
 import { resolveCivElevationModifiers } from './datEffects';
-import { damagePerHit, fighterCanAttack, fighterFrom } from './duelFighter';
+import { fighterCanAttack, fighterFrom, type Fighter } from './duelFighter';
+import { damagePerHitWithElevation, resolveSecondaryVolley, toSim2dSecondaryConfig } from './secondaryProjectileModel';
 import { resolveDuelSelection } from './duelSideContract';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { runSim2d, type Sim2dOutcome, type Sim2dStatus } from './sim2d';
+import type { Sim2dRowInput } from './sim2d/types';
 import { createElevationContext } from './sim2d/battleEnv';
 import { makeSimContext, simTechs, simulate } from './simulator';
 import {
@@ -82,6 +84,8 @@ export interface ArabiaHillComputation {
   readonly isGeorgians: boolean;
   readonly canRun2dDuel: boolean;
   readonly hasRandomAccuracy: boolean;
+  /** issue 2726：己方当前配置是否存在独立副弹（高地倍率仅适用主弹）。 */
+  readonly hasIndependentSecondary: boolean;
   readonly selfHighDmgMul: number;
   readonly selfHighDefMul: number;
   readonly selfLowDefMul: number;
@@ -282,7 +286,7 @@ export function computeArabiaHill(
       ok: false,
       unavailableReason: selfUnit ? `当前文明或时代无法训练「${selfUnit.zh}」，未自动替换为其他单位。` : '所选单位不存在，请重新选择或恢复默认。',
       selfUnit, targetCheck: { neutral: false, reason: '此组合尚未核实通用标靶，暂不复验。' },
-      scenarios: null, activeScenario: null, isGeorgians, canRun2dDuel: false, hasRandomAccuracy: false,
+      scenarios: null, activeScenario: null, isGeorgians, canRun2dDuel: false, hasRandomAccuracy: false, hasIndependentSecondary: false,
       selfHighDmgMul, selfHighDefMul, selfLowDefMul, flatBaselineDiffNote: '',
     };
   }
@@ -293,31 +297,47 @@ export function computeArabiaHill(
     ? resolveDuelSelection('c', simTechs(simCtx, selfUnit, civ), age, applicableTrainingTechs(simCtx, selfUnit, civ, age), civ, selfUnit)
     : new Set<number>();
   const sA = simulate(simCtx, selfUnit, civ, age, selA, selA);
-  const fA = fighterFrom(selfUnit, sA);
+  const selectedTechsA = simCtx.techs.filter((t) => selA.has(t.id));
+  const secA = resolveSecondaryVolley(selfUnit, sA, { civ, age, selectedTechs: selectedTechsA });
+  const fA = fighterFrom(selfUnit, sA, secA ? { secondaryVolley: secA } : undefined);
   const canA = fighterCanAttack(fA);
 
   const selB = targetCheck.neutral && state.techTier === 'full'
     ? resolveDuelSelection('c', simTechs(simCtx, selfUnit, HILL_NEUTRAL_TARGET_CIV), age, applicableTrainingTechs(simCtx, selfUnit, HILL_NEUTRAL_TARGET_CIV, age), HILL_NEUTRAL_TARGET_CIV, selfUnit)
     : new Set<number>();
-  const sB = simulate(simCtx, selfUnit, targetCheck.neutral ? HILL_NEUTRAL_TARGET_CIV : civ, age, selB, selB);
-  const fB = fighterFrom(selfUnit, sB);
+  const civB = targetCheck.neutral ? HILL_NEUTRAL_TARGET_CIV : civ;
+  const sB = simulate(simCtx, selfUnit, civB, age, selB, selB);
+  const selectedTechsB = simCtx.techs.filter((t) => selB.has(t.id));
+  const secB = resolveSecondaryVolley(selfUnit, sB, { civ: civB, age, selectedTechs: selectedTechsB });
+  const fB = fighterFrom(selfUnit, sB, secB ? { secondaryVolley: secB } : undefined);
   const canB = fighterCanAttack(fB);
-  const baseDmgAB = damagePerHit(fA, fB);
-  const baseDmgBA = damagePerHit(fB, fA);
   const elevationModifiers = { a: modA, b: modB };
 
   const evalOne = (pos: HillPosition): HillScenarioOutcome => {
     const elevation = hillPosToElevation(pos);
     const eCtx = createElevationContext({ elevation, elevationModifiers });
-    const dmgAB = targetCheck.neutral ? baseDmgAB * eCtx.kAB : 0;
-    const dmgBA = targetCheck.neutral ? baseDmgBA * eCtx.kBA : 0;
+    const dmgAB = targetCheck.neutral ? damagePerHitWithElevation(fA, fB, eCtx.kAB) : 0;
+    const dmgBA = targetCheck.neutral ? damagePerHitWithElevation(fB, fA, eCtx.kBA) : 0;
     const htkAB = targetCheck.neutral && canA && dmgAB > 0 ? hitCount(fB.hp, dmgAB) : Infinity;
     const htkBA = targetCheck.neutral && canB && dmgBA > 0 ? hitCount(fA.hp, dmgBA) : Infinity;
+    const rowA: Sim2dRowInput = {
+      uid: selfUnit.id, count: 1, fighter: fA, pic: selfUnit.pic,
+      ...(selfUnit.datClass !== undefined ? { datClass: selfUnit.datClass } : {}),
+      ...(secA ? { special: { secondaryProjectile: toSim2dSecondaryConfig(selfUnit, secA) } } : {}),
+    };
+    const rowB: Sim2dRowInput = {
+      uid: selfUnit.id, count: 1, fighter: fB, pic: selfUnit.pic,
+      ...(selfUnit.datClass !== undefined ? { datClass: selfUnit.datClass } : {}),
+      ...(secB ? { special: { secondaryProjectile: toSim2dSecondaryConfig(selfUnit, secB) } } : {}),
+    };
     const sim = targetCheck.neutral && (canA || canB)
       ? runSim2d({
-          a: [{ uid: selfUnit.id, count: 1, fighter: fA, pic: selfUnit.pic, ...(selfUnit.datClass !== undefined ? { datClass: selfUnit.datClass } : {}) }],
-          b: [{ uid: selfUnit.id, count: 1, fighter: fB, pic: selfUnit.pic, ...(selfUnit.datClass !== undefined ? { datClass: selfUnit.datClass } : {}) }],
-          options: { seed: HILL_SEED, recordReplay: false, elevation, elevationModifiers },
+          a: [rowA],
+          b: [rowB],
+          options: {
+            seed: HILL_SEED, recordReplay: false, elevation, elevationModifiers,
+            ...(secA || secB ? { enabledHookIds: ['secondary-projectile'] } : {}),
+          },
         })
       : null;
     return summarizeSimOutcome(pos, elevation, eCtx.kAB, eCtx.kBA, dmgAB, dmgBA, htkAB, htkBA, canA, canB, sim, !targetCheck.neutral);
@@ -331,17 +351,21 @@ export function computeArabiaHill(
     && (canA || canB)
     && activeScenario.simStatus !== 'both-no-attack'
     && activeScenario.simStatus !== 'fallback';
-  const hasRandomAccuracy = canRun2dDuel && ((fA.acc ?? 1) < 1 || (fB.acc ?? 1) < 1);
+  const sideHasRandomAcc = (f: Fighter) =>
+    (f.accuracyMode !== 'assume-hit' && (f.acc ?? 1) < 1) || (f.secondaryVolley !== undefined && f.secondaryVolley.acc < 1);
+  const hasRandomAccuracy = canRun2dDuel && (sideHasRandomAcc(fA) || sideHasRandomAcc(fB));
+  const outputLabel = secA && state.hillPos !== 'flat' ? '主弹输出' : '输出';
+  const secondaryNote = secA && state.hillPos !== 'flat' ? '（副弹不乘高地）' : '';
   const flatBaselineDiffNote = state.hillPos === 'high'
-    ? `己方居高相对平地：输出 ×${activeScenario.kAB.toFixed(2)}，承伤 ×${activeScenario.kBA.toFixed(2)}。`
+    ? `己方居高相对平地：${outputLabel} ×${activeScenario.kAB.toFixed(2)}${secondaryNote}，承伤 ×${activeScenario.kBA.toFixed(2)}。`
     : state.hillPos === 'low'
-      ? `己方坡下相对平地：输出 ×${activeScenario.kAB.toFixed(2)}，承伤 ×${activeScenario.kBA.toFixed(2)}。`
+      ? `己方坡下相对平地：${outputLabel} ×${activeScenario.kAB.toFixed(2)}${secondaryNote}，承伤 ×${activeScenario.kBA.toFixed(2)}。`
       : '平地基准：双方高低地倍率均为 ×1.00。';
 
   return {
     ok: true, unavailableReason: null,
     selfUnit, targetCheck, scenarios: [sHigh, sFlat, sLow], activeScenario,
-    isGeorgians, canRun2dDuel, hasRandomAccuracy,
+    isGeorgians, canRun2dDuel, hasRandomAccuracy, hasIndependentSecondary: Boolean(secA),
     selfHighDmgMul, selfHighDefMul, selfLowDefMul, flatBaselineDiffNote,
   };
 }

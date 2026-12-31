@@ -20,7 +20,7 @@ test('armor ignore, target resistance & bonus damage reduction', async ({ page }
   });
   await openDetails(page, '[data-t="duel-mech-rules"]');
   await expect(page.locator('[data-t="ignore-armor-note-a"]')).toContainText('无视护甲');
-  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('18');
+  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').first()).toHaveText('18');
   const bd = await openDetails(page, '[data-t="damage-breakdown"]');
   await expect(bd.locator('section[aria-label="A 伤害拆解"] [data-t="damage-total-A"]')).toHaveText('18');
 
@@ -32,11 +32,11 @@ test('armor ignore, target resistance & bonus damage reduction', async ({ page }
 
   // Wootz Steel toggle & Ram resistance
   await openRoute(page, '/duel?a=567.Dravidians.4.f.&b=554.Teutons.4.f.&m=1', '#duel-res');
-  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('18');
+  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').first()).toHaveText('18');
   await ensureDuelSideExpanded(page, 'a');
   await openDetails(page, '#duel-a details.duel-tech');
   await page.locator('#duel-a details.duel-tech .simt', { has: page.getByRole('link', { name: '乌兹钢', exact: true }) }).locator('label input[type="checkbox"]').uncheck();
-  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').nth(1)).toHaveText('5');
+  await expect(page.locator('#duel-res table.duel-tab tbody tr').first().locator('td').first()).toHaveText('5');
 
   await openRoute(page, '/duel?a=1236.Lithuanians.4.f.&b=422.Teutons.4.f.&m=1', '#duel-res');
   await openDetails(page, '[data-t="duel-mech-rules"]');

@@ -1,4 +1,4 @@
-import type { DuelResult, Fighter } from './duel';
+import { fighterCycleRof, type DuelResult, type Fighter } from './duel';
 
 const EPS = 1e-9;
 
@@ -15,10 +15,14 @@ export function oneReplay(a: Fighter, b: Fighter, result: DuelResult): ReplayFra
     [a, result.ab],
     [b, result.ba],
   ] as const) {
-    if (!ow.canAttack || f.rof <= 0) continue;
-    for (let i = 1; i * f.rof < result.duration - EPS; i++) times.add(i * f.rof);
+    const cycle = fighterCycleRof(f);
+    if (!ow.canAttack || cycle <= 0) continue;
+    for (let i = 1; i * cycle < result.duration - EPS; i++) times.add(i * cycle);
   }
-  const hits = (f: Fighter, ow: DuelResult['ab'], t: number) => (!ow.canAttack ? 0 : f.rof > 0 ? Math.floor((t + EPS) / f.rof) + 1 : 1);
+  const hits = (f: Fighter, ow: DuelResult['ab'], t: number) => {
+    const cycle = fighterCycleRof(f);
+    return !ow.canAttack ? 0 : cycle > 0 ? Math.floor((t + EPS) / cycle) + 1 : 1;
+  };
   const frames = [...times]
     .sort((x, y) => x - y)
     .map((time) => ({

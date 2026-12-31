@@ -16,6 +16,7 @@ import { applicableTrainingTechs, quoteTraining } from './duelTrainingCost';
 import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { getProjectileGuidanceScope } from './duelUnmodeledEco';
 import { prereqChain } from './prereq';
+import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { checkSim2dEligibility } from './sim2d/eligibility';
 import { SIM2D_MAX_PER_SIDE } from './sim2d/types';
 import { mergeSimCostTechs } from './simEffectiveCost';
@@ -59,12 +60,14 @@ function buildAuditFighter(
       return Boolean(scope?.tracking && t.civs.includes(civ) && scope.units.includes(unit.id));
     }) || (civ === 'Spanish' && (unit.id === 420 || unit.id === 691));
   const friendlyFire = resolveFriendlyFireDamage(unit, civ, age, selectedTechs);
+  const secondaryVolley = resolveSecondaryVolley(unit, stats, { civ, age, selectedTechs });
   return {
     ...fighterFrom(unit, stats, {
       ballistics,
       projectileGuidance,
       ...(projectileSpeedDelta > 0 ? { projectileSpeedDelta } : {}),
       friendlyFireDamage: friendlyFire.effective,
+      ...(secondaryVolley ? { secondaryVolley } : {}),
     }),
     cost: effectiveCost,
   };

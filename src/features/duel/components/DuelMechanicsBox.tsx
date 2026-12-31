@@ -6,7 +6,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { collectDuelUnmodeled, partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeled } from '../../../domain/duelUnmodeled';
+import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { formatHp } from '../../../domain/hpFormat';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
 import { UnitIcon } from '../../../shared/ui/art';
@@ -36,6 +37,7 @@ export interface DuelMechanicsBoxProps {
   readonly simSummary?: Sim2dSummary;
   readonly fallbackLimit?: number;
   readonly fallbackReason?: Sim2dFallbackNotice['reason'];
+  readonly fallbackNotice?: Sim2dFallbackNotice;
   readonly hasRamGarrison?: boolean;
   readonly friendlyFireOnAllies?: boolean;
   readonly hasModeledSplash?: boolean;
@@ -84,7 +86,7 @@ export function computeDuelRiskAnchor(params: {
 export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
   const {
     entries, garrisonEntries, vgSides, group = false, usesContact, mixed = false, engineKind, activeSim2dMechs,
-    specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason, hasRamGarrison = false,
+    specialTelemetry, simSummary, fallbackLimit = SIM2D_MAX_PER_SIDE, fallbackReason, fallbackNotice, hasRamGarrison = false,
     friendlyFireOnAllies = true, hasModeledSplash = false, friendlyFireResult, onRestoreFriendlyFire,
     staticNotes, hasStaticNotes = false, onSwitchToMix,
   } = props;
@@ -131,7 +133,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
         <h3 id="duel-mech-box-title" className="duel-mech-box-title" tabIndex={-1}>
           机制核算与边界
         </h3>
-        {hasLayer2 && (
+        {hasLayer2 && engineKind === 'sim2d' && (
           <p className="duel-mech-box-sub">双方终局累计 · 拖动回放不会改变下列数值。</p>
         )}
       </div>
@@ -154,6 +156,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
             simSummary={simSummary}
             fallbackLimit={fallbackLimit}
             fallbackReason={fallbackReason}
+            fallbackNotice={fallbackNotice}
           />
           {hasRamGarrisonFallback && (
             <p className="duel-mech-ram-fallback" data-t="duel-ram-gar-fallback">
@@ -200,7 +203,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
                           {...(chip.mechId ? { 'data-mech': chip.mechId } : {})}
                           data-state={chip.active ? 'active' : 'inactive'}
                         >
-                          <Icon name={chip.active ? 'check' : 'ban'} className="ic" />
+                          <Icon name={chip.neutralInfo ? 'info' : chip.active ? 'check' : 'ban'} className="ic" />
                           <span><DuelNumText text={chip.label} /></span>
                         </span>
                       ))}

@@ -1,5 +1,6 @@
 import { evaluateBonusDamageReduction, hitCount, type BonusDamageReductionEvaluation, type DamageRow } from './damageCore';
 import { damageByClass, damagePerHit, expectedHit, fighterFrom, oneWay } from './duel';
+import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { fmtSide, type SideSpec } from './duelState';
 import { allNumeric, presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import { encodeSimWorkbenchQuery } from './simWorkbenchCodec';
@@ -150,7 +151,9 @@ export function evaluateCombatSide(ctx: SimContext, unitById: Readonly<Record<nu
   const avail = simTechs(ctx, unit, spec.civ);
   const sel = selectTechSet(avail, spec.techs, spec.age, spec.civ);
   const stats = simulate(ctx, unit, spec.civ, spec.age, sel, new Set(), undefined, relics);
-  return { unit, avail, sel, stats, fighter: fighterFrom(unit, stats) };
+  const selectedTechs = avail.filter(({ t }) => sel.has(t.id)).map(({ t }) => t);
+  const secondaryVolley = resolveSecondaryVolley(unit, stats, { civ: spec.civ, age: spec.age, selectedTechs });
+  return { unit, avail, sel, stats, fighter: fighterFrom(unit, stats, secondaryVolley ? { secondaryVolley } : undefined) };
 }
 
 function snapshot(e: ReturnType<typeof evaluateCombatSide>, spec: SideSpec): BreakpointSideSnapshot {

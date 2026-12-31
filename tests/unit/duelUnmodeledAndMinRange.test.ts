@@ -17,10 +17,10 @@ import {
   hasPositiveEcoAttr,
   isSingleShotChargeProjectileEco,
   normalizeCombatAbility,
-  partitionDuelSpecialMechanisms,
   resolveTechChargeGrant,
   type UnmodeledKind,
 } from '../../src/domain/duelUnmodeled';
+import { partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeledPartition';
 import { SIM2D_SPECIAL_MECH_ORDER } from '../../src/domain/sim2d/types';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
@@ -271,10 +271,8 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       [1701, 'Poles', [], 'armor-strip'],
       [725, 'Aztecs', [], 'kill-scaling'],
       [1949, 'Wei', [], 'kill-scaling'],
-      [73, 'Chinese', [], 'secondary-projectile'],
       [1001, 'Portuguese', [], 'secondary-projectile'],
-      [7, 'Mayans', [485], 'secondary-projectile'],
-      [539, 'Armenians', [], 'secondary-projectile'],
+      [542, 'Khmer', [623], 'secondary-projectile'],
       [1751, 'Gurjaras', [], 'dodge-shield'],
       // issue 2045：编队与英雄光环、铁浮屠近战格挡盾、契丹札甲近战反伤
       [1803, 'Georgians', [], 'formation-aura'],
@@ -333,6 +331,33 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
         `${uid}:${civ}`,
       ).toContain(expectedMech);
     }
+
+    // issue 2726：非穿透独立副弹在快速解析/静态口径已计入单目标伤害，不再误报 2D 回落。
+    for (const [uid, civ, tids] of [
+      [73, 'Chinese', []],
+      [7, 'Mayans', [485]],
+      [539, 'Armenians', []],
+    ] as const) {
+      const entry = [{ side: 'a' as const, badge: 'A', unit: byId[uid]!, civ, age: 4, selectedTechs: tids.map((id) => techById[id]!) }];
+      expect(runPart(entry, 'sim2d').modeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId)).toContain('secondary-projectile');
+      for (const mode of ['analytic', 'static'] as const) {
+        const part = runPart(entry, mode);
+        expect(part.staticModeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${mode}`).toContain('secondary-projectile');
+        expect(part.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId), `${uid}:${mode}`).not.toContain('secondary-projectile');
+        expect(part.hasRecoverable, `${uid}:${mode}`).toBe(false);
+      }
+    }
+
+    // issue 2726：高棉双箭弩单目标已计入、后排穿透仍仅 2D；风琴炮散射保持未计入。
+    const khmerEntry = [{ side: 'a' as const, badge: 'A', unit: byId[542]!, civ: 'Khmer', age: 4, selectedTechs: [techById[623]!] }];
+    const khmerFb = runPart(khmerEntry, 'analytic');
+    expect(khmerFb.staticModeled.flatMap((e) => e.mechanisms).map((m) => m.staticModeled)).toContain('single-target-only');
+    expect(khmerFb.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.pill)).toContain('双箭弩 · 副弹穿透');
+    expect(khmerFb.hasRecoverable).toBe(true);
+    const organFb = runPart([{ side: 'a' as const, badge: 'A', unit: byId[1001]!, civ: 'Portuguese', age: 4, selectedTechs: [] }], 'analytic');
+    expect(organFb.staticModeled).toEqual([]);
+    expect(organFb.unmodeled.flatMap((e) => e.mechanisms).map((m) => m.sim2dMechId)).toContain('secondary-projectile');
+    expect(organFb.hasRecoverable).toBe(true);
 
     // 2. 混编胡斯派战车 + 友军 + 敌方远程：hussite-cover + secondary-projectile 均入 modeled
     const hussiteMix = runPart(

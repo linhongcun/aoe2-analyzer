@@ -300,7 +300,7 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     await link.scrollIntoViewIfNeeded();
     await link.click();
     await expect(page.locator('table.duel-tab')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(expectedCell);
+    await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').first()).toHaveText(expectedCell);
     await page.goBack();
     await expect(bp).toBeVisible({ timeout: 15_000 });
     await expect(parthian.getByRole('link', { name: new RegExp(label) })).toBeFocused();
@@ -321,7 +321,7 @@ test('combat breakpoints deep links, 75 entry params, duel expectedHits & browse
     const scrollBefore = await page.evaluate(() => window.scrollY);
     await link.click();
     await expect(page.locator(check.ready)).toBeVisible({ timeout: 15_000 });
-    if (check.hits) await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').nth(1)).toHaveText(check.hits);
+    if (check.hits) await expect(page.locator('table.duel-tab tbody tr', { hasText: '击杀所需次数' }).locator('td').first()).toHaveText(check.hits);
     if (check.urlRe) await expect(page).toHaveURL(check.urlRe);
     await page.goBack();
     await expect(bp.locator('.combat-count')).toContainText('5 / 17', { timeout: 15_000 });

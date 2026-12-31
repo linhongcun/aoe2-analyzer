@@ -8,7 +8,7 @@
  */
 import type { Cost } from './types';
 import { hitCount } from './damageCore';
-import { damagePerHit, expectedHit, fighterCanAttack, type Fighter } from './duelFighter';
+import { damagePerHit, expectedHit, fighterCanAttack, fighterCycleRof, type Fighter } from './duelFighter';
 import { contactFight, contactFighterError, FIGHT_TIME, type ContactSummary, type FightEnd, type Timeline } from './contactFight';
 import type { KiteOptions } from './contactKite';
 import type { ContactReplayTrace } from './contactReplayTrace';
@@ -18,13 +18,16 @@ export {
   damagePerHit,
   expectedHit,
   fighterCanAttack,
+  fighterCycleRof,
   fighterFrom,
   fighterUsesAssumeHit,
   mainAttackType,
   modeledFullProjectiles,
   unitHasNormalAttack,
   unitIsNonAttackingCaster,
+  primaryExpectedHit,
   type Fighter,
+  type FighterSecondaryVolley,
 } from './duelFighter';
 
 export interface OneWay {
@@ -50,7 +53,8 @@ export function oneWay(a: Fighter, d: Fighter): OneWay {
   const dmg = damagePerHit(a, d),
     expDmg = expectedHit(a, d);
   const hits = hitCount(d.hp, expDmg);
-  if (!(a.rof > 0)) {
+  const cycle = fighterCycleRof(a);
+  if (!(cycle > 0)) {
     // 自爆等无攻击间隔：可算单次伤害，但 DPS/持续击杀时间无意义
     return {
       canAttack: true,
@@ -63,7 +67,7 @@ export function oneWay(a: Fighter, d: Fighter): OneWay {
       dpsReason: DPS_UNAVAILABLE_REASON,
     };
   }
-  return { canAttack: true, dmg, expDmg, hits, time: (hits - 1) * a.rof, dps: expDmg / a.rof };
+  return { canAttack: true, dmg, expDmg, hits, time: (hits - 1) * cycle, dps: expDmg / cycle };
 }
 
 export type DuelOutcome = 'win' | 'draw' | 'both-no-attack' | 'no-kill';
@@ -93,7 +97,7 @@ export function duel(a: Fighter, b: Fighter): DuelResult {
   if (Math.abs(tA - tB) < 1e-9) return { ab, ba, winner: 'draw', outcome: 'draw', remaining: 0, duration: tA };
   const aWins = tA < tB;
   const [w, l, T] = aWins ? [a, ba, tA] : [b, ab, tB];
-  const foeRof = aWins ? b.rof : a.rof;
+  const foeRof = fighterCycleRof(aWins ? b : a);
   const hitsTaken = !l.canAttack ? 0 : foeRof > 0 ? Math.floor((T + 1e-9) / foeRof) + 1 : l.hits > 0 ? 1 : 0;
   const remaining = Math.max(0, w.hp - Math.min(hitsTaken, Math.max(0, l.hits - 1)) * l.expDmg);
   return { ab, ba, winner: aWins ? 'a' : 'b', outcome: 'win', remaining: Math.round(remaining * 10) / 10, duration: T };
