@@ -19,6 +19,16 @@ import { StrategyTopSelectors } from './StrategyTopSelectors';
 import '../strategy-topics.css';
 import '../strategy-workbench-ui.css';
 
+function getStrategyScrollBehavior(): ScrollBehavior {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
+function scrollAndFocusStrategyResults(): void {
+  const el = document.getElementById('strategy-results');
+  el?.scrollIntoView({ behavior: getStrategyScrollBehavior(), block: 'start' });
+  el?.focus({ preventScroll: true });
+}
+
 export interface StrategyShellMetaProps {
   readonly mapTitle: string;
   readonly mapOptions?: readonly { readonly mapId: StrategyMapId; readonly title: string; readonly topicCount?: number }[];
@@ -71,6 +81,7 @@ export function StrategyWorkbenchShell({
   const hadFocusInsideControlsRef = useRef(false);
   const deferredTopIdRef = useRef<string | null>(null);
   const userMovedAwayRef = useRef(false);
+  const pendingScrollToResultsRef = useRef(false);
 
   const [internalOpen, setInternalOpen] = useState<boolean>(() => invalidFields.length > 0);
   const [customLimitsOpen, setCustomLimitsOpen] = useState(false);
@@ -94,10 +105,18 @@ export function StrategyWorkbenchShell({
     const prevLen = prevInvalidLenRef.current;
     prevInvalidLenRef.current = invalidFields.length;
     if (prevLen === 0 && invalidFields.length > 0) {
+      pendingScrollToResultsRef.current = false;
       setInternalOpen(true);
       onControlsOpenChange?.(true);
     }
   }, [invalidFields.length, onControlsOpenChange]);
+
+  // 紧凑端收起条件面板提交隐藏布局后，再滚动并落焦结果区，避免按展开态旧坐标过滚（issue 2737）。
+  useLayoutEffect(() => {
+    if (!pendingScrollToResultsRef.current || (isCompact && mobileControlsOpen)) return;
+    pendingScrollToResultsRef.current = false;
+    scrollAndFocusStrategyResults();
+  }, [isCompact, mobileControlsOpen]);
 
   // 1280 -> 900 跨断点时，若活动焦点或已打开的弹层触发器位于条件区内，立即锁存展开避免焦点落回 BODY。
   useLayoutEffect(() => {
@@ -151,49 +170,54 @@ export function StrategyWorkbenchShell({
   }, [invalidFields]);
 
   const copyDisabled = renderModel.copyDisabled || invalidFields.length > 0;
-  const scrollBehavior = (): ScrollBehavior =>
-    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
   const focusMatrix = () => {
+    pendingScrollToResultsRef.current = false;
     const el = document.getElementById('st-matrix-heading');
-    el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    el?.scrollIntoView({ behavior: getStrategyScrollBehavior(), block: 'start' });
     el?.focus({ preventScroll: true });
   };
 
   const focusFirstError = () => {
+    pendingScrollToResultsRef.current = false;
     if (isCompact) setMobileControlsOpen(true);
     userMovedAwayRef.current = false;
     const needsExpand = isCompact && !mobileControlsOpen;
     if (!needsExpand) {
-      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, scrollBehavior());
+      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, getStrategyScrollBehavior());
       if (res.deferredTopId) deferredTopIdRef.current = res.deferredTopId;
       return;
     }
     window.requestAnimationFrame(() => {
-      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, scrollBehavior());
+      const res = focusStrategyErrorField(invalidFields, renderModel.firstErrorFieldId, getStrategyScrollBehavior());
       if (res.deferredTopId) deferredTopIdRef.current = res.deferredTopId;
     });
   };
 
   const openControlsAndFocusCiv = () => {
+    pendingScrollToResultsRef.current = false;
     setMobileControlsOpen(true);
     window.requestAnimationFrame(() => {
       const target = document.getElementById('strategy-civ-self');
-      target?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      target?.scrollIntoView({ behavior: getStrategyScrollBehavior(), block: 'center' });
       target?.focus({ preventScroll: true });
     });
   };
 
   const closeControlsToToggle = () => {
+    pendingScrollToResultsRef.current = false;
     document.getElementById('st-cond-toggle')?.focus({ preventScroll: true });
     setMobileControlsOpen(false);
   };
 
   const closeControlsToResults = () => {
-    const el = document.getElementById('strategy-results');
-    el?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-    el?.focus({ preventScroll: true });
-    if (isCompact) setMobileControlsOpen(false);
+    if (isCompact && mobileControlsOpen) {
+      pendingScrollToResultsRef.current = true;
+      setMobileControlsOpen(false);
+      return;
+    }
+    pendingScrollToResultsRef.current = false;
+    scrollAndFocusStrategyResults();
   };
 
   const handlePrimaryDockClick = () => {

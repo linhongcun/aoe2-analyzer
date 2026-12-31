@@ -105,7 +105,8 @@ body:has(#strategy-page) .cp-panel .cp-sheet-close { min-width: 44px; min-height
   min-width: 0;
 }
 .st-controls { display: flex; flex-direction: column; gap: 14px; }
-.st-results { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* 偏移量对齐 #/sandbox（calc(--nav-h + --space-3)），避免滚动落点标题被固定顶栏遮挡（issue 2737）。 */
+.st-results { display: flex; flex-direction: column; gap: 16px; min-width: 0; scroll-margin-top: calc(var(--nav-h) + var(--space-3)); }
 .st-results:focus { outline: none; }
 .st-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .st-field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
