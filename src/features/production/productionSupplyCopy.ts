@@ -8,7 +8,7 @@ import type { RelicIncomeData } from '../../domain/relicIncome';
 
 export const SUPPLY_PANEL_TITLE = '多元供给与采集修正';
 export const SUPPLY_ENABLE_LABEL = '启用多元供给与文明采集修正';
-export const SUPPLY_ENABLE_HELP = '填入圣物、渔船或切换非农田食物方式时自动开启；单独开启（0 圣物、0 渔船）即可验算文明采集与副产修正。';
+export const SUPPLY_ENABLE_HELP = '蜀伐木附食、波兰采石附金默认计入。填入圣物或渔船数量，或改用非农田食物来源时，自动开启多元供给。';
 export const SUPPLY_NOTICE = SUPPLY_URL_NOTICE;
 export const SUPPLY_COUNT_ERRORS = {
   relics: '圣物数量须为 0–20 的整数。',
@@ -81,7 +81,7 @@ export function supplyHeadBadge(
   totalErrorCount: number,
   relicsCounted = false,
 ): string {
-  if (!supply.enabled) return '未启用 · 基础基线';
+  if (!supply.enabled) return '多元供给已关闭';
   const errCount = Object.keys(fieldErrors).length || totalErrorCount;
   if (errCount > 0) return `存在 ${errCount} 项输入错误`;
   const parts: string[] = [];

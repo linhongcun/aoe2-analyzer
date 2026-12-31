@@ -205,6 +205,8 @@ export function SupplySimpleToggleControl({
 export function SupplyFeitoriaControl({
   variant,
   value,
+  unitPop,
+  adjustNotice,
   rawValue,
   invalid = false,
   errorText,
@@ -219,6 +221,8 @@ export function SupplyFeitoriaControl({
 }: {
   readonly variant: 'compact' | 'full';
   readonly value: number;
+  readonly unitPop?: number | null;
+  readonly adjustNotice?: string | null;
   readonly rawValue?: string;
   readonly invalid?: boolean;
   readonly errorText?: string;
@@ -259,10 +263,17 @@ export function SupplyFeitoriaControl({
       </section>
     );
   }
+  const hasUnitPop = typeof unitPop === 'number' && Number.isFinite(unitPop) && unitPop > 0;
   return (
     <div className="fm-supply-group">
       <span className="fm-supply-label">
-        大商站（每座占 <span className="num nw">20 人口</span>，已占 <span className="num nw">{value * 20} 人口</span>。）
+        {hasUnitPop ? (
+          <>大商站（每座占 <span className="num nw">{unitPop} 人口</span>，已占 <span className="num nw">{value * unitPop} 人口</span>。）</>
+        ) : unitPop === null ? (
+          '大商站（每座人口数据暂缺。）'
+        ) : (
+          '大商站'
+        )}
       </span>
       <div className="sc-seg" role="group" aria-label="大商站快捷座数">
         {FEITORIA_QUICK.map((n) => (
@@ -288,6 +299,11 @@ export function SupplyFeitoriaControl({
         onCommit={onChange}
         onDraftErrorChange={onDraftErrorChange}
       />
+      {adjustNotice && (
+        <p className="fm-steady-feit-adjust" role="status" aria-live="polite" aria-atomic="true" data-testid="fm-steady-feit-adjust">
+          {adjustNotice}
+        </p>
+      )}
     </div>
   );
 }

@@ -40,6 +40,7 @@ interface FormationsResultContentProps {
   readonly hasFrontlineError?: boolean;
   readonly hasBackfillRelicSource: boolean;
   readonly onToggleSupplyPanel: () => void;
+  readonly onOpenSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
   readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
@@ -147,6 +148,7 @@ export function FormationsResultContent(props: FormationsResultContentProps) {
         hasFrontlineError={props.hasFrontlineError}
         hasBackfillRelicSource={props.hasBackfillRelicSource}
         onToggleSupplyPanel={props.onToggleSupplyPanel}
+        onOpenSupplyPanel={props.onOpenSupplyPanel}
         onSupplyDraftErrorChange={props.onSupplyDraftErrorChange}
         onFrontlineErrorChange={props.onFrontlineErrorChange}
         onSwitchAlternative={props.onSwitchAlternative}

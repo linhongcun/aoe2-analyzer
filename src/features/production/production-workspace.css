@@ -231,6 +231,13 @@ section.production-page[data-testid='production-page'] .production-summary [data
 .supply-resource-head > strong.is-covered { color: var(--color-good); }
 .production-resource-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-3); font-size: var(--fs-xs); color: var(--color-text-2); }
 .production-resource-meta > :is(span, small) { white-space: nowrap; }
+.production-resources.is-passive-single { grid-template-columns: minmax(0, 1fr); }
+.production-passive-lines { display: grid; gap: 4px; margin: 2px 0 0; font-size: var(--fs-xs); }
+.production-passive-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.production-passive-line dt { color: var(--color-text-2); }
+.production-passive-line dd { margin: 0; color: var(--color-text); font-weight: 700; text-align: right; }
+.production-passive-line.is-deduct dd { color: var(--color-good); }
+.production-passive-meta { padding-top: 6px; border-top: 1px solid var(--color-line); justify-content: space-between; }
 
 .production-rates { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); min-width: 0; }
 .production-rates-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 56px; padding: 10px 12px; border-radius: var(--radius-md); cursor: pointer; list-style: none; }
@@ -257,10 +264,10 @@ section.production-page[data-testid='production-page'] .production-summary [data
 
 /* —— 容器与响应式断点 —— */
 @container (min-width: 288px) {
-  .production-resources:not(.is-ledger) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .production-resources:not(.is-ledger) > .production-resource:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta { display: grid; gap: 2px; }
-  .production-resources:not(.is-ledger) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > :is(span, small) { white-space: normal; }
+  .production-resources:not(.is-ledger):not(.is-passive-single) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .production-resources:not(.is-ledger):not(.is-passive-single) > .production-resource:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .production-resources:not(.is-ledger):not(.is-passive-single) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta { display: grid; gap: 2px; }
+  .production-resources:not(.is-ledger):not(.is-passive-single) > .production-resource:not(:last-child:nth-child(odd)) .production-resource-meta > :is(span, small) { white-space: normal; }
 }
 @container (min-width: 380px) {
   .production-resources.is-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }

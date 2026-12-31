@@ -21,15 +21,16 @@ import {
   type ImperialFarmReseedAvailability,
 } from './formationImperialSteadyRules';
 import {
+  continuousDistribution,
   findUnitPopReducingTechIds,
-  RES_KEYS,
   solveContinuousAndLand,
   syncSupplyTechsForSteady,
   uniqueSortedIds,
   type SteadyProbeSummary,
-  type SteadyRowMeta,
 } from './formationImperialSteadySearch';
+import { buildBlockedSteadyResult, buildSteadyRowMetas, solveZeroVillagerFacilitySplit } from './formationImperialSteadyZeroVil';
 import { resolveDefaultImperialProductionTechs, type ImperialProductionTechResolution } from './formationProductionTechs';
+import { computeSplitTargetBounds, validateSplitTarget, type FormationSteadyBlockReason } from './formationSplitBounds';
 import type { FormationSteadyQueryValues } from './formationSteadyRoute';
 import { VILLAGER_UNIT_ID } from './gameIds';
 import { clampSaxonControlled } from './frontlineRoute';
@@ -43,6 +44,7 @@ import {
   type ProductionContext,
   type ProductionResult,
 } from './production';
+import { feitoriaRatesPerMin } from './productionCivSupply';
 import { topoSortByproductEdges } from './productionSupply';
 import { normalizeProductionSupplyForContext } from './productionSupplyCodec';
 import {
@@ -98,6 +100,9 @@ export interface FormationImperialSteadyAdjustment {
 export interface FormationImperialSteadySuccess {
   readonly ok: true;
   readonly status: Exclude<FormationImperialSteadyStatus, 'invalid'>;
+  readonly blockReason?: FormationSteadyBlockReason;
+  /** 仅葡萄牙返回，来自 feitoriaRatesPerMin().population × 1000；缺失时为 null（绝不按 0 人口处理）。 */
+  readonly feitoriaUnitPopMilli?: number | null;
   readonly mode: FormationSteadyQueryValues['mode'];
   readonly popCapMilli: number;
   readonly heroPopMilli: number;
@@ -180,6 +185,12 @@ function extractSupplyPopMilli(result: ProductionResult): { facilityPopMilli: nu
   return { facilityPopMilli, fishingShipPopMilli };
 }
 
+function resolveFeitoriaUnitPopMilli(civ: string): number | null | undefined {
+  if (civ !== 'Portuguese') return undefined;
+  const pop = feitoriaRatesPerMin()?.population;
+  return pop !== undefined && Number.isFinite(pop) && pop > 0 ? Math.round(pop * 1000) : null;
+}
+
 function buildSupplyForSolve(
   ctx: ProductionContext,
   civ: string,
@@ -197,60 +208,6 @@ function buildSupplyForSolve(
     civ, age: 4, walk: steady.walk, farm: steady.farm, techs: [...techIds], rows: [], supply: inputSupply,
   });
   return normalized.config.supply;
-}
-
-function buildRowMetas(
-  refillIds: readonly number[],
-  constraints: readonly FormationPopRowConstraint[],
-  probeResult: ProductionResult,
-  income: Record<GatherRes, number>,
-  roleOverrides: Readonly<Record<string, FormationBatchRole>> | undefined,
-  reseedVillagersPerFoodPerMin = 0,
-  maxPop?: number,
-): SteadyRowMeta[] | { readonly error: string } {
-  const popProbe = allocateFormationPop(4, 200, constraints, { roleOverrides, ...(maxPop !== undefined ? { maxPop } : {}) });
-  if (!popProbe.ok) return { error: popProbe.message };
-  const metas: SteadyRowMeta[] = [];
-  for (let index = 0; index < refillIds.length; index += 1) {
-    const uid = refillIds[index]!;
-    const probeLine = probeResult.lines[index]!;
-    const alloc = popProbe.rows[index]!;
-    const popPerUnitMilli = Math.round((constraints[index]!.popPerUnit ?? 1) * 1000);
-    const popPerUnit = popPerUnitMilli / 1000;
-    const perMin = probeLine.perMinute;
-    if (!(perMin > 0) || !Number.isFinite(perMin)) return { error: '无法核实单座产出或采集效率。' };
-    let villagersPerArmyPop = 0;
-    for (const res of RES_KEYS) {
-      const inc = income[res];
-      if (!(inc > 0)) {
-        if (probeLine.spend[res] > 0) return { error: '无法核实单座产出或采集效率。' };
-        continue;
-      }
-      villagersPerArmyPop += probeLine.spend[res] / perMin / inc / popPerUnit;
-    }
-    if (reseedVillagersPerFoodPerMin > 0 && probeLine.spend.Food > 0) {
-      villagersPerArmyPop += (probeLine.spend.Food / perMin / popPerUnit) * reseedVillagersPerFoodPerMin;
-    }
-    const costPerBatch: Record<GatherRes, number> = {
-      Food: probeLine.cost.Food ?? 0,
-      Wood: probeLine.cost.Wood ?? 0,
-      Gold: probeLine.cost.Gold ?? 0,
-      Stone: probeLine.cost.Stone ?? 0,
-    };
-    metas.push({
-      unitId: uid,
-      role: alloc.role,
-      popPerUnit,
-      popPerUnitMilli,
-      maxPop: alloc.maxQty === null ? Number.POSITIVE_INFINITY : alloc.maxQty * popPerUnit,
-      maxQty: alloc.maxQty,
-      perMinPerBldg: perMin,
-      villagersPerArmyPop,
-      trainCount: probeLine.trainCount,
-      costPerBatch,
-    });
-  }
-  return metas;
 }
 
 /** 求解帝王稳态。调用方负责先过滤英雄；本函数仍按 Pattern B 校验并独占处理纯英雄边界。 */
@@ -272,6 +229,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
       return sum + trainLimit * resolveEffectiveUnitPopSpaceMilli(uid, civ, costTechs, popCtx);
     }, 0);
   const heroPopMilli = heroPopMilliOf(activeCostTechIds);
+  const feitoriaUnitPopMilli = resolveFeitoriaUnitPopMilli(civ);
   const availableProdTechIds = new Set(productionTechs(ctx, { civ, age: 4 }).map((t) => t.id));
 
   if (!refillIds.length) {
@@ -289,7 +247,9 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     const { facilityPopMilli, fishingShipPopMilli } = extractSupplyPopMilli(emptyResult);
     const popPoolMilli = Math.max(0, popCapMilli - heroPopMilli - facilityPopMilli - fishingShipPopMilli);
     return {
-      ok: true, status: 'hero-only', mode: steady.mode, popCapMilli,
+      ok: true, status: 'hero-only',
+      ...(feitoriaUnitPopMilli !== undefined ? { feitoriaUnitPopMilli } : {}),
+      mode: steady.mode, popCapMilli,
       heroPopMilli, facilityPopMilli, fishingShipPopMilli, popPoolMilli,
       villagers: 0, baseVillagers: 0, reseedVillagersApplied: 0, farmReseedClosed: false,
       villagerPopMilli: 0, remainingPopMilli: 0, armyPopUsedMilli: 0, unspentPopMilli: 0,
@@ -370,8 +330,8 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const income: Record<GatherRes, number> = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
   const byproductEdges = probeResult.supply
     ? probeResult.supply.byproductItems.map(({ source, target, ratio }) => ({ source, target, ratio }))
-    : [];
-  const topoOrder = probeResult.supply ? topoSortByproductEdges(byproductEdges) : ['Stone', 'Wood', 'Food', 'Gold'] as const;
+    : (probeResult.passiveByproducts ?? []).map(({ source, target, ratio }) => ({ source, target, ratio }));
+  const topoOrder = byproductEdges.length ? topoSortByproductEdges(byproductEdges) : (['Stone', 'Wood', 'Food', 'Gold'] as const);
   if (!topoOrder) return { ok: false, status: 'invalid', reason: '副产联动规则出现循环依赖，无法求解稳态。', productionErrors: [] };
   if (probeResult.supply) {
     for (const r of probeResult.supply.resources) {
@@ -399,7 +359,7 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
       perMinPerBldg: line.perMinute,
       spendPerBldg: { ...line.spend },
     })),
-    supplyActive: Boolean(probeResult.supply),
+    supplyActive: Boolean(probeResult.supply) || byproductEdges.length > 0,
     external,
     income,
     byproductEdges,
@@ -416,22 +376,52 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const reseedVilPerFood = closeFarmReseed && canModelReseed && foodTask === 'farm' && farmEval.status === 'known'
     ? farmWoodCost / (farmEval.value * income.Wood)
     : 0;
-  const metasRes = buildRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
+  const metasRes = buildSteadyRowMetas(refillIds, constraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
   if ('error' in metasRes) return { ok: false, status: 'invalid', reason: metasRes.error, productionErrors: [] };
   const metas = metasRes;
   const minExactMilli = computeFormationMinPop(constraints, input.roleOverrides).minPopExactMilli;
+  const bounds = computeSplitTargetBounds({ popCapMilli, heroPopMilli, facilityPopMilli, fishingShipPopMilli, minExactMilli });
+  const manualRows = steady.mode === 'bldg'
+    ? initialRows.map((row) => ({ ...row, count: input.manualQueueRows?.find((item) => item.unit === row.unit)?.count ?? 0 }))
+    : undefined;
+  const blocked = (status: 'unreachable' | 'insufficient-army', blockReason: FormationSteadyBlockReason) =>
+    buildBlockedSteadyResult({
+      ctx, baseConfig, productionOptions: input.productionOptions, status, blockReason, steady, bounds, resolution,
+      feitoriaUnitPopMilli, metas, constraints, manualQueueRows: manualRows,
+    });
+  if (!bounds.canFieldArmy) {
+    return blocked('unreachable', bounds.facilityPopMilli >= bounds.popCapMilli ? 'facility-full' : 'pool-below-min-army');
+  }
+  let zeroVilCounts: number[] | null = null;
+  if (steady.mode === 'split') {
+    const check = validateSplitTarget(steady.splitVillagerPop, bounds);
+    if (!check.ok) {
+      return blocked('insufficient-army', check.reason === 'split-below-min' ? 'split-below-min' : 'split-exceeds-pool');
+    }
+    if (steady.splitVillagerPop === 0 && bounds.hasFacility) {
+      const distAtPool = continuousDistribution(
+        metas.map((m) => ({ unitId: m.unitId, role: m.role, popPerUnit: m.popPerUnit, maxPop: m.maxPop })),
+        popPoolMilli / 1000,
+      );
+      zeroVilCounts = solveZeroVillagerFacilitySplit({
+        summary, metas, constraints, roleOverrides: input.roleOverrides, popPoolMilli,
+        continuousDistributionAtPool: distAtPool, maxPop,
+      });
+      if (!zeroVilCounts) return blocked('unreachable', 'split-zero-vil-short');
+    }
+  }
   const mahayanaActive = civ === 'Bengalis' && (input.supply === undefined ? steady.mahayana !== false : effectiveSupply?.enabled === true && effectiveSupply.mahayana === true);
   const pvMilli = resolveEffectiveUnitPopSpaceMilli(VILLAGER_UNIT_ID, civ, mahayanaActive ? [834] : [], popCtx);
 
   const unitPopReducingTechIds = findUnitPopReducingTechIds(activeCostTechIds, [...refillIds, ...heroIds], civ, popCtx);
   const hasVillagerPopReduction = pvMilli < POP_SPACE_SCALE;
   let baselineGuard: { readonly totalQty: number; readonly counts: readonly number[] } | null = null;
-  if (steady.mode !== 'bldg' && (unitPopReducingTechIds.length > 0 || hasVillagerPopReduction)) {
+  if (steady.mode !== 'bldg' && zeroVilCounts === null && (unitPopReducingTechIds.length > 0 || hasVillagerPopReduction)) {
     const baseCostTechs = activeCostTechIds.filter((id) => !unitPopReducingTechIds.includes(id));
     const baseHeroPopMilli = heroPopMilliOf(baseCostTechs);
     const basePopPoolMilli = Math.max(0, popCapMilli - baseHeroPopMilli - facilityPopMilli - fishingShipPopMilli);
     const baseConstraints = makeConstraints(baseCostTechs);
-    const baseMetasRes = buildRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
+    const baseMetasRes = buildSteadyRowMetas(refillIds, baseConstraints, probeResult, income, input.roleOverrides, reseedVilPerFood, maxPop);
     if (!('error' in baseMetasRes)) {
       const baseMinExactMilli = computeFormationMinPop(baseConstraints, input.roleOverrides).minPopExactMilli;
       const basePlan = solveContinuousAndLand({
@@ -445,10 +435,15 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
     }
   }
 
-  const plan = solveContinuousAndLand({
-    summary, metas, constraints, roleOverrides: input.roleOverrides,
-    steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, maxPop,
-  });
+  const plan = zeroVilCounts
+    ? { theoreticalRebuildMinutes: null, theoreticalDistribution: metas.map(() => 0), theoreticalCounts: metas.map(() => null), selectedCounts: zeroVilCounts, needsTrim: false }
+    : solveContinuousAndLand({
+        summary, metas, constraints, roleOverrides: input.roleOverrides,
+        steady, pvMilli, popPoolMilli, minExactMilli, baselineGuard, maxPop,
+      });
+  if (steady.mode === 'split' && zeroVilCounts === null && plan.theoreticalRebuildMinutes === null) {
+    return blocked('insufficient-army', 'split-exceeds-pool');
+  }
 
   const makeConfig = (rows: readonly FormationQueueRowSpec[]): ProductionConfig => ({
     ...baseConfig,
@@ -501,17 +496,28 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   const baseVillagers = productionResult.total;
   const farmReseed = estimateImperialFarmReseed({ ctx, civ, productionResult, villagers: baseVillagers, pvMilli, popPoolMilli, foodTask });
   const reseedVillagersApplied = closeFarmReseed && farmReseed.kind === 'ok' ? farmReseed.villagers : 0;
+  if (zeroVilCounts !== null && (baseVillagers !== 0 || reseedVillagersApplied !== 0)) {
+    return blocked('unreachable', 'split-zero-vil-short');
+  }
   const farmReseedClosed = closeFarmReseed && (farmReseed.kind === 'ok' || farmReseed.kind === 'zero-food');
   const villagers = baseVillagers + reseedVillagersApplied;
   const villagerPopMilli = villagers * pvMilli;
   const remainingPopMilli = Math.max(0, popPoolMilli - villagerPopMilli);
   let status: FormationImperialSteadySuccess['status'] = 'ok';
+  let blockReason: FormationSteadyBlockReason | undefined;
   let allocation: FormationPopAllocationResult | null = null;
-  if (villagerPopMilli >= popPoolMilli) status = 'unreachable';
-  else if (remainingPopMilli < minExactMilli) status = 'insufficient-army';
-  else {
+  if (villagerPopMilli >= popPoolMilli) {
+    status = 'unreachable';
+    blockReason = 'building-unreachable';
+  } else if (remainingPopMilli < minExactMilli) {
+    status = 'insufficient-army';
+    blockReason = 'building-insufficient-army';
+  } else {
     allocation = allocateFormationPop(4, remainingPopMilli / 1000, constraints, { roleOverrides: input.roleOverrides, maxPop });
-    if (!allocation.ok) status = 'insufficient-army';
+    if (!allocation.ok) {
+      status = 'insufficient-army';
+      blockReason = 'building-insufficient-army';
+    }
   }
 
   const productionConfig = makeConfig(finalRows);
@@ -545,7 +551,10 @@ export function solveFormationImperialSteady(input: SolveFormationImperialSteady
   });
 
   return {
-    ok: true, status, mode: steady.mode, popCapMilli,
+    ok: true, status,
+    ...(blockReason ? { blockReason } : {}),
+    ...(feitoriaUnitPopMilli !== undefined ? { feitoriaUnitPopMilli } : {}),
+    mode: steady.mode, popCapMilli,
     heroPopMilli, facilityPopMilli, fishingShipPopMilli, popPoolMilli,
     villagers, baseVillagers, reseedVillagersApplied, farmReseedClosed, villagerPopMilli,
     remainingPopMilli,

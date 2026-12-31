@@ -18,10 +18,10 @@ import { trainingCycle, type TrainingCycleOp } from './trainingCycle';
 import { formatProductionNumber, ratePerMinute } from './formatTime';
 import { unitTrainCount } from './trainBatch';
 import { MAPUCHE_CIV, MAPUCHE_SETTLEMENT_UNITS, SETTLEMENT } from './unitTrainingSites';
-import { productionSupplyGather } from './productionSupplyGather';
-import { applySupplyToResources, validateProductionSupply } from './productionSupply';
+import { collectUnconditionalPassiveByproducts, productionSupplyGather } from './productionSupplyGather';
+import { applyPassiveByproducts, applySupplyToResources, validateProductionSupply, zeroGatherRes } from './productionSupply';
 import { decodeProductionBase, decodeProductionBaseWithDiagnostics, encodeProductionBase } from './productionSupplyCodec';
-import type { ProductionCalculateOptions, ProductionSupplyLedger } from './productionSupplyTypes';
+import type { ProductionCalculateOptions, ProductionSupplyLedger, SupplyByproductItem } from './productionSupplyTypes';
 import { parseSaxonsDropOffRate } from './productionCivSupply';
 import { clampSaxonControlled } from './frontlineRoute';
 import {
@@ -89,19 +89,10 @@ import { isAgeTech, NON_PRICING_RESOURCE_SET } from './gameIds';
 
 const VALID_PRODUCTION_OPS = new Set(['set', 'mul', 'add']);
 
-function isValidProductionEcoEffect(e: DatEco): boolean {
-  if (!VALID_PRODUCTION_OPS.has(e.op) || !Number.isFinite(e.v)) return false;
-  if (e.op === 'mul' && e.v <= 0) return false;
-  if ((e.a === 13 || e.a === 101) && e.op === 'set' && e.v <= 0) return false;
-  return true;
-}
-
-function isValidProductionTimeEffect(f: { op?: string; v: number }): boolean {
-  const op = f.op ?? 'add';
-  if (!VALID_PRODUCTION_OPS.has(op) || !Number.isFinite(f.v)) return false;
-  if ((op === 'mul' || op === 'set') && f.v <= 0) return false;
-  return true;
-}
+const isValidOpVal = (op: string, v: number, positiveSet: boolean) =>
+  VALID_PRODUCTION_OPS.has(op) && Number.isFinite(v) && !(v <= 0 && (op === 'mul' || (positiveSet && op === 'set')));
+const isValidProductionEcoEffect = (e: DatEco) => isValidOpVal(e.op, e.v, e.a === 13 || e.a === 101);
+const isValidProductionTimeEffect = (f: { op?: string; v: number }) => isValidOpVal(f.op ?? 'add', f.v, true);
 
 function relevantTechEffects(t: Tech): DatEco[] {
   return (DAT.techs[t.en]?.eco ?? []).filter((e) => e.a !== undefined && (costAttrs[e.a] || e.a === 101 || e.a === 13));
@@ -193,15 +184,25 @@ export interface ProductionLine {
   applied: string[];
   rowWarnings: string[];
 }
+export interface ProductionResourceSummary {
+  key: GatherRes;
+  spend: number;
+  income: number;
+  villagers: number;
+  rounded: number;
+  netGap?: number;
+  surplus?: number;
+}
 export interface ProductionResult {
   lines: ProductionLine[];
   errors: string[];
   warnings: string[];
   applied: string[];
-  resources: { key: GatherRes; spend: number; income: number; villagers: number; rounded: number }[];
+  resources: ProductionResourceSummary[];
   total: number;
   techs: Set<number>;
   supply?: ProductionSupplyLedger;
+  passiveByproducts?: readonly SupplyByproductItem[];
 }
 export function calculateProduction(ctx: ProductionContext, config: ProductionConfig, options?: ProductionCalculateOptions): ProductionResult {
   const errors: string[] = [],
@@ -209,7 +210,8 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
     applied: string[] = [],
     lines: ProductionLine[] = [];
   const sel = effectiveProductionTechs(ctx, config);
-  if (civByEn(config.civ) === undefined) errors.push('文明不存在，请重新选择。');
+  const civ = civByEn(config.civ);
+  if (civ === undefined) errors.push('文明不存在，请重新选择。');
   if (![1, 2, 3, 4].includes(config.age)) errors.push('时代无效。');
   if (![config.walk, config.farm].every((n) => Number.isFinite(n) && n >= 0 && n <= 10)) errors.push('采集距离须在 0–10 格之间。');
   if (config.rows.length > PRODUCTION_LIMIT) errors.push(`最多添加 ${PRODUCTION_LIMIT} 条需求。`);
@@ -224,29 +226,19 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       ? { ...supplyConfig, grandTrunkRoad: true as const }
       : supplyConfig;
   const supplyGather = effectiveSupplyConfig ? productionSupplyGather({ ...config, supply: effectiveSupplyConfig }, sel) : null;
+  const passive = !effectiveSupplyConfig && !options?.disablePassiveByproducts ? collectUnconditionalPassiveByproducts(config.civ, config.age) : null;
   const khmerNonFarmSupply = Boolean(supplyGather && effectiveSupplyConfig && config.civ === 'Khmer' && effectiveSupplyConfig.foodTask !== 'farm');
-  if (supplyGather) {
-    for (const item of gather.applied) {
-      if (item.source && supplyGather.handledBonusTexts.has(item.source)) continue;
-      if (khmerNonFarmSupply && item.label.includes('农田免回仓')) continue;
-      applied.push(item.label);
-    }
-    applied.push(...supplyGather.appliedLabels);
-  } else {
-    applied.push(...gather.applied.map((x) => x.label));
+  const filteredGather = gather.applied.filter((x) => !(khmerNonFarmSupply && x.label.includes('农田免回仓')));
+  for (const item of filteredGather) {
+    if (!(supplyGather && item.source && supplyGather.handledBonusTexts.has(item.source))) applied.push(item.label);
   }
+  applied.push(...(supplyGather?.appliedLabels ?? passive?.appliedLabels ?? []));
   // .dat 还有存放收益等资源指令，不能只扫描旧真实费用支持的属性号而静默漏掉；同源项按 DAT 归属合并为一条。
-  const civ = civByEn(config.civ);
-  const appliedSources = new Set(
-    supplyGather
-      ? gather.applied
-          .filter((x) => !(khmerNonFarmSupply && x.label.includes('农田免回仓')))
-          .map((x) => x.source)
-      : gather.applied.map((x) => x.source),
-  );
-  for (const text of supplyGather?.handledBonusTexts ?? []) appliedSources.add(text);
+  const appliedSources = new Set(filteredGather.map((x) => x.source));
+  for (const text of supplyGather?.handledBonusTexts ?? passive?.handledBonusTexts ?? []) appliedSources.add(text);
+  const handledKeys = supplyGather?.handledUnsupportedKeys ?? (passive?.handledUnsupportedKeys.length ? new Set(passive.handledUnsupportedKeys) : null);
   const unsupportedGather = gatherUnsupportedSources(config.age, config.civ, gatherOpts).filter((source) => {
-    if (supplyGather?.handledUnsupportedKeys.has(source.key)) return false;
+    if (handledKeys?.has(source.key)) return false;
     if (khmerNonFarmSupply && source.key === 'task:farm:workRate') return false;
     return true;
   });
@@ -380,16 +372,11 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   });
   // 前线拍防御建筑报价校验：config.frontline 非空而缺有效报价或含 NaN/负值时显式报错（issue 2636）
   const hasFrontline = Boolean(config.frontline && config.frontline.length > 0);
-  const frontlineSpend: Record<GatherRes, number> = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
+  const frontlineSpend = zeroGatherRes();
   if (hasFrontline) {
     const fq = options?.frontline;
-    if (!fq || !fq.valid) {
-      if (fq?.errors?.length) errors.push(...fq.errors);
-      else errors.push('前线拍建筑报价缺失或无效，无法合并计算。');
-    } else if (!fq.spendTotals) {
-      errors.push('前线拍建筑报价缺失或无效，无法合并计算。');
-    } else if (fq.errors?.length) {
-      errors.push(...fq.errors);
+    if (!fq?.valid || !fq.spendTotals || fq.errors?.length) {
+      errors.push(...(fq?.errors?.length ? fq.errors : ['前线拍建筑报价缺失或无效，无法合并计算。']));
     } else {
       for (const key of PRODUCTION_RES) {
         const val = fq.spendTotals[key];
@@ -416,7 +403,7 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
       errors.length ? 0 : lines.reduce((total, l) => total + l.spend[key], 0) + frontlineSpend[key] + (key === 'Wood' ? saxonsDropOffWood : 0),
     ]),
   ) as Record<GatherRes, number>;
-  const resources = PRODUCTION_RES.map((key) => {
+  const resources: ProductionResourceSummary[] = PRODUCTION_RES.map((key) => {
     const spend = spendTotals[key];
     const income = ratePerMinute(gather.rate[task[key]], 1);
     const villagers = income > 0 && Number.isFinite(income) ? spend / income : 0;
@@ -426,6 +413,10 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
   const supplyLedger =
     effectiveSupplyConfig && supplyGather
       ? applySupplyToResources(resources, spendTotals, supplyGather, config, effectiveSupplyConfig, errors, options, sel, applied)
+      : undefined;
+  const passiveByproducts =
+    !supplyLedger && passive?.edges.length && !errors.length
+      ? applyPassiveByproducts(resources, spendTotals, passive.edges, errors)
       : undefined;
   if (sel.has(14) || sel.has(13) || sel.has(12)) warnings.push('磨坊科技的农田食物容量收益未计入；本模型不计农田补种，重犁携带量效果仍按数据计入。');
   if (effectiveSupplyConfig && errors.length === 0 && supplyLedger && supplyLedger.entities.fishingShips > 0 && effectiveSupplyConfig.fishSource === 'trap') {
@@ -444,6 +435,7 @@ export function calculateProduction(ctx: ProductionContext, config: ProductionCo
     total: resources.reduce((n, r) => n + r.rounded, 0),
     techs: sel,
     ...(supplyLedger ? { supply: supplyLedger } : {}),
+    ...(passiveByproducts ? { passiveByproducts } : {}),
   };
 }
 

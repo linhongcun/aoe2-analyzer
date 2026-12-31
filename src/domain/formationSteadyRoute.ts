@@ -1,6 +1,7 @@
 /** 帝王 200 人口稳态 URL 参数轻编解码（零 CORE / eco / production 依赖，可被页面入口安全静态导入）。 */
 import { FORMATION_PRODUCTION_ROW_LIMIT } from './formationBatchAlloc';
 import type { FormationQueueRowSpec } from './formationBatchRoute';
+import { SPLIT_NO_FACILITY_MIN } from './formationSplitBounds';
 import {
   parseFrontlineParams,
   serializeFrontlineKey,
@@ -242,10 +243,10 @@ export function hasNonDefaultSteadySupply(civ: string, values: FormationSteadyQu
 /** 解析帝王稳态键。age !== 4 的清理由导航层负责；本函数仍严格识别坏值，避免坏键被静默洗白。 */
 export function parseFormationSteadyParams(
   params: URLSearchParams,
-  options: { readonly maxSplit?: number } = {},
+  options: { readonly maxSplit?: number; readonly civ?: string } = {},
 ): FormationSteadyQuery {
   const maxSplit =
-    options.maxSplit !== undefined && Number.isSafeInteger(options.maxSplit) && options.maxSplit >= 20
+    options.maxSplit !== undefined && Number.isSafeInteger(options.maxSplit) && options.maxSplit >= SPLIT_NO_FACILITY_MIN
       ? options.maxSplit
       : 180;
   for (const key of FORMATION_STEADY_QUERY_KEYS) {
@@ -260,6 +261,14 @@ export function parseFormationSteadyParams(
   if (mode === null) return invalid('链接中的稳态模式无效。');
   const queuePresent = params.has('queue');
 
+  let feitoria = 0;
+  if (params.has('feit')) {
+    const parsed = parseBoundedInt(params.get('feit')!, SUPPLY_FEITORIA_MAX);
+    if (parsed === null) return invalid('链接中的大商站座数无效。');
+    feitoria = parsed;
+  }
+  const allowZeroMin = options.civ === 'Portuguese' && params.has('feit');
+
   let paceMinutes: FormationSteadyPace = FORMATION_STEADY_DEFAULT_PACE;
   if (params.has('pace')) {
     const parsed = parsePace(params.get('pace')!);
@@ -269,8 +278,9 @@ export function parseFormationSteadyParams(
   let splitVillagerPop = FORMATION_STEADY_DEFAULT_SPLIT;
   if (params.has('sv')) {
     const raw = params.get('sv')!;
-    const n = POSITIVE_INT_RE.test(raw) ? Number(raw) : NaN;
-    if (!Number.isSafeInteger(n) || n < 20 || n > maxSplit) return invalid('链接中的目标村民人口无效。');
+    const n = NON_NEG_CANONICAL_INT_RE.test(raw) ? Number(raw) : NaN;
+    const minSplit = allowZeroMin ? 0 : SPLIT_NO_FACILITY_MIN;
+    if (!Number.isSafeInteger(n) || n < minSplit || n > maxSplit) return invalid('链接中的目标村民人口无效。');
     splitVillagerPop = n;
   }
   let sites: readonly FormationSteadySiteSpec[] = [];
@@ -320,12 +330,6 @@ export function parseFormationSteadyParams(
     const parsed = parseBoundedInt(params.get('relics')!, SUPPLY_RELIC_MAX);
     if (parsed === null) return invalid('链接中的圣物数量无效。');
     relics = parsed;
-  }
-  let feitoria = 0;
-  if (params.has('feit')) {
-    const parsed = parseBoundedInt(params.get('feit')!, SUPPLY_FEITORIA_MAX);
-    if (parsed === null) return invalid('链接中的大商站座数无效。');
-    feitoria = parsed;
   }
   let churchAura: readonly GatherRes[] = [];
   if (params.has('fc')) {

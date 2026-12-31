@@ -176,8 +176,8 @@ export function computeProductionStepDiff(
     const afterRes = afterResult.resources.find((r) => r.key === key)!;
     const spendDelta = afterRes.spend - beforeRes.spend;
     const villagersDelta = afterRes.rounded - beforeRes.rounded;
-    const beforeNet = beforeResult.supply?.resources.find((i) => i.key === key)?.netGap ?? null;
-    const afterNet = afterResult.supply?.resources.find((i) => i.key === key)?.netGap ?? null;
+    const beforeNet = beforeResult.supply?.resources.find((i) => i.key === key)?.netGap ?? beforeRes.netGap ?? null;
+    const afterNet = afterResult.supply?.resources.find((i) => i.key === key)?.netGap ?? afterRes.netGap ?? null;
     const hasNetGap = beforeNet !== null && afterNet !== null && (Math.abs(beforeNet - beforeRes.spend) > EPS || Math.abs(afterNet - afterRes.spend) > EPS);
     const netGapDelta = beforeNet !== null && afterNet !== null ? afterNet - beforeNet : 0;
     if (Math.abs(spendDelta) <= EPS && villagersDelta === 0 && (!hasNetGap || Math.abs(netGapDelta) <= EPS)) continue;

@@ -22,6 +22,7 @@ import { makeSimContext } from './simulator';
 import { TRAINING_UNLOCK_TECH_ID_SET } from './trainingUnlocks';
 import { applicablePopSpaceTechs } from './unitPopulation';
 import type { FormationSteadyTechOverride } from './formationSteadyRoute';
+import { SPLIT_NO_FACILITY_MIN } from './formationSplitBounds';
 import { resolveImperialSteadyMaxSplit } from './formationImperialSteadyRules';
 
 import {
@@ -132,7 +133,12 @@ export function verifyFormationProductionOrigin(
   if (origin.prevFb455 === true && (!hasDetinetsEligibleRow(origin.prevFb) || !hasDetinetsEligibleRow(origin.sentFb))) {
     return { ok: false, reason: 'fb455-inapplicable' };
   }
-  if (origin.prevMode === 'split' && (origin.prevSplit === undefined || origin.prevSplit > resolveImperialSteadyMaxSplit(origin.civ))) {
+  if (
+    origin.prevMode === 'split' &&
+    (origin.prevSplit === undefined ||
+      origin.prevSplit > resolveImperialSteadyMaxSplit(origin.civ) ||
+      (origin.prevSplit < SPLIT_NO_FACILITY_MIN && !(origin.civ === 'Portuguese' && origin.prevSupply?.feit !== undefined)))
+  ) {
     return { ok: false, reason: 'prevSplit-exceeds-civ-cap' };
   }
   const supplyErr = checkOriginSupplyCivOwnership(origin.civ, origin.prevSupply, 'prevSupply') ?? checkOriginSupplyCivOwnership(origin.civ, origin.sentSupply, 'sentSupply');

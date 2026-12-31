@@ -1,12 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormationBatchEvaluation } from '../../../domain/civFormations';
 import { FORMATION_AGE_DEFAULT_POP, FORMATION_BATCH_MAX_TOTAL } from '../../../domain/formationBatchAlloc';
 import { parseQueueParam, type FormationTrialPopQuery } from '../../../domain/formationBatchRoute';
 import { buildFormationsSearch, buildProductionTargetHref, formatQueueParam, type FormationQueueRowSpec, type FormationsSearchParams } from '../../../domain/formationRoute';
-import type { GatherRes } from '../../../domain/realCost';
-import { defaultFormationSteadyValues, type FormationSteadyMode, type FormationSteadyQuery, type FormationSteadyQueryValues, type FormationSteadySiteSpec, type FormationSteadyTechOverride } from '../../../domain/formationSteadyRoute';
-import type { FrontlineBuildingRow } from '../../../domain/frontlineRoute';
+import { computeAutoClampedSplitOnFeitoriaIncrease } from '../../../domain/formationSplitBounds';
+import { defaultFormationSteadyValues, type FormationSteadyQuery, type FormationSteadyQueryValues } from '../../../domain/formationSteadyRoute';
 import { batchToSearchParams, fmtPopMilli, queueToSearchParams, steadyToSearchParams } from './formationQueryParams';
+import {
+  boundsFromSteady,
+  buildNextSteadyValues,
+  buildSplitClampSearch,
+  evaluateSteadyDraftState,
+  resolveFallbackQueueRows,
+  type FormationSteadyControlPatch,
+} from './formationSteadySplitActions';
+export type { FormationSteadyControlPatch };
 import type { ProjectedFormationBundle } from './formationsLoader';
 import type { NavigateReturnOptions } from './useFormationsReturn';
 import { useScopedAnnouncement } from './useScopedAnnouncement';
@@ -41,6 +49,7 @@ interface UseFormationsBatchControlsOptions {
   readonly steadyMaxSplit?: number;
   readonly currentBaseParams: () => FormationsSearchParams;
   readonly navigateRouteParams: (params: FormationsSearchParams, replace?: boolean, state?: unknown) => void;
+  readonly navigateRawSearch: (search: string, replace?: boolean, state?: unknown) => void;
   readonly navigateWithReturnSnapshot: (to: string, opts: NavigateReturnOptions) => void;
 }
 
@@ -60,31 +69,6 @@ const currentBatchParams = (
 const toggleId = (ids: readonly number[], id: number) =>
   ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id].sort((a, b) => a - b);
 
-export interface FormationSteadyControlPatch {
-  readonly mode?: FormationSteadyMode;
-  readonly paceMinutes?: 4.5 | 3 | 2;
-  readonly splitVillagerPop?: number;
-  readonly sites?: readonly FormationSteadySiteSpec[];
-  readonly walk?: number;
-  readonly farm?: number;
-  readonly stech?: FormationSteadyTechOverride | 'default';
-  readonly mahayana?: boolean;
-  readonly closeFarmReseed?: boolean;
-  readonly relics?: number;
-  readonly atheism?: boolean;
-  readonly feitoria?: number;
-  readonly churchAura?: readonly GatherRes[];
-  readonly millSheep?: number;
-  readonly millCows?: number;
-  readonly tuntian?: boolean;
-  readonly tuntianSoldiers?: number;
-  readonly vineyards?: boolean;
-  readonly paperMoney?: boolean;
-  readonly frontline?: readonly FrontlineBuildingRow[];
-  readonly frontlineDetinets?: boolean;
-  readonly queueRows?: readonly FormationQueueRowSpec[];
-}
-
 const sameUnitOrder = (a: readonly FormationQueueRowSpec[], b: readonly FormationQueueRowSpec[]) =>
   a.length === b.length && a.every((row, i) => row.unit === b[i]?.unit);
 
@@ -102,6 +86,7 @@ export function useFormationsBatchControls({
   onClearAnnouncement,
   currentBaseParams,
   navigateRouteParams,
+  navigateRawSearch,
   navigateWithReturnSnapshot,
 }: UseFormationsBatchControlsOptions) {
   const activeTrialTotal = trialPopQuery?.kind === 'valid' ? trialPopQuery.total : undefined;
@@ -122,56 +107,64 @@ export function useFormationsBatchControls({
   const [totalDraftState, setTotalDraftState] = useState<TotalDraftState | null>(null);
   const [liftNoticeState, setLiftNoticeState] = useState<{ search: string; text: string } | null>(null);
   const [resetFocusRequest, setResetFocusRequest] = useState<{ token: number; scope: string; total: number } | null>(null);
+  const [steadySplitDraftState, setSteadySplitDraftState] = useState<{ scope: string; value: string } | null>(null);
+  const [steadyCountDraftState, setSteadyCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
+  const [pendingSteadyQueueState, setPendingSteadyQueueState] = useState<{ fromKey: string; fromSearch: string; entityKey: string; rows: readonly FormationQueueRowSpec[] } | null>(null);
+  const [feitoriaAdjustState, setFeitoriaAdjustState] = useState<{ locationKey: string; search: string; text: string } | null>(null);
+  const pendingSelfClampRef = useRef<{ expectedSearch: string; text: string } | null>(null);
+  const evaluation = displayedBundle?.batch.evaluation ?? null;
 
   useEffect(() => {
-    const onPopState = () => setTotalDraftState(null);
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const onExternalNav = () => {
+      setTotalDraftState(null);
+      setSteadySplitDraftState(null);
+      setSteadyCountDraftState(null);
+      setFeitoriaAdjustState(null);
+      pendingSelfClampRef.current = null;
+    };
+    window.addEventListener('popstate', onExternalNav);
+    window.addEventListener('hashchange', onExternalNav);
+    return () => {
+      window.removeEventListener('popstate', onExternalNav);
+      window.removeEventListener('hashchange', onExternalNav);
+    };
   }, []);
 
-  const draftMatches = Boolean(
-    totalDraftState &&
-      (totalDraftState.fromSearch === search || (totalDraftState.targetSearch !== null && totalDraftState.targetSearch === search)),
-  );
-  const draftSettled = Boolean(
-    totalDraftState?.committed &&
-      !projectionPending &&
-      activeBundle &&
-      search === totalDraftState.targetSearch &&
-      String(activeBundle.batch.evaluation.total) === totalDraftState.value.trim(),
-  );
-  const hasActiveTotalDraft = draftMatches && !draftSettled;
-
-  const evaluation = displayedBundle?.batch.evaluation ?? null;
-  const totalDraft = hasActiveTotalDraft && totalDraftState ? totalDraftState.value : String(evaluation?.total ?? FORMATION_AGE_DEFAULT_POP[4]);
-  const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
-
-  const hasValidTotal = Boolean(
-    evaluation &&
-      !evaluation.inPlaceError &&
-      evaluation.allocation.ok &&
-      evaluation.total >= evaluation.minTotal &&
-      evaluation.total <= FORMATION_BATCH_MAX_TOTAL,
-  );
-
-  let totalDraftError: LocalDraftError | null = null;
-  if (hasActiveTotalDraft && totalDraftState && !totalDraftState.committed && evaluation) {
-    const trimmed = totalDraftState.value.trim();
-    const parsed = POSITIVE_INT_RE.test(trimmed) ? Number(trimmed) : NaN;
-    if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
-      totalDraftError = hasValidTotal
-        ? {
-            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。仍按 ${evaluation.total} 人口计算。`,
-            restoreTotal: evaluation.total,
-            requiresCommit: false,
-          }
-        : {
-            message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。`,
-            restoreTotal: evaluation.inPlaceError?.suggestedTotal ?? evaluation.minTotal,
-            requiresCommit: true,
-          };
+  useEffect(() => {
+    const pending = pendingSelfClampRef.current;
+    if (pending && pending.expectedSearch === search) {
+      pendingSelfClampRef.current = null;
+      setFeitoriaAdjustState({ locationKey, search, text: pending.text });
+    } else {
+      pendingSelfClampRef.current = null;
+      setFeitoriaAdjustState((prev) => (prev && prev.locationKey === locationKey && prev.search === search ? prev : null));
     }
-  }
+  }, [locationKey, search]);
+
+  const feitoriaAdjustNotice =
+    feitoriaAdjustState && feitoriaAdjustState.locationKey === locationKey && feitoriaAdjustState.search === search
+      ? feitoriaAdjustState.text
+      : null;
+
+  const { totalDraftError, hasActiveTotalDraft, totalDraft } = (() => {
+    const matches = Boolean(totalDraftState && (totalDraftState.fromSearch === search || (totalDraftState.targetSearch !== null && totalDraftState.targetSearch === search)));
+    const settled = Boolean(totalDraftState?.committed && !projectionPending && activeBundle && search === totalDraftState.targetSearch && String(activeBundle.batch.evaluation.total) === totalDraftState.value.trim());
+    const active = matches && !settled;
+    const draft = active && totalDraftState ? totalDraftState.value : String(evaluation?.total ?? FORMATION_AGE_DEFAULT_POP[4]);
+    let err: LocalDraftError | null = null;
+    if (active && totalDraftState && !totalDraftState.committed && evaluation) {
+      const validTotal = Boolean(!evaluation.inPlaceError && evaluation.allocation.ok && evaluation.total >= evaluation.minTotal && evaluation.total <= FORMATION_BATCH_MAX_TOTAL);
+      const trimmed = totalDraftState.value.trim();
+      const parsed = POSITIVE_INT_RE.test(trimmed) ? Number(trimmed) : NaN;
+      if (!Number.isSafeInteger(parsed) || parsed < evaluation.minTotal || parsed > FORMATION_BATCH_MAX_TOTAL) {
+        err = validTotal
+          ? { message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。仍按 ${evaluation.total} 人口计算。`, restoreTotal: evaluation.total, requiresCommit: false }
+          : { message: `请输入 ${evaluation.minTotal} 至 ${FORMATION_BATCH_MAX_TOTAL} 的整数人口。`, restoreTotal: evaluation.inPlaceError?.suggestedTotal ?? evaluation.minTotal, requiresCommit: true };
+      }
+    }
+    return { totalDraftError: err, hasActiveTotalDraft: active, totalDraft: draft };
+  })();
+  const minTotalLiftNotice = liftNoticeState && liftNoticeState.search === search ? liftNoticeState.text : null;
 
   const recordBudgetNotice = useCallback((nextSearch: string, text: string) => {
     setLiftNoticeState({ search: nextSearch, text });
@@ -184,9 +177,6 @@ export function useFormationsBatchControls({
     recordBudgetNotice(nextSearch, text);
   }, [recordBudgetNotice]);
   const clearMinTotalLift = useCallback(() => setLiftNoticeState(null), []);
-  const [steadySplitDraftState, setSteadySplitDraftState] = useState<{ scope: string; value: string } | null>(null);
-  const [steadyCountDraftState, setSteadyCountDraftState] = useState<{ scope: string; drafts: Record<number, string> } | null>(null);
-  const [pendingSteadyQueueState, setPendingSteadyQueueState] = useState<{ fromKey: string; fromSearch: string; entityKey: string; rows: readonly FormationQueueRowSpec[] } | null>(null);
   const clearTotalDraft = useCallback(() => {
     setTotalDraftState(null);
     setPendingSteadyQueueState(null);
@@ -220,31 +210,22 @@ export function useFormationsBatchControls({
   const steadyEffectiveQueue = effectivePendingQueue ?? effectiveUrlQueue ?? displayedQueueRows;
   const steadyScopeKey =
     steadyEntityKey && steadyValuesForScope
-      ? `${steadyEntityKey}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyQueueUrlKey}`
+      ? `${locationKey}|${search}|${steadyEntityKey}|${steadyValuesForScope.mode}|${steadyValuesForScope.splitVillagerPop}|${steadyValuesForScope.feitoria}|${steadyQueueUrlKey}`
       : '';
-  const steadySplitDraft = steadySplitDraftState && steadySplitDraftState.scope === steadyScopeKey ? steadySplitDraftState.value : String(steadyValuesForScope?.splitVillagerPop ?? 100);
+  const rawSplitDraftValue = steadySplitDraftState && steadySplitDraftState.scope === steadyScopeKey ? steadySplitDraftState.value : null;
+  const steadySplitDraft = rawSplitDraftValue ?? String(steadyValuesForScope?.splitVillagerPop ?? 100);
   const steadyCountDrafts = steadyCountDraftState && steadyCountDraftState.scope === steadyScopeKey ? steadyCountDraftState.drafts : {};
-  const steadySplitInvalid = Boolean(
-    evaluation?.age === 4 &&
-    steadyValuesForScope?.mode === 'split' &&
-    (!/^\d+$/.test(steadySplitDraft.trim()) || Number(steadySplitDraft.trim()) < 20 || Number(steadySplitDraft.trim()) > steadyMaxSplit),
-  );
-  const steadyDraftRows = steadyEffectiveQueue.map((row) => {
-    const raw = steadyCountDrafts[row.unit];
-    if (raw === undefined) return { unit: row.unit, value: row.count, valid: true };
-    const trimmed = raw.trim();
-    const ok = /^\d+$/.test(trimmed) && Number(trimmed) >= 0 && Number(trimmed) <= 100;
-    return { unit: row.unit, value: ok ? Number(trimmed) : -1, valid: ok };
+  const displayedSteady = displayedBundle?.batch.production.steady?.ok ? displayedBundle.batch.production.steady : null;
+  const steadyBounds = displayedSteady ? boundsFromSteady(displayedSteady) : null;
+  const { steadySplitInvalid, steadyCountInvalid, steadyAllPausedDraft, steadyDraftError } = evaluateSteadyDraftState({
+    isImperial: evaluation?.age === 4,
+    mode: steadyValuesForScope?.mode,
+    rawSplitDraftValue,
+    steadyBounds,
+    steadyMaxSplit,
+    effectiveQueue: steadyEffectiveQueue,
+    countDrafts: steadyCountDrafts,
   });
-  const steadyCountInvalid = evaluation?.age === 4 && steadyDraftRows.some((item) => !item.valid);
-  const steadyAllPausedDraft = evaluation?.age === 4 && steadyDraftRows.length > 0 && steadyDraftRows.every((item) => item.valid && item.value === 0);
-  const steadyDraftError = steadySplitInvalid
-    ? `请输入 20 至 ${steadyMaxSplit} 的整数村民人口。`
-    : steadyAllPausedDraft
-      ? '请至少保留一路大于 0 座建筑。草稿未生效，当前显示与下方测算仍为上次有效结果。'
-      : steadyCountInvalid
-        ? '请输入 0 至 100 的整数建筑座数。草稿未生效，当前显示与下方测算仍为上次有效结果。'
-        : null;
   const clearSteadyDrafts = useCallback(() => {
     setSteadySplitDraftState(null);
     setSteadyCountDraftState(null);
@@ -270,10 +251,12 @@ export function useFormationsBatchControls({
     return queueToSearchParams(prod.activeQueue, prod.defaultQueue, { force });
   }, [displayedBundle, evaluation?.age, steadyQuery]);
 
+  const evalAge = evaluation?.age;
+  const evalCiv = evaluation?.civ;
   const currentSteadyParams = useCallback((): Partial<FormationsSearchParams> => {
-    if (evaluation?.age !== 4 || steadyQuery.kind !== 'valid') return {};
-    return steadyToSearchParams(steadyQuery);
-  }, [evaluation?.age, steadyQuery]);
+    if (evalAge !== 4 || steadyQuery.kind !== 'valid') return {};
+    return steadyToSearchParams(steadyQuery, evalCiv);
+  }, [evalAge, evalCiv, steadyQuery]);
 
   const commitTotal = useCallback(
     (nextTotal: number, rawDraft?: string) => {
@@ -392,11 +375,11 @@ export function useFormationsBatchControls({
 
   const steadyNavigationParams = useCallback((values: FormationSteadyQueryValues, queueRows?: readonly FormationQueueRowSpec[]): FormationsSearchParams => {
     const query: FormationSteadyQuery = { kind: 'valid', values };
-    const raw = steadyToSearchParams(query);
+    const raw = steadyToSearchParams(query, evaluation?.civ);
     const params: { -readonly [K in keyof FormationsSearchParams]?: FormationsSearchParams[K] } = { ...raw };
     if (values.mode === 'bldg' && queueRows?.length) params.queue = formatQueueParam(queueRows);
     return params as FormationsSearchParams;
-  }, []);
+  }, [evaluation?.civ]);
 
   const handleUpdateSteady = useCallback((patch: FormationSteadyControlPatch) => {
     if (!displayedBundle) return;
@@ -409,35 +392,31 @@ export function useFormationsBatchControls({
           return site && row.building !== site.defaultBuildingId ? [{ unit: row.unit, building: row.building }] : [];
         })
       : undefined;
-    const values: FormationSteadyQueryValues = {
-      mode: nextMode,
-      paceMinutes: patch.paceMinutes ?? cur.paceMinutes,
-      splitVillagerPop: patch.splitVillagerPop ?? cur.splitVillagerPop,
-      sites: nextMode === 'bldg' ? [] : patch.sites ?? convertedSites ?? cur.sites,
-      walk: patch.walk ?? cur.walk,
-      farm: patch.farm ?? cur.farm,
-      ...(patch.stech === 'default' ? {} : patch.stech !== undefined ? { stech: patch.stech } : cur.stech !== undefined ? { stech: cur.stech } : {}),
-      ...(patch.mahayana !== undefined ? { mahayana: patch.mahayana } : cur.mahayana !== undefined ? { mahayana: cur.mahayana } : {}),
-      closeFarmReseed: patch.closeFarmReseed ?? cur.closeFarmReseed,
-      relics: patch.relics ?? cur.relics,
-      atheism: patch.atheism ?? cur.atheism,
-      feitoria: patch.feitoria ?? cur.feitoria,
-      churchAura: patch.churchAura ?? cur.churchAura,
-      millSheep: patch.millSheep ?? cur.millSheep,
-      millCows: patch.millCows ?? cur.millCows,
-      tuntian: patch.tuntian ?? cur.tuntian,
-      tuntianSoldiers: patch.tuntianSoldiers ?? cur.tuntianSoldiers,
-      vineyards: patch.vineyards ?? cur.vineyards,
-      paperMoney: patch.paperMoney ?? cur.paperMoney,
-      frontline: patch.frontline ?? cur.frontline ?? [],
-      frontlineDetinets: patch.frontlineDetinets ?? cur.frontlineDetinets ?? false,
-      requiresQueue: nextMode === 'bldg',
-    };
+    const clampRes =
+      patch.feitoria !== undefined && displayedSteady
+        ? computeAutoClampedSplitOnFeitoriaIncrease({
+            mode: cur.mode,
+            prevFeitoria: cur.feitoria,
+            nextFeitoria: patch.feitoria,
+            currentSplit: cur.splitVillagerPop,
+            hasBadDraft: steadySplitInvalid,
+            feitoriaUnitPopMilli: displayedSteady.feitoriaUnitPopMilli ?? null,
+            popCapMilli: displayedSteady.popCapMilli,
+            heroPopMilli: displayedSteady.heroPopMilli,
+            fishingShipPopMilli: displayedSteady.fishingShipPopMilli,
+            minExactMilli: displayedSteady.minExactMilli,
+          })
+        : ({ shouldClamp: false } as const);
+    const values = buildNextSteadyValues(cur, patch, convertedSites, clampRes.shouldClamp ? clampRes.toSplit : undefined);
     const isModeOrPaceSwitch =
       (patch.mode !== undefined && patch.mode !== cur.mode) ||
       (patch.paceMinutes !== undefined && patch.paceMinutes !== cur.paceMinutes);
     const keepExplicitManual = !isModeOrPaceSwitch && activeTrialTotal !== undefined;
-    const queueRows = nextMode === 'bldg' ? (patch.queueRows ?? steadyEffectiveQueue) : undefined;
+    const fallbackQueue =
+      nextMode === 'bldg' && patch.queueRows === undefined && steadyEffectiveQueue.length === 0
+        ? resolveFallbackQueueRows(prod.defaultQueue, prod.rowSites, cur.sites)
+        : undefined;
+    const queueRows = nextMode === 'bldg' ? (patch.queueRows ?? fallbackQueue ?? steadyEffectiveQueue) : undefined;
     const nextParams: FormationsSearchParams = {
       ...buildUpstreamParams(),
       ...batchToSearchParams({
@@ -450,6 +429,7 @@ export function useFormationsBatchControls({
       }),
       ...steadyNavigationParams(values, queueRows),
     };
+    const nextSearch = buildFormationsSearch(nextParams);
     if (nextMode === 'bldg' && queueRows?.length && steadyEntityKey) {
       setPendingSteadyQueueState({ fromKey: locationKey, fromSearch: search, entityKey: steadyEntityKey, rows: queueRows });
     } else {
@@ -457,13 +437,39 @@ export function useFormationsBatchControls({
     }
     clearBatchAnnouncement();
     steadyFeedback.clearFocus();
-    steadyFeedback.scheduleAnnounce(buildFormationsSearch(nextParams));
+    if (clampRes.shouldClamp) {
+      pendingSelfClampRef.current = {
+        expectedSearch: nextSearch,
+        text: `增至 ${clampRes.nextFeitoria} 座，村民目标从 ${clampRes.fromSplit} 调至 ${clampRes.toSplit}。`,
+      };
+      steadyFeedback.clearAnnounce();
+    } else {
+      pendingSelfClampRef.current = null;
+      setFeitoriaAdjustState(null);
+      steadyFeedback.scheduleAnnounce(nextSearch);
+    }
     onAnnounce();
     if (!keepExplicitManual) setTotalDraftState(null);
     clearSteadyDrafts();
     setLiftNoticeState(null);
     navigateRouteParams(nextParams);
-  }, [activeTrialTotal, buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, evaluation, locationKey, navigateRouteParams, onAnnounce, search, steadyEffectiveQueue, steadyEntityKey, steadyFeedback, steadyNavigationParams]);
+  }, [activeTrialTotal, buildUpstreamParams, clearBatchAnnouncement, clearSteadyDrafts, currentSteadyValues, displayedBundle, displayedSteady, evaluation, locationKey, navigateRouteParams, onAnnounce, search, steadyEffectiveQueue, steadyEntityKey, steadyFeedback, steadyNavigationParams, steadySplitInvalid]);
+
+  const handleApplySplitCapFix = useCallback((targetMax: number) => {
+    const nextSearch = buildSplitClampSearch(search, targetMax);
+    clearSteadyDrafts();
+    pendingSelfClampRef.current = null;
+    setFeitoriaAdjustState(null);
+    steadyFeedback.clearAnnounce();
+    announceBatchText(nextSearch, `村民目标已调至 ${targetMax}。`);
+    onAnnounce();
+    steadyFeedback.scheduleFocus(nextSearch, 'split-input');
+    navigateRawSearch(nextSearch, true);
+  }, [announceBatchText, clearSteadyDrafts, navigateRawSearch, onAnnounce, search, steadyFeedback]);
+
+  const handleScheduleSupplyFocus = useCallback((hasFeitoria: boolean) => {
+    steadyFeedback.scheduleFocus(search, hasFeitoria ? 'feit-input' : 'supply-toggle');
+  }, [search, steadyFeedback]);
 
   const handleResetDefaultImperial = useCallback((stripReceiptState?: unknown) => {
     if (!evaluation || evaluation.age !== 4) return;
@@ -537,44 +543,16 @@ export function useFormationsBatchControls({
   );
 
   return {
-    batchAnnouncement,
-    clearBatchAnnouncement,
-    productionModalOpen,
-    setProductionModalOpen,
-    hasActiveTotalDraft,
-    totalDraft,
-    totalDraftError,
-    steadyScopeKey,
-    steadyEffectiveQueue,
-    steadySplitDraft,
-    steadyCountDrafts,
-    steadySplitInvalid,
-    steadyCountInvalid,
-    steadyAllPausedDraft,
-    steadyDraftError,
-    setSteadySplitDraft,
-    setSteadyCountDraft,
-    clearSteadyDrafts,
-    hasLocalDraftError: Boolean(totalDraftError || steadyDraftError),
-    hasTotalDraftError: Boolean(totalDraftError),
-    minTotalLiftNotice,
-    recordMinTotalLift,
-    recordBudgetNotice,
-    clearMinTotalLift,
-    clearTotalDraft,
-    handleTotalInputChange,
-    handleStepTotal,
-    handleRestoreValidTotal,
-    handleToggleUnlockTech,
-    handleToggleCostTech,
-    handleChangeSaxonControlled,
-    handleResetBadBatchLink,
-    resetFocusRequest,
-    consumeResetFocus,
-    handleResetTotalTo: commitTotal,
-    handleUpdateSteady,
-    handleApplySteadyArmy,
-    handleResetDefaultImperial,
+    batchAnnouncement, clearBatchAnnouncement, productionModalOpen, setProductionModalOpen,
+    hasActiveTotalDraft, totalDraft, totalDraftError, steadyScopeKey, steadyEffectiveQueue,
+    rawSplitDraftValue, steadySplitDraft, steadyCountDrafts, steadySplitInvalid, steadyCountInvalid,
+    steadyAllPausedDraft, steadyDraftError, feitoriaAdjustNotice, setSteadySplitDraft, setSteadyCountDraft,
+    clearSteadyDrafts, hasLocalDraftError: Boolean(totalDraftError || steadyDraftError),
+    hasTotalDraftError: Boolean(totalDraftError), minTotalLiftNotice, recordMinTotalLift, recordBudgetNotice,
+    clearMinTotalLift, clearTotalDraft, handleTotalInputChange, handleStepTotal, handleRestoreValidTotal,
+    handleToggleUnlockTech, handleToggleCostTech, handleChangeSaxonControlled, handleResetBadBatchLink,
+    resetFocusRequest, consumeResetFocus, handleResetTotalTo: commitTotal, handleUpdateSteady,
+    handleApplySplitCapFix, handleScheduleSupplyFocus, handleApplySteadyArmy, handleResetDefaultImperial,
     handleConfirmProduction,
   };
 }

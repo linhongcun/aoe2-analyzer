@@ -164,7 +164,7 @@ export function estimateImperialFarmReseed({
   const wood = productionResult.resources.find((row) => row.key === 'Wood');
   const farmFoodPerMin = productionResult.supply
     ? (foodTask === 'farm' ? (productionResult.supply.resources.find((row) => row.key === 'Food')?.netGap ?? 0) : 0)
-    : (food?.spend ?? 0);
+    : (food?.netGap ?? food?.spend ?? 0);
   if (!(farmFoodPerMin > 0)) return { kind: 'zero-food' };
   if (isKhitanPastureUnclosed(civ)) return { kind: 'unmodeled-khitans' };
   const farm = resolveImperialFarmFood(ctx, civ);

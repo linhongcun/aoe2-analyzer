@@ -53,11 +53,9 @@ export function saxonsDropOffTargetRate(stoneGapBeforeDropOff: number): number {
 export function civSupplyTechIdsForContext(civ: string, age: number): number[] {
   const cs = readCivSupplyData();
   if (!cs) return [];
-  const out: number[] = [];
-  if (civ === cs.vineyards.civ && age >= cs.vineyards.age) out.push(cs.vineyards.tech);
-  if (civ === cs.paperMoney.civ && age >= cs.paperMoney.age) out.push(cs.paperMoney.tech);
-  if (civ === cs.tuntian.civ && age >= cs.tuntian.age) out.push(cs.tuntian.tech);
-  return out;
+  return (['vineyards', 'paperMoney', 'tuntian'] as const)
+    .filter((k) => civ === cs[k].civ && age >= cs[k].age)
+    .map((k) => cs[k].tech);
 }
 
 export function isCivSupplyTechActive(
@@ -167,19 +165,28 @@ export function validateCivSupplyConfig(
     return { errors, fieldErrors };
   }
 
-  if (civSpecific.feitoria !== undefined) {
-    const canFeitoria = civ === cs.feitoria.civ && age === cs.feitoria.age;
-    if (!canFeitoria) {
-      if (civSpecific.feitoria !== '0') errors.push('大商站仅适用于葡萄牙帝王时代。');
-    } else {
-      const count = parseIntRaw(civSpecific.feitoria);
-      if (count === null || count > SUPPLY_FEITORIA_MAX) {
-        const message = `大商站座数须为 0–${SUPPLY_FEITORIA_MAX} 的整数。`;
-        errors.push(message);
-        fieldErrors.feitoria = message;
-      }
+  const checkBounded = (
+    key: keyof SupplyFieldErrors,
+    raw: string | undefined,
+    canUse: boolean,
+    max: number,
+    mismatchMsg: string,
+    label: string,
+  ) => {
+    if (raw === undefined) return;
+    if (!canUse) {
+      if (raw !== '0') errors.push(mismatchMsg);
+      return;
     }
-  }
+    const count = parseIntRaw(raw);
+    if (count === null || count > max) {
+      const message = `${label}须为 0–${max} 的整数。`;
+      errors.push(message);
+      fieldErrors[key] = message;
+    }
+  };
+
+  checkBounded('feitoria', civSpecific.feitoria, civ === cs.feitoria.civ && age === cs.feitoria.age, SUPPLY_FEITORIA_MAX, '大商站仅适用于葡萄牙帝王时代。', '大商站座数');
 
   if (civSpecific.churchAura !== undefined) {
     if (!Array.isArray(civSpecific.churchAura)) errors.push('强化教堂光环资源参数无效，请重新选择。');
@@ -193,48 +200,26 @@ export function validateCivSupplyConfig(
   }
 
   const canGurjara = civ === cs.gurjaraMill.civ && age >= cs.gurjaraMill.age;
-  if (civSpecific.millSheep !== undefined) {
-    if (!canGurjara) {
-      if (civSpecific.millSheep !== '0') errors.push('磨坊驻扎牲畜仅适用于瞿折罗。');
-    } else {
-      const count = parseIntRaw(civSpecific.millSheep);
-      if (count === null || count > SUPPLY_LIVESTOCK_MAX) {
-        const message = `绵羊类数量须为 0–${SUPPLY_LIVESTOCK_MAX} 的整数。`;
-        errors.push(message);
-        fieldErrors.millSheep = message;
-      }
-    }
-  }
-  if (civSpecific.millCows !== undefined) {
-    if (!canGurjara) {
-      if (civSpecific.millCows !== '0') errors.push('磨坊驻扎牲畜仅适用于瞿折罗。');
-    } else {
-      const count = parseIntRaw(civSpecific.millCows);
-      if (count === null || count > SUPPLY_LIVESTOCK_MAX) {
-        const message = `牛类数量须为 0–${SUPPLY_LIVESTOCK_MAX} 的整数。`;
-        errors.push(message);
-        fieldErrors.millCows = message;
-      }
-    }
+  checkBounded('millSheep', civSpecific.millSheep, canGurjara, SUPPLY_LIVESTOCK_MAX, '磨坊驻扎牲畜仅适用于瞿折罗。', '绵羊类数量');
+  checkBounded('millCows', civSpecific.millCows, canGurjara, SUPPLY_LIVESTOCK_MAX, '磨坊驻扎牲畜仅适用于瞿折罗。', '牛类数量');
+
+  for (const [kind, msg] of [
+    ['vineyards', '勃艮第葡萄园仅适用于勃艮第城堡时代及以后。'],
+    ['paperMoney', '纸币仅适用于越南帝王时代。'],
+    ['tuntian', '屯田仅适用于魏城堡时代及以后。'],
+  ] as const) {
+    const entry = cs[kind];
+    if (civSpecific[kind] === true && (civ !== entry.civ || age < entry.age)) errors.push(msg);
   }
 
-  if (civSpecific.vineyards === true && (civ !== cs.vineyards.civ || age < cs.vineyards.age)) errors.push('勃艮第葡萄园仅适用于勃艮第城堡时代及以后。');
-  if (civSpecific.paperMoney === true && (civ !== cs.paperMoney.civ || age < cs.paperMoney.age)) errors.push('纸币仅适用于越南帝王时代。');
-  if (civSpecific.tuntian === true && (civ !== cs.tuntian.civ || age < cs.tuntian.age)) errors.push('屯田仅适用于魏城堡时代及以后。');
-
-  if (civSpecific.tuntianSoldiers !== undefined) {
-    const tuntianActive = isCivSupplyTechActive('tuntian', civ, age, selected, civSpecific);
-    if (!tuntianActive) {
-      if (civSpecific.tuntianSoldiers !== '0') errors.push('屯田陆军存量仅在魏城堡时代及以上且已研究屯田时生效。');
-    } else {
-      const count = parseIntRaw(civSpecific.tuntianSoldiers);
-      if (count === null || count > SUPPLY_TUNTIAN_MAX) {
-        const message = `合资格陆军存量须为 0–${SUPPLY_TUNTIAN_MAX} 的整数。`;
-        errors.push(message);
-        fieldErrors.tuntianSoldiers = message;
-      }
-    }
-  }
+  checkBounded(
+    'tuntianSoldiers',
+    civSpecific.tuntianSoldiers,
+    isCivSupplyTechActive('tuntian', civ, age, selected, civSpecific),
+    SUPPLY_TUNTIAN_MAX,
+    '屯田陆军存量仅在魏城堡时代及以上且已研究屯田时生效。',
+    '合资格陆军存量',
+  );
 
   if (civSpecific.saxonsDropOffRate !== undefined && civSpecific.saxonsDropOffRate !== '' && civSpecific.saxonsDropOffRate !== '0') {
     if (civ !== cs.saxonsDropOff.civ) {
@@ -264,18 +249,22 @@ export function civSupplyByproductEdges(
   const edges: Omit<SupplyByproductItem, 'amount'>[] = [];
   const appliedLabels: string[] = [];
 
+  const pushByproduct = (kind: 'vineyards' | 'paper-money', source: GatherRes, pct: number, label: string, detail?: string) => {
+    const rate = pct / 100;
+    edges.push({
+      source,
+      target: 'Gold',
+      ratio: rate / workRates[source],
+      label,
+      ...(detail ? { detail } : {}),
+      perWorkerPerMin: 60 * rate * (ratesPerSecond[source] / workRates[source]),
+      kind,
+    });
+  };
+
   if (isCivSupplyTechActive('vineyards', config.civ, config.age, selected, supply.civSpecific)) {
     if (supply.foodTask === 'farm' && workRates.Food > 0) {
-      const ratio = cs.vineyards.res236 / 100 / workRates.Food;
-      const perWorkerPerMin = 60 * (cs.vineyards.res236 / 100) * (ratesPerSecond.Food / workRates.Food);
-      edges.push({
-        source: 'Food',
-        target: 'Gold',
-        ratio,
-        label: '勃艮第葡萄园副产',
-        perWorkerPerMin,
-        kind: 'vineyards',
-      });
+      pushByproduct('vineyards', 'Food', cs.vineyards.res236, '勃艮第葡萄园副产');
       appliedLabels.push('勃艮第葡萄园农夫副产黄金已计入');
     } else {
       appliedLabels.push('勃艮第葡萄园仅在农田食物任务下计入副产黄金');
@@ -285,17 +274,7 @@ export function civSupplyByproductEdges(
   if (isCivSupplyTechActive('paperMoney', config.civ, config.age, selected, supply.civSpecific) && workRates.Wood > 0) {
     const tier = paperMoneyTierState(selected);
     if (tier) {
-      const ratio = tier.res266 / 100 / workRates.Wood;
-      const perWorkerPerMin = 60 * (tier.res266 / 100) * (ratesPerSecond.Wood / workRates.Wood);
-      edges.push({
-        source: 'Wood',
-        target: 'Gold',
-        ratio,
-        label: '纸币副产',
-        detail: tier.tierLabel,
-        perWorkerPerMin,
-        kind: 'paper-money',
-      });
+      pushByproduct('paper-money', 'Wood', tier.res266, '纸币副产', tier.tierLabel);
       appliedLabels.push(`越南纸币伐木副产黄金（${tier.tierLabel}档位）已计入`);
     }
   }
@@ -322,18 +301,20 @@ export function solveCivSupplyFacilities(
   const aura = activeChurchAura(config.civ, config.age, supply.civSpecific);
   let gurjaraMinMills = 0;
 
+  const intVal = (raw?: string) => parseIntRaw(raw ?? '0') ?? 0;
+  const pushFac = (resource: GatherRes, amount: number, count: number, label: string) =>
+    externalItems.push({ sourceKind: 'facility', resource, amount, count, label });
+
   if (cs && aura.length > 0) {
     appliedLabels.push(`格鲁吉亚强化教堂光环（已覆盖 ${aura.length} 项陆上村民）已计入`);
   }
 
   if (cs && config.civ === cs.feitoria.civ && config.age === cs.feitoria.age) {
-    const count = parseIntRaw(supply.civSpecific?.feitoria ?? '0') ?? 0;
+    const count = intVal(supply.civSpecific?.feitoria);
     if (count > 0) {
       const perMin = feitoriaRatesPerMin()!;
       const label = `大商站外供（${count} 座）`;
-      for (const r of LEDGER_RESOURCE_ORDER) {
-        externalItems.push({ sourceKind: 'facility', resource: r, amount: perMin[r] * count, count, label });
-      }
+      for (const r of LEDGER_RESOURCE_ORDER) pushFac(r, perMin[r] * count, count, label);
       const pop = perMin.population * count;
       entities.push({ kind: 'feitoria', label: '座大商站', count, population: pop });
       popFacilities.push({ kind: 'feitoria', label: '大商站', count, unitPop: perMin.population, population: pop });
@@ -342,35 +323,23 @@ export function solveCivSupplyFacilities(
   }
 
   if (cs && config.civ === cs.gurjaraMill.civ && config.age >= cs.gurjaraMill.age) {
-    const sheep = parseIntRaw(supply.civSpecific?.millSheep ?? '0') ?? 0;
-    const cows = parseIntRaw(supply.civSpecific?.millCows ?? '0') ?? 0;
+    const sheep = intVal(supply.civSpecific?.millSheep);
+    const cows = intVal(supply.civSpecific?.millCows);
     const mill = gurjaraMillFoodRate(sheep, cows);
     gurjaraMinMills = mill.minMills;
     if (mill.totalCount > 0 && mill.foodPerMin > 0) {
       const parts = [sheep > 0 ? `${sheep} 羊` : '', cows > 0 ? `${cows} 牛` : ''].filter(Boolean);
-      externalItems.push({
-        sourceKind: 'facility',
-        resource: 'Food',
-        amount: mill.foodPerMin,
-        count: mill.totalCount,
-        label: `磨坊牲畜外供（${parts.join(' + ')}）`,
-      });
+      const desc = parts.join(' + ');
+      pushFac('Food', mill.foodPerMin, mill.totalCount, `磨坊牲畜外供（${desc}）`);
       entities.push({ kind: 'gurjara-mill', label: '只驻扎牲畜', count: mill.totalCount, population: 0, minMills: mill.minMills });
-      appliedLabels.push(`瞿折罗磨坊驻扎牲畜（${parts.join(' + ')}）已计入`);
+      appliedLabels.push(`瞿折罗磨坊驻扎牲畜（${desc}）已计入`);
     }
   }
 
   if (cs && isCivSupplyTechActive('tuntian', config.civ, config.age, selected, supply.civSpecific)) {
-    const soldiers = parseIntRaw(supply.civSpecific?.tuntianSoldiers ?? '0') ?? 0;
+    const soldiers = intVal(supply.civSpecific?.tuntianSoldiers);
     if (soldiers > 0) {
-      const foodPerMin = soldiers * tuntianFoodPerSoldierPerMin();
-      externalItems.push({
-        sourceKind: 'facility',
-        resource: 'Food',
-        amount: foodPerMin,
-        count: soldiers,
-        label: `屯田外供（${soldiers} 名陆军）`,
-      });
+      pushFac('Food', soldiers * tuntianFoodPerSoldierPerMin(), soldiers, `屯田外供（${soldiers} 名陆军）`);
       entities.push({ kind: 'tuntian', label: '名屯田陆军', count: soldiers, population: 0 });
       appliedLabels.push(`魏屯田陆军外供（${soldiers} 名）已计入`);
     }
@@ -381,8 +350,8 @@ export function solveCivSupplyFacilities(
     if (rate !== null && rate > 0) {
       const fmt = formatSaxonsDropOffRate(rate);
       const label = `撒克逊资源点外供（${fmt} 座/分）`;
-      externalItems.push({ sourceKind: 'facility', resource: 'Stone', amount: rate * cs.saxonsDropOff.grant.Stone, count: rate, label });
-      externalItems.push({ sourceKind: 'facility', resource: 'Food', amount: rate * cs.saxonsDropOff.grant.Food, count: rate, label });
+      pushFac('Stone', rate * cs.saxonsDropOff.grant.Stone, rate, label);
+      pushFac('Food', rate * cs.saxonsDropOff.grant.Food, rate, label);
       appliedLabels.push(`撒克逊资源点木转石（${fmt} 座/分）已计入`);
     }
   }

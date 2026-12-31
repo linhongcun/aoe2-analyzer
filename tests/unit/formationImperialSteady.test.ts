@@ -365,16 +365,17 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
       }
     }
 
-    // 2. R1 P1-1: 葡萄牙 [359, 6] split 空池/无根边界（开环 + 闭环）
+    // 2. 葡萄牙 [359, 6] split 空池/越界 fail-closed 边界（开环 + 闭环）
     const ptCases = [
-      { feit: '5', ships: '0', sv: 99, status: 'ok', theoNull: false },
-      { feit: '5', ships: '0', sv: 100, status: 'ok', theoNull: true },
-      { feit: '5', ships: '0', sv: 101, status: 'ok', theoNull: true },
-      { feit: '9', ships: '0', sv: 20, status: 'ok', theoNull: true },
-      { feit: '9', ships: '18', sv: 20, status: 'ok', theoNull: true },
-      { feit: '9', ships: '19', sv: 20, status: 'insufficient-army', theoNull: true },
-      { feit: '10', ships: '0', sv: 20, status: 'unreachable', theoNull: true },
-      { feit: '5', ships: '100', sv: 20, status: 'unreachable', theoNull: true },
+      { feit: '5', ships: '0', sv: 98, status: 'ok', blockReason: undefined, theoNull: false },
+      { feit: '5', ships: '0', sv: 99, status: 'insufficient-army', blockReason: 'split-exceeds-pool', theoNull: true },
+      { feit: '5', ships: '0', sv: 100, status: 'insufficient-army', blockReason: 'split-exceeds-pool', theoNull: true },
+      { feit: '5', ships: '0', sv: 101, status: 'insufficient-army', blockReason: 'split-exceeds-pool', theoNull: true },
+      { feit: '9', ships: '0', sv: 20, status: 'insufficient-army', blockReason: 'split-exceeds-pool', theoNull: true },
+      { feit: '9', ships: '18', sv: 20, status: 'insufficient-army', blockReason: 'split-exceeds-pool', theoNull: true },
+      { feit: '9', ships: '19', sv: 20, status: 'unreachable', blockReason: 'pool-below-min-army', theoNull: true },
+      { feit: '10', ships: '0', sv: 20, status: 'unreachable', blockReason: 'facility-full', theoNull: true },
+      { feit: '5', ships: '100', sv: 20, status: 'unreachable', blockReason: 'pool-below-min-army', theoNull: true },
     ] as const;
     for (const tc of ptCases) {
       for (const closeFarmReseed of [false, true]) {
@@ -386,8 +387,9 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
         expect(res.ok, `pt ${tc.feit}/${tc.ships}/${tc.sv}/${closeFarmReseed}`).toBe(true);
         if (!res.ok) continue;
         expect(res.status, `pt status ${tc.feit}/${tc.ships}/${tc.sv}`).toBe(tc.status);
+        expect(res.blockReason, `pt reason ${tc.feit}/${tc.ships}/${tc.sv}`).toBe(tc.blockReason);
         expect(res.theoreticalRebuildMinutes === null, `pt theo ${tc.feit}/${tc.ships}/${tc.sv}`).toBe(tc.theoNull);
-        if (tc.theoNull) expect(res.queueRows.map((q) => q.count)).toEqual([1, 1]);
+        if (tc.theoNull) expect(res.queueRows).toEqual([]);
         if (res.status === 'ok') {
           expect(res.villagerPopMilli + res.facilityPopMilli + res.fishingShipPopMilli + res.heroPopMilli + res.armyPopUsedMilli + res.unspentPopMilli).toBe(200_000);
         }
@@ -494,24 +496,16 @@ describe('帝王 200 人口稳态模型、补种预留、Pattern B 英雄与 PK 
     expect(geoOff.ok && [geoOff.queueRows.map((q) => q.count), qtyOf(geoOff)]).toEqual([[10, 15], 10]);
     expect(geoOn.ok && [geoOn.queueRows.map((q) => q.count), qtyOf(geoOn)]).toEqual([[9, 16], 11]);
 
-    // 2. 孟加拉 50 船（双边减座 -> 回退基线 [10,11] 得 23 兵）与 100 船（基线减座 [9,10] 得 6 兵 -> 开启命中合格候选 [10,10] 得 10 兵）
-    for (const [ships, sv, walk, farm, baseCounts, baseQty, onCounts, onQty] of [
-      ['50', 149, 10, 0, [10, 11], 9, [10, 11], 23],
-      ['100', 99, 10, 0, [9, 10], 6, [10, 10], 10],
-    ] as const) {
-      const bOff = solveFormationImperialSteady({
-        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
-        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: false },
-        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk, farm, mahayana: false },
-      });
-      const bOn = solveFormationImperialSteady({
-        ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
-        supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana: true },
-        steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk, farm, mahayana: true },
-      });
-      assertConserved(bOff, `benOff-${ships}`); assertConserved(bOn, `benOn-${ships}`);
-      expect(bOff.ok && [bOff.queueRows.map((q) => q.count), qtyOf(bOff)]).toEqual([baseCounts, baseQty]);
-      expect(bOn.ok && [bOn.queueRows.map((q) => q.count), qtyOf(bOn)]).toEqual([onCounts, onQty]);
+    // 2. 孟加拉 50/100 船 sv=popPool-1（149/99）统一 fail-closed 为 split-exceeds-pool，不再静默裁军
+    for (const [ships, sv] of [['50', 149], ['100', 99]] as const) {
+      for (const mahayana of [false, true]) {
+        const res = solveFormationImperialSteady({
+          ctx: FORMATION_CATALOG, civ: 'Bengalis', refillUnitIds: [359, 6],
+          supply: { ...DEFAULT_PRODUCTION_SUPPLY, enabled: true, ships, mahayana },
+          steady: { ...defaultFormationSteadyValues(false), mode: 'split', paceMinutes: 3, splitVillagerPop: sv, walk: 10, farm: 0, mahayana },
+        });
+        expect(res.ok && res.status === 'insufficient-army' && res.blockReason === 'split-exceeds-pool' && res.queueRows.length === 0, `ben-${ships}-${mahayana}`).toBe(true);
+      }
     }
 
     // 3. 高渔船占用抽检（20..100 步长 10，目标农人口 = 200 - ships - 2）验证零反转与精确守恒

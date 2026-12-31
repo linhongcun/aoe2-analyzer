@@ -314,10 +314,10 @@ function SupplyPlanner({ context, sourceQuery, settings }: { context: Production
                 {stepDiff && <ProductionStepDiffCard diff={stepDiff} onUndo={handleUndoStep} />}
                 {relicBlocksLedger && relicSurfaceState && relicReadiness.count !== null ? (
                   <ProductionRelicPendingCard state={relicSurfaceState} count={relicReadiness.count} resources={result.resources} relic={relic} handlers={relicRetryHandlers} />
-                ) : result.supply && normalizedSettings.supply ? (
+                ) : result.supply && normalizedSettings.supply?.enabled ? (
                   <ProductionSupplyLedger result={result.supply} supply={normalizedSettings.supply} />
                 ) : (
-                  <ProductionResources resources={result.resources} />
+                  <ProductionResources resources={result.resources} passiveByproducts={result.passiveByproducts} />
                 )}
                 {result.warnings.length > 0 && <ul className="production-warnings">{result.warnings.map((w) => <li key={w}><ProductionWarningText text={w} /></li>)}</ul>}
               </>

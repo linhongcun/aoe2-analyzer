@@ -6,7 +6,9 @@ import type { FormationSteadyQuery } from '../../../domain/formationSteadyRoute'
 import type { RelicIncomeLoadState } from '../../../shared/hooks/useRelicIncomeData';
 import { useMediaQuery } from '../../../shared/utils/useMediaQuery';
 import { describeBatchFormationActions } from '../logic/formationActions';
+import { boundsFromSteady, resolveSplitDisplayState } from '../logic/formationSteadySplitActions';
 import type { ProjectedFormationBundle } from '../logic/formationsLoader';
+import { focusElementSafely } from '../logic/useSteadyFeedback';
 import type { useFormationGoldSlider } from '../logic/useFormationGoldSlider';
 import type { useFormationImperialTrial } from '../logic/useFormationImperialTrial';
 import type { useFormationsBatchControls } from '../logic/useFormationsBatchControls';
@@ -46,6 +48,7 @@ interface FormationRoutePanelProps {
   readonly hasFrontlineError?: boolean;
   readonly hasBackfillRelicSource: boolean;
   readonly onToggleSupplyPanel: () => void;
+  readonly onOpenSupplyPanel: () => void;
   readonly onSupplyDraftErrorChange: (hasError: boolean) => void;
   readonly onFrontlineErrorChange?: (hasError: boolean) => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
@@ -62,7 +65,7 @@ interface FormationRoutePanelProps {
 export function FormationRoutePanel({
   civ, civZh, route, bundle, candidateRoutes, funTopicRoute, catalog, stateContent, preserveMinHeight,
   projectionPending, detailsOpen, batchControls, imperialTrial, steadyQuery, backfillReceipt = null, onResetDefaultImperial, onDismissBackfillReceipt,
-  relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasFrontlineError = false, hasBackfillRelicSource, onToggleSupplyPanel, onSupplyDraftErrorChange, onFrontlineErrorChange, onSwitchAlternative, onOpenSteadyDetails,
+  relic, relicBlocked, supplyPanelOpen, hasSupplyDraftError, hasFrontlineError = false, hasBackfillRelicSource, onToggleSupplyPanel, onOpenSupplyPanel, onSupplyDraftErrorChange, onFrontlineErrorChange, onSwitchAlternative, onOpenSteadyDetails,
   goldSlider,
   onDetailsOpenChange, onSelectLineupOption, onOpenCandidate, onBackToFormal, onNavigateTool, onEntityClick,
 }: FormationRoutePanelProps) {
@@ -78,28 +81,61 @@ export function FormationRoutePanel({
   const hasGlobalLinkError = Boolean(visibleBundle?.batch.evaluation.linkError);
   const hasInPlaceError = Boolean(visibleBundle?.batch.evaluation.inPlaceError);
   const mainResultUsable = visibleBundle?.batch.mainResultUsable ?? false;
-  const controlsDisabled = Boolean(projectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError);
-  const baseToolsDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError || hasInPlaceError || relicBlocked);
+  const navSwitchDisabled = Boolean(projectionPending || isPreviewing || batchControls.hasTotalDraftError || hasSupplyDraftError);
+  const modeSwitchDisabled = Boolean(navSwitchDisabled || hasGlobalLinkError || hasInPlaceError || relicBlocked);
   const frontlineBlocked = Boolean(hasFrontlineError || (steadyQuery.kind === 'valid' && steadyQuery.values.frontlineError));
-  const toolsDisabled = Boolean(baseToolsDisabled || (isImperial && !mainResultUsable));
-  const trialDisabled = Boolean(controlsDisabled || isPreviewing || hasGlobalLinkError);
   const steadyResult =
     visibleBundle?.batch.evaluation.age === 4 && visibleBundle.batch.production.steady?.ok
       ? visibleBundle.batch.production.steady
       : null;
-  const steadyBlocked = Boolean(
-    visibleBundle?.batch.evaluation.age === 4 &&
-    steadyResult &&
-    (steadyResult.status === 'unreachable' || steadyResult.status === 'insufficient-army'),
+  const steadyBounds = useMemo(() => (steadyResult ? boundsFromSteady(steadyResult) : null), [steadyResult]);
+  const splitDisplayState = useMemo(
+    () =>
+      steadyResult && steadyBounds && steadyQuery.kind === 'valid'
+        ? resolveSplitDisplayState({
+            mode: steadyQuery.values.mode,
+            steady: steadyResult,
+            bounds: steadyBounds,
+            rawSplitDraftValue: batchControls.rawSplitDraftValue,
+          })
+        : null,
+    [batchControls.rawSplitDraftValue, steadyBounds, steadyQuery, steadyResult],
   );
+  const isSplitDraftError = Boolean(splitDisplayState?.isDraftError);
+  const projectionOutboundBlocked = Boolean(modeSwitchDisabled || batchControls.hasLocalDraftError || (isImperial && !mainResultUsable));
+  const productionOutboundDisabled = Boolean(projectionOutboundBlocked || frontlineBlocked);
+  const trialDisabled = Boolean(projectionPending || isPreviewing || hasGlobalLinkError || batchControls.hasTotalDraftError || hasSupplyDraftError);
   const wholeArmyBudgetMilli = steadyResult ? steadyResult.heroPopMilli + steadyResult.remainingPopMilli : 0;
-  const priceNotice = steadyBlocked
-    ? { testId: 'fm-steady-cost-blocked-note', text: '稳态余军不足，减少建筑座数后再核费。' }
+  const priceNotice = splitDisplayState?.isBlocked
+    ? { testId: 'fm-steady-cost-blocked-note', text: splitDisplayState.costBlockedText ?? '稳态余军不足，减少建筑座数后再核费。' }
     : null;
   const detailsBodyId = `formation-${visibleBundle?.view.route.id ?? route.id}-details-body`;
+  const effectiveMainUsable = Boolean(mainResultUsable && !isSplitDraftError);
+  const handleJumpToSteady = () => {
+    if (splitDisplayState?.kind === 'facility-full' || splitDisplayState?.kind === 'pool-below-min-army') {
+      const btn = document.querySelector<HTMLElement>('[data-testid="fm-steady-block-action"]');
+      if (btn) { focusElementSafely(btn); return; }
+    }
+    const input = document.getElementById('fm-steady-split-input');
+    if (input instanceof HTMLInputElement && !input.disabled) {
+      focusElementSafely(input);
+      input.select();
+      return;
+    }
+    const actionBtn = document.querySelector<HTMLElement>('[data-testid="fm-steady-block-action"]');
+    if (actionBtn) { focusElementSafely(actionBtn); return; }
+    const countInput = document.querySelector<HTMLElement>('[data-testid^="fm-steady-count-"]:not([disabled])');
+    if (countInput) { focusElementSafely(countInput); return; }
+    const heading = document.getElementById('fm-steady-heading');
+    if (heading) focusElementSafely(heading);
+  };
+  const handleAdjustFeitoria = (hasFeitoria: boolean) => {
+    onOpenSupplyPanel();
+    batchControls.handleScheduleSupplyFocus(hasFeitoria);
+  };
   const showConclusion = Boolean(isImperial && !relicBlocked && steadyResult && steadyQuery.kind === 'valid' && !hasGlobalLinkError && !hasInPlaceError);
-  const conclusionNode = showConclusion && steadyResult && steadyQuery.kind === 'valid' ? (
-    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} variant={isMobile ? 'mobile' : 'desktop'} detailsOpen={detailsOpen} detailsBodyId={detailsBodyId} onOpenSteadyDetails={onOpenSteadyDetails} />
+  const conclusionNode = showConclusion && steadyResult && steadyQuery.kind === 'valid' && splitDisplayState ? (
+    <FormationSteadyConclusion steady={steadyResult} steadyValues={steadyQuery.values} displayState={splitDisplayState} variant={isMobile ? 'mobile' : 'desktop'} detailsOpen={detailsOpen} detailsBodyId={detailsBodyId} onOpenSteadyDetails={onOpenSteadyDetails} onJumpToSteady={handleJumpToSteady} />
   ) : null;
 
   return (
@@ -121,7 +157,7 @@ export function FormationRoutePanel({
             candidateRoutes={candidateRoutes}
             lineupOptions={visibleBundle.batch.lineupOptions}
             altTriggerRef={altTriggerRef}
-            disabled={controlsDisabled || isPreviewing}
+            disabled={navSwitchDisabled}
             steadyConclusion={!isMobile ? conclusionNode : null}
             funTopicHref={funTopicRoute ? `/formations?civ=${encodeURIComponent(civ)}&mode=fun&route=${encodeURIComponent(funTopicRoute.id)}` : undefined}
             funTopicRouteId={funTopicRoute?.id}
@@ -134,7 +170,7 @@ export function FormationRoutePanel({
           {isImperial && goldTiers && (
             <FormationGoldSlider
               goldTiers={goldTiers}
-              disabled={controlsDisabled}
+              disabled={navSwitchDisabled}
               isDragging={goldSlider.isDragging}
               dragVisualPct={goldSlider.dragVisualPct}
               previewTierId={goldSlider.previewTierId}
@@ -157,14 +193,19 @@ export function FormationRoutePanel({
             batch={visibleBundle.batch}
             catalog={catalog}
             steadyQuery={steadyQuery}
-            disabled={baseToolsDisabled}
+            modeSwitchDisabled={modeSwitchDisabled}
+            productionOutboundDisabled={productionOutboundDisabled}
             inputsDisabled={Boolean(isPreviewing || hasGlobalLinkError || hasInPlaceError || batchControls.hasTotalDraftError)}
+            splitBounds={steadyBounds}
+            splitDisplayState={splitDisplayState}
             splitDraft={batchControls.steadySplitDraft}
+            rawSplitDraftValue={batchControls.rawSplitDraftValue}
             countDrafts={batchControls.steadyCountDrafts}
             effectiveQueueRows={batchControls.steadyEffectiveQueue}
             scopeKey={batchControls.steadyScopeKey}
             splitInvalid={batchControls.steadySplitInvalid}
             draftError={batchControls.steadyDraftError}
+            feitoriaAdjustNotice={batchControls.feitoriaAdjustNotice}
             backfillReceipt={backfillReceipt}
             relic={relic}
             relicBlocked={relicBlocked}
@@ -183,6 +224,8 @@ export function FormationRoutePanel({
             onCountDraftChange={batchControls.setSteadyCountDraft}
             onClearDrafts={batchControls.clearSteadyDrafts}
             onUpdateSteady={batchControls.handleUpdateSteady}
+            onApplyCapFix={batchControls.handleApplySplitCapFix}
+            onAdjustFeitoria={handleAdjustFeitoria}
             onResetDefaultImperial={onResetDefaultImperial}
             onDismissBackfillReceipt={onDismissBackfillReceipt}
           />
@@ -190,7 +233,7 @@ export function FormationRoutePanel({
             evaluation={visibleBundle.batch.evaluation}
             actions={actions}
             steadyBlockedText={priceNotice?.text ?? null}
-            mainResultUsable={mainResultUsable}
+            mainResultUsable={effectiveMainUsable}
             steady={steadyResult}
             steadyQuery={steadyQuery}
             isMobile={isMobile}
@@ -219,7 +262,7 @@ export function FormationRoutePanel({
               catalog={catalog}
               trial={imperialTrial}
               wholeArmyBudgetMilli={wholeArmyBudgetMilli}
-              wholeArmyRebuildMinutes={steadyResult?.actualRebuildMinutes ?? null}
+              wholeArmyRebuildMinutes={isSplitDraftError ? null : (steadyResult?.actualRebuildMinutes ?? null)}
               liftNotice={isPreviewing ? null : batchControls.minTotalLiftNotice}
               disabled={trialDisabled}
               onNavigateTool={onNavigateTool}
@@ -231,7 +274,7 @@ export function FormationRoutePanel({
             evaluation={visibleBundle.batch.evaluation}
             catalog={catalog}
             resetKey={`${visibleBundle.view.route.id}|${visibleBundle.batch.activePick}|${visibleBundle.batch.evaluation.total}|${visibleBundle.batch.evaluation.totalQty}`}
-            disabled={toolsDisabled}
+            disabled={projectionOutboundBlocked}
             isManualBatch={false}
             onNavigateTool={onNavigateTool}
           />
@@ -242,9 +285,9 @@ export function FormationRoutePanel({
             catalog={catalog}
             actions={actions}
             detailsOpen={detailsOpen}
-            toolsDisabled={toolsDisabled}
-            productionDisabled={Boolean(baseToolsDisabled || frontlineBlocked)}
-            mainResultUsable={mainResultUsable}
+            toolsDisabled={projectionOutboundBlocked}
+            productionDisabled={productionOutboundDisabled}
+            mainResultUsable={effectiveMainUsable}
             steadyBlockedText={priceNotice?.text ?? null}
             onDetailsOpenChange={onDetailsOpenChange}
             onOpenProductionModal={() => batchControls.setProductionModalOpen(true)}
@@ -275,7 +318,7 @@ export function FormationRoutePanel({
               onConfirm={batchControls.handleConfirmProduction}
             />
           )}
-          <p className="sr-only" role="status" aria-live="polite" data-testid="fm-batch-announcement">{batchControls.batchAnnouncement}</p>
+          <p className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="fm-batch-announcement">{batchControls.batchAnnouncement}</p>
         </div>
       ) : null}
     </div>

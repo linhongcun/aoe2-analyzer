@@ -228,6 +228,7 @@ export function parseFormationsQuery(
     batch: parseBatchParams(steadyParams),
     queue: parseQueueParam(steadyParams),
     steady: parseFormationSteadyParams(steadyParams, {
+      civ: matched.en,
       ...(options.resolveMaxSplit ? { maxSplit: options.resolveMaxSplit(matched.en) } : {}),
     }),
   };

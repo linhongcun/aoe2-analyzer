@@ -9,18 +9,30 @@ import {
   formatSteadyModeBadge,
   formatSteadyReseedNotice,
 } from '../logic/formationQueryParams';
+import type { SplitDisplayState } from '../logic/formationSteadySplitActions';
 import { rememberSteadyDetailsTrigger } from '../logic/useSteadyFeedback';
 
 interface FormationSteadyConclusionProps {
   readonly steady: FormationImperialSteadySuccess;
   readonly steadyValues: FormationSteadyQueryValues;
+  readonly displayState: SplitDisplayState;
   readonly variant: 'desktop' | 'mobile';
   readonly detailsOpen?: boolean;
   readonly detailsBodyId?: string;
   readonly onOpenSteadyDetails?: () => void;
+  readonly onJumpToSteady?: () => void;
 }
 
-export function FormationSteadyConclusion({ steady, steadyValues, variant, detailsOpen = false, detailsBodyId, onOpenSteadyDetails }: FormationSteadyConclusionProps) {
+export function FormationSteadyConclusion({
+  steady,
+  steadyValues,
+  displayState,
+  variant,
+  detailsOpen = false,
+  detailsBodyId,
+  onOpenSteadyDetails,
+  onJumpToSteady,
+}: FormationSteadyConclusionProps) {
   const modeBadge = formatSteadyModeBadge(steadyValues);
   const armyBudgetMilli = steady.heroPopMilli + steady.remainingPopMilli;
   const usedMilli = steady.heroPopMilli + steady.armyPopUsedMilli;
@@ -38,15 +50,16 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, detai
   });
   const bldgSummary = formatBuildingSummary(steady.rows);
   const duration = fmtDurationSec(steady.actualRebuildMinutes);
-  const reseedNotice = steady.status === 'ok' ? formatSteadyReseedNotice(steady) : null;
-  const pastureReseed = steady.status === 'ok' && steady.farmReseed.kind === 'ok' && steady.farmReseed.isPasture ? steady.farmReseed : null;
-  const isBlocked = steady.status === 'unreachable' || steady.status === 'insufficient-army';
+  const reseedNotice = !displayState.isBlocked && steady.status === 'ok' ? formatSteadyReseedNotice(steady) : null;
+  const pastureReseed = !displayState.isBlocked && steady.status === 'ok' && steady.farmReseed.kind === 'ok' && steady.farmReseed.isPasture ? steady.farmReseed : null;
+  const isBlocked = displayState.isBlocked;
+  const isWarn = isBlocked && displayState.topTone === 'warn';
   const popCap = Math.floor(steady.popCapMilli / 1000);
 
   return (
     <section
       id="fm-steady-conclusion"
-      className={`fm-steady-conclusion is-${variant}${isBlocked ? ' is-blocked' : ''}`}
+      className={`fm-steady-conclusion is-${variant}${isBlocked ? (isWarn ? ' is-warn' : ' is-blocked') : ''}`}
       tabIndex={-1}
       aria-label="帝王稳态"
       data-testid="fm-steady-conclusion"
@@ -62,15 +75,24 @@ export function FormationSteadyConclusion({ steady, steadyValues, variant, detai
       </div>
 
       {isBlocked ? (
-        steady.status === 'unreachable' && steady.facilityPopMilli >= steady.popCapMilli ? (
-          <p className="fm-sc-warn" role="status" data-testid="fm-steady-facility-full">
-            大商站已占满 {popCap} 人口上限，没有剩余人口。请减少座数。
+        <div className="fm-sc-blocked-row">
+          <p
+            className={isWarn ? 'fm-sc-warn' : 'fm-sc-alert'}
+            data-testid={displayState.kind === 'facility-full' ? 'fm-steady-facility-full' : undefined}
+          >
+            {displayState.topTitle}
           </p>
-        ) : (
-          <p className="fm-sc-alert" role="alert">
-            满产需 <span className="num nw" data-testid="fm-steady-villagers">{fmtInt(steady.villagers)} 名</span>村民，稳态余军不足。
-          </p>
-        )
+          {displayState.showJumpButton && onJumpToSteady && (
+            <button
+              type="button"
+              className="fm-inline-btn fm-sc-jump-btn"
+              data-testid="fm-sc-jump-steady"
+              onClick={onJumpToSteady}
+            >
+              查看补兵安排
+            </button>
+          )}
+        </div>
       ) : steady.status === 'hero-only' ? (
         <p className="fm-sc-empty-hero">仅有固定英雄，无需持续补兵。</p>
       ) : (

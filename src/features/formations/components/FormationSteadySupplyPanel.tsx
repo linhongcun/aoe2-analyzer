@@ -68,6 +68,7 @@ export function FormationSteadySupplyPanel({
   open,
   disabled,
   toolsDisabled = disabled,
+  feitoriaAdjustNotice = null,
   relic,
   relicBlocked,
   frontlineBlocked = false,
@@ -89,6 +90,7 @@ export function FormationSteadySupplyPanel({
   readonly open: boolean;
   readonly disabled: boolean;
   readonly toolsDisabled?: boolean;
+  readonly feitoriaAdjustNotice?: string | null;
   readonly relic: RelicIncomeLoadState;
   readonly relicBlocked: boolean;
   readonly frontlineBlocked?: boolean;
@@ -149,7 +151,13 @@ export function FormationSteadySupplyPanel({
   const chips = buildSupplyChips(civ, values);
   const nonDefault = hasNonDefaultSteadySupply(civ, values);
   const prefillQty = civ === 'Wei' ? computeTuntianPrefillQty(steady, catalog) : 0;
-  const effectiveHref = productionHref ?? batch?.production.href;
+  const effectiveHref = toolsDisabled ? undefined : (productionHref ?? batch?.production.href);
+  const feitoriaUnitPop =
+    steady?.feitoriaUnitPopMilli === null
+      ? null
+      : steady?.feitoriaUnitPopMilli !== undefined
+        ? steady.feitoriaUnitPopMilli / 1000
+        : undefined;
 
   return (
     <div className="fm-supply-block">
@@ -270,6 +278,8 @@ export function FormationSteadySupplyPanel({
                 <SupplyFeitoriaControl
                   variant="compact"
                   value={values.feitoria}
+                  unitPop={feitoriaUnitPop}
+                  adjustNotice={feitoriaAdjustNotice}
                   disabled={disabled}
                   onChange={(feitoria) => onUpdateSteady({ feitoria })}
                   onDraftErrorChange={handleFieldError}

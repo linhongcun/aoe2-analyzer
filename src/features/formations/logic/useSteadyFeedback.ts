@@ -3,7 +3,7 @@ import type { FormationSteadyMode } from '../../../domain/formationSteadyRoute';
 import { fmtInt, fmtPopMilli, fmtPopValue, formatSteadyModeBadge } from './formationQueryParams';
 import type { ProjectedFormationBundle } from './formationsLoader';
 
-export type SteadyFocusTarget = 'auto' | 'mode' | 'pace-3';
+export type SteadyFocusTarget = 'auto' | 'mode' | 'pace-3' | 'split-input' | 'feit-input' | 'supply-toggle';
 
 interface PendingFocusRequest {
   readonly token: number;
@@ -12,7 +12,12 @@ interface PendingFocusRequest {
   readonly mode?: FormationSteadyMode;
 }
 
-const TRANSIENT_FOCUS_TEST_IDS = new Set(['fm-reset-default-imperial']);
+const TRANSIENT_FOCUS_TEST_IDS = new Set([
+  'fm-reset-default-imperial',
+  'fm-steady-block-action',
+  'fm-sc-jump-steady',
+  'fm-steady-restore-draft',
+]);
 
 function isRecoverableFocus(el: Element | null): boolean {
   if (!el || el === document.body || el === document.documentElement) return true;
@@ -86,6 +91,12 @@ export function useSteadyFeedback(options: {
     if (!steady?.ok || ev.age !== 4) return '';
     if (steady.status === 'hero-only') return '仅有固定英雄，无需持续补兵。';
     if (steady.status === 'unreachable' || steady.status === 'insufficient-army') {
+      if (
+        steady.mode === 'split' ||
+        (steady.blockReason && steady.blockReason !== 'building-insufficient-army' && steady.blockReason !== 'building-unreachable')
+      ) {
+        return '';
+      }
       return `满产需 ${fmtInt(steady.villagers)} 名村民，稳态余军不足。`;
     }
     const modeLabel = formatSteadyModeBadge({
@@ -105,20 +116,34 @@ export function useSteadyFeedback(options: {
   useEffect(() => {
     if (!pendingFocus || pendingFocus.expectedSearch !== search || !activeBundle || projectionPending) return;
     let cancelled = false;
+    let attempts = 0;
     const req = pendingFocus;
     const resolveTarget = (): HTMLElement | null => {
       if (req.target === 'pace-3') return document.getElementById('fm-steady-pace-3');
+      if (req.target === 'split-input') return document.getElementById('fm-steady-split-input');
+      if (req.target === 'feit-input') return document.querySelector<HTMLElement>('[data-testid="fm-steady-feit-input"]');
+      if (req.target === 'supply-toggle') return document.querySelector<HTMLElement>('[data-testid="fm-steady-supply-toggle"]');
       return document.querySelector<HTMLElement>(`[data-testid="fm-steady-mode-${req.mode ?? 'pace'}"]`);
     };
-    const frame = requestAnimationFrame(() => {
+    const tick = () => {
       if (cancelled) return;
       const targetEl = resolveTarget();
-      if (!targetEl || targetEl.hasAttribute('disabled')) return;
+      if (!targetEl || targetEl.hasAttribute('disabled')) {
+        if ((req.target === 'feit-input' || req.target === 'split-input') && attempts < 10) {
+          attempts += 1;
+          frame = requestAnimationFrame(tick);
+        }
+        return;
+      }
       setPendingFocus((cur) => (cur?.token === req.token ? null : cur));
       if (isRecoverableFocus(document.activeElement)) {
         focusElementSafely(targetEl);
+        if ((req.target === 'split-input' || req.target === 'feit-input') && targetEl instanceof HTMLInputElement) {
+          targetEl.select();
+        }
       }
-    });
+    };
+    let frame = requestAnimationFrame(tick);
     return () => {
       cancelled = true;
       cancelAnimationFrame(frame);
