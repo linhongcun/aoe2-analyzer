@@ -114,7 +114,7 @@ beforeAll(async () => {
 describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
   it('罗马第 1/3 条工具标注与真实计算一致', () => {
     const b0 = byId('Romans-0');
-    expect(b0.encoded).toBe(false);
+    expect(b0.encoded).toBe(true);
     expect(bonusUsage(b0).map((l) => [l.tool, l.on])).toEqual([['sim', true], ['gather', true], ['construction', true], ['repair', false]]);
     expect([usageLevel(bonusUsage(b0)), simSupport('Romans')]).toEqual(['part', true]);
     const g = gatherModel(4, 'Romans');
@@ -137,7 +137,7 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
   });
 
   it('分类覆盖面、src=text 计数 21 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
-    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 120, 29, 0]);
+    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 77, 119, 29, 0]);
     const countedText = ECO.filter((b) => b.src === 'text' && bonusUsage(b).some((l) => l.on === true)).map((b) => b.id);
     expect(countedText).toEqual([
       'Armenians-1', 'Armenians-2', 'Bohemians-4', 'Britons-0', 'Burgundians-2', 'Celts-0', 'Cumans-3', 'Franks-0', 'Incas-0',
@@ -164,10 +164,10 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
     writeFileSync(SNAP_URL, JSON.stringify(snap, null, 2) + '\n');
   }, 300_000);
 
-  it('开局模拟快照指纹一致、103 键精确增量、现场抽查与全部 src=eco/text 开局对账', () => {
+  it('开局模拟快照指纹一致、102 键精确增量、现场抽查与全部 src=eco/text 开局对账', () => {
     const snap = readSnap();
     expect(snap.inputs).toBe(inputsHash());
-    expect(Object.keys(snap.firstChanged)).toHaveLength(103);
+    expect(Object.keys(snap.firstChanged)).toHaveLength(102);
     expect(Object.keys(snap.firstChanged).sort()).toEqual(SIM_CHECKED.map((b) => b.id).sort());
     for (const [id, bo] of Object.entries({ 'Britons-0': 'feudal-drush-18', 'Franks-0': 'maa-archers-18', 'Mongols-0': 'feudal-drush-18' })) {
       expect(snap.firstChanged[id], id).toBe(bo);

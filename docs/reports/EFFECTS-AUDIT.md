@@ -26,13 +26,13 @@
 |                                           | 最初（手工）                        | 历史组合源（HSZemi+PeterWhite+回退） | 现在（188329 .dat）              |
 | ----------------------------------------- | ----------------------------------- | ------------------------------------ | -------------------------------- |
 | 加成条目总数（文明加成 + 团队加成）       | 281                                 | 281                                  | 281                              |
-| 数值编码（进模拟器/对比/作用对象）        | 66（51 条文明加成 + 15 条团队加成） | 97（84 + 手工回退 13）               | **103**（.dat 103 + 手工回退 0） |
-| 仅经济/费用类 .dat 结构化效果（文本展示） | 0                                   | 117                                  | 142                              |
-| 仅文本                                    | 215                                 | 67                                   | 36                               |
-| 数值编码的科技                            | 32                                  | 98                                   | **107**（.dat 107 + 手工 0）     |
+| 数值编码（进模拟器/对比/作用对象）        | 65（50 条文明加成 + 15 条团队加成） | 97（84 + 手工回退 13）               | **104**（.dat 104 + 手工回退 0） |
+| 仅经济/费用类 .dat 结构化效果（文本展示） | 0                                   | 117                                  | 141                              |
+| 仅文本                                    | 216                                 | 67                                   | 36                               |
+| 数值编码的科技                            | 31                                  | 98                                   | **107**（.dat 107 + 手工 0）     |
 | 通用隐藏科技（时代自动/组合触发）         | 0                                   | 16                                   | 24                               |
 
-（手工 CivBonus 条目 45 个，按加成文本序号去重后 51 条。）
+（手工 CivBonus 条目 45 个，按加成文本序号去重后 50 条。）
 
 ## 一、科技：手工规则 vs .dat
 
@@ -156,7 +156,7 @@
 
 ### 由 .dat 新增数值编码的科技（之前仅文本或未编码）
 
-Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsveigar、Caciques、Caravan、Careening、Carvel Hull、Chatras、Chieftains、Cilician Fleet、Circumnavigation、Citadels、Clerical Recruitment、Clinker Construction、Comitatenses、Counterweights、Cranequins、Crenellations、Drill、Dry Dock、Eupseong、Fabric Shields、Farimba、Fereters、Fervor、Fortified Bastions、Frontier Guards、Furor Celtica、Garland Wars、Great Wall、Greek Fire、Hand Cart、Hauberk、Herbalism、Hill Forts、Holcans、Howdah、Huaracas、Inquisition、Ironclad、Kataparuto、Loom、Manipur Cavalry、Ming-Kuang Armor、Northmen's Fury、Paiks、Pirotechnia、Recurve Bow、Rocketry、Royal Heirs、Sanctity、Sappers、Shatagni、Shinkichon、Shipwright、Siege Engineers、Silk Armor、Sipahi、Steppe Husbandry、Stirrups、Stronghold、Supremacy、Svan Towers、Timurid Siegecraft、Tower Shields、Tusk Swords、Wagenburg Tactics、Warwolf、Wheelbarrow、Wootz Steel、Yeomen
+Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsveigar、Caciques、Caravan、Careening、Carvel Hull、Chatras、Chieftains、Cilician Fleet、Circumnavigation、Citadels、Clerical Recruitment、Clinker Construction、Comitatenses、Counterweights、Cranequins、Crenellations、Drill、Dry Dock、Eupseong、Fabric Shields、Farimba、Fereters、Fervor、Fortified Bastions、Frontier Guards、Furor Celtica、Garland Wars、Great Wall、Greek Fire、Hand Cart、Hauberk、Herbalism、Hill Forts、Holcans、Howdah、Huaracas、Inquisition、Ironclad、Kataparuto、Loom、Manipur Cavalry、Ming-Kuang Armor、Northmen's Fury、Paiks、Pirotechnia、Recurve Bow、Rocketry、Royal Heirs、Sanctity、Sappers、Shatagni、Shinkichon、Shipwright、Siege Engineers、Silk Armor、Sipahi、Steppe Husbandry、Stirrups、Stronghold、Supremacy、Svan Towers、Timurid Siegecraft、Tower Shields、Treadmill Crane、Tusk Swords、Wagenburg Tactics、Warwolf、Wheelbarrow、Wootz Steel、Yeomen
 
 ## 二、文明加成：手工规则 vs .dat
 
@@ -271,18 +271,11 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 - 文本一致性：吻合（.dat 累计 [[33,50]]；文本数字 [50,100]）
 - 采用：**dat**
 - 时代1: 手工 `—` / .dat `bt -2.33`；时代2: 手工 `—` / .dat `bt -2.33`；时代3: 手工 `—` / .dat `bt -2.33`；时代4: 手工 `—` / .dat `bt -2.33`：木栅栏(Palisade Wall)
-- 时代1: 手工 `bt -50` / .dat `—`；时代2: 手工 `bt -50` / .dat `—`；时代3: 手工 `bt -50` / .dat `—`；时代4: 手工 `bt -50` / .dat `—`：城镇中心(Town Center)、营垒(Krepost)
+- 时代1: 手工 `bt -75` / .dat `—`；时代2: 手工 `bt -75` / .dat `—`；时代3: 手工 `bt -75` / .dat `—`；时代4: 手工 `bt -75` / .dat `—`：城镇中心(Town Center)
 - 时代1: 手工 `—` / .dat `bt -10`；时代2: 手工 `—` / .dat `bt -10`；时代3: 手工 `—` / .dat `bt -10`；时代4: 手工 `—` / .dat `bt -10`：木城门(Palisade Gate)
 - 时代1: 手工 `—` / .dat `bt -3.33`；时代2: 手工 `—` / .dat `bt -3.33`；时代3: 手工 `—` / .dat `bt -3.33`；时代4: 手工 `—` / .dat `bt -3.33`：石墙(Stone Wall)、垛墙(Fortified Wall)
 - 时代1: 手工 `—` / .dat `bt -23.33`；时代2: 手工 `—` / .dat `bt -23.33`；时代3: 手工 `—` / .dat `bt -23.33`；时代4: 手工 `—` / .dat `bt -23.33`：城门(Gate)
-
-### 西班牙（Spanish）#0：建筑工的工作速度 +30%
-
-- 英文原文：Builders work +30% faster
-- .dat 条目：-1 `Tech tree #1`（时代 1）
-- 文本一致性：吻合（.dat 累计 [[23,30]]；文本数字 [30]）
-- 采用：**dat**
-- 时代1: 手工 `bt -807.69` / .dat `—`；时代2: 手工 `bt -807.69` / .dat `—`；时代3: 手工 `bt -807.69` / .dat `—`；时代4: 手工 `bt -807.69` / .dat `—`：世界奇观(Wonder)
+- 时代1: 手工 `bt -50` / .dat `—`；时代2: 手工 `bt -50` / .dat `—`；时代3: 手工 `bt -50` / .dat `—`；时代4: 手工 `bt -50` / .dat `—`：营垒(Krepost)
 
 ### 西班牙（Spanish）#3：火药单位攻击速度 +18%
 
@@ -404,4 +397,4 @@ Andean Sling、Artillery、Atlatl、Bagains、Ballistas、Block Printing、Bogsv
 
 ---
 
-差异小计：科技 58 组、文明加成 16 条、团队加成 10 条。
+差异小计：科技 58 组、文明加成 15 条、团队加成 10 条。

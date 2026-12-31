@@ -74,7 +74,6 @@ export const MANUAL_BUILDING_EFFECTS: Record<string, [BPred, Effect[]][]> = {
   'Heated Shot': [[is('Castle', 'Krepost', 'Harbor', 'Dock', 'Fortified Church'), [{ s: 'bonus', vs: '船只', v: 4 }]]],
   'Town Watch': [[all, [{ s: 'los', v: 4 }]]],
   'Town Patrol': [[all, [{ s: 'los', v: 4 }]]],
-  'Treadmill Crane': [[all, [{ s: 'bt', op: 'mul', v: 1 / 1.2 }]]],
 };
 /** 相关但不计入数值的科技（线路升级或不便数值化） */
 export const BUILDING_TEXT_ONLY: Record<string, BPred> = {
@@ -90,7 +89,6 @@ export type BCivBonus = [BPred, (age: number) => Effect[], string, number];
 /** 文明加成（来自游戏内文明说明，仅编码明确数值） */
 export const MANUAL_BUILDING_CIV_BONUSES: Record<string, BCivBonus[]> = {
   Byzantines: [[all, (a) => [{ s: 'hp', op: 'mul', v: 1 + 0.1 * a }], '建筑生命值随时代 +10/20/30/40%', 0]],
-  Spanish: [[all, () => [{ s: 'bt', op: 'mul', v: 1 / 1.3 }], '建筑工工作速度 +30%', 0]],
   Persians: [[is('Town Center', 'Dock'), () => [{ s: 'hp', op: 'mul', v: 2 }], '城镇中心和码头生命值 +100%', 1]],
   Chinese: [[is('Town Center'), () => [{ s: 'los', v: 7 }], '城镇中心视野 +7', 2]],
   Teutons: [

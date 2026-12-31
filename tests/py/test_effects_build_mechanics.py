@@ -279,6 +279,37 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         self.assertEqual([(c, b['tech']) for c, rec in self.fx['civs'].items() if c != 'Jurchens' for b in rec['bonus'] if any(e.get('a') == 119 for e in b['eco'])], [])
         self.assertEqual([k for k, rec in self.fx['techs'].items() if any(e.get('a') == 119 for e in rec['eco'])], [])
 
+    def test_builder_work_rate_villager_buildings_and_no_1265_leak(self):
+        # 养鱼场 199 仅渔船建造：脚踏起重机与西班牙建造工规则不得包含 199
+        tc_rules = self.fx['techs']['Treadmill Crane']['rules']
+        sp_b0 = self.fx['civs']['Spanish']['bonus'][0]
+        self.assertEqual(len(tc_rules), 1)
+        self.assertEqual(len(tc_rules[0]['t']), 37)
+        self.assertNotIn(199, tc_rules[0]['t'])
+        self.assertEqual(len(sp_b0['rules']), 1)
+        self.assertEqual(len(sp_b0['rules'][0]['t']), 36)
+        self.assertNotIn(199, sp_b0['rules'][0]['t'])
+
+        # 罗马 T887 类级建造工：同时导出 37 座村民建筑 bt 乘数与原 eco 条目 [83, 50]
+        ro_b0 = self.fx['civs']['Romans']['bonus'][0]
+        self.assertEqual(ro_b0['tech'], 887)
+        self.assertEqual(len(ro_b0['rules']), 1)
+        self.assertEqual(ro_b0['rules'][0]['t'], tc_rules[0]['t'])
+        self.assertNotIn(199, ro_b0['rules'][0]['t'])
+        self.assertEqual(ro_b0['rules'][0]['fx'], [{'op': 'mul', 's': 'bt', 'v': 0.952381}])
+        self.assertEqual(ro_b0['rules'][0]['b'], 1)
+        self.assertEqual(sorted(t for e in ro_b0['eco'] if e['a'] == 13 and e['op'] == 'mul' and e['v'] == 1.05 for t in e['t']), [50, 83])
+
+        # 保留西班牙世界奇观 276、玛雅养鱼场 199、吴国团队房屋 70
+        self.assertEqual(self.fx['civs']['Spanish']['bonus'][2]['rules'], [{'t': [276], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.833331}], 'b': 1}])
+        self.assertEqual(self.fx['civs']['Mayans']['bonus'][0]['rules'], [{'t': [199], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.87}], 'b': 1}])
+        self.assertEqual(self.fx['civs']['Wu']['team']['rules'], [{'t': [70], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.5}], 'b': 1}])
+
+        # Eff 1265（科技 1311-1322）不泄漏到 generic 规则
+        generic_techs = {g['tech'] for g in self.fx.get('generic', [])}
+        self.assertTrue(generic_techs.isdisjoint(range(1311, 1323)))
+        self.assertFalse(any('Vedic' in g.get('name', '') or 'Masonry Researched' in g.get('name', '') for g in self.fx.get('generic', [])))
+
 
 if __name__ == '__main__':
     unittest.main()

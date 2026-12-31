@@ -54,7 +54,7 @@ export function buildingBase(b: Building): StatSet {
     acc: 100,
     minr: b.minr,
     gar: b.gar,
-    bt: b.bt,
+    bt: b.id === 109 ? 150 : b.bt,
     barm: b.barm,
     bonus,
     armc: {},
@@ -244,6 +244,11 @@ export function simulateBuilding(
   if (condFx.length) applyEffects(S, condFx);
   // issue 2749：与 simulator.ts:327 / siege.ts:176 同构结算建筑攻速倍率（如凯尔特堡垒 482）
   if (S.rofx > 0) S.rof = S.rof / S.rofx;
+  if (b.id === 109) {
+    if (civ === 'Spanish' && maxAge < 3) S.bt *= 1.3;
+    else if (civ === 'Sicilians' && maxAge >= 3) S.bt *= 0.5;
+    else if (civ === 'Cumans' && maxAge === 2) S.bt *= 1.8;
+  }
   S.bt = Math.round(S.bt * 10) / 10;
   return S;
 }
