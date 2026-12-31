@@ -1,11 +1,12 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { civs } from '../../src/data';
 import { civFormationContent } from '../../src/data/civFormations';
 import { projectFormationBundle, type FormationBatchEvaluation } from '../../src/domain/civFormations';
 import { billRosterFromQuotedLines, evaluateFormationBatch } from '../../src/domain/formationBatch';
+import { buildBatchDuelAction } from '../../src/domain/formationBatchActions';
 import {
   allocateFormationPop,
   computeFormationMinPop,
@@ -17,7 +18,7 @@ import {
 import { validateProductionQueueDraft } from '../../src/domain/formationProductionQueue';
 import { buildFormationsSearch, buildProductionTargetHref, parseFormationsQuery } from '../../src/domain/formationRoute';
 import { defaultFormationSteadyValues } from '../../src/domain/formationSteadyRoute';
-import { selectEraMixedCombatTechIds } from '../../src/domain/mixedCombatTechs';
+import * as mixedCombatTechs from '../../src/domain/mixedCombatTechs';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
 import { decodeProduction, encodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
@@ -495,14 +496,12 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
     expect(href).toBe(`/production?${encodeProduction({ civ: 'Saxons', age: 4, walk: 3, farm: 1, techs: [], rows: [{ unit: 2706, building: 82, count: '1' }, { unit: 331, building: 82, count: '0' }] })}`);
   });
 
-  it('全 56 文明 403 展开组合一键进 PK 带满时代战斗科技（issue 2615）', async () => {
+  it('全 56 文明 403 展开组合 ctech OFF 零泄漏（14 清零）且 ON 精确携带（20 同步）', async () => {
     const simCtx = makeSimContext(FORMATION_CATALOG.core.techs, FORMATION_CATALOG.trees);
-    let expanded = 0;
-    let trebGroups = 0;
-    let unlockGroups = 0;
-    let georgians924 = 0;
-    let scale120Count = 0;
-    let scale200Count = 0;
+    let expanded = 0, trebGroups = 0, unlockGroups = 0, leakedOff = 0, ctechOnCount = 0, geo924 = 0, scale120Count = 0, scale200Count = 0;
+    const isPureCostUnique = (t: { t: { type: string }; cost: boolean; partial?: boolean; numeric: boolean; ballistics?: boolean; trample?: boolean; rangedSplash?: boolean; passThrough?: boolean; unmodeled?: boolean }) =>
+      t.t.type === 'UniqueTech' && Boolean(t.cost || t.partial) && !t.numeric && !t.ballistics && !t.trample && !t.rangedSplash && !t.passThrough && !t.unmodeled;
+    const leakedKeys: string[] = [];
 
     for (const entry of civFormationContent) {
       for (const route of entry.routes.filter((r) => r.style !== 'fun')) {
@@ -511,64 +510,70 @@ describe('924 全链路核价/PK/生产隔离、120/200 实体门槛与低预算
           expanded += 1;
           const group = route.units.choices?.[i];
           const pick = i > 0 && group ? group.join('.') : undefined;
-          const opts = { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true }) };
-          let bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, opts))!;
+          const key = `${entry.civ}/${route.id}/${pick ?? 'default'}`;
+          let bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true }) }))!;
           const reqUnlocks = bundle.batch.evaluation.requiredUnlocks.map((u) => u.techId);
           if (reqUnlocks.length > 0) {
             unlockGroups += 1;
             expect(bundle.batch.duel.href).toBeUndefined();
-            bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, {
-              ...(pick ? { pick } : {}),
-              batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true, unlockTechIds: reqUnlocks }),
-            }))!;
+            bundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 200, hasExplicitTotal: true, unlockTechIds: reqUnlocks }) }))!;
           }
           const duel = bundle.batch.duel;
           if (duel.trebuchetExcluded) trebGroups += 1;
-          expect(duel.aTechIds.length, `${entry.civ}/${route.id}/${pick ?? 'default'} non-empty`).toBeGreaterThan(0);
-          const fieldInput = {
-            civ: entry.civ,
-            age: String(route.age),
-            techs: [],
-            rows: duel.aFieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })),
-          };
+          expect(duel.aTechIds.length, `${key} non-empty`).toBeGreaterThan(0);
+          const fieldInput = { civ: entry.civ, age: String(route.age), techs: [] as string[], rows: duel.aFieldRows.map((r) => ({ uid: String(r.unitId), qty: String(r.qty) })) };
           const probe = resolveMixedSide(simCtx, FORMATION_CATALOG.core, fieldInput, 'a');
-          const expectedIds = selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age);
-          expect(duel.aTechIds, `${entry.civ}/${route.id}/${pick ?? 'default'} exact tech set`).toEqual(expectedIds);
-          if (duel.aFieldTotal <= 200) {
-            const verified = resolveMixedSide(simCtx, FORMATION_CATALOG.core, { ...fieldInput, techs: duel.aTechIds.map(String) }, 'a');
-            expect(verified.errors, `${entry.civ}/${route.id}/${pick ?? 'default'} resolveMixedSide`).toEqual([]);
+          const rawExpected = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age);
+          const expectedIds = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs.filter((t) => !isPureCostUnique(t)), entry.civ, route.age);
+          if (rawExpected.length !== expectedIds.length) {
+            leakedOff += 1;
+            leakedKeys.push(`${key}:${rawExpected.filter((id) => !expectedIds.includes(id)).join(',')}`);
+            expect(duel.href, `${key} off href`).toBeTruthy();
+            const decOff = decodeMixedDuel(new URL(`https://test.local${duel.href!}`).searchParams);
+            expect([decOff.errors, decOff.input.a.techs.map(Number)], `${key} off ma.techs`).toEqual([[], expectedIds]);
           }
-          if (duel.scale120) {
-            scale120Count += 1;
-            const s120 = decodeMixedDuel(new URL(`https://test.local${duel.scale120.href}`).searchParams);
-            expect(s120.errors).toEqual([]);
-            expect(s120.input.a.techs.map(Number)).toEqual(duel.aTechIds);
-            expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, s120.input.a, 'a').errors).toEqual([]);
+          expect(duel.aTechIds, `${key} ctech=OFF`).toEqual(expectedIds);
+          if (duel.aFieldTotal <= 200) expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, { ...fieldInput, techs: duel.aTechIds.map(String) }, 'a').errors, `${key}`).toEqual([]);
+          for (const act of [duel.scale120, duel.scale200]) {
+            if (!act) continue;
+            if (act.targetCap === 120) scale120Count += 1; else scale200Count += 1;
+            const dec = decodeMixedDuel(new URL(`https://test.local${act.href}`).searchParams);
+            expect([dec.errors, dec.input.a.techs.map(Number), resolveMixedSide(simCtx, FORMATION_CATALOG.core, dec.input.a, 'a').errors]).toEqual([[], duel.aTechIds, []]);
           }
-          if (duel.scale200) {
-            scale200Count += 1;
-            const s200 = decodeMixedDuel(new URL(`https://test.local${duel.scale200.href}`).searchParams);
-            expect(s200.errors).toEqual([]);
-            expect(s200.input.a.techs.map(Number)).toEqual(duel.aTechIds);
-            expect(resolveMixedSide(simCtx, FORMATION_CATALOG.core, s200.input.a, 'a').errors).toEqual([]);
-          }
-          if (entry.civ === 'Georgians' && bundle.batch.evaluation.costTechOptions.some((o) => o.techId === 924)) {
-            georgians924 += 1;
-            const gBundle = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, {
-              ...(pick ? { pick } : {}),
-              batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, unlockTechIds: reqUnlocks, costTechIds: [924] }),
-            }))!;
-            expect(gBundle.batch.duel.aTechIds).toContain(924);
+          const ctechIds = bundle.batch.evaluation.costTechOptions.map((o) => o.techId).sort((a, b) => a - b);
+          if (ctechIds.length === 0) continue;
+          ctechOnCount += 1;
+          const onB = (await projectFormationBundle(entry.civ, route, FORMATION_CATALOG, { ...(pick ? { pick } : {}), batchQuery: makeBatchQuery({ total: 100, hasExplicitTotal: true, unlockTechIds: reqUnlocks, costTechIds: ctechIds }) }))!;
+          const onDuel = onB.batch.duel;
+          const onExpected = mixedCombatTechs.selectEraMixedCombatTechIds(probe.techs, entry.civ, route.age, ctechIds);
+          expect(onDuel.aTechIds, `${key} ctech=ON`).toEqual(onExpected);
+          expect(onDuel.href, `${key} on href`).toBeTruthy();
+          const decOn = decodeMixedDuel(new URL(`https://test.local${onDuel.href!}`).searchParams);
+          expect([decOn.errors, decOn.input.a.techs.map(Number)], `${key} on ma.techs`).toEqual([[], onExpected]);
+          if (entry.civ === 'Georgians' && ctechIds.includes(924)) {
+            geo924 += 1;
+            expect(duel.aTechIds).not.toContain(924);
+            expect(onB.batch.production.techIds).not.toContain(924);
+          } else {
+            for (const tid of ctechIds) expect(onB.batch.production.techIds, `${key} prod`).toContain(tid);
           }
         }
       }
     }
-    expect(expanded).toBe(403);
-    expect(trebGroups).toBe(12);
-    expect(unlockGroups).toBe(27);
-    expect(georgians924).toBe(6);
-    expect(scale120Count).toBeGreaterThan(0);
-    expect(scale200Count).toBeGreaterThan(0);
+    expect([expanded, trebGroups, unlockGroups, leakedOff, ctechOnCount, geo924]).toEqual([403, 12, 27, 14, 20, 6]);
+    expect(leakedKeys.some((k) => k.startsWith('Poles/poles-discount-knights/') && k.endsWith(':782'))).toBe(true);
+    expect(leakedKeys.some((k) => k.startsWith('Gurjaras/gurjaras-castle-camels/') && k.endsWith(':835'))).toBe(true);
+    expect(FORMATION_CATALOG.core.techById[373]?.type).not.toBe('UniqueTech');
+    expect([scale120Count > 0, scale200Count > 0]).toEqual([true, true]);
+    const mkSyn = (id: number, type: string, extra: Partial<mixedCombatTechs.MixedTechOption>): [number, mixedCombatTechs.MixedTechOption] => [id, { t: { id, type, age: 4, zh: '合成', en: 'syn' } as never, numeric: false, cost: false, rows: [0], ...extra }];
+    const malayOff = await projectBundle('Malay', 'malay-two-handed-swordsman-sustain');
+    const spy = vi.spyOn(mixedCombatTechs, 'collectFieldMixedTechOptions').mockReturnValueOnce(new Map([
+      mkSyn(9901, 'UniqueTech', { cost: true }), mkSyn(9902, 'UniqueTech', { partial: true }), mkSyn(9903, 'UniqueTech', { cost: true, numeric: true }), mkSyn(9904, 'UniqueTech', { cost: true, ballistics: true }), mkSyn(9905, 'UniqueTech', { partial: true, trample: true }),
+      mkSyn(9906, 'UniqueTech', { cost: true, rangedSplash: true }), mkSyn(9907, 'UniqueTech', { cost: true, passThrough: true }), mkSyn(9908, 'UniqueTech', { cost: true, unmodeled: true }), mkSyn(9909, 'Research', { cost: true }), mkSyn(9910, 'UniqueTech', { popSpace: true }),
+    ]));
+    try {
+      expect(buildBatchDuelAction(malayOff.batch.evaluation, FORMATION_CATALOG).aTechIds).toEqual([9903, 9904, 9905, 9906, 9907, 9908, 9909]);
+    } finally { spy.mockRestore(); }
 
     // 法兰克三时代精确科技 ID 与动作区「本次参战」SSR 标注
     const frFeudal = await projectBundle('Franks', 'franks-feudal-scouts');

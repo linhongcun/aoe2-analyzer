@@ -62,6 +62,10 @@ export function mergeImperialSteadyAllocation(
     });
   }
   const unspentPopMilli = Math.max(0, popBudgetMilli - totalPopUsedMilli);
+  const steadyMaxPop = Math.max(
+    steady.allocation?.ok ? steady.allocation.maxPop : FORMATION_BATCH_MAX_TOTAL,
+    Math.ceil(steady.popCapMilli / 1000),
+  );
   const allocation: FormationPopAllocationResult = {
     ok: true,
     age: 4,
@@ -69,7 +73,7 @@ export function mergeImperialSteadyAllocation(
     popBudgetMilli,
     minPop: evaluation.minTotal,
     minPopExact: evaluation.allocation.minPopExact,
-    maxPop: FORMATION_BATCH_MAX_TOTAL,
+    maxPop: steadyMaxPop,
     totalPopUsed: totalPopUsedMilli / 1000,
     totalPopUsedMilli,
     unspentPop: unspentPopMilli / 1000,
@@ -84,6 +88,7 @@ export function mergeImperialSteadyAllocation(
   return {
     ...evaluation,
     total: popBudgetMilli / 1000,
+    maxTotal: steadyMaxPop,
     rows: billed.rows,
     totals: billed.total,
     unweightedSum: billed.unweightedSum,
