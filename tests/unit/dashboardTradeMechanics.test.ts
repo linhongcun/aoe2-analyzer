@@ -23,6 +23,9 @@ describe('buildTeamTradeMechanics DE 188329 (issue 2643)', () => {
     expect(caravan.effectText).toContain('+20%');
     expect(caravan.effectText).not.toContain('+50%');
     expect(caravan.availabilityNote).toBe('56/56 国可研究（含瓦兰吉人）');
+    for (const token of ['瓦兰吉', '1490', '+50%', '1.0835', '+30.02%', '仅自身生效']) {
+      expect(caravan.caveat, token).toContain(token);
+    }
     expect(caravan.href).toBe('/tech/48');
 
     const caravanserai = rows.find((r) => r.id === 'bldg-1754')!;
@@ -46,5 +49,8 @@ describe('buildTeamTradeMechanics DE 188329 (issue 2643)', () => {
     const caravan = rows.find((r) => r.id === 'tech-48')!;
     expect(caravan.availabilityNote).toBe('可研究文明暂未核实');
     expect(caravan.availabilityNote).not.toContain('56/56');
+    for (const token of ['瓦兰吉', '1490', '+50%', '1.0835', '+30.02%', '仅自身生效']) {
+      expect(caravan.caveat, token).toContain(token);
+    }
   });
 });

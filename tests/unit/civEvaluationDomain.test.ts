@@ -330,11 +330,26 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
     for (const [en, scores] of Object.entries(milOracles)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
 
     const ecoOracles: Record<string, [number, number]> = {
-      Armenians: [4.2, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
+      Armenians: [4.1, 1.5], Bengalis: [8.6, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
       Chinese: [9.5, 8.5], Bohemians: [9.1, 4.3], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.5, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
+    }
+    // 撒克逊控建筑徒步士兵折价（Tech 1469，1 座初始 TC 保底 -5% / 披露 2-4 座 -20%，issue 2738）
+    expect([
+      a2Full.civs.Saxons!.axes.economy.score,
+      a3Full.civs.Saxons!.axes.economy.score,
+      a4Full.civs.Saxons!.axes.economy.score,
+      a2None.civs.Saxons!.axes.economy.score,
+      a3None.civs.Saxons!.axes.economy.score,
+      a4None.civs.Saxons!.axes.economy.score,
+    ]).toEqual([3.7, 3.7, 4.3, 3.3, 3.6, 4.0]);
+    for (const [key, data] of Object.entries(pinned) as [LandEvalSliceKey, CivEvaluationData][]) {
+      const saxEco = data.civs.Saxons!.axes.economy;
+      expect(saxEco.factors.some((f) => f.includes('1469')), key).toBe(true);
+      expect(saxEco.unmodeled.length, key).toBeLessThanOrEqual(3);
+      expect(saxEco.unmodeled.some((u) => u.includes('2–4') && u.includes('-20%')), key).toBe(true);
     }
 
     let [cells, totalPos, impPos, impLarge] = [0, 0, 0, 0];
@@ -387,12 +402,12 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[LandEvalSliceKey, string]>([
-    ['a4_full', '2fad039d9070714ea8777d7341b1b44b6e64b5360855b8db7ccb6a453802a58b'],
-    ['a4_none', '59ce6e5db3458cd40b51d193d53f6893b2b08a38353945ab8392e497f0bbf37b'],
-    ['a3_full', 'd0c2ff47226d7956d105b6d899e28aa0e015860edeb17b78b89a71a6880ae0e1'],
-    ['a3_none', '63386ee144ee2e9b0dc9e97b22be8ff5a30297d0f66f98e9fb8dd558632feb7d'],
-    ['a2_full', 'ea937ac32d897e76e4a85d57993e6665e95506dcfcaa00d5c86b75e425ae8a64'],
-    ['a2_none', '3198f9c31d36b33410a91116b240b7778adf1acb659c2b9737c1faa1a13f79a6'],
+    ['a4_full', '19d6a8e67772a2137c2143606ed7f1a32a57f82f54aeccf7058ac1cf105ef3a0'],
+    ['a4_none', '0dccea982b87f1b183a6b4e54da333513de344d4c45b575af7beb13a13622cef'],
+    ['a3_full', '96c3db01f1ced837a8bd1bab15fd09ab981b958ae9b18abc9df4b625916862eb'],
+    ['a3_none', 'dd9dbcc1a45dd5c01b57291fa985635252a6d19785e42b328479051004aab36b'],
+    ['a2_full', '29e941c3ea8c06be1210221b7d8f728434b3cde41c897f80a9ddf6e1f8ed9d7a'],
+    ['a2_none', '7dab868d51f0d9042fc4b04f044bc0c05a7496a71990b4f984d6ca22d592d9d8'],
   ])('locks monk+eco hash for land slice %s', (key, hash) => {
     const proj = JSON.stringify(Object.fromEntries(civs.map((c) => [
       c.en,

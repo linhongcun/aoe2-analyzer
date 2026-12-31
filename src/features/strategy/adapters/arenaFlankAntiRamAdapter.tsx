@@ -166,7 +166,10 @@ function buildRenderModel(
         snap.age,
         [{ unit: snap.role.trainUnitId, building: snap.role.buildingId, count: state.bld }],
         snap.prod.techIds,
-        { note: `带入 ${state.bld} 座${snap.prod.buildingZh}持续生产 ${core.unitById[snap.role.trainUnitId]?.zh ?? ''}。` },
+        {
+          note: `带入 ${state.bld} 座${snap.prod.buildingZh}持续生产 ${core.unitById[snap.role.trainUnitId]?.zh ?? ''}。`,
+          ...(civ === 'Saxons' ? { saxonTcCastles: 1 } : {}),
+        },
       )
     : { href: null, disabledReason: snap.prod.unavailableReason ?? '当前条件下该单位产线暂不可用。' };
   const duelLink = buildStrategyDuelLink(core, trees, {

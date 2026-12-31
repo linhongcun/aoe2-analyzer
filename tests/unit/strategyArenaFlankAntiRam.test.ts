@@ -6,7 +6,9 @@ import rawMapModels from '../../data/game/mapModels.json';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapMatchSize, MapPhysicalModel } from '../../src/domain/mapModelTypes';
+import { decodeProduction } from '../../src/domain/production';
 import { makeSimContext } from '../../src/domain/simulator';
+import { buildStrategyProductionMultiLink } from '../../src/domain/strategyDeepLinks';
 import {
   buildAntiRamWarnings,
   buildTargetFighter,
@@ -271,7 +273,45 @@ describe('strategyArenaFlankAntiRam domain calibrations & 56-civ contract (issue
       c4Counts.set(r4, (c4Counts.get(r4) ?? 0) + 1);
     }
     expect(Object.fromEntries(c3Counts)).toEqual({ 24: 43, 39: 1, 4: 1 });
-    expect(Object.fromEntries(c4Counts)).toEqual({ 492: 23, 474: 15, 5: 3, 24: 4 });
+    expect(Object.fromEntries(c4Counts)).toEqual({ 492: 23, 474: 15, 5: 3, 2701: 2, 24: 2 });
+    for (const civ of ['Danes', 'Celts'] as const) {
+      const role = resolveCivAntiRamRole(CORE, trees, civ, 4);
+      expect([role.combatUnitId, role.mechShort], civ).toEqual([2701, '常规骑弩对照']);
+      const prod = computeAntiRamProductionLedger(CORE, trees, civ, 4, role.trainUnitId, role.buildingId, 1);
+      expect(prod.available, civ).toBe(true);
+      expect(prod.perMinSingle, civ).toBeCloseTo(2.66, 2);
+      expect(prod.totalVillagers, civ).toBe(16);
+    }
+    for (const civ of ['Burgundians', 'Spanish', 'Teutons'] as const) {
+      expect(resolveCivAntiRamRole(CORE, trees, civ, 4).combatUnitId, civ).toBe(5);
+    }
+
+    // 撒克逊 1 座初始 TC（-5%）基准、告警与依据披露及深链透传 &stc=1（issue 2738）
+    const sax3 = computeAntiRamProductionLedger(CORE, trees, 'Saxons', 3, 24, 87, 1);
+    const sax4 = computeAntiRamProductionLedger(CORE, trees, 'Saxons', 4, 492, 87, 1);
+    expect([sax3.woodCost, sax3.goldCost, sax3.totalVillagers]).toEqual([24, 43, 9]);
+    expect([sax4.woodCost, sax4.goldCost, sax4.totalVillagers]).toEqual([24, 43, 12]);
+    const fRam4 = buildTargetFighter(ctx, CORE, resolveTargetSpec('ram-imp', 4));
+    const saxRole4 = resolveCivAntiRamRole(CORE, trees, 'Saxons', 4);
+    const saxCombat4 = evaluateAntiRamCombat(ctx, CORE, 'Saxons', 4, saxRole4.combatUnitId, saxRole4.trainUnitId, fRam4);
+    const saxWarns = buildAntiRamWarnings({
+      core: CORE, ctx, civ: 'Saxons', age: 4, role: saxRole4, combat: saxCombat4,
+      targetSpec: resolveTargetSpec('ram-imp', 4), targetFighter: fRam4,
+    });
+    expect(saxWarns.map((w) => [w.id, w.tone])).toEqual([
+      ['warn-c-generic', 'danger'],
+      ['warn-saxons-stc', 'warn'],
+    ]);
+    const cmpImp = buildFlankAntiRamComparisonModel({
+      state: { tgt: 'ram-imp', bld: 1, dtier: 'p50' },
+      age: 4, core: CORE, trees, evidenceByCiv: new Map(),
+    });
+    expect(cmpImp.rows.find((r) => r.civEn === 'Saxons')?.evidenceItems[0]?.dataBasis).toContain('0–4 座');
+    const saxLink = buildStrategyProductionMultiLink(CORE, trees, 'Saxons', 4, [{ unit: 492, building: 87, count: 1 }], [], { saxonTcCastles: 1 });
+    expect(saxLink.href).toContain('&stc=1');
+    const saxDecoded = decodeProduction(saxLink.href!.split('?')[1]!);
+    expect(saxDecoded.errors).toEqual([]);
+    expect(saxDecoded.config.saxonTcCastles).toBe(1);
 
     // 比较表列 2 强制中性且恒按 1 座建筑（不随 bld=3 放大）
     const cmp1 = buildFlankAntiRamComparisonModel({
@@ -291,7 +331,6 @@ describe('strategyArenaFlankAntiRam domain calibrations & 56-civ contract (issue
 
     // 4 条多弹丸线在 issue 2726 校准后的单源静态锁值
     const fRam3 = buildTargetFighter(ctx, CORE, resolveTargetSpec('ram-castle', 3));
-    const fRam4 = buildTargetFighter(ctx, CORE, resolveTargetSpec('ram-imp', 4));
     const cn3 = evaluateAntiRamCombat(ctx, CORE, 'Chinese', 3, 73, 73, fRam3);
     const cn4 = evaluateAntiRamCombat(ctx, CORE, 'Chinese', 4, 559, 559, fRam4);
     const cu3 = evaluateAntiRamCombat(ctx, CORE, 'Cumans', 3, 1231, 1231, fRam3);

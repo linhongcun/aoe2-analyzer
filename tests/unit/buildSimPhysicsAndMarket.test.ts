@@ -85,6 +85,23 @@ describe('农田物理校准与 siteDistances 契约', () => {
     expect([slavicFarmRate(undefined, 0.33), khmerFarmRate(undefined, 0.33), romanFarmRate(undefined, 0.33)]).toEqual([0.33, 0.33, 0.33]);
     expect(gatherModel(1, '').rate.farm).toBeCloseTo(base.workRate, 6);
     expect(realCost({ Food: 50 }, gatherModel(1, '')).total).toBeGreaterThan(0);
+
+    // 丹麦食物交存 +5.01%（Tech 1494 / res:299）与马里采金正对照（issue 2738）
+    for (const task of ['farm', 'sheep', 'hunt', 'berries', 'fish'] as const) {
+      const d = gatherRate(E, 'Danes', task, 3);
+      const s = gatherRate(E, 'Spanish', task, 3);
+      expect(d.rate, task).toBeCloseTo(s.rate, 12);
+      expect(d.extraIncome.food, task).toBeCloseTo(d.rate * 0.0501, 10);
+      expect(d.rate + (d.extraIncome.food ?? 0), task).toBeCloseTo(s.rate * 1.0501, 10);
+    }
+    for (const task of ['wood', 'gold', 'stone'] as const) {
+      expect(gatherRate(E, 'Danes', task, 3).extraIncome, task).toEqual({});
+    }
+    const malGold = gatherRate(E, 'Malians', 'gold', 3);
+    const spaGold = gatherRate(E, 'Spanish', 'gold', 3);
+    expect(malGold.rate).toBeCloseTo(spaGold.rate, 12);
+    expect(malGold.extraIncome.gold).toBeCloseTo(malGold.rate * 0.1, 10);
+    expect(malGold.extraIncome.food).toBeUndefined();
   });
 
   it('siteDistances 预设、单调递增、单变量灵敏度、误差带锁定与校验正反例', () => {

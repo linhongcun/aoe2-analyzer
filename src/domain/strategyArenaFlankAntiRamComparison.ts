@@ -1,7 +1,7 @@
 /**
  * 竞技场第 5 专题「边路远程输出与前中期防冲车」56 国定量比较表构建器（issue 2725）。
  * 严禁导入 sim2d-runtime 或 React；严格 2 列（列 1 拆车耗时 / 列 2 单座产速强制 neutral: true），
- * 互斥三栏 A 6 + B 5 + C 45 = 56 零重零漏，C 栏 4 级零空洞回落 + 11 项边角单位客观注记。
+ * 互斥三栏 A 6 + B 5 + C 45 = 56 零重零漏，C 栏帝王五级零空洞回落（含重装骑马弩兵 2701）+ 11 项边角单位客观注记。
  */
 import { civs, type Core } from '../data';
 import { makeSimContext } from './simulator';
@@ -114,6 +114,9 @@ export function buildFlankAntiRamComparisonModel(opts: {
       .map(([k, v]) => `${k} ${v}`)
       .join(' / ');
     const edgeNote = C_EDGE_UNIT_NOTES[c.en];
+    const saxonStcNote = c.en === 'Saxons'
+      ? '撒克逊徒步士兵折价默认按开局保底 1 座 TC（-5%）计入；控 0–4 座 TC/城堡时单靶场需 10–8 民（城堡）/ 13–10 民（帝王）。'
+      : '';
     const hussiteNote = isHussite
       ? ` 自身带攻城武器护甲，${targetSpec.shortLabel}打它有 +${combat.targetSiegeBonusAgainstSelf} 伤害，表内仅作理论满输出参考。`
       : '';
@@ -130,6 +133,7 @@ export function buildFlankAntiRamComparisonModel(opts: {
         `面板：${Math.round(combat.fighter.hp)} HP，近/远甲 ${combat.fighter.armor['近战'] ?? 0}/${combat.fighter.armor['穿刺'] ?? 0}，攻击（${atkSummary}），射程 ${combat.fighter.rng}，周期 ${fmt2(combat.cycleRof)} 秒。`,
         `拆车：${dmgPart}，1v1 需 ${ttkRaw !== null ? `${fmt1(ttkRaw)} 秒` : '无法单挑'}；${prodEvidenceText}`,
         extraResearchText,
+        saxonStcNote,
         hussiteNote ? hussiteNote.trim() : '',
         edgeNote ?? '',
       ].filter(Boolean).join(' '),
@@ -201,7 +205,7 @@ export function buildFlankAntiRamComparisonModel(opts: {
     title: '56 国拆车对照',
     subtitle: '点文明代入己方，其他条件不变。展开依据查看面板与短板。',
     activeConditionLine: `当前对照：${ageZh} · 白板${targetSpec.label}（单兵静态首发零时刻）· 产速恒按 1 座建筑`,
-    axisOrScopeLine: 'A 栏 6 国（双形态与远程近战）、B 栏 5 国（多弹丸与攻城穿透）、C 栏 45 国（常规纯弓对照，四级回落零空洞）。产速越高，供给压力越大，故不标优劣。',
+    axisOrScopeLine: 'A 栏 6 国（双形态与远程近战）、B 栏 5 国（多弹丸与攻城穿透）、C 栏 45 国（常规纯弓对照，帝王五级回落含重装骑马弩兵，零空洞）。产速越高，供给压力越大，故不标优劣。',
     baselines: [{
       id: 'far-vanilla',
       label: `白板${baseline.unitZh}基准`,
