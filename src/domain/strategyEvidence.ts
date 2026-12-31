@@ -3,12 +3,13 @@ import { civByEn, type Core } from '../data';
 import type { StrategyCivHighlight } from '../data/mapStrategies';
 import { AGE_ZH } from './ratings';
 import { hasLitTreeNode, militaryTechAge } from './availabilityAge';
+import { DAT } from './datEffects';
 import type { RelicIncomeData } from './relicIncome';
 import { quoteSimTechPrice } from './simResearchCost';
 import { makeSimContext, simulate } from './simulator';
 import type { StrategyAge } from './strategyRoute';
 import type { Cost, Trees } from './types';
-import { unitCost } from './unitCost';
+import { isUnitCostAttribute, unitCost } from './unitCost';
 
 export interface ResolvedEvidenceDetail {
   readonly id: string;
@@ -102,12 +103,17 @@ export function resolveHighlightEvidence(
     }
   }
 
+  // issue 2752：建筑依据同步接入己方 team.eco 费用折扣（维京船坞 -15%、玛雅石墙/木栅栏 -50%）。
+  const teamCostEco = (DAT.civs[civ]?.team?.eco ?? []).filter((e) => isUnitCostAttribute(e.a));
+  const teamCostTechs = teamCostEco.length
+    ? [{ id: 0, en: `${civ}-team`, zh: `${civZh}团队加成`, effects: teamCostEco }]
+    : [];
   for (const bid of ref.buildingIds ?? []) {
     const b = core.buildingById[bid];
     if (!b) continue;
     subjects.push(b.zh);
     const bEffAge = Math.min(4, Math.max(b.age, age, minAge)) as 1 | 2 | 3 | 4;
-    const eff = unitCost(b, civ, bEffAge, []).cost;
+    const eff = unitCost(b, civ, bEffAge, teamCostTechs).cost;
     const baseTxt = fmtCost(b.cost);
     const effTxt = fmtCost(eff);
     facts.push(

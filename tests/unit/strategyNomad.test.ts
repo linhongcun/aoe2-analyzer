@@ -6,6 +6,7 @@ import rawMapModels from '../../data/game/mapModels.json';
 import { calibratedFarmRate } from '../../src/domain/buildSimPhysics';
 import { fishingShipUnitRates } from '../../src/domain/productionSupplyGather';
 import { civs } from '../../src/data';
+import { unitCost } from '../../src/domain/unitCost';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
 import {
   buildNomadDockMatrix56,
@@ -48,13 +49,13 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
     const anchors: readonly [string, number, number?][] = [
       ['Italians', 15.35],
       ['Dravidians', 15.76],
+      ['Vikings', 16.08],
       ['Malians', 16.08],
       ['Danes', 16.11],
       ['Japanese', 16.21],
       ['Berbers', 16.64],
       ['Persians', 16.76, 38.10],
       ['Varangians', 16.83],
-      ['Vikings', 16.83],
     ];
     for (const [civEn, pb, tt] of anchors) {
       const res = computeNomadDock(createDefaultNomadDockState(m1), civEn, m1, CORE, trees);
@@ -63,9 +64,20 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
       if (civEn === 'Varangians') expect(res.selfShipGoldPerMin).toBeCloseTo(2.17, 2);
       else expect(res.selfShipGoldPerMin, `${civEn} no gold`).toBe(0);
       if (civEn === 'Vikings') {
-        expect([res.dockWood, res.boatWood, res.isVikingsNoWoodDiscount]).toEqual([150, 75, true]);
+        expect([res.dockWood, res.boatWood, res.totalWoodInvest, res.teamDockDiscountApplied]).toEqual([127.5, 75, 427.5, true]);
+        expect(res.totalWoodInvest - res.selectedMinutePoint!.woodSavedEq).toBeCloseTo(180.3, 1);
+      } else {
+        expect(res.teamDockDiscountApplied, `${civEn} no team dock discount`).toBe(false);
       }
     }
+    // issue 2752: Vikings ties Malians exactly in 1v1 (3.71 tiles), and checks 2v2/3v3/4v4/0-tile payback
+    const vik1 = computeNomadDock(createDefaultNomadDockState(m1), 'Vikings', m1, CORE, trees);
+    const mal1 = computeNomadDock(createDefaultNomadDockState(m1), 'Malians', m1, CORE, trees);
+    expect(vik1.paybackMinutes! - mal1.paybackMinutes!).toBe(0);
+    expect(computeNomadDock(createDefaultNomadDockState(nomadModel('2v2')), 'Vikings', nomadModel('2v2'), CORE, trees).paybackMinutes).toBeCloseTo(15.69, 2);
+    expect(computeNomadDock(createDefaultNomadDockState(nomadModel('3v3')), 'Vikings', nomadModel('3v3'), CORE, trees).paybackMinutes).toBeCloseTo(15.69, 2);
+    expect(computeNomadDock(createDefaultNomadDockState(nomadModel('4v4')), 'Vikings', nomadModel('4v4'), CORE, trees).paybackMinutes).toBeCloseTo(15.80, 2);
+    expect(computeNomadDock({ ...createDefaultNomadDockState(m1), fishDist: { value: 0, source: 'custom' } }, 'Vikings', m1, CORE, trees).paybackMinutes).toBeCloseTo(14.04, 2);
     expect(computeNomadDock(createDefaultNomadDockState(m1), 'Malay', m1, CORE, trees).isMalayFishTrapNote).toBe(true);
 
     // 56 civs x 9 boat counts (1..9) = 504 checks
@@ -86,6 +98,16 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
 
     const matrix = buildNomadDockMatrix56(CORE, trees, 3.71);
     expect(matrix).toHaveLength(56);
+    expect(matrix.filter((r) => r.teamDockDiscountApplied).map((r) => r.civEn)).toEqual(['Vikings']);
+    for (const r of matrix) {
+      const noTeamDock = unitCost(CORE.buildingById[45]!, r.civEn, 1, []).cost.Wood ?? 150;
+      const noTeamBoat = unitCost(CORE.unitById[13]!, r.civEn, 1, []).cost.Wood ?? 75;
+      if (r.civEn === 'Vikings') {
+        expect([r.dockWood, r.boatWood, r.totalWood4]).toEqual([127.5, 75, 427.5]);
+      } else {
+        expect([r.dockWood, r.boatWood, r.totalWood4], r.civEn).toEqual([noTeamDock, noTeamBoat, noTeamDock + 4 * noTeamBoat]);
+      }
+    }
     const noDemo = matrix.filter((r) => !r.hasDemoRaft);
     expect(noDemo.map((r) => r.civEn)).toEqual(['Danes', 'Koreans', 'Portuguese', 'Saxons', 'Varangians', 'Vikings']);
     expect(matrix.every((r) => buildNomadDockRowEvidence(r).dataBasis.length > 10)).toBe(true);

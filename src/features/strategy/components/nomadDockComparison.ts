@@ -153,8 +153,13 @@ export function buildNomadDockComparisonModel({
     if (r.civEn === 'Malay') {
       sideBadges.push({ label: '养鱼场封建起', detail: '不计入黑暗回本', kind: 'neutral' });
     }
-    if (r.civEn === 'Vikings') {
-      sideBadges.push({ label: '黑暗无木折', detail: '黑暗船坞与渔船均无折扣', kind: 'neutral' });
+    if (r.teamDockDiscountApplied) {
+      const dockDiscountPct = baseDockWood > 0 ? Math.round((1 - r.dockWood / baseDockWood) * 100) : 0;
+      sideBadges.push({
+        label: `团队船坞省木 ${dockDiscountPct}%`,
+        detail: `黑暗时代起生效，渔船仍为 ${fmtWood(r.boatWood)}${NBSP}木`,
+        kind: 'neutral',
+      });
     }
 
     const groupKeys: string[] = [];
@@ -162,10 +167,11 @@ export function buildNomadDockComparisonModel({
     if (hasGoldSide) groupKeys.push('gold-side');
     if (!r.hasDemoRaft) groupKeys.push('no-demo');
 
-    const mechParts: string[] = [`坞 ${fmtWood(r.dockWood)} / 船 ${fmtWood(r.boatWood)}${NBSP}木`];
+    const mechParts: string[] = r.teamDockDiscountApplied
+      ? [`船坞 ${fmtWood(r.dockWood)}${NBSP}木 · 渔船 ${fmtWood(r.boatWood)}${NBSP}木 · 团队折扣自黑暗时代起生效`]
+      : [`坞 ${fmtWood(r.dockWood)} / 船 ${fmtWood(r.boatWood)}${NBSP}木`];
     if (hasTrainBonus) mechParts.push(`训练 ${fmt2(r.trainTimeSec)}${NBSP}秒`);
     if (hasGoldSide) mechParts.push('附产金单列，不抵木耗');
-    if (r.civEn === 'Vikings') mechParts.push('黑暗无船坞或渔船木折');
     if (r.civEn === 'Malay') mechParts.push('养鱼场封建起适用');
     if (!r.hasDemoRaft && r.uniqueWarships.length > 0) {
       mechParts.push(`独舰：${r.uniqueWarships.join('、')} · 大型战舰${r.hasGalleon ? '有' : '无'}`);

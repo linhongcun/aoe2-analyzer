@@ -12,7 +12,8 @@ import {
   resolveDockWorkRateMulDark,
   solveDockWoodPaybackMinutes,
 } from '../../src/domain/strategyNomadDock';
-import { unitCost } from '../../src/domain/unitCost';
+import { DAT } from '../../src/domain/datEffects';
+import { unitCost, isUnitCostAttribute } from '../../src/domain/unitCost';
 import { buildBlackForestChokeComparisonModel } from '../../src/features/strategy/components/blackForestChokeComparison';
 import { buildBlackForestTreeCutComparisonModel } from '../../src/features/strategy/components/blackForestTreeCutComparison';
 import { buildNomadDockComparisonModel } from '../../src/features/strategy/components/nomadDockComparison';
@@ -129,7 +130,7 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     expect(model.rows.filter((r) => r.groupKeys.includes('traction-treb')).map((r) => r.civEn)).toEqual(['Shu', 'Wei', 'Wu']);
   });
 
-  it('nomad:dock-boom covers 8 faster civs, Varangians, invalid size/dist masking (single-alert status=ready), and dist=0', () => {
+  it('nomad:dock-boom covers 9 faster civs (with Vikings team dock -15%), Varangians, invalid size/dist masking (single-alert status=ready), and dist=0', () => {
     const model = buildNomadDockComparisonModel({
       core: CORE,
       trees,
@@ -147,9 +148,28 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
       return c?.kind === 'numeric' && c.primary.deltaRaw !== null && c.primary.deltaRaw < -1e-9;
     });
     expect(faster.map((r) => r.civEn)).toEqual(
-      expect.arrayContaining(['Italians', 'Dravidians', 'Malians', 'Danes', 'Japanese', 'Berbers', 'Persians', 'Mayans']),
+      expect.arrayContaining(['Italians', 'Dravidians', 'Vikings', 'Malians', 'Danes', 'Japanese', 'Berbers', 'Persians', 'Mayans']),
     );
-    expect(faster).toHaveLength(8);
+    expect(faster).toHaveLength(9);
+
+    const vikings = model.rows.find((r) => r.civEn === 'Vikings')!;
+    expect(vikings.featured).toBe(true);
+    expect(vikings.groupKeys).toContain('fish-bonus');
+    expect(vikings.relevanceScore).toBe(216);
+    expect(vikings.sideBadges?.some((b) => b.label === '团队船坞省木 15%' && b.detail === `黑暗时代起生效，渔船仍为 75${NBSP}木`)).toBe(true);
+    expect(vikings.sideBadges?.some((b) => b.label === '黑暗无木折')).toBe(false);
+    expect(vikings.mechanism).toContain(`船坞 127.5${NBSP}木 · 渔船 75${NBSP}木 · 团队折扣自黑暗时代起生效`);
+    expect(vikings.mechanism).toContain('独舰：维京长船（城堡）');
+    expect(vikings.mechanism).toContain('大型战舰有');
+    expect(vikings.evidenceItems.some((e) => e.dataBasis.includes(`船坞：维京实付 127.5${NBSP}木（原价 150${NBSP}木）`))).toBe(true);
+
+    const top7For = (selfCiv: string) => {
+      const self = model.rows.find((r) => r.civEn === selfCiv)!;
+      const rest = model.rows.filter((r) => r.civEn !== selfCiv).sort((a, b) => (b.relevanceScore - a.relevanceScore) || a.civZh.localeCompare(b.civZh, 'zh-CN'));
+      return [self, ...rest].slice(0, 7).map((r) => r.civEn);
+    };
+    expect(top7For('Spanish')).toEqual(['Spanish', 'Italians', 'Vikings', 'Malians', 'Dravidians', 'Danes', 'Japanese']);
+    expect(top7For('Vikings')).toEqual(['Vikings', 'Italians', 'Malians', 'Dravidians', 'Danes', 'Japanese', 'Persians']);
 
     const mayans = model.rows.find((r) => r.civEn === 'Mayans')!;
     expect(mayans.cells.payback4?.kind).toBe('numeric');
@@ -163,16 +183,17 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     const varangians = model.rows.find((r) => r.civEn === 'Varangians')!;
     expect(varangians.cells.payback4?.kind === 'numeric' && varangians.cells.payback4.primary.deltaRaw).toBeCloseTo(0, 12);
     expect(varangians.sideBadges?.some((b) => b.kind === 'side-yield' && b.label.includes('2.17'))).toBe(true);
-    expect(model.rows.filter((r) => r.featured)).toHaveLength(9);
+    expect(model.rows.filter((r) => r.featured)).toHaveLength(10);
+    expect(model.rows.filter((r) => r.groupKeys.includes('fish-bonus'))).toHaveLength(10);
     expect(model.rows.filter((r) => r.groupKeys.includes('no-demo')).map((r) => r.civEn)).toEqual([
       'Danes', 'Koreans', 'Portuguese', 'Saxons', 'Varangians', 'Vikings',
     ]);
 
-    // Water distance 0: Dravidians & Berbers zero-walk drop out dynamically (6 faster + Varangians = 7)
+    // Water distance 0: Dravidians & Berbers zero-walk drop out dynamically (7 faster + Varangians = 8)
     const zeroDist = buildNomadDockComparisonModel({
       core: CORE, trees, effectiveFishDist: 0, distInvalid: false, onFocusFishDist: () => {},
     });
-    expect(zeroDist.rows.filter((r) => r.groupKeys.includes('fish-bonus'))).toHaveLength(7);
+    expect(zeroDist.rows.filter((r) => r.groupKeys.includes('fish-bonus'))).toHaveLength(8);
 
     // Null distance never falls back to 3.71 and omits distance-dependent filters
     const nullDist = buildNomadDockComparisonModel({
@@ -242,7 +263,7 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     expect(twoMinMatches[0]!.eventLabel).toContain('当前观察（2 分）');
     expect(twoMinMatches[0]!.selectable).toBe(true);
 
-    // Full 56 civs x 12 boat counts x 3 distances = 2,016 payback & timeline checks
+    // Full 56 civs x 12 boat counts x 3 distances = 2,016 payback & timeline checks (with team.eco dock discounts)
     const farmFoodRes = evaluateFarmFoodForKnown({ core: CORE, trees }, '', new Set());
     const farmFood = farmFoodRes.value !== null && farmFoodRes.value > 0 ? farmFoodRes.value : 175;
     const farmWood = CORE.buildingById[50]?.cost.Wood ?? 60;
@@ -253,7 +274,9 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     let maxErr = 0;
     for (const dist of [0, 3.71, 100] as const) {
       for (const c of civs) {
-        const dockWood = unitCost(dockBuilding, c.en, 1, []).cost.Wood ?? 150;
+        const teamEco = (DAT.civs[c.en]?.team?.eco ?? []).filter((e) => isUnitCostAttribute(e.a));
+        const teamTechs = teamEco.length ? [{ id: 0, en: `${c.en}-team`, zh: '团队加成', effects: teamEco }] : [];
+        const dockWood = unitCost(dockBuilding, c.en, 1, teamTechs).cost.Wood ?? 150;
         const boatWood = unitCost(boatUnit, c.en, 1, []).cost.Wood ?? 75;
         const trainTimeSec = baseTt / resolveDockWorkRateMulDark(c.en);
         const { foodPerShipPerMin } = computeDarkAgeDeepFishRates(c.en, dist);

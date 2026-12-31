@@ -2991,11 +2991,11 @@
               "civ": "Byzantines",
               "column": "C",
               "summary": "建筑生命值更高，围矿防骚扰与拖延时间更有保障。",
-              "condition": "封建时代起对建筑生效。",
+              "condition": "所有建筑的生命值随时代提高（黑暗 +10%、封建 +20%、城堡 +30%、帝王 +40%）。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "拜占庭建筑生命加成",
-                "minAge": 2
+                "minAge": 1
               },
               "participates": "reference-only",
               "uncalculatedReason": "未对被拆围墙进行战斗仿真。"
@@ -4552,14 +4552,14 @@
               "civ": "Byzantines",
               "column": "A",
               "summary": "城墙与防御建筑生命值更高，窄口阵地更难强拆。",
-              "condition": "封建时代起对建筑生命生效。",
+              "condition": "所有建筑的生命值随时代提高（黑暗 +10%、封建 +20%、城堡 +30%、帝王 +40%）。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "拜占庭建筑生命加成",
                 "buildingIds": [
                   117
                 ],
-                "minAge": 2
+                "minAge": 1
               },
               "participates": "reference-only",
               "uncalculatedReason": "本页封墙账仅计造价与施工秒数。"
@@ -4614,12 +4614,15 @@
               "civ": "Ethiopians",
               "column": "B",
               "summary": "拥有重型投石车与重型弩炮，适合狭窄林道持续压制。",
-              "condition": "帝王时代可训练重型投石车。",
+              "condition": "可训练重型投石车。溅射半径加成需在城堡研究独特科技才能获得。",
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "埃塞俄比亚重型投石车",
                 "unitIds": [
                   588
+                ],
+                "techIds": [
+                  575
                 ],
                 "minAge": 4
               },
@@ -5164,11 +5167,11 @@
             {
               "civ": "Vikings",
               "column": "C",
-              "summary": "黑暗时代船坞和渔船均无木材折扣，海战优势在封建以后展开。",
-              "condition": "黑暗时代基线核对。",
+              "summary": "黑暗时代起，团队加成让船坞省木 15%，实付 127.5 木，渔船仍为 75 木。1v1 水路 3.71 格时，1 坞 4 船共 427.5 木，16.08 分回本，与马里并列第 3 快。海战优势从封建时代起展开。",
+              "condition": "团队加成让船坞省木 15%，渔船仍为 75 木。海战优势从封建时代起展开。",
               "evidenceRef": {
-                "kind": "civ-bonus",
-                "sourceLabel": "维京黑暗船坞渔船核对",
+                "kind": "team-bonus",
+                "sourceLabel": "维京团队加成（船坞省木 15%）",
                 "buildingIds": [
                   45
                 ],
@@ -5227,7 +5230,7 @@
           ],
           "boundaries": [
             "主结果、出海时间线与折木回本均按所选己方文明计算，通用基线仅作对照。",
-            "黑暗时代船坞和渔船均无木材折扣的例外（如维京）按实际数据照实列示。",
+            "计入己方团队加成，维京船坞省木 15%。达罗毗荼船坞额外提供 5 人的住房空间，省下的房屋木材不抵扣船坞或渔船造价，也不计入回本。",
             "瓦兰吉副产黄金严格单列，马来养鱼场属封建有限资源，均不计入黑暗回本。"
           ],
           "methodologyNotes": [
@@ -5335,8 +5338,8 @@
             {
               "civ": "Sicilians",
               "column": "A",
-              "summary": "无瞭望箭塔改建城楼，已有城镇中心后拍城楼与首堡全场最快。",
-              "condition": "城楼替代箭塔，首座城镇中心仍为通用工期。",
+              "summary": "西西里用城楼替代瞭望箭塔。8 民建城楼需 25.00 秒，慢于普通箭塔的 24.00 秒。城楼可驻 10 人，随时代提升生命值和箭数，可训练萨金特卫兵，也可由其建造。已有城镇中心后，8 民建首堡需 40.00 秒，3 民续建城镇中心需 45.00 秒，均为全场最快。",
+              "condition": "8 民建城楼需 25.00 秒，慢于普通箭塔的 24.00 秒。城楼可驻 10 人，随时代升血增箭，能训练萨金特卫兵，也能由其建造。已有城镇中心后，8 民首堡与 3 民续建城镇中心均最快。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "西西里城楼替代与加速",
