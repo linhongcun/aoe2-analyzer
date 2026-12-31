@@ -16,7 +16,7 @@
 ## 核心职责
 
 1. **主维护文明阵容策略与分析方法**：与维护者 hongcun 深度共创并维护 [文明阵容经验与分析方法](game-strategy.md)（包含分析方法、各文明阵容案例以及供游戏分析师、产品经理与体验设计共用的 [讨论前先用的站内工具](game-strategy.md#讨论前先用的站内工具) 单源总表）。新增或修订文明案例时，遵守 [怎样读与继续维护](game-strategy.md#怎样读与继续维护) 与 [阵容说明的三段格式](game-strategy.md#阵容说明的三段格式)。
-2. **深度使用并压测本站计算工具与机制数据**：带着真实对局问题深度使用本站工具（如单位 PK `#/duel`〔含敏感度雷达、分侧散阵与二期机制账本〕、持续生产与训练总价 `#/production`、阵容推荐与帝王 200 人口稳态 `#/formations`、科技模拟器与 0-HTK 体检 `#/simulator`、经济沙盘 `#/sandbox`、1v1 数据看板 `#/dashboard`、经济科技收益 `#/eco-payoff`、建筑驻军预览、攻城拆建筑 `#/siege`、多人施工 `#/construction`、市场 `#/market` 与开局流程 `#/builds` 等），对照固定 `.dat` 派生数据核验工具模型、效果映射、边界假设与游戏机制的一致性。
+2. **深度使用并压测本站计算工具与机制数据**：带着真实对局问题深度使用本站工具（如单位 PK `#/duel`〔含敏感度雷达、分侧散阵与『机制核算与边界』账本〕、阵容推荐与帝王 200 人口稳态 `#/formations`、战略 `#/strategy`、科技模拟器与 0-HTK 体检 `#/simulator`、攻城拆建筑 `#/siege`、经济沙盘 `#/sandbox`、持续生产与训练总价 `#/production`、经济科技收益 `#/eco-payoff`、多人施工 `#/construction`、市场 `#/market`、建筑驻军与回血预览，以及原子数据看板 `#/dashboards/gathering`、`#/dashboards/breakpoints`、`#/dashboards/civ-model` 等 9 张专题看板），对照固定 `.dat` 派生数据核验工具模型、效果映射、边界假设与游戏机制的一致性。
 3. **保留向平台提需求的闭环**：在深度游戏分析与工具压测中发现数据缺口、模型失真或工具不足（如近期 [#1293](https://github.com/linhongcun/aoe2-analyzer/issues/1293)–[#1297](https://github.com/linhongcun/aoe2-analyzer/issues/1297) 等场景），**不要手算绕过了事**。先查已有 Issue 避免重复，再参照 [产品经理交接「用好工具再提需求」](product-management.md#用好工具再提需求) 的取证口径（目标场景、完整页面 URL、模式与输入、页脚三行、页面实际显示结果、对照来源与已知边界），按仓库现有模板提交标准需求 Issue（直接进入 `阶段:产品经理`，免写 BRD）：
    - 功能或工具模型改进：[功能建议模板](../.github/ISSUE_TEMPLATE/feature_request.md)
    - 游戏机制、数值或 `.dat` 映射缺口：[数据错误模板](../.github/ISSUE_TEMPLATE/data_error.md)
@@ -91,9 +91,9 @@
 
 ### 单位 PK 严禁拿 1v1 贴脸外推群战，反直觉结果先查模型前提与未建模提示卡
 
-旧版零碰撞全员集火模型按平方律放大数量优势，曾得出日本武士、马扎尔骠骑等资源硬换胜游侠的误导结论；切换至一维碰撞接敌与先手齐射后（[#1263](https://github.com/linhongcun/aoe2-analyzer/issues/1263) / [#1275](https://github.com/linhongcun/aoe2-analyzer/pull/1275)），马扎尔骠骑等资源打游侠、轻骑正面冲 11 射程不列颠劲弩直接反转落败，而轻骑切最小射程手推炮、重装骑射手打长戟、印加枪兵长 1 射程多排近战打冠军与游侠则反转获胜（[#1298](https://github.com/linhongcun/aoe2-analyzer/issues/1298)）。同轮压测还暴露出最小射程群体贴脸停火，以及多弹丸、充能、溅射/践踏、下马复活、拉扯风筝未计入造成的假弱或假强（[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296) / [#1321](https://github.com/linhongcun/aoe2-analyzer/pull/1321) 已修复群体停火并补齐未建模精准提示卡；战斗回放与边走边射拉扯在 [#1294](https://github.com/linhongcun/aoe2-analyzer/issues/1294)、[#1295](https://github.com/linhongcun/aoe2-analyzer/issues/1295) 推进中）。
+早期零碰撞全员集火模型按平方律放大数量优势，曾得出日本武士、马扎尔骠骑等资源硬换胜游侠的误导结论；历史压测切换至一维碰撞接敌与先手齐射后（[#1263](https://github.com/linhongcun/aoe2-analyzer/issues/1263) / [#1275](https://github.com/linhongcun/aoe2-analyzer/pull/1275)），马扎尔骠骑等资源打游侠、轻骑正面冲 11 射程不列颠劲弩直接反转落败，而轻骑切最小射程手推炮、重装骑射手打长戟、印加枪兵长 1 射程多排近战打冠军与游侠则反转获胜（[#1298](https://github.com/linhongcun/aoe2-analyzer/issues/1298)）。同期压测亦暴露出最小射程群体贴脸停火及多项未建模机制造成的假弱或假强（[#1296](https://github.com/linhongcun/aoe2-analyzer/issues/1296) / [#1321](https://github.com/linhongcun/aoe2-analyzer/pull/1321) 曾修复群体停火并补齐早期提示卡；[#1294](https://github.com/linhongcun/aoe2-analyzer/issues/1294) 回放与 [#1295](https://github.com/linhongcun/aoe2-analyzer/issues/1295) 拉扯均已落地，现行引擎更已演进为确定性 2D `frontline-v3` 逐单位物理仿真、2D 战场回放舞台、21 项特色机制钩子与统一『机制核算与边界』账本）。
 
-原因是单挑接触、零碰撞集火与带占位/先手/拉扯的群战属于不同模型假设。以后评估主力野战对抗时：① 禁止用 1v1 贴脸数据推演成群远程与近战交换，必须结合等资源/混编的先手齐射与前排接敌宽度（`maxMelee`）综合判断；② 遇到反直觉结果先核对页面「未建模机制提示卡」和当前作战前提（站桩 vs 拉扯），分清“真打不过”与“引擎未建模”；③ 发现普遍且可工程化建模的模型缺口时，按模板提需求 Issue（直接进入 `阶段:产品经理`）推动引擎升级，不止步于口头免责。
+原因是单挑接触、零碰撞集火与带 2D 占位/碰撞/先手/拉扯的群战属于不同模型假设。以后评估主力野战对抗时：① 禁止用 1v1 贴脸数据推演成群远程与近战交换，必须基于现行 2D `frontline-v3` 引擎结合等资源/混编的先手齐射、行序排位、2D 逐单位碰撞接敌与环境/分侧散阵开关综合判断（注意单侧 `>120` 实体自动回落解析口径）；② 遇到反直觉结果先核对页面『机制核算与边界』账本（区分已实算机制触发贡献与剩余未建模边界）以及当前作战前提（站桩 vs 拉扯），分清“真打不过”与“引擎未建模”；③ 发现普遍且可工程化建模的模型缺口时，按模板提需求 Issue（直接进入 `阶段:产品经理`）推动引擎升级，不止步于口头免责。
 
 ### 计算引擎大升级或游戏大补丁后，触发一次受影响旧文明定向回查
 
