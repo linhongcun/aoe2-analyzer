@@ -57,10 +57,11 @@ function renderResInfo(info: ArabiaFlankComputation['ledger']['reseedActive']) {
   if (info.status === 'khitan' && info.khitan) {
     return (
       <>
-        <strong>牧场单座 <span className="num nw">{fmt0(info.khitan.woodCost)} 木</span></strong>
+        <strong><span className="num nw">{info.woodPerMin !== null && info.woodPerMin > 0 ? `${fmt2(info.woodPerMin)} 木/分` : '0 木/分'}</span></strong>
         <span className="st-muted-xs">
-          当前已研科技储量：<span className="num nw">{info.khitan.currentFood !== null ? `${fmt0(info.khitan.currentFood)} 食` : '未知'}</span>；
-          稳态补种木耗未闭环（不报木/分）。
+          牧场单座 <span className="num nw">{fmt0(info.khitan.woodCost)} 木</span>，按本时代满牧场科技储量{' '}
+          <span className="num nw">{info.khitan.currentFood !== null ? `${fmt0(info.khitan.currentFood)} 食` : '未知'}</span>
+          连续摊算（无牧场科技基础 <span className="num nw">{fmt0(info.khitan.ageFoodRef[0])} 食</span>）；双牧民采食速率暂按通用农田代理。
         </span>
         <span className="st-muted-xs">
           时代满牧场科技参考：封建 <span className="num nw">{fmt0(info.khitan.ageFoodRef[1])} 食</span> / 城堡 <span className="num nw">{fmt0(info.khitan.ageFoodRef[2])} 食</span> / 帝王 <span className="num nw">{fmt0(info.khitan.ageFoodRef[3])} 食</span>。

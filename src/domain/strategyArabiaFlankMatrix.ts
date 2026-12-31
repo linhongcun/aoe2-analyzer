@@ -131,7 +131,7 @@ export function buildArabiaFlankMatrix56(core: Core, trees: Trees): readonly Ara
     if (tier === 'A1' && !hasRingArmor) bNotes.push('缺锁甲');
     if (missingPaddedArmor) bNotes.push('缺皮甲');
     const colB = `${TIER_LABEL[tier]}${bNotes.length ? `（${bNotes.join('/')}）` : ''} · 城甲 ${cSim.ma}/${cSim.pa}`;
-    const colC = `2场 ${woodVillagers2Ranges}木${goldVillagers2Ranges}金${civ === 'Saxons' ? '（0座基准）' : ''}${civ === 'Khitans' ? ' · 牧场未闭环' : ''}`;
+    const colC = `2场 ${woodVillagers2Ranges}木${goldVillagers2Ranges}金${civ === 'Saxons' ? '（0座基准）' : ''}${civ === 'Khitans' ? ' · 牧场代田' : ''}`;
 
     return {
       civEn: civ,

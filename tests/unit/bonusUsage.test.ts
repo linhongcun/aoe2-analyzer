@@ -30,6 +30,7 @@ import { calculateProduction, productionBuildings, productionUnits } from '../..
 import { defaultGatherEcoTechIds, gatherModel } from '../../src/domain/realCost';
 import { calculateRelicIncome, newRelicIncomeConfig, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { simSupport } from '../../src/domain/simSupport';
+import { repairCostFacts } from '../../src/features/buildings/repairCost';
 // @ts-expect-error 纯 JS 脚本，没有类型声明
 import { parseImports } from '../../scripts/check-layers.mjs';
 
@@ -310,7 +311,7 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       return before.kind === 'ok' && after.kind === 'ok' && (before.foodPerFarm !== after.foodPerFarm || before.woodPerMin !== after.woodPerMin);
     }
     if (tool === 'cost') return (DAT.costDiscounts?.[b.civ] ?? []).some((d) => (d as { idx: unknown }).idx === 'team');
-    if (tool === 'repair') return false;
+    if (tool === 'repair') return repairCostFacts(DAT, E).georgians?.v !== withoutTeam(b.civ, () => repairCostFacts(DAT, E)).georgians?.v;
     throw new Error(`未知工具 ${tool}`);
   };
 

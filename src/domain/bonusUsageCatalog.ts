@@ -81,7 +81,7 @@ export const EXTRA_USAGE: Readonly<Record<string, readonly ExtraUsageEntry[]>> =
   'Cumans-3': EARLY_AGE_ENTRY,
   'Jurchens-2': EARLY_AGE_ENTRY,
   'Persians-2': EARLY_AGE_ENTRY,
-  'Armenians-4': [{ tool: 'duel2d', on: true, partial: true, note: '箭船系额外副炮弹在二维推演计入；德罗蒙战舰与静态对照未建模' }],
+  'Armenians-4': [{ tool: 'duel2d', on: true, partial: true, note: '箭船系额外副炮弹在静态对照、快速解析与二维推演均已计入；德罗蒙战舰未建模' }],
   'Britons-team': TEAM_PROD_ENTRY,
   'Celts-team': TEAM_PROD_ENTRY,
   'Goths-team': TEAM_PROD_ENTRY,

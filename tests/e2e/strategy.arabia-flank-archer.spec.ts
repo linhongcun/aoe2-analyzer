@@ -141,7 +141,7 @@ test('entry flow from maps preserves 3v3, search resolves flank-archer, and core
     viewport: { width: 1280, height: 900 },
     waitFonts: true,
   });
-  await expect(page.locator('#strategy-results')).toContainText('345 食');
+  await expect(page.locator('#strategy-results')).toContainText('19.13 木/分');
   await expect(page.locator('#strategy-results')).toContainText('时代满牧场科技参考');
   await expect(page.locator('#strategy-results')).toContainText('1,035 食');
 });

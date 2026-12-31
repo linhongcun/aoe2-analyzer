@@ -6,9 +6,9 @@ import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from 
 import { getProjectileGuidanceScope } from '../../../domain/duelUnmodeledEco';
 import type { Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
+import { fmtNum } from './duelMechLedgerTelemetry';
 import type { ModeledMechanismView, ModeledTelemetrySource } from './duelModeledCopy';
 
-const fmtInt = (v: number) => String(Math.max(0, Math.round(v)));
 const fmtRof = (v: number) => v.toFixed(1);
 const fmtSpd = (v: number) => v.toFixed(1);
 
@@ -72,7 +72,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
     const isPoison = Boolean(m.techId);
     if (isPoison) {
       const triggers = Math.max(0, Math.round(tel?.poisonTriggers ?? 0));
-      const dmg = fmtInt(tel?.poisonDamage ?? 0);
+      const dmg = fmtNum(tel?.poisonDamage ?? 0);
       const total = unit.id === 2579 || unit.id === 2581 ? 2 : 5;
       const active = triggers > 0;
       const detail = active
@@ -83,7 +83,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
       return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail };
     }
     const triggers = Math.max(0, Math.round(tel?.bleedTriggers ?? 0));
-    const dmg = fmtInt(tel?.bleedDamage ?? 0);
+    const dmg = fmtNum(tel?.bleedDamage ?? 0);
     const active = triggers > 0;
     const detail = active
       ? `每次命中附加 3 秒流血（每秒 3 点，共 9 点无视护甲伤害，独立叠加可致死；对机械攻城器与船只无效）；本行本场累计触发 ${triggers} 次流血，造成 ${dmg} 点持续伤害。`
@@ -119,7 +119,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
   if (id === 'damaged-bonus') {
     if (m.techId === 1484) {
       const peak = Math.max(0, Math.round(tel?.hamaskBonusMaxAtk ?? 0));
-      const dmg = fmtInt(tel?.hamaskBonusDamage ?? 0);
+      const dmg = fmtNum(tel?.hamaskBonusDamage ?? 0);
       const active = peak > 0;
       const detail = active
         ? `步兵自身每损失 10% 生命获得 +1 基础近战攻击（上限 +9）；本行最高触发 +${peak} 攻击，累计造成 ${dmg} 点额外伤害。`
@@ -127,7 +127,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
       return { mech: m, baseLabel, pillLabel: active ? baseLabel : `${baseLabel} · 未触发`, active, detail };
     }
     const peak = Math.max(0, Math.round(tel?.damagedBonusMaxAtk ?? 0));
-    const dmg = fmtInt(tel?.damagedBonusDamage ?? 0);
+    const dmg = fmtNum(tel?.damagedBonusDamage ?? 0);
     const active = peak > 0;
     const detail = active
       ? `攻击受伤敌军时，目标每损失 15% 生命获得 +1 基础近战攻击（上限 +6）；本行最高触发 +${peak} 攻击，累计造成 ${dmg} 点额外伤害。`
@@ -138,7 +138,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
   if (id === 'death-heal') {
     const zones = Math.max(0, Math.round(tel?.deathHealZones ?? 0));
     const rawHealed = tel?.deathHealHealed ?? 0;
-    const healedText = Number.isInteger(rawHealed) ? String(rawHealed) : String(Number(rawHealed.toFixed(1)));
+    const healedText = fmtNum(rawHealed);
     const active = zones > 0;
     let detail: string;
     if (active) {
@@ -171,7 +171,7 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
 
   if (id === 'ranged-charge') {
     const shots = Math.max(0, Math.round(tel?.rangedChargeShots ?? 0));
-    const dmg = fmtInt(tel?.rangedChargeDamage ?? 0);
+    const dmg = fmtNum(tel?.rangedChargeDamage ?? 0);
     const slows = Math.max(0, Math.round(tel?.rangedChargeSlows ?? 0));
     const active = shots > 0;
     const rcp = unit.rangedChargeProjectile;
