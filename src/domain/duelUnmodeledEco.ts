@@ -204,11 +204,19 @@ export function keepsScopedUnmodeledTech(
   );
 }
 
-/** issue 1522：.dat charge_target 位掩码（步/骑/弓/骑射/僧/民/攻城 = 0xBF；船只 = 0x40；护甲类 16 = 船只）。 */
-export function allowsRangedChargeTarget(unit: Pick<Unit, 'chargeTarget' | 'cls'>, opponents?: readonly Unit[]): boolean {
+/** .dat charge_target 位掩码（步/骑/弓/骑射/僧/民/攻城 = 0xBF；船只 = 0x40；建筑 = 0x100；护甲类 16 = 船只）。 */
+export function allowsRangedChargeTarget(
+  unit: Pick<Unit, 'chargeTarget' | 'cls'>,
+  opponents?: readonly Unit[],
+  opponentHasBuildings?: boolean,
+): boolean {
   const target = unit.chargeTarget;
   if (typeof target !== 'number' || !Number.isInteger(target) || target <= 0) return true;
   if ((target & 0xbf) !== 0) return true;
-  if ((target & 0x40) === 0) return false;
-  return opponents && opponents.length > 0 ? opponents.some((o) => o.cls.includes(16)) : unit.cls.includes(16);
+  const hasKnownOpponent = (opponents !== undefined && opponents.length > 0) || opponentHasBuildings === true;
+  if (hasKnownOpponent) {
+    if (opponentHasBuildings === true && (target & 0x100) !== 0) return true;
+    return (target & 0x40) !== 0 && Boolean(opponents?.some((o) => o.cls.includes(16)));
+  }
+  return (target & 0x40) !== 0 && unit.cls.includes(16);
 }
