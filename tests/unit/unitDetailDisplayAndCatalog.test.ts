@@ -58,7 +58,7 @@ import { projectUnitDisplayAges, unitDisplayAge } from '../../src/features/units
 import { coreSafeForUnitDetail, projectUnitForDetail, treesSafeForUnitDetail } from '../../src/features/units/unitDetailSafety';
 import { resolveUnitForm } from '../../src/features/units/unitFormDetail';
 import { CLASS_AKA } from '../../src/shared/ui/sim/SimPanel';
-import { computeFixedPopoverLayout } from '../../src/shared/ui/useFixedPopover';
+import { computeFixedPopoverLayout, resolveFixedPopoverSide } from '../../src/shared/ui/useFixedPopover';
 import { fmtStat } from '../../src/shared/utils/simFormat';
 
 let core: Core;
@@ -127,6 +127,15 @@ describe('Unit detail view, safety projection, return provenance & picker orderi
     expect(unitPickerEnterTarget('游侠', '游侠', sorted, 0, sorted)?.id).toBe(569);
     expect(computeFixedPopoverLayout({ left: 20, top: 200, bottom: 244 }, 390, 844).placement).toBe('sheet');
     expect(computeFixedPopoverLayout({ left: 20, top: 900, bottom: 944 }, 1280, 800).offscreen).toBe(true);
+    // 翻转方向单一真源：尊重 flipThreshold，不随面板内容实高变动而跳侧（issue 2721）
+    expect([
+      resolveFixedPopoverSide({ top: 500, bottom: 544 }, 900),
+      computeFixedPopoverLayout({ left: 60, top: 500, bottom: 544 }, 1280, 900).placement,
+      resolveFixedPopoverSide({ top: 620, bottom: 664 }, 900),
+      computeFixedPopoverLayout({ left: 60, top: 620, bottom: 664 }, 1280, 900).placement,
+      resolveFixedPopoverSide({ top: 430, bottom: 474 }, 720, { flipThreshold: 280, minComfortableHeight: 200 }),
+      computeFixedPopoverLayout({ left: 60, top: 430, bottom: 474 }, 1280, 720, { flipThreshold: 280, minComfortableHeight: 200 }).placement,
+    ]).toEqual(['bottom', 'bottom', 'top', 'top', 'top', 'top']);
 
     // unitFilters + Spearman Armenia Dark Age displayAge
     const sp = core.unitById[93]!;

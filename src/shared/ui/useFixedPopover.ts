@@ -51,6 +51,18 @@ const sameLayout = (a: PopoverLayout, b: PopoverLayout) =>
   a.style?.width === b.style?.width &&
   a.style?.maxHeight === b.style?.maxHeight;
 
+export function resolveFixedPopoverSide(
+  rect: Pick<DOMRect, 'top' | 'bottom'>,
+  vh: number,
+  options?: FixedPopoverOptions,
+): 'top' | 'bottom' {
+  const flipThreshold = options?.flipThreshold ?? FLIP_THRESHOLD;
+  const minComfortableHeight = options?.minComfortableHeight ?? MIN_COMFORTABLE_H;
+  const rawBelow = Math.max(0, vh - rect.bottom - TRIGGER_GAP - EDGE_GAP);
+  const availAbove = Math.max(0, rect.top - HEADER_SAFE_TOP - TRIGGER_GAP);
+  return rawBelow < flipThreshold && availAbove > rawBelow && availAbove >= minComfortableHeight ? 'top' : 'bottom';
+}
+
 export function computeFixedPopoverLayout(
   rect: Pick<DOMRect, 'left' | 'top' | 'bottom'> & { width?: number },
   vw: number,
@@ -68,7 +80,6 @@ export function computeFixedPopoverLayout(
   const maxWidth = options?.maxWidth ?? DESKTOP_MAX_W;
   const matchTriggerWidth = options?.matchTriggerWidth ?? false;
   const maxHeightLimit = options?.maxHeight ?? DESKTOP_MAX_H;
-  const flipThreshold = options?.flipThreshold ?? FLIP_THRESHOLD;
   const minComfortableHeight = options?.minComfortableHeight ?? MIN_COMFORTABLE_H;
 
   const availW = Math.max(160, vw - EDGE_GAP * 2);
@@ -77,10 +88,8 @@ export function computeFixedPopoverLayout(
       ? Math.min(availW, Math.max(minWidth, Math.min(maxWidth, rect.width)))
       : Math.min(maxWidth, Math.max(minWidth, vw - EDGE_GAP * 2));
   const left = Math.max(EDGE_GAP, Math.min(rect.left, vw - EDGE_GAP - width));
-  const rawBelow = Math.max(0, vh - rect.bottom - TRIGGER_GAP - EDGE_GAP);
-  const availAbove = Math.max(0, rect.top - HEADER_SAFE_TOP - TRIGGER_GAP);
 
-  if (rawBelow < flipThreshold && availAbove > rawBelow && availAbove >= minComfortableHeight) {
+  if (resolveFixedPopoverSide(rect, vh, options) === 'top') {
     const bottom = Math.max(EDGE_GAP, vh - rect.top + TRIGGER_GAP);
     const maxHeight = Math.min(maxHeightLimit, Math.max(0, vh - bottom - HEADER_SAFE_TOP));
     return {

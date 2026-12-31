@@ -2,9 +2,10 @@
  * 桌面弹层 @floating-ui/dom 动态引擎（Issue 2721）：
  * 仅由 useFixedPopover 在视口 >= 900px 打开弹层时按需 import()，
  * 避免增大 civ-picker 与 #/sandbox 等路由初始静态闭包；移动端永不加载。
+ * 上下方向与首帧共用 resolveFixedPopoverSide，禁止仅因面板内容高矮变化自动翻侧。
  */
-import { autoUpdate, computePosition, flip, offset, shift, size, type Middleware } from '@floating-ui/dom';
-import type { FixedPopoverOptions, PopoverLayout } from './useFixedPopover';
+import { autoUpdate, computePosition, offset, shift, size, type Middleware } from '@floating-ui/dom';
+import { resolveFixedPopoverSide, type FixedPopoverOptions, type PopoverLayout } from './useFixedPopover';
 
 const HEADER_SAFE_TOP = 64;
 const EDGE_GAP = 16;
@@ -119,12 +120,6 @@ export function attachFloatingPopover(
 ): () => void {
   const middleware: Middleware[] = [
     offset(TRIGGER_GAP),
-    flip({
-      fallbackPlacements: ['top-start'],
-      fallbackStrategy: 'bestFit',
-      flipAlignment: false,
-      padding: VIEWPORT_PADDING,
-    }),
     shift({ padding: EDGE_GAP }),
     metricsSizeMiddleware(),
   ];
@@ -140,10 +135,11 @@ export function attachFloatingPopover(
       callbacks.onOffscreen();
       return;
     }
+    const side = resolveFixedPopoverSide(rect, window.innerHeight, options);
     const myGen = ++gen;
     void computePosition(trigger, panel, {
       strategy: 'fixed',
-      placement: 'bottom-start',
+      placement: side === 'top' ? 'top-start' : 'bottom-start',
       middleware,
     }).then((res) => {
       if (!callbacks.isActive() || myGen !== gen || window.innerWidth < 900) return;
