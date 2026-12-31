@@ -91,9 +91,9 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   await expect(page.locator('#strategy-results')).toContainText('57.0 秒');
 });
 
-test('all 12 topics reject ?opp= with 1 alert, retired keys fail-closed, local edits preserve bad params, and reset focuses picker', async ({ page }) => {
+test('all 13 topics reject ?opp= with 1 alert, retired keys fail-closed, local edits preserve bad params, and reset focuses picker', async ({ page }) => {
   const allTopics = [
-    ['arena', 'relics'], ['arena', 'castle-drop'], ['arena', 'fast-imperial'], ['arena', 'anti-fast-imperial'],
+    ['arena', 'relics'], ['arena', 'castle-drop'], ['arena', 'fast-imperial'], ['arena', 'anti-fast-imperial'], ['arena', 'flank-anti-ram'],
     ['arabia', 'hill-control'], ['arabia', 'feudal-pressure'], ['arabia', 'flank-archer'], ['arabia', 'pocket-cavalry'],
     ['black-forest', 'chokepoint'], ['black-forest', 'tree-cut'],
     ['nomad', 'dock-boom'], ['nomad', 'close-neighbor'],

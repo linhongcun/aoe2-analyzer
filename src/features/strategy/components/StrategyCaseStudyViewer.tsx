@@ -15,10 +15,13 @@ import {
   type StrategyCaseStudySectionPrefix,
 } from './strategyCaseStudyTypes';
 import {
+  ArenaDeterministicOutcomeBlock,
   DeterministicSiegeOutcomeBlock,
   DualSchemeOutcomeBlock,
+  FlexibleDualSchemeOutcomeBlock,
   renderArenaTokens,
 } from './StrategyCaseStudyExtraOutcomes';
+import { ensureRangeVisible } from './strategyCaseStudyScroll';
 import './strategy-case-study.css';
 
 export interface StrategyCaseStudyViewerProps {
@@ -50,46 +53,6 @@ function renderTechLine(text: string): ReactNode {
   return parts.map((part, i) => (
     <span key={i} className="nw">{i > 0 && <wbr />}{part}</span>
   ));
-}
-
-function getSafeViewportBounds(): { top: number; bottom: number } {
-  const topbar = document.querySelector<HTMLElement>('header.topbar');
-  const topbarRect = topbar?.isConnected ? topbar.getBoundingClientRect() : null;
-  const top = (topbarRect && topbarRect.height > 0 ? Math.max(0, topbarRect.bottom) : 0) + 10;
-
-  let bottom = window.innerHeight - 10;
-  // 手机端 .calc-dock 常为 display: contents（高度 0），实际 fixed 吸底的是外层 .tool-head-actions.tool-head-dock-fixed（issue 2689）。
-  const docks = document.querySelectorAll<HTMLElement>('.tool-head-actions.tool-head-dock-fixed, .calc-dock');
-  for (const dock of docks) {
-    if (!dock.isConnected || getComputedStyle(dock).position !== 'fixed') continue;
-    const dockRect = dock.getBoundingClientRect();
-    if (dockRect.height > 0) bottom = Math.min(bottom, dockRect.top - 10);
-  }
-  return { top, bottom };
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function scrollDelta(deltaY: number): void {
-  if (Math.abs(deltaY) < 1) return;
-  window.scrollBy({ top: deltaY, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-}
-
-function ensureRangeVisible(topEl: Element | null, bottomEl: Element | null): void {
-  if (!topEl || !bottomEl) return;
-  const { top: safeTop, bottom: safeBottom } = getSafeViewportBounds();
-  const topRect = topEl.getBoundingClientRect();
-  const botRect = bottomEl.getBoundingClientRect();
-  const span = botRect.bottom - topRect.top;
-  const avail = safeBottom - safeTop;
-  if (span <= avail) {
-    if (topRect.top < safeTop) scrollDelta(Math.floor(topRect.top - safeTop));
-    else if (botRect.bottom > safeBottom) scrollDelta(Math.ceil(botRect.bottom - safeBottom));
-    return;
-  }
-  scrollDelta(Math.floor(topRect.top - safeTop));
 }
 
 interface PendingScrollAction {
@@ -170,6 +133,17 @@ function renderOutcomeBlock(
       );
     case 'deterministic-siege':
       return <DeterministicSiegeOutcomeBlock outcome={outcome} />;
+    case 'deterministic-arena':
+      return <ArenaDeterministicOutcomeBlock outcome={outcome} />;
+    case 'dual-scheme':
+      return (
+        <FlexibleDualSchemeOutcomeBlock
+          outcome={outcome}
+          sectionPrefix={opts.sectionPrefix}
+          itemId={item.id}
+          replayHrefs={opts.dualHrefs}
+        />
+      );
     default:
       return assertNever(outcome);
   }
@@ -212,6 +186,8 @@ function buildDetailRows(item: StrategyAnyCaseStudyItem): readonly StrategyCaseD
     case 'dual-scheme-monte-carlo':
     case 'monte-carlo-arena':
     case 'deterministic-siege':
+    case 'deterministic-arena':
+    case 'dual-scheme':
       return details.rows;
     default:
       return assertNever(details);
@@ -409,12 +385,12 @@ export function StrategyCaseStudyViewer({
   const renderPanel = (item: StrategyAnyCaseStudyItem) => {
     const isSelected = item.id === currentId;
     const idLabel = item.displayId ?? item.id;
-    const isDualScheme = item.outcome.kind === 'dual-scheme-monte-carlo';
+    const isDualScheme = item.outcome.kind === 'dual-scheme-monte-carlo' || item.outcome.kind === 'dual-scheme';
     const singleReplay = 'replay' in item ? item.replay : undefined;
     let dualHrefs: readonly [string | null, string | null] | null = null;
     let singleHref: string | null = null;
     if (isSelected && !disabled) {
-      if (item.outcome.kind === 'dual-scheme-monte-carlo') {
+      if (item.outcome.kind === 'dual-scheme-monte-carlo' || item.outcome.kind === 'dual-scheme') {
         const h0 = item.outcome.schemes[0].href();
         const h1 = item.outcome.schemes[1].href();
         dualHrefs = h0 && h1 ? [h0, h1] : null;

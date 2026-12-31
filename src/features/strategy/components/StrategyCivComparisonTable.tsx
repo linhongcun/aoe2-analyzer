@@ -42,14 +42,14 @@ export function StrategyCivComparisonTable({
 
   const filters = useMemo(() => {
     const out: { key: string; label: string }[] = [
-      { key: 'all', label: '全部' },
-      { key: 'featured', label: '相关加成' },
+      { key: 'all', label: model.allFilterLabel ?? '全部' },
+      { key: 'featured', label: model.featuredFilterLabel ?? '相关加成' },
     ];
     for (const g of model.groupFilters) {
       if (!out.some((x) => x.key === g.key)) out.push(g);
     }
     return out;
-  }, [model.groupFilters]);
+  }, [model.allFilterLabel, model.featuredFilterLabel, model.groupFilters]);
 
   // 切路线/切题后自动让失效旧分组与排序列安全复位，杜绝 0/56 空表残留（issue 2681 R1 P2-2）。
   const activeFilterKey = filters.some((f) => f.key === filterKey) ? filterKey : 'all';

@@ -124,6 +124,8 @@ export interface StrategyCivComparisonModel {
     | readonly [StrategyCivComparisonColumn]
     | readonly [StrategyCivComparisonColumn, StrategyCivComparisonColumn];
   readonly groupFilters: readonly { readonly key: string; readonly label: string }[];
+  readonly allFilterLabel?: string;
+  readonly featuredFilterLabel?: string;
   readonly rows: readonly StrategyCivComparisonRow[];
   readonly initialVisibleCount?: number;
   readonly unavailableReason?: string;

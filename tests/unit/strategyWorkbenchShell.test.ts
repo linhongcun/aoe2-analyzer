@@ -447,7 +447,7 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
         }
       }
     }
-    expect(total).toBe(5152);
+    expect(total).toBe(5600);
     expect(hillPatches).toBe(60); // 56 feudal + 4 castle/imp Spanish/Bulgarians
     expect(chokePatches).toBe(6); // Goths & Cumans x 3 ages
     // Real supported ages check (R2 P2-1)

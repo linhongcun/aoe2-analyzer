@@ -10,7 +10,7 @@ test('entries, 4-topic #/maps card, Ctrl+K aliases, and dual/single topic isolat
   await expect(page.locator('[data-k="strategy"]')).toContainText('反直帝');
 
   await openRoute(page, '/maps?map=arena', '[data-testid="map-strategy-card"]', { viewport: { width: 390, height: 844 }, waitFonts: true });
-  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('4 个专题');
+  await expect(page.locator('[data-testid="map-strategy-card"]')).toContainText('5 个专题');
 
   await page.keyboard.press('Control+k');
   const searchInput = page.getByRole('combobox', { name: '全局搜索', exact: true });

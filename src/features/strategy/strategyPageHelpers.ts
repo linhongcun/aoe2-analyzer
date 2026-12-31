@@ -197,6 +197,7 @@ export const PENDING_RENDER_MODEL: StrategyTopicRenderModel = {
 const FORMATIONS_ADAPTER_KEYS: ReadonlySet<string> = new Set([
   'arena:relics',
   'arena:fast-imperial',
+  'arena:flank-anti-ram',
   'arabia:hill-control',
   'black-forest:chokepoint',
   'black-forest:tree-cut',

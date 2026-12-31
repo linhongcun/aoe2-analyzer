@@ -18,7 +18,10 @@ export const SAMPLE_NOTE_COMPARISON = '两种打法各模拟 10 局';
 export const SAMPLE_NOTE_DETERMINISTIC = '确定性单局（纯近战无随机）';
 export const ARENA_SAMPLE_NOTE_DETERMINISTIC = '确定性样本 · 10 次结果相同';
 
-export type StrategyCaseStudySectionPrefix = 'af' | 'pk' | 'fi' | 'afi';
+export const FAR_FIXED_SAMPLES_INTRO =
+  '固定样本不随上方己方文明、规模、时代或任何条件改变，也不代表实战胜率。';
+
+export type StrategyCaseStudySectionPrefix = 'af' | 'pk' | 'fi' | 'afi' | 'far';
 export type StrategyCaseStudyId =
   | 'F1'
   | 'F2'
@@ -34,7 +37,15 @@ export type StrategyCaseStudyId =
   | '2'
   | '3'
   | '4'
-  | '5';
+  | '5'
+  | 'R1'
+  | 'R2'
+  | 'R3'
+  | 'R4'
+  | 'R5'
+  | 'R6'
+  | 'R7'
+  | 'R8';
 
 export interface StrategyCaseDetailRow {
   readonly label: string;
@@ -259,11 +270,105 @@ export type StrategyCaseStudyItem =
   | StrategyMonteCarloCaseStudy
   | StrategyDeterministicCaseStudy;
 
+export interface StrategyArenaDeterministicOutcome {
+  readonly kind: 'deterministic-arena';
+  readonly winner: string;
+  readonly metricsLines: readonly string[];
+  readonly sampleNote: typeof ARENA_SAMPLE_NOTE_DETERMINISTIC;
+  readonly sides?: never;
+  readonly wins?: never;
+  readonly runs?: never;
+  readonly seed?: never;
+  readonly rolls?: never;
+  readonly defaultSingleSeed?: never;
+  readonly batch10Result?: never;
+}
+
+export interface StrategyArenaDeterministicDetails {
+  readonly kind: 'deterministic-arena';
+  readonly rows: readonly StrategyCaseDetailRow[];
+  readonly seed?: never;
+  readonly defaultSingleSeed?: never;
+  readonly defaultSingleResult?: never;
+  readonly rolls?: never;
+  readonly runs?: never;
+  readonly batch10Result?: never;
+  readonly wins?: never;
+}
+
+export interface StrategyFlexibleSchemeBase {
+  readonly key: 'primary' | 'alt';
+  readonly idSuffix: 'primary' | 'alt';
+  readonly name: string;
+  readonly costText?: string;
+  readonly conditionLines: readonly string[];
+  readonly replayLabel: string;
+  readonly replaySchemeText: string;
+  readonly replayAriaLabel: string;
+  readonly href: () => string | null;
+}
+
+export interface StrategyFlexibleDeterministicScheme extends StrategyFlexibleSchemeBase {
+  readonly sampleKind: 'deterministic';
+  readonly winner: string;
+  readonly metricsLines: readonly string[];
+  readonly sampleNote: typeof ARENA_SAMPLE_NOTE_DETERMINISTIC;
+  readonly sides?: never;
+  readonly wins?: never;
+  readonly runs?: never;
+  readonly seed?: never;
+  readonly rolls?: never;
+  readonly defaultSingleSeed?: never;
+  readonly defaultSingleText?: never;
+  readonly avgSurvivors?: never;
+  readonly batchMetricsLine?: never;
+}
+
+export interface StrategyFlexibleMonteCarloScheme extends StrategyFlexibleSchemeBase {
+  readonly sampleKind: 'monte-carlo';
+  readonly sides: readonly [StrategyCaseMonteCarloSide, StrategyCaseMonteCarloSide];
+  readonly avgSurvivors: readonly [string, string];
+  readonly batchMetricsLine: string;
+  readonly defaultSingleSeed: 188329;
+  readonly defaultSingleText: string;
+  readonly sampleNote: '另跑 10 局（不含默认局）';
+}
+
+export type StrategyFlexibleSchemeItem = StrategyFlexibleDeterministicScheme | StrategyFlexibleMonteCarloScheme;
+
+export interface StrategyFlexibleDualSchemeOutcome {
+  readonly kind: 'dual-scheme';
+  readonly schemes: readonly [StrategyFlexibleSchemeItem, StrategyFlexibleSchemeItem];
+}
+
+export interface StrategyFlexibleDualSchemeDetails {
+  readonly kind: 'dual-scheme';
+  readonly rows: readonly StrategyCaseDetailRow[];
+}
+
+export interface StrategyArenaDeterministicCaseStudy extends StrategyCaseStudyBase {
+  readonly id: 'R1';
+  readonly displayId: '第 1 组';
+  readonly outcome: StrategyArenaDeterministicOutcome;
+  readonly details: StrategyArenaDeterministicDetails;
+  readonly replay: StrategyCaseReplay;
+}
+
+export interface StrategyFlexibleDualSchemeCaseStudy extends StrategyCaseStudyBase {
+  readonly id: 'R2' | 'R3' | 'R4' | 'R5' | 'R6' | 'R7' | 'R8';
+  readonly displayId: '第 2 组' | '第 3 组' | '第 4 组' | '第 5 组' | '第 6 组' | '第 7 组' | '第 8 组';
+  readonly outcome: StrategyFlexibleDualSchemeOutcome;
+  readonly details: StrategyFlexibleDualSchemeDetails;
+  readonly replay?: never;
+}
+
 export type StrategyAnyCaseStudyItem =
   | StrategyCaseStudyItem
   | StrategyDualSchemeCaseStudy
   | StrategyArenaMonteCarloCaseStudy
-  | StrategyDeterministicSiegeCaseStudy;
+  | StrategyDeterministicSiegeCaseStudy
+  | StrategyArenaDeterministicCaseStudy
+  | StrategyFlexibleDualSchemeCaseStudy;
 
 export function assertNever(value: never): never {
   throw new Error(`未处理的战例分支：${String(value)}`);

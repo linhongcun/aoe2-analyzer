@@ -1,0 +1,391 @@
+/* 竞技场第 5 专题「边路远程输出与前中期防冲车」局部样式（issue 2725，仅用 tokens.css 设计令牌，零 CSS order）。 */
+
+.st-far-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.st-far-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  text-align: center;
+}
+
+.st-far-quick-btn:hover {
+  border-color: var(--color-accent-border);
+  color: var(--color-text);
+}
+
+.st-far-quick-btn.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* 桌面己方文明选择器补足 >= 44px 触控高度（局部作用域，零改动 src/shared/*） */
+.st-far-controls #strategy-civ-self {
+  min-height: 44px;
+}
+
+.st-far-controls .st-field-err {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-bad);
+}
+
+.st-far-controls .st-seg-row .st-chip {
+  flex: 1 1 0;
+  padding-inline: 8px;
+}
+
+.st-far-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.st-far-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.st-far-verdict-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.st-far-headline {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.st-far-subhead {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.st-far-window-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.st-far-win-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.st-far-win-card.is-breach {
+  background: var(--color-warn-soft);
+  border-color: var(--color-warn);
+}
+
+.st-far-win-card.is-reinforce {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
+.st-far-win-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.st-far-win-card.is-breach .st-far-win-label {
+  color: var(--color-warn);
+}
+
+.st-far-win-value {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-text);
+}
+
+.st-far-win-note,
+.st-far-win-extra {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+
+.st-far-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.st-far-kpi-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.st-far-kpi-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.st-far-kpi-val {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.st-far-kpi-sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+
+.st-far-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.st-far-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-warn);
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.st-far-warn.is-danger {
+  border-color: var(--color-bad);
+  background: var(--color-bad-soft);
+  color: var(--color-bad);
+}
+
+.st-far-warn .ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+
+.st-far-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.st-far-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.st-far-subblock-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.st-far-dmg-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.st-far-dmg-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  font-size: 13px;
+}
+
+.st-far-dmg-lbl {
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.st-far-dmg-val {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.st-far-dmg-detail {
+  color: var(--color-text-2);
+  font-weight: 400;
+}
+
+.st-far-ledger-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.st-far-cost-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  min-width: 0;
+}
+
+.st-far-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.st-far-dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.st-far-dl dt {
+  color: var(--color-muted);
+}
+
+.st-far-dl dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.st-far-plain-note,
+.st-far-research-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.st-far-research-total {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+/* 56 国比较表窄屏筛选排布：前两项并列、后三组各占一行（UX 规范） */
+@media (max-width: 720px) {
+  .st-far-cmp-wrap .st-filter-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  .st-far-cmp-wrap .st-filter-group .st-chip {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .st-far-cmp-wrap .st-filter-group .st-chip:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .st-far-ledger-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .st-far-kpi-strip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .st-far-verdict {
+    gap: var(--space-2);
+  }
+
+  .st-far-headline {
+    font-size: 18px;
+  }
+
+  .st-far-window-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .st-far-win-card {
+    padding: var(--space-2);
+    gap: 2px;
+  }
+
+  .st-far-win-value {
+    font-size: 16px;
+  }
+
+  .st-far-win-note,
+  .st-far-win-extra {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .st-far-kpi-box {
+    padding: var(--space-2) var(--space-3);
+    gap: 2px;
+  }
+
+  .st-far-kpi-val {
+    font-size: 15px;
+  }
+}

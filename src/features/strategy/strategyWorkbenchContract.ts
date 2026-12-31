@@ -172,6 +172,7 @@ export interface StrategyTopicRenderModel {
   readonly civComparison?: StrategyCivComparisonModel;
   readonly physicalSectionTitle?: string;
   readonly physicalCustomBody?: ReactNode;
+  readonly suppressDefaultEvidenceFooter?: boolean;
 }
 
 export interface StrategyTopicSlotProps<TState> {

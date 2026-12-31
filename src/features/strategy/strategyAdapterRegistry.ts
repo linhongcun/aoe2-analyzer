@@ -40,6 +40,7 @@ export const DEFAULT_STRATEGY_ADAPTER_LOADERS: Readonly<Record<string, StrategyA
   'arena:castle-drop': () => import('./adapters/arenaCastleDropAdapter').then((m) => m.arenaCastleDropAdapter as StrategyTopicAdapter<unknown>),
   'arena:fast-imperial': () => import('./adapters/arenaFastImperialAdapter').then((m) => m.arenaFastImperialAdapter as StrategyTopicAdapter<unknown>),
   'arena:anti-fast-imperial': () => import('./adapters/arenaAntiFastImperialAdapter').then((m) => m.arenaAntiFastImperialAdapter as StrategyTopicAdapter<unknown>),
+  'arena:flank-anti-ram': () => import('./adapters/arenaFlankAntiRamAdapter').then((m) => m.arenaFlankAntiRamAdapter as StrategyTopicAdapter<unknown>),
   'arabia:hill-control': () => import('./adapters/arabiaHillAdapter').then((m) => m.arabiaHillAdapter as StrategyTopicAdapter<unknown>),
   'arabia:feudal-pressure': () => import('./adapters/arabiaFeudalAdapter').then((m) => m.arabiaFeudalAdapter as StrategyTopicAdapter<unknown>),
   'arabia:flank-archer': () => import('./adapters/arabiaFlankAdapter').then((m) => m.arabiaFlankAdapter as StrategyTopicAdapter<unknown>),
