@@ -4,7 +4,8 @@ import { GATE_NARROW_SMOKE, BUILD_IDENTITY_TITLE } from './ci-scope.mjs';
 
 export const STATIC_CHECKS = [
   ['lint', 'npm', ['run', 'lint']],
-  ['typecheck', 'npx', ['tsc', '-p', '.', '--noEmit']],
+  // origin/main@75c1d0a47 的 tsc --extendedDiagnostics 峰值已达 2,296,693K（超 Node 20 默认 2048 MB 堆上限），仅对 tsc 给足 4096 MB
+  ['typecheck', 'node', ['--max-old-space-size=4096', 'node_modules/typescript/bin/tsc', '-p', '.', '--noEmit']],
   ['content', 'npm', ['run', 'content:check', '--', '--strict']],
   ['sources', 'node', ['scripts/check-source-presentation.mjs']],
   ['contrast', 'python3', ['scripts/contrast.py']],

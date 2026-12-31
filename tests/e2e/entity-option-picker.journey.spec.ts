@@ -366,3 +366,73 @@ test('4-width dual-theme Axe WCAG 2.1 AA and overflow hygiene', async ({ page })
     }
   }
 });
+
+test('desktop fixed popover keeps side across lazy handoff and search filtering (issue 2721)', async ({ page }) => {
+  // 场景 1：1280x900 向下滚 20px，挂起 floating-ui-*.js 后开 #simcmp，放行分块并点原搜索框坐标不误关
+  let releaseFloating: (() => void) | null = null;
+  let floatingDone = false;
+  await page.route(/\/floating-ui-.*\.js(\?|$)/, async (route) => {
+    if (releaseFloating === null) {
+      await new Promise<void>((res) => { releaseFloating = res; });
+    }
+    await route.continue();
+  });
+  page.on('requestfinished', (req) => {
+    if (/\/floating-ui-.*\.js(\?|$)/.test(req.url())) floatingDone = true;
+  });
+  await openRoute(page, '/simulator?u=569&civ=Franks&age=4&techs=', '#simcmp', { viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => window.scrollTo({ top: 20, behavior: 'instant' }));
+  await page.locator('#simcmp').click();
+  const cmpPanel = page.locator('.cp-panel');
+  await expect(cmpPanel).toBeVisible();
+  await expect.poll(() => Boolean(releaseFloating)).toBe(true);
+  const cmpInput = cmpPanel.locator('input.cp-q');
+  const before1 = await cmpPanel.evaluate((el) => ({ placement: el.getAttribute('data-placement'), top: el.getBoundingClientRect().top }));
+  const inputBox = await cmpInput.boundingBox();
+  expect(inputBox).not.toBeNull();
+  releaseFloating!();
+  await expect.poll(() => floatingDone).toBe(true);
+  await page.waitForTimeout(150);
+  const after1 = await cmpPanel.evaluate((el) => ({ placement: el.getAttribute('data-placement'), top: el.getBoundingClientRect().top }));
+  expect(after1.placement).toBe(before1.placement);
+  expect(Math.abs(after1.top - before1.top)).toBeLessThanOrEqual(1);
+  await page.mouse.click(inputBox!.x + inputBox!.width / 2, inputBox!.y + inputBox!.height / 2);
+  await expect(cmpPanel).toBeVisible();
+  await expect(cmpInput).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // 场景 2：1280x720 #simage 接管后不跳侧
+  await openRoute(page, '/simulator?u=569&civ=Franks&age=4&techs=', '#simage', { viewport: { width: 1280, height: 720 } });
+  await page.locator('#simage').click();
+  const agePanel = page.locator('.cp-panel.agep-panel');
+  await expect(agePanel).toBeVisible();
+  const ageBefore = await agePanel.evaluate((el) => ({ placement: el.getAttribute('data-placement'), top: el.getBoundingClientRect().top }));
+  await page.waitForTimeout(200);
+  const ageAfter = await agePanel.evaluate((el) => ({ placement: el.getAttribute('data-placement'), top: el.getBoundingClientRect().top }));
+  expect(ageAfter.placement).toBe(ageBefore.placement);
+  expect(Math.abs(ageAfter.top - ageBefore.top)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('Escape');
+
+  // 场景 3：1280x900 不滚动 #simcmp 输入“法兰克”并清空，不因列表高矮变化翻侧且锚定边（top 模式看 bottom）稳固
+  await openRoute(page, '/simulator?u=569&civ=Franks&age=4&techs=', '#simcmp', { viewport: { width: 1280, height: 900 } });
+  await page.locator('#simcmp').click();
+  await expect(cmpPanel).toBeVisible();
+  await page.waitForTimeout(150);
+  const snapRect = () => cmpPanel.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { placement: el.getAttribute('data-placement'), top: r.top, bottom: r.bottom };
+  });
+  const base3 = await snapRect();
+  await cmpInput.fill('法兰克');
+  await page.waitForTimeout(150);
+  const filtered3 = await snapRect();
+  await cmpInput.fill('');
+  await page.waitForTimeout(150);
+  const cleared3 = await snapRect();
+  expect(filtered3.placement).toBe(base3.placement);
+  expect(cleared3.placement).toBe(base3.placement);
+  const edge = base3.placement === 'top' ? 'bottom' : 'top';
+  expect(Math.abs(filtered3[edge] - base3[edge])).toBeLessThanOrEqual(1);
+  expect(Math.abs(cleared3[edge] - base3[edge])).toBeLessThanOrEqual(1);
+  expect(Math.abs(cleared3.top - base3.top)).toBeLessThanOrEqual(1);
+});
