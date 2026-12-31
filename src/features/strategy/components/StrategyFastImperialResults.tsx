@@ -1,5 +1,5 @@
 /** 竞技场直帝专题结论先行结果区（结论 Hero + 抵帝甘特 + step-after 安全金曲线 + 三组账本，issue 2681）。 */
-import { useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import { civByEn, type Core } from '../../../data';
 import {
   formatMmSs,
@@ -46,6 +46,8 @@ const fmt1 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 1
 const fmt2 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDiff = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 const nw = (v: ReactNode) => <span className="num nw">{v}</span>;
+const renderDisclosureWithNw = (text: string): ReactNode =>
+  text.split(/(\d+(?:,\d+)*\s*(?:座|木))/).map((part, i) => (i % 2 === 1 ? <Fragment key={i}>{nw(part)}</Fragment> : part));
 const kvCard = (label: string, val: ReactNode, sub: ReactNode) => (
   <div className="st-fi-kv">
     <span className="st-fi-kv-label">{label}</span>
@@ -231,7 +233,7 @@ export function StrategyFastImperialResults({
           {kvCard('化学价格与等待', dualNone ? '不适用' : chem.isFree ? '免费' : fmtCost(chem.cost, '免费'), dualNone ? '无火药队列' : chemWaitSub)}
           {kvCard('采金工作量', chem.goldVillagerMinutes !== null ? `${fmt2(chem.goldVillagerMinutes)} 农分` : '—', <>凑齐 {nw(`${fmt0(chem.requiredGold)} 金`)}（金速 {nw(`${fmt2(chem.goldRatePerMin)} 金/分`)}）</>)}
         </div>
-        {prereqWood.disclosure && <p className="st-note-warn st-fi-mt">{prereqWood.disclosure}</p>}
+        {prereqWood.disclosure && <p className="st-note-warn st-fi-mt">{renderDisclosureWithNw(prereqWood.disclosure)}</p>}
         {isOver && goldExp && (
           <p className="st-note-warn st-fi-mt">
             累计用金已超墙内次金（3,200 金）。主金朝前占比 {nw(`${fmt1(goldExp.forwardPct)}%`)}，受压时仅靠次金不足以撑完本段推进。

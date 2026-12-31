@@ -3439,7 +3439,7 @@
             6
           ]
         },
-        "weakness": "缺射手锁甲且射程上限不足，零城堡靶场线正面怕枪弓与重骑",
+        "weakness": "缺射手锁甲，对射远防偏低；零城堡靶场线正面怕枪弓与重骑",
         "playbook": "imperial-main-force",
         "reviewIssue": 2108,
         "goldTier": "balanced"

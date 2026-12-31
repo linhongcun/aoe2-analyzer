@@ -1,4 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SiegeResultCard } from '../../src/features/siege/SiegeResultCard';
 import garrisonGeneral from '../../data/game/garrison_general.json';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
@@ -258,5 +261,27 @@ describe('攻城与驻军治疗展示规则与 38×56 驻军反击提示矩阵',
       '默认条件 · 只算 1 名村民', '带入建筑与文明，默认从 1 HP 恢复到上限', 'plan', 'disabled', 'conditions',
       '圣物只能存放，没有生命值，无法测算回血。', '当前建筑没有可用驻留单位，请更换建筑。',
     ]);
+  });
+
+  it('SiegeResultCard SSR 对吴国牵引抛石机 1942 仅渲染 1 次卧虎提示（issue 2762）', () => {
+    const traction = CORE.unitById[1942]!;
+    const cfg = decodeSiege('?unit=1942&civ=Wu&n=1&bldg=82&aage=4&dage=4', siegeCatalog);
+    const res = calculateSiege(traction, castle, 1, 'Wu', [], [], siegeCatalog, 4, 4, '');
+    expect(res.verified).toBe(true);
+    const html = renderToStaticMarkup(
+      createElement(SiegeResultCard, {
+        u: traction,
+        b: castle,
+        config: cfg,
+        counter: '台',
+        result: res,
+        interval: res.verified ? resolveSiegeInterval(traction, castle, cfg, res, siegeCatalog) : null,
+        attackTechNames: [],
+        armorTechNames: [],
+        traction: true,
+      }),
+    );
+    expect(html.split('未计吴国卧虎副弹。').length - 1).toBe(1);
+    expect(html).not.toContain('siege-wu-note');
   });
 });

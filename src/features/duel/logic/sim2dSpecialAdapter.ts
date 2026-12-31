@@ -195,6 +195,7 @@ function deriveRowSpecial(
   allies: readonly Unit[],
   opponents: readonly Unit[],
   hussiteCoverEligible?: boolean,
+  opponentHasBuildings?: boolean,
 ): { special?: Sim2dRowSpecialConfig; mechIds: Sim2dSpecialMechId[] } {
   const u = resolved.u;
   const selectedTechs = selectedTechsOf(resolved);
@@ -250,7 +251,7 @@ function deriveRowSpecial(
   }
 
   // ⑤ 击杀属性成长、⑦B 胡斯派后排减伤 & 编队光环（莫纳斯帕/盘蛇阵/盾墙）
-  const scripted = detectScriptedUnmodeled({ unit: u, civ: resolved.civ, selectedTechs, allies, opponents });
+  const scripted = detectScriptedUnmodeled({ unit: u, civ: resolved.civ, selectedTechs, allies, opponents, opponentHasBuildings });
   const formationAura = deriveFormationAuraConfig(u, scripted);
   if (formationAura) mechIds.push('formation-aura');
   for (const s of scripted) {
@@ -441,23 +442,26 @@ export function buildSim2dSpecialBundle(
   const bUnits = collectSideUnits(bItems, buildingCtx?.b);
   const hussiteEligibleA = sideHasNonHussiteAlly(aItems, buildingCtx?.a) && sideHasProjectileThreat(bItems, buildingCtx?.b);
   const hussiteEligibleB = sideHasNonHussiteAlly(bItems, buildingCtx?.b) && sideHasProjectileThreat(aItems, buildingCtx?.a);
+  const oppHasBuildingsA = Boolean(buildingCtx?.b?.length);
+  const oppHasBuildingsB = Boolean(buildingCtx?.a?.length);
 
   const buildSide = (
     items: readonly Sim2dSpecialRowSource[],
     ownUnits: readonly Unit[],
     oppUnits: readonly Unit[],
     hussiteEligible: boolean,
+    oppHasBuildings: boolean,
   ): Sim2dRowInput[] =>
     items.map((item) => {
       const base = buildSim2dRowInput(item.resolved, item.count);
       const allies = ownUnits.filter((u) => u.id !== item.resolved.u.id);
-      const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits, hussiteEligible);
+      const { special, mechIds } = deriveRowSpecial(ctx, item.resolved, allies, oppUnits, hussiteEligible, oppHasBuildings);
       for (const id of mechIds) activeSet.add(id);
       let ramGarrison: Sim2dRowInput['ramGarrison'];
       if (item.ramGarrison && item.ramGarrison.countPerRam > 0 && item.ramGarrison.resolved.u.datClass !== undefined) {
         const rgBase = buildSim2dRowInput(item.ramGarrison.resolved, item.count * item.ramGarrison.countPerRam);
         const rgAllies = ownUnits.filter((u) => u.id !== item.ramGarrison!.resolved.u.id);
-        const rgSpec = deriveRowSpecial(ctx, item.ramGarrison.resolved, rgAllies, oppUnits, hussiteEligible);
+        const rgSpec = deriveRowSpecial(ctx, item.ramGarrison.resolved, rgAllies, oppUnits, hussiteEligible, oppHasBuildings);
         for (const id of rgSpec.mechIds) activeSet.add(id);
         ramGarrison = {
           uid: item.ramGarrison.resolved.u.id,
@@ -476,6 +480,7 @@ export function buildSim2dSpecialBundle(
     ownUnits: readonly Unit[],
     oppUnits: readonly Unit[],
     hussiteEligible: boolean,
+    oppHasBuildings: boolean,
   ): Sim2dBuildingSlotInput[] | undefined => {
     if (!bldgCtx?.length) return undefined;
     return bldgCtx.map((bc) => {
@@ -485,7 +490,7 @@ export function buildSim2dSpecialBundle(
         const gRes = bc.garrison?.[gi];
         if (!gRes) return g;
         const allies = ownUnits.filter((u) => u.id !== gRes.u.id);
-        const { special, mechIds } = deriveRowSpecial(ctx, gRes, allies, oppUnits, hussiteEligible);
+        const { special, mechIds } = deriveRowSpecial(ctx, gRes, allies, oppUnits, hussiteEligible, oppHasBuildings);
         for (const id of mechIds) activeSet.add(id);
         return special ? { ...g, special } : g;
       });
@@ -493,10 +498,10 @@ export function buildSim2dSpecialBundle(
     });
   };
 
-  const a = buildSide(aItems, aUnits, bUnits, hussiteEligibleA);
-  const b = buildSide(bItems, bUnits, aUnits, hussiteEligibleB);
-  const aBlds = buildSideBuildings(buildingCtx?.a, aUnits, bUnits, hussiteEligibleA);
-  const bBlds = buildSideBuildings(buildingCtx?.b, bUnits, aUnits, hussiteEligibleB);
+  const a = buildSide(aItems, aUnits, bUnits, hussiteEligibleA, oppHasBuildingsA);
+  const b = buildSide(bItems, bUnits, aUnits, hussiteEligibleB, oppHasBuildingsB);
+  const aBlds = buildSideBuildings(buildingCtx?.a, aUnits, bUnits, hussiteEligibleA, oppHasBuildingsA);
+  const bBlds = buildSideBuildings(buildingCtx?.b, bUnits, aUnits, hussiteEligibleB, oppHasBuildingsB);
   const buildings: Sim2dBuildingsBySide | undefined =
     aBlds?.length || bBlds?.length
       ? { ...(aBlds?.length ? { a: aBlds } : {}), ...(bBlds?.length ? { b: bBlds } : {}) }

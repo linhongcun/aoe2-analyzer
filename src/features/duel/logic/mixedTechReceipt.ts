@@ -17,11 +17,11 @@ import { isModeledMeleeTrampleTech } from '../../../domain/meleeTrample';
 import type { MixedSideInput } from '../../../domain/mixedDuelParams';
 import { isModeledPassThroughTech, isModeledRangedSplashTech } from '../../../domain/rangedAoe';
 import { AGE_ZH } from '../../../domain/ratings';
-import { scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
+import { matchesScriptedTechUnit, scriptedTechMechanism } from '../../../domain/scriptedUnmodeled';
 import type { Sim2dRowSpecialTelemetry, Sim2dRowSummary, Sim2dSpecialMechId } from '../../../domain/sim2d/types';
 import { simTechs, type SimContext } from '../../../domain/simulator';
 import { validPopulationEffectsOf } from '../../../domain/unitPopulation';
-import type { Tech } from '../../../domain/types';
+import type { Tech, Unit } from '../../../domain/types';
 import { selectedTechsOf } from './duelSide';
 import type { MixedSideView, MixedTechOption } from './mixedDuel';
 import type { DuelResolvedOutcome, Sim2dFallbackNotice } from './sim2dAdapter';
@@ -38,6 +38,8 @@ export interface MixedTechReceiptContext {
   readonly phase: MixedReceiptPhase;
   readonly predictedOverCap: boolean;
   readonly outcome: DuelResolvedOutcome | null;
+  readonly opponents?: readonly Unit[];
+  readonly opponentHasBuildings?: boolean;
 }
 
 export interface MixedTechScopeSegment {
@@ -278,7 +280,7 @@ function classifyTechOnRow(
     : [...baseSel.filter((x) => x.id !== tech.id), tech];
 
   const allies = sideView.rows.filter((rv, idx) => idx !== rowIndex && rv.unit && rv.unit.id !== unit.id).map((rv) => rv.unit!);
-  const allRowMechs = detectUnitUnmodeled({ unit, civ: input.civ, age: effAge, selectedTechs: querySelectedTechs, allies, omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
+  const allRowMechs = detectUnitUnmodeled({ unit, civ: input.civ, age: effAge, selectedTechs: querySelectedTechs, allies, opponents: receiptCtx.opponents, opponentHasBuildings: receiptCtx.opponentHasBuildings, omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
   const techMechs = allRowMechs.filter((m) => m.techId === tech.id);
 
   const costs: readonly TrainingCostTech[] =
@@ -379,6 +381,50 @@ function buildingEffectLabel(opt: MixedTechOption): string {
   return '防御建筑适用';
 }
 
+function evaluateTargetScopedGarrison(
+  sideView: MixedSideView,
+  opt: MixedTechOption,
+  input: MixedSideInput,
+  receiptCtx: MixedTechReceiptContext,
+): { activeIndices: number[]; inactiveIndices: number[]; label: string } | null {
+  const entry = scriptedTechMechanism(opt.t.en);
+  if (!entry?.targets?.length || !opt.garrisonBuildingIndices?.length) return null;
+  const effAge = /^[1-4]$/.test(input.age) ? Number(input.age) : 4;
+  const activeIndices: number[] = [];
+  const inactiveIndices: number[] = [];
+  let label = entry.label;
+  for (const bIdx of opt.garrisonBuildingIndices) {
+    const slot = sideView.buildings?.[bIdx];
+    if (!slot) continue;
+    let matched = false;
+    for (const gRow of slot.garrisonRows) {
+      if (gRow.isRelic || !gRow.unit || !matchesScriptedTechUnit(entry, gRow.unit.id, gRow.unit.cls)) continue;
+      const baseSel = gRow.resolved ? selectedTechsOf(gRow.resolved) : [];
+      const querySel = baseSel.some((x) => x.id === opt.t.id) ? baseSel : [...baseSel, opt.t];
+      const allies = sideView.rows.filter((rv) => rv.unit && rv.unit.id !== gRow.unit!.id).map((rv) => rv.unit!);
+      const mechs = detectUnitUnmodeled({
+        unit: gRow.unit,
+        civ: input.civ,
+        age: gRow.resolved?.age ?? effAge,
+        selectedTechs: querySel,
+        allies,
+        opponents: receiptCtx.opponents,
+        opponentHasBuildings: receiptCtx.opponentHasBuildings,
+        omitModeledMeleeTrample: true,
+        omitModeledRangedSplash: true,
+        omitModeledPassThrough: true,
+      }).filter((m) => m.techId === opt.t.id);
+      if (mechs.length) {
+        matched = true;
+        label = stripTechSuffix(mechs[0]!.pill, opt.t.zh);
+      }
+    }
+    if (matched) activeIndices.push(bIdx);
+    else inactiveIndices.push(bIdx);
+  }
+  return activeIndices.length || inactiveIndices.length ? { activeIndices, inactiveIndices, label } : null;
+}
+
 /** 生成共用科技列表中单项的逐行说明、副标分段与状态胶囊。 */
 export function buildMixedTechOptionReceipt(params: {
   ctx: SimContext;
@@ -392,7 +438,8 @@ export function buildMixedTechOptionReceipt(params: {
   const receiptCtx = params.receiptCtx ?? DEFAULT_CTX;
   const ageLabel = AGE_ZH[opt.t.age] ?? '时代待确认';
   const isSelected = input.techs.includes(String(opt.t.id));
-  if (opt.rows.length === 0) return { useLegacyFixedFormat: true, ageLabel, pills: [], segments: [] };
+  const targetGarrison = evaluateTargetScopedGarrison(sideView, opt, input, receiptCtx);
+  if (opt.rows.length === 0 && !targetGarrison) return { useLegacyFixedFormat: true, ageLabel, pills: [], segments: [] };
 
   const perRow = opt.rows.map((rowIndex) => ({
     rowIndex,
@@ -400,6 +447,7 @@ export function buildMixedTechOptionReceipt(params: {
     ...classifyTechOnRow(ctx, side, rowIndex, opt.t, isSelected, input, sideView, receiptCtx),
   }));
   const allPureFixed =
+    !targetGarrison &&
     opt.t.id !== BALLISTICS_TECH_ID && !opt.ballistics && !opt.chargeOnlyRows?.length && !opt.cost && !opt.partial && !opt.popSpace && !opt.unmodeled && !opt.unmodeledRows?.length &&
     perRow.every((r) => !r.needsCheck && r.entries.length > 0 && r.entries.every((e) => e.category === 'fixed'));
   if (allPureFixed) return { useLegacyFixedFormat: true, ageLabel, pills: [], segments: [] };
@@ -447,11 +495,23 @@ export function buildMixedTechOptionReceipt(params: {
       });
     }
   }
+  if (targetGarrison?.inactiveIndices.length) {
+    excludedCodes.push(`驻军（建筑 ${targetGarrison.inactiveIndices.map((i) => i + 1).join('、')}）`);
+  }
   if (excludedCodes.length) segments.push({ key: `excluded|${excludedCodes.join(',')}`, kind: 'excluded', rowCodes: excludedCodes, text: '不适用' });
   if (opt.buildingIndices?.length) {
     segments.push({ key: `building|${opt.buildingIndices.join(',')}`, kind: 'building', rowCodes: [`建筑 ${opt.buildingIndices.map((i) => i + 1).join('、')}`], text: buildingEffectLabel(opt) });
   }
-  if (opt.garrisonBuildingIndices?.length) {
+  if (targetGarrison) {
+    if (targetGarrison.activeIndices.length) {
+      segments.push({
+        key: `garrison|${targetGarrison.activeIndices.join(',')}`,
+        kind: 'garrison',
+        rowCodes: [`驻军（建筑 ${targetGarrison.activeIndices.map((i) => i + 1).join('、')}）`],
+        text: targetGarrison.label,
+      });
+    }
+  } else if (opt.garrisonBuildingIndices?.length) {
     segments.push({
       key: `garrison|${opt.garrisonBuildingIndices.join(',')}`,
       kind: 'garrison',
@@ -482,6 +542,9 @@ export function buildMixedTechOptionReceipt(params: {
         pills.push({ text: item.rowScoped ? `${item.codes.join('、')} ${item.pill.text}` : item.pill.text, tone: item.pill.tone });
       }
     }
+  }
+  if (isSelected && targetGarrison?.activeIndices.length && !pills.some((p) => p.text === PILL_UNMODELED.text && p.tone === PILL_UNMODELED.tone)) {
+    pills.push(PILL_UNMODELED);
   }
   return { useLegacyFixedFormat: false, ageLabel, pills, segments };
 }

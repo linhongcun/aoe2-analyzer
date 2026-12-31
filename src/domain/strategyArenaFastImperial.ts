@@ -33,6 +33,7 @@ import {
   type FastImperialTimelineLedger,
 } from './strategyArenaFastImperialCodec';
 import {
+  buildingUsableInAge,
   findSpatialRouteMetric,
   readKnownWalkableMetric,
   unitUsableInAge,
@@ -168,16 +169,29 @@ export function computePrereqWoodLedger(civ: string, core: Core, trees: Trees): 
     }
   }
 
-  const ids = isTurksFreeChem ? baseIds.filter((id) => id !== 209) : [...baseIds];
+  const isSettlementCiv =
+    buildingUsableInAge(core, trees, civ, 2556, 1) &&
+    !buildingUsableInAge(core, trees, civ, 68, 1) &&
+    !buildingUsableInAge(core, trees, civ, 562, 1);
+  const baseChain = isSettlementCiv ? [2556, ...baseIds.filter((id) => id !== 68 && id !== 562)] : baseIds;
+  const ids = isTurksFreeChem ? baseChain.filter((id) => id !== 209) : [...baseChain];
   const exact = ids.reduce((s, id) => s + buildingAdjustedWood(civ, id), 0);
   const effectiveWood = Math.round(exact);
   const altWithMonasteryWood = isTurksFreeChem ? Math.round(exact + buildingAdjustedWood(civ, 104)) : null;
+  let disclosure: string | null = null;
+  if (isTurksFreeChem) {
+    disclosure = `此 7 座清单（不含大学）不独立满足升帝两座城堡建筑前置，若补修道院合计 ${altWithMonasteryWood} 木，或以城堡等城堡建筑满足升帝前置。`;
+  } else if (isSettlementCiv) {
+    const sWood = Math.round(buildingAdjustedWood(civ, 2556));
+    const baseS = ECO.buildings[2556]?.cost.Wood ?? 125;
+    disclosure = sWood < baseS
+      ? `按升封建最小硬前置计 1 座聚落（折后 ${sWood} 木，替代磨坊与伐木场）；若实战另建第 2 座聚落另增 ${sWood} 木，自带人口未折抵房木。`
+      : `按升封建最小硬前置计 1 座聚落（${sWood} 木，替代磨坊与伐木场）；若实战另建第 2 座聚落分管林/金区另增 ${sWood} 木，自带人口未折抵房木。`;
+  }
   return {
     baseWood, effectiveWood, savedWood: baseWood - effectiveWood, buildingIds: ids,
     isKhmerMinimalChain: false, isTurksNoUniversity: isTurksFreeChem, altWithMonasteryWood,
-    disclosure: isTurksFreeChem
-      ? `此 7 座清单（不含大学）不独立满足升帝两座城堡建筑前置，若补修道院合计 ${altWithMonasteryWood} 木，或以城堡等城堡建筑满足升帝前置。`
-      : null,
+    disclosure,
   };
 }
 

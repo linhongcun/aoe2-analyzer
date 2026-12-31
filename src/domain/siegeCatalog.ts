@@ -145,7 +145,8 @@ export function siegeBoundaryNotes(
   if (u.id === 1948) notes.push('仅计普通攻击，未计蓄力箭雨。');
   if (u.acc === 0 && u.rng > 1) notes.push('按命中估算，实际命中率未核实。');
   if (u.id === 331) notes.push('按展开态持续攻击，未计打包和展开。');
-  if (u.id === 1942 && civ === 'Wu') notes.push('未计吴国卧虎副弹。');
+  if ((u.id === 1942 || u.id === 1948) && civ === 'Wu') notes.push('未计吴国卧虎副弹。');
+  if ((u.id === 1968 || u.id === 1970) && civ === 'Wu') notes.push('未计吴国赤壁战术对建筑持续火伤。');
   if (u.chargeType === 6 && typeof u.chargeTarget === 'number' && u.chargeTarget > 0 && (u.chargeTarget & 0x100) !== 0) {
     notes.push(
       typeof u.chargeEvent === 'number' && u.chargeEvent > 0 && u.rng === 0

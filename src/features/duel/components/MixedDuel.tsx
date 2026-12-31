@@ -111,10 +111,21 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
     catch { return { a: null, b: null, error: '资料或属性解析异常，未生成战果。请重试资料，或更换单位后再计算。' }; }
   }, [core, ctx, input, pureEntry]);
   const techAnalysis = useMemo(() => (core && rawView?.a && rawView.b ? { a: analyzeMixedTechIssues(core, input.a, rawView.a), b: analyzeMixedTechIssues(core, input.b, rawView.b) } : null), [core, rawView, input]);
-  const techCounts = useMemo(() => (core && rawView?.a && rawView.b ? {
-    a: buildMixedSideTechCountView({ core, input: input.a, sideView: rawView.a, techAnalysis: techAnalysis?.a }),
-    b: buildMixedSideTechCountView({ core, input: input.b, sideView: rawView.b, techAnalysis: techAnalysis?.b }),
-  } : null), [core, rawView, input, techAnalysis]);
+  const techCounts = useMemo(() => {
+    if (!core || !rawView?.a || !rawView.b) return null;
+    const aUnits = rawView.a.rows.flatMap((r) => (r.unit ? [r.unit] : []));
+    const bUnits = rawView.b.rows.flatMap((r) => (r.unit ? [r.unit] : []));
+    return {
+      a: buildMixedSideTechCountView({
+        core, input: input.a, sideView: rawView.a, techAnalysis: techAnalysis?.a,
+        ...(bPending ? {} : { opponents: bUnits, opponentHasBuildings: (input.b.buildings?.length ?? 0) > 0 }),
+      }),
+      b: buildMixedSideTechCountView({
+        core, input: input.b, sideView: rawView.b, techAnalysis: techAnalysis?.b,
+        opponents: aUnits, opponentHasBuildings: (input.a.buildings?.length ?? 0) > 0,
+      }),
+    };
+  }, [core, rawView, input, techAnalysis, bPending]);
   const view = useMemo(() => {
     if (!rawView || !techAnalysis) return rawView;
     const anyRamGar = input.a.rows.some((r) => Boolean(r.garrison)) || input.b.rows.some((r) => Boolean(r.garrison));

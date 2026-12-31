@@ -377,32 +377,44 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     }
   };
 
-  const renderSide = (side: 'a' | 'b') => (
-    <MixedSideEditor
-      side={side}
-      input={input[side]}
-      view={view![side]!}
-      core={core!}
-      ctx={ctx!}
-      units={unitEntries}
-      formatUnitLabel={formatUnitLabel}
-      transfer={training![side]}
-      focusField={focusField}
-      receiptCtx={{ phase: receiptPhase, predictedOverCap, outcome: resolvedBundle?.outcome ?? null }}
-      techAnalysis={techAnalysis?.[side]}
-      techCountView={techCounts?.[side]}
-      techObjectHint={techObjectHints[side] ?? null}
-      modeMemory={modeMemory}
-      pending={side === 'b' && bPending}
-      onChange={(value, message, opts) => {
-        if (input[side].rows[0]?.qty !== value.rows[0]?.qty) setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '');
-        const objectHint = mixedObjectChangeHint(core!, input[side], value);
-        if (objectHint) setTechObjectHints((current) => ({ ...current, [side]: objectHint }));
-        const nextRaw = update({ ...input, [side]: value }, { editSide: side, preserveSeed: opts?.preserveSeed });
-        if (message) scheduleStatusNotice(message, nextRaw ?? raw);
-      }}
-    />
-  );
+  const renderSide = (side: 'a' | 'b') => {
+    const opp = side === 'a' ? 'b' : 'a';
+    const oppKnown = !(side === 'a' && bPending);
+    const oppUnits = oppKnown ? view?.[opp]?.rows.flatMap((r) => (r.unit ? [r.unit] : [])) : undefined;
+    const oppHasBldgs = oppKnown ? (input[opp].buildings?.length ?? 0) > 0 : undefined;
+    return (
+      <MixedSideEditor
+        side={side}
+        input={input[side]}
+        view={view![side]!}
+        core={core!}
+        ctx={ctx!}
+        units={unitEntries}
+        formatUnitLabel={formatUnitLabel}
+        transfer={training![side]}
+        focusField={focusField}
+        receiptCtx={{
+          phase: receiptPhase,
+          predictedOverCap,
+          outcome: resolvedBundle?.outcome ?? null,
+          ...(oppUnits !== undefined ? { opponents: oppUnits } : {}),
+          ...(oppHasBldgs !== undefined ? { opponentHasBuildings: oppHasBldgs } : {}),
+        }}
+        techAnalysis={techAnalysis?.[side]}
+        techCountView={techCounts?.[side]}
+        techObjectHint={techObjectHints[side] ?? null}
+        modeMemory={modeMemory}
+        pending={side === 'b' && bPending}
+        onChange={(value, message, opts) => {
+          if (input[side].rows[0]?.qty !== value.rows[0]?.qty) setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '');
+          const objectHint = mixedObjectChangeHint(core!, input[side], value);
+          if (objectHint) setTechObjectHints((current) => ({ ...current, [side]: objectHint }));
+          const nextRaw = update({ ...input, [side]: value }, { editSide: side, preserveSeed: opts?.preserveSeed });
+          if (message) scheduleStatusNotice(message, nextRaw ?? raw);
+        }}
+      />
+    );
+  };
 
   return (
     <section id="duel" className="pane mixed-duel" data-testid="mixed-duel">

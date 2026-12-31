@@ -108,6 +108,35 @@ describe('issue 2616: single-source mixed tech counts & preset cleanup', () => {
     expect(dupCount.hasInvalid).toBe(true);
     expect(dupCount.totalSelected).toBe(dupCount.invalidCount + dupCount.effectiveCount + dupCount.unmodeledCount + dupCount.noteOnlyCount);
   });
+
+  it('classifies Wu 1080 accurately across field, field+garrison, pure garrison, and opponent states (issue 2762)', () => {
+    const castleGar = [{ bid: '82', pos: 'front' as const, garrison: [{ uid: '1970', qty: '1', entry: 'enter' as const }] }];
+    const cases = [
+      { name: 'field', input: { civ: 'Wu', age: '4', techs: ['1080'], rows: [{ uid: '1970', qty: '20' }] } },
+      { name: 'field+gar', input: { civ: 'Wu', age: '4', techs: ['1080'], rows: [{ uid: '1970', qty: '20' }], buildings: castleGar } },
+      { name: 'pure-gar', input: { civ: 'Wu', age: '4', techs: ['1080'], rows: [], buildings: castleGar } },
+    ];
+    const opps = [
+      { name: 'pending', extra: {}, expectBucket: 'note-only', expectSummary: '已选 1 项：仅说明 1' },
+      { name: 'land', extra: { opponents: [CORE.unitById[569]!], opponentHasBuildings: false }, expectBucket: 'note-only', expectSummary: '已选 1 项：仅说明 1' },
+      { name: 'ship', extra: { opponents: [CORE.unitById[442]!], opponentHasBuildings: false }, expectBucket: 'unmodeled', expectSummary: '已选 1 项：未建模 1' },
+      { name: 'castle', extra: { opponents: [], opponentHasBuildings: true }, expectBucket: 'unmodeled', expectSummary: '已选 1 项：未建模 1' },
+    ] as const;
+    for (const c of cases) {
+      const sv = resolveMixedSide(ctx, CORE, c.input, 'a');
+      const analysis = analyzeMixedTechIssues(CORE, c.input, sv);
+      for (const o of opps) {
+        const view = buildMixedSideTechCountView({ core: CORE, input: c.input, sideView: sv, techAnalysis: analysis, ...o.extra });
+        expect(view.entries[0]?.bucket, `${c.name}/${o.name}`).toBe(o.expectBucket);
+        expect(view.editorSummaryText, `${c.name}/${o.name}`).toBe(o.expectSummary);
+      }
+    }
+    const nonTarget = { civ: 'Wu', age: '4', techs: ['199', '211', '212'], rows: [], buildings: castleGar };
+    const ntView = resolveMixedSide(ctx, CORE, nonTarget, 'a');
+    const ntCount = buildMixedSideTechCountView({ core: CORE, input: nonTarget, sideView: ntView, techAnalysis: analyzeMixedTechIssues(CORE, nonTarget, ntView), opponents: [CORE.unitById[569]!], opponentHasBuildings: false });
+    expect(ntCount.entries.find((e) => e.id === 199)?.bucket).toBe('effective');
+    expect(ntCount.entries.find((e) => e.id === 212)).toMatchObject({ bucket: 'effective', category: 'numeric' });
+  });
 });
 
 describe('issue 2616: collapsible panel state machine, risk anchors & CSS guardrails', () => {
