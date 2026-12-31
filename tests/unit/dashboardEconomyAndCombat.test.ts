@@ -70,7 +70,23 @@ describe('dashboard economy & passive gold / hybrid food (#1796 / #1872)', () =>
       computeUnitCostDiscounts(ctx, 2, 'total').totalGroups,
       computeUnitCostDiscounts(ctx, 3, 'total').totalGroups,
       computeUnitCostDiscounts(ctx, 4, 'total').totalGroups,
-    ]).toEqual([11, 17, 19]);
+    ]).toEqual([12, 18, 20]);
+    const saxonBon1 = civs.find((c) => c.en === 'Saxons')!.bon[1];
+    for (const [filter, wantAge, wantPct, wantUnits, wantStc] of [
+      [2, 2, 5, 5, 1],
+      [3, 3, 20, 11, 4],
+      [4, 4, 20, 17, 4],
+      ['all', 3, 20, 11, 4],
+    ] as const) {
+      const row = computeUnitCostDiscounts(ctx, filter, 'total').rows.find((r) => r.civ === 'Saxons')!;
+      expect(row, String(filter)).toBeDefined();
+      expect([row.age, row.unitCount, row.nominalText], String(filter)).toEqual([wantAge, wantUnits, saxonBon1]);
+      expect(row.totalPct, String(filter)).toBeCloseTo(wantPct, 1);
+      expect(row.productionHref, String(filter)).toContain(`&stc=${wantStc}`);
+      const decoded = decodeProduction(row.productionHref.split('?')[1]!);
+      expect(decoded.errors, String(filter)).toEqual([]);
+      expect(decoded.config.saxonTcCastles, String(filter)).toBe(wantStc);
+    }
     expect(computeUnitCostDiscounts(ctx, 'all', 'total').rows.find((r) => r.civ === 'Koreans' && r.representativeUnit.id === 827)?.totalPct).toBeCloseTo(
       38.46,
       1,

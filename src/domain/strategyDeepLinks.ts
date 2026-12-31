@@ -193,7 +193,7 @@ export function buildStrategyProductionMultiLink(
   age: StrategyAge,
   rows: readonly { readonly unit: number; readonly building: number; readonly count: number }[],
   techIds: readonly number[] = [],
-  opts?: { readonly note?: string; readonly disabledReason?: string },
+  opts?: { readonly note?: string; readonly disabledReason?: string; readonly saxonTcCastles?: number },
 ): StrategyLinkResult {
   const validRows = rows.filter((r) => {
     const u = core.unitById[r.unit];
@@ -204,8 +204,13 @@ export function buildStrategyProductionMultiLink(
   if (validRows.length === 0) {
     return { href: null, disabledReason: opts?.disabledReason ?? '没有可带入的火药队列。' };
   }
+  const rawHref = buildProductionTargetHref(civ, age, techIds, validRows);
+  const stc =
+    civ === 'Saxons' && opts?.saxonTcCastles !== undefined && Number.isFinite(opts.saxonTcCastles) && opts.saxonTcCastles > 0
+      ? Math.min(4, Math.max(1, Math.floor(opts.saxonTcCastles)))
+      : 0;
   return {
-    href: buildProductionTargetHref(civ, age, techIds, validRows),
+    href: stc > 0 ? `${rawHref}&stc=${stc}` : rawHref,
     note: opts?.note ?? '按满载循环估算供给，不含升级费，不能当作抵帝现兵。',
   };
 }

@@ -3743,7 +3743,7 @@ export function gatherRate(eco: EcoData, civ: string, ecoTask: string, tiles: nu
       : effectiveGatherRate({ workRate, carry, speed, walkTiles: tiles, noReturnWalk: false });
   const rate = mechanismFarmRate(scope, ecoTask, average);
   let wood = 0,
-    food = 0,
+    food = RES_TASK[ecoTask as Task] === 'food' ? rate * (m.depositBonus.food ?? 0) : 0,
     gold = ecoTask === 'gold' ? rate * (m.depositBonus.gold ?? 0) : 0;
   for (const rule of SPECIAL_INCOME) {
     const extra = rule.income?.(m, ecoTask, rate, scope);

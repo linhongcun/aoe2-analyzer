@@ -140,7 +140,7 @@ const SPECIAL_ROLE_MAP: Readonly<Record<string, {
 };
 
 const C_FALLBACK_AGE3 = [24, 39, 4] as const;
-const C_FALLBACK_AGE4 = [492, 474, 5, 24] as const;
+const C_FALLBACK_AGE4 = [492, 474, 5, 2701, 24] as const;
 
 export function classifyAntiRamColumn(civ: string): AntiRamColumnKey {
   if (COL_A_SET.has(civ)) return 'A';
@@ -172,7 +172,11 @@ export function resolveCivAntiRamRole(core: Core, trees: Trees, civ: string, age
       break;
     }
   }
-  const mechShort = picked === 5 ? '帝王火枪回落' : picked === 474 || picked === 39 ? '常规骑射对照' : '纯穿刺常规远程';
+  const mechShort =
+    picked === 5 ? '帝王火枪回落'
+    : picked === 474 || picked === 39 ? '常规骑射对照'
+    : picked === 2701 ? '常规骑弩对照'
+    : '纯穿刺常规远程';
   return {
     civEn: civ,
     column: 'C',
@@ -405,6 +409,13 @@ export function buildAntiRamWarnings(opts: {
         id: 'warn-c-generic',
         tone: 'danger',
         text: '单兵每击仅 1 伤，无法独自守墙。补近战、僧侣或城堡，或提早请队友支援。',
+      });
+    }
+    if (civ === 'Saxons') {
+      out.push({
+        id: 'warn-saxons-stc',
+        tone: 'warn',
+        text: '撒克逊徒步士兵折价默认按开局保底 1 座 TC（-5%）计入；控 0–4 座 TC/城堡时单靶场需 10–8 民（城堡）/ 13–10 民（帝王），可点页尾「生产与费用」按实控座数精调。',
       });
     }
   } else if (role.column === 'A') {

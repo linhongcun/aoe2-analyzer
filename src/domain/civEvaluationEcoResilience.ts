@@ -102,6 +102,23 @@ export function scoreLandCostDiscounts(
     const bonText = typeof d.idx === 'number' ? civ.bon[d.idx] : undefined;
     addF(bonText ? `造价折扣：${bonText}` : `造价折扣（最高 -${Math.round(bestDrop * 100)}%）`);
   }
+  const sf = ctx.eco.civSupply?.saxonsFootDiscount;
+  if (sf && civ.en === sf.civ && age >= sf.age && sf.stepDiscount > 0) {
+    const sfLandUnits = new Set<number>();
+    for (const u of ctx.core.units) {
+      if (u.id === VILLAGER_ID || u.id === MULE_CART_ID || u.b === 45 || u.id === 13) continue;
+      if (!u.civs.includes(civ.en) || trainingUnitAge(civ.en, u.id, u.age) > age) continue;
+      const cls = u.datClass ?? ctx.eco.units[u.id]?.class;
+      if (cls !== undefined && sf.targetClasses.includes(cls)) sfLandUnits.add(u.id);
+    }
+    if (sfLandUnits.size > 0) {
+      const drop = sf.stepDiscount;
+      f5 += sfLandUnits.size >= 50 ? Math.min(1.4, drop * 4.5) : sfLandUnits.size >= 10 ? Math.min(1.1, drop * 3.8) : Math.min(0.6, drop * 2.0);
+      const bonText = civ.bon.find((l) => l.includes('徒步士兵')) ?? civ.bon[1];
+      const basePct = Math.round(drop * 100);
+      addF(bonText ? `造价折扣（Tech ${sf.tech}，1 座初始 TC 保底 -${basePct}%）：${bonText}` : `造价折扣（Tech ${sf.tech}，1 座初始 TC 保底 -${basePct}%）`);
+    }
+  }
   const bldgFlat = activeEcoRows.flatMap((r) => r.effects).filter((e) => e.kind === 'attr' && e.attr === 'woodCost' && e.op === 'add' && (e.v ?? 0) < 0);
   if (bldgFlat.length > 0 && f5 < 0.8) { f5 += Math.min(0.8, 0.3 + Math.min(5, bldgFlat.length) * 0.1); addF('建筑木材固定折价'); }
   if (goldState === 'full' && hasEcoRes(activeEcoRows, 241)) { f5 += 0.65; addF('采石额外返还黄金'); }
@@ -148,6 +165,7 @@ export function collectEcoUnmodeled(
   const addUnm = (s: string) => pushUnique(unmodeled, s);
   const hasVineyards = civEn === 'Burgundians' && (ctx.core.techById[754]?.age ?? 99) <= age;
   const hasFlemish = civEn === 'Burgundians' && (ctx.core.techById[755]?.age ?? 99) <= age;
+  const sf = ctx.eco.civSupply?.saxonsFootDiscount;
   const rules: readonly [boolean, string][] = [
     [civEn === 'Khmer', '免交付农田精确采集率曲线未在真实采集模型中量化；房屋可驻扎 5 名村民'],
     [civEn === 'Mayans' && [...resIds].some((id) => MAYAN_LONGEVITY_RES.has(id)), '资源持续时间 +15%（储量延长与采集速率修正成对出现，未压入单标量）'],
@@ -167,6 +185,12 @@ export function collectEcoUnmodeled(
     [bon.some((l) => /军事生产建筑和码头建成后/.test(l)), '军事建筑与码头建成获得 +55 食物的爆兵节奏未压入单标量'],
     [hasFcEcoAura, '强化教堂范围采集光环覆盖率取决于基地布局，未压入单标量'],
     [!!popTech, popTech ? `${popTech.zh}（村民/僧侣人口占用 −${popTech.reductionPct}%）按 200 人口满编估算，未实测客户端小数人口取整与实战兵农配比` : ''],
+    [
+      !!sf && civEn === sf.civ && age >= sf.age,
+      sf
+        ? `控 2–${sf.maxStacks} 座城镇中心/城堡时徒步士兵折价最高可扩至 -${Math.round(sf.stepDiscount * sf.maxStacks * 100)}%（经济轴仅按 1 座初始 TC 保底 -${Math.round(sf.stepDiscount * 100)}% 计入）`
+        : '',
+    ],
   ];
   for (const [ok, text] of rules) if (ok) addUnm(text);
   return unmodeled.slice(0, 3);

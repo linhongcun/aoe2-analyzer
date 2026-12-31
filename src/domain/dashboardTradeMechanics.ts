@@ -128,7 +128,7 @@ export function buildTeamTradeMechanics(civList: readonly Civ[], core: Core, tre
       costLabel: fmtCost(caravan.cost),
       effectText: caravan.desc,
       availabilityNote,
-      caveat: null,
+      caveat: '瓦兰吉人文明加成（Tech 1490，前置篷车 48，仅自身生效）使篷车效果 +50%，对贸易车（128）与贸易船（17）叠乘 ×1.0835 移动速度与工作速率，总提速 +30.02%（约 +30%，与科技模拟器实算一致）。',
       href: '/tech/48',
     });
   }

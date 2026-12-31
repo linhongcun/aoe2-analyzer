@@ -308,6 +308,7 @@ export function computeAntiRamProductionLedger(
     walk: DEFAULT_PRODUCTION.walk,
     farm: DEFAULT_PRODUCTION.farm,
     rows: [{ unit: trainUnitId, building: buildingId, count: String(count) }],
+    ...(civ === 'Saxons' ? { saxonTcCastles: 1 } : {}),
   };
   const res = calculateProduction({ core, trees }, cfg);
   const line = res.lines[0];

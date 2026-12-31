@@ -1,5 +1,6 @@
 /** 经济看板板块 A：无粮兵线、无金转化科技、单位造价折扣的确定性扫描。 */
 import { civs } from '../data';
+import { ECO } from '../data/eco';
 import { litTreeIds, trainingUnitAge } from './availabilityAge';
 import { discountedCost } from './costDiscount';
 import { collapseRankingForSummary, type CollapsedRanking, type EconomyContext } from './dashboardEconomyTypes';
@@ -210,12 +211,16 @@ function productionTechsForUnit(ctx: EconomyContext, civ: string, age: number, u
 
 function scanDiscountAge(ctx: EconomyContext, age: 2 | 3 | 4): UnitDiscountRow[] {
   const byGroup = new Map<string, UnitDiscountRow[]>();
+  const sf = ECO.civSupply?.saxonsFootDiscount;
+  const saxonsStcFor = (civEn: string) =>
+    sf && civEn === sf.civ && age >= sf.age ? (age === 2 ? 1 : sf.maxStacks) : 0;
   for (const civ of civs) {
-    if (!DAT.costDiscounts?.[civ.en]?.length) continue;
+    const saxonsStc = saxonsStcFor(civ.en);
+    if (!DAT.costDiscounts?.[civ.en]?.length && saxonsStc === 0) continue;
     const litUnits = litTreeIds(ctx.trees, civ.en, 'u');
     for (const unit of ctx.core.units) {
       if (!unit.civs.includes(civ.en) || !litUnits.has(unit.id) || trainingUnitAge(civ.en, unit.id, unit.age) > age) continue;
-      const discount = discountedCost(unit, civ.en, age);
+      const discount = discountedCost(unit, civ.en, age, saxonsStc > 0 ? { saxonsControlled: saxonsStc } : undefined);
       if (!discount.applied.length) continue;
       const techs = productionTechsForUnit(ctx, civ.en, age, unit);
       const buildings = productionBuildings(ctx, { civ: civ.en, age, techs: [...techs], walk: 3, farm: 1, rows: [] }, unit);
@@ -238,8 +243,8 @@ function scanDiscountAge(ctx: EconomyContext, age: 2 | 3 | 4): UnitDiscountRow[]
         }
       }
       const key = `${civ.en}|${discount.applied
-        .map((item) => item.idx ?? -1)
-        .sort((a, b) => a - b)
+        .map((item) => (sf && item.idx === null && item.techs.includes(sf.tech) ? `t${sf.tech}` : String(item.idx ?? -1)))
+        .sort()
         .join('+')}`;
       const row: UnitDiscountRow = {
         civ: civ.en,
@@ -247,7 +252,9 @@ function scanDiscountAge(ctx: EconomyContext, age: 2 | 3 | 4): UnitDiscountRow[]
         age,
         bonusKey: key,
         label: discount.applied.map((i) => i.label).join(' + '),
-        nominalText: discount.applied.map((i) => i.text).join('；'),
+        nominalText: discount.applied
+          .map((i) => (sf && i.idx === null && i.techs.includes(sf.tech) ? (civ.bon[1] ?? i.text) : i.text))
+          .join('；'),
         representativeUnit: unit,
         representativeBuilding: buildings[0] ?? unit.b,
         unitCount: 1,
@@ -270,6 +277,7 @@ function scanDiscountAge(ctx: EconomyContext, age: 2 | 3 | 4): UnitDiscountRow[]
   return [...byGroup.values()].map((rows) => {
     rows.sort((a, b) => b.totalPct - a.totalPct || b.singlePct - a.singlePct || a.representativeUnit.id - b.representativeUnit.id);
     const best = { ...rows[0]!, unitCount: rows.length };
+    const bestStc = saxonsStcFor(best.civ);
     best.productionHref = `/production?${encodeProduction({
       civ: best.civ,
       age,
@@ -277,6 +285,7 @@ function scanDiscountAge(ctx: EconomyContext, age: 2 | 3 | 4): UnitDiscountRow[]
       farm: 1,
       techs: [...best.techs],
       rows: [{ unit: best.representativeUnit.id, building: best.representativeBuilding, count: '1' }],
+      ...(bestStc > 0 ? { saxonTcCastles: bestStc } : {}),
     })}`;
     return best;
   });
