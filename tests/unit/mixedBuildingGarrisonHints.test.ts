@@ -1,13 +1,27 @@
 /**
  * issue 2586：18 国炮塔驻军候选徽标、条顿炮塔/瞭望箭塔增弹阈值、强化教堂圣物与纯数据光环置后提醒单测。
  */
+import { createElement, createRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
+import { mixedFight, MIXED_RULE } from '../../src/domain/mixedFight';
+import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d';
 import { compileSim2dBuildingSlot } from '../../src/domain/sim2dBuildingAdapter';
+import { MixedResult } from '../../src/features/duel/components/MixedResult';
 import { getMixedBuildingGarrisonCandidates } from '../../src/features/duel/logic/mixedBuildings';
+import { buildMixedSimBuildings } from '../../src/features/duel/logic/mixedBuildingsSanitize';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
 import { detectMixedAuraFrontlineHint } from '../../src/features/duel/logic/mixedFormationView';
 import { isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
+import {
+  buildSim2dKiteSummary,
+  buildSim2dRowInput,
+  deriveSim2dOpeningSummary,
+  formatSim2dFallback,
+  type DuelResolvedOutcome,
+} from '../../src/features/duel/logic/sim2dAdapter';
 import { ctx } from './helpers';
 
 const gctx = { core: CORE, trees: ctx.trees };
@@ -120,5 +134,77 @@ describe('issue 2586: pure data-driven aura frontline hint', () => {
       rows: [{ uid: '1954', qty: '1' }, { uid: '1951', qty: '40' }],
     }, 'a');
     expect(detectMixedAuraFrontlineHint(fallbackV, 'a', 0, true)).toBeNull();
+  });
+});
+
+describe('MixedResult opponentHasBuildings forwarding (2D and analytic-fallback)', () => {
+  const renderMixed = (
+    mixInput: Parameters<typeof MixedResult>[0]['input'],
+    outcome: DuelResolvedOutcome,
+  ) => {
+    const [mA, mB] = [resolveMixedSide(ctx, CORE, mixInput.a, 'a'), resolveMixedSide(ctx, CORE, mixInput.b, 'b')];
+    return renderToStaticMarkup(createElement(StaticRouter, { location: '/duel?m=mix' }, createElement(MixedResult, {
+      outcome, input: mixInput, a: mA, b: mB, friendlyFireOnAllies: true,
+      formatUnitLabel: (u) => u.zh, headingRef: createRef<HTMLHeadingElement>(), onEdit: () => {}, onShare: () => {},
+    })));
+  };
+
+  it('forwards opponentHasBuildings across 2D pure building, 2D pure land, and over-cap analytic fallback', () => {
+    const pureBldgInput = {
+      rule: MIXED_RULE, data: '188329',
+      a: { civ: 'Danes', age: '4', techs: [], rows: [{ uid: '2712', qty: '2' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [], buildings: [{ bid: '82', pos: 'rear' as const }] },
+    };
+    const [pbA, pbB] = [resolveMixedSide(ctx, CORE, pureBldgInput.a, 'a'), resolveMixedSide(ctx, CORE, pureBldgInput.b, 'b')];
+    const pbSim = runSim2d({
+      a: [buildSim2dRowInput(pbA.rows[0]!.resolved!, 2)],
+      b: [],
+      buildings: buildMixedSimBuildings(pbA, pbB),
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false },
+    });
+    if (pbSim.status !== 'ok') throw new Error(`expected ok pure bldg sim2d: ${pbSim.status}`);
+    const pbHtml = renderMixed(pureBldgInput, {
+      engineKind: 'sim2d', configSig: 'joms-bldg-sim2d', seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, stickySummary: null,
+      sim2d: { summary: pbSim.summary, replay: undefined, viewModel: undefined, kiteSummary: buildSim2dKiteSummary(pbSim.summary, [], [], undefined), opening: deriveSim2dOpeningSummary(pbSim.summary), replayUnavailable: true },
+    });
+    expect(pbHtml).toContain('充能远程攻击');
+    expect(pbHtml).toContain('火炬弹丸');
+
+    const pureLandInput = {
+      rule: MIXED_RULE, data: '188329',
+      a: { civ: 'Danes', age: '4', techs: [], rows: [{ uid: '2712', qty: '2' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '2' }] },
+    };
+    const [plA, plB] = [resolveMixedSide(ctx, CORE, pureLandInput.a, 'a'), resolveMixedSide(ctx, CORE, pureLandInput.b, 'b')];
+    const plSim = runSim2d({
+      a: [buildSim2dRowInput(plA.rows[0]!.resolved!, 2)],
+      b: [buildSim2dRowInput(plB.rows[0]!.resolved!, 2)],
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false },
+    });
+    if (plSim.status !== 'ok') throw new Error(`expected ok pure land sim2d: ${plSim.status}`);
+    const plHtml = renderMixed(pureLandInput, {
+      engineKind: 'sim2d', configSig: 'joms-land-sim2d', seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, stickySummary: null,
+      sim2d: { summary: plSim.summary, replay: undefined, viewModel: undefined, kiteSummary: buildSim2dKiteSummary(plSim.summary, [], [], undefined), opening: deriveSim2dOpeningSummary(plSim.summary), replayUnavailable: true },
+    });
+    expect(plHtml).not.toContain('充能远程攻击');
+    expect(plHtml).not.toContain('火炬弹丸');
+
+    const fbInput = {
+      rule: MIXED_RULE, data: '188329',
+      a: { civ: 'Danes', age: '4', techs: [], rows: [{ uid: '2712', qty: '1' }] },
+      b: { civ: 'Franks', age: '4', techs: [], rows: [{ uid: '569', qty: '121' }], buildings: [{ bid: '82', pos: 'rear' as const }] },
+    };
+    const [fbA, fbB] = [resolveMixedSide(ctx, CORE, fbInput.a, 'a'), resolveMixedSide(ctx, CORE, fbInput.b, 'b')];
+    const fbRes = mixedFight(
+      [{ uid: 2712, count: 1, fighter: fbA.rows[0]!.resolved!.F }],
+      [{ uid: 569, count: 121, fighter: fbB.rows[0]!.resolved!.F }],
+    );
+    const fbHtml = renderMixed(fbInput, {
+      engineKind: 'analytic-fallback', configSig: 'joms-bldg-fb', seed: SIM2D_DEFAULT_SEED, isCustomSeed: false, stickySummary: null,
+      mixedFallback: fbRes,
+      fallbackNotice: formatSim2dFallback({ status: 'fallback', reason: 'over-unit-cap', side: 'b', limit: 120, message: 'B 方超限' }, 1, 122),
+    });
+    expect(fbHtml).toContain('充能远程攻击');
+    expect(fbHtml).toContain('火炬弹丸');
   });
 });

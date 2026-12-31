@@ -35,6 +35,7 @@ import {
   toggleSiegeTech,
   type SiegeTargetAge,
 } from '../../src/domain/siege';
+import { siegeBoundaryNotes } from '../../src/domain/siegeCatalog';
 import { computeSiegeBudgetCompare, type SiegeBudgetCompareInput } from '../../src/domain/siegeBudgetCompare';
 import { buildSiegeDuelHref, collectDefenseBuildingCombatTechIds } from '../../src/domain/siegeDuelLink';
 import { SIM2D_DEFENSE_BUILDING_IDS } from '../../src/domain/sim2d/buildingTypes';
@@ -466,6 +467,28 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
       expect(jurUnb.code).toBe('unbreakable');
       expect(jurUnb.unbreakable?.minimumDamageFloor).toBe(true);
       expect(jurUnb.unbreakable?.damageBreakdown.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('siegeBoundaryNotes 仅对约姆斯维京等对建筑远程充能单位输出边界提示且不误伤龟甲船', () => {
+    const torchNote = '未计入对建筑的 3 格远程充能攻击（火炬弹丸），当前仅按近战贴脸拆建口径估算。';
+    const fallbackNote = '未计入对建筑的远程充能攻击，当前仅按基础主攻击拆建口径估算。';
+    expect(siegeBoundaryNotes(CORE.unitById[2711]!, 'Danes')).toEqual([torchNote]);
+    expect(siegeBoundaryNotes(CORE.unitById[2712]!, 'Danes')).toEqual([torchNote]);
+    expect(siegeBoundaryNotes({ ...CORE.unitById[2711]!, chargeEvent: undefined }, 'Danes')).toEqual([fallbackNote]);
+    expect(siegeBoundaryNotes({ ...CORE.unitById[2711]!, chargeEvent: 0 }, 'Danes')).toEqual([fallbackNote]);
+    expect(siegeBoundaryNotes({ ...CORE.unitById[2711]!, rng: 2 }, 'Danes')).toEqual([fallbackNote]);
+
+    const hits = CORE.units
+      .filter((u) => siegeBoundaryNotes(u, 'Danes').some((n) => n.startsWith('未计入对建筑的')))
+      .map((u) => u.id)
+      .sort((a, b) => a - b);
+    expect(hits).toEqual([2711, 2712]);
+    for (const id of [831, 832]) {
+      expect(siegeBoundaryNotes(CORE.unitById[id]!, 'Koreans').some((n) => n.startsWith('未计入对建筑的'))).toBe(false);
+    }
+    for (const u of CORE.units.filter((x) => x.chargeType === 6 && x.id !== 2711 && x.id !== 2712)) {
+      expect(siegeBoundaryNotes(u, u.civs[0] ?? 'Danes').some((n) => n.startsWith('未计入对建筑的')), String(u.id)).toBe(false);
     }
   });
 });

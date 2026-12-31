@@ -25,6 +25,7 @@ export interface UnmodeledMechanism {
 export interface DuelUnmodeledInput {
   side: 'a' | 'b'; badge: string; unit: Unit; civ: string; age: number; selectedTechs: readonly Tech[]; rowIndex?: number; count?: number;
   readonly fighter?: Fighter;
+  readonly opponentHasBuildings?: boolean;
 }
 export interface DuelUnmodeledEntry {
   side: 'a' | 'b'; badge: string; unit: Unit; civ: string; mechanisms: UnmodeledMechanism[]; rowIndex?: number; count?: number;
@@ -124,6 +125,7 @@ const SIMPLE_CHARGE_MAP: Readonly<Record<number, readonly [string, string, Sim2d
 function detectChargeMechanism(
   unit: Pick<Unit, 'chargeType' | 'chargeEvent' | 'chargeMultiProjectiles' | 'chargeTarget' | 'cls'>,
   opponents?: readonly Unit[],
+  opponentHasBuildings?: boolean,
 ): UnmodeledMechanism | null {
   const ct = unit.chargeType ?? 0;
   if (!Number.isFinite(ct) || ct <= 0) return null;
@@ -135,11 +137,27 @@ function detectChargeMechanism(
       : mech('charge', '充能特殊机制', '当前未计入该单位的充能特殊机制（非普通攻击增伤）；实战接敌或技能表现可能偏离此处估算。');
   }
   if (ct === 6 || ct === 7) {
-    if (!allowsRangedChargeTarget(unit, opponents)) return null;
+    if (!allowsRangedChargeTarget(unit, opponents, opponentHasBuildings)) return null;
     const rcMechId: Sim2dSpecialMechId | undefined = isModeledLandRangedCharge(unit) ? 'ranged-charge' : undefined;
-    return unit.chargeMultiProjectiles === true
-      ? mech('charge', '充能多箭齐射', '当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射；实战爆发输出通常高于此处估算。', undefined, rcMechId)
-      : mech('charge', '充能远程攻击', '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。', undefined, rcMechId);
+    if (unit.chargeMultiProjectiles === true) {
+      return mech('charge', '充能多箭齐射', '当前仅按基础单次主攻击逐击结算，未计入充能多弹丸齐射；实战爆发输出通常高于此处估算。', undefined, rcMechId);
+    }
+    const target = unit.chargeTarget;
+    const hasShipOpponent = opponents?.some((o) => o.cls.includes(16)) ?? false;
+    const buildingChargeOnly =
+      typeof target === 'number' &&
+      Number.isInteger(target) &&
+      target > 0 &&
+      (target & 0xbf) === 0 &&
+      (target & 0x100) !== 0 &&
+      opponentHasBuildings === true &&
+      !hasShipOpponent;
+    const detail = buildingChargeOnly
+      ? typeof unit.chargeEvent === 'number' && unit.chargeEvent > 0
+        ? `当前仅按基础主攻击逐击结算，未计入对建筑的 ${unit.chargeEvent} 格远程充能攻击（火炬弹丸）；实战拆建输出或压制能力可能高于此处估算。`
+        : '当前仅按基础主攻击逐击结算，未计入对建筑的远程充能攻击；实战拆建输出或压制能力可能高于此处估算。'
+      : '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。';
+    return mech('charge', '充能远程攻击', detail, undefined, rcMechId);
   }
   return mech('charge', '充能特殊机制', '当前未计入该单位的充能特殊机制；实战表现可能偏离此处估算。');
 }
@@ -152,10 +170,10 @@ function formatTechChargeMechanism(base: UnmodeledMechanism, tech: Tech): Unmode
 }
 
 export function detectUnitUnmodeled(input: {
-  unit: Unit; civ: string; age: number; selectedTechs: readonly Tech[]; allies?: readonly Unit[]; opponents?: readonly Unit[];
+  unit: Unit; civ: string; age: number; selectedTechs: readonly Tech[]; allies?: readonly Unit[]; opponents?: readonly Unit[]; opponentHasBuildings?: boolean;
   omitModeledMeleeTrample?: boolean; omitModeledRangedSplash?: boolean; omitModeledPassThrough?: boolean;
 }): UnmodeledMechanism[] {
-  const { unit, civ, age, selectedTechs, allies, opponents, omitModeledMeleeTrample = false, omitModeledRangedSplash = false, omitModeledPassThrough = false } = input;
+  const { unit, civ, age, selectedTechs, allies, opponents, opponentHasBuildings, omitModeledMeleeTrample = false, omitModeledRangedSplash = false, omitModeledPassThrough = false } = input;
   const out: UnmodeledMechanism[] = [];
   const activeCivBonuses = getActiveCivBonuses(civ, age, selectedTechs);
   let civMask = 0, techMask = 0;
@@ -170,14 +188,14 @@ export function detectUnitUnmodeled(input: {
   };
 
   // 1. 充能机制
-  const charge = detectChargeMechanism(unit, opponents);
+  const charge = detectChargeMechanism(unit, opponents, opponentHasBuildings);
   if (charge) out.push(charge);
   const techChargeById = new Map<number, TechChargeGrant>();
   forTechBit(16, (tech, eco) => {
     const grant = resolveTechChargeGrant(eco, unit.id, unit.chargeType ?? 0);
     if (!grant) return;
     techChargeById.set(tech.id, grant);
-    const granted = detectChargeMechanism({ chargeType: grant.chargeType, chargeEvent: grant.chargeEvent, chargeMultiProjectiles: false, chargeTarget: unit.chargeTarget, cls: unit.cls }, opponents);
+    const granted = detectChargeMechanism({ chargeType: grant.chargeType, chargeEvent: grant.chargeEvent, chargeMultiProjectiles: false, chargeTarget: unit.chargeTarget, cls: unit.cls }, opponents, opponentHasBuildings);
     if (granted) out.push(formatTechChargeMechanism(granted, tech));
   });
 

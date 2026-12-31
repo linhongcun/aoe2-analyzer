@@ -21,6 +21,7 @@ import {
   type UnmodeledKind,
 } from '../../src/domain/duelUnmodeled';
 import { partitionDuelSpecialMechanisms } from '../../src/domain/duelUnmodeledPartition';
+import { allowsRangedChargeTarget } from '../../src/domain/duelUnmodeledEco';
 import { SIM2D_SPECIAL_MECH_ORDER } from '../../src/domain/sim2d/types';
 import { projectSubformUnit } from '../../src/domain/unitForm';
 import { SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
@@ -419,5 +420,106 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       'sim2d',
     );
     expect(jomsVsShip.unmodeled.flatMap((e) => e.mechanisms).some((m) => m.kind === 'charge' && m.sim2dMechId === undefined)).toBe(true);
+  });
+
+  it('allowsRangedChargeTarget 与 collectDuelUnmodeled 7 态真值表及建筑+船只混编边界', () => {
+    const torchDetail = '当前仅按基础主攻击逐击结算，未计入对建筑的 3 格远程充能攻击（火炬弹丸）；实战拆建输出或压制能力可能高于此处估算。';
+    const buildingFallbackDetail = '当前仅按基础主攻击逐击结算，未计入对建筑的远程充能攻击；实战拆建输出或压制能力可能高于此处估算。';
+    const genericDetail = '当前仅按基础主攻击逐击结算，未计入充能远程攻击；实战输出或压制能力可能高于此处估算。';
+    const paladin = byId[569]!;
+    const galleon = byId[442]!;
+    const galley = byId[539]!;
+    const fireShip = byId[532]!;
+    const vg = byId[2704]!;
+    const siphons = techById[909]!;
+    const gothikon = techById[1474]!;
+
+    for (const id of [2711, 2712] as const) {
+      const u = byId[id]!;
+      // 1. 纯防御建筑（opponents=[], opponentHasBuildings=true）
+      expect(allowsRangedChargeTarget(u, [], true), `${id}:pure-bldg`).toBe(true);
+      const pureBldg = collectDuelUnmodeled([{ side: 'a', badge: 'A1', unit: u, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: true }]);
+      expect(pureBldg).toHaveLength(1);
+      expect(pureBldg[0]!.mechanisms).toEqual([
+        { kind: 'charge', pill: '充能远程攻击', detail: torchDetail },
+      ]);
+      // 缺 chargeEvent 兜底文案
+      const noEvt = collectDuelUnmodeled([{ side: 'a', badge: 'A1', unit: { ...u, chargeEvent: undefined }, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: true }]);
+      expect(noEvt[0]!.mechanisms[0]!.detail).toBe(buildingFallbackDetail);
+
+      // 2. 陆军 + 防御建筑混编
+      expect(allowsRangedChargeTarget(u, [paladin], true), `${id}:land+bldg`).toBe(true);
+      const landAndBldg = collectDuelUnmodeled([
+        { side: 'a', badge: 'A1', unit: u, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: true },
+        { side: 'b', badge: 'B1', unit: paladin, civ: 'Franks', age: 4, selectedTechs: [] },
+      ]);
+      expect(landAndBldg.find((e) => e.unit.id === id)?.mechanisms).toEqual([
+        { kind: 'charge', pill: '充能远程攻击', detail: torchDetail },
+      ]);
+
+      // 3. 纯陆军（opponents=[569], opponentHasBuildings=false）
+      expect(allowsRangedChargeTarget(u, [paladin], false), `${id}:pure-land`).toBe(false);
+      expect(collectDuelUnmodeled([
+        { side: 'a', badge: 'A1', unit: u, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: false },
+        { side: 'b', badge: 'B1', unit: paladin, civ: 'Franks', age: 4, selectedTechs: [] },
+      ])).toEqual([]);
+
+      // 4. 船只（opponents=[442/539], opponentHasBuildings=false）
+      for (const ship of [galleon, galley]) {
+        expect(allowsRangedChargeTarget(u, [ship], false), `${id}:ship-${ship.id}`).toBe(true);
+        const vsShip = collectDuelUnmodeled([
+          { side: 'a', badge: 'A1', unit: u, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: false },
+          { side: 'b', badge: 'B1', unit: ship, civ: 'Britons', age: 4, selectedTechs: [] },
+        ]);
+        expect(vsShip.find((e) => e.unit.id === id)?.mechanisms).toEqual([
+          { kind: 'charge', pill: '充能远程攻击', detail: genericDetail },
+        ]);
+      }
+
+      // 5. 无对手上下文（opponents=undefined, opponentHasBuildings=undefined）
+      expect(allowsRangedChargeTarget(u, undefined, undefined), `${id}:no-opp`).toBe(false);
+      expect(detectUnitUnmodeled({ unit: u, civ: 'Danes', age: 4, selectedTechs: [] })).toEqual([]);
+
+      // 边缘情况：船只 + 建筑并存时不误用纯建筑火炬文案
+      expect(allowsRangedChargeTarget(u, [galleon], true), `${id}:ship+bldg`).toBe(true);
+      const shipAndBldg = collectDuelUnmodeled([
+        { side: 'a', badge: 'A1', unit: u, civ: 'Danes', age: 4, selectedTechs: [], opponentHasBuildings: true },
+        { side: 'b', badge: 'B1', unit: galleon, civ: 'Britons', age: 4, selectedTechs: [] },
+      ]);
+      expect(shipAndBldg.find((e) => e.unit.id === id)?.mechanisms).toEqual([
+        { kind: 'charge', pill: '充能远程攻击', detail: genericDetail },
+      ]);
+    }
+
+    // 6. 喷火船 532 + 虹吸管 909（chargeTarget=64）
+    expect(allowsRangedChargeTarget(fireShip, undefined, undefined)).toBe(true);
+    expect(allowsRangedChargeTarget(fireShip, [galleon], false)).toBe(true);
+    expect(allowsRangedChargeTarget(fireShip, [], true)).toBe(false);
+    expect(collectDuelUnmodeled([
+      { side: 'a', badge: 'A1', unit: fireShip, civ: 'Byzantines', age: 4, selectedTechs: [siphons] },
+    ])[0]!.mechanisms.some((m) => m.kind === 'charge')).toBe(true);
+    expect(collectDuelUnmodeled([
+      { side: 'a', badge: 'A1', unit: fireShip, civ: 'Byzantines', age: 4, selectedTechs: [siphons], opponentHasBuildings: false },
+      { side: 'b', badge: 'B1', unit: galleon, civ: 'Britons', age: 4, selectedTechs: [] },
+    ]).find((e) => e.unit.id === 532)?.mechanisms.some((m) => m.kind === 'charge')).toBe(true);
+    expect(collectDuelUnmodeled([
+      { side: 'a', badge: 'A1', unit: fireShip, civ: 'Byzantines', age: 4, selectedTechs: [siphons], opponentHasBuildings: true },
+    ])).toEqual([]);
+
+    // 7. 瓦兰吉卫队 2704 + 哥瑟砍 1474（chargeTarget=127）与龟甲船 831/832（chargeTarget=-1）保持不变
+    for (const [opps, hasBldg] of [[undefined, undefined], [[paladin], false], [[], true], [[galleon], true]] as const) {
+      expect(allowsRangedChargeTarget(vg, opps, hasBldg)).toBe(true);
+      for (const tid of [831, 832] as const) {
+        expect(allowsRangedChargeTarget(byId[tid]!, opps, hasBldg)).toBe(true);
+      }
+    }
+    expect(collectDuelUnmodeled([
+      { side: 'a', badge: 'A1', unit: vg, civ: 'Varangians', age: 4, selectedTechs: [gothikon], opponentHasBuildings: true },
+    ])[0]!.mechanisms.map((m) => [m.pill, m.sim2dMechId])).toEqual([['充能远程攻击 · 哥瑟砍', 'ranged-charge']]);
+    for (const tid of [831, 832] as const) {
+      expect(collectDuelUnmodeled([
+        { side: 'a', badge: 'A1', unit: byId[tid]!, civ: 'Koreans', age: 4, selectedTechs: [], opponentHasBuildings: true },
+      ])[0]!.mechanisms.some((m) => m.kind === 'charge' && m.detail === genericDetail)).toBe(true);
+    }
   });
 });

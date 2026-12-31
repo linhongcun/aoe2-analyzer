@@ -136,12 +136,22 @@ export function siegeEarlyUnlockNote(u: Pick<Unit, 'id' | 'age' | 'zh'>, civ: st
 }
 
 /** 按单位与文明返回需要明示的未建模机制边界提示。 */
-export function siegeBoundaryNotes(u: Pick<Unit, 'id' | 'acc' | 'rng'>, civ: string): string[] {
+export function siegeBoundaryNotes(
+  u: Pick<Unit, 'id' | 'acc' | 'rng' | 'chargeType' | 'chargeTarget' | 'chargeEvent'>,
+  civ: string,
+): string[] {
   const notes: string[] = [];
   if (u.id === 422 || u.id === 548 || u.id === 1746) notes.push('只算主目标，未计邻近溅射。');
   if (u.id === 1948) notes.push('仅计普通攻击，未计蓄力箭雨。');
   if (u.acc === 0 && u.rng > 1) notes.push('按命中估算，实际命中率未核实。');
   if (u.id === 331) notes.push('按展开态持续攻击，未计打包和展开。');
   if (u.id === 1942 && civ === 'Wu') notes.push('未计吴国卧虎副弹。');
+  if (u.chargeType === 6 && typeof u.chargeTarget === 'number' && u.chargeTarget > 0 && (u.chargeTarget & 0x100) !== 0) {
+    notes.push(
+      typeof u.chargeEvent === 'number' && u.chargeEvent > 0 && u.rng === 0
+        ? `未计入对建筑的 ${u.chargeEvent} 格远程充能攻击（火炬弹丸），当前仅按近战贴脸拆建口径估算。`
+        : '未计入对建筑的远程充能攻击，当前仅按基础主攻击拆建口径估算。',
+    );
+  }
   return notes;
 }

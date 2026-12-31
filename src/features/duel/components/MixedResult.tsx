@@ -131,9 +131,10 @@ function MixedResultContent({
 
   const sidePairs = useMemo(() => ([['a', a], ['b', b]] as const), [a, b]);
   const unmodeledEntries = useMemo(
-    () => sidePairs.flatMap(([side, sv]) => sv.rows.flatMap((row, i) =>
-      row.resolved ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), fighter: row.resolved.F, rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1) }] : [],
-    )),
+    () => sidePairs.flatMap(([side, sv]) => sv.rows.flatMap((row, i) => {
+      const opponentHasBuildings = (input[side === 'a' ? 'b' : 'a'].buildings?.length ?? 0) > 0;
+      return row.resolved ? [{ side, badge: `${side.toUpperCase()}${i + 1}`, unit: row.resolved.u, civ: row.resolved.civ, age: row.resolved.age, selectedTechs: selectedTechsOf(row.resolved), assumeHit: fighterUsesAssumeHit(row.resolved.F), fighter: row.resolved.F, rowIndex: i, count: sv.army?.[i]?.count ?? (Number(input[side].rows[i]?.qty) || 1), opponentHasBuildings }] : [];
+    })),
     [sidePairs, input],
   );
   const vgSides = useMemo(
@@ -191,7 +192,7 @@ function MixedResultContent({
           if (gr.isRelic || !gr.resolved || gr.count <= 0) continue;
           const u = gr.resolved.u;
           const garItems = collectDuelUnmodeled(
-            [{ side, badge: side.toUpperCase(), unit: u, civ: gr.resolved.civ, age: gr.resolved.age, selectedTechs: selectedTechsOf(gr.resolved), count: gr.count }],
+            [{ side, badge: side.toUpperCase(), unit: u, civ: gr.resolved.civ, age: gr.resolved.age, selectedTechs: selectedTechsOf(gr.resolved), count: gr.count, opponentHasBuildings: (input[side === 'a' ? 'b' : 'a'].buildings?.length ?? 0) > 0 }],
             { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true },
           );
           const { modeled } = partitionDuelSpecialMechanisms(garItems, { engineMode, activeSim2dMechs: sim?.activeSim2dMechs });
