@@ -186,6 +186,8 @@ export function StrategyFlankAntiRamResults({
             <span className="st-far-kpi-title">持续出兵</span>
             {bldBad ? (
               <strong className="st-far-kpi-val">—（座数待修正）</strong>
+            ) : !prod.available ? (
+              <strong className="st-far-kpi-val">—（产线暂不可用）</strong>
             ) : (
               <strong className="st-far-kpi-val">
                 <span className="num nw">{prod.count} 座</span>{prod.buildingZh}每分 <span className="num nw">{fmt2(prod.perMinTotal)} 名</span>
@@ -194,7 +196,7 @@ export function StrategyFlankAntiRamResults({
               </strong>
             )}
             <span className="st-far-kpi-sub">
-              {bldBad ? '请先修正出兵建筑座数。' : (
+              {bldBad ? '请先修正出兵建筑座数。' : !prod.available ? (prod.unavailableReason ?? '当前条件下产线暂不可用。') : (
                 <>
                   单座训练 <span className="num nw">{fmt1(prod.trainSecSingle)} 秒</span> · 满载约需 <span className="num nw">{prod.totalVillagers} 名村民</span>
                 </>
@@ -266,6 +268,8 @@ export function StrategyFlankAntiRamResults({
             <h3 className="st-far-subblock-title">持续产兵</h3>
             {bldBad ? (
               <p className="st-muted">出兵建筑座数待修正。</p>
+            ) : !prod.available ? (
+              <p className="st-muted">{prod.unavailableReason ?? '当前条件下该单位产线暂不可用。'}</p>
             ) : (
               <>
                 <p className="st-muted-xs">

@@ -31,6 +31,7 @@ import {
   computeAntiRamProductionLedger,
   computeFirstCastleStoneLedger,
   computeImperialResearchLedger,
+  resolveAntiRamProductionTechs,
 } from '../../src/domain/strategyArenaFlankAntiRamEco';
 import { resolveUnitOrFormFromMap } from '../../src/domain/unitForm';
 import { trees } from './helpers';
@@ -324,5 +325,84 @@ describe('strategyArenaFlankAntiRam domain calibrations & 56-civ contract (issue
     // 切时代时：手选冲象保留，匹配新朝默认则省略 tgt
     expect(patchFlankAntiRamAge(new URLSearchParams('tgt=elephant'), 4).nextSp.get('tgt')).toBe('elephant');
     expect(patchFlankAntiRamAge(new URLSearchParams('tgt=ram-imp'), 4).nextSp.has('tgt')).toBe(false);
+  });
+
+  it('closes R1 P1-1: Imperial HC production includes Chemistry 47, never emits fake zeros on unavailable lines', () => {
+    for (const civ of ['Burgundians', 'Spanish', 'Teutons'] as const) {
+      const techs = resolveAntiRamProductionTechs(CORE, trees, civ, 4, 5, 87);
+      expect(techs, `${civ} techs`).toEqual([47, 315]);
+      const prod = computeAntiRamProductionLedger(CORE, trees, civ, 4, 5, 87, 1);
+      expect(prod.available, `${civ} available`).toBe(true);
+      expect(prod.perMinSingle, `${civ} perMin`).toBeCloseTo(2.35, 2);
+      expect(prod.trainSecSingle, `${civ} sec`).toBeCloseTo(25.56, 2);
+      expect(prod.foodCost, `${civ} food`).toBe(45);
+      expect(prod.goldCost, `${civ} gold`).toBe(50);
+      expect(prod.totalVillagers, `${civ} vils`).toBe(11);
+      expect(prod.noFoodCost, `${civ} noFoodCost`).toBe(false);
+    }
+
+    // 全部 56 国 × 两时代比较表单座产速均有效且 > 0
+    for (const age of [3, 4] as const) {
+      const cmp = buildFlankAntiRamComparisonModel({
+        state: { tgt: age === 4 ? 'ram-imp' : 'ram-castle', bld: 1, dtier: 'p50' },
+        age, core: CORE, trees, evidenceByCiv: new Map(),
+      });
+      for (const row of cmp.rows) {
+        expect(row.cells.rate?.kind, `${row.civEn} age=${age}`).toBe('numeric');
+        if (row.cells.rate?.kind === 'numeric') {
+          expect(row.cells.rate.primary.rawValue, `${row.civEn} age=${age}`).toBeGreaterThan(0);
+        }
+      }
+      if (age === 4) {
+        for (const civ of ['Burgundians', 'Spanish', 'Teutons'] as const) {
+          const row = cmp.rows.find((r) => r.civEn === civ)!;
+          expect(row.cells.rate?.kind).toBe('numeric');
+          if (row.cells.rate?.kind === 'numeric') {
+            expect(row.cells.rate.primary.rawValue).toBeCloseTo(2.35, 2);
+          }
+        }
+      }
+    }
+
+    // 缺行/时代不满足时显式标不可用，绝不伪装成 0 产能或“不耗粮”
+    const invalidProd = computeAntiRamProductionLedger(CORE, trees, 'Spanish', 3, 5, 87, 1);
+    expect(invalidProd.available).toBe(false);
+    expect(invalidProd.unavailableReason).toBeTruthy();
+    expect(invalidProd.noFoodCost).toBe(false);
+  });
+
+  it('closes R1 P1-2: full-tech evidence range matches combat.fighter.rng across all 56 civs x both ages', () => {
+    for (const age of [3, 4] as const) {
+      const tgt = age === 4 ? 'ram-imp' : 'ram-castle';
+      const targetFighter = buildTargetFighter(ctx, CORE, resolveTargetSpec(tgt, age));
+      const cmp = buildFlankAntiRamComparisonModel({
+        state: { tgt, bld: 1, dtier: 'p50' },
+        age, core: CORE, trees, evidenceByCiv: new Map(),
+      });
+      for (const row of cmp.rows) {
+        const role = resolveCivAntiRamRole(CORE, trees, row.civEn, age);
+        const combat = evaluateAntiRamCombat(ctx, CORE, row.civEn, age, role.combatUnitId, role.trainUnitId, targetFighter);
+        const basis = row.evidenceItems[0]?.dataBasis ?? '';
+        expect(basis, `${row.civEn} age=${age}`).toContain(`射程 ${combat.fighter.rng}`);
+      }
+      if (age === 4) {
+        expect(cmp.rows.find((r) => r.civEn === 'Cumans')?.evidenceItems[0]?.dataBasis).toContain('射程 6');
+        expect(cmp.rows.find((r) => r.civEn === 'Chinese')?.evidenceItems[0]?.dataBasis).toContain('射程 7');
+        expect(cmp.rows.find((r) => r.civEn === 'Britons')?.evidenceItems[0]?.dataBasis).toContain('射程 11');
+      }
+    }
+  });
+
+  it('closes R1 P2-1: first castle stone deficit adapts per civ (Franks 353, Incas, Sicilians, Tupi)', () => {
+    const fr = computeFirstCastleStoneLedger(CORE, trees, 'Franks', 82);
+    expect(fr.castleStoneCost).toBe(553);
+    expect(fr.needStone).toBe(353);
+    expect(fr.stoneMiningSec).toBeCloseTo(186.2, 1);
+    expect(fr.noneSec).toBeCloseTo(207.6, 1);
+
+    const incas = computeFirstCastleStoneLedger(CORE, trees, 'Incas', 82);
+    expect(incas.needStone).not.toBe(450);
+    const sicilians = computeFirstCastleStoneLedger(CORE, trees, 'Sicilians', 82);
+    expect(sicilians.needStone).not.toBe(450);
   });
 });

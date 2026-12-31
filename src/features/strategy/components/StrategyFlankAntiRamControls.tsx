@@ -131,12 +131,12 @@ export function StrategyFlankAntiRamControls({
 
       <div className="st-field">
         <span className="st-label" id="far-age-label">时代</span>
-        <div id="strategy-age" className="st-seg" role="group" aria-labelledby="far-age-label">
+        <div id="strategy-age" className="st-seg-row" role="group" aria-labelledby="far-age-label">
           {AGE_OPTS.map(([val, label]) => (
             <button
               key={val}
               type="button"
-              className="st-seg-btn"
+              className="st-chip"
               aria-pressed={age === val}
               onClick={() => onChangeShared({ age: val })}
             >
@@ -150,7 +150,7 @@ export function StrategyFlankAntiRamControls({
         <span className="st-label" id="far-tgt-label">攻城目标</span>
         <div
           id="far-tgt"
-          className={`st-seg${tgtErr ? ' is-invalid' : ''}`}
+          className={`st-seg-row${tgtErr ? ' is-invalid' : ''}`}
           role="group"
           aria-labelledby="far-tgt-label"
           aria-invalid={tgtErr ? 'true' : undefined}
@@ -162,7 +162,7 @@ export function StrategyFlankAntiRamControls({
               <button
                 key={val}
                 type="button"
-                className="st-seg-btn"
+                className="st-chip"
                 aria-pressed={active}
                 onClick={() =>
                   commitPatch(
@@ -184,7 +184,7 @@ export function StrategyFlankAntiRamControls({
         <span className="st-label" id="far-bld-label">{bldLabel}</span>
         <div
           id="far-bld"
-          className={`st-seg${bldErr ? ' is-invalid' : ''}`}
+          className={`st-seg-row${bldErr ? ' is-invalid' : ''}`}
           role="group"
           aria-labelledby="far-bld-label"
           aria-invalid={bldErr ? 'true' : undefined}
@@ -196,7 +196,7 @@ export function StrategyFlankAntiRamControls({
               <button
                 key={val}
                 type="button"
-                className="st-seg-btn"
+                className="st-chip"
                 aria-pressed={active}
                 onClick={() =>
                   commitPatch(
@@ -218,7 +218,7 @@ export function StrategyFlankAntiRamControls({
         <span className="st-label" id="far-dtier-label">行军距离</span>
         <div
           id="far-dtier"
-          className={`st-seg${dtierErr ? ' is-invalid' : ''}`}
+          className={`st-seg-row${dtierErr ? ' is-invalid' : ''}`}
           role="group"
           aria-labelledby="far-dtier-label"
           aria-invalid={dtierErr ? 'true' : undefined}
@@ -230,7 +230,7 @@ export function StrategyFlankAntiRamControls({
               <button
                 key={val}
                 type="button"
-                className="st-seg-btn"
+                className="st-chip"
                 aria-pressed={active}
                 onClick={() =>
                   commitPatch(

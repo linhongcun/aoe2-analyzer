@@ -4,7 +4,6 @@
  */
 import { useMemo } from 'react';
 import { civByEn } from '../../../data';
-import { hasLitTreeNode } from '../../../domain/availabilityAge';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import { makeSimContext } from '../../../domain/simulator';
@@ -131,11 +130,16 @@ function buildRenderModel(
       : '满驻 15.0 秒 · 空车 20.0 秒',
   };
 
+  const stoneNeedLabel = snap.stone.needStone > 0
+    ? `6 农补 ${snap.stone.needStone} 石`
+    : '开局石料已够拍堡';
   const card4: StrategyPhysicalCardItem = {
     id: 'far-stone-xbow',
     label: '首堡启动与纯弓缺口',
-    valueText: `${fmt1(snap.stone.stoneMiningSec)}–${fmt1(snap.stone.noneSec)} 秒`,
-    rangeOrCountText: '6 农补 450 石 · 17 弩拆 3 轻冲 53.55 秒',
+    valueText: snap.stone.needStone > 0
+      ? `${fmt1(snap.stone.stoneMiningSec)}–${fmt1(snap.stone.noneSec)} 秒`
+      : '0.0 秒',
+    rangeOrCountText: `${stoneNeedLabel} · 17 弩拆 3 轻冲 53.55 秒`,
   };
 
   // 5 条跨工具深链
@@ -154,18 +158,17 @@ function buildRenderModel(
     },
     true,
   );
-  const prodTechs: number[] = [];
-  if (snap.age === 4 && hasLitTreeNode(trees, civ, 't', 315)) prodTechs.push(315);
-  if (civ === 'Gurjaras' && hasLitTreeNode(trees, civ, 't', 835)) prodTechs.push(835);
-  const prodLink = buildStrategyProductionMultiLink(
-    core,
-    trees,
-    civ,
-    snap.age,
-    [{ unit: snap.role.trainUnitId, building: snap.role.buildingId, count: state.bld }],
-    prodTechs,
-    { note: `带入 ${state.bld} 座${snap.prod.buildingZh}持续生产 ${core.unitById[snap.role.trainUnitId]?.zh ?? ''}。` },
-  );
+  const prodLink = snap.prod.available
+    ? buildStrategyProductionMultiLink(
+        core,
+        trees,
+        civ,
+        snap.age,
+        [{ unit: snap.role.trainUnitId, building: snap.role.buildingId, count: state.bld }],
+        snap.prod.techIds,
+        { note: `带入 ${state.bld} 座${snap.prod.buildingZh}持续生产 ${core.unitById[snap.role.trainUnitId]?.zh ?? ''}。` },
+      )
+    : { href: null, disabledReason: snap.prod.unavailableReason ?? '当前条件下该单位产线暂不可用。' };
   const duelLink = buildStrategyDuelLink(core, trees, {
     a: { civ, age: snap.age, uid: snap.role.combatUnitId, techs: 'f' },
     b: { civ: snap.targetSpec.civ, age: snap.targetSpec.age, uid: snap.targetSpec.uid, techs: [] },

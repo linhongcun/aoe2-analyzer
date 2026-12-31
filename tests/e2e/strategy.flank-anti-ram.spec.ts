@@ -99,6 +99,63 @@ test('56-civ comparison search/filter/assign focus, R1-R8 switching, 5 tool link
   const tools = page.locator('.st-tools-card a.st-tool-link');
   await expect(tools).toHaveCount(5);
 
+  // P2-1：法兰克首堡补石数量与耗时同源取自 353 石（不写死 450 石）
+  await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram&civ=Franks', '#far-verdict-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  const card4 = page.locator('section.st-physical');
+  await expect(card4).toContainText('6 农补 353 石');
+  await expect(card4).not.toContainText('6 农补 450 石');
+
+  // P1-1 & P1-2：帝王勃艮第/西班牙/条顿火枪手单座产能与深链可用 + 满科射程核验
+  await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram&age=4&civ=Spanish', '#far-verdict-heading', {
+    viewport: { width: 1280, height: 900 },
+    waitFonts: true,
+  });
+  await expect(page.locator('#strategy-results')).toContainText('2.35 名');
+  await expect(page.locator('#strategy-results')).toContainText('25.6 秒');
+  await expect(page.locator('#strategy-results')).toContainText('11 名村民');
+  const impCmp = page.locator('#strategy-civ-matrix');
+  await impCmp.getByRole('button', { name: '查看全部 56 国' }).click();
+  for (const hcCiv of ['Spanish', 'Burgundians', 'Teutons'] as const) {
+    await expect(impCmp.locator(`tr[data-civ-en="${hcCiv}"]`)).toContainText('2.35 名/分');
+  }
+  // 满科依据射程（库曼 6、中国 7、不列颠 11）
+  for (const [civEn, expRng] of [['Cumans', '射程 6'], ['Chinese', '射程 7'], ['Britons', '射程 11']] as const) {
+    const evBtn = impCmp.locator(`[data-civ-ev="${civEn}"]`);
+    await evBtn.click();
+    const panelId = await evBtn.getAttribute('aria-controls');
+    await expect(impCmp.locator(`[id="${panelId}"]`)).toContainText(expRng);
+  }
+  // 西班牙「生产与费用」深链落地无「当前不可用：火枪手」报错
+  const spanishProdHref = await page.locator('.st-tools-card a.st-tool-link', { hasText: '生产与费用' }).getAttribute('href');
+  expect(spanishProdHref).toContain('techs=47');
+  expect(spanishProdHref).toContain('315');
+  await page.locator('.st-tools-card a.st-tool-link', { hasText: '生产与费用' }).click();
+  await expect(page).toHaveURL(/#\/production\?/);
+  await expect(page.locator('main')).toContainText('火枪手');
+  await expect(page.locator('main')).not.toContainText('当前不可用：火枪手');
+  await expect(page.locator('main')).toContainText('2.35');
+  // 勃艮第与条顿生产深链均携带化学 47 与征招 315 且己方账与生产落地页均无报错
+  for (const hcCiv of ['Burgundians', 'Teutons'] as const) {
+    await openRoute(page, `/strategy?map=arena&topic=flank-anti-ram&age=4&civ=${hcCiv}`, '#far-verdict-heading', {
+      viewport: { width: 1280, height: 900 },
+      waitFonts: true,
+    });
+    await expect(page.locator('#strategy-results')).toContainText('2.35 名');
+    await expect(page.locator('#strategy-results')).toContainText('25.6 秒');
+    await expect(page.locator('#strategy-results')).toContainText('11 名村民');
+    const prodBtn = page.locator('.st-tools-card a.st-tool-link', { hasText: '生产与费用' });
+    const href = await prodBtn.getAttribute('href');
+    expect(href).toContain('techs=47');
+    expect(href).toContain('315');
+    await prodBtn.click();
+    await expect(page).toHaveURL(/#\/production\?/);
+    await expect(page.locator('main')).toContainText('火枪手');
+    await expect(page.locator('main')).not.toContainText('当前不可用：火枪手');
+  }
+
   // 坏参 ?opp= 与 bld=9：唯一顶部 alert、禁复制、战例与工具区 0 锚点、恢复默认回到 4v4 + 焦点回己方
   await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram&opp=Britons&bld=9', '#strategy-page', {
     viewport: { width: 1280, height: 900 },
@@ -165,8 +222,55 @@ test('mobile 360px/390px natural DOM order, collapsed <= 160px, zero CSS order, 
       await page.evaluate(() => Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined))));
       await nextFrames(page, 4);
       await expectNoHorizontalOverflow(page, `far ${vp.width} ${theme}`);
+      // P2-2：四组 aria-pressed 按钮复用 .st-chip 选中样式，浅/深双主题下选中与未选中背景色清晰区分
+      const chipStyleOk = await page.evaluate(() => {
+        for (const id of ['strategy-age', 'far-tgt', 'far-bld', 'far-dtier']) {
+          const active = document.querySelector<HTMLElement>(`#${id} .st-chip[aria-pressed="true"]`);
+          const inactive = document.querySelector<HTMLElement>(`#${id} .st-chip[aria-pressed="false"]`);
+          if (!active || !inactive) return `${id}: missing chip`;
+          const aBg = getComputedStyle(active).backgroundColor;
+          const iBg = getComputedStyle(inactive).backgroundColor;
+          if (aBg === iBg) return `${id}: same bg ${aBg}`;
+        }
+        return null;
+      });
+      expect(chipStyleOk, `chip active contrast ${vp.width} ${theme}`).toBeNull();
       const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
       expect(axe.violations, `Axe ${vp.width} ${theme}`).toEqual([]);
+    }
+    if (vp.width >= 1280) {
+      // P2-4：桌面己方文明按钮触控高度 >= 44px
+      const civBtnH = await page.locator('#strategy-civ-self').evaluate((el) => el.getBoundingClientRect().height);
+      expect(civBtnH, `desktop civ button height at ${vp.width}`).toBeGreaterThanOrEqual(44);
+    }
+    if (vp.width === 360) {
+      // P2-3：360x800 默认首屏「每轮 15 伤 · 1v1 18.33 秒」底缘完整落在固定底栏上沿之上（免滚动可见）
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await nextFrames(page, 2);
+      const geom = await page.evaluate(() => {
+        const kpi = Array.from(document.querySelectorAll<HTMLElement>('.st-far-kpi-val')).find((el) =>
+          el.textContent?.includes('18.33 秒'),
+        );
+        const dock = document.querySelector<HTMLElement>('.st-dock, .st-mobile-dock, nav[aria-label="主导航"], .bottom-nav, .mobile-nav, footer.mobile-bar');
+        const fixedBottoms = Array.from(document.querySelectorAll<HTMLElement>('*'))
+          .filter((el) => {
+            const cs = getComputedStyle(el);
+            if (cs.position !== 'fixed') return false;
+            const r = el.getBoundingClientRect();
+            return r.height > 20 && r.bottom >= window.innerHeight - 2 && r.top > window.innerHeight / 2;
+          })
+          .map((el) => el.getBoundingClientRect().top);
+        const dockTop = fixedBottoms.length > 0 ? Math.min(...fixedBottoms) : (dock ? dock.getBoundingClientRect().top : window.innerHeight);
+        const kpiRect = kpi?.getBoundingClientRect();
+        return {
+          found: Boolean(kpiRect),
+          kpiBottom: kpiRect?.bottom ?? 9999,
+          dockTop,
+          innerHeight: window.innerHeight,
+        };
+      });
+      expect(geom.found, '360 first screen 18.33s KPI visible').toBe(true);
+      expect(geom.kpiBottom, `360 KPI bottom (${geom.kpiBottom}) <= dockTop (${geom.dockTop})`).toBeLessThanOrEqual(geom.dockTop);
     }
     if (vp.width <= 390) {
       const topH = await page.locator('.st-top-grid').evaluate((el) => el.getBoundingClientRect().height);

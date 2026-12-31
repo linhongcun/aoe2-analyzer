@@ -9,6 +9,7 @@ import { hasLitTreeNode } from './availabilityAge';
 import { researchPrice, researchResolver } from './armyCost';
 import { armyResearchIndex } from './armyResearchRules';
 import { calculateProduction, DEFAULT_PRODUCTION, type ProductionConfig, type ProductionResult } from './production';
+import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import { gatherModel } from './realCost';
 import { makeSimContext } from './simulator';
 import {
@@ -56,6 +57,9 @@ export interface FlankAntiRamResearchLedger {
 }
 
 export interface FlankAntiRamProductionLedger {
+  readonly available: boolean;
+  readonly unavailableReason?: string;
+  readonly techIds: readonly number[];
   readonly buildingId: 82 | 87;
   readonly buildingZh: string;
   readonly count: 1 | 2 | 3;
@@ -265,7 +269,28 @@ export function computeFirstCastleStoneLedger(
   };
 }
 
-/** 第一层：持续产兵供给（走 calculateProduction 开环同源口径，表内恒传 count = 1）。 */
+/** 产能账与「生产与费用」深链共用的生产科技派生（含火枪手化学 47 等前置解锁科技、征招 315、刹帝利 835）。 */
+export function resolveAntiRamProductionTechs(
+  core: Core,
+  trees: Trees,
+  civ: string,
+  age: 3 | 4,
+  trainUnitId: number,
+  buildingId: 82 | 87,
+): number[] {
+  const out = new Set<number>();
+  const unlock = requiredTrainingUnlockTech(trainUnitId, buildingId);
+  if (unlock !== undefined && hasLitTreeNode(trees, civ, 't', unlock)) {
+    const t = core.techById[unlock];
+    if (!t || t.age <= age) out.add(unlock);
+  }
+  if (age === 4 && hasLitTreeNode(trees, civ, 't', 315)) out.add(315); // 征招 Conscription
+  if (civ === 'Gurjaras' && hasLitTreeNode(trees, civ, 't', 835)) out.add(835); // 刹帝利
+  if (civ === 'Cumans' && age === 4 && hasLitTreeNode(trees, civ, 't', 689)) out.add(689);
+  return [...out].sort((a, b) => a - b);
+}
+
+/** 第一层：持续产兵供给（走 calculateProduction 开环同源口径，表内恒传 count = 1；缺行或报错显式标不可用，绝不静默伪零）。 */
 export function computeAntiRamProductionLedger(
   core: Core,
   trees: Trees,
@@ -275,10 +300,7 @@ export function computeAntiRamProductionLedger(
   buildingId: 82 | 87,
   count: 1 | 2 | 3,
 ): FlankAntiRamProductionLedger {
-  const techs: number[] = [];
-  if (age === 4 && hasLitTreeNode(trees, civ, 't', 315)) techs.push(315); // 征招 Conscription
-  if (civ === 'Gurjaras' && hasLitTreeNode(trees, civ, 't', 835)) techs.push(835); // 刹帝利
-  if (civ === 'Cumans' && age === 4 && hasLitTreeNode(trees, civ, 't', 689)) techs.push(689); // 草原畜牧（仅加速步骑？对靶场/马厩，城堡无影响）
+  const techs = resolveAntiRamProductionTechs(core, trees, civ, age, trainUnitId, buildingId);
   const cfg: ProductionConfig = {
     civ,
     age,
@@ -289,18 +311,43 @@ export function computeAntiRamProductionLedger(
   };
   const res = calculateProduction({ core, trees }, cfg);
   const line = res.lines[0];
-  const perMinTotal = line?.perMinute ?? 0;
+  const buildingZh = core.buildingById[buildingId]?.zh ?? (buildingId === 82 ? '城堡' : '靶场');
+  if (res.errors.length > 0 || !line) {
+    return {
+      available: false,
+      unavailableReason: res.errors[0] ?? '当前条件下该单位产线暂不可用。',
+      techIds: techs,
+      buildingId,
+      buildingZh,
+      count,
+      perMinSingle: 0,
+      perMinTotal: 0,
+      trainSecSingle: 0,
+      foodPerMin: 0,
+      woodPerMin: 0,
+      goldPerMin: 0,
+      totalVillagers: 0,
+      noFoodCost: false,
+      foodCost: 0,
+      woodCost: 0,
+      goldCost: 0,
+      rawResult: res,
+    };
+  }
+  const perMinTotal = line.perMinute;
   const perMinSingle = count > 0 ? perMinTotal / count : 0;
-  const trainSecSingle = line?.seconds ?? 0;
-  const foodPerMin = line?.spend.Food ?? 0;
-  const woodPerMin = line?.spend.Wood ?? 0;
-  const goldPerMin = line?.spend.Gold ?? 0;
-  const foodCost = line?.cost.Food ?? 0;
-  const woodCost = line?.cost.Wood ?? 0;
-  const goldCost = line?.cost.Gold ?? 0;
+  const trainSecSingle = line.seconds;
+  const foodPerMin = line.spend.Food;
+  const woodPerMin = line.spend.Wood;
+  const goldPerMin = line.spend.Gold;
+  const foodCost = line.cost.Food ?? 0;
+  const woodCost = line.cost.Wood ?? 0;
+  const goldCost = line.cost.Gold ?? 0;
   return {
+    available: true,
+    techIds: techs,
     buildingId,
-    buildingZh: core.buildingById[buildingId]?.zh ?? (buildingId === 82 ? '城堡' : '靶场'),
+    buildingZh,
     count,
     perMinSingle,
     perMinTotal,

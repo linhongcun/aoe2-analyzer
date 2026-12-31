@@ -102,10 +102,12 @@ export function buildFlankAntiRamComparisonModel(opts: {
       ? `${unitLabel}（城堡按弩手算，帝王解锁弩箭匣）`
       : `${unitLabel} · ${role.mechShort}`;
 
-    const badges: StrategyCivComparisonBadge[] = [
-      { label: prod1.noFoodCost ? '不耗粮' : '耗粮', kind: prod1.noFoodCost ? 'side-yield' : 'neutral' },
-      { label: role.buildingId === 82 ? '城堡' : '靶场', kind: role.buildingId === 82 ? 'system' : 'neutral' },
-    ];
+    const badges: StrategyCivComparisonBadge[] = prod1.available
+      ? [
+          { label: prod1.noFoodCost ? '不耗粮' : '耗粮', kind: prod1.noFoodCost ? 'side-yield' : 'neutral' },
+          { label: role.buildingId === 82 ? '城堡' : '靶场', kind: role.buildingId === 82 ? 'system' : 'neutral' },
+        ]
+      : [{ label: role.buildingId === 82 ? '城堡' : '靶场', kind: role.buildingId === 82 ? 'system' : 'neutral' }];
 
     const atkSummary = Object.entries(combat.fighter.attack)
       .filter(([, v]) => v > 0)
@@ -116,14 +118,17 @@ export function buildFlankAntiRamComparisonModel(opts: {
       ? ` 自身带攻城武器护甲，${targetSpec.shortLabel}打它有 +${combat.targetSiegeBonusAgainstSelf} 伤害，表内仅作理论满输出参考。`
       : '';
     const extraResearchText = research.note ?? `帝王全套战斗研究约 ${research.total.toLocaleString('zh-CN')} 资（一次投入，不计入训练价）。`;
+    const prodEvidenceText = prod1.available
+      ? `单座${prod1.buildingZh}训练 ${fmt1(prod1.trainSecSingle)} 秒（${fmt2(prod1.perMinSingle)} 名/分，${prod1.noFoodCost ? '训练不耗粮' : `耗粮 ${Math.round(prod1.foodCost)}`}）。`
+      : `单座${prod1.buildingZh}产线暂不可用（${prod1.unavailableReason ?? '请核对解锁科技'}）。`;
 
     const calcEvidence: StrategyEvidenceDisclosureItem = {
       id: `far-row:${c.en}:${age}:${state.tgt}`,
       subject: `${c.zh} · ${unitLabel}（${age === 4 ? '帝王' : '城堡'}）`,
       condition: `满科单兵对白板${targetSpec.label}（首发零时刻静态拆车）· 单座${prod1.buildingZh}`,
       dataBasis: [
-        `面板：${Math.round(combat.fighter.hp)} HP，近/远甲 ${combat.fighter.armor['近战'] ?? 0}/${combat.fighter.armor['穿刺'] ?? 0}，攻击（${atkSummary}），射程 ${combat.unit.rng}，周期 ${fmt2(combat.cycleRof)} 秒。`,
-        `拆车：${dmgPart}，1v1 需 ${ttkRaw !== null ? `${fmt1(ttkRaw)} 秒` : '无法单挑'}；单座${prod1.buildingZh}训练 ${fmt1(prod1.trainSecSingle)} 秒（${fmt2(prod1.perMinSingle)} 名/分，${prod1.noFoodCost ? '训练不耗粮' : `耗粮 ${Math.round(prod1.foodCost)}`}）。`,
+        `面板：${Math.round(combat.fighter.hp)} HP，近/远甲 ${combat.fighter.armor['近战'] ?? 0}/${combat.fighter.armor['穿刺'] ?? 0}，攻击（${atkSummary}），射程 ${combat.fighter.rng}，周期 ${fmt2(combat.cycleRof)} 秒。`,
+        `拆车：${dmgPart}，1v1 需 ${ttkRaw !== null ? `${fmt1(ttkRaw)} 秒` : '无法单挑'}；${prodEvidenceText}`,
         extraResearchText,
         hussiteNote ? hussiteNote.trim() : '',
         edgeNote ?? '',
@@ -167,22 +172,24 @@ export function buildFlankAntiRamComparisonModel(opts: {
               },
         rate: invalidParams.has('age')
           ? { kind: 'na', notApplicableReason: '时代待修正' }
-          : {
-              kind: 'numeric',
-              primary: {
-                key: 'ratePerMin',
-                rawValue: prod1.perMinSingle,
-                formattedValue: `${fmt2(prod1.perMinSingle)} 名/分`,
-                unit: '名/分',
-                decimals: 2,
-                direction: 'neutral',
-                baselineId: null,
-                deltaRaw: null,
-                neutral: true,
-                neutralReason: '产速越高，供给压力越大。',
+          : !prod1.available
+            ? { kind: 'na', notApplicableReason: prod1.unavailableReason ?? '当前产线暂不可用' }
+            : {
+                kind: 'numeric',
+                primary: {
+                  key: 'ratePerMin',
+                  rawValue: prod1.perMinSingle,
+                  formattedValue: `${fmt2(prod1.perMinSingle)} 名/分`,
+                  unit: '名/分',
+                  decimals: 2,
+                  direction: 'neutral',
+                  baselineId: null,
+                  deltaRaw: null,
+                  neutral: true,
+                  neutralReason: '产速越高，供给压力越大。',
+                },
+                subNote: `${prod1.noFoodCost ? '不耗粮' : '耗粮'} · ${prod1.buildingZh}`,
               },
-              subNote: `${prod1.noFoodCost ? '不耗粮' : '耗粮'} · ${prod1.buildingZh}`,
-            },
       },
       sideBadges: badges,
       evidenceItems,
