@@ -390,3 +390,169 @@ test.describe('map thumbnail fallback', () => {
     await page.keyboard.press('Escape');
   });
 });
+
+async function waitForScrollStable(page: import('@playwright/test').Page) {
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    let prev = window.scrollY;
+    let same = 0;
+    for (let i = 0; i < 90 && same < 5; i += 1) {
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      const cur = window.scrollY;
+      same = Math.abs(cur - prev) < 0.5 ? same + 1 : 0;
+      prev = cur;
+    }
+  });
+}
+
+async function readResultsBounds(page: import('@playwright/test').Page, headingSel: string) {
+  return page.evaluate((sel) => {
+    const header = document.querySelector('header.topbar')?.getBoundingClientRect();
+    const dockEl = document.querySelector('.tool-head-actions.tool-head-dock-fixed');
+    const dockTop = dockEl ? dockEl.getBoundingClientRect().top : window.innerHeight;
+    const results = document.getElementById('strategy-results')!;
+    const heading = (document.querySelector(sel) ?? results.querySelector('h2, h3, .st-answer-hero'))?.getBoundingClientRect();
+    return {
+      activeId: document.activeElement?.id ?? '',
+      panelHidden: Boolean((document.getElementById('st-controls-panel') as HTMLElement | null)?.hidden),
+      scrollMarginTop: getComputedStyle(results).scrollMarginTop,
+      scrollY: Math.round(window.scrollY),
+      headerBottom: header?.bottom ?? 0,
+      dockTop,
+      headingTop: heading?.top ?? -1,
+      headingBottom: heading?.bottom ?? 9999,
+      resultsTop: results.getBoundingClientRect().top,
+    };
+  }, headingSel);
+}
+
+test('results jump collapses compact controls first, clears sticky header, and keeps pure collapse/Escape intact (issue 2737)', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Desktop & compact widths (light/dark, normal & reduced motion)
+  const deskCases = [
+    { vp: { width: 1440, height: 900 }, margin: '76px', url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', reduced: false, mode: 'collapsed' },
+    { vp: { width: 960, height: 800 }, margin: '76px', url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', reduced: false, mode: 'collapsed' },
+    { vp: { width: 800, height: 844 }, margin: '72px', url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', reduced: false, mode: 'collapsed' },
+    { vp: { width: 800, height: 844 }, margin: '72px', url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', reduced: false, mode: 'expanded-panel' },
+    { vp: { width: 1440, height: 900 }, margin: '76px', url: '/strategy?map=arabia&topic=pocket-cavalry&size=1v1&age=2', heading: '#pk-travel-heading', reduced: true, mode: 'collapsed' },
+    { vp: { width: 800, height: 844 }, margin: '72px', url: '/strategy?map=arabia&topic=pocket-cavalry&size=1v1&age=2', heading: '#pk-travel-heading', reduced: true, mode: 'expanded-dock' },
+  ] as const;
+  for (const dc of deskCases) {
+    await page.emulateMedia({ reducedMotion: dc.reduced ? 'reduce' : 'no-preference' });
+    await openRoute(page, dc.url, '#strategy-results', { viewport: dc.vp, waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await waitForScrollStable(page);
+      if (dc.mode.startsWith('expanded')) {
+        if (await page.locator('#st-controls-panel').isHidden()) {
+          await page.locator('#st-cond-toggle').click();
+          await expect(page.locator('#st-controls-panel')).toBeVisible();
+          await expect(page.locator('#strategy-civ-self')).toBeFocused();
+        }
+        await expect(page.locator('#st-controls-panel')).toBeVisible();
+      } else if (dc.vp.width <= 900 && await page.locator('#st-controls-panel').isVisible()) {
+        await page.locator('#st-cond-toggle').click();
+        await expect(page.locator('#st-controls-panel')).toBeHidden();
+      }
+      if (dc.mode === 'expanded-panel') {
+        const panelBtn = page.getByRole('button', { name: '收起并看结果' });
+        await panelBtn.focus();
+        await page.keyboard.press('Enter');
+      } else {
+        const btn = page.locator('[data-dock-action="primary-nav"]');
+        if (theme === 'dark') {
+          await btn.focus();
+          await page.keyboard.press('Space');
+        } else {
+          await btn.click();
+        }
+      }
+      await waitForScrollStable(page);
+      const b = await readResultsBounds(page, dc.heading);
+      const tag = `${dc.vp.width} ${theme} ${dc.mode}`;
+      expect(b.scrollMarginTop, tag).toBe(dc.margin);
+      expect(b.activeId, tag).toBe('strategy-results');
+      if (dc.vp.width <= 900) expect(b.panelHidden, tag).toBe(true);
+      expect(b.headingTop, `${tag} headingTop>=headerBottom (${b.headingTop} vs ${b.headerBottom})`).toBeGreaterThanOrEqual(b.headerBottom);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Mobile 390x844 & 360x800: pocket-cavalry, relics, plus black-forest & nomad cross-map smoke
+  const mobCases = [
+    { vp: { width: 390, height: 844 }, url: '/strategy?map=arabia&topic=pocket-cavalry&size=1v1&age=2', heading: '#pk-travel-heading', opener: 'dock', submit: 'dock', kb: false },
+    { vp: { width: 360, height: 800 }, url: '/strategy?map=arabia&topic=pocket-cavalry&size=1v1&age=2', heading: '#pk-travel-heading', opener: 'summary', submit: 'panel', kb: true },
+    { vp: { width: 390, height: 844 }, url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', opener: 'summary', submit: 'dock', kb: false },
+    { vp: { width: 360, height: 800 }, url: '/strategy?map=arena&topic=relics', heading: '.st-answer-hero h2', opener: 'dock', submit: 'dock', kb: true },
+    { vp: { width: 390, height: 844 }, url: '/strategy?map=black-forest&topic=chokepoint', heading: '.st-answer-hero h2', opener: 'summary', submit: 'dock', kb: false },
+    { vp: { width: 390, height: 844 }, url: '/strategy?map=nomad&topic=dock-boom', heading: '.st-answer-hero h2', opener: 'summary', submit: 'dock', kb: false },
+  ] as const;
+  for (const mc of mobCases) {
+    await openRoute(page, mc.url, '#strategy-results', { viewport: mc.vp, waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await waitForScrollStable(page);
+      const opener = mc.opener === 'dock' ? page.locator('[data-dock-action="primary-nav"]') : page.locator('#st-cond-toggle');
+      if (mc.kb) { await opener.focus(); await page.keyboard.press('Enter'); } else { await opener.click(); }
+      await expect(page.locator('#st-controls-panel')).toBeVisible();
+      await expect(page.locator('#strategy-civ-self')).toBeFocused();
+      const submit = mc.submit === 'panel' ? page.getByRole('button', { name: '收起并看结果' }) : page.locator('[data-dock-action="primary-nav"]');
+      if (mc.kb) { await submit.focus(); await page.keyboard.press('Space'); } else { await submit.click(); }
+      await waitForScrollStable(page);
+      const b = await readResultsBounds(page, mc.heading);
+      const tag = `${mc.url} ${mc.vp.width} ${theme}`;
+      expect(b.scrollMarginTop, tag).toBe('72px');
+      expect(b.panelHidden, tag).toBe(true);
+      expect(b.activeId, tag).toBe('strategy-results');
+      expect(b.headingTop, `${tag} headingTop>=headerBottom`).toBeGreaterThanOrEqual(b.headerBottom);
+      expect(b.headingBottom, `${tag} headingBottom<=dockTop`).toBeLessThanOrEqual(b.dockTop);
+      if (mc.url.includes('pocket-cavalry')) {
+        const kpiBottom = await page.locator('#strategy-results .st-answer-hero strong').first().evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(kpiBottom, `${tag} primary readout visible`).toBeLessThanOrEqual(b.dockTop);
+      }
+    }
+  }
+
+  // Pure collapse (summary button, panel button) & Escape never scroll to #strategy-results
+  for (const vp of [{ width: 390, height: 844 }, { width: 800, height: 844 }] as const) {
+    await openRoute(page, '/strategy?map=arena&topic=relics', '#strategy-results', { viewport: vp, waitFonts: true });
+    for (const closeMode of ['summary', 'panel', 'escape'] as const) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await waitForScrollStable(page);
+      await page.locator('#st-cond-toggle').click();
+      await expect(page.locator('#st-controls-panel')).toBeVisible();
+      await expect(page.locator('#strategy-civ-self')).toBeFocused();
+      if (closeMode === 'panel') {
+        await page.locator('.st-mobile-controls-actions').getByRole('button', { name: '收起', exact: true }).scrollIntoViewIfNeeded();
+      }
+      await waitForScrollStable(page);
+      const beforeY = await page.evaluate(() => {
+        const w = window as unknown as { __stResScrolls?: number; __origSiv?: typeof HTMLElement.prototype.scrollIntoView };
+        w.__stResScrolls = 0;
+        const orig = HTMLElement.prototype.scrollIntoView;
+        w.__origSiv = orig;
+        HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, ...args) {
+          if (this.id === 'strategy-results') w.__stResScrolls = (w.__stResScrolls ?? 0) + 1;
+          return orig.apply(this, args);
+        };
+        return Math.round(window.scrollY);
+      });
+      if (closeMode === 'panel') await page.locator('.st-mobile-controls-actions').getByRole('button', { name: '收起', exact: true }).click();
+      else if (closeMode === 'summary') await page.locator('#st-cond-toggle').click();
+      else await page.keyboard.press('Escape');
+      await waitForScrollStable(page);
+      const b = await readResultsBounds(page, '.st-answer-hero h2');
+      const resScrolls = await page.evaluate(() => {
+        const w = window as unknown as { __stResScrolls?: number; __origSiv?: typeof HTMLElement.prototype.scrollIntoView };
+        if (w.__origSiv) HTMLElement.prototype.scrollIntoView = w.__origSiv;
+        return w.__stResScrolls ?? 0;
+      });
+      expect(b.panelHidden, `${vp.width} ${closeMode}`).toBe(true);
+      expect(b.activeId, `${vp.width} ${closeMode}`).toBe('st-cond-toggle');
+      expect(resScrolls, `${vp.width} ${closeMode} no strategy-results scrollIntoView`).toBe(0);
+      expect(b.scrollY, `${vp.width} ${closeMode} no downward jump (${beforeY}->${b.scrollY})`).toBeLessThanOrEqual(beforeY + 10);
+    }
+  }
+});

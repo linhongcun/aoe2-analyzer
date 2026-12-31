@@ -310,3 +310,119 @@ test('mobile 360px/390px natural DOM order, collapsed <= 160px, zero CSS order, 
     }
   }
 });
+
+async function settleScroll(page: import('@playwright/test').Page) {
+  await page.evaluate(async () => {
+    await Promise.all(document.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    let prev = window.scrollY;
+    let same = 0;
+    for (let i = 0; i < 90 && same < 5; i += 1) {
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      const cur = window.scrollY;
+      same = Math.abs(cur - prev) < 0.5 ? same + 1 : 0;
+      prev = cur;
+    }
+  });
+}
+
+test('look-results collapses controls before scrolling, clears desktop header, and keeps verdict + key readouts visible (issue 2737)', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Mobile 390x844 & 360x800 light/dark: change to Mongols + unchanged Bengalis, dual openers, pointer & keyboard
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 800 }] as const) {
+    for (const theme of ['light', 'dark'] as const) {
+      await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram', '#far-verdict-heading', { viewport: vp, waitFonts: true });
+      await applyTheme(page, theme);
+      await waitFontsAndFrames();
+      // Case A: bottom dock "改条件" (Enter) -> keep default Bengalis unchanged -> panel "收起并看结果" (Space)
+      await page.locator('[data-dock-action="primary-nav"]').focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#st-controls-panel')).toBeVisible();
+      await expect(page.locator('#strategy-civ-self')).toBeFocused();
+      await page.getByRole('button', { name: '收起并看结果' }).focus();
+      await page.keyboard.press('Space');
+      await settleScroll(page);
+      const unchanged = await measureVerdict('18.33 秒');
+      const tagB = `Bengalis ${vp.width} ${theme}`;
+      expect(unchanged.panelHidden, tagB).toBe(true);
+      expect(unchanged.activeId, tagB).toBe('strategy-results');
+      expect(unchanged.headingTop, `${tagB} headingTop>=headerBottom`).toBeGreaterThanOrEqual(unchanged.headerBottom);
+      expect(unchanged.headingBottom, `${tagB} headingBottom<=dockTop`).toBeLessThanOrEqual(unchanged.dockTop);
+      expect(unchanged.kpiBottom, `${tagB} default kpi visible`).toBeLessThanOrEqual(unchanged.dockTop);
+
+      // Case B: summary bar "改条件" -> switch to Mongols -> bottom dock "看结果"
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleScroll(page);
+      await page.locator('#st-cond-toggle').click();
+      await expect(page.locator('#st-controls-panel')).toBeVisible();
+      await page.locator('.st-far-quick-grid').getByRole('button', { name: '蒙古' }).click();
+      await expect(page.locator('#far-verdict-heading')).toContainText('蒙古突骑拉扯拆车');
+      await page.locator('[data-dock-action="primary-nav"]').click();
+      await settleScroll(page);
+      const mongols = await measureVerdict('15–20');
+      const tagM = `Mongols ${vp.width} ${theme}`;
+      expect(mongols.panelHidden, tagM).toBe(true);
+      expect(mongols.activeId, tagM).toBe('strategy-results');
+      expect(mongols.headingTop, `${tagM} headingTop>=headerBottom`).toBeGreaterThanOrEqual(mongols.headerBottom);
+      expect(mongols.headingBottom, `${tagM} headingBottom<=dockTop`).toBeLessThanOrEqual(mongols.dockTop);
+      expect(mongols.kpiBottom, `${tagM} breach kpi visible`).toBeLessThanOrEqual(mongols.dockTop);
+      const mongolsHelp = await measureVerdict('25.91–28.50');
+      expect(mongolsHelp.kpiBottom, `${tagM} ally arrival kpi visible`).toBeLessThanOrEqual(mongolsHelp.dockTop);
+    }
+  }
+
+  // Desktop 1440x900, 960x800, 800x844 (collapsed & expanded) light/dark + reduced motion
+  for (const spec of [
+    { vp: { width: 1440, height: 900 }, margin: '76px', reduced: false, expand: false },
+    { vp: { width: 960, height: 800 }, margin: '76px', reduced: false, expand: false },
+    { vp: { width: 800, height: 844 }, margin: '72px', reduced: false, expand: false },
+    { vp: { width: 800, height: 844 }, margin: '72px', reduced: true, expand: true },
+  ] as const) {
+    await page.emulateMedia({ reducedMotion: spec.reduced ? 'reduce' : 'no-preference' });
+    await openRoute(page, '/strategy?map=arena&topic=flank-anti-ram', '#far-verdict-heading', { viewport: spec.vp, waitFonts: true });
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await settleScroll(page);
+      if (spec.expand && await page.locator('#st-controls-panel').isHidden()) {
+        await page.locator('#st-cond-toggle').click();
+        await expect(page.locator('#st-controls-panel')).toBeVisible();
+        await expect(page.locator('#strategy-civ-self')).toBeFocused();
+      }
+      await page.locator('[data-dock-action="primary-nav"]').click();
+      await settleScroll(page);
+      const d = await measureVerdict('18.33 秒');
+      const tagD = `${spec.vp.width} ${theme} expand=${spec.expand}`;
+      expect(d.scrollMarginTop, tagD).toBe(spec.margin);
+      expect(d.activeId, tagD).toBe('strategy-results');
+      if (spec.vp.width <= 900) expect(d.panelHidden, tagD).toBe(true);
+      expect(d.headingTop, `${tagD} headingTop>=headerBottom`).toBeGreaterThanOrEqual(d.headerBottom);
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  async function waitFontsAndFrames() {
+    await nextFrames(page, 2);
+  }
+  async function measureVerdict(kpiNeedle: string) {
+    return page.evaluate((needle) => {
+      const header = document.querySelector('header.topbar')?.getBoundingClientRect();
+      const dock = document.querySelector('.tool-head-actions.tool-head-dock-fixed');
+      const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+      const results = document.getElementById('strategy-results')!;
+      const heading = document.getElementById('far-verdict-heading')!.getBoundingClientRect();
+      const kpiEl = Array.from(results.querySelectorAll<HTMLElement>('.st-far-win-value, .st-far-kpi-val'))
+        .find((el) => el.textContent?.includes(needle));
+      const kpiRect = kpiEl?.getBoundingClientRect();
+      return {
+        activeId: document.activeElement?.id ?? '',
+        panelHidden: Boolean((document.getElementById('st-controls-panel') as HTMLElement | null)?.hidden),
+        scrollMarginTop: getComputedStyle(results).scrollMarginTop,
+        headerBottom: header?.bottom ?? 0,
+        dockTop,
+        headingTop: heading.top,
+        headingBottom: heading.bottom,
+        kpiBottom: kpiRect?.bottom ?? 9999,
+      };
+    }, kpiNeedle);
+  }
+});

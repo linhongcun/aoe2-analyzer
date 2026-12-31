@@ -1,6 +1,8 @@
+// @vitest-environment jsdom
 /** 纯单方战略工作台回归与 4,256 组合冷切等价单测（issue 2666）。 */
-import { describe, expect, it } from 'vitest';
-import { createElement } from 'react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
@@ -455,5 +457,122 @@ describe('strategy workbench pure single-civ shell, draft buckets & cold-switch 
     expect(getTopicContent('arena', 'anti-fast-imperial')!.supportedAges).toEqual([2, 3]);
     // Direct external cold open without u at age 2 remains fail-closed
     expect(parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, 'Franks', 2).invalidFields.some((f) => f.param === 'u')).toBe(true);
+  });
+});
+
+describe('strategy results scroll ordering and sticky-header guards (issue 2737)', () => {
+  const originalMatchMedia = window.matchMedia;
+  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+  const emptyModel = {
+    physicalCards: ['f1', 'f2', 'f3', 'f4'].map((id) => ({ id, label: 'c', valueText: '1', rangeOrCountText: '' })) as unknown as readonly [{ id: string; label: string; valueText: string; rangeOrCountText: string }, { id: string; label: string; valueText: string; rangeOrCountText: string }, { id: string; label: string; valueText: string; rangeOrCountText: string }, { id: string; label: string; valueText: string; rangeOrCountText: string }],
+    sampleMetaLine: 'meta', sampleLimitsLines: [], matrixRows56: [], methodologyNotes: [], toolLinks: [],
+    firstErrorFieldId: null, statusAnnouncement: '', copyDisabled: false,
+  };
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    Object.defineProperty(window, 'matchMedia', { configurable: true, writable: true, value: originalMatchMedia });
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, writable: true, value: originalScrollIntoView });
+  });
+  const mockMedia = (compact: boolean, mobileTop: boolean, reducedMotion = false) => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: (query: string) => ({
+        matches: query === '(max-width: 900px)' ? compact : query === '(max-width: 720px)' ? mobileTop : query === '(prefers-reduced-motion: reduce)' ? reducedMotion : false,
+        media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      }),
+    });
+  };
+  const makeShellEl = (open: boolean | undefined, onOpen: (next: boolean) => void) =>
+    createElement(MemoryRouter, { initialEntries: ['/strategy?map=arena&topic=flank-anti-ram'] },
+      createElement(StrategyWorkbenchShell, {
+        shared: { map: 'arena', topic: 'flank-anti-ram', size: '4v4', civ: 'Bengalis', age: 3, civExplicit: false },
+        renderModel: emptyModel, invalidFields: [], notices: [], busyMessage: null, failureBanner: null,
+        controlsSlot: createElement('div', null, createElement('button', { id: 'strategy-civ-self', type: 'button' }, '孟加拉')),
+        resultsSlot: createElement('h2', { id: 'far-verdict-heading' }, '战车要切近战'),
+        onSelectMap: () => {}, onSelectTopic: () => {}, onSelectSize: () => {}, onAssignCivFromMatrix: () => {},
+        onCopyShareUrl: async () => true, shareUrlForManualCopy: '', onResetTopic: () => {},
+        mapTitle: '竞技场战略', mapOptions: [{ mapId: 'arena', title: '竞技场战略', topicCount: 5 }],
+        topicOptions: [{ slug: 'flank-anti-ram', shortTitle: '边路防冲车' }],
+        controlsOpenOverride: open, onControlsOpenChange: onOpen,
+      }),
+    );
+  const renderControlled = (initialOpen: boolean) => {
+    function Wrapper() {
+      const [open, setOpen] = useState<boolean | undefined>(initialOpen);
+      return makeShellEl(open, setOpen);
+    }
+    return render(createElement(Wrapper));
+  };
+
+  it('hides controls panel before calling scrollIntoView and focus on compact expanded state', () => {
+    mockMedia(true, true, false);
+    const events: string[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true, writable: true,
+      value: vi.fn(function (this: HTMLElement, opts?: ScrollIntoViewOptions) {
+        events.push(`scroll:${this.id}:hidden=${String(document.getElementById('st-controls-panel')?.hidden)}:behavior=${opts?.behavior}`);
+      }),
+    });
+    const utils = renderControlled(true);
+    const results = document.getElementById('strategy-results')!;
+    const focusSpy = vi.spyOn(results, 'focus').mockImplementation(function (this: HTMLElement, opts?: FocusOptions) {
+      events.push(`focus:${this.id}:preventScroll=${String(opts?.preventScroll)}`);
+      HTMLElement.prototype.focus.call(this, opts);
+    });
+    fireEvent.click(utils.container.querySelector('[data-dock-action="primary-nav"]')!);
+    expect(document.getElementById('st-controls-panel')?.hidden).toBe(true);
+    expect(events).toEqual(['scroll:strategy-results:hidden=true:behavior=smooth', 'focus:strategy-results:preventScroll=true']);
+    expect(document.activeElement?.id).toBe('strategy-results');
+    expect(focusSpy).toHaveBeenCalledTimes(1);
+    mockMedia(true, true, true);
+    events.length = 0;
+    fireEvent.click(document.getElementById('st-cond-toggle')!);
+    expect(document.getElementById('st-controls-panel')?.hidden).toBe(false);
+    fireEvent.click(utils.getByRole('button', { name: '收起并看结果' }));
+    expect(document.getElementById('st-controls-panel')?.hidden).toBe(true);
+    expect(events).toEqual(['scroll:strategy-results:hidden=true:behavior=auto', 'focus:strategy-results:preventScroll=true']);
+  });
+
+  it('still scrolls and focuses #strategy-results on desktop and compact collapsed states', () => {
+    const scrollSpy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, writable: true, value: scrollSpy });
+    for (const [compact, mobileTop] of [[false, false], [true, false]] as const) {
+      mockMedia(compact, mobileTop);
+      const utils = renderControlled(false);
+      const focusSpy = vi.spyOn(document.getElementById('strategy-results')!, 'focus');
+      expect(document.getElementById('st-controls-panel')?.hidden).toBe(compact);
+      fireEvent.click(utils.container.querySelector('[data-dock-action="primary-nav"]')!);
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+      expect(document.activeElement?.id).toBe('strategy-results');
+      scrollSpy.mockClear();
+      cleanup();
+    }
+  });
+
+  it('does not scroll or focus #strategy-results on pure collapse or Escape, and cancels stale pending intent', () => {
+    mockMedia(true, true);
+    const scrollSpy = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, writable: true, value: scrollSpy });
+    const utils = renderControlled(true);
+    const resultsFocus = vi.spyOn(document.getElementById('strategy-results')!, 'focus');
+    fireEvent.click(utils.container.querySelector('.st-mobile-controls-actions button.st-btn-ghost')!);
+    expect(document.getElementById('st-controls-panel')?.hidden).toBe(true);
+    expect(document.activeElement?.id).toBe('st-cond-toggle');
+    fireEvent.click(document.getElementById('st-cond-toggle')!);
+    fireEvent.keyDown(document.getElementById('strategy-page')!, { key: 'Escape' });
+    expect(document.getElementById('st-controls-panel')?.hidden).toBe(true);
+    expect(document.activeElement?.id).toBe('st-cond-toggle');
+    expect(scrollSpy).not.toHaveBeenCalled();
+    expect(resultsFocus).not.toHaveBeenCalled();
+    cleanup();
+    // Stale pending intent when controlled parent blocks close must be cancelled by Escape
+    const locked = render(makeShellEl(true, () => {}));
+    fireEvent.click(locked.container.querySelector('[data-dock-action="primary-nav"]')!);
+    expect(scrollSpy).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.getElementById('strategy-page')!, { key: 'Escape' });
+    locked.rerender(makeShellEl(false, () => {}));
+    expect(scrollSpy).not.toHaveBeenCalled();
   });
 });
