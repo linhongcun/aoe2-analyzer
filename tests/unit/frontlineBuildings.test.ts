@@ -11,6 +11,7 @@ import {
   constructionShapeUnlockChain,
   decodeConstruction,
 } from '../../src/domain/construction';
+import { defenseBuildingUnitCost } from '../../src/domain/defenseBuildingCost';
 import { unitCost } from '../../src/domain/unitCost';
 import {
   availableFrontlineBuildings,
@@ -473,5 +474,38 @@ describe('前线拍防御建筑与撒克逊 1469/1465 经济模型 (issue 2636)'
       const verOk = verifyFormationProductionOrigin(ctx, validPaired.origin, { findFormationRoute, resolveFormationPick } as never);
       expect(verOk.ok).toBe(true);
     }
+  });
+
+  it('defenseBuildingUnitCost 与 frontlineBuildingUnitCost 全量一致并锁定斯拉夫 455 独立向量（issue 2749）', () => {
+    const castle = CORE.buildingById[82]!;
+    const watchTower = CORE.buildingById[79]!;
+    const guardTower = CORE.buildingById[234]!;
+    const tc = CORE.buildingById[109]!;
+    expect(defenseBuildingUnitCost(castle, 'Slavs', 4, true, CORE.techById)).toEqual({ Wood: 260, Stone: 390 });
+    expect(defenseBuildingUnitCost(castle, 'Slavs', 4, false, CORE.techById)).toEqual({ Stone: 650, Wood: 0 });
+    expect(defenseBuildingUnitCost(watchTower, 'Slavs', 3, true, CORE.techById)).toEqual({ Wood: 85, Stone: 75 });
+    expect(defenseBuildingUnitCost(guardTower, 'Slavs', 4, true, CORE.techById)).toEqual({ Wood: 85, Stone: 75 });
+    expect(defenseBuildingUnitCost(guardTower, 'Slavs', 4, false, CORE.techById)).toEqual({ Wood: 35, Stone: 125 });
+    // 反例：Age 2 箭塔与 Age 4 城镇中心 109 强传 455 仍保持原价
+    expect(defenseBuildingUnitCost(watchTower, 'Slavs', 2, true, CORE.techById)).toEqual({ Wood: 35, Stone: 125 });
+    expect(defenseBuildingUnitCost(tc, 'Slavs', 4, true, CORE.techById)).toEqual({ Wood: 275, Stone: 100 });
+
+    let buildableCombos = 0;
+    for (const c of civs) {
+      for (const age of [1, 2, 3, 4] as const) {
+        for (const bid of FRONTLINE_DEFENSE_BUILDING_IDS) {
+          const b = CORE.buildingById[bid]!;
+          if (!b.civs.includes(c.en)) continue;
+          if (age < 2 && bid !== 109 && bid !== 1665) continue;
+          buildableCombos += 1;
+          for (const detinets of [false, true]) {
+            expect(frontlineBuildingUnitCost(ctx, bid, c.en, age, detinets), `${c.en}@${age}:${bid}:${detinets}`).toEqual(
+              defenseBuildingUnitCost(b, c.en, age, detinets, CORE.techById),
+            );
+          }
+        }
+      }
+    }
+    expect(buildableCombos).toBeGreaterThanOrEqual(600);
   });
 });

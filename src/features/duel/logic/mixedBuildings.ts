@@ -4,6 +4,7 @@
  */
 import { buildingAge, militaryTechAge } from '../../../domain/availabilityAge';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
+import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
 import {
   calculateGeneralGarrison,
   canonicalGarrisonUnitId,
@@ -321,7 +322,11 @@ export function resolveMixedBuildingSlot(params: {
       garrisonRows.push({ input: g, canonicalId, candidate: cand, entry, count: qty, isRelic: false, valid: false, error: msg });
       continue;
     }
-    const unitAvailTechIds = new Set(simTechs(simCtx, u, civ).map((x) => x.t.id));
+    // issue 2749：同步并入训练费用科技集合，防止非独特训练费用科技在驻军解析时被过滤
+    const unitAvailTechIds = new Set([
+      ...simTechs(simCtx, u, civ).map((x) => x.t.id),
+      ...applicableTrainingTechs(simCtx, uForm.owner, civ, age!).map((x) => x.tech.id),
+    ]);
     const unitSelectedTechs = [...validTechSet].filter((tid) => unitAvailTechIds.has(tid));
     const resolvedUnit = resolve(simCtx, gctx.core.unitById, { uid: u.id, civ, age: age!, ageSet: true, techs: unitSelectedTechs }, u.id, sideRelics);
     if (isUnavail(resolvedUnit)) {

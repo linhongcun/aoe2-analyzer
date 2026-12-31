@@ -3,10 +3,9 @@
  * 仅由生产页与阵容页业务入口调用；production.ts 严禁静态导入本模块。
  */
 import { buildingAge } from './availabilityAge';
+import { defenseBuildingUnitCost } from './defenseBuildingCost';
 import { formatProductionNumber } from './formatTime';
 import {
-  DETINETS_BUILDING_ID_SET,
-  DETINETS_TECH_ID,
   FRONTLINE_DEFENSE_BUILDING_ID_SET,
   FRONTLINE_DEFENSE_BUILDING_IDS,
   FRONTLINE_MAX_ROWS,
@@ -20,7 +19,6 @@ import type { ProductionConfig, ProductionContext } from './productionCatalog';
 import { PRODUCTION_RES } from './productionCatalog';
 import type { GatherRes } from './realCost';
 import type { Building, Cost } from './types';
-import { unitCost, type UnitCostTech } from './unitCost';
 
 const TOWER_CHAIN_HIGH_TO_LOW = [235, 234, 79] as const;
 const EPS = 1e-9;
@@ -101,12 +99,7 @@ export function frontlineBuildingUnitCost(
 ): Cost {
   const b = ctx.core.buildingById[buildingId];
   if (!b) return {};
-  const techs: UnitCostTech[] = [];
-  if (detinets && civ === 'Slavs' && age >= 3 && DETINETS_BUILDING_ID_SET.has(buildingId)) {
-    const t455 = ctx.core.techById[DETINETS_TECH_ID];
-    if (t455) techs.push({ id: t455.id, en: t455.en, zh: t455.zh });
-  }
-  return unitCost({ id: b.id, cost: b.cost }, civ, age, techs).cost;
+  return defenseBuildingUnitCost(b, civ, age, detinets, ctx.core.techById);
 }
 
 export function evaluateFrontlineBuildings(

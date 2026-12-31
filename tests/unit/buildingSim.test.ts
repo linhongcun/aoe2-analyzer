@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../data/game/buildings.json';
 import { civs } from '../../src/data';
+import { CORE } from '../../src/data/core';
+import { GARRISON_HOST_IDS } from '../../src/data/garrisonHosts';
+import { buildingAge, militaryTechAge } from '../../src/domain/availabilityAge';
+import { buildBuildingCivRankBase } from '../../src/domain/buildingCivRank';
+import { buildBuildingPeakPortraitView } from '../../src/domain/buildingPeakPortraitView';
+import { buildBuildingImperialPeakModel } from '../../src/domain/buildingPeakScale';
 import { buildingBase, buildingSimTechs, simulateBuilding } from '../../src/domain/buildingSim';
+import { explainGeneralGarrison, GENERAL_GARRISON_DATA } from '../../src/domain/garrisonGeneral';
+import { snapshot } from '../../src/domain/garrison/snapshot';
+import { computeGarrisonTechs } from '../../src/domain/garrison/techFilter';
 import { DAT } from '../../src/domain/datEffects';
 import { matchingGenericFx } from '../../src/domain/effects';
 import { formatHp } from '../../src/domain/hpFormat';
 import { buildingType } from '../../src/domain/buildings';
 import { applicableSimCostTechs, mergeSimCostTechs } from '../../src/domain/simEffectiveCost';
-import { allNumeric, makeSimContext, presetUpTo, totalCost } from '../../src/domain/simulator';
+import { allNumeric, civStatus, makeSimContext, presetUpTo, totalCost } from '../../src/domain/simulator';
 import type { Building, Effect, Trees } from '../../src/domain/types';
 import { ctx, tech, techs, trees } from './helpers';
 
@@ -493,5 +502,61 @@ describe('building simulator (values vs AoE2 Fandom Wiki)', () => {
     // 598 哨站：每时代 +2 视野（空科技 6/8/10/12；满科技法兰克 20 / 埃塞 23）
     expect([1, 2, 3, 4].map((a) => simulateBuilding(ctx, byId.get(598)!, 'Saracens', a, new Set()).los)).toEqual([6, 8, 10, 12]);
     expect([full('Outpost', 'Franks').los, full('Outpost', 'Ethiopians').los]).toEqual([20, 23]);
+  });
+
+  it('凯尔特堡垒（482）攻速结算、2,265 组驻军宿主装填零差异与峰值画像展示（issue 2749）', () => {
+    const byId = new Map(bs.map((b) => [b.id, b]));
+    const celtTargets: [number, number][] = [[79, 3], [79, 4], [234, 3], [234, 4], [235, 4], [82, 3], [82, 4]];
+    for (const [bid, age] of celtTargets) {
+      const b = byId.get(bid)!;
+      expect(simulateBuilding(ctx, b, 'Celts', age, new Set([482])).rof, `Celts ${bid}@${age} +482`).toBe(1.5);
+      expect(simulateBuilding(ctx, b, 'Celts', age, new Set()).rof, `Celts ${bid}@${age} base`).toBe(2);
+    }
+
+    const gctx = { core: CORE, trees };
+    let total = 0;
+    let withThreshold = 0;
+    let withoutThreshold = 0;
+    for (const c of civs) {
+      for (const hid of GARRISON_HOST_IDS) {
+        const b = CORE.buildingById[hid];
+        if (!b || !b.civs.includes(c.en)) continue;
+        const minAge = buildingAge(b, c.en, trees);
+        for (let age = 1; age <= 4; age++) {
+          if (age < minAge) continue;
+          total += 1;
+          const bTechs = buildingSimTechs(ctx, b, c.en).filter((x) => militaryTechAge(c.en, x.t.id, x.t.age) <= age);
+          const sel = new Set(bTechs.map((x) => x.t.id));
+          const simRof = simulateBuilding(ctx, b, c.en, age, sel).rof;
+          const garTechs = computeGarrisonTechs(gctx, b, { civ: c.en, age, techs: [], rows: [] }, GENERAL_GARRISON_DATA, civStatus(trees, c.en))
+            .map((t) => t.id)
+            .filter((tid) => sel.has(tid));
+          const exp = explainGeneralGarrison(gctx, b, { civ: c.en, age, techs: garTechs, rows: [] });
+          if (exp.buildingThreshold !== null) {
+            withThreshold += 1;
+            expect(simRof, `threshold ${c.en}/${hid}@${age}`).toBe(exp.buildingThreshold.reload);
+          } else {
+            withoutThreshold += 1;
+            const snap = snapshot(gctx, b, { civ: c.en, age, techs: garTechs, rows: [] }, GENERAL_GARRISON_DATA);
+            expect(simRof, `snapshot ${c.en}/${hid}@${age}`).toBe(snap.building?.reload);
+          }
+        }
+      }
+    }
+    expect([total, withThreshold, withoutThreshold]).toEqual([2265, 893, 1372]);
+
+    const castle = byId.get(82)!;
+    const baseStats = buildingBase(castle);
+    const fullCelts = full('Castle', 'Celts');
+    const portrait = buildBuildingPeakPortraitView({
+      building: castle,
+      baseStats,
+      currentStats: fullCelts,
+      singleOwnerZh: null,
+      peakModel: buildBuildingImperialPeakModel(castle, buildBuildingCivRankBase(gctx, castle, 4)),
+      treesPending: false,
+      treesError: false,
+    });
+    expect(portrait.extraStats.find((s) => s.key === 'rof')?.valueText).toBe('1.5 秒');
   });
 });

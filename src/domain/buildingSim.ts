@@ -72,27 +72,17 @@ const directAttackingEffectsCache = new WeakMap<Building, { en: string; ef: Effe
 const directPassiveEffectsCache = new WeakMap<Building, { en: string; ef: Effect[] }[]>();
 
 function directEffectsForBuilding(b: Building, canAttack: boolean, useCache: boolean): { en: string; ef: Effect[] }[] {
-  if (!useCache) {
-    const list: { en: string; ef: Effect[] }[] = [];
-    for (const n of Object.keys(BUILDING_EFFECTS)) {
-      const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
-      const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
-      if (ef.length) list.push({ en: n, ef });
-    }
-    return list;
+  const cache = useCache ? (canAttack ? directAttackingEffectsCache : directPassiveEffectsCache) : null;
+  const cached = cache?.get(b);
+  if (cached) return cached;
+  const list: { en: string; ef: Effect[] }[] = [];
+  for (const n of Object.keys(BUILDING_EFFECTS)) {
+    const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
+    const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
+    if (ef.length) list.push({ en: n, ef });
   }
-  const cache = canAttack ? directAttackingEffectsCache : directPassiveEffectsCache;
-  let cached = cache.get(b);
-  if (!cached) {
-    cached = [];
-    for (const n of Object.keys(BUILDING_EFFECTS)) {
-      const rawEf = BUILDING_EFFECTS[n]!.filter(([f]) => f(b)).flatMap((x) => x[1]);
-      const ef = canAttack ? rawEf : rawEf.filter((e) => !OFFENSIVE_BUILDING_STATS.has(e.s));
-      if (ef.length) cached.push({ en: n, ef });
-    }
-    cache.set(b, cached);
-  }
-  return cached;
+  cache?.set(b, list);
+  return list;
 }
 
 function directBuildingSimTechs(
@@ -252,6 +242,8 @@ export function simulateBuilding(
   };
   const condFx = filterOff(conditionalGenericFx(b, true, age, hasOwnedSelected, civ));
   if (condFx.length) applyEffects(S, condFx);
+  // issue 2749：与 simulator.ts:327 / siege.ts:176 同构结算建筑攻速倍率（如凯尔特堡垒 482）
+  if (S.rofx > 0) S.rof = S.rof / S.rofx;
   S.bt = Math.round(S.bt * 10) / 10;
   return S;
 }

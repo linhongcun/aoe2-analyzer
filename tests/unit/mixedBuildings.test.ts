@@ -36,6 +36,13 @@ import {
 } from '../../src/features/duel/logic/mixedDuel';
 import { mixedTrainingTransfer } from '../../src/features/duel/logic/mixedTrainingTransfer';
 import { civs } from '../../src/data';
+import { collectFieldMixedTechOptions, selectEraMixedCombatTechIds, type MixedTechOption } from '../../src/domain/mixedCombatTechs';
+import { mergeBuildingTechCandidates } from '../../src/domain/mixedBuildingTechs';
+import { civStatus } from '../../src/domain/simulator';
+import { resolveUnitOrForm } from '../../src/domain/unitForm';
+import { mixedSideInvestment } from '../../src/features/duel/logic/duelInvestment';
+import { analyzeMixedTechIssues } from '../../src/features/duel/logic/mixedInvalidTechs';
+import { buildMixedSideTechCountView } from '../../src/features/duel/logic/mixedTechCounts';
 import { ctx, trees } from './helpers';
 
 const gctx = { core: CORE, trees };
@@ -354,5 +361,143 @@ describe('issue 2075: pure-building wave, presets, training transfer, URL saniti
 
     const css = readFileSync(resolvePath(ROOT, 'src/features/duel/mixed-buildings.css'), 'utf8');
     expect(duelCssOnly(null, css)).toBe(true);
+  });
+});
+
+describe('issue 2749: garrison combat/cost flags parity (2,770) & Slavs 455 cost bucket', () => {
+  it('matches field preset & era sets bidirectionally across all 2,770 garrison tuples with zero row leaks', () => {
+    const stripBldgFlags = (o: MixedTechOption): MixedTechOption => ({
+      ...o,
+      buildingNumeric: false,
+      buildingBallistics: false,
+      buildingGarrison: false,
+      buildingSpecial: false,
+    });
+    const hostByTuple = new Map<string, { age: number; civ: string; bid: number; uid: number; entry: 'enter' | 'created' }>();
+    for (const c of civs) {
+      for (let age = 1; age <= 4; age++) {
+        for (const b of availableDefenseBuildings(gctx, c.en, age)) {
+          for (const g of getMixedBuildingGarrisonCandidates(gctx, b, c.en, age)) {
+            if (g.isRelic || g.defaultEntry === 'deposit') continue;
+            const key = `${age}:${c.en}:${g.id}`;
+            if (!hostByTuple.has(key)) hostByTuple.set(key, { age, civ: c.en, bid: b.id, uid: g.id, entry: g.defaultEntry });
+          }
+        }
+      }
+    }
+    expect(hostByTuple.size).toBe(2770);
+
+    for (const { age, civ, bid, uid, entry } of hostByTuple.values()) {
+      const status = civStatus(trees, civ);
+      const uForm = resolveUnitOrForm(CORE.units, CORE.unitById, uid);
+      if (!uForm) continue;
+      const fieldCands = collectFieldMixedTechOptions({
+        ctx, civ, age, rows: [{ unit: uForm.unit, owner: uForm.owner }], status,
+      });
+      const garCands = new Map<number, MixedTechOption>();
+      mergeBuildingTechCandidates({
+        simCtx: ctx,
+        gctx,
+        input: { civ, buildings: [{ bid: String(bid), pos: 'front', garrison: [{ uid: String(uid), qty: '1', entry }] }] },
+        civValid: true,
+        age,
+        status,
+        candidates: garCands,
+      });
+
+      const garUnitOpts: MixedTechOption[] = [];
+      for (const opt of garCands.values()) {
+        if (!opt.garrisonBuildingIndices?.length) continue;
+        // 严禁向野战行索引字段写入任何索引
+        for (const field of ['rows', 'ramGarrisonRows', 'splashRows', 'passThroughRows', 'unmodeledRows', 'chargeOnlyRows', 'popSpaceRows'] as const) {
+          expect(opt[field] ?? [], `${civ}@${age} u${uid} t${opt.t.id} ${field}`).toEqual([]);
+        }
+        garUnitOpts.push(stripBldgFlags(opt));
+      }
+      const fieldPreset = [...fieldCands.values()].filter(isPresetSelectableMixedTech).map((o) => o.t.id).sort((a, b) => a - b);
+      const garPreset = garUnitOpts.filter(isPresetSelectableMixedTech).map((o) => o.t.id).sort((a, b) => a - b);
+      expect(garPreset, `preset ${civ}@${age} b${bid} u${uid}`).toEqual(fieldPreset);
+
+      const fieldEra = selectEraMixedCombatTechIds(fieldCands.values(), civ, age);
+      const garEra = selectEraMixedCombatTechIds(garUnitOpts, civ, age);
+      expect(garEra, `era ${civ}@${age} b${bid} u${uid}`).toEqual(fieldEra);
+    }
+  }, 30_000);
+
+  it('includes key unique garrison techs (1464/61/623/1379) & resolves all 7 training cost techs incl. 1380 partial', () => {
+    const checkPreset = (civ: string, age: string, bid: string, uid: string, entry: 'enter' | 'created', tid: number, flag?: 'trample' | 'passThrough' | 'unmodeled') => {
+      const v = resolveMixedSide(ctx, CORE, { civ, age, techs: [], rows: [], buildings: [{ bid, pos: 'front', garrison: [{ uid, qty: '1', entry }] }] }, 'a');
+      expect(v.errors, `${civ} ${bid} u${uid}`).toEqual([]);
+      const opt = v.techs.find((o) => o.t.id === tid);
+      expect(opt && isPresetSelectableMixedTech(opt), `${civ} t${tid} selectable`).toBe(true);
+      if (flag) expect(opt?.[flag], `${civ} t${tid} ${flag}`).toBe(true);
+      return opt!;
+    };
+    checkPreset('Saxons', '4', '235', '2706', 'enter', 1464, 'unmodeled');
+    checkPreset('Byzantines', '4', '82', '40', 'enter', 61, 'trample');
+    checkPreset('Khmer', '4', '82', '1122', 'created', 623, 'unmodeled');
+    checkPreset('Mapuche', '3', '82', '2569', 'enter', 1379, 'passThrough');
+
+    const costCases: [string, string, string, string, number, Record<string, number>, boolean][] = [
+      ['Persians', '3', '82', '4', 488, { Wood: 50 }, false],
+      ['Magyars', '3', '82', '869', 514, { Food: 80 }, false],
+      ['Malay', '4', '82', '74', 625, { Food: 70 }, false],
+      ['Poles', '3', '82', '38', 782, { Food: 60, Gold: 30 }, false],
+      ['Gurjaras', '3', '82', '1741', 835, { Food: 49, Gold: 30 }, false],
+      ['Mapuche', '4', '82', '2566', 1380, { Food: 55, Gold: 34 }, true],
+      ['Franks', '3', '82', '2700', 1496, { Wood: 40, Gold: 39 }, false],
+    ];
+    for (const [civ, age, bid, uid, tid, expectedCost, isPartial] of costCases) {
+      const opt = checkPreset(civ, age, bid, uid, 'enter', tid);
+      if (isPartial) expect(opt.partial, `${civ} t${tid} partial`).toBe(true);
+      else expect(opt.cost, `${civ} t${tid} cost`).toBe(true);
+      const withCost = resolveMixedSide(ctx, CORE, { civ, age, techs: [String(tid)], rows: [], buildings: [{ bid, pos: 'front', garrison: [{ uid, qty: '1', entry: 'enter' }] }] }, 'a');
+      expect(withCost.errors, `${civ} t${tid} resolve`).toEqual([]);
+      const actual = withCost.buildings![0]!.slot!.garrison![0]!.fighter.cost;
+      for (const [k, val] of Object.entries(expectedCost)) {
+        expect(actual[k as keyof typeof actual], `${civ} t${tid} ${k}`).toBe(val);
+      }
+      for (const k of ['Food', 'Wood', 'Gold', 'Stone'] as const) {
+        if (!(k in expectedCost)) expect(actual[k] ?? 0, `${civ} t${tid} zero ${k}`).toBe(0);
+      }
+    }
+  });
+
+  it('buckets Slavs 455 strictly as cost-only with buildingIndices and rejects Age 2 / 109 / empty age', () => {
+    const check455 = (input: MixedSideInput, expectFieldRow: boolean) => {
+      const view = resolveMixedSide(ctx, CORE, input, 'a');
+      expect(view.errors).toEqual([]);
+      const opt = view.techs.find((o) => o.t.id === 455);
+      expect(opt).toBeDefined();
+      expect(opt!.cost).toBe(true);
+      expect(opt!.buildingIndices).toEqual([0]);
+      expect(opt!.garrisonBuildingIndices).toBeUndefined();
+      expect(opt!.buildingSpecial).toBeUndefined();
+      expect(opt!.buildingNumeric).toBeUndefined();
+      expect(opt!.buildingBallistics).toBeUndefined();
+      expect(opt!.buildingGarrison).toBeUndefined();
+      if (expectFieldRow) expect(opt!.rows).toEqual([0]);
+      else expect(opt!.rows).toEqual([]);
+      const countView = buildMixedSideTechCountView({ core: CORE, input, sideView: view, techAnalysis: analyzeMixedTechIssues(CORE, input, view) });
+      expect(countView.costCount).toBe(1);
+      expect(countView.entries[0]).toMatchObject({ id: 455, bucket: 'effective', category: 'cost' });
+      expect(mixedSideInvestment(view, input).buildings).toEqual({ Food: 0, Wood: 260, Gold: 0, Stone: 390, total: 650 });
+    };
+    check455({ civ: 'Slavs', age: '4', techs: ['455'], rows: [], buildings: [{ bid: '82', pos: 'front' }] }, false);
+    check455({ civ: 'Slavs', age: '4', techs: ['455'], rows: [], buildings: [{ bid: '82', pos: 'front', garrison: [{ uid: '24', qty: '10', entry: 'enter' }] }] }, false);
+    check455({ civ: 'Slavs', age: '4', techs: ['455'], rows: [{ uid: '876', qty: '5' }], buildings: [{ bid: '82', pos: 'front' }] }, true);
+
+    const negatives: MixedSideInput[] = [
+      { civ: 'Slavs', age: '2', techs: ['455'], rows: [], buildings: [{ bid: '79', pos: 'front' }] },
+      { civ: 'Slavs', age: '4', techs: ['455'], rows: [], buildings: [{ bid: '109', pos: 'front' }] },
+      { civ: 'Slavs', age: '', techs: ['455'], rows: [], buildings: [{ bid: '82', pos: 'front' }] },
+    ];
+    for (const neg of negatives) {
+      const v = resolveMixedSide(ctx, CORE, neg, 'a');
+      expect(v.techs.some((o) => o.t.id === 455), `neg ${neg.age}/${neg.buildings?.[0]?.bid}`).toBe(false);
+      const analysis = analyzeMixedTechIssues(CORE, neg, v);
+      const countView = buildMixedSideTechCountView({ core: CORE, input: neg, sideView: v, techAnalysis: analysis });
+      expect(countView.invalidCount, `invalid ${neg.age}/${neg.buildings?.[0]?.bid}`).toBe(1);
+    }
   });
 });

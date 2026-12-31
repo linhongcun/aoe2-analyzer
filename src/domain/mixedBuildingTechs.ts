@@ -3,13 +3,18 @@
  * 零 React / 零 UI / 零 CORE 静态导入；位于混编懒加载子树独立块，冷开 7 路零新增静态包。
  */
 import { civByEn } from '../data';
-import { BALLISTICS_TECH_ID, ballisticsScope } from './ballistics';
+import { BALLISTICS_TECH_ID } from './ballistics';
 import { buildingSimTechs } from './buildingSim';
 import { DAT } from './datEffects';
 import { isDuelExcludedUnit } from './duelBudget';
+import { applicableTrainingTechs } from './duelTrainingCost';
+import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
+import { DETINETS_BUILDING_ID_SET, DETINETS_TECH_ID } from './frontlineRoute';
 import { canonicalGarrisonUnitId, getGarrisonTechs, type GeneralGarrisonContext } from './garrisonGeneral';
 import {
+  applyUnitCombatTechFlags,
+  applyUnitTrainingCostFlags,
   collectFieldMixedTechOptions,
   RELIC_GARRISON_ID,
   selectEraMixedCombatTechIds,
@@ -133,6 +138,32 @@ export function mergeBuildingTechCandidates(params: {
           });
         }
       }
+      // issue 2749：斯拉夫城堡/帝王时代（age !== null && age >= 3）罗斯堡垒 455 仅标记 cost 与 buildingIndices，不设任何战斗/驻军标记
+      if (
+        input.civ === 'Slavs' &&
+        age !== null &&
+        age >= 3 &&
+        DETINETS_BUILDING_ID_SET.has(b.id) &&
+        status['t' + DETINETS_TECH_ID]
+      ) {
+        const t455 = gctx.core.techById[DETINETS_TECH_ID];
+        if (t455) {
+          const cur = candidates.get(t455.id);
+          if (cur) {
+            cur.buildingIndices ??= [];
+            if (!cur.buildingIndices.includes(bIdx)) cur.buildingIndices.push(bIdx);
+            cur.cost = true;
+          } else {
+            candidates.set(t455.id, {
+              t: t455,
+              numeric: false,
+              cost: true,
+              rows: [],
+              buildingIndices: [bIdx],
+            });
+          }
+        }
+      }
       for (const g of slotInput.garrison ?? []) {
         if (g.entry === 'deposit') continue;
         const rawUid = posInt(g.uid);
@@ -141,26 +172,38 @@ export function mergeBuildingTechCandidates(params: {
         const uForm = resolveUnitOrForm(gctx.core.units, gctx.core.unitById, canonId);
         const u = uForm?.unit;
         if (!u || !uForm || isDuelExcludedUnit(u.id) || !uForm.owner.civs.includes(input.civ)) continue;
-        for (const { t, ef, chargeOnly } of simTechs(simCtx, u, input.civ)) {
-          if (ef === null && !keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls)) continue;
-          if (!status['t' + t.id]) continue;
-          const isBal = t.id === BALLISTICS_TECH_ID && !chargeOnly && ballisticsScope(u.id) === 'normal';
-          const cur = candidates.get(t.id);
+        const ensureGarrisonOpt = (t: Tech): MixedTechOption => {
+          let cur = candidates.get(t.id);
           if (cur) {
             cur.garrisonBuildingIndices ??= [];
             if (!cur.garrisonBuildingIndices.includes(bIdx)) cur.garrisonBuildingIndices.push(bIdx);
-            if (ef) cur.numeric ||= true;
-            if (isBal) cur.ballistics = true;
           } else {
-            candidates.set(t.id, {
-              t,
-              numeric: Boolean(ef),
-              cost: false,
-              rows: [],
-              garrisonBuildingIndices: [bIdx],
-              ...(isBal ? { ballistics: true } : {}),
-            });
+            cur = { t, numeric: false, cost: false, rows: [], garrisonBuildingIndices: [bIdx] };
+            candidates.set(t.id, cur);
           }
+          return cur;
+        };
+        const avail = simTechs(simCtx, u, input.civ);
+        const unmodeledIds = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
+        for (const { t, ef, chargeOnly } of avail) {
+          // issue 2749：罗斯堡垒 455 仅作用于建筑造价，绝不因城堡生产单位的纯文本条目误挂 garrisonBuildingIndices
+          if (t.id === DETINETS_TECH_ID && ef === null) continue;
+          if (ef === null && !keepsScopedUnmodeledTech(t, input.civ, u.id, u.chargeType ?? 0, u.cls)) continue;
+          if (!status['t' + t.id]) continue;
+          const cur = ensureGarrisonOpt(t);
+          applyUnitCombatTechFlags(cur, {
+            unit: u,
+            civ: input.civ,
+            tech: t,
+            hasNumericEffect: Boolean(ef),
+            chargeOnly,
+            unmodeledIds,
+          });
+        }
+        for (const item of applicableTrainingTechs(simCtx, uForm.owner, input.civ, age ?? 4)) {
+          if (!status['t' + item.tech.id]) continue;
+          const cur = ensureGarrisonOpt(item.tech);
+          applyUnitTrainingCostFlags(cur, item);
         }
       }
     }
