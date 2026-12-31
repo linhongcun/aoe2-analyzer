@@ -6,7 +6,7 @@ import { AGE_BY_TECH, VILLAGER_CLASS, VILLAGER_UNIT_ID } from './gameIds';
 import type { GatherRes } from './realCost';
 import type { ProductionConfig, ProductionContext } from './production';
 import { churchAuraMultiplier, civSupplyByproductEdges } from './productionCivSupply';
-import { SUPPLY_FOOD_TASKS, type FoodGatherTask, type ProductionSupplyConfig, type SupplyByproductItem } from './productionSupplyTypes';
+import { LEDGER_RESOURCE_ORDER, SUPPLY_FOOD_TASKS, type FoodGatherTask, type ProductionSupplyConfig, type SupplyByproductItem } from './productionSupplyTypes';
 
 type VillagerTask = 'farm' | 'wood' | 'gold' | 'stone' | FoodGatherTask;
 type Effect = (typeof eco.civEco)[string][number]['effects'][number];
@@ -71,9 +71,7 @@ function multiply(record: Record<string, number>, key: string, value: number) {
 
 function applyVillagerEffect(mods: Mods, effect: Effect, civ: string, rowSource?: string) {
   if (effect.kind === 'res' && effect.res !== undefined && Number.isFinite(effect.v)) {
-    const mayanTask = civ === 'Mayans' ? MAYAN_PRODUCTIVITY_RES[effect.res] : undefined;
-    const pairTask = PAIR_PRODUCTIVITY_RES[effect.res];
-    const task = mayanTask ?? pairTask;
+    const task = (civ === 'Mayans' ? MAYAN_PRODUCTIVITY_RES[effect.res] : undefined) ?? PAIR_PRODUCTIVITY_RES[effect.res];
     if (task && effect.op === 'mul' && effect.v! > 0) multiply(mods.productivity, task, effect.v!);
     else if (effect.res === 299 && effect.op === 'add') mods.deposit.food = (mods.deposit.food ?? 0) + effect.v! / 100;
     else if (effect.res === 276 && effect.op === 'add') mods.deposit.gold = (mods.deposit.gold ?? 0) + effect.v! / 100;
@@ -101,8 +99,7 @@ function applyShipEffect(mods: Mods, effect: Effect, shipUnit: number, shipClass
     return;
   }
   if (effect.kind !== 'attr' || !Number.isFinite(effect.v)) return;
-  const shipTarget = effect.target === `unit:${shipUnit}` || (shipClass !== undefined && effect.target === `class:${shipClass}`);
-  if (!shipTarget) return;
+  if (effect.target !== `unit:${shipUnit}` && (shipClass === undefined || effect.target !== `class:${shipClass}`)) return;
   const key = effect.target!;
   if (effect.attr === 'workRate' && effect.op === 'mul' && effect.v! > 0) multiply(mods.shipWork, key, effect.v!);
   else if (effect.attr === 'carry') {
@@ -176,39 +173,65 @@ export function fishingShipUnitRates(
   const shipClass = eco.units[fish.unit]?.class;
   const unitKey = `unit:${fish.unit}`;
   const classKey = shipClass === undefined ? '' : `class:${shipClass}`;
-  const workRate =
-    fish.workRate *
-    sourceMul *
-    (shipMods.shipWork[unitKey] ?? 1) *
-    (classKey ? (shipMods.shipWork[classKey] ?? 1) : 1) *
-    (shipMods.shipWork['mayan-fish'] ?? 1);
-  const carry =
-    fish.carry * (shipMods.shipCarryMul[unitKey] ?? 1) * (classKey ? (shipMods.shipCarryMul[classKey] ?? 1) : 1) +
-    (shipMods.shipCarryAdd[unitKey] ?? 0) +
-    (classKey ? (shipMods.shipCarryAdd[classKey] ?? 0) : 0);
-  const speed = fish.speed * (shipMods.shipSpeed[unitKey] ?? 1) * (classKey ? (shipMods.shipSpeed[classKey] ?? 1) : 1);
+  const mul2 = (r: Record<string, number>) => (r[unitKey] ?? 1) * (classKey ? (r[classKey] ?? 1) : 1);
+  const add2 = (r: Record<string, number>) => (r[unitKey] ?? 0) + (classKey ? (r[classKey] ?? 0) : 0);
+  const workRate = fish.workRate * sourceMul * mul2(shipMods.shipWork) * (shipMods.shipWork['mayan-fish'] ?? 1);
+  const carry = fish.carry * mul2(shipMods.shipCarryMul) + add2(shipMods.shipCarryAdd);
+  const speed = fish.speed * mul2(shipMods.shipSpeed);
   const perSecond = effectiveGatherRate({ workRate, carry, speed, walkTiles: spec.fishWalk });
   const foodPerShipPerMin = perSecond * 60 * (1 + shipMods.shipFoodDeposit);
   const goldPerShipPerMin = foodPerShipPerMin * shipMods.varangianGold;
   return { foodPerShipPerMin, goldPerShipPerMin, ratioGold: shipMods.varangianGold };
 }
 
-function collectByproductEdges(config: ProductionConfig, supply: ProductionSupplyConfig): Omit<SupplyByproductItem, 'amount'>[] {
-  const rows = eco.civEco[config.civ] ?? [];
-  const findRes = (tech: number, res: number, op: string) => {
-    const row = rows.find((item) => item.tech === tech && item.age <= config.age);
-    const effect = row?.effects.find((item) => item.kind === 'res' && item.res === res && item.op === op && Number.isFinite(item.v) && item.v! >= 0);
-    return effect ? effect.v! / 100 : 0;
+function findEcoRes(rows: readonly (typeof eco.civEco)[string][number][], age: number, tech: number, res: number, op: string): number {
+  const row = rows.find((item) => item.tech === tech && item.age <= age);
+  const effect = row?.effects.find((item) => item.kind === 'res' && item.res === res && item.op === op && Number.isFinite(item.v) && item.v! >= 0);
+  return effect ? effect.v! / 100 : 0;
+}
+
+export interface UnconditionalPassiveByproducts {
+  readonly edges: Omit<SupplyByproductItem, 'amount'>[];
+  readonly handledUnsupportedKeys: readonly string[];
+  readonly handledBonusTexts: readonly string[];
+  readonly appliedLabels: readonly string[];
+}
+
+const EMPTY_PASSIVE: UnconditionalPassiveByproducts = {
+  edges: [],
+  handledUnsupportedKeys: [],
+  handledBonusTexts: [],
+  appliedLabels: [],
+};
+
+/** 黑暗时代起无条件生效的常驻被动副产（蜀伐木附食 / 波兰采石附金），数据驱动读 eco.civEco。 */
+export function collectUnconditionalPassiveByproducts(civ: string, age: number): UnconditionalPassiveByproducts {
+  const ratio = civ === 'Poles' ? findEcoRes(eco.civEco[civ] ?? [], age, 805, 241, 'set') : civ === 'Shu' ? findEcoRes(eco.civEco[civ] ?? [], age, 1071, 502, 'set') : 0;
+  if (!(ratio > 0)) return EMPTY_PASSIVE;
+  const p = civ === 'Poles';
+  const label = p ? '波兰采石副产' : '蜀伐木副产';
+  const text = bonusText(civ, p ? 2 : 0);
+  return {
+    edges: [{ source: p ? 'Stone' : 'Wood', target: p ? 'Gold' : 'Food', ratio, label }],
+    handledUnsupportedKeys: [p ? 'res:241' : 'res:502'],
+    handledBonusTexts: text ? [text] : [],
+    appliedLabels: [`${label}${p ? '黄金' : '食物'}已计入`],
   };
-  const edges: Omit<SupplyByproductItem, 'amount'>[] = [];
-  const polish = config.civ === 'Poles' ? findRes(805, 241, 'set') : 0;
-  if (polish) edges.push({ source: 'Stone', target: 'Gold', ratio: polish, label: '波兰采石副产' });
-  const shu = config.civ === 'Shu' ? findRes(1071, 502, 'set') : 0;
-  if (shu) edges.push({ source: 'Wood', target: 'Food', ratio: shu, label: '蜀伐木副产' });
-  const portuguese = config.civ === 'Portuguese' && supply.foodTask === 'berries' ? findRes(453, 267, 'add') : 0;
-  if (portuguese) edges.push({ source: 'Food', target: 'Wood', ratio: portuguese, label: '葡萄牙采果副产' });
-  const varangian = config.civ === 'Varangians' && ['sheep', 'hunt', 'fish'].includes(supply.foodTask) ? findRes(1475, 298, 'set') : 0;
-  if (varangian) edges.push({ source: 'Food', target: 'Gold', ratio: varangian, label: '瓦兰吉采食副产' });
+}
+
+const isVarangianFoodTask = (task: string) => task === 'sheep' || task === 'hunt' || task === 'fish';
+
+function collectByproductEdges(
+  config: ProductionConfig,
+  supply: ProductionSupplyConfig,
+  passive: UnconditionalPassiveByproducts,
+): Omit<SupplyByproductItem, 'amount'>[] {
+  const rows = eco.civEco[config.civ] ?? [];
+  const edges: Omit<SupplyByproductItem, 'amount'>[] = [...passive.edges];
+  const pt = config.civ === 'Portuguese' && supply.foodTask === 'berries' ? findEcoRes(rows, config.age, 453, 267, 'add') : 0;
+  if (pt) edges.push({ source: 'Food', target: 'Wood', ratio: pt, label: '葡萄牙采果副产' });
+  const vr = config.civ === 'Varangians' && isVarangianFoodTask(supply.foodTask) ? findEcoRes(rows, config.age, 1475, 298, 'set') : 0;
+  if (vr) edges.push({ source: 'Food', target: 'Gold', ratio: vr, label: '瓦兰吉采食副产' });
   return edges;
 }
 
@@ -280,64 +303,52 @@ export function productionSupplyGather(
   const foodTask = (SUPPLY_FOOD_TASKS as readonly string[]).includes(supply.foodTask) ? supply.foodTask : 'farm';
   const taskMap: Record<GatherRes, VillagerTask> = { Food: foodTask, Wood: 'wood', Gold: 'gold', Stone: 'stone' };
   const ratesPerSecond = {} as Record<GatherRes, number>;
+  const ratesPerMinute = {} as Record<GatherRes, number>;
   const baseRatesPerMinute = {} as Record<GatherRes, number>;
   const workRates = {} as Record<GatherRes, number>;
-  for (const res of ['Food', 'Wood', 'Gold', 'Stone'] as const) {
+  for (const res of LEDGER_RESOURCE_ORDER) {
     const base = rateForTask(mods, taskMap[res], config, 1);
     const auraMul = churchAuraMultiplier(config.civ, config.age, res, supply.civSpecific);
     const actual = auraMul !== 1 ? rateForTask(mods, taskMap[res], config, auraMul) : base;
     ratesPerSecond[res] = actual.ratePerSecond;
+    ratesPerMinute[res] = actual.ratePerSecond * 60;
     baseRatesPerMinute[res] = base.ratePerSecond * 60;
     workRates[res] = actual.workRate;
   }
   const fishing = fishingShipUnitRates(config.civ, config.age, supply);
-  const handledUnsupportedKeys = new Set<string>();
-  const handledBonusTexts = new Set<string>();
-  const appliedLabels: string[] = [];
-  const add = (civ: string, bonusIndex: number | null, keys: string[], label: string) => {
+  const passive = collectUnconditionalPassiveByproducts(config.civ, config.age);
+  const handledUnsupportedKeys = new Set<string>(passive.handledUnsupportedKeys);
+  const handledBonusTexts = new Set<string>(passive.handledBonusTexts);
+  const appliedLabels: string[] = [...(extraGtr ? ['大干道采金与圣物黄金加成已计入'] : []), ...passive.appliedLabels];
+  const add = (bonusIndex: number | null, keys: readonly string[], label: string) => {
     for (const key of keys) handledUnsupportedKeys.add(key);
-    if (bonusIndex !== null) {
-      const text = bonusText(civ, bonusIndex);
-      if (text) handledBonusTexts.add(text);
-    }
+    const text = bonusIndex !== null ? bonusText(config.civ, bonusIndex) : '';
+    if (text) handledBonusTexts.add(text);
     appliedLabels.push(label);
   };
-  if (extraGtr) appliedLabels.push('大干道采金与圣物黄金加成已计入');
-  if (config.civ === 'Aztecs') add(config.civ, 1, ['class:4:carry'], '阿兹特克村民携带量已计入');
-  if (config.civ === 'Danes') add(config.civ, 0, ['res:299'], '丹麦村民与渔船食物交存加成已计入');
-  if (config.civ === 'Khmer' && foodTask === 'farm' && config.farm > 0 && eco.khmerFarm) add(config.civ, 1, ['task:farm:workRate'], '高棉农田免回仓连续估算已计入');
-  if (config.civ === 'Malians') add(config.civ, 1, ['res:276'], '马里采金交存加成已计入');
+  if (config.civ === 'Aztecs') add(1, ['class:4:carry'], '阿兹特克村民携带量已计入');
+  if (config.civ === 'Danes') add(0, ['res:299'], '丹麦村民与渔船食物交存加成已计入');
+  if (config.civ === 'Khmer' && foodTask === 'farm' && config.farm > 0 && eco.khmerFarm) add(1, ['task:farm:workRate'], '高棉农田免回仓连续估算已计入');
+  if (config.civ === 'Malians') add(1, ['res:276'], '马里采金交存加成已计入');
   if (config.civ === 'Mayans')
-    add(
-      config.civ,
-      1,
-      ['task:farm:workRate', 'task:gold:workRate', 'task:wood:workRate', 'task:stone:workRate'],
-      '玛雅资源产量与工作率配对估算，储量与耗尽未模拟',
-    );
-  if (config.civ === 'Poles') add(config.civ, 2, ['res:241'], '波兰采石副产黄金已计入');
+    add(1, ['task:farm:workRate', 'task:gold:workRate', 'task:wood:workRate', 'task:stone:workRate'], '玛雅资源产量与工作率配对估算，储量与耗尽未模拟');
   if (config.civ === 'Portuguese')
-    add(config.civ, 0, ['res:267'], supply.foodTask === 'berries' ? '葡萄牙采果副产木材已计入' : '葡萄牙采果副产木材仅在浆果任务计入');
-  if (config.civ === 'Shu') add(config.civ, 0, ['res:502'], '蜀伐木副产食物已计入');
-  if (config.civ === 'Dravidians') add(config.civ, 0, [], '达罗毗荼渔夫与捕鱼船携带量已计入');
-  if (config.civ === 'Mapuche') add(config.civ, 0, [], '马普切采果交存加成已计入');
-  if (config.civ === 'Goths') add(config.civ, 1, [], '哥特狩猎携带量与产量配对估算已计入，储量未模拟');
+    add(0, ['res:267'], supply.foodTask === 'berries' ? '葡萄牙采果副产木材已计入' : '葡萄牙采果副产木材仅在浆果任务计入');
+  if (config.civ === 'Dravidians') add(0, [], '达罗毗荼渔夫与捕鱼船携带量已计入');
+  if (config.civ === 'Mapuche') add(0, [], '马普切采果交存加成已计入');
+  if (config.civ === 'Goths') add(1, [], '哥特狩猎携带量与产量配对估算已计入，储量未模拟');
   if (config.civ === 'Tatars' && supply.foodTask === 'sheep') appliedLabels.push('鞑靼牧羊产量与工作率配对估算已计入，储量未模拟');
-  if (config.civ === 'Varangians' && (['sheep', 'hunt', 'fish'].includes(supply.foodTask) || Number(supply.ships) > 0))
+  if (config.civ === 'Varangians' && (isVarangianFoodTask(supply.foodTask) || Number(supply.ships) > 0))
     appliedLabels.push('瓦兰吉牧羊、狩猎与捕鱼副产黄金已计入');
   const civEdges = civSupplyByproductEdges(config, supply, effectiveSelected, ratesPerSecond, workRates);
   appliedLabels.push(...civEdges.appliedLabels);
   return {
     ratesPerSecond,
-    ratesPerMinute: {
-      Food: ratesPerSecond.Food * 60,
-      Wood: ratesPerSecond.Wood * 60,
-      Gold: ratesPerSecond.Gold * 60,
-      Stone: ratesPerSecond.Stone * 60,
-    },
+    ratesPerMinute,
     baseRatesPerMinute,
     workRates,
     fishing,
-    byproductEdges: [...collectByproductEdges(config, supply), ...civEdges.edges],
+    byproductEdges: [...collectByproductEdges(config, supply, passive), ...civEdges.edges],
     handledUnsupportedKeys,
     handledBonusTexts,
     appliedLabels,

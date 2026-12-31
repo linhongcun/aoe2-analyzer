@@ -9,6 +9,7 @@ import {
 } from './frontlineRoute';
 import { buildFormationsSearch } from './formationRoute';
 import { appendOriginSupplySnapshotParams } from './formationProductionSupplyDiff';
+import { SPLIT_NO_FACILITY_MIN } from './formationSplitBounds';
 import {
   LEDGER_RESOURCE_ORDER,
   SUPPLY_FEITORIA_MAX,
@@ -246,13 +247,19 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
   }
 
   if (obj.prevMode !== 'pace' && obj.prevMode !== 'split' && obj.prevMode !== 'bldg') return { kind: 'invalid', reason: 'prevMode' };
+  if (obj.prevSupply !== undefined && !isSupplySnapshot(obj.prevSupply)) return { kind: 'invalid', reason: 'prevSupply' };
+  const allowZeroPrevSplit =
+    obj.civ === 'Portuguese' &&
+    obj.prevSupply !== undefined &&
+    (obj.prevSupply as FormationOriginSupplySnapshot).feit !== undefined;
   if (obj.prevMode === 'pace') {
     if (obj.prevPace !== undefined && obj.prevPace !== '4.5' && obj.prevPace !== '3' && obj.prevPace !== '2') return { kind: 'invalid', reason: 'prevPace' };
     if (obj.prevSplit !== undefined || obj.prevQueue !== undefined) return { kind: 'invalid', reason: 'pace-forbids-split-queue' };
     if (obj.prevSites !== undefined && !isSiteRows(obj.prevSites)) return { kind: 'invalid', reason: 'prevSites' };
   } else if (obj.prevMode === 'split') {
-    // 第一层仅做语法上界（200）；文明动态上限由第二层 verifyFormationProductionOrigin 校验（issue 2621）。
-    if (typeof obj.prevSplit !== 'number' || !Number.isSafeInteger(obj.prevSplit) || obj.prevSplit < 20 || obj.prevSplit > 200) {
+    // 第一层仅做语法上界（200）；文明动态上限由第二层 verifyFormationProductionOrigin 校验。
+    const minPrevSplit = allowZeroPrevSplit ? 0 : SPLIT_NO_FACILITY_MIN;
+    if (typeof obj.prevSplit !== 'number' || !Number.isSafeInteger(obj.prevSplit) || obj.prevSplit < minPrevSplit || obj.prevSplit > 200) {
       return { kind: 'invalid', reason: 'split-requires-prevSplit' };
     }
     if (obj.prevPace !== undefined || obj.prevQueue !== undefined) return { kind: 'invalid', reason: 'split-forbids-pace-queue' };
@@ -270,7 +277,6 @@ export function decodeFormationProductionOrigin(search: string): FormationProduc
     return { kind: 'invalid', reason: 'prevManualN' };
   }
   if (obj.prevReseed !== undefined && typeof obj.prevReseed !== 'boolean') return { kind: 'invalid', reason: 'prevReseed' };
-  if (obj.prevSupply !== undefined && !isSupplySnapshot(obj.prevSupply)) return { kind: 'invalid', reason: 'prevSupply' };
   if (obj.sentSupply !== undefined && !isSupplySnapshot(obj.sentSupply)) return { kind: 'invalid', reason: 'sentSupply' };
   if (obj.prevStc !== undefined && !isStcVal(obj.prevStc)) return { kind: 'invalid', reason: 'prevStc' };
   if (obj.sentStc !== undefined && !isStcVal(obj.sentStc)) return { kind: 'invalid', reason: 'sentStc' };

@@ -39,6 +39,8 @@ export interface ProductionCalculateOptions {
   relicLoadError?: boolean;
   /** 生产业务侧预计算的前线四资源支出（issue 2636）；config.frontline 非空而缺有效报价时显式报错。 */
   frontline?: FrontlineSpendQuote;
+  /** 内部纯采集对照开关：跳过黑暗常驻被动副产（蜀伐木附食 / 波兰采石附金），仅供策略对照使用。 */
+  disablePassiveByproducts?: boolean;
 }
 
 export const DEFAULT_PRODUCTION_SUPPLY: ProductionSupplyConfig = {

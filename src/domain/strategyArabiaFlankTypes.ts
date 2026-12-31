@@ -74,6 +74,7 @@ export interface FlankSupplyLedger {
   readonly reseedNoYoke: FlankFarmReseedInfo;
   readonly reseedWithYoke: FlankFarmReseedInfo;
   readonly shuWoodFoodPerMin: number | null;
+  readonly shuWoodFoodRatioPct: number | null;
   readonly shuWoodFoodFarmersWithSup: number | null;
   readonly shuWoodFoodFarmersBase: number | null;
   readonly ecoForProd: readonly number[];

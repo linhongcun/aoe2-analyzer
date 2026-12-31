@@ -20,7 +20,7 @@ import { FormationsResultContent } from './components/FormationsResultContent';
 import { InvalidBatchLinkBanner, InvalidModeState } from './components/FormationStateCards';
 import { FormationTopControls } from './components/FormationTopControls';
 import {
-  batchToSearchParams, buildDisplayedFormationShareParams, queueToSearchParams, resolveTierSwitch,
+  batchToSearchParams, buildDisplayedFormationShareParams, buildFunShareParams, queueToSearchParams, resolveTierSwitch,
   sanitizeSteadyValuesForLineupSwitch, steadyToSearchParams, stripBackfillReceiptState, stripFocusRouteState,
 } from './logic/formationQueryParams';
 import { findFirstImperialTierTarget, formationMinPopForUnits, minTotalForRouteLineup } from './logic/formationsLoader';
@@ -165,13 +165,14 @@ export default function FormationsPage() {
     funReadyRouteId: isFunView && funPreview ? funPreview.route.id : null,
   });
 
-  const navigateRouteParams = useCallback(
-    (params: FormationsSearchParams, replace = true, state?: unknown) =>
-      navigate(`/formations${buildFormationsSearch(params)}`, {
-        replace,
-        state: state === 'preserve' ? location.state : state !== undefined ? state : stripBackfillReceiptState(location.state),
-      }),
+  const navigateRawSearch = useCallback(
+    (nextSearch: string, replace = true, state?: unknown) =>
+      navigate(`/formations${nextSearch}`, { replace, state: state === 'preserve' ? location.state : state !== undefined ? state : stripBackfillReceiptState(location.state) }),
     [location.state, navigate],
+  );
+  const navigateRouteParams = useCallback(
+    (params: FormationsSearchParams, replace = true, state?: unknown) => navigateRawSearch(buildFormationsSearch(params), replace, state),
+    [navigateRawSearch],
   );
   const currentBaseParams = useCallback((): FormationsSearchParams => {
     if (!activeCivEn || !activeRoute) return {};
@@ -193,13 +194,13 @@ export default function FormationsPage() {
     search: location.search, locationKey: location.key, steadyQuery, trialPopQuery, steadyMaxSplit,
     activeBundle, displayedBundle: effectiveDisplayedBundle, projectionPending: effectiveProjectionPending,
     announcementSuppressed: announcementOwner !== 'batch', onAnnounce: announceBatch, onClearAnnouncement: clearAnnouncements,
-    currentBaseParams, navigateRouteParams, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
+    currentBaseParams, navigateRouteParams, navigateRawSearch, navigateWithReturnSnapshot: entityReturn.navigateWithReturnSnapshot,
   });
 
   const currentSteadyAndQueueParams = useCallback((): Partial<FormationsSearchParams> => {
     const ev = effectiveDisplayedBundle?.batch.evaluation;
     const prod = effectiveDisplayedBundle?.batch.production;
-    const steadyPart = ev?.age === 4 && steadyQuery.kind === 'valid' ? steadyToSearchParams(steadyQuery) : {};
+    const steadyPart = ev?.age === 4 && steadyQuery.kind === 'valid' ? steadyToSearchParams(steadyQuery, ev.civ) : {};
     if (!prod || prod.queueError) return steadyPart;
     const force = ev?.age === 4 && steadyQuery.kind === 'valid' && steadyQuery.values.mode === 'bldg';
     const queuePart = force || prod.isCustomQueue ? queueToSearchParams(prod.activeQueue, prod.defaultQueue, { force }) : {};
@@ -250,7 +251,7 @@ export default function FormationsPage() {
           ? steadyToSearchParams({
               kind: 'valid',
               values: sanitizeSteadyValuesForLineupSwitch(steadyQuery.values, { civChanged, nextCiv: opts.civ, lineupChanged, nextMaxSplit }),
-            })
+            }, opts.civ ?? activeCivEn)
           : {};
       const keepImperialTrial = targetAge === 4 && !ageChanged && activeTrialTotal !== undefined && opts.withTotal !== false && Boolean(opts.civ);
       const baseTotal = targetAge === 4 ? (opts.fromTotal ?? activeTrialTotal ?? FORMATION_AGE_DEFAULT_POP[4]) : (opts.fromTotal ?? currentValidTotal());
@@ -285,7 +286,7 @@ export default function FormationsPage() {
 
   const goldSlider = useFormationGoldSlider({
     civEn: activeCivEn, search: location.search,
-    disabled: Boolean(effectiveProjectionPending || batchControls.hasLocalDraftError || hasSupplyDraftError || proj.relicBlocked || projectionError || anyResourceError),
+    disabled: Boolean(effectiveProjectionPending || batchControls.hasTotalDraftError || hasSupplyDraftError || proj.relicBlocked || projectionError || anyResourceError),
     activeBundle, projectionPending: effectiveProjectionPending, projectionError: Boolean(projectionError || anyResourceError),
     goldTiers: effectiveDisplayedBundle?.batch.goldTiers ?? null, allRoutes, formationsData, catalog, steadyQuery, trialPopQuery,
     relicKey: proj.relicKey, productionOptions: proj.productionOptions, relicBlocked: proj.relicBlocked,
@@ -400,6 +401,10 @@ export default function FormationsPage() {
     requestAnimationFrame(() => document.getElementById('fm-steady-heading')?.focus({ preventScroll: true }));
   }, [location.search, location.state, navigate, receiptToken]);
 
+  const handleOpenSupplyPanel = useCallback(() => {
+    if (!supplyScopeKey) return;
+    setSupplyPanelOpenByScope((prev) => (prev[supplyScopeKey] ? prev : { ...prev, [supplyScopeKey]: true }));
+  }, [supplyScopeKey]);
   const handleToggleSupplyPanel = useCallback(() => {
     const nextOpen = !supplyPanelOpen;
     setSupplyPanelOpenByScope((prev) => ({ ...prev, [supplyScopeKey]: nextOpen }));
@@ -425,7 +430,7 @@ export default function FormationsPage() {
     const nextSteadyParams = steadyToSearchParams({
       kind: 'valid',
       values: { ...v, mode: 'pace', sites: [], ...(alt.preservedStech !== undefined ? { stech: alt.preservedStech } : {}), requiresQueue: false },
-    });
+    }, activeCivEn);
     if (alt.preservedStech === undefined) delete (nextSteadyParams as { stech?: string }).stech;
     const nextParams: FormationsSearchParams = {
       civ: activeCivEn, age: 4, route: alt.routeId,
@@ -448,20 +453,18 @@ export default function FormationsPage() {
   const batchEval = effectiveDisplayedBundle?.batch.evaluation;
   const hasConflict = Boolean(batchEval?.linkError || batchEval?.inPlaceError || effectiveDisplayedBundle?.batch.production.queueError);
   const isSliderPreviewing = goldSlider.isDragging || Boolean(goldSlider.previewBundle);
-  const funShareParams = useMemo<FormationsSearchParams>(() => ({
-    ...(activeCivEn ? { civ: activeCivEn } : {}),
-    mode: 'fun',
-    ...(funViewKind === 'detail' && activeFunRoute ? { route: activeFunRoute.id } : {}),
-    ...(funViewKind === 'detail' && funPreview?.isScaledFromDefault ? { n: funPreview.targetFieldTotal } : {}),
-    ...(funViewKind !== 'detail' && funCategory !== 'all' ? { funCategory } : {}),
-  }), [activeCivEn, activeFunRoute, funCategory, funPreview, funViewKind]);
+  const funShareParams = useMemo(
+    () => buildFunShareParams({ civEn: activeCivEn, isDetail: funViewKind === 'detail', routeId: activeFunRoute?.id, isScaled: Boolean(funPreview?.isScaledFromDefault), targetFieldTotal: funPreview?.targetFieldTotal, funCategory }),
+    [activeCivEn, activeFunRoute, funCategory, funPreview, funViewKind],
+  );
   const shareParams = useMemo(
     () => (isFunView ? funShareParams : buildDisplayedFormationShareParams({ activeCiv, activeRoute, canonicalPick, displayedBundle: effectiveDisplayedBundle, steadyQuery, trialPopQuery })),
     [activeCiv, activeRoute, canonicalPick, effectiveDisplayedBundle, funShareParams, isFunView, steadyQuery, trialPopQuery],
   );
+  const imperialBlocked = Boolean(effectiveAge === 4 && effectiveDisplayedBundle && !effectiveDisplayedBundle.batch.mainResultUsable);
   const copyDisabled = isFunView
     ? Boolean(funViewKind === 'detail' && (!funPreview || funPreviewPending || !funDraftValid || routeInvalid))
-    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || hasFrontlineError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing);
+    : Boolean(ageInvalid || !activeCiv || !activeRoute || !effectiveDisplayedBundle || hasConflict || batchControls.hasLocalDraftError || hasSupplyDraftError || hasFrontlineError || proj.relicBlocked || effectiveProjectionPending || isSliderPreviewing || imperialBlocked);
   const copyDisabledHint = isFunView ? '请先输入合法的野战人数后再复制链接' : isSliderPreviewing ? '松手确认档位后再复制链接' : effectiveProjectionPending ? '正在核对兵种和训练费，完成后再复制链接' : hasFrontlineError ? '前线建筑存在错误，请先修正或删除后再复制链接' : !activeCiv || !activeRoute || !effectiveDisplayedBundle ? '请先选择有效路线' : '当前存在冲突或越界参数，请先更正后再复制链接';
 
   return (
@@ -530,7 +533,7 @@ export default function FormationsPage() {
           {activeCiv && (
             <FormationTopControls
               activeCivEn={activeCivEn} activeCiv={activeCiv} effectiveAge={effectiveAge} ageInvalid={ageInvalid}
-              isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasLocalDraftError)}
+              isFromMatchingCivDetail={originState.isFromMatchingCivDetail} disabled={Boolean(batchControls.hasTotalDraftError)}
               onPickCiv={handlePickCiv} onSelectAge={(a) => selectAge(a, false)} onBackToCivDetail={originState.handleBackToCivDetail}
             />
           )}
@@ -540,7 +543,7 @@ export default function FormationsPage() {
               idPrefix="fm"
               variant="compact"
               value={clampSaxonControlled(effectiveDisplayedBundle?.batch.evaluation.saxonTcCastles)}
-              disabled={Boolean(batchControls.hasLocalDraftError)}
+              disabled={Boolean(batchControls.hasTotalDraftError)}
               onChange={batchControls.handleChangeSaxonControlled}
             />
           )}
@@ -565,7 +568,7 @@ export default function FormationsPage() {
         onResetDefaultImperial={handleResetDefaultImperial} onDismissBackfillReceipt={handleDismissBackfillReceipt}
         supplyPanelOpen={supplyPanelOpen} hasSupplyDraftError={hasSupplyDraftError} hasFrontlineError={hasFrontlineError}
         hasBackfillRelicSource={Boolean(activeBackfillReceipt && (activeBackfillReceipt.hasSupplyChanges || (activeBackfillReceipt.carriedSupplies?.length ?? 0) > 0))}
-        onToggleSupplyPanel={handleToggleSupplyPanel} onSupplyDraftErrorChange={setHasSupplyDraftError} onFrontlineErrorChange={setHasFrontlineError}
+        onToggleSupplyPanel={handleToggleSupplyPanel} onOpenSupplyPanel={handleOpenSupplyPanel} onSupplyDraftErrorChange={setHasSupplyDraftError} onFrontlineErrorChange={setHasFrontlineError}
         onSwitchAlternative={handleSwitchAlternative} onOpenSteadyDetails={handleOpenSteadyDetails}
         goldSlider={goldSlider} onPickCiv={handlePickCiv}
         onAgeRetry={() => { resumeAgeViewportAfterError(); handleRetry(); }} onDetailsOpenChange={setDetailsOpen}

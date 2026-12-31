@@ -363,15 +363,17 @@ export function computeArabiaFlank(
   const reseedWithYoke = evaluateFlankFarmReseed(core, trees, civ, fAge, activeFoodSpend, withYokeSet);
 
   let shuWoodFoodPerMin: number | null = null;
+  let shuWoodFoodRatioPct: number | null = null;
   let shuWoodFoodFarmersWithSup: number | null = null;
   let shuWoodFoodFarmersBase: number | null = null;
   if (civ === 'Shu') {
-    shuWoodFoodPerMin = activeWoodSpend * 0.07;
-    const baseFoodRes = activeProd.resources.find((r) => r.key === 'Food');
-    shuWoodFoodFarmersBase = baseFoodRes ? baseFoodRes.villagers : null;
-    const withSupCfg = buildProductionConfig(core, trees, civ, fAge, state.tc ? prodWithTcCfg.rows : prodRangesOnlyCfg.rows, state.etech, state.stc, true);
-    const withSupProd = calculateProduction({ core, trees }, withSupCfg);
-    shuWoodFoodFarmersWithSup = withSupProd.resources.find((r) => r.key === 'Food')?.villagers ?? null;
+    const shuEdge = activeProd.passiveByproducts?.find((b) => b.source === 'Wood' && b.target === 'Food');
+    shuWoodFoodPerMin = shuEdge?.amount ?? 0;
+    shuWoodFoodRatioPct = shuEdge ? Math.round(shuEdge.ratio * 10000) / 100 : null;
+    shuWoodFoodFarmersWithSup = activeProd.resources.find((r) => r.key === 'Food')?.villagers ?? null;
+    const activeProdCfg = state.tc ? prodWithTcCfg : prodRangesOnlyCfg;
+    const baseProd = calculateProduction({ core, trees }, activeProdCfg, { disablePassiveByproducts: true });
+    shuWoodFoodFarmersBase = baseProd.resources.find((r) => r.key === 'Food')?.villagers ?? null;
   }
 
   const xbowUpgradeQuote = quoteXbowUpgrade(core, trees, civ);
@@ -483,6 +485,7 @@ export function computeArabiaFlank(
       reseedNoYoke,
       reseedWithYoke,
       shuWoodFoodPerMin,
+      shuWoodFoodRatioPct,
       shuWoodFoodFarmersWithSup,
       shuWoodFoodFarmersBase,
       ecoForProd,

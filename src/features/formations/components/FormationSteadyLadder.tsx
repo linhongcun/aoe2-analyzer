@@ -14,6 +14,7 @@ export function FormationSteadyLadder({
   paceMinutes,
   analysis,
   disabled,
+  hideModeHint = false,
   onSelectPace,
   onBackToPace,
   onSwitchAlternative,
@@ -22,6 +23,7 @@ export function FormationSteadyLadder({
   readonly paceMinutes: FormationSteadyPace;
   readonly analysis: ImperialSteadyAnalysis | null;
   readonly disabled: boolean;
+  readonly hideModeHint?: boolean;
   readonly onSelectPace: (pace: FormationSteadyPace) => void;
   readonly onBackToPace: () => void;
   readonly onSwitchAlternative: (alt: SameCivSteadyAlternative) => void;
@@ -32,7 +34,7 @@ export function FormationSteadyLadder({
       : '按固定座数计算。比较三档需切回战损节奏。';
     return (
       <div className="fm-steady-ladder-hint" data-testid="fm-steady-ladder-mode-hint">
-        <span>{modeHint}</span>
+        {!hideModeHint && <span>{modeHint}</span>}
         <button
           type="button"
           className="fm-inline-btn"

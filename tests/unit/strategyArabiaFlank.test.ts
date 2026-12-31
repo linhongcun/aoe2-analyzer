@@ -184,9 +184,11 @@ describe('DE 188329 calibration, UX errata, Teutons reseed & Khitans pasture (is
     expect([0, 1, 2, 3, 4].map((s) => runFlank('Saxons', 2, FEUD_C, s, true).ledger.activeProd.total).join(',')).toBe('19,18,17,17,16');
     expect([0, 1, 2, 3, 4].map((s) => runFlank('Saxons', 2, FEUD_C, s, false).ledger.activeProd.total).join(',')).toBe('14,13,12,12,11');
     const shu = runFlank('Shu', 2, FEUD_C);
+    expect(shu.ledger.shuWoodFoodRatioPct).toBe(7);
     expect(shu.ledger.shuWoodFoodPerMin).toBeCloseTo(6.0, 2);
     expect(shu.ledger.shuWoodFoodFarmersBase).toBeCloseTo(4.27, 2);
     expect(shu.ledger.shuWoodFoodFarmersWithSup).toBeCloseTo(4.06, 2);
+    expect(shu.ledger.activeProd.resources.find((r) => r.key === 'Food')?.villagers).toBeCloseTo(4.06, 2);
 
     // P1-1: sim.acc 命中率（无扳指、有扳指、免费扳指鞑靼、无弩手回落保/西）
     expect(runFlank('Chinese', 3, [199, 211, 200, 212, 93]).panel.acc).toBe(85);

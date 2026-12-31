@@ -410,7 +410,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(page.getByTestId('fm-queue-error')).toHaveCount(0);
   await expect(page.getByTestId('fm-steady-count-761')).toHaveValue('2');
 
-  // P1-2: 法兰克 100+100（余军 0）与波斯 13+14（余军 1）无手动 n 时无 70 人口报价，保留持续生产入口，手动 n=70 恢复
+  // P1-2: 法兰克 100+100（余军 0）与波斯 13+14（余军 1）无手动 n 时无 70 人口报价且禁用出站持续生产，手动 n=70 恢复
   for (const url of [
     '/formations?civ=Franks&age=4&route=franks-paladin-skirmisher&sm=bldg&queue=569:101:100,6:87:100',
     '/formations?civ=Persians&age=4&route=persians-halberdier-crossbow-zero-gold&sm=bldg&queue=359:12:13,24:87:14',
@@ -419,7 +419,7 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
     await expect(page.getByTestId('fm-total-prices')).toHaveCount(0);
     await expect(page.getByTestId('fm-action-train-total')).toBeDisabled();
     await expect(page.getByTestId('fm-action-duel')).toBeDisabled();
-    await expect(page.getByTestId('fm-action-production')).toBeEnabled();
+    await expect(page.getByTestId('fm-action-production')).toBeDisabled();
     await page.getByTestId('fm-details-toggle').click();
     await expect(page.getByTestId('fm-unit-price-breakdown')).toHaveCount(0);
     await openHash(`${url}&n=70`, { ready: '[data-testid="fm-trial-prices"]', viewport: DESKTOP, theme: 'light' });
@@ -504,8 +504,11 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await expect(page.getByTestId('fm-steady-villagers')).toContainText('167 名');
   await page.getByTestId('fm-steady-techs').locator('summary').click();
   await page.getByTestId('fm-steady-tech-315').click();
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('221 名');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('满产需 221 名村民，稳态余军不足。');
   await expect(page.getByTestId('fm-steady-unreachable')).toBeVisible();
+  await expect(page.getByTestId('fm-action-production')).toBeDisabled();
+  await page.getByTestId('fm-steady-tech-315').click();
+  await expect(page.getByTestId('fm-steady-villagers')).toContainText('167 名');
   await page.getByTestId('fm-action-production').click();
   await expect(page.locator('#production-count-0')).toHaveValue('10');
   await expect(page.locator('#production-count-1')).toHaveValue('5');
@@ -538,9 +541,8 @@ test('R1 回归：恢复解锁保留队列、余军 0/1 阻断报价、无效稳
   await page.keyboard.press('1'); await page.keyboard.press('0');
   await expect(rapidInput).toHaveValue('10'); await expect(rapidInput).toBeFocused();
   await expect.poll(() => hashParams(page).get('queue')).toBe('569:101:10,6:87:4');
-  await expect(page.getByTestId('fm-steady-villagers')).toContainText('213 名');
-  await page.getByTestId('fm-action-production').click();
-  await expect(page.locator('#production-count-0')).toHaveValue('10'); await expect(page.locator('#production-count-1')).toHaveValue('4');
+  await expect(page.getByTestId('fm-steady-conclusion')).toContainText('满产需 213 名村民，稳态余军不足。');
+  await expect(page.getByTestId('fm-action-production')).toBeDisabled();
   // R3 P2-1: 同文明跨路线后退不串草稿
   await openHash('/formations?civ=Franks&age=4&route=franks-throwing-axeman-light-cav&sm=split&sv=120', { ready: '[data-testid="fm-steady-split-input"]', viewport: DESKTOP, theme: 'light' });
   await page.evaluate(() => { window.location.hash = '#/formations?civ=Franks&age=4&route=franks-halberdier-light-cavalry-zero-gold&sm=split&sv=120'; });

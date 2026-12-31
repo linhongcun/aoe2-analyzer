@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { formatProductionNumber } from '../../domain/formatTime';
 import { PRODUCTION_RES, type ProductionLine, type ProductionResult } from '../../domain/production';
-import type { ProductionSupplyConfig } from '../../domain/productionSupplyTypes';
+import type { ProductionSupplyConfig, SupplyByproductItem } from '../../domain/productionSupplyTypes';
 import { RES_ZH } from '../../domain/ratings';
 import type { GatherRes } from '../../domain/realCost';
 import { CostView, RK, StatIcon } from '../../shared/ui/art';
@@ -163,18 +163,27 @@ export function ProductionLineMetrics({
   );
 }
 
-export function ProductionResources({ resources }: { resources: ProductionResult['resources'] }) {
-  const { active, inactive } = partitionProductionResources(resources);
+export function ProductionResources({
+  resources,
+  passiveByproducts,
+}: {
+  resources: ProductionResult['resources'];
+  passiveByproducts?: readonly SupplyByproductItem[];
+}) {
+  const activePassive = (passiveByproducts ?? []).filter((item) => item.amount > 0);
+  const isPassiveSingle = activePassive.length > 0;
+  const { active, inactive } = partitionProductionResources(resources, [], activePassive);
 
   return (
     <div className="production-resources-block">
       {active.length > 0 && (
-        <div className="production-resources">
-          {active.map(({ resource }) => {
+        <div className={`production-resources${isPassiveSingle ? ' is-passive-single' : ''}`}>
+          {active.map(({ resource, byproduct }) => {
             const iconKey = RK[resource.key];
+            const hasPassive = byproduct.length > 0;
             return (
               <div
-                className={`production-resource res-${resource.key.toLowerCase()}`}
+                className={`production-resource res-${resource.key.toLowerCase()}${hasPassive ? ' is-passive-beneficiary' : ''}`}
                 key={resource.key}
                 data-testid={'production-resource-' + resource.key}
               >
@@ -183,19 +192,50 @@ export function ProductionResources({ resources }: { resources: ProductionResult
                     {iconKey && <StatIcon k={iconKey} t="" />}
                     <span>{RES_ZH[resource.key]}</span>
                   </h3>
-                  <strong className="production-number num nw">{resource.rounded} 人</strong>
+                  <strong className="production-number num nw">{hasPassive ? `净需 ${resource.rounded} 人` : `${resource.rounded} 人`}</strong>
                 </div>
-                <div className="production-resource-meta">
-                  <span>
-                    理论 <b className="production-number num nw">{formatProductionNumber(resource.villagers)} 人</b>
-                  </span>
-                  <span>
-                    开销 <b className="production-number num nw">{formatProductionNumber(resource.spend)} / 分钟</b>
-                  </span>
-                  <small>
-                    每村民 <span className="production-number num nw">{formatProductionNumber(resource.income)} / 分钟</span>
-                  </small>
-                </div>
+                {hasPassive ? (
+                  <>
+                    <dl className="production-passive-lines">
+                      <div className="production-passive-line">
+                        <dt>毛需求</dt>
+                        <dd className="production-number num nw">{formatProductionNumber(resource.spend)} / 分钟</dd>
+                      </div>
+                      {byproduct.map((item, idx) => (
+                        <div className="production-passive-line is-deduct" key={`${item.source}-${item.target}-${idx}`}>
+                          <dt>{item.source === 'Wood' && item.target === 'Food' ? '伐木附食抵扣' : item.source === 'Stone' && item.target === 'Gold' ? '采石附金抵扣' : `${item.label}抵扣`}</dt>
+                          <dd className="production-number num nw">−{formatProductionNumber(item.amount)} / 分钟</dd>
+                        </div>
+                      ))}
+                      {(resource.surplus ?? 0) > 0 && (
+                        <div className="production-passive-line">
+                          <dt>盈余</dt>
+                          <dd className="production-number num nw">{formatProductionNumber(resource.surplus!)} / 分钟</dd>
+                        </div>
+                      )}
+                    </dl>
+                    <div className="production-resource-meta production-passive-meta">
+                      <span>
+                        理论 <b className="production-number num nw">{formatProductionNumber(resource.villagers)} 人</b>
+                      </span>
+                      <small>
+                        每村民 <span className="production-number num nw">{formatProductionNumber(resource.income)} / 分钟</span>
+                      </small>
+                    </div>
+                  </>
+                ) : (
+                  <div className="production-resource-meta">
+                    <span>
+                      理论 <b className="production-number num nw">{formatProductionNumber(resource.villagers)} 人</b>
+                    </span>
+                    <span>
+                      开销 <b className="production-number num nw">{formatProductionNumber(resource.spend)} / 分钟</b>
+                    </span>
+                    <small>
+                      每村民 <span className="production-number num nw">{formatProductionNumber(resource.income)} / 分钟</span>
+                    </small>
+                  </div>
+                )}
               </div>
             );
           })}

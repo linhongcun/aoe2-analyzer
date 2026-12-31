@@ -15,7 +15,8 @@ import { resolveEffectiveUnitPopSpaceMilli, validPopulationEffectsOf, type UnitP
 
 export const RES_KEYS = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 const EPS = 1e-9;
-const TIE_EPS = 1e-12;
+export const STEADY_TIE_EPS = 1e-12;
+const TIE_EPS = STEADY_TIE_EPS;
 const SPLIT_P_MIN = 1e-4;
 const SPLIT_P_MAX = 1e5;
 const MAX_CARTESIAN_CANDIDATES = 64;
@@ -139,7 +140,7 @@ function roleGroupOf(role: FormationBatchRole): 'main' | 'siege' | 'aura' | 'oth
   return 'other';
 }
 
-function continuousDistribution(rows: readonly ContinuousRow[], totalPop: number): number[] {
+export function continuousDistribution(rows: readonly ContinuousRow[], totalPop: number): number[] {
   if (!rows.length || totalPop <= 0) return rows.map(() => 0);
   const mainIdx = rows.flatMap((row, index) => (roleGroupOf(row.role) === 'main' ? [index] : []));
   if (!mainIdx.length) {
@@ -238,7 +239,7 @@ export function evalVillagersFromSpend(
   };
 }
 
-function spendForCounts(summary: SteadyProbeSummary, counts: readonly number[]): Record<GatherRes, number> {
+export function spendForCounts(summary: SteadyProbeSummary, counts: readonly number[]): Record<GatherRes, number> {
   const spend: Record<GatherRes, number> = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
   for (let i = 0; i < summary.lines.length; i += 1) {
     const line = summary.lines[i]!;

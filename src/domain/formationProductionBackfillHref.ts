@@ -13,6 +13,7 @@ import { formatFrontlineParam, hasDetinetsEligibleRow } from './frontlineRoute';
 import { freeProductionTechs, type ProductionContext } from './productionCatalog';
 import { isCivSupplyTech } from './productionCivSupply';
 import { resolveDefaultImperialProductionTechs } from './formationProductionTechs';
+import { shouldEmitExplicitZeroFeitoria } from './formationSplitBounds';
 import { appendCivSupplyParams } from './productionCivSupplyCodec';
 import type { ProductionSupplyConfig } from './productionSupplyTypes';
 import type {
@@ -116,6 +117,22 @@ export function buildApplyBackfillHref(
   if (options?.carryExtendedSupply === true) {
     if (origin.prevReseed === true) query.set('reseed', '1');
     if (applied.carriedSupply) appendCarriedFormationSupplyParams(query, applied.carriedSupply);
+    if (keepNonBldgMode && origin.prevMode === 'split') {
+      const finalFeitoria =
+        applied.carriedSupply?.enabled && applied.carriedSupply.civSpecific?.feitoria
+          ? Number(applied.carriedSupply.civSpecific.feitoria)
+          : 0;
+      if (
+        shouldEmitExplicitZeroFeitoria({
+          civ: origin.civ,
+          mode: 'split',
+          splitVillagerPop: origin.prevSplit,
+          feitoria: finalFeitoria,
+        })
+      ) {
+        query.set('feit', '0');
+      }
+    }
   }
   return `/formations?${query.toString()}`;
 }

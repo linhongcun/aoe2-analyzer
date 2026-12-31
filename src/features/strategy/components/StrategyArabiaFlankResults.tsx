@@ -283,9 +283,9 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
               有马轭 <span className="num nw">{fmt2(ledger.reseedWithYoke.woodPerMin ?? 0)} 木/分</span>（<span className="num nw">{fmt1(ledger.reseedWithYoke.foodPerFarm ?? 250)} 食</span>）。
             </p>
           )}
-          {calc.civ === 'Shu' && ledger.shuWoodFoodPerMin !== null && (
+          {calc.civ === 'Shu' && ledger.shuWoodFoodPerMin !== null && ledger.shuWoodFoodRatioPct !== null && (
             <p className="st-note-info">
-              蜀伐木副产食物 <span className="num nw">7%</span>（约 <span className="num nw">{fmt2(ledger.shuWoodFoodPerMin)} 食/分</span>）· 持续生产启用副产才计入（农夫需求参考 <span className="num nw">{fmt2(ledger.shuWoodFoodFarmersBase ?? 0)} 至 {fmt2(ledger.shuWoodFoodFarmersWithSup ?? 0)} 人</span>）。
+              蜀伐木附食 <span className="num nw">{ledger.shuWoodFoodRatioPct}%</span>（约 <span className="num nw">{fmt2(ledger.shuWoodFoodPerMin)} 食/分</span>），持续生产默认计入。不计副产需约 <span className="num nw">{fmt2(ledger.shuWoodFoodFarmersBase ?? 0)} 名</span>农夫，计入后需约 <span className="num nw">{fmt2(ledger.shuWoodFoodFarmersWithSup ?? 0)} 名</span>农夫。
             </p>
           )}
         </div>

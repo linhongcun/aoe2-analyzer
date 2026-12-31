@@ -2,8 +2,9 @@ import { DAT } from './datEffects';
 import type { GatherRes } from './realCost';
 import type { RelicIncomeData } from './relicIncome';
 import type { ProductionConfig, ProductionContext } from './production';
-import { solveCivSupplyFacilities, validateCivSupplyConfig } from './productionCivSupply';
-import { fishingTechEarliestAge, type ProductionSupplyGatherModel } from './productionSupplyGather';
+import { checkSupplyCount, parseSupplyInt, solveCivSupplyFacilities, validateCivSupplyConfig } from './productionCivSupply';
+export { parseSupplyInt as parseSupplyCount };
+import { collectUnconditionalPassiveByproducts, fishingTechEarliestAge, type ProductionSupplyGatherModel } from './productionSupplyGather';
 import {
   LEDGER_RESOURCE_ORDER,
   SUPPLY_FISH_SOURCES,
@@ -24,12 +25,9 @@ import {
 } from './productionSupplyTypes';
 
 const EPS = 1e-9;
-const ceilCount = (value: number) => Math.max(0, Math.ceil(value - EPS));
-const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
-
-export function parseSupplyCount(raw: string): number | null {
-  return /^\d+$/.test(raw) ? Number(raw) : null;
-}
+export const ceilCount = (value: number) => Math.max(0, Math.ceil(value - EPS));
+export const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
+export const zeroGatherRes = (): Record<GatherRes, number> => ({ Food: 0, Wood: 0, Gold: 0, Stone: 0 });
 
 export function validateProductionSupply(
   ctx: ProductionContext,
@@ -38,18 +36,8 @@ export function validateProductionSupply(
 ): { errors: string[]; fieldErrors: SupplyFieldErrors } {
   const errors: string[] = [];
   const fieldErrors: SupplyFieldErrors = {};
-  const relics = parseSupplyCount(supply.relics);
-  if (relics === null || relics > SUPPLY_RELIC_MAX) {
-    const message = `圣物数量须为 0–${SUPPLY_RELIC_MAX} 的整数。`;
-    errors.push(message);
-    fieldErrors.relics = message;
-  }
-  const ships = parseSupplyCount(supply.ships);
-  if (ships === null || ships > SUPPLY_SHIP_MAX) {
-    const message = `捕鱼船数量须为 0–${SUPPLY_SHIP_MAX} 的整数。`;
-    errors.push(message);
-    fieldErrors.ships = message;
-  }
+  checkSupplyCount('relics', supply.relics, SUPPLY_RELIC_MAX, '圣物数量', errors, fieldErrors);
+  checkSupplyCount('ships', supply.ships, SUPPLY_SHIP_MAX, '捕鱼船数量', errors, fieldErrors);
   if (!(SUPPLY_FISH_SOURCES as readonly string[]).includes(supply.fishSource)) errors.push('鱼源类型无效，请重新选择。');
   if (!SUPPLY_FISH_WALKS.includes(supply.fishWalk as (typeof SUPPLY_FISH_WALKS)[number])) errors.push('渔船参数无效，请调整。');
   if (!(SUPPLY_FOOD_TASKS as readonly string[]).includes(supply.foodTask)) errors.push('食物采集任务无效，请重新选择。');
@@ -84,7 +72,7 @@ export function topoSortByproductEdges(edges: readonly Pick<SupplyByproductItem,
     remaining.delete(next);
     order.push(next);
   }
-  return order.length === SUPPLY_RESOURCE_ORDER.length ? order : null;
+  return order;
 }
 
 function mahayanaVillagerPop(enabled: boolean): number {
@@ -131,6 +119,91 @@ function relicExternal(config: ProductionConfig, supply: ProductionSupplyConfig,
   };
 }
 
+export interface ByproductNettingRow {
+  readonly spend: number;
+  readonly external: number;
+  readonly byproduct: number;
+  readonly netGap: number;
+  readonly surplus: number;
+  readonly villagers: number;
+  readonly rounded: number;
+}
+
+/** 共用拓扑净抵扣内核：供开启供给、常驻被动副产与零外供基线三处复用。 */
+export function computeByproductNetting(
+  spend: Record<GatherRes, number>,
+  external: Record<GatherRes, number>,
+  edges: readonly Omit<SupplyByproductItem, 'amount'>[],
+  order: readonly GatherRes[],
+  ratesPerMinute: Record<GatherRes, number>,
+): { rows: Map<GatherRes, ByproductNettingRow>; byproductItems: SupplyByproductItem[] } {
+  const byproductIncoming = zeroGatherRes();
+  const rows = new Map<GatherRes, ByproductNettingRow>();
+  for (const resource of order) {
+    const balance = spend[resource] - external[resource] - byproductIncoming[resource];
+    const netGap = Math.max(0, balance);
+    const surplus = Math.max(0, -balance);
+    const income = ratesPerMinute[resource];
+    const villagers = netGap > 0 && income > 0 ? netGap / income : 0;
+    const rounded = netGap > 0 ? ceilCount(villagers) : 0;
+    rows.set(resource, { spend: spend[resource], external: external[resource], byproduct: byproductIncoming[resource], netGap, surplus, villagers, rounded });
+    if (netGap > 0) {
+      for (const edge of edges) {
+        if (edge.source === resource) byproductIncoming[edge.target] += netGap * edge.ratio;
+      }
+    }
+  }
+  return {
+    rows,
+    byproductItems: edges.map((edge) => ({ ...edge, amount: (rows.get(edge.source)?.netGap ?? 0) * edge.ratio })),
+  };
+}
+
+function assignNetRow(
+  row: { villagers: number; rounded: number; netGap?: number; surplus?: number; income?: number },
+  src: { villagers: number; rounded: number; netGap: number; surplus: number; income?: number },
+) {
+  if (src.income !== undefined) row.income = src.income;
+  row.villagers = src.villagers;
+  row.rounded = src.rounded;
+  row.netGap = src.netGap;
+  row.surplus = src.surplus;
+}
+
+const sumRounded = (items: Iterable<{ rounded: number }>) => {
+  let total = 0;
+  for (const item of items) total += item.rounded;
+  return total;
+};
+
+const CYCLE_ERROR = '副产联动规则出现循环依赖，已暂停计算。';
+
+function failCycle(resources: { spend: number; villagers: number; rounded: number }[], errors: string[]) {
+  errors.push(CYCLE_ERROR);
+  for (const row of resources) Object.assign(row, { spend: 0, villagers: 0, rounded: 0 });
+}
+
+export function applyPassiveByproducts(
+  resources: { key: GatherRes; spend: number; income: number; villagers: number; rounded: number; netGap?: number; surplus?: number }[],
+  spendTotals: Record<GatherRes, number>,
+  edges: readonly Omit<SupplyByproductItem, 'amount'>[],
+  errors: string[],
+): SupplyByproductItem[] | undefined {
+  const order = topoSortByproductEdges(edges);
+  if (!order) {
+    failCycle(resources, errors);
+    return undefined;
+  }
+  const rates = {} as Record<GatherRes, number>;
+  for (const row of resources) rates[row.key] = row.income;
+  const netted = computeByproductNetting(spendTotals, zeroGatherRes(), edges, order, rates);
+  for (const row of resources) {
+    const hit = netted.rows.get(row.key);
+    if (hit) assignNetRow(row, hit);
+  }
+  return netted.byproductItems;
+}
+
 export function solveProductionSupply(
   spend: Record<GatherRes, number>,
   gather: ProductionSupplyGatherModel,
@@ -140,68 +213,43 @@ export function solveProductionSupply(
   selected: ReadonlySet<number> = new Set(config.techs),
 ): { ledger: ProductionSupplyLedger; appliedLabels: string[]; error?: string } {
   const order = topoSortByproductEdges(gather.byproductEdges);
-  if (!order) return { ledger: emptySupplyLedger(), appliedLabels: [], error: '副产联动规则出现循环依赖，已暂停计算。' };
+  if (!order) return { ledger: emptySupplyLedger(), appliedLabels: [], error: CYCLE_ERROR };
 
-  const relicCount = parseSupplyCount(supply.relics) ?? 0;
-  const shipCount = parseSupplyCount(supply.ships) ?? 0;
+  const relicCount = parseSupplyInt(supply.relics) ?? 0;
+  const shipCount = parseSupplyInt(supply.ships) ?? 0;
   const relic = relicExternal(config, supply, relicCount, options);
   const fishFoodTotal = gather.fishing.foodPerShipPerMin * shipCount;
   const fishGoldTotal = gather.fishing.goldPerShipPerMin * shipCount;
   const civFacilities = solveCivSupplyFacilities(config, supply, selected);
 
   const externalItems: SupplyExternalItem[] = [];
-  if (relic.gold > 0) externalItems.push({ sourceKind: 'relic', resource: 'Gold', amount: relic.gold, count: relicCount, label: '圣物黄金' });
-  if (relic.food > 0) externalItems.push({ sourceKind: 'relic', resource: 'Food', amount: relic.food, count: relicCount, label: '圣物食物' });
-  if (fishFoodTotal > 0) externalItems.push({ sourceKind: 'fishing-ship', resource: 'Food', amount: fishFoodTotal, count: shipCount, label: '渔船食物' });
-  if (fishGoldTotal > 0) externalItems.push({ sourceKind: 'fishing-ship', resource: 'Gold', amount: fishGoldTotal, count: shipCount, label: '瓦兰吉渔船黄金' });
+  const pushExt = (sourceKind: 'relic' | 'fishing-ship', resource: GatherRes, amount: number, count: number, label: string) => {
+    if (amount > 0) externalItems.push({ sourceKind, resource, amount, count, label });
+  };
+  pushExt('relic', 'Gold', relic.gold, relicCount, '圣物黄金');
+  pushExt('relic', 'Food', relic.food, relicCount, '圣物食物');
+  pushExt('fishing-ship', 'Food', fishFoodTotal, shipCount, '渔船食物');
+  pushExt('fishing-ship', 'Gold', fishGoldTotal, shipCount, '瓦兰吉渔船黄金');
   externalItems.push(...civFacilities.externalItems);
 
-  const external = Object.fromEntries(LEDGER_RESOURCE_ORDER.map((resource) => [resource, 0])) as Record<GatherRes, number>;
+  const external = zeroGatherRes();
   for (const item of externalItems) external[item.resource] += item.amount;
 
-  const byproductIncoming = Object.fromEntries(LEDGER_RESOURCE_ORDER.map((resource) => [resource, 0])) as Record<GatherRes, number>;
-  const generated = Object.fromEntries(LEDGER_RESOURCE_ORDER.map((resource) => [resource, 0])) as Record<GatherRes, number>;
-  const resources = new Map<GatherRes, SupplyResourceLedger>();
-  for (const resource of order) {
-    const balance = spend[resource] - external[resource] - byproductIncoming[resource];
-    const netGap = Math.max(0, balance);
-    const surplus = Math.max(0, -balance);
-    const income = gather.ratesPerMinute[resource];
-    const baseIncome = gather.baseRatesPerMinute[resource];
-    const villagers = netGap > 0 && income > 0 ? netGap / income : 0;
-    const rounded = netGap > 0 ? ceilCount(villagers) : 0;
-    resources.set(resource, {
-      key: resource,
-      spend: spend[resource],
-      external: external[resource],
-      byproduct: byproductIncoming[resource],
-      netGap,
-      surplus,
-      income,
-      baseIncome,
-      villagers,
-      rounded,
-    });
-    generated[resource] = netGap;
-    for (const edge of gather.byproductEdges.filter((item) => item.source === resource)) {
-      if (netGap > 0) byproductIncoming[edge.target] += netGap * edge.ratio;
-    }
-  }
-
-  const byproductItems: SupplyByproductItem[] = gather.byproductEdges.map((edge) => ({
-    ...edge,
-    amount: (generated[edge.source] ?? 0) * edge.ratio,
+  const netted = computeByproductNetting(spend, external, gather.byproductEdges, order, gather.ratesPerMinute);
+  const orderedResources: SupplyResourceLedger[] = LEDGER_RESOURCE_ORDER.map((resource) => ({
+    key: resource,
+    ...netted.rows.get(resource)!,
+    income: gather.ratesPerMinute[resource],
+    baseIncome: gather.baseRatesPerMinute[resource],
   }));
-  const orderedResources = LEDGER_RESOURCE_ORDER.map((resource) => resources.get(resource)!);
-  const villagerCount = orderedResources.reduce((sum, item) => sum + item.rounded, 0);
+  const byproductItems = netted.byproductItems;
+  const villagerCount = sumRounded(orderedResources);
   const villagerUnitPop = mahayanaVillagerPop(Boolean(supply.mahayana));
   const populationVillagers = round6(villagerCount * villagerUnitPop);
   const facilityPopTotal = civFacilities.popFacilities.reduce((sum, item) => sum + item.population, 0);
   const populationTotal = round6(populationVillagers + shipCount + facilityPopTotal);
-  const sameRateBaselineVillagers = LEDGER_RESOURCE_ORDER.reduce((sum, resource) => {
-    const baseIncome = gather.baseRatesPerMinute[resource];
-    return sum + (spend[resource] > 0 && baseIncome > 0 ? ceilCount(spend[resource] / baseIncome) : 0);
-  }, 0);
+  const passiveEdges = collectUnconditionalPassiveByproducts(config.civ, config.age).edges;
+  const sameRateBaselineVillagers = sumRounded(computeByproductNetting(spend, zeroGatherRes(), passiveEdges, order, gather.baseRatesPerMinute).rows.values());
   const rawSavedPopulation = round6(sameRateBaselineVillagers - populationTotal);
   const savedPopulation = rawSavedPopulation === 0 ? 0 : rawSavedPopulation;
   const otherFoodExternal = external.Food - fishFoodTotal;
@@ -253,7 +301,7 @@ export function solveProductionSupply(
 }
 
 export function applySupplyToResources(
-  resources: { key: GatherRes; spend: number; income: number; villagers: number; rounded: number }[],
+  resources: { key: GatherRes; spend: number; income: number; villagers: number; rounded: number; netGap?: number; surplus?: number }[],
   spendTotals: Record<GatherRes, number>,
   gather: ProductionSupplyGatherModel,
   config: ProductionConfig,
@@ -266,21 +314,14 @@ export function applySupplyToResources(
   if (errors.length) return emptySupplyLedger();
   const solved = solveProductionSupply(spendTotals, gather, config, supply, options, selected);
   if (solved.error) {
-    errors.push(solved.error);
-    for (const row of resources) {
-      row.spend = 0;
-      row.villagers = 0;
-      row.rounded = 0;
-    }
+    failCycle(resources, errors);
     return emptySupplyLedger();
   }
   if (applied) applied.push(...solved.appliedLabels);
   for (const row of resources) {
     const ledger = solved.ledger.resources.find((item) => item.key === row.key);
     if (!ledger) continue;
-    row.income = ledger.income;
-    row.villagers = ledger.villagers;
-    row.rounded = ledger.rounded;
+    assignNetRow(row, ledger);
   }
   return solved.ledger;
 }

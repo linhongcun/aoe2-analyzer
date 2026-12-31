@@ -1,5 +1,5 @@
 /** 零重依赖共享受控整数步进原语（issue 2621）；统一服务阵容推荐 compact 与持续生产 full 两条路径。 */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { canStepQuantity, stepQuantity } from '../../../domain/qtyStepper';
 import { Icon } from '../Icon';
 import '../../styles/supply-controls.css';
@@ -54,6 +54,7 @@ export function SupplyBoundedStepper({
   className,
 }: SupplyBoundedStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const key = testId ?? id ?? 'stepper';
   const inputId = id ?? `${key}-field`;
   const errId = variant === 'full' ? `${inputId}-error` : `${inputId}-err`;
@@ -149,6 +150,9 @@ export function SupplyBoundedStepper({
     const next = Math.max(min, Math.min(max, value + delta));
     restore();
     if (next !== value) onCommit?.(next);
+    if (next === min || next === max) {
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+    }
   };
 
   return (
@@ -168,6 +172,7 @@ export function SupplyBoundedStepper({
             <Icon name="minus" />
           </button>
           <input
+            ref={inputRef}
             id={inputId}
             type="text"
             inputMode="numeric"

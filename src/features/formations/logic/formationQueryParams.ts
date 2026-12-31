@@ -11,6 +11,10 @@ import {
   type FormationsSearchParams,
 } from '../../../domain/formationRoute';
 import {
+  SPLIT_NO_FACILITY_MIN,
+  shouldEmitExplicitZeroFeitoria,
+} from '../../../domain/formationSplitBounds';
+import {
   formatChurchAuraParam,
   formatFormationSteadySites,
   stripCivSpecificSteadyValues,
@@ -230,10 +234,16 @@ export function queueToSearchParams(
   return { queue: formatQueueParam(rows) };
 }
 
-export function steadyToSearchParams(query: FormationSteadyQuery): Partial<FormationsSearchParams> {
+export function steadyToSearchParams(query: FormationSteadyQuery, civ?: string): Partial<FormationsSearchParams> {
   if (query.kind !== 'valid') return {};
   const v = query.values;
   const fc = formatChurchAuraParam(v.churchAura);
+  const emitZeroFeit = shouldEmitExplicitZeroFeitoria({
+    civ,
+    mode: v.mode,
+    splitVillagerPop: v.splitVillagerPop,
+    feitoria: v.feitoria,
+  });
   return {
     ...(v.mode !== 'pace' ? { sm: v.mode } : {}),
     ...(v.mode === 'pace' && v.paceMinutes !== 3 ? { pace: String(v.paceMinutes) } : {}),
@@ -246,7 +256,7 @@ export function steadyToSearchParams(query: FormationSteadyQuery): Partial<Forma
     ...(v.closeFarmReseed ? { reseed: '1' } : {}),
     ...(v.relics > 0 ? { relics: v.relics } : {}),
     ...(v.atheism ? { ath: '1' } : {}),
-    ...(v.feitoria > 0 ? { feit: v.feitoria } : {}),
+    ...(v.feitoria > 0 ? { feit: v.feitoria } : emitZeroFeit ? { feit: 0 } : {}),
     ...(fc ? { fc } : {}),
     ...(v.millSheep > 0 ? { msheep: v.millSheep } : {}),
     ...(v.millCows > 0 ? { mcow: v.millCows } : {}),
@@ -312,7 +322,14 @@ export function sanitizeSteadyValuesForLineupSwitch(
 ): FormationSteadyQueryValues {
   const base = opts.civChanged && opts.nextCiv ? stripCivSpecificSteadyValues(values, opts.nextCiv) : values;
   const maxSplit = opts.nextMaxSplit ?? 180;
-  const clampedSplit = base.mode === 'split' && base.splitVillagerPop > maxSplit ? maxSplit : base.splitVillagerPop;
+  const strippedFeitoria = opts.civChanged && opts.nextCiv !== 'Portuguese' && values.feitoria > 0;
+  let clampedSplit = base.splitVillagerPop;
+  if (base.mode === 'split') {
+    if (clampedSplit > maxSplit) clampedSplit = maxSplit;
+    if ((strippedFeitoria || base.feitoria === 0) && opts.nextCiv !== 'Portuguese' && clampedSplit < SPLIT_NO_FACILITY_MIN) {
+      clampedSplit = SPLIT_NO_FACILITY_MIN;
+    }
+  }
   if (!opts.lineupChanged) return clampedSplit === base.splitVillagerPop ? base : { ...base, splitVillagerPop: clampedSplit };
   return {
     ...base,
@@ -357,7 +374,7 @@ export function buildFormationShareParams(input: {
     ...(input.canonicalPick ? { pick: input.canonicalPick } : {}),
     ...batchParams,
     ...(!input.queueInvalid && input.activeQueue?.length ? queueToSearchParams(input.activeQueue, input.defaultQueue, { force: input.steadyQuery?.kind === 'valid' && input.steadyQuery.values.mode === 'bldg' }) : {}),
-    ...(input.steadyQuery && input.evaluation?.age === 4 ? steadyToSearchParams(input.steadyQuery) : {}),
+    ...(input.steadyQuery && input.evaluation?.age === 4 ? steadyToSearchParams(input.steadyQuery, input.civEn) : {}),
   };
 }
 
@@ -372,6 +389,23 @@ function stripStateKeys(state: unknown, keys: readonly string[]): unknown {
 
 export const stripFocusRouteState = (state: unknown) => stripStateKeys(state, ['focusFormationRoute', 'focusUnlockTechId']);
 export const stripBackfillReceiptState = (state: unknown) => stripStateKeys(state, ['formationBackfillReceipt']);
+
+export function buildFunShareParams(input: {
+  readonly civEn: string;
+  readonly isDetail: boolean;
+  readonly routeId?: string;
+  readonly isScaled: boolean;
+  readonly targetFieldTotal?: number;
+  readonly funCategory: import('../../../domain/formationRoute').FunCategoryFilter;
+}): FormationsSearchParams {
+  return {
+    ...(input.civEn ? { civ: input.civEn } : {}),
+    mode: 'fun',
+    ...(input.isDetail && input.routeId ? { route: input.routeId } : {}),
+    ...(input.isDetail && input.isScaled && input.targetFieldTotal !== undefined ? { n: input.targetFieldTotal } : {}),
+    ...(!input.isDetail && input.funCategory !== 'all' ? { funCategory: input.funCategory } : {}),
+  };
+}
 
 export function resolveTierSwitch(
   routes: readonly CivFormationRoute[],

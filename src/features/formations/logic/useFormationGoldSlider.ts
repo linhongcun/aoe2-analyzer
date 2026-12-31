@@ -77,7 +77,7 @@ export function useFormationGoldSlider({
     };
   }, [steadyQuery]);
   const transitionSteadyKey = useMemo(() => serializeFormationSteadyKey(transitionSteadyQuery), [transitionSteadyQuery]);
-  const transitionSteadyParams = useMemo(() => steadyToSearchParams(transitionSteadyQuery), [transitionSteadyQuery]);
+  const transitionSteadyParams = useMemo(() => steadyToSearchParams(transitionSteadyQuery, civEn), [civEn, transitionSteadyQuery]);
 
   const trackRef = useRef<HTMLDivElement>(null), sliderRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<GoldDragSnapshot | null>(null);

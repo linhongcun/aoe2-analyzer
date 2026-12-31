@@ -124,8 +124,14 @@ export function ProductionSummaryPanel({
             )}
             {supplyReady && result.supply && (
               <p className="production-supply-delta-banner" data-testid="production-supply-delta-banner">
-                计入供给后 · 相比基础方案{result.supply.savedVillagers >= 0 ? '少派 ' : '多派 '}
-                <span className="num nw">{num(Math.abs(result.supply.savedVillagers))} 人</span> · 占用{' '}
+                计入供给后 · {result.supply.savedVillagers === 0 ? (
+                  '相比基础方案村民数不变'
+                ) : (
+                  <>
+                    相比基础方案{result.supply.savedVillagers > 0 ? '少派 ' : '多派 '}
+                    <span className="num nw">{num(Math.abs(result.supply.savedVillagers))} 人</span>
+                  </>
+                )} · 占用{' '}
                 <span className="num nw">{num(result.supply.population.total)} 人口</span>
               </p>
             )}
@@ -141,7 +147,11 @@ export function ProductionSummaryPanel({
           {config.rows.length > 0 && activeRows === 0 && !hasFrontline && !hasExtraSpend && (
             <p className="note production-paused-note" data-testid="production-paused-note">全部产线已暂停，当前没有持续资源开销。</p>
           )}
-          {result.supply && config.supply ? <ProductionSupplyLedger result={result.supply} supply={config.supply} /> : <ProductionResources resources={result.resources} />}
+          {result.supply && config.supply?.enabled ? (
+            <ProductionSupplyLedger result={result.supply} supply={config.supply} />
+          ) : (
+            <ProductionResources resources={result.resources} passiveByproducts={result.passiveByproducts} />
+          )}
         </>
       )}
 

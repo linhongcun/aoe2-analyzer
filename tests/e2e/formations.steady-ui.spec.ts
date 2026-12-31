@@ -104,8 +104,8 @@ test('坏链 n 展开恢复、默认示例展开具体化、同模式改 sv 不�
   await openHash('/formations?civ=Goths&age=4&route=goths-huskarl-halberdier&unlock=16&sm=split&sv=190&n=30', { ready: '[data-testid="fm-steady-conclusion"]', viewport: DESKTOP, theme: 'light' });
   await expect(page.getByTestId('fm-steady-conclusion')).toContainText('帝王稳态 · 210 人口');
   await expect(page.getByTestId('fm-sc-popcap-bonus')).toContainText('含哥特帝王 +10 人口上限');
-  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('190 村民 / 20 军');
-  await expect(page.getByTestId('fm-steady-split-compare')).toContainText('196 村民 / 14 军');
+  await expect(page.getByTestId('fm-steady-split-compare').locator('tbody tr').nth(0)).toContainText(/已选目标\s*190\s*20\s*210/);
+  await expect(page.getByTestId('fm-steady-split-compare').locator('tbody tr').nth(1)).toContainText(/实际人口\s*196\s*14\s*210/);
   await page.getByTestId('fm-steady-split-120').click();
   await expect(page).toHaveURL(/[?&]sv=120(?:&|$)/);
   await expect(page).toHaveURL(/[?&]n=30(?:&|$)/);
