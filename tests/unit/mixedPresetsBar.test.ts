@@ -1,11 +1,12 @@
+// @vitest-environment jsdom
 /**
  * issue 2696：MixedPresetsBar 纯函数与渲染契约单元测试（全 12 组预设守恒、原局归属 4 态、
- * aria-describedby 零悬空 ID、失败单错误节点位置、数字单位不断行与收起重置）。
+ * aria-describedby 零悬空 ID、失败单错误节点位置、数字单位不断行、收起重置与键盘/焦点交互）。
  */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { civByEn } from '../../src/data';
 import {
   buildPresetDescribedBy,
@@ -16,6 +17,10 @@ import {
   type MixedPresetCurrentState,
 } from '../../src/features/duel/components/MixedPresetsBar';
 import { MIXED_HIGHLIGHT_PRESETS, type MixedPresetUndoSnapshot } from '../../src/features/duel/logic/mixedPresets';
+
+afterEach(() => {
+  cleanup();
+});
 
 const OVERWRITE_COPY =
   '载入将替换当前 A、B 双方配置（含建筑、驻军与科技）与战场环境并立即推演，可撤销恢复。双方均为帝王时代满战斗科技，未列建筑即纯野战，未标散阵即标准阵。';
@@ -179,20 +184,15 @@ describe('issue 2696: MixedPresetsBar helpers and markup contracts', () => {
       receiptError: null,
       onUndo: () => {},
     };
-    let renderer!: ReactTestRenderer;
-    act(() => {
-      renderer = create(createElement(MixedPresetsBar, { ...baseProps, open: true }));
-    });
+    const { container, rerender, unmount } = render(createElement(MixedPresetsBar, { ...baseProps, open: true }));
     const lastPreset = MIXED_HIGHLIGHT_PRESETS[11]!;
-    const lastRadio = renderer.root.find((n) => n.type === 'button' && n.props['data-t'] === `mix-preset-item-${lastPreset.id}`);
-    act(() => {
-      lastRadio.props.onClick();
-    });
+    const lastRadio = container.querySelector<HTMLButtonElement>(`button[data-t="mix-preset-item-${lastPreset.id}"]`)!;
+    fireEvent.click(lastRadio);
     expect(onLoadPreset).not.toHaveBeenCalled();
-    const loadBtn = renderer.root.find((n) => n.type === 'button' && n.props['data-t'] === `mix-preset-load-${lastPreset.id}`);
-    expect(loadBtn.children.join('')).toBe(`载入${lastPreset.name}`);
-    const title = renderer.root.findByProps({ id: 'mix-presets-confirm-title' });
-    expect(title.children.join('')).toBe(lastPreset.name);
+    const loadBtn = container.querySelector<HTMLButtonElement>(`button[data-t="mix-preset-load-${lastPreset.id}"]`)!;
+    expect(loadBtn.textContent).toBe(`载入${lastPreset.name}`);
+    const title = container.querySelector('#mix-presets-confirm-title')!;
+    expect(title.textContent).toBe(lastPreset.name);
 
     // 确认 3 处特例文案可分别完整切换
     for (const [id, expectedNote] of [
@@ -200,34 +200,90 @@ describe('issue 2696: MixedPresetsBar helpers and markup contracts', () => {
       ['rear-aura-caocao', '曹操位于输入末行，近战站位仍在虎豹骑与鲜卑掠骑兵之后。'],
       ['fortified-church-push', '与趣味版（5 圣物＋斯万箭塔＋25 莫纳斯帕）配置不同，勿同名混淆。'],
     ] as const) {
-      const radio = renderer.root.find((n) => n.type === 'button' && n.props['data-t'] === `mix-preset-item-${id}`);
-      act(() => {
-        radio.props.onClick();
-      });
-      const note = renderer.root.find((n) => n.type === 'p' && n.props.className === 'mix-preset-note');
-      const rendered = note.children
-        .map((c) => (typeof c === 'string' ? c : c.props.text ?? ''))
-        .join('');
-      expect(rendered, id).toBe(expectedNote);
+      const radio = container.querySelector<HTMLButtonElement>(`button[data-t="mix-preset-item-${id}"]`)!;
+      fireEvent.click(radio);
+      const note = container.querySelector<HTMLParagraphElement>('p.mix-preset-note')!;
+      expect(note.textContent, id).toBe(expectedNote);
     }
     expect(onLoadPreset).not.toHaveBeenCalled();
 
     // 收起再展开必须重置回第 1 项
-    act(() => {
-      renderer.update(createElement(MixedPresetsBar, { ...baseProps, open: false }));
-    });
-    act(() => {
-      renderer.update(createElement(MixedPresetsBar, { ...baseProps, open: true }));
-    });
-    expect(renderer.root.findByProps({ id: 'mix-presets-confirm-title' }).children.join('')).toBe(MIXED_HIGHLIGHT_PRESETS[0]!.name);
+    rerender(createElement(MixedPresetsBar, { ...baseProps, open: false }));
+    rerender(createElement(MixedPresetsBar, { ...baseProps, open: true }));
+    expect(container.querySelector('#mix-presets-confirm-title')?.textContent).toBe(MIXED_HIGHLIGHT_PRESETS[0]!.name);
 
     // 仅点主按钮触发一次载入
-    const firstLoad = renderer.root.find((n) => n.type === 'button' && n.props['data-t'] === `mix-preset-load-${MIXED_HIGHLIGHT_PRESETS[0]!.id}`);
-    act(() => {
-      firstLoad.props.onClick();
-    });
+    const firstLoad = container.querySelector<HTMLButtonElement>(`button[data-t="mix-preset-load-${MIXED_HIGHLIGHT_PRESETS[0]!.id}"]`)!;
+    fireEvent.click(firstLoad);
     expect(onLoadPreset).toHaveBeenCalledTimes(1);
     expect(onLoadPreset).toHaveBeenCalledWith(MIXED_HIGHLIGHT_PRESETS[0]);
-    act(() => renderer.unmount());
+    unmount();
+  });
+
+  it('handles roving radio keyboard navigation, Escape close with focus return, and listener cleanup on unmount', () => {
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const onLoadPreset = vi.fn();
+    const onToggleOpen = vi.fn();
+    try {
+      const { container, unmount } = render(
+        createElement(MixedPresetsBar, {
+          open: true,
+          disabled: false,
+          bPending: false,
+          currentState: { kind: 'result', aCiv: 'Franks', bCiv: 'Japanese' },
+          onToggleOpen,
+          onLoadPreset,
+          undoSnapshot: null,
+          receiptError: null,
+          onUndo: () => {},
+        }),
+      );
+      const toggleBtn = container.querySelector<HTMLButtonElement>('button[data-t="mix-presets-toggle"]')!;
+      const radios = screen.getAllByRole('radio');
+      expect(radios).toHaveLength(12);
+
+      // 方向键与 Home/End 在 2 列 6 行网格间移动 roving focus，不触发载入
+      radios[0]!.focus();
+      fireEvent.keyDown(radios[0]!, { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(radios[1]);
+      expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
+      expect(radios[1]!.getAttribute('tabindex')).toBe('0');
+      expect(radios[0]!.getAttribute('tabindex')).toBe('-1');
+
+      fireEvent.keyDown(radios[1]!, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(radios[3]);
+      fireEvent.keyDown(radios[3]!, { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(radios[2]);
+      fireEvent.keyDown(radios[2]!, { key: 'ArrowUp' });
+      expect(document.activeElement).toBe(radios[0]);
+      fireEvent.keyDown(radios[0]!, { key: 'End' });
+      expect(document.activeElement).toBe(radios[11]);
+      fireEvent.keyDown(radios[11]!, { key: 'Home' });
+      expect(document.activeElement).toBe(radios[0]);
+      expect(onLoadPreset).not.toHaveBeenCalled();
+
+      // 仅唯一主载入钮保持原生可 Tab 顺序
+      const primaryLoad = container.querySelector<HTMLButtonElement>(`button[data-t="mix-preset-load-${MIXED_HIGHLIGHT_PRESETS[0]!.id}"]`)!;
+      expect(primaryLoad.tabIndex).toBe(0);
+
+      // Escape 关闭并把焦点回退至触发按钮
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onToggleOpen).toHaveBeenCalledTimes(1);
+      expect(onToggleOpen).toHaveBeenLastCalledWith(false);
+      expect(document.activeElement).toBe(toggleBtn);
+
+      // 点击「收起预设」同样回退焦点至触发按钮
+      radios[0]!.focus();
+      fireEvent.click(screen.getByRole('button', { name: '收起预设' }));
+      expect(onToggleOpen).toHaveBeenCalledTimes(2);
+      expect(document.activeElement).toBe(toggleBtn);
+
+      // 卸载后监听必须移除，不再响应 Escape
+      unmount();
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onToggleOpen).toHaveBeenCalledTimes(2);
+    } finally {
+      scrollToSpy.mockRestore();
+    }
   });
 });
