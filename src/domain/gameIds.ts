@@ -23,3 +23,17 @@ export const NON_PRICING_RESOURCE_SET: ReadonlySet<number> = new Set(NON_PRICING
 export const isAgeTech = (id: number): boolean => (AGE_TECH_IDS as readonly number[]).includes(id);
 
 export const isDuelExcludedUnit = (uid: number): boolean => uid === CUMAN_MERCENARY_KIPCHAK_ID;
+
+/** 封建/非标准起始时代系统科技（DE 188329 .dat，issue 2751）：298 Feudal、309 Castle、311 Imperial、636 Post-Imperial、606 Elite Genitour Post-Imperial。 */
+export const FEUDAL_START_TECH_ID = 298;
+export const NON_STANDARD_START_TECH_IDS: ReadonlySet<number> = new Set([FEUDAL_START_TECH_ID, 309, 311, 636, 606]);
+
+export interface GsEcoRowLike {
+  readonly requires?: readonly number[];
+  readonly label?: string;
+  readonly name?: string;
+}
+
+/** 识别依赖非标准起始时代科技或带独立词边界 GS 标记的经济行（保留 Bohemians/Malians "buildings"）。 */
+export const isGsEcoRow = (r: GsEcoRowLike): boolean =>
+  !!r.requires?.some((id) => NON_STANDARD_START_TECH_IDS.has(id)) || /\bGS\b/i.test(r.label ?? r.name ?? '');

@@ -12,6 +12,7 @@ import {
 import { buildNonTradeGoldProfile } from './civEvaluationNonTradeGold';
 import { evalClamp, evalQuantile, evalRankPercentile, evalRound1, type CivEvalContext, type EconomyAxisEvidence, type EvalAge, type GoldState } from './civEvaluationTypes';
 import { DAT } from './datEffects';
+import { isGsEcoRow } from './gameIds';
 import { GARRISON_TECH_DATA } from './garrisonTechs';
 import { MARKET_DATA, marketHasGuilds } from './market';
 import { defaultGatherEcoTechIds, gatherModel } from './realCost';
@@ -25,8 +26,7 @@ const AUX_ECO_TECH_IDS = [12, 15, 17, 48] as const;
 const AUX_ECO_TECH_IDS_NO_GOLD = [12] as const;
 const MULE_CART_ID = 1808;
 
-/** Word-boundary regex preserves Bohemians/Malians "buildings" rows while filtering Game-Start rows. */
-export const isGsEcoRow = (r: Pick<EcoRowLike, 'label' | 'name'>): boolean => /\bGS\b/i.test(r.label ?? r.name ?? '');
+export { isGsEcoRow };
 export const isPostTcEcoRow = (r: Pick<EcoRowLike, 'label' | 'name'>): boolean => /\bPost-TC\b/i.test(r.label ?? r.name ?? '');
 /** Exact res=234 villager attribution: excludes Armenians relic, Georgians mule cart, Gurjaras bushes, Huns horse. */
 export const isExtraVillagerEcoRow = (r: EcoRowLike): boolean =>

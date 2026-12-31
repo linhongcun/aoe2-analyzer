@@ -199,7 +199,7 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     // Representative v0.6 civ bonuses (Persians, Aztecs, Malay, Italians, Muisca, Burgundians, Vietnamese, Cumans, Danes, Incas)
     const st = (c: string) => runBuild('drush-fc', c).steps[0]!.stock;
     expect([st('Persians').food - st('Generic').food, st('Aztecs').gold - st('Generic').gold, st('Dravidians').wood - st('Generic').wood]).toEqual([
-      50, 50, 200,
+      50, 50, 0,
     ]);
     expect(reach('feudal-drush-18', 'Malay', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Malay', 'feudal', without('Malay', 634)));
     expect(reach('feudal-drush-18', 'Italians', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Italians', 'feudal', noTree('Italians')));

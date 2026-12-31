@@ -7,6 +7,7 @@ import { applyEffects, baseMods } from './buildSimEffects';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
+import { isGsEcoRow } from './gameIds';
 import { FISHING_SHIP_UNIT_ID, resolveMapSiteDistancesWithBasis, WATER_BUILDING_IDS } from './buildMapEnv';
 import type { SiteDistanceKey } from './buildSimPhysics';
 import { resolveMapCalibrationSummary } from './mapCalibrationSummary';
@@ -52,6 +53,7 @@ function age1CivRows(eco: EcoData, civ: string): EffectRow[] {
     (r) =>
       r.age === 1 &&
       r.source !== 'team' &&
+      !isGsEcoRow(r) &&
       mechanismRowAllowed(r, scope, uniqueMayanTree) &&
       mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) &&
       techAtomicOk(r, scope),

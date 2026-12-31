@@ -6,6 +6,7 @@ import { buildOrders } from '../../src/data/buildOrders';
 import { simSupport as simSupportFn } from '../../src/domain/simSupport';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { idleAnomaly, simSupport, simulateBuild, unhandledEffects, unknownCivEffects, WALK, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { isGsEcoRow } from '../../src/domain/gameIds';
 
 const E = eco as unknown as EcoData;
 const ups = Object.fromEntries((units as { id: number; up?: unknown }[]).filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
@@ -227,13 +228,72 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
     expect(run('Muisca').steps.at(-1)!.stock.gold - gRun.steps.at(-1)!.stock.gold).toBe(100);
     expect(castle('Italians')).toBeLessThan(castle('Generic'));
   });
-  it('初始资源：波斯 +50 食 +50 木只算一次；阿兹特克 +50 金；埃塞俄比亚开局 +100 食 +100 金', () => {
+  it('初始资源：波斯 +50 食 +50 木只算一次；阿兹特克 +50 金；埃塞俄比亚暗黑无幻影起资、仅升封建赠 +100 食 +100 金', () => {
     const s0 = (civ: string) => simulateBuild(fcb, civ, E, ups).steps[0]!.stock;
     const g = s0('Generic');
     expect(s0('Persians').food - g.food).toBe(50);
     expect(s0('Persians').wood - g.wood).toBe(50);
     expect(s0('Aztecs').gold - g.gold).toBe(50);
-    expect(s0('Ethiopians').gold - g.gold).toBe(100);
+    expect(s0('Ethiopians').food - g.food).toBe(0);
+    expect(s0('Ethiopians').gold - g.gold).toBe(0);
+  });
+  it('eco.json 零 GS/非标准起始与后帝王隐藏行，达罗毗荼与埃塞 scouts-18 及 hybrid-fish-18 仅升封建赠资一次（issue 2751）', () => {
+    const allRows = Object.values(E.civEco).flat();
+    expect(allRows).toHaveLength(258);
+    for (const r of allRows) {
+      expect(isGsEcoRow(r)).toBe(false);
+      expect([871, 872, 873, 790, 791]).not.toContain((r as { tech?: number }).tech);
+    }
+    const run = (boId: string, civ: string, e: EcoData = E) =>
+      simulateBuild(buildOrders.find((b) => b.id === boId)!, civ, e, ups, undefined, { recordCashflow: true });
+    const check = (
+      boId: string,
+      civ: string,
+      idle: number,
+      clickAt: number,
+      reachAt: number,
+      grantDelta: { food: number; wood: number; gold: number; stone: number } | null,
+      endStock: { food: number; wood: number; gold: number; stone: number },
+      dock?: [number, number],
+    ) => {
+      const r = run(boId, civ);
+      expect(r.openingLedger?.preSpendStock, `${boId}/${civ} preSpendStock`).toEqual({ food: 200, wood: 200, gold: 100, stone: 200 });
+      expect(r.steps[0]!.stock, `${boId}/${civ} s0`).toEqual({ food: 200, wood: 200, gold: 100, stone: 200 });
+      expect(r.tcIdleTotal, `${boId}/${civ} idle`).toBe(idle);
+      const feudalUp = r.ageUps.find((a) => a.age === 'feudal')!;
+      expect([feudalUp.clickAt, feudalUp.reachAt], `${boId}/${civ} feudal`).toEqual([clickAt, reachAt]);
+      if (dock) {
+        const dockPaid = (r.cashflowEvents ?? []).find((ev) => ev.kind === 'build_foundation' && ev.entityId === 45)!;
+        const dockDone = r.buildingsDone.find((b) => b.building === 45)!;
+        expect([dockPaid.atSec, dockDone.at], `${boId}/${civ} dock`).toEqual(dock);
+      }
+      const grants = (r.cashflowEvents ?? []).filter((ev) => ev.kind === 'age_up_grant');
+      if (grantDelta) {
+        expect(grants, `${boId}/${civ} grants`).toHaveLength(1);
+        expect([grants[0]!.atSec, grants[0]!.delta], `${boId}/${civ} grant`).toEqual([reachAt, grantDelta]);
+      } else {
+        expect(grants, `${boId}/${civ} grants`).toEqual([]);
+      }
+      expect(r.steps.at(-1)!.stock, `${boId}/${civ} endStock`).toEqual(endStock);
+    };
+    for (const baseCiv of ['Generic', 'Saracens']) {
+      check('scouts-18', baseCiv, 5.6, 442.5, 572.5, null, { food: 385, wood: 5, gold: 50, stone: 200 });
+      check('hybrid-fish-18', baseCiv, 25.4, 506.2, 636.2, null, { food: 165, wood: 515, gold: 170, stone: 200 }, [275.4, 310.3]);
+    }
+    check('scouts-18', 'Dravidians', 5.6, 442.5, 572.5, { food: 0, wood: 200, gold: 0, stone: 0 }, { food: 220, wood: 25, gold: 50, stone: 200 });
+    check('scouts-18', 'Ethiopians', 5.6, 442.5, 572.5, { food: 100, wood: 0, gold: 100, stone: 0 }, { food: 485, wood: 5, gold: 150, stone: 200 });
+    check('scouts-18', 'Bengalis', 5.6, 442.5, 572.5, null, { food: 385, wood: 5, gold: 50, stone: 200 });
+    check('hybrid-fish-18', 'Dravidians', 25.4, 514.8, 644.8, { food: 0, wood: 200, gold: 0, stone: 0 }, { food: 210, wood: 735, gold: 170, stone: 200 }, [275.4, 310.3]);
+    check('hybrid-fish-18', 'Ethiopians', 25.4, 506.2, 636.2, { food: 100, wood: 0, gold: 100, stone: 0 }, { food: 265, wood: 515, gold: 270, stone: 200 }, [275.4, 310.3]);
+    // 合成注入无 GS 后缀但 requires: [298] 行，验证 Generic 与 Saracens 均完全免疫
+    for (const civ of ['Generic', 'Saracens']) {
+      const injected = structuredClone(E);
+      injected.civEco[civ] = [
+        ...(injected.civEco[civ] ?? []),
+        { source: 'bonus', tech: 9998, name: 'C-Bonus, hidden feudal wood', age: 1, requires: [298], effects: [{ kind: 'res', res: 1, op: 'add', v: 200 }] } as never,
+      ];
+      expect(run('scouts-18', civ, injected).steps, `injected ${civ}`).toEqual(run('scouts-18', civ, E).steps);
+    }
   });
   it('未知效果类型要报错而不是跳过', () => {
     const e = structuredClone(E);

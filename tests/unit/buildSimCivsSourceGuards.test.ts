@@ -29,7 +29,7 @@ const dropTechs = (civ: string, techs: readonly number[]): EcoData => {
 describe('跨文明复制标记与未知行 fail-closed', () => {
   const REJECTED_ON_GENERIC: [string, number[]][] = [
     ['Armenians', [958]],
-    ['Bengalis', [847, 848, 849, 873]],
+    ['Bengalis', [847, 848, 849]],
     ['Chinese', [226, 302, 425]],
     ['Georgians', [925]],
     ['Gurjaras', [856]],
@@ -86,7 +86,7 @@ describe('原子族残缺、顶层结构篡改与合法反事实摘除', () => {
 
     expect(bengaliRewardFamily(dropTechs('Bengalis', [847]).civEco.Bengalis!)).toBeNull();
     expect(simSupport(dropTechs('Bengalis', [847]), 'Bengalis', buildOrders).supported).toBe(false);
-    expect(simSupport(dropTechs('Bengalis', [847, 848, 849, 873]), 'Bengalis', buildOrders).supported).toBe(false);
+    expect(simSupport(dropTechs('Bengalis', [847, 848, 849]), 'Bengalis', buildOrders).supported).toBe(false);
 
     expect(weiRewardFamily(dropTechs('Wei', [1039]).civEco.Wei!)).toBeNull();
     expect(simSupport(dropTechs('Wei', [1039]), 'Wei', buildOrders).supported).toBe(false);

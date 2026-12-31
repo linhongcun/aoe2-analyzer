@@ -28,6 +28,7 @@ import {
 import { computeMultiRingFarmRates } from '../buildSimFarmRings';
 import { resolveSiteDistances, type SiteDistances } from '../buildSimPhysics';
 import { applyAggregatedResource } from '../unitCost';
+import { isGsEcoRow } from '../gameIds';
 import type { NormalizedCustomBuildGoal } from './types';
 
 const RES_LIST: readonly Res[] = ['food', 'wood', 'gold', 'stone'];
@@ -115,6 +116,7 @@ export function buildCivCampPhysicsSnapshot(
   const rows = (eco.civEco[civ] ?? []).filter(
     (r) =>
       (goal.simParams.team || r.source !== 'team') &&
+      !isGsEcoRow(r) &&
       r.age <= maxAge &&
       !mech.deferAgeTechs?.includes(r.tech ?? -1) &&
       mechanismRowAllowed(r, scope, uniqueMayanTree) &&

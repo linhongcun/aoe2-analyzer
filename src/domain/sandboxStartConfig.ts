@@ -10,7 +10,7 @@ import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, resolveBuil
 import { computeDeduplicatedPostTcGrant, partitionAge1RowsForZeroTc } from './buildSimOpening';
 import { constructionTownCenterBuildTime } from './buildTimeFacts';
 import { alignAggregatedFactor, civDiscountFactors } from './costPolicy';
-import { TC_BY_AGE } from './gameIds';
+import { isGsEcoRow, TC_BY_AGE } from './gameIds';
 import { resolveStartingScoutUnitId } from './mapModel';
 import { NOMAD_1V1_MODEL_PROVIDER } from './nomadTrial';
 import {
@@ -36,7 +36,7 @@ function filterAge1TimelineRows(eco: EcoData, civ: string, scope: ReturnType<typ
   const uniqueMayanTree = hasUniqueMayanTree(eco);
   const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((r) => r.source === 'team').length === 1;
   return (eco.civEco[civ] ?? []).filter(
-    (r) => r.age === 1 && r.source !== 'team' && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) && techAtomicOk(r, scope),
+    (r) => r.age === 1 && r.source !== 'team' && !isGsEcoRow(r) && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) && techAtomicOk(r, scope),
   );
 }
 

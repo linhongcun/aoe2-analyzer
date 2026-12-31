@@ -7,6 +7,7 @@ import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
 import { applyEffects, baseMods, RES_START, type Mods } from './buildSimEffects';
 import { civMechanism, mechanismRowAllowed, mechanismTeamRowAllowed, rowApplication } from './buildSimMechanisms';
+import { isGsEcoRow } from './gameIds';
 import { FORAGE_BUSH_FOOD } from './naturalFoodConstants';
 import { DEFAULT_NATURAL_FOOD_DECAY, mergeDecayRates, scaleTileRange, summarizeMineralSpecPure, summarizeZoneResourcesPure, sumTileRanges } from './mapZoneSummary';
 import type { NaturalFoodConfig } from './customBuildPlanner/types';
@@ -34,7 +35,7 @@ function computeDarkAgeCivEco(civ: string): { mods: Mods; startingVillagers: num
   const uniqueMayanTree = hasUniqueMayanTree(eco);
   const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((r) => r.source === 'team').length === 1;
   const rows = (eco.civEco[civ] ?? []).filter(
-    (r) => r.source !== 'team' && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) && techAtomicOk(r, scope),
+    (r) => r.source !== 'team' && !isGsEcoRow(r) && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) && techAtomicOk(r, scope),
   );
   for (const r of rows) {
     if (r.age === 1 && !mechanism.deferAgeTechs?.includes(r.tech ?? -1)) {
