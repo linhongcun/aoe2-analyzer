@@ -29,7 +29,7 @@ export function commitPendingReflections(params: {
     const r = reflections[i]!;
     const target = r.target;
     const source = r.source;
-    if (!target.alive || !(r.damage > 0)) continue;
+    if (!target.alive || target.hp <= EPS || !(r.damage > 0)) continue;
     const appliedRef = Math.max(0, Math.min(Math.max(0, target.hp), r.damage));
     target.hp -= r.damage;
     onDamageOccurred();

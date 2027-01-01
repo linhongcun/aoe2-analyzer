@@ -13,7 +13,7 @@ export function createMeleeReflectionHook(
   return {
     id: 'melee-reflection',
     onHit(ctx, attacker, victim, hit) {
-      if (!hit.isMelee || hit.isReflection || attacker.side === victim.side || !(hit.damage > 0)) return;
+      if (!hit.isMelee || hit.isReflection || attacker.side === victim.side || !(hit.appliedDamage > 0)) return;
       const cfg = unitSpecialConfig(lookup, victim)?.meleeReflection;
       if (!cfg || !(cfg.ratio > 0)) return;
       const refDmg = hit.damage * cfg.ratio;

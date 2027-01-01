@@ -64,9 +64,9 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     expect(rKh.status).toBe('ok');
     if (rKh.status === 'ok') {
       const bd = rKh.summary.a.rows[0]!.combatBreakdown;
-      expect(bd.primaryDirect).toEqual({ hits: 15, damage: 192.5 });
+      expect(bd.primaryDirect).toEqual({ hits: 14, damage: 192.5 });
       expect(bd.primaryPassThrough).toEqual({ hits: 19, damage: 161.5 });
-      expect(bd.secondaryDirect).toEqual({ hits: 15, damage: 142 });
+      expect(bd.secondaryDirect).toEqual({ hits: 13, damage: 142 });
       expect(bd.secondaryPassThrough).toEqual({ hits: 16, damage: 96 });
       expect(breakdownSum(bd)).toBeCloseTo(rKh.summary.a.rows[0]!.damageDealt, 9);
     }
@@ -260,9 +260,9 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     const kh = buildLedger(mustResolve(542, 'Khmer', 4, [47, 93, 623]));
     const khRows = kh.model.tableRows.filter((r) => r.side === 'a');
     expect(khRows.map((r) => r.mechLabel)).toEqual(['主弹首中', '主弹穿透', '副弹首中', '副弹穿透']);
-    expect(khRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('15 次 · 192.5 点');
+    expect(khRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('14 次 · 192.5 点');
     expect(khRows.find((r) => r.mechLabel === '主弹穿透')?.contribution).toBe('19 次 · 161.5 点');
-    expect(khRows.find((r) => r.mechLabel === '副弹首中')?.contribution).toBe('15 次 · 142 点');
+    expect(khRows.find((r) => r.mechLabel === '副弹首中')?.contribution).toBe('13 次 · 142 点');
     expect(khRows.find((r) => r.mechLabel === '副弹穿透')?.contribution).toBe('16 次 · 96 点');
 
     // Shu 492 (47/437/1069): exact extra 2 per volley, split stray & secondary

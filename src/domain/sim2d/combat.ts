@@ -367,7 +367,8 @@ export function runPhase4CommitDamage(ctx: CombatContext): void {
     const d = pending[i]!;
     if (d.victimId < 0 || d.victimId >= units.length) continue;
     const victim = units[d.victimId]!;
-    if (!victim.alive || !(d.damage > 0)) continue;
+    // issue 2795：跳过同帧已阵亡尸体，避免阻断后续存活目标结算
+    if (!victim.alive || victim.hp <= EPS || !(d.damage > 0)) continue;
     const attacker = d.attackerId >= 0 && d.attackerId < units.length ? units[d.attackerId]! : null;
     const hpBefore = victim.hp;
     const applied = Math.max(0, Math.min(hpBefore, d.damage));

@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { NON_MILITARY_UIDS, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE, type Sim2dSummary } from '../../src/domain/sim2d/index';
+import {
+  NON_MILITARY_UIDS, SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_SPECIAL_STRIDE, SIM2D_UNIT_STATE,
+  type Sim2dHookContext, type Sim2dInput, type Sim2dReflectionDamageRequest, type Sim2dSummary,
+} from '../../src/domain/sim2d/index';
+import { runPhase4CommitDamage, type CombatContext } from '../../src/domain/sim2d/combat';
+import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
+import { SpatialGrid } from '../../src/domain/sim2d/spatialGrid';
+import { createSpecialMechTelemetry } from '../../src/domain/sim2d/specialMechs';
+import { createMeleeReflectionHook } from '../../src/domain/sim2d/specialMechs/meleeReflection';
+import { createEmptyRowCombatStats } from '../../src/domain/sim2d/summary';
 import { buildSim2dSpecialBundle } from '../../src/features/duel/logic/sim2dSpecialAdapter';
 import { ctx } from './helpers';
 import { byId, mustOk, mustRes } from './helpers/sim2dFixtures';
 import {
-  createSecondarySpawnRecorder, runAccurateSecondaryProbe, runMatch, runOrphanSecondaryProbe,
-  runSecondaryDispersionProbe, runTargetMissSecondaryProbe, specItem, specNoThumbItem,
+  createSecondarySpawnRecorder, makeSynth, runAccurateSecondaryProbe, runMatch, runOrphanSecondaryProbe,
+  runSecondaryDispersionProbe, runTargetMissSecondaryProbe, SIM2D_SECONDARY_CASES, specItem, specNoThumbItem,
 } from './sim2dFixtures';
 
 const item = specItem;
@@ -222,6 +231,100 @@ describe('secondary projectile dispersion boundary', () => {
       const recorder = createSecondarySpawnRecorder();
       const { bundle, res } = runMatch([a], [b], { recordReplay: false, runtimeHooks: [recorder.hook] });
       expect([bundle.a[0]!.fighter.acc, recorder.shots.length > 0, recorder.shots.every((s) => s.isAccurate), mustOk(res).summary.a.rows[0]!.strayHits], id).toEqual([1, true, true, 0]);
+    }
+  });
+});
+
+describe('issue 2795: AC1 overkill reflection & non-truncation, AC3 pure-field secondary conservation', () => {
+  const expectPureFieldSecondary = (summary: Sim2dSummary, label: string) => {
+    // Pure-field equality only; garrison shots (rowIndex === -1) belong in side total/breakdown without a field row.
+    for (const side of ['a', 'b'] as const) {
+      const tel = summary.specialTelemetry![side];
+      const rowSum = tel.rows.reduce((s, r) => s + r.secondaryFired, 0);
+      const bdSum = summary[side].rows.reduce((s, r) => s + r.combatBreakdown.secondaryFired, 0);
+      const bdHits = summary[side].rows.reduce((s, r) => s + r.combatBreakdown.secondaryDirect.hits, 0);
+      expect([tel.secondaryFired, rowSum, bdHits, tel.secondaryHits <= tel.secondaryFired], `${label}:${side}`).toEqual([rowSum, bdSum, tel.secondaryHits, true]);
+    }
+  };
+
+  it('AC1: skips same-frame overkill reflection on 1657 vs 6 while keeping lethal reflection', () => {
+    const ok = mustOk(runMatch([specItem(1657, 'Burgundians', 10)], [specItem(6, 'Khitans', 1)], { recordReplay: false }).res);
+    const [aTel, bTel, aRow, bRow] = [ok.summary.specialTelemetry!.a, ok.summary.specialTelemetry!.b, ok.summary.a.rows[0]!, ok.summary.b.rows[0]!];
+    expect([
+      bTel.meleeReflectionHits, bTel.meleeReflectionDamage, bRow.damageDealt, ok.summary.a.total.hp,
+      aRow.combatBreakdown.primaryDirect, aRow.combatBreakdown.chargePrimary, aTel.chargeHits, aTel.chargeBonusDamage, aRow.shotsHit,
+    ]).toEqual([1, 9.25, 11.25, 1438.75, { hits: 1, damage: 35 }, { hits: 1, damage: 35 }, 2, 23, 2]);
+  });
+
+  it('AC1: blocks Phase 4b dead-attacker reflection (1->0) and filters appliedDamage=0 in meleeReflection', () => {
+    const mk = (id: number, side: 'a' | 'b', uid: number, hp: number) =>
+      createRuntimeUnit({ id, side, rowIndex: 0, slotInRow: 0, uid, fighter: makeSynth({ hp, attack: { 近战: 20 } }), x: side === 'a' ? -0.5 : 0.5, y: 0, facing: side === 'a' ? 0 : Math.PI, battleSeed: 1, isDynamicSpawn: false });
+    const [uA, uB] = [mk(0, 'a', 1, 1), mk(1, 'b', 2, 1)];
+    const input: Sim2dInput = { a: [{ uid: 1, count: 1, fighter: uA.fighter }], b: [{ uid: 2, count: 1, fighter: uB.fighter, special: { meleeReflection: { ratio: 0.25 } } }] };
+    const queued: Sim2dReflectionDamageRequest[] = [];
+    const tel = createSpecialMechTelemetry();
+    const hook = createMeleeReflectionHook(input, tel);
+    const hCtx: Sim2dHookContext = { time: 0, dt: 0.05, units: [uA, uB], spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined, queueReflectionDamage: (r) => queued.push(r) };
+    hook.onHit?.(hCtx, uA, uB, { damage: 37, appliedDamage: 0, isStray: false, isSplash: false, isPassThrough: false, isMelee: true });
+    expect(queued).toHaveLength(0);
+    hook.onHit?.(hCtx, uA, uB, { damage: 37, appliedDamage: 35, isStray: false, isSplash: false, isPassThrough: false, isMelee: true });
+    expect([queued.length, queued[0]!.damage]).toEqual([1, 9.25]);
+
+    const pendingReflections: Sim2dReflectionDamageRequest[] = [];
+    const simTel = createSpecialMechTelemetry(1, 1);
+    const realHook = createMeleeReflectionHook(input, simTel);
+    const statsA = [createEmptyRowCombatStats()];
+    const statsB = [createEmptyRowCombatStats()];
+    const realHCtx: Sim2dHookContext = { time: 0, dt: 0.05, units: [uA, uB], spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined, queueReflectionDamage: (r) => pendingReflections.push(r) };
+    const cCtx: CombatContext = {
+      units: [uA, uB], projectiles: [], pending: [
+        { attackerId: 0, attackerSide: 'a', attackerRowIndex: 0, victimId: 1, damage: 20, isStray: false, isSplash: false, isPassThrough: false, isMelee: true },
+        { attackerId: 1, attackerSide: 'b', attackerRowIndex: 0, victimId: 0, damage: 20, isStray: false, isSplash: false, isPassThrough: false, isMelee: true },
+      ],
+      pendingReflections, specialTelemetry: simTel, grid: new SpatialGrid(1.5, 8), neighbors: [], statsA, statsB,
+      hooks: [realHook], hookCtx: realHCtx, friendlyFireOnAllies: false, maxOutlineR: 0.2, maxCombatR: 0.2,
+      time: 0, dt: 0.05, nextProjId: () => 1, emitEffect: () => undefined, onRangedRelease: () => undefined, onMeleeContact: () => undefined, onRowDepleted: () => undefined, onDamageOccurred: () => undefined,
+    };
+    runPhase4CommitDamage(cCtx);
+    expect([simTel.b.meleeReflectionHits, simTel.b.meleeReflectionDamage, simTel.b.rows[0]!.meleeReflectionHits, uA.alive, uB.alive]).toEqual([0, 0, 0, false, false]);
+  });
+
+  it('AC1: skips dead overkill entry without truncating later surviving pass-through or splash targets', () => {
+    const mk = (id: number, side: 'a' | 'b', slot: number, hp: number) =>
+      createRuntimeUnit({ id, side, rowIndex: 0, slotInRow: slot, uid: id + 1, fighter: makeSynth({ hp }), x: side === 'a' ? -1 : 1, y: slot, facing: side === 'a' ? 0 : Math.PI, battleSeed: 1, isDynamicSpawn: false });
+    const [atk, dead, ptT, msT, rsT] = [mk(0, 'a', 0, 100), mk(1, 'b', 0, 30), mk(2, 'b', 1, 45), mk(3, 'b', 2, 45), mk(4, 'b', 3, 40)];
+    const units = [atk, dead, ptT, msT, rsT];
+    const statsA = [createEmptyRowCombatStats()];
+    const statsB = [createEmptyRowCombatStats()];
+    const hit = (victimId: number, damage: number, extra: Partial<CombatContext['pending'][number]>) =>
+      ({ attackerId: 0, attackerSide: 'a' as const, attackerRowIndex: 0, victimId, damage, isStray: false, isSplash: false, isPassThrough: false, isMelee: true, ...extra });
+    runPhase4CommitDamage({
+      units, projectiles: [],
+      pending: [hit(1, 30, {}), hit(1, 20, {}), hit(2, 7, { isPassThrough: true }), hit(3, 3, { isSplash: true }), hit(4, 5, { isMelee: false, isSplash: true })],
+      grid: new SpatialGrid(1.5, 8), neighbors: [], statsA, statsB, hooks: [],
+      hookCtx: { time: 0, dt: 0.05, units, spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined },
+      friendlyFireOnAllies: false, maxOutlineR: 0.2, maxCombatR: 0.2, time: 0, dt: 0.05, nextProjId: () => 1,
+      emitEffect: () => undefined, onRangedRelease: () => undefined, onMeleeContact: () => undefined, onRowDepleted: () => undefined, onDamageOccurred: () => undefined,
+    });
+    expect([dead.alive, statsA[0]!.combatBreakdown.primaryDirect.hits, statsA[0]!.damageDealt, ptT.hp, msT.hp, rsT.hp]).toEqual([false, 1, 45, 38, 42, 35]);
+  });
+
+  it('AC3: conserves pure-field organ gun 1001/1003 and multi-family secondaryFired telemetry', () => {
+    for (const [a, b, fired, hits] of [
+      [specItem(1003, 'Portuguese', 5), specItem(569, 'Franks', 10), 80, 74],
+      [specItem(1001, 'Portuguese', 4), specItem(567, 'Japanese', 12), 48, 31],
+      [specItem(1001, 'Portuguese', 4), specItem(569, 'Franks', 12), 40, 35],
+      [specItem(1001, 'Portuguese', 5), specItem(569, 'Franks', 10), 52, 45],
+    ] as const) {
+      const ok = mustOk(runMatch([a], [b], { recordReplay: false }).res);
+      expectPureFieldSecondary(ok.summary, `${a.spec.uid}v${b.spec.uid}`);
+      expect([ok.summary.specialTelemetry!.a.secondaryFired, ok.summary.specialTelemetry!.a.secondaryHits]).toEqual([fired, hits]);
+    }
+    const kh = mustOk(runMatch([{ spec: { uid: 542, civ: 'Khmer', age: 4, techs: [47, 93, 623] }, count: 5 }], [{ spec: { uid: 359, civ: 'Japanese', age: 4, techs: [] }, count: 15 }], { recordReplay: false }).res);
+    expectPureFieldSecondary(kh.summary, 'khmer-542');
+    expect([kh.summary.specialTelemetry!.a.secondaryFired, kh.summary.specialTelemetry!.a.secondaryHits, kh.summary.specialTelemetry!.a.secondaryPassThroughHits]).toEqual([19, 13, 16]);
+    for (const c of SIM2D_SECONDARY_CASES.filter((x) => x.secondary)) {
+      expectPureFieldSecondary(mustOk(runMatch([c.a], [c.b], { recordReplay: false }).res).summary, c.id);
     }
   });
 });

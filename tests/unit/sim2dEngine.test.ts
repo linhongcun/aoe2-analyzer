@@ -264,7 +264,7 @@ describe('sim2d effective damage accounting, melee zero windup catalog & windup-
   it('clamps same-tick overkill without skipping hit/damaged hooks and excludes allied damage', () => {
     const { statsA, hits, damaged, deaths, victim, ally, pending } = runPhase4OverkillProbe();
     expect([statsA[0]!.damageDealt, deaths, victim.alive, victim.hp, ally.hp, pending.length]).toEqual([30, 1, false, 0, 15, 0]);
-    expect([hits.map((h) => h.damage), hits.map((h) => h.appliedDamage), damaged]).toEqual([[20, 20, 20, 5], [20, 10, 0, 5], [20, 20, 20, 5]]);
+    expect([hits.map((h) => h.damage), hits.map((h) => h.appliedDamage), damaged]).toEqual([[20, 20, 5], [20, 10, 5], [20, 20, 5]]);
   });
 
   it('zeroes runtime attackDelay across all 143 top-level & 6 subform melee units while preserving all ranged delays', () => {

@@ -6,6 +6,7 @@ import { isOrganicLandTarget } from './targetClassifier';
 import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-6;
+const HP_EPS = 1e-9;
 
 export function createRangedChargeHook(
   input: Sim2dInput,
@@ -55,7 +56,7 @@ export function createRangedChargeHook(
         if (rowTel) rowTel.rangedChargeDamage += hit.appliedDamage;
       }
 
-      if (hit.appliesSlowOnHit && target.alive && isOrganicLandTarget(target)) {
+      if (hit.appliesSlowOnHit && target.alive && target.hp > HP_EPS && isOrganicLandTarget(target)) {
         target.special.slowSpeedMult = Math.min(target.special.slowSpeedMult, hit.appliesSlowOnHit.speedMult);
         target.special.slowUntil = Math.max(target.special.slowUntil, Number((ctx.time + hit.appliesSlowOnHit.duration).toFixed(6)));
         sideTel.rangedChargeSlows += 1;
