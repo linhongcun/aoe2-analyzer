@@ -8,7 +8,9 @@ import {
   STOCK_RESOURCES,
   defaultMarketConfig,
   marketErrors,
+  marketFee,
   marketHasGuilds,
+  marketUniqueFee,
   type MarketOrder,
   type MarketPlan,
 } from '../../domain/market';
@@ -19,12 +21,6 @@ import { makeFieldHint } from '../../shared/ui/ToolShell';
 import { marketErrorTargetId, marketFeeSource, marketNum, marketTotalOverflowIndex, marketUiError, planKey, planLetter } from './marketView';
 
 const errorHint = (id: string, message: string | undefined) => makeFieldHint(id, message ? marketUiError(message) : undefined);
-
-function marketFeeForDisplay(plan: MarketPlan): number {
-  if (MARKET_DATA.civFees[plan.civ]) return MARKET_DATA.civFees[plan.civ]!.fee;
-  if (plan.unique && MARKET_DATA.uniqueFees[plan.civ]) return MARKET_DATA.uniqueFees[plan.civ]!.fee;
-  return plan.guilds && marketHasGuilds(plan.civ) ? MARKET_DATA.guilds.fee : MARKET_DATA.baseFee;
-}
 
 export function MarketEditor({
   plan,
@@ -52,7 +48,7 @@ export function MarketEditor({
   const letter = planLetter(index);
   const key = planKey(index);
   const errors = marketErrors(plan);
-  const unique = MARKET_DATA.uniqueFees[plan.civ];
+  const unique = marketUniqueFee(plan.civ);
   const overflowIndex = marketTotalOverflowIndex(plan);
   const totalError = errors.find((m) => m.startsWith('每个方案合计最多'));
   const guildsErr = errorHint(`market-error-${key}-guilds`, errors.find((m) => m.includes('行会')));
@@ -83,7 +79,7 @@ export function MarketEditor({
             />
           </div>
           <p className="market-fee-note">
-            有效费率 <strong className="num nw">{marketNum(Math.round(marketFeeForDisplay(plan) * 100))}%</strong> · {marketFeeSource(plan)}
+            有效费率 <strong className="num nw">{marketNum(Math.round(marketFee(plan) * 100))}%</strong> · {marketFeeSource(plan)}
           </p>
         </div>
         <div className="market-tech-row ds-wrap">

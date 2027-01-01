@@ -330,13 +330,16 @@ const EMPTY_FX: readonly Effect[] = [];
 type AgedEffectGroup = { key?: string; note: string; fx: readonly Effect[] };
 const EMPTY_AGED_BONUSES: readonly AgedEffectGroup[] = [];
 
+export const own = <T>(record: Record<string, T> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined;
+
 /** 返回某文明在推进至 targetAge 过程中、于指定时代 stepAge 触发的常驻单位文明加成（issue 1517） */
 export function civBonusesForAge(civ: string, u: Unit, stepAge: number, targetAge: number): readonly AgedEffectGroup[] {
-  return agedEffectGroups(AGED_CIV_BONUSES[civ], u, stepAge, targetAge);
+  return agedEffectGroups(own(AGED_CIV_BONUSES, civ), u, stepAge, targetAge);
 }
 
 export function buildingCivBonusGroupsForAge(civ: string, b: Building, stepAge: number, targetAge: number): readonly AgedEffectGroup[] {
-  return agedEffectGroups(AGED_BUILDING_CIV_BONUSES[civ], b, stepAge, targetAge);
+  return agedEffectGroups(own(AGED_BUILDING_CIV_BONUSES, civ), b, stepAge, targetAge);
 }
 
 function agedEffectGroups<T>(
@@ -358,7 +361,7 @@ function agedEffectGroups<T>(
 
 /** 返回某文明在推进至 targetAge 过程中、于指定时代 stepAge 触发的常驻建筑文明加成（issue 1517） */
 export function buildingCivBonusesForAge(civ: string, b: Building, stepAge: number, targetAge: number): readonly Effect[] {
-  const list = AGED_BUILDING_CIV_BONUSES[civ];
+  const list = own(AGED_BUILDING_CIV_BONUSES, civ);
   if (!list?.length) return EMPTY_FX;
   let out: Effect[] | null = null;
   for (const item of list) {
@@ -372,7 +375,7 @@ export function buildingCivBonusesForAge(civ: string, b: Building, stepAge: numb
 
 /** 查询某文明是否具有 .dat 驻守圣物条件加成 */
 export function civRelicBonus(civ: string): CivRelicBonus | null {
-  return Object.hasOwn(CIV_RELIC_BONUSES, civ) ? (CIV_RELIC_BONUSES[civ] ?? null) : null;
+  return own(CIV_RELIC_BONUSES, civ) ?? null;
 }
 
 /** 按数据判定某文明下的单位是否受驻守圣物加攻影响（且该文明可造该单位） */
@@ -447,7 +450,7 @@ export function bonusCoverage() {
 }
 
 /** .dat 数值与当前补丁文本的一致性（null = 无可比数值或无 .dat 数据） */
-export const DAT_FRESH = (civ: string, k: string): boolean | null => DAT.civs[civ]?.fresh[k]?.ok ?? null;
+export const DAT_FRESH = (civ: string, k: string): boolean | null => own(own(DAT.civs, civ)?.fresh, k)?.ok ?? null;
 
 // ---------------- 通用/限定文明隐藏科技（拆分自 genericEffects.ts，保持公开导出不变） ----------------
 export { GENERIC_FX, ageAutoGenericFx, conditionalGenericFx, genericBuildingTriggerReqs, genericFx, matchingGenericFx, type GenericFx } from './genericEffects';

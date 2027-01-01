@@ -83,10 +83,15 @@ export const defaultMarketConfig = (): MarketConfig => ({
 });
 export const marketHasGuilds = (civ: string) => (MARKET_DATA.guilds.civs as string[]).includes(civ);
 
+export const marketCivFee = (civ: string) => (Object.hasOwn(MARKET_DATA.civFees, civ) ? MARKET_DATA.civFees[civ] : undefined);
+export const marketUniqueFee = (civ: string) => (Object.hasOwn(MARKET_DATA.uniqueFees, civ) ? MARKET_DATA.uniqueFees[civ] : undefined);
+
 export function marketFee(plan: Pick<MarketPlan, 'civ' | 'guilds' | 'unique'>): number {
-  if (MARKET_DATA.civFees[plan.civ]) return MARKET_DATA.civFees[plan.civ]!.fee;
-  if (plan.unique && MARKET_DATA.uniqueFees[plan.civ]) return MARKET_DATA.uniqueFees[plan.civ]!.fee;
-  return plan.guilds && marketHasGuilds(plan.civ) ? MARKET_DATA.guilds.fee : MARKET_DATA.baseFee;
+  return (
+    marketCivFee(plan.civ)?.fee ??
+    (plan.unique ? marketUniqueFee(plan.civ)?.fee : undefined) ??
+    (plan.guilds && marketHasGuilds(plan.civ) ? MARKET_DATA.guilds.fee : MARKET_DATA.baseFee)
+  );
 }
 
 /** Decimal percentage arithmetic avoids binary .5 drift; rounding is applied to each lot. */
@@ -106,7 +111,7 @@ export function marketErrors(plan: MarketPlan): string[] {
   const errors: string[] = [];
   if (civByEn(plan.civ) === undefined) errors.push('请选择有效文明。');
   if (plan.guilds && !marketHasGuilds(plan.civ)) errors.push('该文明没有行会，请取消已研究状态。');
-  if (plan.unique && !MARKET_DATA.uniqueFees[plan.civ]) errors.push('该文明没有改变手续费的特色科技。');
+  if (plan.unique && !marketUniqueFee(plan.civ)) errors.push('该文明没有改变手续费的特色科技。');
   if (typeof plan.guilds !== 'boolean' || typeof plan.unique !== 'boolean') errors.push('科技状态无效。');
   for (const r of STOCK_RESOURCES) if (!integer(plan.stock[r], 0, MARKET_STOCK_LIMIT)) errors.push(`${RES_ZH[r]}初始库存须为 0–${MARKET_STOCK_LIMIT} 的整数。`);
   for (const r of MARKET_RESOURCES)

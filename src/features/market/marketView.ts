@@ -4,8 +4,10 @@ import {
   MARKET_RESOURCES,
   STOCK_RESOURCES,
   defaultMarketConfig,
+  marketCivFee,
   marketHasGuilds,
   marketQuote,
+  marketUniqueFee,
   type MarketOrder,
   type MarketConfig,
   type MarketPlan,
@@ -219,8 +221,9 @@ export function marketProgressStatus(plan: MarketPlan, result: MarketResult): Ma
 }
 
 export function marketFeeSource(plan: MarketPlan): string {
-  if (MARKET_DATA.civFees[plan.civ]) return '文明加成';
-  if (plan.unique && MARKET_DATA.uniqueFees[plan.civ]) return MARKET_DATA.uniqueFees[plan.civ]!.name;
+  if (marketCivFee(plan.civ)) return '文明加成';
+  const unique = plan.unique ? marketUniqueFee(plan.civ) : undefined;
+  if (unique) return unique.name;
   if (plan.guilds && marketHasGuilds(plan.civ)) return '行会';
   return '标准手续费';
 }

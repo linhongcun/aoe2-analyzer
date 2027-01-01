@@ -16,6 +16,7 @@ import {
   buildingCivBonusGroupsForAge,
   conditionalGenericFx,
   GENERIC_FX,
+  own,
   TEAM_BUILDING_BONUSES,
   genericBuildingTriggerReqs,
 } from './effects';
@@ -199,7 +200,7 @@ export function buildingSimTechs(ctx: SimContext, b: Building, civ: string): Sim
   return [...r];
 }
 
-export const buildingCivNotes = (b: Building, civ: string) => (BUILDING_CIV_BONUSES[civ] ?? []).filter(([f]) => f(b)).map((x) => x[2]);
+export const buildingCivNotes = (b: Building, civ: string) => (own(BUILDING_CIV_BONUSES, civ) ?? []).filter(([f]) => f(b)).map((x) => x[2]);
 
 export function simulateBuilding(
   ctx: SimContext,
