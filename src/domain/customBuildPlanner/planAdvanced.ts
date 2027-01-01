@@ -17,6 +17,7 @@ import type {
 } from './types';
 import { maybeEmitLandingCampExpansions, type CivCampPhysicsSnapshot } from './planCampExpansion';
 import { HEAVY_IDS, planHeavyReturn, resOf, totalBuildingStoneNeed, type createPlanWriter } from './planHelpers';
+import { freeEcoTechIds } from './steadyState';
 
 const MARKET_RES_ZH = { Food: '食物', Wood: '木材', Stone: '石料' } as const;
 const TIMING_NOTE_PREFIX: Record<MarketTradeTiming, string> = {
@@ -369,8 +370,9 @@ export function castleWindowWoodNeed(input: {
     goal.targetAge === 4
       ? impPrereqIds.filter((id) => !HEAVY_IDS.has(id) && (builtCounts.get(id) ?? 0) === 0).reduce((s, id) => s + (eco.buildings[id]?.cost.Wood ?? 175), 0)
       : 0;
+  const autoFree = new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
   const castleTechWood = goal.techs.effectiveEcoTechs
-    .filter((t) => ((eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? 1) === 3 && needResearchTech(t))
+    .filter((t) => ((eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? 1) === 3 && !autoFree.has(t) && needResearchTech(t))
     .reduce((s, t) => s + (eco.techs[t]?.cost.Wood ?? 0), 0);
   const tcWood = effectiveTcWoodCost(eco, goal.civ, goal.targetAge);
   return (

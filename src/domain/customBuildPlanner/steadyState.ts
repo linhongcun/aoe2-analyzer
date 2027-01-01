@@ -13,7 +13,6 @@ import { ECO } from '../../data/eco';
 import type { EcoData, Res, Stock } from '../buildSim';
 import type { CustomBuildPlannerContext, FoodBudgetReport, NaturalFoodSourceReport, NormalizedCustomBuildGoal, SteadyStateSummary } from './types';
 import { buildCivCampPhysicsSnapshot, evalFarmTaskSteady, type CivCampPhysicsSnapshot } from './planCampExpansion';
-import { hasFreeGuilds } from './planImperial';
 import { filterSandboxProductionWarnings } from './sandboxProductionWarnings';
 
 const steadyCampPhysicsCache = new WeakMap<SteadyStateSummary, CivCampPhysicsSnapshot>();
@@ -42,7 +41,6 @@ export function freeEcoTechIds(eco: EcoData, civ: string, targetAge: number, tea
     const names = [row.en, row.name].filter((n): n is string => !!n).map((n) => n.toLowerCase());
     if (names.some((n) => freeNames.has(n))) ids.push(Number(id));
   }
-  if (targetAge >= 4 && hasFreeGuilds(eco, civ) && !ids.includes(15)) ids.push(15);
   return ids;
 }
 

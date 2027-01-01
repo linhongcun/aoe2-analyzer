@@ -434,4 +434,38 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     });
     expect(turksHandCannon.kind).toBe('ready');
   });
+
+  it('三国唯一英雄按 trainLimit 禁选、旧链回落 1TC 并给出双提示，以及 5 国文明免费标记统一', () => {
+    for (const [civ, heroId] of [['Wei', 1954], ['Shu', 1966], ['Wu', 1978]] as const) {
+      const cat = createCustomBuildCatalog({ core: CORE, trees }, civ, 4);
+      expect(cat.units.some((u) => u.unitId === heroId), `${civ} ${heroId}`).toBe(false);
+      expect(isProductionAllowed({ core: CORE, trees }, civ, 4, heroId, 82)).toBe(false);
+      const dec = decode(`v=1&civ=${civ}&age=4&prod=${heroId}:82:2`);
+      expect(dec.draft.militaryProduction).toEqual([]);
+      expect(dec.draft.tcVillagers).toBe(1);
+      expect(dec.notices).toHaveLength(2);
+    }
+    const edgeCases: [string, 3 | 4, number, number][] = [
+      ['Wei', 4, 1954, 82], ['Wei', 3, 1954, 82], ['Franks', 4, 1954, 82],
+      ['Wei', 4, 1954, 101], ['Shu', 4, 1966, 82], ['Wu', 4, 1978, 82],
+    ];
+    for (const [civ, targetAge, unitId, buildingId] of edgeCases) {
+      const res = validateCustomBuildGoal(ctx, { civ, targetAge, steadyProduction: [{ unitId, buildingId, count: 1 }] });
+      expect(res.ok, `${civ} ${targetAge} ${unitId}@${buildingId}`).toBe(false);
+      if (!res.ok) {
+        expect(res.errors[0]).toMatchObject({
+          code: 'unavailable_unit',
+          field: 'steadyProduction[0]',
+          messageZh: `${civ} 不能在建筑 ${buildingId} 持续训练单位 ${unitId}。`,
+        });
+      }
+    }
+    const freeIds = (civ: string) =>
+      createCustomBuildCatalog({ core: CORE, trees }, civ, 4).techs.filter((t) => t.free).map((t) => t.techId).sort((a, b) => a - b);
+    expect(freeIds('Franks')).toEqual([12, 13, 14]);
+    expect(freeIds('Vikings')).toEqual([213, 249]);
+    expect(freeIds('Bohemians')).toEqual([55, 182, 278, 279]);
+    expect(freeIds('Burmese')).toEqual([202, 203, 221]);
+    expect(freeIds('Muisca')).toEqual([15]);
+  });
 });

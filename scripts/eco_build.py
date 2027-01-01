@@ -176,9 +176,13 @@ def extract_disabled_gather_techs(commands, gather_eco_tech_ids, civ_name):
     return disabled
 
 
-def split_tree_effects(effects):
+def split_tree_effects(effects, allowed_techs=None):
     """固定 .dat 用研究时间设为 0 标记自动免费科技；仅免某种资源仍是费用修正（#393）。"""
-    free_ids = {x['tech'] for x in effects if x['kind'] == 'techTime' and x['op'] == 'set' and x['v'] == 0}
+    free_ids = {
+        x['tech'] for x in effects
+        if x['kind'] == 'techTime' and x['op'] == 'set' and x['v'] == 0
+        and (allowed_techs is None or x['tech'] in allowed_techs)
+    }
     tree = [x for x in effects if not (x.get('tech') in free_ids and x['kind'] in ('techCost', 'techTime')
                                       and x['op'] == 'set' and x['v'] == 0)]
     free = sorted({x['techName'] for x in effects if x.get('tech') in free_ids})
@@ -1154,6 +1158,7 @@ def main():
         if any(e['kind'] == 'attr' and e['attr'] in GATHER_ATTRS and e['target'] in GATHER_TARGETS for e in rec['effects'])
     }
     eco_tech_disabled = {str(tid): [] for tid in sorted(gather_eco_tech_ids)}
+    eco_tech_ids = {int(tid) for tid in out['ecoTechs']}
     # 文明经济效果
     unreachable = unreachable_hidden_techs(T)
     out['civEco'] = {}
@@ -1189,6 +1194,9 @@ def main():
             roman_context = c['en'] == 'Romans' and i in ROMAN_CONTEXT_TECHS
             if not (armenian_context or georgian_context or slavic_context or khmer_context or jurchen_context or chinese_context or mapuche_context or gurjara_context or poles_context or roman_context) and (t['Civ'] != k or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or '+ BL' in t['Name'] or i in unreachable): continue
             ef = decode(eff(d, t['EffectID']), T)
+            ef, bonus_free = split_tree_effects(ef, eco_tech_ids)
+            if bonus_free:
+                ef = [*ef, *({'kind': 'freeTech', 'techName': n} for n in bonus_free)]
             if ef or armenian_context or georgian_context or slavic_context or khmer_context or jurchen_context or chinese_context or mapuche_context or gurjara_context or poles_context or roman_context:
                 row = {'source': 'bonus', 'tech': i, 'name': t['Name'], 'age': age_of(i), 'requires': [x for x in t['RequiredTechs'] if x >= 0], 'effects': ef}
                 # #197: retain the COMPLETE raw context for this reviewed Wei family only.

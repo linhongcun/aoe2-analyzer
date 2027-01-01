@@ -21,11 +21,13 @@ export function hasFreeChemistry(eco: EcoData, civ: string): boolean {
 
 export function hasFreeGuilds(eco: EcoData, civ: string): boolean {
   if (civ === 'Generic' || !(MARKET_DATA.guilds.civs as readonly string[]).includes(civ)) return false;
+  const guildsEn = ((eco.techs[15] as { en?: string } | undefined)?.en ?? 'guilds').toLowerCase();
   return (eco.civEco[civ] ?? []).some(
     (r) =>
       r.source !== 'team' &&
-      r.effects.some((e) => e.kind === 'techTime' && e.tech === 15 && e.op === 'set' && e.v === 0) &&
-      r.effects.some((e) => e.kind === 'techCost' && e.tech === 15 && e.op === 'set' && e.v === 0),
+      (r.effects.some((e) => e.kind === 'freeTech' && (e.techName ?? '').toLowerCase() === guildsEn) ||
+        (r.effects.some((e) => e.kind === 'techTime' && e.tech === 15 && e.op === 'set' && e.v === 0) &&
+          r.effects.some((e) => e.kind === 'techCost' && e.tech === 15 && e.op === 'set' && e.v === 0))),
   );
 }
 

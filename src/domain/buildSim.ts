@@ -121,7 +121,6 @@ import type { GurjaraRawTech } from './gurjaraEconomy';
 import type { JurchenRawTech } from './jurchenEconomy';
 import type { KhmerFarm, KhmerPrerequisites, KhmerRawTeam, KhmerRawTech, KhmerRawTree } from './khmerEconomy';
 import type { MapucheInfrastructure, MapucheRawTech } from './mapucheEconomy';
-import { MARKET_DATA } from './market';
 import type { PolishInfrastructure, PolishRawTech } from './polishEconomy';
 import { RES_ZH } from './ratings';
 import type { RomanFarm, RomanRawTeam, RomanRawTech, RomanRawTree } from './romanEconomy';
@@ -750,12 +749,12 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       stage1Shared!.prep.set(prepCacheKey, cachedPrep);
     }
   }
-  const frankMillFree = !!mechanism.freeResearchOnce;
+  const isFreeEcoReady = (id: number) => freeIds.has(id) && ((eco.ecoTechs[id] as { age?: number } | undefined)?.age ?? 1) <= age;
   const freeApplied = new Set<number>();
-  const applyEcoTech = (id: number, granted: boolean, at = 0) => {
+  const applyEcoTech = (id: number, at = 0) => {
     const et = eco.ecoTechs[id];
     if (!et) return;
-    if ((granted || frankMillFree) && freeIds.has(id)) {
+    if (freeIds.has(id)) {
       if (freeApplied.has(id)) return;
       freeApplied.add(id);
     }
@@ -974,7 +973,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             : (ups[id]?.[0] ?? {});
     if (kind === 'tech' || kind === 'up') {
       const tid = kind === 'tech' ? id : UPGRADE_TECH_ID[id];
-      if (kind === 'tech' && frankMillFree && freeIds.has(id)) {
+      if (kind === 'tech' && isFreeEcoReady(id)) {
         const zero = zeroStock();
         cacheMap.set(id, zero);
         return zero;
@@ -995,6 +994,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     return out;
   };
   const techTimeOf = (tech: number | undefined, bldg?: number, base?: number) => {
+    if (tech !== undefined && isFreeEcoReady(tech)) return 0;
     const rateBldg = bldg === 45 ? DOCK_BY_AGE[age - 1]! : bldg;
     const raw = base ?? (tech !== undefined ? (eco.techs[tech]?.researchTime ?? 0) : 0);
     return (Math.max(0, applyMod(raw, tech !== undefined ? m.techTime[tech] : undefined)) * (tech !== undefined && isAgeTech(tech) ? 1 : m.techTimeAll)) / (rateBldg !== undefined ? (m.rate['unit:' + rateBldg] ?? 1) : 1);
@@ -1093,7 +1093,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if ((armenians || georgians) && completedResearch.has(p.a.tech)) return;
     doneTechs.add(p.a.tech);
     recordCombatTechDone(p.a.tech, t);
-    applyEcoTech(p.a.tech, false, t);
+    applyEcoTech(p.a.tech, t);
     if (p.a.tech === 506 && civ === 'Hindustanis' && eco.civEcoTechs?.[506]) {
       applyEffects(m, eco.civEcoTechs[506].effects.filter((e) => e.kind === 'attr' && e.target === 'task:gold'));
       resetRateCache();
@@ -1646,7 +1646,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         skipPay(p, true);
         continue;
       }
-      if (a.type === 'research' && (a.tech === 47 || a.tech === 15) && doneTechs.has(a.tech)) {
+      if (a.type === 'research' && (a.tech === 47 || a.tech === 15 || freeIds.has(a.tech)) && doneTechs.has(a.tech)) {
         p.startedAt = r1(t);
         obsRecorder?.noteActionStarted(p.obsAction, t);
         skipPay(p, true);
@@ -2594,22 +2594,11 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
               ledger?.onGrant(m.grant);
               if (mineTracker && m.techReward + m.grant.gold > 0) mineTracker.addAgeUpGold(m.techReward + m.grant.gold);
               m.grant = zeroStock();
-              for (const id of freeIds) if (((eco.ecoTechs[id] as { age?: number } | undefined)?.age ?? 1) <= age) applyEcoTech(id, true, t);
-              if (age >= 4) {
-                if (freeChemistry && !doneTechs.has(47)) {
-                  doneTechs.add(47);
-                  recordCombatTechDone(47, t);
-                  customRuntime?.onResearchComplete(47, t);
-                }
-                if (!doneTechs.has(15) && (MARKET_DATA.guilds.civs as readonly string[]).includes(civ) && m.techTime[15]?.set === 0) {
-                  const gc = costOf('tech', 15);
-                  if (gc.food === 0 && gc.wood === 0 && gc.gold === 0 && gc.stone === 0) {
-                    applyEcoTech(15, true, t);
-                    doneTechs.add(15);
-                    recordCombatTechDone(15, t);
-                    customRuntime?.onResearchComplete(15, t);
-                  }
-                }
+              for (const id of freeIds) if (((eco.ecoTechs[id] as { age?: number } | undefined)?.age ?? 1) <= age) applyEcoTech(id, t);
+              if (age >= 4 && freeChemistry && !doneTechs.has(47)) {
+                doneTechs.add(47);
+                recordCombatTechDone(47, t);
+                customRuntime?.onResearchComplete(47, t);
               }
               if (bengaliFamily) completeBengaliAge(tcState.p, t);
               customRuntime?.noteAgeReached(a.age, t);
@@ -2664,7 +2653,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
     if (tcState !== null) jump = Math.min(jump, Math.ceil((tcState.left - 1e-9) / (TICK * cachedTcRate)) - 1);
     if (jump >= 1 && payQ.length > 0) {
       const a0 = payQ[0]!.a;
-      if (a0.type !== 'marketTrade' && !(a0.type === 'research' && (a0.tech === 47 || a0.tech === 15) && doneTechs.has(a0.tech))) {
+      if (a0.type !== 'marketTrade' && !(a0.type === 'research' && (a0.tech === 47 || a0.tech === 15 || freeIds.has(a0.tech)) && doneTechs.has(a0.tech))) {
         const c0 = payQHeadActionCost(payQ[0]!);
         if (c0.food > 0 && stock.food + 1e-9 < c0.food && stock.wood + 1e-9 >= c0.wood && stock.gold + 1e-9 >= c0.gold && stock.stone + 1e-9 >= c0.stone) {
           if (!relaxNoSeries) {

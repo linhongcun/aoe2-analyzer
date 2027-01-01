@@ -2,7 +2,8 @@
 import type { Core } from '../../../data';
 import { ECO } from '../../../data/eco';
 import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availabilityAge';
-import { freeProductionTechs, productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
+import { freeEcoTechIds } from '../../../domain/customBuildPlanner/steadyState';
+import { productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
 import { requiredTrainingUnlockTech } from '../../../domain/trainingUnlocks';
 import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { FISHING_SHIP_UNIT_ID, isWaterBuilding, isWaterDependentProduction } from '../../../domain/buildMapEnv';
@@ -136,15 +137,7 @@ function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: Cus
 }
 
 function techOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge): CatalogTechOption[] {
-  let free = new Set<number>();
-  if (civ !== 'Generic') {
-    try {
-      free = freeProductionTechs(ctx, productionConfig(civ, age));
-    } catch {
-      free = new Set();
-    }
-    if (civ === 'Muisca' && age >= 4) free.add(15);
-  }
+  const free = new Set(freeEcoTechIds(ECO, civ, age));
   return ECO_TECH_IDS.map((id) => {
     const tech = ctx.core.techById[id]!;
     const techAge = civ === 'Generic' ? tech.age : productionTechAge(tech, civ);
@@ -154,9 +147,12 @@ function techOptions(ctx: CustomPlannerDataContext, civ: string, age: CustomTarg
   });
 }
 
+const hasUnitTrainLimit = (unit: Unit): boolean =>
+  typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0;
+
 function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: CustomTargetAge): number[] {
   const data = ECO.units[unit.id];
-  if (!data || unit.civs.length < 40 || unit.age > age) return [];
+  if (!data || hasUnitTrainLimit(unit) || unit.civs.length < 40 || unit.age > age) return [];
   const ids = new Set<number>();
   for (const id of data.at) {
     const site = trainingAtBuilding(unit, id);
@@ -171,7 +167,7 @@ function genericSites(ctx: CustomPlannerDataContext, unit: Unit, age: CustomTarg
 
 function productionSitesForUnit(ctx: CustomPlannerDataContext, civ: string, age: CustomTargetAge, unitId: number): number[] {
   const unit = ctx.core.unitById[unitId];
-  if (!unit) return [];
+  if (!unit || hasUnitTrainLimit(unit)) return [];
   if (civ === 'Generic') return genericSites(ctx, unit, age);
   if (!unit.civs.includes(civ)) return [];
   try {
