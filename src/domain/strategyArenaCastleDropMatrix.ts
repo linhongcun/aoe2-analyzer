@@ -1,7 +1,7 @@
 /** 竞技场拍堡专题 56 国两阶段定量比较表构建器（issue 2681，零反直帝导入，逐行对齐 mapForwardDrop）。 */
 import { civs, type Core } from '../data';
 import { availableUnitAge, buildingAge, hasLitTreeNode, treeNodeEarliestAge } from './availabilityAge';
-import { calculateConstruction, constructionTechs, effectiveConstructionTechs, type ConstructionConfig } from './construction';
+import { calculateConstruction, constructionTechs, effectiveConstructionTechs, freeConstructionTechs, type ConstructionConfig } from './construction';
 import type { DistanceMetric, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import { calculateSiege } from './siege';
 import { makeSimContext, simulate, type SimContext } from './simulator';
@@ -142,7 +142,13 @@ function computeEffectiveTotalSec(
     farm: '0',
   };
   const validIds = new Set(constructionTechs(cCtx, { ...probeConfig, techs: [...rawCt] }).map((t) => t.id));
-  const rawFiltered = rawCt.filter((id) => validIds.has(id) || id === 213 || id === 249);
+  const freeMoveIds = origTask === ''
+    ? [...freeConstructionTechs(cCtx, { ...probeConfig, task: 'wood' })].filter((id) => id === 213 || id === 249)
+    : [];
+  const rawFiltered = [...new Set([
+    ...rawCt.filter((id) => validIds.has(id) || id === 213 || id === 249),
+    ...freeMoveIds,
+  ])].sort((a, b) => a - b);
   const effTechSet = effectiveConstructionTechs(cCtx, { ...probeConfig, techs: rawFiltered });
   const effTechs = [...effTechSet].sort((a, b) => a - b);
 

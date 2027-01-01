@@ -133,12 +133,12 @@ function buildRenderModel(
   const stoneNeedLabel = snap.stone.needStone > 0
     ? `6 农补 ${snap.stone.needStone} 石`
     : '开局石料已够拍堡';
+  const stoneEqual = Math.abs(snap.stone.noneSec - snap.stone.stoneMiningSec) < 0.05;
+  const stoneRange = stoneEqual ? fmt1(snap.stone.noneSec) : `${fmt1(snap.stone.stoneMiningSec)}–${fmt1(snap.stone.noneSec)}`;
   const card4: StrategyPhysicalCardItem = {
     id: 'far-stone-xbow',
     label: '首堡启动与纯弓缺口',
-    valueText: snap.stone.needStone > 0
-      ? `${fmt1(snap.stone.stoneMiningSec)}–${fmt1(snap.stone.noneSec)} 秒`
-      : '0.0 秒',
+    valueText: snap.stone.needStone > 0 ? `${stoneRange} 秒` : '0.0 秒',
     rangeOrCountText: `${stoneNeedLabel} · 17 弩拆 3 轻冲 53.55 秒`,
   };
 
