@@ -42,16 +42,16 @@ export function StrategyEvidenceFooter({ sourceSummaryLine, methodologyNotes, bo
         <div className="st-tool-links">
           {toolLinks.map((item) =>
             item.href ? (
-              <Link key={item.key} className="st-tool-link" to={item.href}>
+              <Link key={item.key} data-tool-key={item.key} className="st-tool-link" to={item.href}>
                 <span className="st-tool-link-head">
                   <Icon name={TOOL_ICON[item.tool]} className="ic" />
                   <strong>{item.label}</strong>
                   <Icon name="arrow-right" className="ic st-tool-arrow" />
                 </span>
-                {item.note && <span className="st-tool-note">{item.note}</span>}
+                {(item.noteContent || item.note) && <span className="st-tool-note">{item.noteContent ?? item.note}</span>}
               </Link>
             ) : (
-              <div key={item.key} className="st-tool-link is-disabled" aria-disabled="true">
+              <div key={item.key} data-tool-key={item.key} className="st-tool-link is-disabled" aria-disabled="true">
                 <span className="st-tool-link-head">
                   <Icon name={TOOL_ICON[item.tool]} className="ic" />
                   <strong>{item.label}</strong>

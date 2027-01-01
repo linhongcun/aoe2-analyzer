@@ -10,6 +10,7 @@ import {
   buildBfChokeRowEvidence,
   type BfChokeMatrixRow,
 } from '../../../domain/strategyBlackForestChoke';
+import { buildBfChokeComparisonFirepowerText } from '../../../domain/strategyBlackForestChokeFirepowerText';
 import type { Trees } from '../../../domain/types';
 import { fmt2, groupEvidenceByCiv } from '../strategyFormatHelpers';
 import type {
@@ -23,7 +24,7 @@ const EPS = 1e-9;
 
 const NBSP = '\u00A0';
 const bindUnits = (s: string): string =>
-  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|发|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
 
 function fmtCost(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -120,12 +121,17 @@ export function buildBlackForestChokeComparisonModel(
             subNote: `木栅栏 ${r.wallSecPerTile !== null ? `${fmt2(r.wallSecPerTile)}${NBSP}秒` : '—'} / ${fmtCost(r.wallUnitCost)}${NBSP}木`,
           };
 
+    const fpText = buildBfChokeComparisonFirepowerText(r.firepower);
+    const pushSubParts: string[] = [];
+    if (fpText.shortPhrase) pushSubParts.push(bindUnits(fpText.shortPhrase));
+    pushSubParts.push(`远射：${rangedTxt}`);
+
     const pushCell: StrategyCivComparisonCell = {
       kind: 'category',
       categoryLabel: push.label,
       categoryTone: push.tone,
       sortRank: push.sortRank,
-      subNote: `远射：${rangedTxt}`,
+      subNote: pushSubParts.join(' · '),
     };
 
     const sideBadges: StrategyCivComparisonBadge[] = [];
@@ -159,14 +165,36 @@ export function buildBlackForestChokeComparisonModel(
     if (push.mangonelOnly) mechParts.push('无中投/重投/火箭推车');
     else if (r.hasHeavyRocketCart) mechParts.push('重型火箭推车替代投石车系');
     else if (r.hasHeavyScorpion) mechParts.push('含重弩炮直线贯穿');
+    if (fpText.mechanismNote) mechParts.push(bindUnits(fpText.mechanismNote));
 
     const hl = evMap.get(r.civEn) ?? [];
     const baseEv = buildBfChokeRowEvidence(r);
-    const boundBaseEv = { ...baseEv, condition: bindUnits(baseEv.condition), dataBasis: bindUnits(baseEv.dataBasis) };
-    const featured = hasWallBonus || !r.hasStoneWall || push.mangonelOnly || r.hasTractionTrebuchet || hl.length > 0;
+    const fpEvRaw = fpText.evidenceSentences.join('');
+    const fpUnmodeledMatch = fpEvRaw.match(/([^。]*未(?:计入|核实)。)$/u);
+    const fpCalculated = fpUnmodeledMatch ? fpEvRaw.slice(0, fpUnmodeledMatch.index) : fpEvRaw;
+    const fpUnmodeled = fpUnmodeledMatch ? fpUnmodeledMatch[1]! : '';
+    const fpEvNote = fpEvRaw
+      ? `${fpCalculated}上述炮火指标已计入（不影响封墙工期和花费）。${fpUnmodeled ? `另注：${fpUnmodeled}` : ''}`
+      : '';
+    const mergedDataBasis = fpEvNote ? `${baseEv.dataBasis} ${fpEvNote}` : baseEv.dataBasis;
+    const boundBaseEv = {
+      ...baseEv,
+      condition: bindUnits(baseEv.condition),
+      dataBasis: bindUnits(mergedDataBasis),
+    };
+    const seenEvSubjects = new Set<string>([boundBaseEv.subject]);
+    const extraHl = hl
+      .map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) }))
+      .filter((e) => {
+        if (seenEvSubjects.has(e.subject)) return false;
+        seenEvSubjects.add(e.subject);
+        return true;
+      });
+    const featured = hasWallBonus || !r.hasStoneWall || push.mangonelOnly || r.hasTractionTrebuchet || r.firepower.isTierA || hl.length > 0;
     const relevanceScore =
       (hasWallBonus ? 50 : 0) +
       (!r.hasStoneWall ? 40 : 0) +
+      (r.firepower.isTierA ? 35 : 0) +
       (push.mangonelOnly ? 30 : 0) +
       (r.hasTractionTrebuchet ? 25 : 0) +
       (hl.length > 0 ? 15 : 0);
@@ -184,14 +212,14 @@ export function buildBlackForestChokeComparisonModel(
         imperialPush: pushCell,
       },
       ...(sideBadges.length > 0 ? { sideBadges } : {}),
-      evidenceItems: [...hl.map((e) => ({ ...e, condition: bindUnits(e.condition), dataBasis: bindUnits(e.dataBasis) })), boundBaseEv],
+      evidenceItems: [...extraHl, boundBaseEv],
     };
   });
 
   return {
     title: '换个文明会怎样',
     subtitle: '选行只换己方文明。',
-    activeConditionLine: `固定条件：有城镇中心下 3${NBSP}民单段石墙（跨时代不变），帝王时代推进与远射准入。`,
+    activeConditionLine: `固定条件为有城镇中心时 3${NBSP}民修一段石墙。推进与远射按帝王时代的最高阶单位和所列科技计算。`,
     axisOrScopeLine: `3${NBSP}民单段石墙，工期和石费越低越好。推进按帝王准入。`,
     baselines: [
       {
@@ -216,7 +244,7 @@ export function buildBlackForestChokeComparisonModel(
       {
         key: 'imperialPush',
         label: '帝王推进',
-        hint: '互斥梯队，远射另注',
+        hint: '按梯队排序，远射另注',
         primaryKind: 'category',
       },
     ],

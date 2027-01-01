@@ -52,9 +52,13 @@ test('desktop switching verifies pure single-civ numbers across all 6 topics and
   // Black Forest chokepoint (Sicilians 4.00s, Mayans -50%, PendingB link without mb)
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Mayans', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('团队加成也适用于己方，城墙费用 −50%。');
-  const mixHref = await page.locator('#strategy-page a', { hasText: '混编对战（窄口）' }).getAttribute('href');
+  const mixLink = page.locator('#strategy-page a[data-tool-key="duel-mix"]');
+  const mixHref = await mixLink.getAttribute('href');
   expect(mixHref).toContain('tf=c');
   expect(mixHref).not.toContain('mb=');
+  expect(mixHref).not.toContain('opp=');
+  expect(mixHref).not.toContain('%22uid%22%3A%2293%22');
+  await expect(mixLink).toContainText('长戟兵 ×16');
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Sicilians', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   await expect(page.locator('#strategy-results')).toContainText('4.00 秒');
 

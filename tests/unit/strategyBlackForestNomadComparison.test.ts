@@ -70,6 +70,44 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     expect(model.rows.filter((r) => r.groupKeys.includes('mangonel-only')).map((r) => r.civEn)).toEqual(['Huns', 'Turks']);
     expect(model.rows.filter((r) => r.groupKeys.includes('no-fortified'))).toHaveLength(13);
     expect(model.rows.filter((r) => r.groupKeys.includes('traction-treb')).map((r) => r.civEn)).toEqual(['Shu', 'Wei', 'Wu']);
+
+    // issue 2781: Tier A 16 civs exact Imperial short phrases & Khitans/Jurchens/Shu/Danes/Tatars/Wu evidence
+    const expectedPhrases: readonly (readonly [string, string])[] = [
+      ['Danes', `重投射程 10${NBSP}格`],
+      ['Koreans', `重火箭 10${NBSP}格，齐射 16${NBSP}发`],
+      ['Turks', `手推炮射程 14${NBSP}格`],
+      ['Khmer', `重弩炮 9${NBSP}格，双发穿透`],
+      ['Shu', `战车集火 7${NBSP}发，掩护 12${NBSP}发`],
+      ['Wu', `牵引抛石机 14${NBSP}格，齐射 3${NBSP}发`],
+      ['Khitans', `骆驼投石机 11${NBSP}格，不可破林`],
+      ['Jurchens', `掷弹兵 7${NBSP}格，己方友伤 25%`],
+      ['Bohemians', `精锐胡斯派战车 7${NBSP}格，齐射 6${NBSP}发`],
+      ['Ethiopians', `扭绞机使半径 +0.45${NBSP}格`],
+      ['Britons', `巨投半径 0.50${NBSP}格，命中 100%`],
+      ['Tatars', `巨投射程 19${NBSP}格`],
+      ['Hindustanis', `火枪手射程 9${NBSP}格`],
+      ['Portuguese', `精锐风琴炮 8${NBSP}格，齐射 6${NBSP}发`],
+      ['Italians', '火枪手穿透 15%，命中 90%'],
+      ['Gurjaras', '飞轮刃直线穿透 100%'],
+    ];
+    for (const [civEn, phrase] of expectedPhrases) {
+      const cell = byEn(civEn).cells.imperialPush;
+      expect(cell?.kind === 'category' && cell.subNote, civEn).toContain(phrase);
+    }
+    expect(byEn('Danes').evidenceItems.some((e) => e.dataBasis.includes(`单研任一项为 9${NBSP}格，两项均研究后为 10${NBSP}格`) && e.dataBasis.includes('×1.40'))).toBe(true);
+    expect(byEn('Koreans').evidenceItems.some((e) => e.dataBasis.includes(`单研任一项为 9${NBSP}格，两项均研究后为 10${NBSP}格`) && e.dataBasis.includes(`16${NBSP}发`))).toBe(true);
+    expect(byEn('Tatars').evidenceItems.some((e) => e.dataBasis.includes(`仅研攻城技师为 17${NBSP}格`) && e.dataBasis.includes(`仅研帖木儿攻城术为 18${NBSP}格`) && e.dataBasis.includes(`两项均研究后为 19${NBSP}格`))).toBe(true);
+    expect(byEn('Tatars').evidenceItems.every((e) => !e.dataBasis.includes('单研任一项为 17'))).toBe(true);
+    expect(byEn('Khitans').evidenceItems.some((e) => e.dataBasis.includes('不能破林') && e.dataBasis.includes(`10${NBSP}发`) && e.dataBasis.includes('上述炮火指标已计入（不影响封墙工期和花费）。另注：灼烧持续伤害未计入。'))).toBe(true);
+    expect(byEn('Jurchens').evidenceItems.some((e) => e.dataBasis.includes('25%') && e.dataBasis.includes('上述炮火指标已计入（不影响封墙工期和花费）。另注：霹雳炸弹的陆军爆炸效果未计入。'))).toBe(true);
+    expect(byEn('Wu').evidenceItems.some((e) => e.dataBasis.includes(`3${NBSP}发`) && e.dataBasis.includes('上述炮火指标已计入（不影响封墙工期和花费）。另注：副弹单发伤害未核实。'))).toBe(true);
+    expect(byEn('Shu').evidenceItems.some((e) => e.dataBasis.includes(`掩护从 9${NBSP}发增至 12${NBSP}发`) && e.dataBasis.includes('15'))).toBe(true);
+    for (const civEn of ['Danes', 'Koreans', 'Khitans', 'Jurchens', 'Wu', 'Shu', 'Tatars']) {
+      for (const e of byEn(civEn).evidenceItems) {
+        expect(e.dataBasis, `${civEn} contradictory wording`).not.toMatch(/未(?:计入|核实)。已计入/u);
+        expect(e.dataBasis, `${civEn} unbound 发`).not.toMatch(/\d+ 发/u);
+      }
+    }
   });
 
   it('black-forest:tree-cut uses fixed Age 4 dual baselines (50 onager / 4 rocket / 2 single-point na) with NBSP', () => {

@@ -2,15 +2,17 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { civByEn, type Core } from '../../../data';
+import { DATA_SOURCES } from '../../../data/sources';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import {
   BF_CHOKE_WIDTH_PRESETS,
   computeBfChoke,
-  type BfChokeBlastSlotId,
   type BfChokeState,
   type ChokeWallKind,
 } from '../../../domain/strategyBlackForestChoke';
-import { buildingUsableInAge, techUsableInAge, unitUsableInAge } from '../../../domain/strategyMatrixHelpers';
+import { buildBfChokeHeroHeadlineSub } from '../../../domain/strategyBlackForestChokeFirepowerText';
+import { buildBfChokeMixPlan } from '../../../domain/strategyBlackForestChokeMix';
+import { buildingUsableInAge } from '../../../domain/strategyMatrixHelpers';
 import type { StrategyAge, StrategyInvalidField } from '../../../domain/strategyRoute';
 import type { Trees } from '../../../domain/types';
 import { AgePicker, buildAgeOptions } from '../../../shared/ui/AgePicker';
@@ -18,6 +20,7 @@ import { CivPicker } from '../../../shared/ui/CivPicker';
 import { Icon } from '../../../shared/ui/Icon';
 import { buildCalibrationMeta, fmt2 } from '../strategyFormatHelpers';
 import { useStrategyNumericDraft } from '../strategyNumericDraft';
+import { StrategyBlackForestChokeFirepowerCard } from './StrategyBlackForestChokeFirepowerCard';
 import '../strategy-topics.css';
 import '../strategy-bf-nomad.css';
 
@@ -47,35 +50,6 @@ function rawInvalidDisplayValue(searchParams: URLSearchParams, param: string, ha
   if (!hasErr) return null;
   const vals = searchParams.getAll(param);
   return vals.length === 1 ? (vals[0] ?? '') : vals.length > 1 ? vals.join(', ') : null;
-}
-
-function resolveImperialAccess(core: Core, trees: Trees, civ: string): {
-  readonly pushText: string;
-  readonly rangedText: string;
-  readonly hasFortifiedWall: boolean;
-  readonly hasTractionTreb: boolean;
-} {
-  const pushParts: string[] = [];
-  if (unitUsableInAge(core, trees, civ, 588, 4)) pushParts.push('重投');
-  else if (unitUsableInAge(core, trees, civ, 1907, 4)) pushParts.push('重型火箭推车');
-  else if (unitUsableInAge(core, trees, civ, 550, 4)) pushParts.push('中投');
-  else pushParts.push('轻投');
-  if (unitUsableInAge(core, trees, civ, 542, 4)) pushParts.push('重弩炮');
-
-  const rangedParts: string[] = [];
-  if (unitUsableInAge(core, trees, civ, 1709, 4)) rangedParts.push('榴弹炮');
-  else if (unitUsableInAge(core, trees, civ, 36, 4)) rangedParts.push('手推炮');
-  const hasTractionTreb = unitUsableInAge(core, trees, civ, 1942, 4);
-  if (hasTractionTreb) rangedParts.push('牵引抛石机');
-  else if (unitUsableInAge(core, trees, civ, 331, 4)) rangedParts.push('巨投');
-  if (techUsableInAge(core, trees, civ, 377, 4)) rangedParts.push('攻城技师');
-
-  return {
-    pushText: pushParts.join('、'),
-    rangedText: rangedParts.join('、') || '无额外远射攻城',
-    hasFortifiedWall: techUsableInAge(core, trees, civ, 194, 3),
-    hasTractionTreb,
-  };
 }
 
 export function StrategyBlackForestChokeControls({
@@ -237,11 +211,14 @@ export function StrategyBlackForestChokeResults({
     () => (blocked ? null : computeBfChoke(state, civ, age, model, core, trees)),
     [blocked, state, civ, age, model, core, trees],
   );
-  const imp = useMemo(() => (blocked ? null : resolveImperialAccess(core, trees, civ)), [blocked, core, trees, civ]);
+  const mixPlan = useMemo(
+    () => (blocked ? null : buildBfChokeMixPlan(core, trees, civ, age, DATA_SOURCES)),
+    [blocked, core, trees, civ, age],
+  );
 
-  if (blocked || !res || !imp) {
+  if (blocked || !res || !mixPlan) {
     return (
-      <section className="st-answer-hero" aria-label="封墙工期与展开面">
+      <section className="st-answer-hero" aria-label="封墙工期与展开面" data-bf-choke="1">
         <p className="st-answer-kicker">窄口封墙与决战推进</p>
         <p className="st-answer-headline">存在无效条件，已暂停计算</p>
         <p className="st-answer-sub">已保留其他条件。请修正条件后再复制方案或打开相关工具。</p>
@@ -255,16 +232,6 @@ export function StrategyBlackForestChokeResults({
   const sel = res.selectedWall;
   const resUnitZh = sel.resourceKey === 'Stone' ? '石' : '木';
   const wallZh = state.wall === 'stone' ? '石墙' : '木栅栏';
-  const blastSlots: readonly { readonly id: BfChokeBlastSlotId; readonly label: string; readonly base: number | null }[] = [
-    { id: 550, label: '中型投石车', base: res.onagerBlast },
-    { id: 588, label: '重型投石车', base: res.siegeOnagerBlast },
-    { id: 1907, label: '重型火箭推车', base: res.heavyRocketCartBlast },
-    { id: 1709, label: '榴弹炮', base: res.houfniceBlast },
-    { id: 36, label: '手推炮', base: res.bombardCannonBlast },
-  ];
-  const activeBlastSlots = blastSlots.filter((s): s is { id: BfChokeBlastSlotId; label: string; base: number } => s.base !== null);
-  const blastBoost = res.blastTechBoost;
-  const hasAnyBlastBoost = Boolean(blastBoost && activeBlastSlots.some((s) => blastBoost.byUnitId[s.id]));
 
   return (
     <>
@@ -282,7 +249,7 @@ export function StrategyBlackForestChokeResults({
         ) : (
           <p className="st-answer-headline">等待窄口宽度样本</p>
         )}
-        <p className="st-answer-sub">帝王可用{imp.pushText}推进，远射可用{imp.rangedText}。</p>
+        <p className="st-answer-sub">{buildBfChokeHeroHeadlineSub(res.firepower)}</p>
 
         <div className="st-bf-hero-notes">
           {calInfo.warningLines.length > 0 && (
@@ -322,6 +289,8 @@ export function StrategyBlackForestChokeResults({
           </div>
         </div>
       </section>
+
+      <StrategyBlackForestChokeFirepowerCard firepower={res.firepower} mixPlan={mixPlan} />
 
       <section className="st-card" aria-label="封墙用时与花费">
         <h2>封墙用时与花费</h2>
@@ -381,70 +350,6 @@ export function StrategyBlackForestChokeResults({
             <strong className="num nw">后排 {res.knightsOverflow !== null ? `${res.knightsOverflow} 名` : '—'}</strong>
           </div>
         </div>
-      </section>
-
-      <section className="st-card" aria-label="帝王推进与远射">
-        <h2>帝王推进与远射</h2>
-        <p className="st-muted">
-          {activeBlastSlots.length === 0 ? (
-            '当前时代无已核实圆形溅射单位。'
-          ) : hasAnyBlastBoost ? (
-            <>
-              当前时代溅射半径：
-              {activeBlastSlots.map((s) => {
-                const item = blastBoost?.byUnitId[s.id];
-                return (
-                  <span key={s.id}>
-                    <br />
-                    {s.label} 基础 <span className="num nw">{s.base.toFixed(2)} 格</span>
-                    {item && (
-                      <>
-                        ，研究后 <span className="num nw">{item.boosted.toFixed(2)} 格</span>
-                      </>
-                    )}
-                  </span>
-                );
-              })}
-            </>
-          ) : (
-            <>
-              当前时代溅射半径：
-              {activeBlastSlots.map((s, idx) => (
-                <span key={s.id}>
-                  {idx > 0 ? '、' : ''}
-                  {s.label} <span className="num nw">{s.base.toFixed(2)} 格</span>
-                </span>
-              ))}
-            </>
-          )}
-          {res.scorpionPassThrough ? (
-            hasAnyBlastBoost ? (
-              <>
-                <br />
-                重型弩炮具备直线贯穿。
-              </>
-            ) : (
-              ' 重型弩炮具备直线贯穿。'
-            )
-          ) : null}
-        </p>
-        <div className="st-bf-access-list">
-          {blastBoost && (
-            <span className="st-bf-tag is-accent">
-              需在{blastBoost.researchBuildingZh}研究「{blastBoost.techNames.join('、')}」 · 半径{' '}
-              <span className="num nw">+{blastBoost.delta.toFixed(2)} 格</span>
-            </span>
-          )}
-          <span className="st-bf-tag is-accent">帝王推进：{imp.pushText}</span>
-          <span className="st-bf-tag">帝王远射：{imp.rangedText}</span>
-          <span className={`st-bf-tag${imp.hasFortifiedWall ? '' : ' is-warn'}`}>
-            垛墙：{imp.hasFortifiedWall ? '可研' : '无'}
-          </span>
-          {imp.hasTractionTreb && <span className="st-bf-tag is-accent">牵引抛石机替代巨投</span>}
-        </div>
-        <p className="st-muted-xs" style={{ marginTop: 10 }}>
-          混编对战固定使用 <span className="num nw">4 格</span>窄口，只带入己方，另一队进入工具后配置。
-        </p>
       </section>
     </>
   );

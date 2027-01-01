@@ -4598,13 +4598,17 @@
             {
               "civ": "Koreans",
               "column": "B",
-              "summary": "可使用重型火箭推车执行窄口范围覆盖火力。",
-              "condition": "帝王时代于攻城制造厂训练重型火箭推车。",
+              "summary": "重型火箭推车兼顾 10 格射程与 16 发齐射，替代投石车执行窄口火力覆盖。",
+              "condition": "攻城技师和神机箭均已研究。",
               "evidenceRef": {
                 "kind": "unit",
-                "sourceLabel": "高丽重型火箭推车",
+                "sourceLabel": "高丽重型火箭推车与神机箭",
                 "unitIds": [
                   1907
+                ],
+                "techIds": [
+                  377,
+                  445
                 ],
                 "minAge": 4
               },
@@ -4691,23 +4695,210 @@
             {
               "civ": "Britons",
               "column": "C",
-              "summary": "无手推炮但可用巨型投石机与远程射手在林道后排消耗。",
-              "condition": "帝王时代于城堡训练巨型投石机。",
+              "summary": "战狼号令巨型投石机获得 0.50 格溅射半径，命中率提升至 100%。",
+              "condition": "帝王时代于城堡研究战狼号。",
               "evidenceRef": {
                 "kind": "unit",
-                "sourceLabel": "不列颠巨型投石机",
+                "sourceLabel": "不列颠巨型投石机与战狼号",
                 "unitIds": [
                   331
                 ],
+                "techIds": [
+                  461
+                ],
                 "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Danes",
+              "column": "B",
+              "summary": "重型投石车双满后射程达 10 格，并对建筑造成更高攻城加成。",
+              "condition": "攻城技师和北方人之怒均已研究。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "丹麦人重型投石车与北方人之怒",
+                "unitIds": [
+                  588
+                ],
+                "techIds": [
+                  377,
+                  1483
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khmer",
+              "column": "B",
+              "summary": "重型弩炮可达 9 格射程并双发穿透，精锐重弩战象同样双发穿透。",
+              "condition": "本方团队加成，已研究攻城技师和双箭弩。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "高棉重型弩炮与双箭弩",
+                "unitIds": [
+                  542,
+                  1122
+                ],
+                "techIds": [
+                  377,
+                  623
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Shu",
+              "column": "B",
+              "summary": "弩箭匣令战车集火增至 7 发穿透箭、掩护增至 12 发散射箭，牵引抛石机可达 15 格。",
+              "condition": "已研究弩箭匣和攻城技师。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "蜀战车与弩箭匣",
+                "unitIds": [
+                  1962,
+                  1942
+                ],
+                "techIds": [
+                  377,
+                  1069
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Wu",
+              "column": "C",
+              "summary": "卧虎令牵引抛石机齐射增至 3 发，射程 14 格。",
+              "condition": "已研究卧虎，无攻城技师。副弹单发伤害未核实。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "吴牵引抛石机与卧虎",
+                "unitIds": [
+                  1942
+                ],
+                "techIds": [
+                  1081
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Khitans",
+              "column": "B",
+              "summary": "骆驼投石机射程可达 11 格但不可破林，另可出重型火箭推车破林。",
+              "condition": "已研究攻城技师。灼烧持续伤害未计入。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "契丹骆驼投石机与重型火箭推车",
+                "unitIds": [
+                  1923,
+                  1907
+                ],
+                "techIds": [
+                  377
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Jurchens",
+              "column": "B",
+              "summary": "掷弹兵城堡时代起可用，射程可达 7 格并具备 0.65 格溅射，己方友伤减至 25%。",
+              "condition": "已研究攻城技师（城堡起），己方友伤减半。霹雳炸弹的陆军爆炸效果未计入。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "女真掷弹兵与提前攻城技师",
+                "unitIds": [
+                  1911
+                ],
+                "techIds": [
+                  377
+                ],
+                "minAge": 3
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Tatars",
+              "column": "C",
+              "summary": "帖木儿攻城术配合攻城技师令巨型投石机射程增至 19 格。",
+              "condition": "已研究攻城技师和帖木儿攻城术。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "鞑靼巨型投石机与帖木儿攻城术",
+                "unitIds": [
+                  331
+                ],
+                "techIds": [
+                  377,
+                  688
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Hindustanis",
+              "column": "C",
+              "summary": "印度火铳令火枪手射程从 7 格增至 9 格，强化窄口火药消耗。",
+              "condition": "帝王时代于城堡研究印度火铳。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "印度斯坦火枪手与印度火铳",
+                "unitIds": [
+                  5
+                ],
+                "techIds": [
+                  507
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Italians",
+              "column": "C",
+              "summary": "烟火之术令火枪手获得 15% 直线穿透伤害，命中率提升至 90%。",
+              "condition": "帝王时代于城堡研究烟火之术。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "意大利火枪手与烟火之术",
+                "unitIds": [
+                  5
+                ],
+                "techIds": [
+                  902
+                ],
+                "minAge": 4
+              },
+              "participates": "calculated"
+            },
+            {
+              "civ": "Gurjaras",
+              "column": "B",
+              "summary": "飞轮刃投掷手与精锐均固有 100% 直线穿透伤害，适合狭窄林道压制。",
+              "condition": "城堡时代起于城堡训练飞轮刃投掷手。",
+              "evidenceRef": {
+                "kind": "unit",
+                "sourceLabel": "瞿折罗精锐飞轮刃投掷手",
+                "unitIds": [
+                  1743
+                ],
+                "minAge": 3
               },
               "participates": "calculated"
             }
           ],
           "boundaries": [
-            "混编对战固定使用四格窄口，只带入己方，另一队进入工具后配置。",
-            "哥特与库曼禁用石墙，主动切换或站内冷切自动落选木栅栏。",
-            "窄口爆炸半径按己方当前时代实际准入单位显示，重弩炮按直线贯穿标注。"
+            "推进卡按当前时代可用的最高阶单位和所列科技展示。比较表固定看帝王时代。溅射按半径计，直线穿透另列。",
+            "混编只带入己方当代代表兵种和适用战斗科技。固定 4 格窄口，与封墙宽度无关。",
+            "哥特与库曼禁用石墙，主动切换或站内冷切自动落选木栅栏。"
           ],
           "methodologyNotes": [
             "窄口宽度区分样本默认值与用户自定义值，切档时自定义值保持不变。",

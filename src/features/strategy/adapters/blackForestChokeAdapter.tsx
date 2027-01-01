@@ -4,10 +4,8 @@ import { civByEn } from '../../../data';
 import { DATA_SOURCES } from '../../../data/sources';
 import { getTopicContent } from '../../../data/mapStrategies';
 import type { MapMatchSize, MapPhysicalModel } from '../../../domain/mapModelTypes';
-import { MIXED_RULE } from '../../../domain/mixedFight';
 import {
   BF_CHOKE_OWN_QUERY_KEYS,
-  buildStrategyMixedDuelPendingBHref,
   computeBfChoke,
   createDefaultBfChokeState,
   encodeBfChokeQuery,
@@ -17,6 +15,7 @@ import {
   sanitizeBfChokeForCiv,
   type BfChokeState,
 } from '../../../domain/strategyBlackForestChoke';
+import { buildBfChokeMixPlan } from '../../../domain/strategyBlackForestChokeMix';
 import {
   buildStrategyConstructionLink,
   buildStrategyFormationsLink,
@@ -24,6 +23,7 @@ import {
 } from '../../../domain/strategyDeepLinks';
 import { getStrategyAdapterRuntimeCtx } from '../strategyAdapterRegistry';
 import { buildBlackForestChokeComparisonModel } from '../components/blackForestChokeComparison';
+import { BfChokeMixPreview } from '../components/StrategyBlackForestChokeFirepowerCard';
 import { StrategyBlackForestChokeControls, StrategyBlackForestChokeResults } from '../components/StrategyBlackForestChokePanel';
 import { StrategyCivComparisonTable } from '../components/StrategyCivComparisonTable';
 import { buildCalibrationMeta, fmt1, fmt2 } from '../strategyFormatHelpers';
@@ -98,14 +98,7 @@ function buildModel(
     : { href: null, disabledReason: '本文明不能修建石墙，已选木栅栏。' };
   const civZh = civByEn(civ)?.zh ?? civ;
   const formations = buildStrategyFormationsLink(civ, age, 0, undefined, rt.formationRoutes);
-  const mixHref = buildStrategyMixedDuelPendingBHref(
-    {
-      rule: MIXED_RULE,
-      terrain: 'chokepoint',
-      a: { civ, age: String(age) as '2' | '3' | '4', techs: [], rows: [{ uid: '93', qty: '5' }] },
-    },
-    DATA_SOURCES,
-  );
+  const mixPlan = buildBfChokeMixPlan(core, trees, civ, age, DATA_SOURCES);
   const wallZh = state.wall === 'stone' ? '石墙' : '木栅栏';
   const widthText = comp.effectiveWidth !== null ? `${comp.effectiveWidth} 格` : '—';
   const srcText = state.width.source === 'custom' ? '自定义' : '样本默认';
@@ -115,7 +108,15 @@ function buildModel(
   const toolLinks: readonly StrategyToolLinkItem[] = [
     { key: 'maps', tool: 'maps', label: '地图资料（黑森林）', ...maps },
     { key: 'construction', tool: 'construction', label: `多人施工（单段 · ${state.builders} 名村民）`, ...cons },
-    { key: 'duel-mix', tool: 'duel', label: '混编对战（窄口）', href: mixHref, note: '混编对战固定使用 4 格窄口，只带入己方，另一队进入工具后配置。' },
+    {
+      key: 'duel-mix',
+      tool: 'duel',
+      label: '混编对战（窄口）',
+      href: mixPlan.ok ? mixPlan.href : null,
+      note: mixPlan.ok ? mixPlan.previewText : mixPlan.reason,
+      noteContent: <BfChokeMixPreview plan={mixPlan} />,
+      ...(mixPlan.ok ? {} : { disabledReason: mixPlan.reason }),
+    },
     { key: 'formations', tool: 'formations', label: `阵容推荐（${civZh}）`, ...formations },
   ];
 

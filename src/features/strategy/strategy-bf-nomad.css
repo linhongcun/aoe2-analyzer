@@ -60,12 +60,192 @@
 
 .st-bf-tag.is-accent {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-link);
 }
 
 .st-bf-tag.is-warn {
   background: var(--color-warn-soft);
   color: var(--color-warn);
+}
+
+/* 黑森林窄口当代推进与远射只读卡（issue 2781，纯设计令牌） */
+.st-bf-fp-card {
+  container-type: inline-size;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.st-bf-fp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.st-bf-fp-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.st-bf-fp-civ {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-text-2);
+}
+
+.st-bf-fp-civ img {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  flex: none;
+}
+
+.st-bf-fp-empty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.st-bf-fp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.st-bf-fp-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-text-2);
+}
+
+.st-bf-fp-unit {
+  font-weight: 700;
+  color: var(--color-text);
+  min-width: 0;
+}
+
+.st-bf-fp-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.st-bf-fp-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.st-bf-fp-group.is-warn {
+  color: var(--color-warn);
+  font-weight: 700;
+}
+
+.st-bf-fp-val {
+  color: var(--color-accent);
+  font-weight: 800;
+}
+
+.st-bf-fp-val.is-warn {
+  color: var(--color-warn);
+}
+
+.st-bf-fp-prereq {
+  font-size: 12px;
+  color: var(--color-muted);
+  text-align: right;
+  min-width: 0;
+}
+
+.st-bf-fp-card .st-bf-access-list {
+  margin-top: 2px;
+  gap: 6px;
+}
+
+.st-bf-fp-foot {
+  margin-top: 2px;
+  padding-top: 10px;
+  padding-bottom: 0;
+  border-top: 1px solid var(--color-line);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--color-text-2);
+}
+
+.st-bf-mix-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  line-height: 1.55;
+}
+
+.st-bf-mix-preview.is-error {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+
+.st-bf-mix-tech,
+.st-bf-mix-terrain {
+  white-space: normal;
+}
+
+#strategy-page:has([data-bf-choke]) .st-tool-link.is-disabled {
+  opacity: 1;
+}
+
+#strategy-page:has([data-bf-choke]) .st-tool-link.is-disabled .st-tool-note {
+  color: var(--color-text-2);
+}
+
+@container (max-width: 650px) {
+  .st-bf-fp-row {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+
+  .st-bf-fp-prereq {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
+@container (max-width: 450px) {
+  .st-bf-fp-head h2 {
+    font-size: 18px;
+  }
+
+  .st-bf-fp-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .st-bf-fp-metrics {
+    gap: 4px 10px;
+  }
+
+  .st-bf-fp-prereq {
+    text-align: left;
+  }
 }
 
 /* 游牧渔船产食率独立行，防止 360px 窄屏与长句挤压折行 */
@@ -178,6 +358,10 @@
 }
 
 @media (max-width: 720px) {
+  .st-bf-fp-card {
+    padding: 14px 16px;
+  }
+
   .st-bf-slots-grid,
   .st-nm-milestones {
     grid-template-columns: minmax(0, 1fr);
