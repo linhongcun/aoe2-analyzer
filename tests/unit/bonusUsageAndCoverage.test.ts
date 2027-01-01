@@ -150,7 +150,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
 
   it('三档/104 已编码/五类仅文本子态、281 条双入口 SSR 审计与数字 .num.nw 包裹', () => {
     expect([ALL.length, ALL.filter((b) => bonusLevel(b) === 'all').length, ALL.filter((b) => bonusLevel(b) === 'part').length, ALL.filter((b) => bonusLevel(b) === 'none').length]).toEqual([
-      281, 200, 42, 39,
+      281, 201, 41, 39,
     ]);
     const encoded = ALL.filter((b) => b.encoded);
     const uProps = encoded.filter(isUnitProp);

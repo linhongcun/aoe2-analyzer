@@ -51,7 +51,7 @@ const TREE_SIM: Record<string, BonusSimLineData> = {
   'Burgundians-1': { on: false, note: '未计入：马厩科技费用折扣，现有开局方案不研究马厩科技' },
   'Byzantines-2': { on: false, note: '未计入：城镇瞭望 / 城镇巡逻是视野科技，开局方案不研究也不受益' },
   'Byzantines-3': { on: false, note: '未计入：现有开局方案只到封建或城堡时代，不升级帝王时代' },
-  'Dravidians-3': { on: false, note: '未计入：兵营科技费用折扣，现有开局方案不研究兵营科技' },
+  'Dravidians-3': { on: true, note: '已计入' },
   'Franks-1': { on: true, note: '已计入' },
   'Italians-0': { on: true, note: '已计入' },
   'Italians-2': { on: false, note: '未计入：码头与大学科技费用折扣，现有开局方案不研究这些科技' },

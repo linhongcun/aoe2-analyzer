@@ -7,6 +7,8 @@ export { TC_BY_AGE };
 export { applyMod, pushMod, TECH_OPS, type NumMod } from './numericEffects';
 const START: Stock = { food: 200, wood: 200, gold: 100, stone: 200 };
 export const TC_UNITS = new Set(TC_BY_AGE);
+/** 封建过渡单位升级对应的 .dat 科技 ID（武装步兵 75->222、图皮蔷琵步兵 2588->1402） */
+export const UPGRADE_TECH_ID: Readonly<Record<number, number>> = { 75: 222, 2588: 1402 };
 /** 文明修正 */
 export interface Mods {
   rate: Record<string, number>;
@@ -21,6 +23,8 @@ export interface Mods {
   techCost: Record<number, Partial<Record<Res | 'all', NumMod>>>;
   /** 全部科技费用倍率（中国 res 85） */
   techCostAll: number;
+  /** 全部非时代科技研究时间倍率（葡萄牙团队 res 86） */
+  techTimeAll: number;
   /** 科技研究时间修正（.dat 效果 103：set 为绝对秒数，mul 为倍率） */
   techTime: Record<number, NumMod>;
   /** 单位/建筑费用加减（如库曼马厩 -75 木） */
@@ -66,6 +70,7 @@ export function baseMods(): Mods {
     timeMul: {},
     techCost: {},
     techCostAll: 1,
+    techTimeAll: 1,
     techTime: {},
     costAdd: {},
     depositBonus: {},
@@ -169,6 +174,7 @@ export function applyEffects(m: Mods, effects: EffectRow['effects'], application
       else if (RES_STOCK[x.res] && x.op === 'add') m.grant[RES_STOCK[x.res]!] += v;
       else if (RES_DEPOSIT[x.res] && x.op === 'add') m.depositBonus[RES_DEPOSIT[x.res]!] = (m.depositBonus[RES_DEPOSIT[x.res]!] ?? 0) + v / 100;
       else if (x.res === 85 && x.op === 'set') m.techCostAll = v;
+      else if (x.res === 86 && x.op === 'set') m.techTimeAll = v;
       else if (x.res === 4 && x.op === 'add') m.popBonus += v;
       else if (x.res === 269 && x.op === 'set' && v > 0) m.techReward = SPANISH_TECH_REWARD_GOLD;
       else if (x.res === RES_HUNT_FOOD && x.op === 'mul') m.huntFoodMul *= v;

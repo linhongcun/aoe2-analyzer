@@ -388,7 +388,7 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
     'Vikings-0': { en: 'Wheelbarrow, Hand Cart free', pick: free('Wheel Barrow', 'Hand Cart') },
   };
 
-  it('23 条科技树汇总加成零「未逐条核对」、与去效果重跑一致（10 已计入 / 13 未计入）', () => {
+  it('23 条科技树汇总加成零「未逐条核对」、与去效果重跑一致（11 已计入 / 12 未计入）', () => {
     const GENERIC = '本条属于科技树汇总效果，未逐条核对是否计入';
     expect(NON_TEAM.filter((b) => bonusUsage(b).some((l) => l.on === null && l.note.includes(GENERIC)))).toEqual([]);
     expect([
@@ -420,7 +420,7 @@ describe('bonusUsage 团队加成（#331）与科技树汇总 23 条（#332）�
       if (l.on) onCount++;
       else offCount++;
     }
-    expect([onCount, offCount]).toEqual([10, 13]);
+    expect([onCount, offCount]).toEqual([11, 12]);
   }, 120_000);
 
   it('availabilityAge 全枚举映射、EXTRA_USAGE 四元组双向全对账与分拆静态闭包隔离（issue 2623 / 2624）', () => {

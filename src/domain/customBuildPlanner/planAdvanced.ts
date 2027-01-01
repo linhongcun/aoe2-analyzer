@@ -1,9 +1,11 @@
 /** 市场策略与封建军事过渡排程辅助模块（issue 1846）。 */
 import type { Action, Task } from '../buildOrder';
 import type { EcoData, Res, Stock } from '../buildSim';
+import { applyEffects, applyMod, baseMods, UPGRADE_TECH_ID } from '../buildSimEffects';
 import { effectiveTcWoodCost } from '../buildSimMacro';
 import { estimateMarketOrdersDelta } from '../buildSimMarket';
 import type { CampResourceTask } from '../buildSimCampSlots';
+import { isGsEcoRow } from '../gameIds';
 import type {
   BuilderPlan,
   CustomMarketOrder,
@@ -77,9 +79,9 @@ export function emitMarketTrades(addSame: (note: string, actions: Action[]) => v
   return true;
 }
 
-const FEUDAL_UPGRADE_COST: Record<number, { food: number; gold: number; time: number }> = {
-  75: { food: 100, gold: 40, time: 40 },
-  2588: { food: 90, gold: 60, time: 40 },
+const FEUDAL_UPGRADE_BASE: Readonly<Record<number, readonly [number, number, number]>> = {
+  75: [100, 40, 40],
+  2588: [90, 60, 40],
 };
 
 export interface FeudalTransitionBudget {
@@ -97,20 +99,37 @@ export interface FeudalTransitionBudget {
 export function feudalTransitionBudget(ft: FeudalTransitionGoal | null, eco: EcoData, civ: string): FeudalTransitionBudget | null {
   if (!ft) return null;
   const u = eco.units[ft.unitId];
-  const up = FEUDAL_UPGRADE_COST[ft.unitId];
+  const baseUp = FEUDAL_UPGRADE_BASE[ft.unitId];
+  const upTechId = UPGRADE_TECH_ID[ft.unitId];
+  let upFood = baseUp?.[0] ?? 0;
+  let upGold = baseUp?.[1] ?? 0;
+  let upTime = baseUp?.[2] ?? 0;
+  if (baseUp && upTechId !== undefined) {
+    const m = baseMods();
+    const rows = eco.civEco[civ] ?? [];
+    for (const a of [1, 2]) {
+      for (const r of rows) {
+        if (r.age === a && r.source !== 'team' && !isGsEcoRow(r)) applyEffects(m, r.effects);
+      }
+    }
+    const tm = m.techCost[upTechId] ?? {};
+    upFood = Math.max(0, Math.round(applyMod(applyMod(upFood * m.techCostAll, tm.all), tm.food)));
+    upGold = Math.max(0, Math.round(applyMod(applyMod(upGold * m.techCostAll, tm.all), tm.gold)));
+    upTime = (Math.max(0, applyMod(upTime, m.techTime[upTechId])) * m.techTimeAll) / (m.rate['unit:' + (u?.at[0] ?? ft.buildingId)] ?? 1);
+  }
   const unitFood = (u?.cost.Food ?? 0) * ft.count;
   const unitWood = (u?.cost.Wood ?? 0) * ft.count;
   const unitGold = (u?.cost.Gold ?? 0) * ft.count;
-  const food = unitFood + (up?.food ?? 0);
+  const food = unitFood + upFood;
   const wood = unitWood + (eco.buildings[ft.buildingId]?.cost.Wood ?? 175) * ft.buildingCount;
-  const gold = unitGold + (up?.gold ?? 0);
+  const gold = unitGold + upGold;
   const trainCycleSec = u?.trainTime ?? 30;
-  const trainTimeTotal = Math.ceil((trainCycleSec * ft.count) / ft.buildingCount) + (up?.time ?? 0);
+  const trainTimeTotal = Math.ceil((trainCycleSec * ft.count) / ft.buildingCount) + Math.ceil(upTime);
   const needsBarracks = ft.buildingId === 12 || (civ !== 'Khmer' && (ft.buildingId === 87 || ft.buildingId === 101));
   const extraFeudalVils = Math.max(3, Math.min(10, Math.ceil(trainTimeTotal / 28) + (food >= 280 ? 2 : 1)));
   const feudalGoldTarget = gold > 0 ? Math.min(6, Math.max(3, Math.ceil((gold + 200) / 110))) : 2;
   const feudalWoodBonus = unitWood > 0 || ft.buildingCount > 1 ? 2 : 0;
-  return { food, wood, gold, needsUpgrade: !!up, needsBarracks, extraFeudalVils, feudalGoldTarget, feudalWoodBonus, trainTimeTotal };
+  return { food, wood, gold, needsUpgrade: !!baseUp, needsBarracks, extraFeudalVils, feudalGoldTarget, feudalWoodBonus, trainTimeTotal };
 }
 
 /** 在封建补民流程中交错排入过渡兵升级与逐批训练，同时渐进把多余伐木工转入农田，避免一次性集中扣费导致 TC 断农或点城缺粮。 */

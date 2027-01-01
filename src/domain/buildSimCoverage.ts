@@ -14,7 +14,7 @@ import { chineseContext, chineseRowClass, hasChineseMarker, CHINESE_SOURCE_REASO
 import { mechanismContext, mechanismStartingBuildings, prepareMechanismBuildOrder } from './buildSimMechanismMeta';
 import type { BuildOrder } from './buildOrder';
 import type { EcoData, EffectRow } from './buildSim';
-import { TC_UNITS, TECH_OPS, RES_START, COST_ATTR, RES_STOCK, TECH_RES, RES_DEPOSIT } from './buildSimEffects';
+import { TC_UNITS, TECH_OPS, RES_START, COST_ATTR, RES_STOCK, TECH_RES, RES_DEPOSIT, UPGRADE_TECH_ID } from './buildSimEffects';
 import { SPECIAL_INCOME, SPECIAL_INCOME_EXCEPTIONS } from './specialIncome';
 import {
   hasTatarShepherdContext,
@@ -53,7 +53,6 @@ export type EffectClass = { kind: 'handled' } | { kind: 'irrelevant'; reason: st
 export const IRRELEVANT_RES: Record<number, string> = {
   32: '帝王时代人口上限 +10（哥特 tech 406），直帝开局人口远低于 200 上限，不影响开局',
   33: '文明加成标记值，不影响经济（高棉的 50 = 农民无需回仓，已处理）',
-  86: '团队加成，默认不计团队',
   88: '马来非经济属性',
   89: '团队加成（拜占庭僧侣）',
   90: '僧侣转化抗性（条顿）',
@@ -107,7 +106,7 @@ const FARM_UNITS = new Set([50, 1187]);
 /** 各时代的城镇中心单位：黑暗 109、封建 71、城堡 141、帝王 142；升时代即换成下一个，村民训练与升时代研究都按当前这一个计工作速度 */
 
 const HANDLED_RES = (res: number, op?: string) =>
-  ((RES_START[res] || RES_STOCK[res] || RES_DEPOSIT[res] || res === 4) && op === 'add') || (res === 78 && op === 'set');
+  ((RES_START[res] || RES_STOCK[res] || RES_DEPOSIT[res] || res === 4) && op === 'add') || ((res === 78 || res === 86) && op === 'set');
 const HANDLED_ATTR = new Set(['workRate', 'carry', 'trainTime', ...Object.keys(COST_ATTR)]);
 
 /** 开局涉及的对象：村民、城镇中心（含升级后形态）、房子、时代升级、经济科技 + 所有开局里出现的单位/建筑/科技 */
@@ -125,6 +124,7 @@ export function simScope(eco: EcoData, bos: BuildOrder[], civ?: string) {
       for (const a of st.actions) {
         if (a.type === 'build') buildings.add(a.building);
         if (a.type === 'train' || a.type === 'upgrade') units.add(a.unit);
+        if (a.type === 'upgrade' && UPGRADE_TECH_ID[a.unit] !== undefined) techs.add(UPGRADE_TECH_ID[a.unit]!);
         if (a.type === 'research') techs.add(a.tech);
       }
   /** 开局单位 → .dat 类别（类别折扣判定用） */
