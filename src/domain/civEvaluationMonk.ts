@@ -134,7 +134,7 @@ export function evaluateMonkAxis(
         summary: `${Math.round(ms.hp)} HP 全站 #${hpRank}/${monkRank.rows.length} / ${Math.round(ms.ma)}/${Math.round(ms.pa)} 甲 / ${ms.rng} 射程 / 持有 ${owned.length}/${ageTechs.length} 差异化科技（不含全文明共有虔诚）`,
       });
     }
-    if (hasMiss && missU) lines.push({ id: missU.id, zh: missU.zh, summary: '西班牙特色骑乘宗教单位（高机动治疗与招降，不可拾取圣物）' });
+    if (hasMiss && missU) lines.push({ id: missU.id, zh: missU.zh, summary: '西班牙特色骑乘宗教单位（高机动治疗、招降并可拾取圣物）' });
     if (hasWP && wpU) lines.push({ id: wpU.id, zh: wpU.zh, summary: '亚美尼亚特色战斗宗教单位（可近战作战、治疗并拾取圣物）' });
 
     const bFChurch = ctx.core.buildingById[1806];

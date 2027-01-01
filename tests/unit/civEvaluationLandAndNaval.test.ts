@@ -121,7 +121,7 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
     ]).toEqual([false, false, false, true, true, true, true, true, true, true, true, true]);
     for (const ex of ['Armenians', 'Georgians', 'Gurjaras', 'Huns']) expect((ECO.civEco[ex] ?? []).filter(isExtraVillagerEcoRow)).toHaveLength(0);
     for (const inc of ['Chinese', 'Mayans', 'Bengalis', 'Wei']) expect((ECO.civEco[inc] ?? []).filter(isExtraVillagerEcoRow).length).toBeGreaterThan(0);
-    expect([evaluateEconomyAxis(ctx, 4).Khmer!.score, evaluateEconomyAxis(ctx, 4).Persians!.score]).toEqual([7.2, 8.9]);
+    expect([evaluateEconomyAxis(ctx, 4).Khmer!.score, evaluateEconomyAxis(ctx, 4).Persians!.score]).toEqual([7.2, 8.8]);
 
     expect(Object.keys(evaluated.civs)).toHaveLength(56);
     for (let i = 0; i < LAND_AXES.length; i++) {

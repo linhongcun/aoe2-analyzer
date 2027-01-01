@@ -72,8 +72,8 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
 
     const imp = computeScissorsRanking(a4Full, a4None, civs);
     expect([imp.rankings.drop[0]!.item.en, formatSignedAvgDelta(imp.rankings.drop[0]!.item.diffSum10, 7), imp.rankings.noneAvg[0]!.item.en]).toEqual([
-      'Hindustanis',
-      '−3.70',
+      'Teutons',
+      '−3.71',
       'Byzantines',
     ]);
     expect(imp.kpis.bestNoneMilPeak).toEqual({
@@ -82,8 +82,8 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
       leaders: [{ en: 'Magyars', peaks: [{ axis: 'cavalry', unitId: 871, unitZh: '精锐马扎尔骠骑' }] }],
     });
     expect(imp.rows.filter((r) => r.noneMilPeakAxes.some((p) => p.axis === 'monk')).map((r) => r.en)).toEqual(['Bohemians']);
-    expect(imp.representative).toEqual({ a: 'Hindustanis', b: 'Byzantines' });
-    expect(imp.kpis.largestDrop.ens).toEqual(['Hindustanis', 'Teutons']);
+    expect(imp.representative).toEqual({ a: 'Teutons', b: 'Byzantines' });
+    expect(imp.kpis.largestDrop.ens).toEqual(['Teutons']);
     expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(9);
     expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.drop, 5)).toHaveLength(5);
     expect(sliceTopWithTies(computeScissorsRanking(a2Full, a2None, civs).rankings.noneMilPeak)).toHaveLength(10);
@@ -118,9 +118,9 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(computeScissorsRanking(a4Full, disNone, civs).rows.find((r) => r.en === 'Magyars')).toMatchObject({ noneMilPeak10: 0, noneMilPeakAxes: [] });
   });
 
-  it('computes age windows (22/33/1), naval window, polarization, eco-cliff, no-gold shift & URL resolver', () => {
+  it('computes age windows (21/33/2), naval window, polarization, eco-cliff, no-gold shift & URL resolver', () => {
     const aw = computeAgeWindows(a2Full, a3Full, a4Full, civs);
-    expect([aw.castlePeak.length, aw.lateBloom.length, aw.flatCount]).toEqual([22, 33, 1]);
+    expect([aw.castlePeak.length, aw.lateBloom.length, aw.flatCount]).toEqual([21, 33, 2]);
     expect(aw.feudal.slice(0, 3).map((r) => [r.item.en, r.item.a2Sum10])).toEqual([
       ['Cumans', 392],
       ['Sicilians', 356],
@@ -139,12 +139,12 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(computePolarization(a4Full, civs).rows).toHaveLength(56);
 
     const cliff34 = computeLandEcoCliff(a3Full, a4Full, '34', civs);
-    // Armenians -26 -> -25（#2764 行会/市场派生更新后）；Aztecs -16 / 榜长 5 等与当前基线一致
+    // F1 行会改读真源后：Armenians -24、Aztecs -15、Danes -12
     expect(cliff34.topWithTies.slice(0, 4).map((r) => [r.item.en, r.item.delta10])).toEqual([
-      ['Armenians', -25],
+      ['Armenians', -24],
       ['Celts', -20],
-      ['Aztecs', -16],
-      ['Danes', -14],
+      ['Aztecs', -15],
+      ['Danes', -12],
     ]);
     expect(computeLandEcoCliff(a2Full, a4Full, '24', civs).maxAbsDelta10).toBe(45);
     expect(cliff34.topWithTies).toHaveLength(5);
