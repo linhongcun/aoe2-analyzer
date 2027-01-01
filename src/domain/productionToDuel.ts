@@ -9,15 +9,18 @@ import { fighterFrom, unitHasNormalAttack } from './duelFighter';
 import { isDuelExcludedUnit, VILLAGER_UNIT_ID } from './gameIds';
 import {
   collectFieldMixedTechOptions,
-  computeEraMixedCombatTechIds,
   isPresetSelectableMixedTech,
+  selectEraMixedCombatTechIds,
+  type MixedFieldUnitEntry,
+  type MixedTechOption,
 } from './mixedCombatTechs';
 import { encodeMixedDuelPendingB, mixedDataVersion } from './mixedDuelParams';
 import { MIXED_RULE } from './mixedFight';
 import { prereqChain } from './prereq';
 import { AGE_ZH } from './ratings';
-import { baseStats, type SimContext } from './simulator';
+import { baseStats, simTechs, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
+import { resolveUnitOrForm } from './unitForm';
 
 export const PRODUCTION_DUEL_MAX_ROWS = 3;
 export const PRODUCTION_DUEL_MAX_UNITS = 200;
@@ -181,6 +184,33 @@ function buildPendingBHref(civ: string, age: number, techIds: readonly number[],
   return `/duel?${params.toString()}`;
 }
 
+function hasNonBtNumericCombatEffect(
+  ctx: SimContext,
+  civ: string,
+  resolvedRows: readonly MixedFieldUnitEntry[],
+  opt: MixedTechOption,
+): boolean {
+  if (!opt.numeric) return false;
+  for (const rowIdx of opt.rows) {
+    const entry = resolvedRows[rowIdx];
+    if (!entry?.unit || !entry.owner || isDuelExcludedUnit(entry.unit.id) || !entry.owner.civs.includes(civ)) continue;
+    const hit = simTechs(ctx, entry.unit, civ).find((item) => item.t.id === opt.t.id);
+    if (hit?.ef?.some((e) => e.s !== 'bt')) return true;
+  }
+  return false;
+}
+
+function shouldExcludeUnselectedCostTech(
+  ctx: SimContext,
+  civ: string,
+  resolvedRows: readonly MixedFieldUnitEntry[],
+  opt: MixedTechOption,
+): boolean {
+  if (!opt.cost && !opt.partial) return false;
+  if (opt.ballistics || opt.trample || opt.rangedSplash || opt.passThrough || opt.unmodeled) return false;
+  return !hasNonBtNumericCombatEffect(ctx, civ, resolvedRows, opt);
+}
+
 /** 从训练总价构建混编 PK 带兵链接（自动预填时代满战斗科技 + 本页有效费用/人口科技）。 */
 export function buildTrainTotalDuelHandoff(input: {
   ctx: SimContext;
@@ -210,32 +240,50 @@ export function buildTrainTotalDuelHandoff(input: {
 
   const invalidSet = new Set(invalidTechIds);
   const validExtras = [...new Set(selectedTechIds)].filter((id) => !invalidSet.has(id));
+  const validExtraSet = new Set(validExtras);
+  const resolvedRows: MixedFieldUnitEntry[] = merged.map((r) => {
+    const resolved = resolveUnitOrForm(units, unitById, r.unitId);
+    return { unit: resolved?.unit, owner: resolved?.owner };
+  });
   const candidateMap = collectFieldMixedTechOptions({
     ctx,
     civ,
     age,
-    rows: merged.map((r) => {
-      const u = unitById[r.unitId];
-      return { unit: u, owner: u };
-    }),
+    rows: resolvedRows,
   });
+  const acceptedExtraIds: number[] = [];
   for (const tid of validExtras) {
     const opt = candidateMap.get(tid);
     if (!opt || militaryTechAge(civ, tid, opt.t.age) > age) {
       warnings.push(`未带入${techById[tid]?.zh ?? tid}，所选兵种在单位 PK 中不可用该科技。`);
+      continue;
     }
+    acceptedExtraIds.push(tid);
   }
-  const techIds = computeEraMixedCombatTechIds({
-    ctx,
-    units,
-    unitById,
-    civ,
-    age,
-    unitIds: merged.map((r) => r.unitId),
-    extraTechIds: validExtras,
-  });
+  const filteredOptions = [...candidateMap.values()].filter(
+    (opt) => validExtraSet.has(opt.t.id) || !shouldExcludeUnselectedCostTech(ctx, civ, resolvedRows, opt),
+  );
+  const techIds = selectEraMixedCombatTechIds(filteredOptions, civ, age, validExtras);
+  const techIdSet = new Set(techIds);
+  let hasSelectedCost = false;
+  let hasSelectedPop = false;
+  for (const tid of acceptedExtraIds) {
+    if (!techIdSet.has(tid)) continue;
+    const opt = candidateMap.get(tid);
+    if (!opt) continue;
+    if (opt.cost || opt.partial) hasSelectedCost = true;
+    if (opt.popSpace) hasSelectedPop = true;
+  }
   const ageLabel = AGE_ZH[age] ?? `${age} 时代`;
-  const notes = [`训练总价不含战斗科技，已按${ageLabel}满战斗科技预填（含本页费用科技），未带入经济采集条件，进入 PK 后可调整。`];
+  const selectedSuffix =
+    hasSelectedCost && hasSelectedPop
+      ? '（含本页已选费用与人口科技）'
+      : hasSelectedCost
+        ? '（含本页已选费用科技）'
+        : hasSelectedPop
+          ? '（含本页已选人口科技）'
+          : '';
+  const notes = [`训练总价不含战斗科技，已按${ageLabel}满战斗科技预填${selectedSuffix}，未带入经济采集条件，进入 PK 后可调整。`];
   if (fastAnalyticHint) notes.push(`共 ${totalQty} 人，进入 PK 将自动使用快速解析计算。`);
   return {
     enabled: true,
