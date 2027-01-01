@@ -132,7 +132,7 @@ function calculateGarrison(
     nextAt: null,
     maxAtCapacity: null,
   };
-  if (!data.civs[config.civ] || !b.civs.includes(config.civ)) out.errors.push('所选文明不可使用此建筑。');
+  if (!Object.hasOwn(data.civs, config.civ) || !b.civs.includes(config.civ)) out.errors.push('所选文明不可使用此建筑。');
   if (!data.buildings[b.id]) out.errors.push('该对象不是已核实的可驻军建筑。');
   if (!Number.isSafeInteger(config.age) || config.age < getGarrisonBuildingAge(b, config.civ, ctx.trees) || config.age > 4)
     out.errors.push('时代无效或早于此建筑。');

@@ -116,7 +116,7 @@ export function computeStage0(
   index: StaticGarrisonIndex,
   disabled: ReadonlySet<number>,
 ): Stage0Snapshot {
-  const civ = data.civs[civName];
+  const civ = Object.hasOwn(data.civs, civName) ? data.civs[civName] : undefined;
   const units = index.baseUnits!.slice();
   const baseUnits = index.baseUnits!;
   const clonedTrain = new Set<number>();
@@ -244,7 +244,7 @@ export function cachedEmptyRowsFreeTechs(
   shapeUpgrades: ReadonlySet<number>,
 ): number[] {
   if (!Object.isFrozen(ctx.core)) return freeGarrisonTechs(ctx, b, config, techData, status, shapeUpgrades);
-  const freeArr = techData.civs[config.civ]?.free;
+  const freeArr = Object.hasOwn(techData.civs, config.civ) ? techData.civs[config.civ]?.free : undefined;
   if (freeArr && !Object.isFrozen(freeArr)) return freeGarrisonTechs(ctx, b, config, techData, status, shapeUpgrades);
   let byTrees = emptyRowsFreeCache.get(ctx.core);
   if (!byTrees) {
@@ -305,7 +305,7 @@ export function getUnitAvailableMap(
     byKey = new Map();
     byUnits.set(data.units, byKey);
   }
-  const scout = data.civs[config.civ]?.startingScoutId ?? '';
+  const scout = Object.hasOwn(data.civs, config.civ) ? (data.civs[config.civ]?.startingScoutId ?? '') : '';
   const key = `${config.civ}:${config.age}:${scout}`;
   let cached = byKey.get(key);
   if (!cached) {

@@ -133,21 +133,21 @@ export function assembleArabiaFeudalComparisonModel(opts: {
   const baselines: StrategyCivComparisonBaseline[] = [
     {
       id: 'feudal-scout',
-      label: '白板斥候（448）',
+      label: '白板斥候',
       conditionSummary: `1v1 中位${stage1.vanillaScoutSecByUnit[448] !== null ? ` ${fmt2(stage1.vanillaScoutSecByUnit[448])} 秒` : '待加载'}`,
       valuesByMetric: { marchP50Sec: routeReady ? stage1.vanillaScoutSecByUnit[448] : null },
       formattedByMetric: { marchP50Sec: routeReady && stage1.vanillaScoutSecByUnit[448] !== null ? `${fmt2(stage1.vanillaScoutSecByUnit[448])} 秒` : '待加载' },
     },
     {
       id: 'feudal-eagle',
-      label: '白板鹰斥候（751）',
+      label: '白板鹰斥候',
       conditionSummary: `1v1 中位${stage1.vanillaScoutSecByUnit[751] !== null ? ` ${fmt2(stage1.vanillaScoutSecByUnit[751])} 秒` : '待加载'}`,
       valuesByMetric: { marchP50Sec: routeReady ? stage1.vanillaScoutSecByUnit[751] : null },
       formattedByMetric: { marchP50Sec: routeReady && stage1.vanillaScoutSecByUnit[751] !== null ? `${fmt2(stage1.vanillaScoutSecByUnit[751])} 秒` : '待加载' },
     },
     {
       id: 'feudal-champi',
-      label: '白板蔷琵斥候（2550）',
+      label: '白板蔷琵斥候',
       conditionSummary: `1v1 中位${stage1.vanillaScoutSecByUnit[2550] !== null ? ` ${fmt2(stage1.vanillaScoutSecByUnit[2550])} 秒` : '待加载'}`,
       valuesByMetric: { marchP50Sec: routeReady ? stage1.vanillaScoutSecByUnit[2550] : null },
       formattedByMetric: { marchP50Sec: routeReady && stage1.vanillaScoutSecByUnit[2550] !== null ? `${fmt2(stage1.vanillaScoutSecByUnit[2550])} 秒` : '待加载' },

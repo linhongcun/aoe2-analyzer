@@ -163,7 +163,7 @@ export function assembleArabiaPocketComparisonModel(opts: {
   const baselines: StrategyCivComparisonBaseline[] = [
     {
       id: 'pocket-scout',
-      label: '白板斥候（448）',
+      label: '白板斥候',
       conditionSummary: `训练 ${fmt2(stage1.vanillaScoutTrainSec)} 秒${routeReady && stage1.vanillaScoutSec !== null ? ` · 4v4 驰援 ${fmt2(stage1.vanillaScoutSec)} 秒` : ''}`,
       valuesByMetric: {
         feudalAid4v4Sec: routeReady ? stage1.vanillaScoutSec : null,
@@ -176,7 +176,7 @@ export function assembleArabiaPocketComparisonModel(opts: {
     },
     {
       id: 'pocket-knight',
-      label: '白板骑士（38）',
+      label: '白板骑士',
       conditionSummary: `生命 ${fmt0(stage1.vanillaKnightHp)} HP${routeReady && stage1.vanillaKnightSec !== null ? ` · 4v4 驰援 ${fmt2(stage1.vanillaKnightSec)} 秒` : ''}`,
       valuesByMetric: {
         castleAid4v4Sec: routeReady ? stage1.vanillaKnightSec : null,
@@ -189,7 +189,7 @@ export function assembleArabiaPocketComparisonModel(opts: {
     },
     {
       id: 'pocket-eagle',
-      label: '白板鹰斥候（751）',
+      label: '白板鹰斥候',
       conditionSummary: `训练 ${fmt2(stage1.vanillaEagleTrainSec)} 秒${routeReady && stage1.vanillaEagleSec !== null ? ` · 4v4 驰援 ${fmt2(stage1.vanillaEagleSec)} 秒` : ''}`,
       valuesByMetric: {
         feudalAid4v4Sec: routeReady ? stage1.vanillaEagleSec : null,
@@ -202,7 +202,7 @@ export function assembleArabiaPocketComparisonModel(opts: {
     },
     {
       id: 'pocket-champi',
-      label: '白板蔷琵步兵（2588）',
+      label: '白板蔷琵步兵',
       conditionSummary: `训练 ${fmt2(stage1.vanillaChampiTrainSec)} 秒（须付费升级）${routeReady && stage1.vanillaChampiSec !== null ? ` · 4v4 驰援 ${fmt2(stage1.vanillaChampiSec)} 秒` : ''}`,
       valuesByMetric: {
         feudalAid4v4Sec: routeReady ? stage1.vanillaChampiSec : null,

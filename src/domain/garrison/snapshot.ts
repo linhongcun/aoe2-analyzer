@@ -34,7 +34,7 @@ export function unitAge(ctx: GeneralGarrisonContext, id: number, civ: string, da
 }
 
 const existingUnitAge = (ctx: GeneralGarrisonContext, id: number, civ: string, data: GeneralGarrisonData) =>
-  data.civs[civ]?.startingScoutId === id ? 1 : unitAge(ctx, id, civ, data);
+  Object.hasOwn(data.civs, civ) && data.civs[civ]?.startingScoutId === id ? 1 : unitAge(ctx, id, civ, data);
 
 export function unitAvailable(
   ctx: GeneralGarrisonContext,
@@ -67,7 +67,7 @@ export function availableTechs(
   data: GeneralGarrisonData,
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
 ): Tech[] {
-  const disabledArr = data.civs[config.civ]?.disabled;
+  const disabledArr = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ]?.disabled : undefined;
   let byKey: Map<string, Tech[]> | undefined;
   const cacheKey = `${config.civ}:${config.age}`;
   if (Object.isFrozen(ctx.core) && Object.isFrozen(data.techs) && (!disabledArr || Object.isFrozen(disabledArr))) {
@@ -169,7 +169,7 @@ export function snapshot(
   index: StaticGarrisonIndex = getStaticIndex(data),
   unitFilter?: ReadonlySet<number>,
 ): Snapshot {
-  const civ = data.civs[config.civ];
+  const civ = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ] : undefined;
   const techData = technologyData(data);
   const freeList =
     config.rows.length === 0 && config.techs.length === 0

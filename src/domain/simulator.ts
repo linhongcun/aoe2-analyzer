@@ -9,6 +9,7 @@ import {
   CIV_TECH_EXTRAS,
   civBonusesForAge,
   conditionalGenericFx,
+  own,
   TEAM_BONUSES,
   TECH_EFFECTS,
   TEXT_ONLY_TECHS,
@@ -148,7 +149,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
     seen.add(item.t.id);
     r.push(item);
   };
-  const ex = CIV_TECH_EXTRAS[civ];
+  const ex = own(CIV_TECH_EXTRAS, civ);
   const baseList = Object.isFrozen(ctx.techs)
     ? unitBaseTechEffects(u)
     : Object.entries(TECH_EFFECTS)
@@ -247,10 +248,10 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
 }
 
 export function civBonusNotes(u: Unit, civ: string): string[] {
-  return [...new Set((CIV_BONUSES[civ] ?? []).filter(([f]) => f(u)).map((x) => x[2]))];
+  return [...new Set((own(CIV_BONUSES, civ) ?? []).filter(([f]) => f(u)).map((x) => x[2]))];
 }
 /** 科技触发的文明加成在当前时代是否生效（如印加村民吃锻造需城堡时代） */
-const extraOk = (civ: string, t: Tech, u: Unit, age: number) => (CIV_TECH_EXTRAS[civ]?.[t.en] ?? []).every((x) => x.b || !x.pred(u) || x.age <= age);
+const extraOk = (civ: string, t: Tech, u: Unit, age: number) => (own(CIV_TECH_EXTRAS, civ)?.[t.en] ?? []).every((x) => x.b || !x.pred(u) || x.age <= age);
 
 export interface SimStep {
   source: string;
@@ -307,7 +308,7 @@ export function simulate(
         t.id,
       );
       apply(
-        (CIV_TECH_EXTRAS[civ]?.[t.en] ?? []).filter((x) => !x.b && x.pred(u) && x.age <= age).flatMap((x) => x.fx),
+        (own(CIV_TECH_EXTRAS, civ)?.[t.en] ?? []).filter((x) => !x.b && x.pred(u) && x.age <= age).flatMap((x) => x.fx),
         `科技触发的文明加成：${t.zh}`,
         t.id,
       );
