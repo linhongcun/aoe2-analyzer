@@ -168,7 +168,18 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
       expect(r.cols[2], r.civEn).toContain(r.hasCarrack ? '大帆船有' : '大帆船无');
       expect(ev, r.civEn).toContain(r.hasCarrack ? '大帆船有' : '大帆船无');
       if (!r.hasDemoRaft) expect(r.uniqueWarships.join('、'), r.civEn).not.toContain('大型投石战舰');
+      expect(ev, r.civEn).toContain(`外板平接船体${r.hasCarvelHull ? '有' : '无'}`);
+      expect(ev, r.civEn).toContain(`鱼鳞式建造法（城堡）${r.hasClinkerConstruction ? '有' : '无'}`);
+      expect(!r.hasCarvelHull || r.hasClinkerConstruction, r.civEn).toBe(true);
     }
+
+    const noCarvelHull = ['Aztecs', 'Bohemians', 'Bulgarians', 'Chinese', 'Cumans', 'Ethiopians', 'Georgians', 'Incas', 'Magyars', 'Mayans', 'Muisca', 'Saxons', 'Tupi'];
+    expect(matrix.filter((r) => r.hasCarvelHull)).toHaveLength(43);
+    expect(matrix.filter((r) => !r.hasCarvelHull).map((r) => r.civEn).sort()).toEqual(noCarvelHull);
+    expect(matrix.filter((r) => r.hasClinkerConstruction)).toHaveLength(55);
+    expect(matrix.filter((r) => !r.hasClinkerConstruction).map((r) => r.civEn)).toEqual(['Saxons']);
+    expect(buildNomadDockRowEvidence(byEn('Saxons')).dataBasis).toContain('外板平接船体无、鱼鳞式建造法（城堡）无');
+    expect(cnEv).toContain('外板平接船体无、鱼鳞式建造法（城堡）有');
   });
 
   it('matches Nomad warship bonus lines via declarative rules with exact 21-civ / 22-line coverage', () => {

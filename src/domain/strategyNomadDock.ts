@@ -105,6 +105,8 @@ export interface NomadDockMatrixRow {
   readonly hasHeavyDemoShip: boolean;
   readonly hasShipwright: boolean;
   readonly hasDryDock: boolean;
+  readonly hasCarvelHull: boolean;
+  readonly hasClinkerConstruction: boolean;
   readonly warshipBonusNote: string | null;
 }
 
@@ -467,6 +469,8 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
     const hasHeavyDemoShip = unitUsableInAge(core, trees, c.en, 528, 4);
     const hasShipwright = techUsableInAge(core, trees, c.en, 373, 4);
     const hasDryDock = techUsableInAge(core, trees, c.en, 375, 4);
+    const hasCarvelHull = techUsableInAge(core, trees, c.en, 907, 4);
+    const hasClinkerConstruction = techUsableInAge(core, trees, c.en, 908, 3);
     const warshipBonusNote = resolveWarshipBonusNote(c.en);
 
     const colA = `坞 ${dockWood} / 船 ${boatWood} · 4 船 ${totalWood4} 木`;
@@ -485,7 +489,7 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
       payback4Min, teamDockDiscountApplied: dockQuote.teamDiscountApplied, hasDemoRaft, hasFireGalley,
       uniqueWarships: unique.base,
       uniqueWarshipsFull: unique.full,
-      hasGalleon, hasCarrack, hasFastFireShip, hasDragonShip, hasHeavyDemoShip, hasShipwright, hasDryDock, warshipBonusNote,
+      hasGalleon, hasCarrack, hasFastFireShip, hasDragonShip, hasHeavyDemoShip, hasShipwright, hasDryDock, hasCarvelHull, hasClinkerConstruction, warshipBonusNote,
     };
   });
 }
@@ -496,7 +500,7 @@ export function buildNomadDockRowEvidence(row: NomadDockMatrixRow): ResolvedEvid
   const demoTxt = row.hasDemoRaft ? '有爆破筏' : '无爆破筏';
   const uniqueTxt = row.uniqueWarshipsFull.length > 0 ? `；独舰：${row.uniqueWarshipsFull.join('、')}` : '';
   const fireTxt = row.hasDragonShip ? '龙舟（替代快速喷火船）' : `快速喷火船${row.hasFastFireShip ? '有' : '无'}`;
-  const impTxt = `帝王水军：大型战舰${row.hasGalleon ? '有' : '无'}、大帆船${row.hasCarrack ? '有' : '无'}、${fireTxt}、重型爆破船${row.hasHeavyDemoShip ? '有' : '无'}、造船匠${row.hasShipwright ? '有' : '无'}、干船坞${row.hasDryDock ? '有' : '无'}`;
+  const impTxt = `帝王水军：大型战舰${row.hasGalleon ? '有' : '无'}、大帆船${row.hasCarrack ? '有' : '无'}、${fireTxt}、重型爆破船${row.hasHeavyDemoShip ? '有' : '无'}、造船匠${row.hasShipwright ? '有' : '无'}、干船坞${row.hasDryDock ? '有' : '无'}、外板平接船体${row.hasCarvelHull ? '有' : '无'}、鱼鳞式建造法（城堡）${row.hasClinkerConstruction ? '有' : '无'}`;
   const bonusTxt = row.warshipBonusNote ? `；战船加成：${row.warshipBonusNote}` : '';
   return {
     id: `row:${row.civEn}`,

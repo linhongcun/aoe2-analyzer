@@ -272,7 +272,12 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
 
     // issue 2796: short conditionNote + Carrack 48/8 + Chinese Dragon Ship + Lou Chuan disambiguation
     const cn = model.rows.find((r) => r.civEn === 'Chinese')!;
-    expect(cn.conditionNote).toBe(`训练 40.00${NBSP}秒 · 大型战舰有 · 大帆船有 · 龙舟 · 造船匠有`);
+    expect(cn.conditionNote).toBe(`训练 40.00${NBSP}秒 · 大型战舰有 · 大帆船有 · 龙舟 · 造船匠有 · 外板平接船体无`);
+    const sax = model.rows.find((r) => r.civEn === 'Saxons')!;
+    expect(sax.conditionNote).toBe(`训练 40.00${NBSP}秒 · 大型战舰有 · 大帆船有 · 造船匠有 · 外板平接船体无 · 无鱼鳞式建造法`);
+    expect(model.rows.filter((r) => r.conditionNote?.includes('外板平接船体有'))).toHaveLength(43);
+    expect(model.rows.filter((r) => r.conditionNote?.includes('外板平接船体无'))).toHaveLength(13);
+    expect(model.rows.filter((r) => r.conditionNote?.includes('无鱼鳞式建造法')).map((r) => r.civEn)).toEqual(['Saxons']);
     const cnEv = cn.evidenceItems.map((e) => e.dataBasis).join(' ');
     expect(cnEv).toContain('龙舟（替代快速喷火船）');
     expect(cnEv).toContain('楼船（东亚攻城舰，帝王）');
