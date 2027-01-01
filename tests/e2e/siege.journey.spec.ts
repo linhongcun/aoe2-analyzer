@@ -196,3 +196,34 @@ test('Building/Unit detail & catalog preview propagate dciv/bage/armor/civ/aage 
   await openRoute(page, '/unit/24?civ=Spanish', '[data-testid="unit-siege-entry"]');
   expect(await page.getByTestId('unit-siege-entry').getAttribute('href')).toBe('#/siege?unit=24');
 });
+
+test('default left panel hides redundant notes while preserving S5/S9 disclosure and edge warnings (issue 2780)', async ({ page }) => {
+  await openRoute(page, '/siege', '[data-testid="siege-result"]', { viewport: { width: 1280, height: 900 } });
+  await expect(page.locator('.siege-unit-hint')).toHaveCount(0);
+  await expect(page.locator('.siege-civ-note')).toHaveCount(0);
+  await expect(page.getByTestId('siege-attacker-age-note')).toHaveCount(0);
+  await expect(page.getByTestId('siege-defender-civ-note')).toHaveCount(0);
+  await expect(page.getByTestId('siege-target-age-note')).toHaveCount(0);
+  await expect(page.getByTestId('siege-hoardings-note')).toHaveCount(0);
+  await expect(page.getByTestId('siege-gar-meta')).toHaveCount(0);
+  await expect(page.locator('#siege-gar')).not.toHaveAttribute('aria-describedby');
+  await expect(page.locator('.siege-techs-empty')).toHaveText('当前时代无适用攻方科技。');
+
+  // S9: single-line summary expands via keyboard Enter/Space without losing body explanation
+  const why = page.getByTestId('siege-garrison-why');
+  const summary = why.locator('summary');
+  await expect(summary).toHaveText('守方建筑按未驻军计算 · 说明');
+  await expect(why).not.toHaveAttribute('open');
+  await summary.focus();
+  await page.keyboard.press('Enter');
+  await expect(why).toHaveAttribute('open', '');
+  await expect(why).toContainText('不模拟守方驻军额外火力');
+  await page.keyboard.press('Space');
+  await expect(why).not.toHaveAttribute('open');
+
+  // Stone wall keeps age growth & empty hoardings warning; Chinese 1942 keeps untrainable civ note
+  await openRoute(page, '/siege?unit=1942&civ=Chinese&bldg=117', '[data-testid="siege-target-age-note"]');
+  await expect(page.getByTestId('siege-target-age-note')).toContainText('1080 HP');
+  await expect(page.locator('.siege-civ-note')).toContainText('中国无法训练牵引抛石机');
+  await expect(page.getByTestId('siege-defender-techs')).toContainText('石墙不适用石工术');
+});

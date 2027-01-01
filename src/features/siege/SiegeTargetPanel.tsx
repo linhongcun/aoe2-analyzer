@@ -50,7 +50,7 @@ export function SiegeTargetPanel({
   onFieldTouch,
 }: SiegeTargetPanelProps) {
   const dcivNote = siegeDefenderCivNote(selectedBuilding, defenderCiv);
-  const { hoardingsNote, selectedUniqueNotes } = siegeDefenderTechNotes(armorTechs, selectedArmor);
+  const selectedUniqueNotes = siegeDefenderTechNotes(selectedArmor);
   const showGarrisonNote = siegeShowsGarrisonNote(selectedBuilding, defenderCiv);
 
   const buildingOptions = useMemo<EntityOptionItem[]>(
@@ -99,7 +99,7 @@ export function SiegeTargetPanel({
         <div className="siege-field">
           <label htmlFor="siege-defender-civ">守方文明</label>
           <CivPicker id="siege-defender-civ" label="守方文明" value={defenderCiv} compactTrigger none="不限文明（通用）" onChange={(nextCiv) => touch('siege-defender-civ', () => onDefenderCivChange(nextCiv))} />
-          <p className="siege-note siege-defender-civ-note" data-testid="siege-defender-civ-note">{dcivNote}</p>
+          {dcivNote && <p className="siege-note siege-defender-civ-note" data-testid="siege-defender-civ-note">{dcivNote}</p>}
         </div>
       </div>
 
@@ -133,7 +133,6 @@ export function SiegeTargetPanel({
                 );
               })}
             </div>
-            {hoardingsNote && <p className="siege-note siege-techs-hint" data-testid="siege-hoardings-note">{hoardingsNote}</p>}
             {selectedUniqueNotes.map((note) => <p className="siege-note siege-techs-hint" key={note}>{renderNumText(note, METRIC_TOKEN_RE)}</p>)}
           </>
         ) : (
@@ -148,9 +147,8 @@ export function SiegeTargetPanel({
 
       {showGarrisonNote && (
         <div className="siege-garrison" key={selectedBuilding.id} data-testid="siege-garrison-note">
-          <p className="siege-garrison-lead"><Icon name="info" /><span>守方建筑按未驻军计算。</span></p>
           <details className="siege-garrison-why" data-testid="siege-garrison-why">
-            <summary className="siege-garrison-summary"><span>为什么未计守方驻军</span><Icon name="chevron-down" className="ic siege-garrison-chevron" /></summary>
+            <summary className="siege-garrison-summary"><span>守方建筑按未驻军计算 · 说明</span><Icon name="chevron-down" className="ic siege-garrison-chevron" /></summary>
             <div className="siege-garrison-body">
               <p>这里按理想齐射估算用时。计算建筑生命和护甲时，计入所选防御科技，不计守方驻军。</p>
               <p>不模拟守方驻军额外火力、反击、攻方减员或村民出城维修。分享链接保留攻方驻兵人数，不含守方驻军。</p>

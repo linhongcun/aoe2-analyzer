@@ -140,7 +140,7 @@ export default function ScissorsSection({
       }
     >
       <div className="dash-warning-strip">
-        <p>模型评分，不代表实战胜率。七项等权平均，缺线、未解锁或无免金单位均计零；落差 = 缺金均分 − 有金均分。</p>
+        <p>七项等权平均，缺线、未解锁或无免金单位均计零；落差 = 缺金均分 − 有金均分。</p>
       </div>
       {failure || computed.err ? (
         <DashboardSliceError

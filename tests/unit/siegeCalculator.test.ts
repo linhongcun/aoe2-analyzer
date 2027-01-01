@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SiegeRamGarrisonField } from '../../src/features/siege/SiegeRamGarrisonField';
 import { SiegeResultCard } from '../../src/features/siege/SiegeResultCard';
 import garrisonGeneral from '../../data/game/garrison_general.json';
 import { civs } from '../../src/data';
@@ -31,8 +32,13 @@ import {
   formatSiegeSeconds,
   resolveSiegeInterval,
   siegeBarPercent,
+  siegeCivNote,
+  siegeDefenderCivNote,
+  siegeDefenderTechNotes,
   siegeSharePolicy,
   siegeShowsGarrisonNote,
+  siegeTargetAgeNote,
+  siegeTechsEmptyNote,
   siegeTimeDelta,
 } from '../../src/features/siege/siegeDisplay';
 import { CORE_CATALOG, TREES as trees } from './helpers/coreContext';
@@ -283,5 +289,50 @@ describe('攻城与驻军治疗展示规则与 38×56 驻军反击提示矩阵',
     );
     expect(html.split('未计吴国卧虎副弹。').length - 1).toBe(1);
     expect(html).not.toContain('siege-wu-note');
+  });
+
+  it('左栏默认态收敛、异常保留与 gar=0 无悬空 aria-describedby（issue 2780）', () => {
+    const traction = CORE.unitById[1942]!;
+    const houfnice = CORE.unitById[1709]!;
+    const stoneWall = CORE.buildingById[117]!;
+    const watchTower = CORE.buildingById[79]!;
+
+    // S2: 不限文明与常规可训返回 null；不可训、不可算、波希米亚榴弹炮保留
+    expect(siegeCivNote(ram, '', [], [])).toBeNull();
+    expect(siegeCivNote(CORE.unitById[4]!, '', [], [199])).toBeNull();
+    expect(siegeCivNote(traction, '', [], [])).toBeNull();
+    expect(siegeCivNote(ram, 'Celts', [], [])).toBeNull();
+    expect(siegeCivNote(traction, 'Wu', [], [])).toBeNull();
+    expect(siegeCivNote(traction, 'Chinese', [], [])).toContain('中国无法训练');
+    expect(siegeCivNote(houfnice, 'Bohemians', [], [])).toContain('波希米亚独有帝王升级');
+    expect(siegeCivNote(CORE.unitById[1795]!, '', [], [])).toContain('暂不支持拆除测算');
+
+    // S5 / S6 / S7 / S8
+    expect(siegeTechsEmptyNote(ram, '')).toBe('当前时代无适用攻方科技。');
+    expect(siegeTechsEmptyNote(CORE.unitById[280]!, '')).toContain('投石车系');
+    expect(siegeDefenderCivNote(castle, '')).toBeNull();
+    expect(siegeDefenderCivNote(castle, 'Byzantines')).toBeNull();
+    expect(siegeDefenderCivNote(stoneWall, 'Cumans')).toContain('库曼无法建造');
+    expect(siegeTargetAgeNote(castle)).toBeNull();
+    expect(siegeTargetAgeNote(stoneWall)).toContain('1080 HP');
+    expect(siegeTargetAgeNote(watchTower)).toContain('850 HP');
+    expect(siegeDefenderTechNotes([50, 51, 379])).toEqual([]);
+    expect(siegeDefenderTechNotes([7, 996, 462])).toHaveLength(3);
+
+    // S3: gar=0 隐藏 #siege-gar-meta 且省略 aria-describedby；正值与报错各自正确关联
+    const baseProps = { ramCount: 4, isCountInvalid: false, onDraftChange: () => {}, onChange: () => {} };
+    const zeroHtml = renderToStaticMarkup(createElement(SiegeRamGarrisonField, { ...baseProps, value: 0, draftValue: '0', isInvalid: false }));
+    expect(zeroHtml).not.toContain('id="siege-gar-meta"');
+    expect(zeroHtml).not.toContain('aria-describedby=');
+
+    const posHtml = renderToStaticMarkup(createElement(SiegeRamGarrisonField, { ...baseProps, value: 6, draftValue: '6', isInvalid: false }));
+    expect(posHtml).toContain('id="siege-gar-meta"');
+    expect(posHtml).toContain('aria-describedby="siege-gar-meta"');
+    expect(posHtml).toContain('4 台共 24 名');
+
+    const errHtml = renderToStaticMarkup(createElement(SiegeRamGarrisonField, { ...baseProps, value: 0, draftValue: '1.5', isInvalid: true }));
+    expect(errHtml).not.toContain('id="siege-gar-meta"');
+    expect(errHtml).toContain('id="siege-gar-error"');
+    expect(errHtml).toContain('aria-describedby="siege-gar-error"');
   });
 });

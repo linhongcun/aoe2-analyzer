@@ -174,7 +174,7 @@ export const BOARD_META: Readonly<Record<DashboardSlug, DashboardBoardMeta>> = O
     scopeBrief: '模型评分 · 1v1 无贸易启发式模型，不代表实战胜率',
     defaultScopeOpen: true,
     renderScopeDetail: () =>
-      scope('陆战按 ', nw('7 类能力'), '、海战按 ', nw('6 类能力'), '给 ', nw(`${civs.length} 国`), '打 ', nw('0–10 分'), '，反映 1v1 无贸易下的面板与科技树覆盖度。启发式模型评分仅供参考，不代表实战胜率，也不适用于团战商路对局。'),
+      scope('按陆战 ', nw('7 类'), '、海战 ', nw('6 类'), '能力给 ', nw(`${civs.length} 国`), '打 ', nw('0–10 分'), '，反映面板与科技树覆盖度，不适用于团战商路对局。'),
     relatedLinks: [
       { to: '/dashboards/ceilings', label: '满科之最：客观满科技属性对比' },
       { to: '/dashboards/gold-and-cost', label: '造价与金流：圣物产金与团战商路' },

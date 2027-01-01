@@ -3,8 +3,12 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CORE } from '../../src/data/core';
+import { BattleEnvResultBanner } from '../../src/features/duel/components/BattleEnvResultBanner';
+import { buildDuelBattleEnvView } from '../../src/features/duel/logic/duelEnvView';
 // @ts-expect-error 纯 JS 样式校验脚本
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
 import {
@@ -175,5 +179,73 @@ describe('issue 2616: collapsible panel state machine, risk anchors & CSS guardr
       expect(css.split('\n').length, file).toBeLessThanOrEqual(600);
       expect(duelCssOnly(null, css), file).toBe(true);
     }
+  });
+});
+
+describe('issue 2780: BattleEnvResultBanner hides default flat state and keeps all non-default states', () => {
+  const renderBanner = (props: Parameters<typeof BattleEnvResultBanner>[0]) =>
+    renderToStaticMarkup(createElement(BattleEnvResultBanner, props));
+
+  it('returns empty markup for null and default flat states across 1v1, group/mixed and fallback engines', () => {
+    expect(renderBanner({ envView: null })).toBe('');
+    const oneDefault = buildDuelBattleEnvView({
+      env: { elevation: 'flat', terrain: 'open', staggered: 'none' },
+      isOneVOne: true,
+      sideA: { civ: 'Tatars', age: 4 },
+      sideB: { civ: 'Georgians', age: 4 },
+    });
+    expect(oneDefault.isDefault).toBe(true);
+    expect(renderBanner({ envView: oneDefault, engineKind: 'sim2d' })).toBe('');
+
+    const groupDefault = buildDuelBattleEnvView({
+      env: { elevation: 'flat', terrain: 'open', staggered: 'none' },
+      isOneVOne: false,
+      sideA: { civ: 'Tatars', age: 4 },
+      sideB: { civ: 'Georgians', age: 4 },
+    });
+    expect(groupDefault.isDefault).toBe(true);
+    for (const engineKind of ['sim2d', 'analytic-fallback', 'static-fallback'] as const) {
+      expect(renderBanner({ envView: groupDefault, engineKind, fallbackKind: 'over-unit-cap' }), engineKind).toBe('');
+    }
+  });
+
+  it('renders both 1v1 high-ground states, all 23 group/mixed non-default states and non-default fallback notices', () => {
+    for (const [el, expectText] of [
+      ['a', '鞑靼高地被动'],
+      ['b', '格鲁吉亚高地被动'],
+    ] as const) {
+      const envView = buildDuelBattleEnvView({
+        env: { elevation: el, terrain: 'open', staggered: 'none' },
+        isOneVOne: true,
+        sideA: { civ: 'Tatars', age: 4 },
+        sideB: { civ: 'Georgians', age: 4 },
+      });
+      const html = renderBanner({ envView, engineKind: 'sim2d' });
+      expect(html, el).toContain('data-t="duel-env-result-banner"');
+      expect(html, el).toContain(expectText);
+      expect(html, el).toContain('调整战场环境');
+    }
+
+    let nonDefaultCount = 0;
+    for (const elevation of ['flat', 'a', 'b'] as const) {
+      for (const terrain of ['open', 'chokepoint'] as const) {
+        for (const staggered of ['none', 'a', 'b', 'ab'] as const) {
+          if (elevation === 'flat' && terrain === 'open' && staggered === 'none') continue;
+          nonDefaultCount++;
+          const envView = buildDuelBattleEnvView({ env: { elevation, terrain, staggered }, isOneVOne: false });
+          const html = renderBanner({ envView, engineKind: 'sim2d' });
+          expect(html, `${elevation}/${terrain}/${staggered}`).toContain('data-t="duel-env-result-banner"');
+          expect(html, `${elevation}/${terrain}/${staggered}`).toContain(envView.shortLabel);
+          if (terrain === 'chokepoint') expect(html).toContain('4.0 格');
+          if (staggered !== 'none') expect(html).toContain('2.0×');
+        }
+      }
+    }
+    expect(nonDefaultCount).toBe(23);
+
+    const choke = buildDuelBattleEnvView({ env: { elevation: 'flat', terrain: 'chokepoint', staggered: 'none' }, isOneVOne: false });
+    expect(renderBanner({ envView: choke, engineKind: 'analytic-fallback', fallbackKind: 'over-unit-cap' })).toContain('将每侧调至 120 个实体以内');
+    expect(renderBanner({ envView: choke, engineKind: 'analytic-fallback', fallbackKind: 'worker-error' })).toContain('重新尝试 2D 推演');
+    expect(renderBanner({ envView: choke, engineKind: 'static-fallback' })).toContain('换用支持 2D 的单位后生效');
   });
 });

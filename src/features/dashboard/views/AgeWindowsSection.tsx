@@ -174,7 +174,7 @@ export default function AgeWindowsSection({
     <SectionFrame id="dash-age-windows" className="dash-topic" headClassName="dash-topic-head" kicker="01" title="陆战各时代强弱走势（有金）">
       <div className="dash-warning-strip">
         <p>
-          模型评分，不代表实战胜率。各时代分数反映同一时代 <span className="num nw">{civs.length} 国</span>
+          各时代分数反映同一时代 <span className="num nw">{civs.length} 国</span>
           横向对比，涨跌不代表兵力倒退；封建时代攻城与僧侣尚未解锁（按 <span className="num nw">0 分</span>计，仍除以 <span className="num nw">7 项</span>求均分）。
         </p>
       </div>

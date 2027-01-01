@@ -233,7 +233,7 @@ test('R1 regressions: legacy naval conflict single-replace, state preservation, 
   expect(new Set(scopeTops!).size).toBe(1);
 });
 
-test('civ-model trims repeated lead copy while keeping 1v1 disclosure boundaries across 1440/390 dual themes (issue 2744)', async ({ page }) => {
+test('civ-model keeps single win-rate disclaimer across land, naval, nogold & collapsed scope (issue 2744, issue 2780)', async ({ page }) => {
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }] as const) {
     for (const theme of ['light', 'dark'] as const) {
       const label = `civ-model ${theme}@${vp.width}x${vp.height}`;
@@ -257,19 +257,40 @@ test('civ-model trims repeated lead copy while keeping 1v1 disclosure boundaries
       const scopeBar = page.locator('details.dash-scope-bar');
       await expect(scopeBar).toHaveAttribute('open', '');
       await expect(scopeBar.locator('.dash-scope-summary')).toBeVisible();
-      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('1v1');
-      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('无贸易');
-      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('不代表实战胜率');
+      await expect(scopeBar.locator('.dash-scope-summary')).toContainText('模型评分 · 1v1 无贸易启发式模型，不代表实战胜率');
 
       const scopeBody = scopeBar.locator('.dash-scope-body');
       await expect(scopeBody).toBeVisible();
-      await expect(scopeBody).toContainText('1v1');
-      await expect(scopeBody).toContainText('无贸易');
-      await expect(scopeBody).toContainText('不代表实战胜率');
-      await expect(scopeBody).toContainText('团战商路');
+      await expect(scopeBody).toContainText('按陆战 7 类、海战 6 类能力给 56 国打 0–10 分，反映面板与科技树覆盖度，不适用于团战商路对局。');
+      await expect(scopeBody).not.toContainText('不代表实战胜率');
+
+      const countDisclaimer = () =>
+        page.locator('#dashboard').evaluate((el) => (el.textContent ?? '').split('不代表实战胜率').length - 1);
+
+      expect(await countDisclaimer(), `${label} 陆战展开`).toBe(1);
+      await expect(page.locator('#dash-age-windows .dash-warning-strip')).toContainText('封建时代攻城与僧侣尚未解锁');
+      await expect(page.locator('#dash-age-windows .dash-warning-strip')).not.toContainText('模型评分，不代表实战胜率。');
+
+      await scopeBar.locator('.dash-scope-summary').click();
+      await expect(scopeBar).not.toHaveAttribute('open');
+      expect(await countDisclaimer(), `${label} 陆战收起`).toBe(1);
+      await scopeBar.locator('.dash-scope-summary').click();
+      await expect(scopeBar).toHaveAttribute('open', '');
 
       await expectNoHorizontalOverflow(page, label);
       await expectNoWrappedNums(page, '#dashboard', label);
     }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [route, stripSel, expectedRule] of [
+    ['/dashboards/civ-model?theater=naval', '#dash-naval .dash-info-strip', '海战主力需要黄金'],
+    ['/dashboards/civ-model?sub=nogold', '#dash-scissors .dash-warning-strip', '落差 = 缺金均分 − 有金均分'],
+  ] as const) {
+    await page.goto(`./#${route}`);
+    await expect(page.locator(stripSel)).toContainText(expectedRule);
+    await expect(page.locator(stripSel)).not.toContainText('模型评分，不代表实战胜率。');
+    const hits = await page.locator('#dashboard').evaluate((el) => (el.textContent ?? '').split('不代表实战胜率').length - 1);
+    expect(hits, route).toBe(1);
   }
 });

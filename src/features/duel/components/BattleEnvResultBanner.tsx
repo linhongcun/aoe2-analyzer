@@ -17,7 +17,7 @@ export function BattleEnvResultBanner({
   readonly engineKind?: DuelEngineKind;
   readonly fallbackKind?: Sim2dFallbackNotice['kind'];
 }) {
-  if (!envView) return null;
+  if (!envView || envView.isDefault) return null;
   const { highSide, lowSide, highCivZh, highMult, lowMult, highAtkBonus, lowDefMod, hasHighAtkPassive, hasHighDefPassive, effectiveTerrain, effectiveStaggered, hasAnyStaggered } = envView;
   const H = highSide ? highSide.toUpperCase() : '';
   const L = lowSide ? lowSide.toUpperCase() : '';
@@ -49,20 +49,16 @@ export function BattleEnvResultBanner({
         <div className="env-res-head">
           <strong className="env-res-title">
             <Icon name="map" className="ic" />
-            <span>{envView.isDefault ? '本场战场环境：平地 · 标准开阔（默认）' : '已选战场环境（本局暂未计入）'}</span>
+            <span>已选战场环境（本局暂未计入）</span>
           </strong>
           <button type="button" className="br-link-btn env-res-edit" data-t="duel-env-edit" onClick={focusEnvEditor}>
             调整战场环境
           </button>
         </div>
         <div className="env-res-body">
-          {envView.isDefault ? (
-            <p>{engineKind === 'analytic-fallback' ? '本局快速解析无额外地形修正。' : '本局静态对照无额外地形修正。'}</p>
-          ) : (
-            <p>
-              {envView.shortLabel}。所选参数已保留在页面和分享链接中。{ending}
-            </p>
-          )}
+          <p>
+            {envView.shortLabel}。所选参数已保留在页面和分享链接中。{ending}
+          </p>
         </div>
       </section>
     );
@@ -126,7 +122,6 @@ export function BattleEnvResultBanner({
       </div>
 
       <div className="env-res-body">
-        {envView.isDefault && <p>当前为平地 · 标准开阔（默认），已按本局实际模型计入；无高地、阵型或窄口修正。</p>}
         {highSide && (
           <p>
             {passiveLead}全程按固定阵营高程差结算高地倍率（独立副弹丸与固定真伤践踏免高地，最外层保底 <span className="num nw">1 点</span>

@@ -19,7 +19,7 @@ import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CivPicker } from '../../shared/ui/CivPicker';
 import { Icon } from '../../shared/ui/Icon';
 import { UnitPicker } from '../../shared/ui/UnitPicker';
-import { siegeAttackerAgeNote, siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
+import { siegeCostTechNote, siegeTechsEmptyNote } from './siegeDisplay';
 import { SiegeRamGarrisonField } from './SiegeRamGarrisonField';
 
 const SIEGE_COUNT_BOUNDS = { min: 1, max: SIEGE_MAX_COUNT } as const;
@@ -34,7 +34,7 @@ interface SiegeAttackerPanelProps {
   isCountInvalid: boolean;
   garInputValue: string;
   isGarInvalid: boolean;
-  civNote: string;
+  civNote: string | null;
   attackerTechs: readonly Tech[];
   attackTechNames: readonly string[];
   techsHint: string | null;
@@ -84,7 +84,6 @@ export function SiegeAttackerPanel({
     ageOptionsList.push(age);
     if (age === 4) break;
   }
-  const attackerAgeNote = siegeAttackerAgeNote(unit, config.aage, config.civ);
   const earlyUnlockNote = siegeEarlyUnlockNote(unit, config.civ);
   const costTechNote = siegeCostTechNote(unit, attackerTechs, config.civ, config.aage);
   const ageColsClass =
@@ -114,9 +113,6 @@ export function SiegeAttackerPanel({
             portalClassName="siege-unit-picker-panel"
             onChange={(nextUnit) => touch('siege-unit', () => onUnitChange(nextUnit.id))}
           />
-          <p className="siege-note siege-unit-hint">
-            <span className="num nw">240</span> 个可选，<span className="num nw">29</span> 个暂不计算。
-          </p>
         </div>
         <div className="siege-field">
           <label htmlFor="siege-civ">攻方文明</label>
@@ -124,7 +120,7 @@ export function SiegeAttackerPanel({
             id="siege-civ" label="攻方文明" value={config.civ} compactTrigger none="不限文明（无文明加成）"
             onChange={(nextCiv) => touch('siege-civ', () => onCivChange(nextCiv))}
           />
-          <p className="siege-note siege-civ-note">{civNote}</p>
+          {civNote && <p className="siege-note siege-civ-note">{civNote}</p>}
         </div>
       </div>
 
@@ -192,7 +188,6 @@ export function SiegeAttackerPanel({
         {earlyUnlockNote && (
           <p className="siege-note siege-age-early" data-testid="siege-attacker-early-note">{earlyUnlockNote}</p>
         )}
-        <p className="siege-note siege-age-note" data-testid="siege-attacker-age-note">{attackerAgeNote}</p>
       </fieldset>
 
       <fieldset className="siege-field siege-techs" data-testid="siege-attacker-techs">
