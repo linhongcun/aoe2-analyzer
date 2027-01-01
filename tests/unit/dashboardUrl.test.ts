@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
@@ -88,22 +89,35 @@ describe('dashboardUrl atomic 9-board protocol (issue 2643)', () => {
   });
 });
 
-describe('civ-model metadata copy trim (issue 2744)', () => {
-  it('trims repeated 1v1 text from headerDesc while keeping title and disclosure boundaries intact', () => {
+describe('civ-model metadata copy trim (issue 2744, issue 2780)', () => {
+  it('keeps single win-rate disclaimer in scopeBrief while preserving scoring boundaries', () => {
     const meta = BOARD_META['civ-model'];
     expect(meta.headerDesc).toBe('比较各时代强弱和后期缺金表现。');
     expect(meta.headerDesc).not.toContain('1v1');
     expect(meta.title).toBe('时代与缺金模型（1v1 参考）');
     expect(meta.defaultScopeOpen).toBe(true);
-    expect(meta.scopeBrief).toContain('1v1');
-    expect(meta.scopeBrief).toContain('无贸易');
-    expect(meta.scopeBrief).toContain('不代表实战胜率');
+    expect(meta.scopeBrief).toBe('模型评分 · 1v1 无贸易启发式模型，不代表实战胜率');
 
     const scopeBody = renderToStaticMarkup(meta.renderScopeDetail(188329));
-    expect(scopeBody).toContain('1v1');
-    expect(scopeBody).toContain('无贸易');
-    expect(scopeBody).toContain('不代表实战胜率');
-    expect(scopeBody).toContain('团战商路');
+    expect(scopeBody).not.toContain('不代表实战胜率');
+    expect(scopeBody).not.toContain('1v1 无贸易');
+    expect(scopeBody).toContain('陆战');
+    expect(scopeBody).toContain('7 类');
+    expect(scopeBody).toContain('海战');
+    expect(scopeBody).toContain('6 类');
     expect(scopeBody).toContain(`${civs.length} 国`);
+    expect(scopeBody).toContain('0–10 分');
+    expect(scopeBody).toContain('面板与科技树覆盖度');
+    expect(scopeBody).toContain('团战商路');
+
+    for (const [file, required] of [
+      ['src/features/dashboard/views/AgeWindowsSection.tsx', '封建时代攻城与僧侣尚未解锁'],
+      ['src/features/dashboard/views/NavalWindowsSection.tsx', '海战主力需要黄金'],
+      ['src/features/dashboard/views/ScissorsSection.tsx', '落差 = 缺金均分 − 有金均分'],
+    ] as const) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).not.toContain('不代表实战胜率');
+      expect(src, file).toContain(required);
+    }
   });
 });

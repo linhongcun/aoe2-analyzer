@@ -19,8 +19,10 @@ test.describe('siege ram garrison & unit detail entry', () => {
     await openRoute(page, '/siege?unit=1258&n=1&bldg=82');
     await applyTheme(page, 'light');
 
-    // Default empty ram omits gar param
+    // Default empty ram omits gar param, hides zero-delta meta and drops dangling aria-describedby (issue 2780)
     await expect(page.getByTestId('siege-ram-garrison')).toBeVisible();
+    await expect(page.getByTestId('siege-gar-meta')).toHaveCount(0);
+    await expect(page.locator('#siege-gar')).not.toHaveAttribute('aria-describedby');
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('142');
     await expect(page.getByTestId('siege-hits')).toHaveText('34');
     await expect(page.getByTestId('siege-march-bar')).toContainText('0.60 格/秒');
@@ -31,6 +33,8 @@ test.describe('siege ram garrison & unit detail entry', () => {
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('202');
     await expect(page.getByTestId('siege-hits')).toHaveText('24');
     await expect(page.getByTestId('siege-game-seconds')).toHaveText('115');
+    await expect(page.getByTestId('siege-gar-meta')).toBeVisible();
+    await expect(page.locator('#siege-gar')).toHaveAttribute('aria-describedby', 'siege-gar-meta');
     await expect(page.getByTestId('siege-march-bar')).toContainText('0.90 格/秒');
     await expect(page.getByTestId('siege-march-bar')).toContainText('11.1 秒');
     await expect(page.getByTestId('sbg-gar-note')).toContainText('榜内冲车均按空车计算');
@@ -46,14 +50,18 @@ test.describe('siege ram garrison & unit detail entry', () => {
     await expect(page.getByTestId('siege-ram-gar-calc')).toContainText('+10 × 6 = +60');
     await expect(page.getByTestId('siege-march-calc')).toContainText('10 格');
 
-    // Draft invalid pauses main result
+    // Draft invalid pauses main result and swaps aria-describedby to error node
     await page.locator('#siege-gar').fill('1.5');
     await expect(page.getByTestId('siege-gar-error')).toContainText('0–6');
+    await expect(page.getByTestId('siege-gar-meta')).toHaveCount(0);
+    await expect(page.locator('#siege-gar')).toHaveAttribute('aria-describedby', 'siege-gar-error');
     await expect(page.getByTestId('siege-share-btn')).toBeDisabled();
 
     // Clear via empty chip
     await page.getByRole('button', { name: '空车' }).click();
     await expect(page.getByTestId('siege-shot-damage')).toHaveText('142');
+    await expect(page.getByTestId('siege-gar-meta')).toHaveCount(0);
+    await expect(page.locator('#siege-gar')).not.toHaveAttribute('aria-describedby');
     await expect(hashParams(page).get('gar')).toBeNull();
 
     // Axe & overflow across 1280/390/360 light & dark

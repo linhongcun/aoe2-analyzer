@@ -64,7 +64,7 @@ export function SiegeRamGarrisonField({
             inputMode="numeric"
             value={draftValue}
             aria-invalid={isInvalid ? true : undefined}
-            aria-describedby={isInvalid ? 'siege-gar-error' : 'siege-gar-meta'}
+            aria-describedby={isInvalid ? 'siege-gar-error' : value > 0 ? 'siege-gar-meta' : undefined}
             onFocus={() => onTouch?.()}
             onChange={(e) => { onTouch?.(); onDraftChange(e.target.value); }}
           />
@@ -100,7 +100,7 @@ export function SiegeRamGarrisonField({
           <Icon name="triangle-alert" />
           <span>驻兵人数须为 <span className="num nw">0–{RAM_GARRISON_CAPACITY}</span> 的整数。</span>
         </p>
-      ) : (
+      ) : value > 0 ? (
         <p id="siege-gar-meta" className="siege-note siege-ram-gar-meta" data-testid="siege-gar-meta">
           {totalInfantry !== null && (
             <><span className="num nw">{ramCount} 台共 {totalInfantry} 名</span><span aria-hidden="true"> · </span></>
@@ -109,7 +109,7 @@ export function SiegeRamGarrisonField({
           <span aria-hidden="true"> · </span>
           <span className="nw">对建筑攻击 <span className="num">+{value * RAM_INFANTRY_BUILDING_ATK_PER_UNIT}</span></span>
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

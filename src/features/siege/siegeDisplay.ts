@@ -18,7 +18,6 @@ import {
   type DecodedSiegeConfig,
   type SiegeAgeAdjustment,
   type SiegeCatalog,
-  type SiegeDefenderTech,
   type SiegeResult,
   type SiegeTargetAge,
   type SiegeUnitCounter,
@@ -210,49 +209,30 @@ export interface SiegeConditionSummary {
 }
 
 /** 攻方文明下拉框下方口径说明。 */
-export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech[], selectedTechs: readonly number[]): string {
+export function siegeCivNote(u: Unit, civ: string, availableTechs: readonly Tech[], selectedTechs: readonly number[]): string | null {
+  void availableTechs;
+  void selectedTechs;
   const cls = classifySiegeUnit(u);
   if (!cls.calculable) {
     return civ ? `${cls.heading ?? '当前单位暂不支持测算'}，文明加成暂不参与计算。` : '未选文明：当前单位暂不支持拆除测算。';
   }
+  if (!civ) return null;
   if (u.id === 1942) {
-    if (!civ) return '不计文明加成；未勾选科技时使用目录基础值。';
     const zh = civByEn(civ)?.zh ?? civ;
-    if (!u.civs.includes(civ)) return `${zh}无法训练牵引抛石机。`;
-    return `只列${zh}可用、且能计入主弹伤害的科技。`;
-  }
-  if (!civ) {
-    return selectedTechs.length > 0
-      ? '未选文明：不计入文明被动加成与本方团队加成；已计入下方勾选的通用攻方科技。'
-      : '未选文明：不计入文明被动加成与本方团队加成；当前未勾选攻方科技（基础值），可在下方勾选通用攻方科技。';
+    return u.civs.includes(civ) ? null : `${zh}无法训练牵引抛石机。`;
   }
   if (!u.civs.includes(civ)) return '所选文明无法训练当前单位，暂不计算。';
   if (u.id === 1709 && civ === 'Bohemians') {
     return '榴弹炮为波希米亚独有帝王升级；已按完整护甲类与本方 1v1 口径计算。';
   }
-  return availableTechs.length > 0
-    ? '按 1v1 计入文明被动加成、本方常驻团队加成与下方所选攻方科技，不含盟友加成。'
-    : '按 1v1 计入文明被动加成与本方常驻团队加成，不含盟友加成。';
+  return null;
 }
 
-/** 攻方时代说明文案（动态反映 minSiegeAttackerAge 与当前选定时代）。 */
-export function siegeAttackerAgeNote(u: Unit, attackerAge: SiegeTargetAge, civ = ''): string {
-  const minAge = minSiegeAttackerAge(u, civ);
-  if (minAge >= 4) {
-    return '该单位仅在帝王时代解锁，攻方时代固定为帝王。';
-  }
-  if (attackerAge > minAge) {
-    return `当前按攻方${SIEGE_AGE_LABELS[attackerAge]}时代计算（保留未升级兵形），同步计入该时代文明被动与可用攻方科技。`;
-  }
-  return `当前按攻方${SIEGE_AGE_LABELS[attackerAge]}时代计算；切换更高时代可模拟保留未升级兵形并启用对应攻方科技。`;
-}
-
-/** 守方文明下拉框下方说明文案。 */
-export function siegeDefenderCivNote(b: Building, dciv: string): string {
-  if (!dciv) return '未选守方文明：仅按通用建筑基础值、目标时代成长与通用防御科技结算。';
+/** 守方文明下拉框下方说明文案（默认与常规可建态隐藏，仅保留不可建造提示）。 */
+export function siegeDefenderCivNote(b: Building, dciv: string): string | null {
+  if (!dciv || b.civs.includes(dciv)) return null;
   const zh = civByEn(dciv)?.zh ?? dciv;
-  if (!b.civs.includes(dciv)) return `${zh}无法建造${b.zh}，暂不计算。`;
-  return `已按${zh}的建筑文明加成与可用防御科技结算（与建筑模拟器同源）。`;
+  return `${zh}无法建造${b.zh}，暂不计算。`;
 }
 
 /** 无适用攻方科技时的空态说明。 */
@@ -260,7 +240,7 @@ export function siegeTechsEmptyNote(u: Unit, civ: string): string {
   if (SIEGE_MANGONEL_IDS.includes(u.id)) return '投石车系暂不提供攻方科技开关。';
   if (!classifySiegeUnit(u).calculable) return '当前单位暂不支持攻方科技开关。';
   if (civ && !u.civs.includes(civ)) return '所选文明无法训练当前单位，未提供攻方科技选项。';
-  return '当前时代没有适用的攻方科技。';
+  return '当前时代无适用攻方科技。';
 }
 
 /** 无适用守方防御科技时的空态说明（显式隔离石墙 117 与城堡科技围墙 379）。 */
@@ -270,17 +250,13 @@ export function siegeArmorEmptyNote(_u: Unit, b: Building, dciv = ''): string {
   return '当前建筑没有可核实的守方防御科技，未提供选项。';
 }
 
-/** 守方防御科技按需提示：围墙防混淆附注与已选独科说明。 */
-export function siegeDefenderTechNotes(
-  armorTechs: readonly SiegeDefenderTech[],
-  selectedArmor: readonly number[],
-): { hoardingsNote: string | null; selectedUniqueNotes: readonly string[] } {
-  const hoardingsNote = armorTechs.some((t) => t.id === 379) ? '「围墙」为帝王城堡生命科技（增加生命），不作用于石墙建筑。' : null;
+/** 守方防御科技按需提示：仅保留已选独科说明（城堡/城楼围墙重复附注已由 badge 承载）。 */
+export function siegeDefenderTechNotes(selectedArmor: readonly number[]): readonly string[] {
   const selectedUniqueNotes: string[] = [];
   if (selectedArmor.includes(7)) selectedUniqueNotes.push('堡垒：仅折减额外伤害 25%，基础近战与穿刺伤害全额保留。');
   if (selectedArmor.includes(996)) selectedUniqueNotes.push('强化堡垒：每游戏分钟回复 500 HP（约 8.33 HP/秒），上限不超过满血。');
   if (selectedArmor.includes(462)) selectedUniqueNotes.push('长城：城墙与箭塔生命 +30%。');
-  return { hoardingsNote, selectedUniqueNotes };
+  return selectedUniqueNotes;
 }
 
 /** 目标建筑是否适用攻城驻军说明：可驻军且具备攻击能力，且当前守方文明可建造。 */
@@ -324,7 +300,7 @@ export function siegeTargetAgeNote(b: Building): string | null {
   const first = snaps[0]!;
   const last = snaps[snaps.length - 1]!;
   if (snaps.every((s) => s.hp === first.hp && s.ma === first.ma && s.pa === first.pa)) {
-    return '当前建筑基础生命不随时代变化；此项仅影响跨时代成长建筑、守方文明跨时代加成与下方对照表。';
+    return null;
   }
   const runs: { start: SiegeTargetAge; end: SiegeTargetAge; hp: number }[] = [];
   for (const s of snaps) {

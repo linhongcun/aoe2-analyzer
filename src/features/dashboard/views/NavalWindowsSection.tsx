@@ -98,7 +98,7 @@ export default function NavalWindowsSection({ age, onReturnLand }: { age: EvalAg
   return (
     <SectionFrame id="dash-naval" className="dash-topic" headClassName="dash-topic-head" kicker="01" title={`${ageZh}海战 · 固定有金`}>
       <div className="dash-info-strip">
-        <p>模型评分，不代表实战胜率。海战主力需要黄金。各项只列可用文明中的最高分，缺线或未解锁计零，均分仍除以 <span className="num nw">6</span>。</p>
+        <p>海战主力需要黄金。各项只列可用文明中的最高分，缺线或未解锁计零，均分仍除以 <span className="num nw">6</span>。</p>
       </div>
       {state.error || computed.err ? (
         <DashboardSliceError
