@@ -191,7 +191,7 @@ export function buildFastImperialComparisonModel(opts: {
     ];
 
     const econSubParts: string[] = [];
-    if (c.en === 'Khmer') econSubParts.push('靶场 87 + 大学 209（最小前置）');
+    if (c.en === 'Khmer') econSubParts.push('靶场 + 大学（仅火枪最小前置）');
     if (spent5Bad) econSubParts.push(`前 5 分耗金：${spent5Reason}`);
 
     const econCell = {

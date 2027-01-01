@@ -19,6 +19,8 @@ import { resolveStrategyDefaultSize, STRATEGY_MAP_REGISTRY, type StrategyMapId }
 import { civs } from '../../src/data';
 import { ECO } from '../../src/data/eco';
 import { resolveCivElevationModifiers } from '../../src/domain/datEffects';
+import { availableUnitAge, buildingAge, treeNodeEarliestAge } from '../../src/domain/availabilityAge';
+import type { Trees } from '../../src/domain/types';
 
 function walkStaticClosure(roots: readonly string[]): Set<string> {
   const seen = new Set<string>();
@@ -197,5 +199,37 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     expect(civs.filter((c) => resolveCivElevationModifiers(c.en, 4, []).highAttackBonus !== 0).map((c) => c.en)).toEqual(['Tatars']);
     expect(civs.filter((c) => resolveCivElevationModifiers(c.en, 4, []).lowDefenseMod !== 0).map((c) => c.en)).toEqual(['Georgians']);
     expect(civs.filter((c) => (ECO.civEco[c.en] ?? []).some((r) => r.tech === 1475)).map((c) => c.en)).toEqual(['Varangians']);
+  });
+
+  it('keeps highlight minAge, entities, and conditions consistent across all 282 highlights (issue 2796)', () => {
+    const unitById = new Map(rawUnits.map((u) => [u.id, u]));
+    const bldgById = new Map(rawBuildings.map((b) => [b.id, b]));
+    const ageOf: Readonly<Record<string, number>> = { 黑暗: 1, 封建: 2, 城堡: 3, 帝王: 4 };
+    const hls = rawStrategies.maps.flatMap((m) => m.topics.flatMap((t) => t.highlights.map((h) => ({ k: `${m.mapId}/${t.slug}:${h.civ}`, h }))));
+    expect(hls).toHaveLength(282);
+    const asRef = (h: (typeof hls)[number]['h']) => h.evidenceRef as { minAge?: number; unitIds?: number[]; buildingIds?: number[] };
+    const get = (k: string) => hls.find((x) => x.k === k)!.h;
+    expect(get('arena/flank-anti-ram:Shu').condition).toMatch(/^城堡至帝王 ·/u);
+    for (const en of ['Mayans', 'Sicilians', 'Spanish']) expect(asRef(get(`black-forest/chokepoint:${en}`)).minAge, en).toBe(1);
+    expect(asRef(get('black-forest/chokepoint:Byzantines')).buildingIds).toContain(72);
+    expect(asRef(get('black-forest/chokepoint:Gurjaras')).unitIds).toEqual([1741, 1743]);
+    for (const en of ['Tatars', 'Georgians', 'Vietnamese', 'Ethiopians', 'Mayans']) expect(asRef(get(`arabia/hill-control:${en}`)).unitIds, en).toContain(4);
+    expect(get('arabia/hill-control:Vietnamese').condition).not.toContain('靶场单位');
+    for (const { k, h } of hls) {
+      const ref = asRef(h);
+      const ma = ref.minAge ?? 1;
+      const pm = /^(黑暗|封建|城堡|帝王)\s*·/u.exec(h.condition);
+      if (pm) expect(ageOf[pm[1]!]!, `${k} prefix`).toBeLessThanOrEqual(ma);
+      if (ref.buildingIds?.includes(72)) expect(ma, `${k} palisade`).toBe(1);
+      // EARLY_UNIT_AGES/tree covers Cumans 1258/49 (arena/anti-fast-imperial, nomad/close-neighbor), Bohemians 5, Burgundians 283
+      if (ref.unitIds?.length) {
+        const minU = Math.min(...ref.unitIds.map((id) => availableUnitAge(h.civ, id, unitById.get(id)!.age, treeNodeEarliestAge(rawTrees as unknown as Trees, h.civ, 'u', id))));
+        expect(minU, `${k} unitIds`).toBeLessThanOrEqual(ma);
+      }
+      if (ref.buildingIds?.length) {
+        const minB = Math.min(...ref.buildingIds.map((id) => buildingAge(bldgById.get(id)!, h.civ, rawTrees as unknown as Trees)));
+        expect(minB, `${k} buildingIds`).toBeLessThanOrEqual(ma);
+      }
+    }
   });
 });

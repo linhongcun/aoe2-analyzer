@@ -138,6 +138,39 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
     expect(parseNomadDockQuery(new URLSearchParams('bogus=1'), m1).invalidFields.map((f) => f.param)).toEqual(['bogus']);
   });
 
+  it('covers Dragon Ship, Carrack 48/8 split, regional siege ships, and disambiguated Lou Chuan (issue 2796)', () => {
+    const matrix = buildNomadDockMatrix56(CORE, trees, 3.71);
+    const byEn = (en: string) => matrix.find((r) => r.civEn === en)!;
+    const noCarrack = ['Britons', 'Danes', 'Georgians', 'Huns', 'Lithuanians', 'Mongols', 'Romans', 'Tupi'];
+    expect(matrix.filter((r) => r.hasDragonShip).map((r) => r.civEn)).toEqual(['Chinese']);
+    expect(matrix.filter((r) => !r.hasCarrack).map((r) => r.civEn)).toEqual(noCarrack);
+    expect(matrix.filter((r) => r.hasCarrack)).toHaveLength(48);
+
+    const cn = byEn('Chinese');
+    const cnEv = buildNomadDockRowEvidence(cn).dataBasis;
+    expect(cn.cols[2]).toContain('龙舟（替代快速喷火船）');
+    expect(cn.cols[2]).not.toContain('快速喷火船无');
+    expect(cnEv).toContain('龙舟（替代快速喷火船）');
+    expect(cnEv).not.toContain('快速喷火船无');
+    expect(cn.uniqueWarshipsFull).toEqual(expect.arrayContaining(['龙舟（帝王）', '楼船（东亚攻城舰，帝王）']));
+
+    expect(byEn('Dravidians').uniqueWarships).toContain('楼船（达罗毗荼，帝王）');
+    expect(byEn('Dravidians').uniqueWarshipsFull).toContain('楼船（达罗毗荼，帝王）');
+    for (const en of ['Chinese', 'Jurchens', 'Shu', 'Wei', 'Wu']) {
+      expect(byEn(en).uniqueWarshipsFull, en).toContain('楼船（东亚攻城舰，帝王）');
+    }
+    expect(matrix.filter((r) => r.uniqueWarshipsFull.includes('德罗蒙战舰（帝王）'))).toHaveLength(5);
+    expect(matrix.filter((r) => r.uniqueWarshipsFull.includes('楼船（东亚攻城舰，帝王）'))).toHaveLength(5);
+    expect(matrix.filter((r) => r.uniqueWarshipsFull.includes('大型投石战舰（帝王）'))).toHaveLength(11);
+    for (const r of matrix) {
+      expect(r.uniqueWarshipsFull.join('、'), r.civEn).not.toMatch(/楼船（帝王）|炮舰/u);
+      const ev = buildNomadDockRowEvidence(r).dataBasis;
+      expect(r.cols[2], r.civEn).toContain(r.hasCarrack ? '大帆船有' : '大帆船无');
+      expect(ev, r.civEn).toContain(r.hasCarrack ? '大帆船有' : '大帆船无');
+      if (!r.hasDemoRaft) expect(r.uniqueWarships.join('、'), r.civEn).not.toContain('大型投石战舰');
+    }
+  });
+
   it('matches Nomad warship bonus lines via declarative rules with exact 21-civ / 22-line coverage', () => {
     expect(NOMAD_WARSHIP_BONUS_RULES.includeKeywords).toEqual(
       expect.arrayContaining(['船舰', '喷火船', '德罗蒙战舰', '楼船']),
