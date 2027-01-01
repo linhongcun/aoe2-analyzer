@@ -11,7 +11,9 @@ import {
   computeArabiaHill,
   createDefaultArabiaHillState,
   parseArabiaHillQuery,
+  patchArabiaHillShared,
 } from '../../src/domain/strategyArabiaHill';
+import { resolveColdTopicDefaultExtra } from '../../src/features/strategy/strategyPageHelpers';
 import {
   availableArabiaRaiders,
   buildArabiaFeudalMatrix56,
@@ -198,5 +200,44 @@ describe('Arabia hill-control & feudal-pressure pure single-civ engines (issue 2
     const arm = matrix.find((r) => r.civEn === 'Armenians')!;
     expect(arm.marchP50Sec).toBeCloseTo(47.52, 2);
     expect(buildArabiaFeudalRowEvidence(arm).dataBasis).toContain('单挑中位接敌 47.52 秒');
+  });
+
+  it('56 国城堡/帝王省略 u 零红框回落、age=2 与显式 u=24 fail-closed 及 B1/B4', () => {
+    for (const c of civs) {
+      for (const age of [3, 4] as const) {
+        const parsed = parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, c.en, age);
+        expect(parsed.invalidFields, `${c.en}@${age}`).toEqual([]);
+        const comp = computeArabiaHill(parsed.state, c.en, age, CORE, trees);
+        expect(comp.ok, `${c.en}@${age} comp`).toBe(true);
+        if (c.en === 'Spanish' || c.en === 'Bulgarians') {
+          expect(parsed.state.unitId, `${c.en}@${age}`).toBe(4);
+          expect(comp.targetCheck.neutral, `${c.en}@${age} neutral`).toBe(true);
+        }
+      }
+      // 封建冷开无 u 对全部 56 国保持 fail-closed
+      const feudalCold = parseArabiaHillQuery(new URLSearchParams(''), CORE, trees, c.en, 2);
+      expect(feudalCold.invalidFields.some((f) => f.param === 'u'), `${c.en}@2`).toBe(true);
+    }
+
+    // 显式 ?u=24 对无弩手文明保持 fail-closed
+    for (const civEn of ['Spanish', 'Bulgarians'] as const) {
+      for (const age of [3, 4] as const) {
+        const exp = parseArabiaHillQuery(new URLSearchParams('u=24'), CORE, trees, civEn, age);
+        expect(exp.invalidFields.some((f) => f.param === 'u'), `${civEn}@${age} explicit u=24`).toBe(true);
+      }
+      // B1: 无 u 从城堡切封建自动写 u=4，切回鞑靼保持省略 u 并解析为 24
+      const toFeudal = patchArabiaHillShared(new URLSearchParams('civ=' + civEn + '&age=3'), { age: 2 }, civEn, 3, CORE, trees);
+      expect(toFeudal.nextSp.get('age')).toBe('2');
+      expect(toFeudal.nextSp.get('u')).toBe('4');
+      expect(parseArabiaHillQuery(toFeudal.nextSp, CORE, trees, civEn, 2).invalidFields).toEqual([]);
+
+      const toTatars = patchArabiaHillShared(new URLSearchParams('civ=' + civEn + '&age=3'), { civ: 'Tatars' }, civEn, 3, CORE, trees);
+      expect(toTatars.nextSp.has('u')).toBe(false);
+      expect(parseArabiaHillQuery(toTatars.nextSp, CORE, trees, 'Tatars', 3).state.unitId).toBe(24);
+
+      // B4: 跨专题默认切入落到 u=4（步弓手）
+      expect(resolveColdTopicDefaultExtra('arabia', 'hill-control', civEn, 3, CORE, trees).extra.u).toBe('4');
+      expect(resolveColdTopicDefaultExtra('arabia', 'hill-control', civEn, 4, CORE, trees).extra.u).toBe('4');
+    }
   });
 });

@@ -100,7 +100,7 @@ export function resolveColdTopicDefaultExtra(
   if (!core || !trees) return { extra: {}, note: '' };
   if (map === 'arabia' && topic === 'hill-control') {
     if (!unitUsableInAgeLight(core, trees, civ, 24, age)) {
-      const candidates = age === 2 ? [4, 7, 448, 93, 75] : [38, 39, 6, 4];
+      const candidates = age === 2 ? [4, 7, 448, 93, 75] : [4, 6, 39, 38];
       const hit = candidates.find((id) => unitUsableInAgeLight(core, trees, civ, id, age));
       if (hit !== undefined) return { extra: { u: String(hit) }, note: '' };
     }

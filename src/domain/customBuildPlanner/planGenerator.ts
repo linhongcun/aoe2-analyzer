@@ -21,6 +21,8 @@ import {
 } from './planAdvanced';
 import { appendImperialStages, imperialPrereqIds } from './planImperial';
 import {
+  campLabelForTask,
+  campMeasureForTask,
   castlePrereqIds,
   castleResearchSplit,
   createPlanWriter,
@@ -59,7 +61,7 @@ export function generateCandidatePlan(
   const finalVils = goal.targetAge === 4 ? Math.max(imperialClick + freeAtImperial, landingTotal) : Math.max(castleClick + freeAtCastle, landingTotal);
   const freeCampBuildings = [...goal.opening.startingBuildings, ...goal.opening.deferredOnFirstTc.bonusBuildings];
   const writer = createPlanWriter(goal.civ, goal.opening.townCenterCount, freeCampBuildings);
-  const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce } = writer;
+  const { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, bindFreeCamp, campOnce } = writer;
   const builderPlans: BuilderPlan[] = [];
   const autoFreeTechs = precomputed ? precomputed.autoFreeTechs : new Set(freeEcoTechIds(eco, goal.civ, goal.targetAge, goal.simParams.team));
   const campPhysics = precomputed ? precomputed.campPhysics : buildCivCampPhysicsSnapshot(eco, goal, [...new Set([...goal.techs.effectiveEcoTechs, ...autoFreeTechs])]);
@@ -124,16 +126,21 @@ export function generateCandidatePlan(
   const earlyWood = noHouses && goal.targetAge === 2 ? 2 : isChinese ? 3 : 4;
   if (lowPostTcWood) {
     const hasWoodCamp = (builtCounts.get(562) ?? 0) > 0 || (builtCounts.get(1808) ?? 0) > 0 || (builtCounts.get(2556) ?? 0) > 0;
+    if (hasWoodCamp) bindFreeCamp('wood');
     if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
     const wantPreWood = Math.max(3, 5 - alloc.wood);
     const preWood = Math.min(wantPreWood, room());
-    if (preWood > 0) addQueue(preWood, 'wood', hasWoodCamp ? '补充伐木村民备料。' : '先补充伐木村民积攒首座伐木场木材。');
+    if (preWood > 0) addQueue(preWood, 'wood', hasWoodCamp ? '补充伐木村民备料。' : `先补充伐木村民积攒首${campMeasureForTask(goal.civ, 'wood')}${campLabelForTask(goal.civ, 'wood')}木材。`);
     if (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0) {
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '补充吃肉村民并引第二头野猪。', lureActsForDark());
     }
-    if (!hasWoodCamp && room() > 0) addQueue(1, 'wood', '木材就绪后建伐木场并继续伐木。', campOnce('wood'));
+    if (!hasWoodCamp && room() > 0) addQueue(1, 'wood', `木材就绪后建${campLabelForTask(goal.civ, 'wood')}并继续伐木。`, campOnce('wood'));
   } else {
-    addQueue(Math.min(earlyWood, room()), 'wood', '新村民去伐木并建伐木场。', campOnce('wood'));
+    const usedFreeWood = bindFreeCamp('wood');
+    const woodActs = usedFreeWood ? [] : campOnce('wood');
+    const woodCamp = campLabelForTask(goal.civ, 'wood');
+    const woodNote = woodActs.length > 0 ? `新村民去伐木并建${woodCamp}。` : usedFreeWood ? `新村民用开局免费${woodCamp}伐木。` : `新村民用已有${woodCamp}伐木。`;
+    addQueue(Math.min(earlyWood, room()), 'wood', woodNote, woodActs);
     if (goal.mapFood.boar > 0) addQueue(Math.min(1, room()), 'boar', '一名村民引第一头野猪。', [{ type: 'lure', target: 'boar' }]);
   }
   const berryTask: Task = goal.mapFood.berries > 0 ? 'berries' : 'hunt';
@@ -177,13 +184,13 @@ export function generateCandidatePlan(
 
   if (lowPostTcWood) {
     if (onlyLoomGold && room() > 0) addQueue(1, 'gold', '提前派 1 名村民采金备足织布机黄金。');
-    if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '先派村民采浆果等待磨坊木材。');
-    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊并继续采浆果。', campOnce('berries'));
+    if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', `先派村民采浆果等待${campLabelForTask(goal.civ, 'berries')}木材。`);
+    if (room() > 0) addQueue(Math.min(1, room()), berryTask, `木材就绪后建${campLabelForTask(goal.civ, 'berries')}并继续采浆果。`, campOnce('berries'));
     if (goal.mapFood.berries > 0 && room() > 0) addQueue(Math.min(2, room()), 'berries', '补充浆果采集村民。');
   } else if (goal.targetAge >= 3) {
     if (isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '中国低起始木先补吃肉村民再建磨坊。', lureActsForDark());
-    addQueue(Math.min(1, room()), berryTask, '建磨坊并开始采浆果。', campOnce('berries'));
+    addQueue(Math.min(1, room()), berryTask, `建${campLabelForTask(goal.civ, 'berries')}并开始采浆果。`, campOnce('berries'));
     if (!isChinese && (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0))
       addQueue(Math.min(2, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '补充吃肉村民并继续引猪推鹿。', lureActsForDark());
     const preBerry = wantStonePre && params.stoneStartVil <= 15 ? 2 : 3;
@@ -191,7 +198,7 @@ export function generateCandidatePlan(
   } else {
     if (goal.mapFood.boar > 1 || goal.mapFood.deerCount > 0)
       addQueue(Math.min(isChinese ? 3 : 4, room()), goal.mapFood.boar > 0 ? 'boar' : 'hunt', '优先集中吃肉并引第二头野猪。', lureActsForDark());
-    if (room() > 0) addQueue(Math.min(1, room()), berryTask, '木材就绪后建磨坊补足封建前置。', campOnce('berries'));
+    if (room() > 0) addQueue(Math.min(1, room()), berryTask, `木材就绪后建${campLabelForTask(goal.civ, 'berries')}补足封建前置。`, campOnce('berries'));
     if (goal.mapFood.berries > 0 && click >= 21 && room() > 0) addQueue(Math.min(3, room()), 'berries', '高人口点封前补充浆果采集村民。');
   }
 
@@ -306,7 +313,7 @@ export function generateCandidatePlan(
       ...(feudalResearchSplit.gold > 0 ? campOnce('gold') : []),
       ...(feudalResearchSplit.stone > 0 ? campOnce('stone') : []),
     ];
-    if (postBarracksCamps.length > 0) addSame('兵营开工后补建采矿营地。', postBarracksCamps);
+    if (postBarracksCamps.length > 0) addSame(`兵营开工后补建${campLabelForTask(goal.civ, 'gold')}。`, postBarracksCamps);
   }
   const remTransition = Math.max(0, params.transitionFarms - state.transitionFarmsPlanned);
   if (goal.targetAge === 2 && remTransition >= 1) {

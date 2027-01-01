@@ -65,6 +65,20 @@ function campIdForTask(civ: string, task: CampResourceTask): number {
   return normalizeCivBuilding(civ, baseId).building;
 }
 
+export function campLabelForTask(civ: string, task: CampResourceTask): string {
+  switch (campIdForTask(civ, task)) {
+    case 2556: return '聚落';
+    case 1808: return '骡车';
+    case 1734: return '大庄园';
+    case 68: return '磨坊';
+    case 562: return '伐木场';
+    default: return '采矿营地';
+  }
+}
+
+export const campMeasureForTask = (civ: string, task: CampResourceTask): '辆' | '座' =>
+  campIdForTask(civ, task) === 1808 ? '辆' : '座';
+
 function normalizeCampTaskArg(kind: CampResourceTask | 'mill' | 'lumber' | 'mining'): CampResourceTask {
   if (kind === 'mill') return 'berries';
   if (kind === 'lumber') return 'wood';
@@ -272,20 +286,21 @@ export function createPlanWriter(civ: string, startTcCount = 1, freeStartingCamp
       left -= batch;
     }
   };
+  const bindFreeCamp = (task: CampResourceTask): boolean => {
+    const freeIdx = freeUnboundCamps.findIndex((bid) => canBuildingServeCampTask(bid, task));
+    if (freeIdx < 0) return false;
+    freeUnboundCamps.splice(freeIdx, 1);
+    plannedCampsByTask[task] += 1;
+    return true;
+  };
   const campOnce = (kind: CampResourceTask | 'mill' | 'lumber' | 'mining'): Action[] => {
     const task = normalizeCampTaskArg(kind);
-    if (plannedCampsByTask[task] > 0) return [];
-    const freeIdx = freeUnboundCamps.findIndex((bid) => canBuildingServeCampTask(bid, task));
-    if (freeIdx >= 0) {
-      freeUnboundCamps.splice(freeIdx, 1);
-      plannedCampsByTask[task] += 1;
-      return [];
-    }
+    if (plannedCampsByTask[task] > 0 || bindFreeCamp(task)) return [];
     const id = campIdForTask(civ, task);
     return [{ type: 'build', building: id, campTask: task }];
   };
   const plannedCampCount = (task: CampResourceTask): number => plannedCampsByTask[task];
-  return { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, campOnce, plannedCampCount };
+  return { steps, alloc, builtCounts, state, emit, addQueue, addSame, safeMove, safeTransfer, addGradualFarms, bindFreeCamp, campOnce, plannedCampCount };
 }
 
 export function planHeavyReturn(

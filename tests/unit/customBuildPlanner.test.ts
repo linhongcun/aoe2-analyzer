@@ -15,6 +15,7 @@ import {
   normalizeCivBuilding, planCustomBuild, solveCustomBuildPlan,
   validateCustomBuildGoal, type CustomBuildGoal, type CustomBuildPlannerContext, type CustomSimOptions,
 } from '../../src/domain/customBuildPlanner';
+import { campLabelForTask, campMeasureForTask, createPlanWriter } from '../../src/domain/customBuildPlanner/planHelpers';
 
 let ctx: CustomBuildPlannerContext;
 const eco = ecoRaw as unknown as EcoData;
@@ -327,5 +328,76 @@ describe('代表路线、市场/封建过渡/直帝与仿真力学', () => {
     const plain2 = simulateBuild(plainOrder, 'Generic', eco, ups, { autoHouses: true });
     expect([plainOrder.id, plain1.anomalies.some((a) => a.type === 'timeout'), plain2.anomalies.some((a) => a.type === 'timeout')]).toEqual([plainOrder.id, false, false]);
     assertExactTimeline(simulateBuild(plainOrder, 'Generic', eco, ups, {}), plain1, 'plain-repeat');
+  }, 20_000);
+
+  it('7 国替换营地文案/量词、B2/B3、P1-1 格鲁吉亚免费赠车与 P1-2 图皮已有聚落', () => {
+    const stdCases: readonly (readonly [string, string, string, string, '辆' | '座'])[] = [
+      ['Georgians', '骡车', '磨坊', '骡车', '辆'],
+      ['Armenians', '骡车', '磨坊', '骡车', '辆'],
+      ['Poles', '伐木场', '大庄园', '采矿营地', '座'],
+      ['Incas', '聚落', '聚落', '聚落', '座'],
+      ['Mapuche', '聚落', '聚落', '聚落', '座'],
+      ['Muisca', '聚落', '聚落', '聚落', '座'],
+      ['Tupi', '聚落', '聚落', '聚落', '座'],
+    ];
+    for (const [civ, wLab, bLab, gLab, wMeas] of stdCases) {
+      expect([campLabelForTask(civ, 'wood'), campLabelForTask(civ, 'berries'), campLabelForTask(civ, 'gold'), campMeasureForTask(civ, 'wood')], civ).toEqual([wLab, bLab, gLab, wMeas]);
+      const std = planCustomBuild(ctx, goal({ civ, targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 4, buildingId: 87, count: 1 }], opening: DEFAULT_INITIAL_SETUP_CONFIG }));
+      const notes = (std.order?.steps ?? []).map((s) => s.note ?? '');
+      if (civ === 'Georgians') expect(notes).toContain('新村民用开局免费骡车伐木。');
+      else expect(notes).toContain(`新村民去伐木并建${wLab}。`);
+      expect(notes.some((n) => n.includes(`建${bLab}`))).toBe(true);
+      const gold21 = planCustomBuild(ctx, goal({ civ, targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 4, buildingId: 87, count: 1 }], overrides: { feudalClickVils: 21, goldStartVil: 22 } }));
+      expect((gold21.order?.steps ?? []).map((s) => s.note ?? '')).toContain(`兵营开工后补建${gLab}。`);
+      if (civ === 'Georgians' || civ === 'Armenians') expect(notes.some((n) => /伐木场|采矿营地/.test(n)), civ).toBe(false);
+      else if (civ !== 'Poles') expect(notes.some((n) => /伐木场|磨坊|采矿营地/.test(n)), civ).toBe(false);
+    }
+
+    // B2: 亚美尼亚低起始木首辆骡车
+    const armLow = planCustomBuild(ctx, goal({ civ: 'Armenians', targetAge: 2, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 4, buildingId: 87, count: 1 }], opening: { version: 1, preset: 'standard', overrides: { wood: 50 } } }));
+    expect((armLow.order?.steps ?? []).map((s) => s.note ?? '')).toContain('先补充伐木村民积攒首辆骡车木材。');
+    expect((armLow.order?.steps ?? []).map((s) => s.note ?? '')).toContain('木材就绪后建骡车并继续伐木。');
+
+    // 中国专属分支保持不动
+    const chiCastle = planCustomBuild(ctx, goal({ civ: 'Chinese', targetAge: 3, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }));
+    expect((chiCastle.order?.steps ?? []).map((s) => s.note ?? '')).toContain('中国低起始木先补吃肉村民再建磨坊。');
+
+    // bindFreeCamp 不放宽普通营地去重；付费木车 + 1 辆未绑定免费车时，两次绑定依次返回 true/false
+    const fw = createPlanWriter('Franks', 1, []);
+    fw.emit(1, [gAct('wood', 1), { type: 'build', building: 562, campTask: 'wood' }], 'w');
+    expect(fw.campOnce('wood')).toEqual([]);
+    fw.emit(1, [gAct('gold', 1), { type: 'build', building: 584, campTask: 'gold' }], 'g');
+    expect(fw.campOnce('gold')).toEqual([]);
+
+    const gw = createPlanWriter('Georgians', 0, [1808]);
+    gw.emit(1, [gAct('wood', 1), { type: 'build', building: 1808, campTask: 'wood' }], 'paid-wood');
+    expect([gw.bindFreeCamp('wood'), gw.bindFreeCamp('wood'), gw.plannedCampCount('wood')]).toEqual([true, false, 2]);
+    expect(gw.campOnce('gold')).toEqual([{ type: 'build', building: 1808, campTask: 'gold' }]);
+
+    // P1-1: 格鲁吉亚 0-TC 200W/100S 与 300W/100S 对照
+    const geo0 = (wood: number) => planCustomBuild(ctx, goal({
+      civ: 'Georgians', targetAge: 2, milestoneBuildings: [{ buildingId: 87, count: 1 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 4, buildingId: 87, count: 1 }],
+      opening: { version: 1, preset: 'standard', overrides: { townCenterCount: 0, villagers: 3, scouts: 0, food: 200, wood, gold: 100, stone: 100 } },
+    }));
+    const geo200 = geo0(200);
+    const geo200Step0Pay = (geo200.timeline?.cashflowEvents ?? []).find((e) => e.stepIndex === 0 && e.kind === 'build_foundation' && e.entityId === 1808);
+    expect([geo200.status, geo200Step0Pay?.delta.food, geo200Step0Pay?.delta.wood]).toEqual(['feasible', -20, -80]);
+    expect(geo200.order?.steps.some((s) => s.actions.some((a) => a.type === 'build' && a.building === 1808 && a.campTask === 'gold'))).toBe(true);
+    expect(geo200.timeline?.customTrace?.landingEffectiveCamps).toEqual({ wood: 2, gold: 1, stone: 0 });
+    const geo300 = geo0(300);
+    expect([geo300.status, geo300.timeline?.customTrace?.landingEffectiveCamps]).toEqual(['feasible', { wood: 1, gold: 1, stone: 0 }]);
+
+    // P1-2: 图皮 0-TC 500W/0S（首步扣 125W、第 5 步 0 建造且输出「新村民用已有聚落伐木。」、全单 0「免费」）
+    const tupi500 = planCustomBuild(ctx, goal({
+      civ: 'Tupi', targetAge: 2, milestoneBuildings: [{ buildingId: 87, count: 1 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }, { unitId: 4, buildingId: 87, count: 1 }],
+      opening: { version: 1, preset: 'standard', overrides: { townCenterCount: 0, villagers: 3, scouts: 0, food: 200, wood: 500, gold: 100, stone: 0 } },
+    }));
+    const tupiPay = (tupi500.timeline?.cashflowEvents ?? []).find((e) => e.stepIndex === 0 && e.kind === 'build_foundation' && e.entityId === 2556);
+    expect([tupi500.status, tupiPay?.delta.wood]).toEqual(['feasible', -125]);
+    const tupiStep5 = tupi500.order?.steps[4];
+    expect([tupiStep5?.actions.some((a) => a.type === 'build'), tupiStep5?.note]).toEqual([false, '新村民用已有聚落伐木。']);
+    expect((tupi500.order?.steps ?? []).some((s) => (s.note ?? '').includes('免费'))).toBe(false);
   }, 20_000);
 });
