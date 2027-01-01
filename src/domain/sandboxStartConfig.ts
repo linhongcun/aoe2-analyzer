@@ -35,7 +35,7 @@ const cloneStock = (s: Readonly<Stock>): Stock => ({ food: s.food, wood: s.wood,
 function filterAge1TimelineRows(eco: EcoData, civ: string, scope: ReturnType<typeof simScope>): EffectRow[] {
   const uniqueMayanTree = hasUniqueMayanTree(eco);
   const uniqueMayanTeam = (eco.civEco.Mayans ?? []).filter((r) => r.source === 'team').length === 1;
-  return (eco.civEco[civ] ?? []).filter(
+  return (Object.hasOwn(eco.civEco, civ) ? (eco.civEco[civ] ?? []) : []).filter(
     (r) => r.age === 1 && r.source !== 'team' && !isGsEcoRow(r) && mechanismRowAllowed(r, scope, uniqueMayanTree) && mechanismTeamRowAllowed(r, scope, uniqueMayanTeam) && techAtomicOk(r, scope),
   );
 }
@@ -56,7 +56,7 @@ function calcDarkBuildingCost(eco: EcoData, civ: string, m: Mods, buildingId: nu
         ? Math.round((mul?.all ?? 1) * (mul?.[r] ?? 1) * buildingWood * 1e6) / 1e6
         : (mul?.all ?? 1) * (mul?.[r] ?? 1) * (r === 'stone' ? (buildingStone ?? 1) : 1) * (mayanWall ?? 1);
     }
-    const decision = civDiscountFactors(buildingId, civ, 1)?.[RES_NAME[r]];
+    const decision = civByEn(civ) ? civDiscountFactors(buildingId, civ, 1)?.[RES_NAME[r]] : undefined;
     if (decision && factor !== undefined && !(decision.factor === 1 && decision.accumulated === 1)) factor = alignAggregatedFactor(factor, decision);
     const extra = add?.[r];
     out[r] = applyAggregatedResource(out[r], { ...(extra !== undefined ? { add: extra } : {}), ...(factor !== undefined ? { factor } : {}) }, false);
@@ -121,7 +121,7 @@ function deriveCivDarkState(civ: string, tcCount: 0 | 1, eco: EcoData) {
 
 function stockForPreset(preset: StartConditionPresetId, civDeltas: Readonly<Stock>, firstTcCost: Readonly<Stock>): { stock: Stock; nomadSupply: Stock } {
   if (preset === 'zero') return { stock: zeroStock(), nomadSupply: zeroStock() };
-  const base = preset === 'nomad' ? STANDARD_BASE_STOCK : START_PRESET_META_BY_ID[preset].baseStock;
+  const base = preset === 'nomad' || !Object.hasOwn(START_PRESET_META_BY_ID, preset) ? STANDARD_BASE_STOCK : START_PRESET_META_BY_ID[preset].baseStock;
   const add = preset === 'nomad' ? firstTcCost : zeroStock();
   return {
     stock: {
@@ -139,8 +139,10 @@ export function resolveOpeningState(input: {
   readonly core?: Pick<Core, 'unitById'>; readonly eco?: EcoData; readonly tier?: 'min' | 'typical' | 'max';
 }): ResolvedOpeningState {
   const eco = input.eco ?? (ECO as unknown as EcoData), tier = input.tier ?? 'typical';
-  const config = input.config ? cloneInitialSetupConfig(input.config) : DEFAULT_INITIAL_SETUP_CONFIG;
-  const meta = START_PRESET_META_BY_ID[config.preset];
+  const rawConfig = input.config ? cloneInitialSetupConfig(input.config) : DEFAULT_INITIAL_SETUP_CONFIG;
+  const preset: StartConditionPresetId = Object.hasOwn(START_PRESET_META_BY_ID, rawConfig.preset) ? rawConfig.preset : 'standard';
+  const config: InitialSetupConfig = preset === rawConfig.preset ? rawConfig : { ...rawConfig, preset };
+  const meta = START_PRESET_META_BY_ID[preset];
   const civ = input.civ === 'Generic' || civByEn(input.civ) ? input.civ : 'Generic';
   const effectiveMapId = input.effectiveMapId;
 

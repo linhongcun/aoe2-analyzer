@@ -129,12 +129,14 @@ export function validateHarassmentEvents(raw: unknown): { ok: true; value: Haras
 
 export function encodeHarassmentParam(events?: readonly HarassmentEvent[]): string {
   if (!events?.length) return '';
-  return events.map((ev) => {
-    if (ev.type === 'raid_shelter') return `rs:${ev.atSec}:${TASK_TO_CODE[ev.task]}:${ev.count}:${ev.durationSec}`;
+  return events.flatMap((ev) => {
+    if (ev.type === 'raid_shelter') {
+      return Object.hasOwn(TASK_TO_CODE, ev.task) ? [`rs:${ev.atSec}:${TASK_TO_CODE[ev.task]}:${ev.count}:${ev.durationSec}`] : [];
+    }
     const strat = ev.campStrategy === 'walk_tc' ? 't' : 'c', site = ev.targetSite === 'third' ? '3' : '2';
     const sec = ev.secondaryGoldToTcTiles !== undefined ? fmtTileNum(ev.secondaryGoldToTcTiles) : '';
     const walk = ev.relocateWalkTiles !== undefined ? fmtTileNum(ev.relocateWalkTiles) : '';
-    return walk ? `gr:${ev.atSec}:${strat}:${site}:${sec}:${walk}` : sec ? `gr:${ev.atSec}:${strat}:${site}:${sec}` : site === '3' ? `gr:${ev.atSec}:${strat}:3` : `gr:${ev.atSec}:${strat}`;
+    return [walk ? `gr:${ev.atSec}:${strat}:${site}:${sec}:${walk}` : sec ? `gr:${ev.atSec}:${strat}:${site}:${sec}` : site === '3' ? `gr:${ev.atSec}:${strat}:3` : `gr:${ev.atSec}:${strat}`];
   }).join(',');
 }
 
@@ -154,7 +156,8 @@ export function decodeHarassmentParam(
     if (kind === 'rs') {
       if (parts.length !== 5) { pushUnique(notices, `外部骚扰项「${token}」格式无效，已移除该子项。`); continue; }
       const atSec = parseIntInRange(parts[1], HARASSMENT_BOUNDS.atSec.min, HARASSMENT_BOUNDS.atSec.max);
-      const task = CODE_TO_TASK[parts[2]!];
+      const rawTask = parts[2]!;
+      const task = Object.hasOwn(CODE_TO_TASK, rawTask) ? CODE_TO_TASK[rawTask] : undefined;
       const count = parseIntInRange(parts[3], HARASSMENT_BOUNDS.count.min, HARASSMENT_BOUNDS.count.max);
       const durationSec = parseIntInRange(parts[4], HARASSMENT_BOUNDS.durationSec.min, HARASSMENT_BOUNDS.durationSec.max);
       if (atSec === null || !task || count === null || durationSec === null) { pushUnique(notices, `外部骚扰项「${token}」参数无效或越界，已移除该子项。`); continue; }
@@ -202,7 +205,7 @@ export function decodeHarassmentAbOverride(
 
 export function summarizeHarassmentEvent(ev: HarassmentEvent): string {
   const clock = formatHarassmentClock(ev.atSec);
-  if (ev.type === 'raid_shelter') return `${clock} ${HARASSMENT_TASK_LABELS_ZH[ev.task]}${ev.count}人躲TC ${ev.durationSec}秒`;
+  if (ev.type === 'raid_shelter') return Object.hasOwn(HARASSMENT_TASK_LABELS_ZH, ev.task) ? `${clock} ${HARASSMENT_TASK_LABELS_ZH[ev.task]}${ev.count}人躲TC ${ev.durationSec}秒` : '';
   return `${clock} ${ev.targetSite === 'third' ? '转墙外三金' : '转次金'}（${ev.campStrategy === 'walk_tc' ? '回TC' : '补新营'}）`;
 }
 

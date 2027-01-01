@@ -79,7 +79,7 @@ const CONTEXT_BUILDERS: Readonly<Record<string, (eco: EcoData) => Partial<Mechan
 
 export const mechanismContext = (eco: EcoData, civ?: string): MechanismContext => ({
   weiRewards: null,
-  ...CONTEXT_BUILDERS[civ ?? '']?.(eco),
+  ...(civ && Object.hasOwn(CONTEXT_BUILDERS, civ) ? CONTEXT_BUILDERS[civ]?.(eco) : undefined),
 });
 
 export function prepareMechanismBuildOrder(order: BuildOrder, civ: string, eco: EcoData): BuildOrder {

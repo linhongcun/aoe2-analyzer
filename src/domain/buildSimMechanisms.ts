@@ -261,7 +261,8 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
   },
 };
 const DEFAULT_MECHANISM: CivMechanism = { source: { status: 'legacy', patch: DATA_PATCH.build } };
-export const civMechanism = (civ?: string): CivMechanism => CIV_MECHANISMS[civ ?? ''] ?? DEFAULT_MECHANISM;
+export const civMechanism = (civ?: string): CivMechanism =>
+  (civ !== undefined && Object.hasOwn(CIV_MECHANISMS, civ) ? CIV_MECHANISMS[civ] : undefined) ?? DEFAULT_MECHANISM;
 export const mechanismAssumptions = (civ: string, input: Assumptions): string[] => {
   const model = civMechanism(civ);
   const ctx = input.ctx ?? model.civContext?.(input.eco) ?? { reasons: [] };
@@ -354,8 +355,8 @@ export function resolveBuilderMultiplier(scope: Scope, rows: readonly EffectRow[
 export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: number, scope?: Scope, team = false): number {
   const bp = eco.buildingPop;
   const key = String(buildingId);
-  const civAdd = bp?.civAdd?.[civ]?.buildings?.[key] ?? 0;
-  const teamAdd = team ? (bp?.team?.[civ]?.[key] ?? 0) : 0;
+  const civAdd = bp?.civAdd && Object.hasOwn(bp.civAdd, civ) ? (bp.civAdd[civ]?.buildings?.[key] ?? 0) : 0;
+  const teamAdd = team && bp?.team && Object.hasOwn(bp.team, civ) ? (bp.team[civ]?.[key] ?? 0) : 0;
   if (buildingId === 70) return (bp?.base?.['70'] ?? 5) + civAdd + teamAdd;
   if (buildingId === 2556) {
     if (civ === 'Mapuche' && scope) return (civMechanism(civ).buildingPopulation?.(scope, 2556) ?? 0) + teamAdd;

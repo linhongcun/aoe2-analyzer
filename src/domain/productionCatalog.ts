@@ -259,7 +259,7 @@ export function freeProductionTechs(ctx: ProductionContext, config: Pick<Product
   const key = `${config.civ}:${config.age}`;
   const cached = cache.get(key);
   if (cached) return new Set(cached);
-  const entries = (DAT.civs[config.civ]?.bonus ?? []).filter((r) => r.age <= config.age);
+  const entries = (Object.hasOwn(DAT.civs, config.civ) ? (DAT.civs[config.civ]?.bonus ?? []) : []).filter((r) => r.age <= config.age);
   const zeroes = entries.flatMap((r) => r.eco).filter((e) => e.tid !== undefined && e.op === 'set' && e.v === 0);
   const resName: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
   const result = new Set(

@@ -66,7 +66,7 @@ export function decodeStartQueryGroup(sp: URLSearchParams, effectiveMapId: strin
   }
   for (const key of startKeysInUrl) {
     if (sp.getAll(key).length > 1) {
-      const label = KEY_LABEL_ZH[key] ?? key;
+      const label = (Object.hasOwn(KEY_LABEL_ZH, key) ? KEY_LABEL_ZH[key] : undefined) ?? key;
       return failStart({ code: 'duplicate_key', fieldLabelZh: label, messageZh: `链接里的${label}出现了两次。` });
     }
   }
@@ -77,7 +77,7 @@ export function decodeStartQueryGroup(sp: URLSearchParams, effectiveMapId: strin
   }
   const rawSv = sp.get('sv'), rawSp = sp.get('sp');
   if (!rawSv || !rawSp) return failStart({ code: 'missing_version_or_preset', messageZh: '链接缺少开局版本或档位。' });
-  const preset = CODE_TO_PRESET[rawSp];
+  const preset = Object.hasOwn(CODE_TO_PRESET, rawSp) ? CODE_TO_PRESET[rawSp] : undefined;
   if (rawSv !== String(START_CONFIG_SCHEMA_VERSION) || !preset) {
     return failStart({ code: 'unknown_version_or_preset', messageZh: '无法识别链接中的开局版本或档位。' });
   }
@@ -110,7 +110,7 @@ export function decodeStartQueryGroup(sp: URLSearchParams, effectiveMapId: strin
 export function encodeStartQueryGroup(sp: URLSearchParams, opening: InitialSetupConfig): void {
   if (isDefaultStandardOpening(opening)) return;
   sp.set('sv', String(opening.version));
-  sp.set('sp', PRESET_TO_CODE[opening.preset]);
+  sp.set('sp', Object.hasOwn(PRESET_TO_CODE, opening.preset) ? PRESET_TO_CODE[opening.preset] : PRESET_TO_CODE.standard);
   for (const [key, field] of OVERRIDE_KEY_SPECS) {
     const v = opening.overrides[field];
     if (v !== undefined) sp.set(key, String(v));
