@@ -138,7 +138,7 @@ describe('全站 56 文明 bonusUsage 接入「阵容新增费用」与机制派
     expect([generator.has('data/game/army_cost_usage.json'), generator.has('src/data/armyCostUsage.ts'), generator.has('src/domain/bonusUsage.ts')]).toEqual([false, false, false]);
 
     const derived = (ex: Readonly<Record<string, string>>) => CIV_MECHANISM_KEYS.filter((c) => !Object.hasOwn(ex, c));
-    expect([CIV_MECHANISM_KEYS.length, derived(PARITY_EXCLUDED).length, derived(BONUS_USAGE_EXCLUDED).length, BONUS_USAGE_CIVS]).toEqual([20, 13, 11, derived(BONUS_USAGE_EXCLUDED)]);
+    expect([CIV_MECHANISM_KEYS.length, derived(PARITY_EXCLUDED).length, derived(BONUS_USAGE_EXCLUDED).length, BONUS_USAGE_CIVS]).toEqual([23, 13, 12, derived(BONUS_USAGE_EXCLUDED)]);
     for (const c of [...Object.keys(PARITY_EXCLUDED), ...Object.keys(BONUS_USAGE_EXCLUDED)]) expect(CIV_MECHANISM_KEYS).toContain(c);
   }, 60_000);
 });

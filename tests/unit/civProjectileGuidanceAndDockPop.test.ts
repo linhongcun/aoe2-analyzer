@@ -8,10 +8,16 @@ import unitsJson from '../../data/game/units.json';
 // @ts-expect-error 纯 JS 构建插件脚本，无类型声明
 import { dataSlicesPlugin, stripEffectsAuditFields } from '../../scripts/vite-data-slices.mjs';
 import { buildOrders } from '../../src/data/buildOrders';
+import { civs, loadTrees } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { BuildOrder } from '../../src/domain/buildOrder';
-import { simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
-import { resolveCivBuildingPop } from '../../src/domain/buildSimMechanisms';
+import { resolveCivBuildingQuote, simulateBuild, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { simScope } from '../../src/domain/buildSimCoverage';
+import { civMechanism, resolveCivBuildingPop } from '../../src/domain/buildSimMechanisms';
+import { prepareMechanismBuildOrder } from '../../src/domain/buildSimMechanismMeta';
+import { planCustomBuild } from '../../src/domain/customBuildPlanner';
+import { settlementBuildingReady, settlementResearchSites } from '../../src/domain/mapucheEconomy';
+import { SLAVIC_TEAM_NOTE } from '../../src/domain/slavicEconomy';
 import { DAT } from '../../src/domain/datEffects';
 import { collectDuelUnmodeled } from '../../src/domain/duelUnmodeled';
 import { runSim2d, SIM2D_DEFAULT_SEED } from '../../src/domain/sim2d';
@@ -358,4 +364,182 @@ describe('文明级炮舰追踪提速、船坞跨时代工效与团队船坞人�
     expect(builtJson.civs.Gurjaras!.fresh['2']).toEqual({ ok: false });
     expect(builtJson.civProjectileGuidance).toEqual({ Spanish: { '420': 3.5, '691': 3.5 } });
   });
+
+  it('建筑人口真源（base/team/波兰防双算）、斯拉夫与图皮团队省房、法兰克防双算及南美4国聚落统一（issue 2788）', async () => {
+    const trees = await loadTrees();
+    const plannerCtx = { core: CORE, trees, eco: ECO };
+    const maa = buildOrders.find((b) => b.id === 'maa-archers-18')!;
+    const drushFc = buildOrders.find((b) => b.id === 'drush-fc')!;
+
+    // 1) base / Poles fail-closed / Slavs 12 / Tupi 7 (不含城堡 82 于斯拉夫、不含哨站 598 于图皮)
+    expect([
+      resolveCivBuildingPop(ECO, 'Generic', 82),
+      resolveCivBuildingPop(ECO, 'Generic', 1251),
+      resolveCivBuildingPop(ECO, 'Generic', 1665),
+      resolveCivBuildingQuote('Franks', ECO, 82, 3).popBonus,
+      resolveCivBuildingQuote('Bulgarians', ECO, 1251, 3).popBonus,
+    ]).toEqual([20, 20, 0, 20, 20]);
+
+    const polesScope = simScope(ECO, buildOrders, 'Poles');
+    expect(resolveCivBuildingPop(ECO, 'Poles', 1734, polesScope)).toBe(5);
+    const no793Eco: EcoData = structuredClone(ECO);
+    no793Eco.civEco.Poles = no793Eco.civEco.Poles!.filter((r) => (r as { tech?: number }).tech !== 793);
+    const no793Scope = simScope(no793Eco, buildOrders, 'Poles');
+    expect(resolveCivBuildingPop(no793Eco, 'Poles', 1734, no793Scope)).toBe(0);
+
+    const slavIds = [10, 12, 14, 20, 49, 86, 87, 101, 132, 150, 153, 498] as const;
+    for (const bid of slavIds) {
+      expect(resolveCivBuildingPop(ECO, 'Slavs', bid, undefined, false)).toBe(0);
+      expect(resolveCivBuildingPop(ECO, 'Slavs', bid, undefined, true)).toBe(5);
+    }
+    expect(resolveCivBuildingPop(ECO, 'Slavs', 82, undefined, true)).toBe(20);
+    expect(SLAVIC_TEAM_NOTE).toContain('开启团队时军事建筑 +5 人口已按数据计入');
+    expect(simulateBuild(maa, 'Slavs', ECO, UPS, { walkTiles: 4, team: true }).model.assumptions).not.toContain(SLAVIC_TEAM_NOTE);
+
+    for (const bid of [79, 234, 235, 236, 1665] as const) {
+      expect(resolveCivBuildingPop(ECO, 'Tupi', bid, undefined, false)).toBe(0);
+      expect(resolveCivBuildingPop(ECO, 'Tupi', bid, undefined, true)).toBe(10);
+    }
+    expect([
+      resolveCivBuildingPop(ECO, 'Tupi', 82, undefined, false),
+      resolveCivBuildingPop(ECO, 'Tupi', 82, undefined, true),
+      resolveCivBuildingPop(ECO, 'Tupi', 1251, undefined, false),
+      resolveCivBuildingPop(ECO, 'Tupi', 1251, undefined, true),
+      resolveCivBuildingPop(ECO, 'Tupi', 598, undefined, true),
+    ]).toEqual([20, 30, 20, 30, 0]);
+
+    // 2) 斯拉夫 team=true 省房（空升级表 110→145 / 全量 UPS 80→115，drush-fc 8→7，双马厩 9→6）
+    const slMaaEmptyOff = simulateBuild(maa, 'Slavs', ECO, {}, { walkTiles: 4, team: false });
+    const slMaaEmptyOn = simulateBuild(maa, 'Slavs', ECO, {}, { walkTiles: 4, team: true });
+    expect([slMaaEmptyOff.housePaidAt.length, slMaaEmptyOn.housePaidAt.length, slMaaEmptyOff.steps.at(-1)!.stock.wood, slMaaEmptyOn.steps.at(-1)!.stock.wood]).toEqual([6, 5, 110, 145]);
+    const slMaaFullOff = simulateBuild(maa, 'Slavs', ECO, UPS, { walkTiles: 4, team: false });
+    const slMaaFullOn = simulateBuild(maa, 'Slavs', ECO, UPS, { walkTiles: 4, team: true });
+    expect([slMaaFullOff.housePaidAt.length, slMaaFullOn.housePaidAt.length, slMaaFullOff.steps.at(-1)!.stock.wood, slMaaFullOn.steps.at(-1)!.stock.wood]).toEqual([6, 5, 80, 115]);
+    const slFcOff = simulateBuild(drushFc, 'Slavs', ECO, UPS, { walkTiles: 4, team: false });
+    const slFcOn = simulateBuild(drushFc, 'Slavs', ECO, UPS, { walkTiles: 4, team: true });
+    expect([slFcOff.housePaidAt.length, slFcOn.housePaidAt.length, slFcOff.steps.at(-1)!.pop.cap, slFcOn.steps.at(-1)!.pop.cap]).toEqual([8, 7, 45, 50]);
+
+    const slStGoal = (team: boolean) => ({
+      schemaVersion: 1 as const,
+      civ: 'Slavs',
+      targetAge: 3,
+      milestoneBuildings: [{ buildingId: 101, count: 2 }],
+      steadyProduction: [{ unitId: 38, buildingId: 101, count: 2 }],
+      simParams: { walkTiles: 4, autoHouses: true, team },
+      horizonSec: 1200,
+    });
+    const slStOff = planCustomBuild(plannerCtx, slStGoal(false));
+    const slStOn = planCustomBuild(plannerCtx, slStGoal(true));
+    expect([slStOff.timeline!.housePaidAt.length, slStOn.timeline!.housePaidAt.length, slStOff.timeline!.steps.at(-1)!.pop.cap, slStOn.timeline!.steps.at(-1)!.pop.cap]).toEqual([9, 6, 40, 50]);
+
+    // 3) 法兰克拍堡防双算（完整显式输入 + 受控反例对比旧 buildingPop {82:20, 1251:20}）
+    const frGoal = {
+      schemaVersion: 1 as const,
+      civ: 'Franks',
+      targetAge: 3,
+      milestoneBuildings: [{ buildingId: 82, count: 1 }],
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 38, buildingId: 101, count: 1 },
+      ],
+      simParams: { walkTiles: 4, autoHouses: true, team: false },
+      horizonSec: 1650,
+    };
+    const frRes = planCustomBuild(plannerCtx, frGoal);
+    expect(frRes.simOptions?.buildingPop).toEqual({});
+    expect(frRes.timeline?.housePaidAt.length).toBe(12);
+    const frDefaultDouble = simulateBuild(frRes.order!, 'Franks', ECO, UPS, frGoal.simParams, { ...frRes.simOptions!, buildingPop: { 82: 20, 1251: 20 } });
+    expect(frDefaultDouble.housePaidAt.length).toBe(9);
+    const frIter1 = planCustomBuild(plannerCtx, { ...frGoal, maxIterations: 1 });
+    const frReplayClean = simulateBuild(frIter1.order!, 'Franks', ECO, UPS, frGoal.simParams, frIter1.simOptions);
+    const frReplayDouble = simulateBuild(frIter1.order!, 'Franks', ECO, UPS, frGoal.simParams, { ...frIter1.simOptions!, buildingPop: { 82: 20, 1251: 20 } });
+    expect([frReplayClean.housePaidAt.length, frReplayDouble.housePaidAt.length]).toEqual([11, 7]);
+
+    // 4) 图皮落塔/落堡（完整 goal、生产单位、科技、时间窗口）
+    const tpTowerGoal = (team: boolean) => ({
+      schemaVersion: 1 as const,
+      civ: 'Tupi',
+      targetAge: 2,
+      milestoneBuildings: [{ buildingId: 79, count: 1 }],
+      steadyProduction: [{ unitId: 4, buildingId: 87, count: 2 }],
+      simParams: { walkTiles: 4, autoHouses: true, team },
+      horizonSec: 900,
+    });
+    expect([
+      planCustomBuild(plannerCtx, tpTowerGoal(false)).timeline!.housePaidAt.length,
+      planCustomBuild(plannerCtx, tpTowerGoal(true)).timeline!.housePaidAt.length,
+    ]).toEqual([5, 3]);
+
+    const tpCastle1Goal = (team: boolean) => ({
+      schemaVersion: 1 as const,
+      civ: 'Tupi',
+      targetAge: 3,
+      milestoneBuildings: [{ buildingId: 82, count: 1 }],
+      steadyProduction: [{ unitId: 4, buildingId: 87, count: 2 }],
+      simParams: { walkTiles: 4, autoHouses: true, team },
+      horizonSec: 1800,
+    });
+    const tc1Off = planCustomBuild(plannerCtx, tpCastle1Goal(false));
+    const tc1On = planCustomBuild(plannerCtx, tpCastle1Goal(true));
+    expect([tc1Off.timeline!.housePaidAt.length, tc1On.timeline!.housePaidAt.length]).toEqual([4, 3]);
+    expect([tc1Off.milestones!.castleReach?.at, tc1On.milestones!.castleReach?.at]).toEqual([expect.closeTo(1097.2, 1), expect.closeTo(1097.2, 1)]);
+
+    const tpCastle2Goal = (team: boolean) => ({
+      schemaVersion: 1 as const,
+      civ: 'Tupi',
+      targetAge: 3,
+      milestoneBuildings: [{ buildingId: 82, count: 1 }],
+      steadyProduction: [
+        { unitId: 83, buildingId: 109, count: 1 },
+        { unitId: 24, buildingId: 87, count: 2 },
+      ],
+      techs: { ecoTechs: [202] },
+      simParams: { walkTiles: 4, autoHouses: true, team },
+      horizonSec: 1800,
+    });
+    const tc2Off = planCustomBuild(plannerCtx, tpCastle2Goal(false));
+    const tc2On = planCustomBuild(plannerCtx, tpCastle2Goal(true));
+    expect([tc2Off.timeline!.housePaidAt.length, tc2On.timeline!.housePaidAt.length]).toEqual([12, 10]);
+    expect([tc2Off.milestones!.castleReach?.at, tc2On.milestones!.castleReach?.at]).toEqual([expect.closeTo(1142.1, 1), expect.closeTo(1142.1, 1)]);
+
+    // 5) 南美 4 国聚落 2556 统一 + 其余 52 国零误注入 + 马普切 fail-closed
+    const settlementExpected = [
+      ['Incas', 125, 10, 4, 75, 105],
+      ['Mapuche', 125, 5, 4, 40, 105],
+      ['Muisca', 84, 5, 4, 40, 228],
+      ['Tupi', 125, 5, 4, 40, 110],
+    ] as const;
+    for (const [civ, costWood, pop, houses, cap, endWood] of settlementExpected) {
+      if (civ !== 'Mapuche') expect(civMechanism(civ).buildingPopulation).toBeUndefined();
+      for (const bo of buildOrders) {
+        const prepared = prepareMechanismBuildOrder(bo, civ, ECO);
+        const ids = prepared.steps.flatMap((s) => s.actions.filter((a) => a.type === 'build').map((a) => a.building));
+        expect(ids.filter((id) => [68, 562, 584].includes(id)), `${civ}/${bo.id} old camps`).toHaveLength(0);
+        expect(ids.filter((id) => id === 2556).length, `${civ}/${bo.id} settlements`).toBeGreaterThan(0);
+      }
+      const q = resolveCivBuildingQuote(civ, ECO, 2556, 1);
+      expect([q.cost.wood, q.popBonus], civ).toEqual([costWood, pop]);
+      const res = simulateBuild(maa, civ, ECO, {}, { walkTiles: 4 });
+      expect([res.housePaidAt.length, res.steps.at(-1)!.pop.cap, res.steps.at(-1)!.stock.wood], civ).toEqual([houses, cap, endWood]);
+      expect(res.buildingsDone.filter((b) => [68, 562, 584].includes(b.building))).toHaveLength(0);
+      expect(res.buildingsDone.filter((b) => b.building === 2556).length).toBeGreaterThan(0);
+    }
+    const noMpEco: EcoData = { ...ECO, mapucheInfrastructure: undefined };
+    for (const bo of buildOrders) {
+      expect(prepareMechanismBuildOrder(bo, 'Mapuche', noMpEco)).toBe(bo);
+    }
+    for (const c of civs.map((x) => x.en).filter((en) => !['Incas', 'Mapuche', 'Muisca', 'Tupi'].includes(en))) {
+      for (const bo of buildOrders) {
+        const ids = prepareMechanismBuildOrder(bo, c, ECO).steps.flatMap((s) => s.actions.filter((a) => a.type === 'build').map((a) => a.building));
+        expect(ids, `${c}/${bo.id}`).not.toContain(2556);
+      }
+    }
+    for (const tid of [14, 202, 203, 55, 182, 278, 221, 279]) {
+      expect(settlementResearchSites(ECO, tid), `tech ${tid}`).toEqual([2556]);
+    }
+    for (const bid of [50, 1187, 84]) {
+      expect(settlementBuildingReady(undefined, bid, 1, new Map())).toBe(false);
+      expect(settlementBuildingReady(undefined, bid, 1, new Map([[2556, 1]]))).toBe(true);
+    }
+  }, 15_000);
 });

@@ -266,6 +266,8 @@ describe('骚扰模拟：守恒、算例 ①②③、重叠免疫与转次金状
     expect(arRel.harassmentReport!.outsideThirdGoldMinedGross).toBe(0);
     expect(resolveCivBuildingQuote('Japanese', ECO, normalizeMiningDropOffBuilding('Japanese').buildingId, 1).cost.wood).toBe(50);
     expect(resolveCivBuildingQuote('Armenians', ECO, normalizeMiningDropOffBuilding('Armenians').buildingId, 1).cost).toEqual({ food: 15, wood: 60, gold: 0, stone: 0 });
+    expect(normalizeMiningDropOffBuilding('Incas').popBonus).toBe(10);
+    expect(['Mapuche', 'Muisca', 'Tupi'].map((c) => normalizeMiningDropOffBuilding(c).popBonus)).toEqual([5, 5, 5]);
     expect(describeCivMiningCamp('Mapuche', resolveCivBuildingQuote('Mapuche', ECO, normalizeMiningDropOffBuilding('Mapuche').buildingId, 1))).toBeTruthy();
   });
 });

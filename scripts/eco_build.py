@@ -652,16 +652,26 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
     }
 
 
-def build_building_pop(d, dat_civ, civ_en):
+def build_building_pop(d, dat_civ, civ_en, blds=None):
     """从固定 .dat 确定性提取基础建筑人口上限与文明/团队自动人口增量，仅写入顶层 buildingPop。"""
     u_units = d['Civs'][1]['Units']
     techs = d['Techs']
-    base_ids = (70, 109, 1734, 2556)
+    base_ids = (70, 82, 109, 1251, 1734, 2556)
     base = {}
     for bid in base_ids:
-        if bid >= len(u_units):
+        if bid >= len(u_units) or u_units[bid] is None:
             raise ValueError('缺少建筑单位 %d 的 PopSpace 数据' % bid)
         base[str(bid)] = _require_pos_int(u_units[bid].get('PopSpace'), 'Units[%d].PopSpace' % bid)
+
+    if blds is None:
+        blds = json.loads((ROOT / 'data/game/buildings.json').read_text(encoding='utf-8'))
+    catalog_bld_ids = {b['id'] for b in blds}
+    for bid in sorted(catalog_bld_ids):
+        if bid >= len(u_units) or u_units[bid] is None:
+            raise ValueError('目录建筑 %d 在 .dat 中不存在' % bid)
+        ps = u_units[bid].get('PopSpace') or 0
+        if ps > 0 and bid not in base_ids:
+            raise ValueError('检测到未登记正人口目录建筑 %d (PopSpace=%r)' % (bid, ps))
 
     inca_id = dat_civ.get('Incas')
     if inca_id is None:
@@ -713,6 +723,66 @@ def build_building_pop(d, dat_civ, civ_en):
         if civ_team_pop:
             team[en] = civ_team_pop
 
+    team_tech_specs = (
+        (721, 'Slavs'),
+        (1403, 'Tupi'),
+    )
+    registered_team_techs = {tid for tid, _ in team_tech_specs}
+    for tid, expected_en in team_tech_specs:
+        cid = dat_civ.get(expected_en)
+        if cid is None:
+            raise ValueError('未找到团队建筑人口文明 ID：%s' % expected_en)
+        t = techs[tid]
+        t_reqs = [x for x in t.get('RequiredTechs', []) if x >= 0]
+        if tid == 721 and t['EffectID'] < 0 and t['Civ'] == cid and t['ResearchLocation'] <= 0 and not t_reqs:
+            continue
+        if t['Civ'] != cid or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or t_reqs:
+            raise ValueError('Tech %d (%s) 团队建筑人口科技归属或前置校验失败：%r' % (tid, expected_en, t))
+        civ_team_pop = dict(team.get(expected_en, {}))
+        seen_c21 = False
+        for c in eff(d, t['EffectID']):
+            if c.get('C') != 21:
+                continue
+            seen_c21 = True
+            if c.get('Type') != 10:
+                raise ValueError('Tech %d (%s) 团队建筑人口命令类型非法：%r' % (tid, expected_en, c))
+            a, b_cls = c.get('A'), c.get('B')
+            if type(a) is int and a >= 0 and b_cls == -1:
+                targets = [a]
+            elif a == -1 and type(b_cls) is int and b_cls >= 0:
+                targets = sorted(i for i in catalog_bld_ids if u_units[i] is not None and u_units[i].get('Class') == b_cls)
+                if not targets:
+                    raise ValueError('Tech %d (%s) 类别 %d 与目录建筑交集为空：%r' % (tid, expected_en, b_cls, c))
+            else:
+                raise ValueError('Tech %d (%s) 团队建筑人口目标非法：%r' % (tid, expected_en, c))
+            for bid in targets:
+                if type(bid) is not int or bid < 0 or bid >= len(u_units) or u_units[bid] is None:
+                    raise ValueError('Tech %d (%s) 建筑 ID 非法：%r' % (tid, expected_en, bid))
+                raw_base = u_units[bid].get('PopSpace')
+                base_pop = 0 if raw_base is None else raw_base
+                if isinstance(base_pop, bool) or not isinstance(base_pop, (int, float)) or not math.isfinite(base_pop) or int(base_pop) != base_pop or base_pop < 0:
+                    raise ValueError('Tech %d (%s) 建筑 %d 基础人口非法：%r' % (tid, expected_en, bid, raw_base))
+                d_val = _require_pos_int(c.get('D'), 'Tech %d (%s) building %d D' % (tid, expected_en, bid))
+                net = d_val - int(base_pop)
+                if net <= 0:
+                    raise ValueError('Tech %d (%s) 建筑 %d 设定人口 %d 不大于基础人口 %d' % (tid, expected_en, bid, d_val, int(base_pop)))
+                bid_key = str(bid)
+                if bid_key in civ_team_pop:
+                    raise ValueError('Tech %d (%s) 存在重复建筑人口目标 %d：%r' % (tid, expected_en, bid, c))
+                civ_team_pop[bid_key] = net
+        if not seen_c21 or not civ_team_pop:
+            raise ValueError('Tech %d (%s) 缺少 C=21 团队建筑人口命令' % (tid, expected_en))
+        team[expected_en] = civ_team_pop
+
+    for tid, t in enumerate(techs):
+        if t['Civ'] <= 0 or t['ResearchLocation'] > 0 or t['EffectID'] < 0 or '+ BL' in t['Name']:
+            continue
+        if tid in registered_team_techs:
+            continue
+        for c in eff(d, t['EffectID']):
+            if c.get('Type') in (10, 14, 15) and c.get('C') == 21:
+                raise ValueError('检测到未登记的自动团队建筑人口科技 Tech %d (Civ %d, cmd=%r)' % (tid, t['Civ'], c))
+
     return {
         'base': base,
         'civAdd': {
@@ -724,6 +794,43 @@ def build_building_pop(d, dat_civ, civ_en):
         },
         'team': team,
     }
+
+
+def validate_building_pop(block):
+    """CLI 与单测入口的严格 fail-closed 校验，绝不在 eco_build.main() 内部调用以兼容 #197 合成篡改测试。"""
+    if not isinstance(block, dict) or set(block.keys()) != {'base', 'civAdd', 'team'}:
+        raise ValueError('buildingPop 顶层键集合不符：%r' % (list(block.keys()) if isinstance(block, dict) else block,))
+    base = block['base']
+    expected_base = {'70', '82', '109', '1251', '1734', '2556'}
+    if not isinstance(base, dict) or set(base.keys()) != expected_base:
+        raise ValueError('buildingPop.base 键集合不符：%r' % (base,))
+    for k, v in base.items():
+        _require_pos_int(v, 'buildingPop.base.%s' % k)
+    civ_add = block['civAdd']
+    if not isinstance(civ_add, dict) or set(civ_add.keys()) != {'Incas'}:
+        raise ValueError('buildingPop.civAdd 键集合不符：%r' % (civ_add,))
+    inca = civ_add['Incas']
+    if not isinstance(inca, dict) or inca.get('tech') != 495 or type(inca.get('effectId')) is not int or inca['effectId'] < 0:
+        raise ValueError('buildingPop.civAdd.Incas 非法：%r' % (inca,))
+    inca_b = inca.get('buildings')
+    if not isinstance(inca_b, dict) or set(inca_b.keys()) != {'70', '2556'}:
+        raise ValueError('buildingPop.civAdd.Incas.buildings 非法：%r' % (inca_b,))
+    for k, v in inca_b.items():
+        _require_pos_int(v, 'buildingPop.civAdd.Incas.buildings.%s' % k)
+    team = block['team']
+    expected_team = {
+        'Dravidians': {'45', '47', '51', '133', '1189'},
+        'Slavs': {'10', '12', '14', '20', '49', '86', '87', '101', '132', '150', '153', '498'},
+        'Tupi': {'79', '82', '234', '235', '236', '1251', '1665'},
+    }
+    if not isinstance(team, dict) or set(team.keys()) != set(expected_team.keys()):
+        raise ValueError('buildingPop.team 文明集合不符：%r' % (list(team.keys()) if isinstance(team, dict) else team,))
+    for civ_name, exp_keys in expected_team.items():
+        entries = team[civ_name]
+        if not isinstance(entries, dict) or set(entries.keys()) != exp_keys:
+            raise ValueError('buildingPop.team.%s 建筑键集合不符：%r' % (civ_name, entries))
+        for k, v in entries.items():
+            _require_pos_int(v, 'buildingPop.team.%s.%s' % (civ_name, k))
 
 
 def validate_civ_supply(block):
@@ -1170,7 +1277,7 @@ def main():
         pre = [r for r in T[i]['RequiredTechs'] if r >= 0 and r not in (101, 102, 103, 104)]
         out['ageReq'][str(a)] = {'tech': i, 'req': req(pre[0]) if pre else None}
     out['civSupply'] = build_civ_supply(d, civ_en, dat_civ, age_of)
-    out['buildingPop'] = build_building_pop(d, dat_civ, civ_en)
+    out['buildingPop'] = build_building_pop(d, dat_civ, civ_en, blds)
     # 键序排序：与 units.json 的排序解耦，输出确定
     (ROOT / 'data/game/eco.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), sort_keys=True))
 
@@ -1190,4 +1297,6 @@ def main():
 
 
 if __name__ == '__main__':
-    validate_civ_supply(main()['civSupply'])
+    built = main()
+    validate_civ_supply(built['civSupply'])
+    validate_building_pop(built['buildingPop'])

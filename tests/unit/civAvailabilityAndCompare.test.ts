@@ -204,7 +204,7 @@ describe('#42 & #799 Build-sim civ mechanics: Huns, Spanish, Goths, v0.6/v0.7 ci
     expect(reach('feudal-drush-18', 'Malay', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Malay', 'feudal', without('Malay', 634)));
     expect(reach('feudal-drush-18', 'Italians', 'feudal')).toBeLessThan(reach('feudal-drush-18', 'Italians', 'feudal', noTree('Italians')));
     expect(reach('fast-castle-boom', 'Danes', 'feudal')).toBeLessThan(reach('fast-castle-boom', 'Danes', 'feudal', without('Danes', 1494)));
-    expect([reach('drush-fc', 'Incas', 'feudal'), reach('drush-fc', 'Incas', 'castle')]).toEqual([expect.closeTo(776.4, 1), expect.closeTo(1070.1, 1)]);
+    expect([reach('drush-fc', 'Incas', 'feudal'), reach('drush-fc', 'Incas', 'castle')]).toEqual([expect.closeTo(777.2, 1), expect.closeTo(1070.1, 1)]);
     const persF = runBuild('fast-castle-boom', 'Persians').ageUps.find((a) => a.age === 'feudal')!;
     expect(Math.abs(persF.reachAt - persF.clickAt - 130 / 1.05)).toBeLessThanOrEqual(0.11);
 

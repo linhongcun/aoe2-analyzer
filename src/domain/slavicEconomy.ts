@@ -27,7 +27,7 @@ export interface SlavicContext {
 }
 export const SLAVIC_FARM_NOTE = '农田按田内走动折损与斯拉夫供给上限校准计入';
 export const SLAVIC_FARM_DETAIL = '斯拉夫农田计入田内走动、边缘回仓与供给上限（+15%）；经典模板不模拟食物池启动、耗尽与续种。';
-export const SLAVIC_TEAM_NOTE = '团队军事建筑提供人口未模拟';
+export const SLAVIC_TEAM_NOTE = '团队加成，默认单人不计（开启团队时军事建筑 +5 人口已按数据计入）';
 export const SLAVIC_SOURCE_REASON = '斯拉夫农田或加成缺少完整已核来源，未计入';
 
 const PHYSICAL = stdFarmPhysical(23);

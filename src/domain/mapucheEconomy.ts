@@ -176,8 +176,15 @@ export function mapucheRowClass(
   return row.tech === 1381 ? { kind: 'handled' } : { kind: 'irrelevant', reason: MAPUCHE_TRAIN_NOTE };
 }
 
+export const SETTLEMENT_CIV_SET: ReadonlySet<string> = new Set(['Incas', 'Mapuche', 'Muisca', 'Tupi']);
+
 export function mapucheBuildOrder(order: BuildOrder, civ: string, eco: EcoData): BuildOrder {
   if (civ !== 'Mapuche' || !mapucheContext(eco).infrastructure) return order;
+  return settlementBuildOrder(order, civ, eco);
+}
+
+export function settlementBuildOrder(order: BuildOrder, civ: string, eco: EcoData): BuildOrder {
+  if (!SETTLEMENT_CIV_SET.has(civ) || !eco.buildings[2556]) return order;
   let changed = false;
   const steps = order.steps.map((step) => {
     const actions = step.actions.map((action) => {
@@ -192,6 +199,13 @@ export function mapucheBuildOrder(order: BuildOrder, civ: string, eco: EcoData):
   });
   return changed ? { ...order, steps } : order;
 }
+
+export function settlementResearchSites(eco: EcoData, tech: number): readonly number[] {
+  return CAMP_RESEARCH_SITES[tech]?.map(([site]) => site!).filter((site) => ![68, 562, 584, 1808].includes(site)) ?? [eco.techs[tech]?.at ?? -1];
+}
+
+export const settlementBuildingReady = (_scope: unknown, id: number, _age: number, built: ReadonlyMap<number, number>): boolean =>
+  ![50, 1187, 84].includes(id) || (built.get(2556) ?? 0) > 0;
 
 export function mapucheResearchSites(eco: EcoData, tech: number, scope?: { mapuche?: MapucheContext }): readonly number[] {
   const context = scope?.mapuche ?? mapucheContext(eco);

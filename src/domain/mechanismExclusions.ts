@@ -9,6 +9,9 @@ export const PARITY_EXCLUDED: Readonly<Record<string, string>> = {
   Poles: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
   Gurjaras: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
   Mapuche: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
+  Incas: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
+  Muisca: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
+  Tupi: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
   Chinese: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
   Jurchens: 'parity special 列表只覆盖 issue 197 后续批次；该文明由通用 metadata/timeline 快照覆盖',
   Franks: 'parity special 列表不单列；freeResearchOnce 由通用快照覆盖',
@@ -24,4 +27,6 @@ export const BONUS_USAGE_EXCLUDED: Readonly<Record<string, string>> = {
   Tatars: '牧羊配对走 assumptions，未进逐条科技清单',
   Mayans: '资源配对/骑兵模板走 assumptions，未进逐条科技清单',
   Franks: 'freeResearchOnce 没有逐条科技解释，未进清单',
+  Incas: '共享聚落替换走通用机制，房屋/聚落人口增量仍由 eco.buildingPop.civAdd 驱动，未进逐条科技清单',
+  Tupi: '共享聚落替换走通用机制，团队堡塔人口增量走 team 开关，未进逐条科技清单',
 };

@@ -16,13 +16,19 @@ const FILES = {
   bonusUsage: 'src/domain/bonusSimEval.ts',
   exclusions: 'src/domain/mechanismExclusions.ts',
 };
-const EXPECTED = { mechanisms: 20, notes: 18, simSupport: 14, parity: 13, bonusUsage: 11 };
+const EXPECTED = { mechanisms: 23, notes: 18, simSupport: 14, parity: 13, bonusUsage: 12 };
 const ALLOW = {
   notes: {
+    Incas: '复用共享聚落机制，无专属附注',
+    Muisca: '复用共享聚落机制，无专属附注',
+    Tupi: '复用共享聚落机制，无专属附注',
     Portuguese: '通用行披露（FORAGER_WOOD_NOTE）留在 civSimNotes，不重复进 CIV_NOTES',
     Franks: '只有 freeResearchOnce，没有专属假设/附注',
   },
   simSupport: {
+    Incas: '没有逐文明分支；复用共享聚落机制，由通用分类处理',
+    Muisca: '没有逐文明分支；复用共享聚落机制，由通用分类处理',
+    Tupi: '没有逐文明分支；复用共享聚落机制，由通用分类处理',
     Portuguese: '没有逐文明分支；由通用 classifyCivEffect 分类，无来源原因',
     Shu: '没有逐文明分支；只有 assumptions，由通用分类处理',
     Malians: '没有逐文明分支；只有 assumptions，由通用分类处理',

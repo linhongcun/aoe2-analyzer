@@ -9,7 +9,7 @@ import {
   GURJARA_ACTION_REASON,
   type GurjaraRawTech,
 } from './gurjaraEconomy';
-import { mapucheContext, mapucheRowClass, hasMapucheMarker, MAPUCHE_SOURCE_REASON, type MapucheRawTech } from './mapucheEconomy';
+import { mapucheContext, mapucheRowClass, hasMapucheMarker, MAPUCHE_SOURCE_REASON, SETTLEMENT_CIV_SET, type MapucheRawTech } from './mapucheEconomy';
 import { chineseContext, chineseRowClass, hasChineseMarker, CHINESE_SOURCE_REASON, type ChineseRawTech } from './chineseEconomy';
 import { mechanismContext, mechanismStartingBuildings, prepareMechanismBuildOrder } from './buildSimMechanismMeta';
 import type { BuildOrder } from './buildOrder';
@@ -113,7 +113,13 @@ const HANDLED_ATTR = new Set(['workRate', 'carry', 'trainTime', ...Object.keys(C
 export function simScope(eco: EcoData, bos: BuildOrder[], civ?: string) {
   const context = mechanismContext(eco, civ);
   const { armenians, georgians } = context;
-  if (armenians?.infrastructure || georgians?.infrastructure || context.mapuche?.infrastructure || context.poles?.infrastructure)
+  if (
+    armenians?.infrastructure ||
+    georgians?.infrastructure ||
+    context.mapuche?.infrastructure ||
+    context.poles?.infrastructure ||
+    (civ && civ !== 'Mapuche' && SETTLEMENT_CIV_SET.has(civ) && eco.buildings[2556])
+  )
     bos = bos.map((order) => prepareMechanismBuildOrder(order, civ!, eco));
   const units = new Set<number>([VILLAGER_UNIT_ID]);
   const buildings = new Set<number>([...TC_UNITS, HOUSE_ID, ...FARM_UNITS]);
