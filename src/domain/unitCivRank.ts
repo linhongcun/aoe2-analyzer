@@ -8,6 +8,7 @@ import {
 import { civStatus } from './civStatus';
 import type { VisibleDiscount } from './costDiscount';
 import { clampBonusDamageResistance } from './damageCore';
+import { DAT } from './datEffects';
 import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack, unitIsNonAttackingCaster } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
@@ -139,9 +140,10 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
     const rawPills = [...new Set(detectUnitUnmodeled({ unit: u, civ, age, selectedTechs: selectedTechsForDetect }).map((m) => m.pill))];
 
     const st = civStatus(ctx.trees, civ);
-    for (const t of genericBattleCandidates) if (st['t' + t.id] && militaryTechAge(civ, t.id, t.age) <= age) unionGenericTechs.set(t.id, t);
+    const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) ? DAT.treeDisabled[civ] : undefined;
+    for (const t of genericBattleCandidates) if (st['t' + t.id] && !dis?.includes(t.id) && militaryTechAge(civ, t.id, t.age) <= age) unionGenericTechs.set(t.id, t);
     for (const item of costs) {
-      if (item.tech.type !== 'UniqueTech' && item.tech.age <= age && item.supported && !item.partial && st['t' + item.tech.id] && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) {
+      if (item.tech.type !== 'UniqueTech' && item.tech.age <= age && item.supported && !item.partial && st['t' + item.tech.id] && !dis?.includes(item.tech.id) && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) {
         unionGenericTechs.set(item.tech.id, item.tech);
       }
     }
@@ -173,7 +175,8 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
 
   const unionList = [...unionGenericTechs.values()].sort((a, b) => a.age - b.age || a.id - b.id);
   for (const entry of pending) {
-    entry.row.missingTechs = unionList.filter((t) => !(entry.st['t' + t.id] && militaryTechAge(entry.row.civ, t.id, t.age) <= age)).map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
+    const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, entry.row.civ) ? DAT.treeDisabled[entry.row.civ] : undefined;
+    entry.row.missingTechs = unionList.filter((t) => !(entry.st['t' + t.id] && !dis?.includes(t.id) && militaryTechAge(entry.row.civ, t.id, t.age) <= age)).map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
   }
 
   const commonMechanisms = extractCommonRankTags(pending, (p) => p.rawPills, (p, next) => { p.row.unmodeledPills = next; });

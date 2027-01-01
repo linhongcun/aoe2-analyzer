@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { civByEn, civs, type Core } from '../../../data';
 import { TECH_AKA } from '../../../data/aliases';
@@ -118,7 +118,12 @@ export default function TechDetail() {
     .filter((x): x is readonly [string, string, ChapterSlug] => Boolean(x))
     .map(([itemId, label, slug]) => ({ kind: 'button' as const, id: itemId, label, onClick: () => ctrl.jumpToChapter(slug) }));
 
-  const conflictCivObjs = ctrl.conflictCivs.map((en) => civByEn(en)).filter((c): c is NonNullable<typeof c> => Boolean(c));
+  const conflictGroups = (['tree-only', 'dat-only'] as const)
+    .map((dir) => ({
+      dir,
+      civs: ctrl.conflictEntries.filter((e) => e.direction === dir).map((e) => civByEn(e.civEn)).filter((c): c is NonNullable<typeof c> => Boolean(c)),
+    }))
+    .filter((g) => g.civs.length > 0);
   const notesContent = <TechNotesContent tech={tech} core={core} ageTech={ctrl.ageTech} affectsHref={ctrl.affectsHref} />;
 
   return (
@@ -245,15 +250,22 @@ export default function TechDetail() {
             <TechRelationsSection tech={tech} selectedCiv={ctrl.selectedCiv} selectedAge={ctrl.selectedAge} relations={ctrl.relations} pending={ctrl.researchRes.pending && !ctrl.researchMod} error={ctrl.researchRes.error && !ctrl.researchMod} onRetry={ctrl.handleRetryResearch} />
             <section className="td-section ds-panel" id="tech-civs" aria-label={civsTitle}>
               <CivAvailability entityKey={`tech-${tech.id}`} entityKind="tech" title={civsTitle} headingLevel={2} civs={validCivs} contextCiv={ctrl.selectedCiv || undefined} />
-              {conflictCivObjs.length > 0 && (
+              {conflictGroups.length > 0 && (
                 <div className="td-civ-conflicts ds-subcard" data-t="civ-conflicts">
-                  <p className="td-kicker">
-                    <Icon name="triangle-alert" />
-                    <span>{'目录包含 '}<span className="num nw">{`${conflictCivObjs.length} 个`}</span>{`资格待核的文明：${conflictCivObjs.map((c) => c.zh).join('、')}。`}</span>
-                  </p>
-                  <div className="td-conflict-chips ds-wrap">
-                    {conflictCivObjs.map((c) => <Link key={c.en} className="td-conflict-chip" to={`/civ/${c.en}`}><span>{c.zh}</span><span className="td-badge is-warn">待核</span></Link>)}
-                  </div>
+                  {conflictGroups.map((g, idx) => (
+                    <Fragment key={g.dir}>
+                      <p className="td-kicker" data-t={`civ-conflicts-${g.dir}`}>
+                        <Icon name="triangle-alert" />
+                        <span>
+                          <span className="nw">{g.dir === 'tree-only' ? '目录内有 ' : '目录外有 '}<span className="num nw">{`${g.civs.length} 个文明`}</span>{'待核。'}</span>
+                          <span className="nw">{g.dir === 'tree-only' ? '科技树点亮，研究表禁用。' : '科技树未点亮，研究表未禁用。'}</span>
+                        </span>
+                      </p>
+                      <div className={`td-conflict-chips ds-wrap${idx === 0 && conflictGroups.length > 1 ? ' bar' : ''}`}>
+                        {g.civs.map((c) => <Link key={c.en} className="td-conflict-chip" to={`/civ/${c.en}`}><span className="nw">{c.zh}</span><span className="td-badge is-warn">待核</span></Link>)}
+                      </div>
+                    </Fragment>
+                  ))}
                 </div>
               )}
             </section>

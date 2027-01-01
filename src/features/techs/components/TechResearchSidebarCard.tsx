@@ -153,7 +153,14 @@ export function TechResearchSidebarCard({
             <div className="td-cond-state is-warn" data-t="cond-conflict">
               <span className="td-badge is-warn">资格待核</span>
               <h3>{`${qualification.civZh}的研究资格待核`}</h3>
-              <p className="td-kicker">科技树已点亮，研究表却标为禁用。保留目录记录，暂停报价和试算。</p>
+              <p className="td-kicker">
+                {qualification.conflictDirection === 'dat-only' ? (
+                  <>
+                    {'科技树未点亮，研究表未标为禁用。本页暂停报价和试算，模拟器等工具暂按科技树不计入这项科技。'}
+                    {tech.id === 15 && qualification.civEn === 'Malay' && <><span className="nw">「市场买卖」</span>{'按游戏数据计算，'}<span className="nw">马来</span>{'勾选'}<span className="nw">「已研究行会」</span>{'后，手续费为 '}<span className="num nw">15%</span>{'。'}</>}
+                  </>
+                ) : '科技树已点亮，研究表却标为禁用。保留目录记录，暂停报价和试算。'}
+              </p>
               <div className="td-cond-actions"><button type="button" className="ds-cta-secondary" onClick={focusCivPicker}>改选文明</button></div>
             </div>
           ) : qualification?.status === 'missing-node' ? (

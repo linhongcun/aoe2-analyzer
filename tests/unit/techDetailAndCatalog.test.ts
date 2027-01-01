@@ -79,15 +79,15 @@ const COST_PREVIEW_IDS = [455, 488, 499, 514, 625, 782, 785, 835, 1380, 1496] as
 const POP_PREVIEW_IDS = [834, 924] as const;
 
 describe('科技详情领域引擎：冲突、报价、行内试算、关系、URL 与页头摘要', () => {
-  it('全库 199 项科技摘要/关系/冲突扫描与 7 对资格冲突、199 项页头效果摘要分桶', () => {
+  it('全库 199 项科技摘要/关系/冲突扫描与 11 对双向资格冲突、199 项页头效果摘要分桶', () => {
     expect(CORE.techs).toHaveLength(199);
-    const conflicts: [number, string][] = [];
+    const conflicts: [number, string, string][] = [];
     const leadRows = CORE.techs.map((tech) => {
       const entries = techEffectEntries(tech, CORE.units, CORE.buildings);
       expect(buildTechHeroHighlight(tech, entries, uniqueValidCivs(tech.civs).length, civs.length).label.length).toBeGreaterThan(0);
       expect(techAgeTagLabel(tech).length).toBeGreaterThan(0);
       expect(buildTechRelations(tech, CORE, '', null, trees).catalogNext).toBeInstanceOf(Array);
-      for (const c of detectTechQualificationConflicts(tech, trees)) conflicts.push([tech.id, c]);
+      for (const c of detectTechQualificationConflicts(tech, trees)) conflicts.push([tech.id, c.civEn, c.direction]);
       const lead = buildTechHeroEffectLead(tech, entries);
       expect([lead.text.trim(), lead.badge.trim()].every(Boolean), `${tech.id}`).toBe(true);
       expect(buildTechHeroShortEffect(tech, entries)).toBe(lead.text);
@@ -95,12 +95,12 @@ describe('科技详情领域引擎：冲突、报价、行内试算、关系、U
     });
 
     expect(conflicts.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))).toEqual([
-      [15, 'Bulgarians'], [15, 'Japanese'], [321, 'Bulgarians'], [321, 'Franks'], [321, 'Saracens'], [321, 'Shu'], [910, 'Jurchens'],
+      [15, 'Bulgarians', 'tree-only'], [15, 'Japanese', 'tree-only'], [15, 'Malay', 'dat-only'], [252, 'Mapuche', 'dat-only'], [321, 'Bulgarians', 'tree-only'], [321, 'Franks', 'tree-only'], [321, 'Gurjaras', 'dat-only'], [321, 'Saracens', 'tree-only'], [321, 'Shu', 'tree-only'], [441, 'Shu', 'dat-only'], [910, 'Jurchens', 'tree-only'],
     ]);
-    for (const [techId, civEn] of conflicts) {
+    for (const [techId, civEn, direction] of conflicts) {
       const tech = CORE.techById[techId]!;
       const qual = evaluateTechQualification(tech, civEn, trees, CORE);
-      expect([qual.status, buildTechPriceSchedule(tech, qual, null, null).kind]).toEqual(['conflict', 'paused']);
+      expect([qual.status, qual.conflictDirection, buildTechPriceSchedule(tech, qual, null, null).kind]).toEqual(['conflict', direction, 'paused']);
     }
 
     expect(leadRows.filter((r) => r.lead.kind === 'structured').map((r) => r.tech.id).sort((a, b) => a - b)).toEqual([...STRUCTURED_LEAD_IDS]);
