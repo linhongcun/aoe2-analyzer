@@ -9,28 +9,44 @@ import { handleDynamicImportError } from '../../../shared/utils/chunkRecoveryBro
 
 export type RetryableModuleStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-const JS_URL_RE = /https?:\/\/[^\s'")]+?\.js(?:\?[^\s'")]*)?/i;
+const JS_URL_RE = /https?:\/\/[^\s"'()<>]+\/(?:assets\/[^/\s"'()<>]+\.js|src\/[^\s"'()<>?]+\.tsx?)(?:\?[^\s"'()<>#]*)?/i;
 
-function resolveSameOriginChunkUrl(candidate: string, chunkPattern?: RegExp): string | null {
+function appRelativePathname(pathname: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    const parsed = new URL(candidate, window.location.href);
+    const baseHref = typeof document !== 'undefined' && document.baseURI ? document.baseURI : window.location.href;
+    const baseUrl = new URL('.', baseHref);
+    if (baseUrl.origin !== window.location.origin) return null;
+    if (!pathname.startsWith(baseUrl.pathname)) return null;
+    return `/${pathname.slice(baseUrl.pathname.length)}`;
+  } catch {
+    return null;
+  }
+}
+
+function resolveSameOriginChunkUrl(candidate: string, chunkPattern: RegExp): string | null {
+  if (typeof window === 'undefined' || chunkPattern.global || chunkPattern.sticky) return null;
+  try {
+    const parsed = new URL(candidate);
     if (parsed.origin !== window.location.origin) return null;
-    if (chunkPattern && !chunkPattern.test(parsed.pathname)) return null;
+    const appPath = appRelativePathname(parsed.pathname);
+    if (appPath === null || !/^\/(?:assets\/|src\/)/.test(appPath)) return null;
+    if (!chunkPattern.test(appPath)) return null;
     return parsed.href;
   } catch {
     return null;
   }
 }
 
-function extractFailedChunkUrl(error: unknown, chunkPattern?: RegExp): string | null {
+function extractFailedChunkUrl(error: unknown, chunkPattern: RegExp): string | null {
+  if (chunkPattern.global || chunkPattern.sticky) return null;
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   const match = message ? JS_URL_RE.exec(message) : null;
   if (match?.[0]) {
     const resolved = resolveSameOriginChunkUrl(match[0], chunkPattern);
     if (resolved) return resolved;
   }
-  if (chunkPattern && typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+  if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
     const entries = performance.getEntriesByType('resource');
     for (let i = entries.length - 1; i >= 0; i -= 1) {
       const name = entries[i]?.name;
@@ -42,16 +58,18 @@ function extractFailedChunkUrl(error: unknown, chunkPattern?: RegExp): string | 
   return null;
 }
 
-function withRetryQuery(rawUrl: string, attempt: number): string {
-  const parsed = new URL(rawUrl);
-  parsed.searchParams.set('retry', String(attempt));
-  return parsed.href;
+function withRetryQuery(rawUrl: string, attempt: number): URL {
+  const retryUrl = new URL(rawUrl);
+  retryUrl.search = '';
+  retryUrl.hash = '';
+  retryUrl.searchParams.set('retry', String(attempt));
+  return retryUrl;
 }
 
 export function useRetryableModule<T>(params: {
   readonly enabled: boolean;
   readonly loader: () => Promise<T>;
-  readonly chunkPattern?: RegExp;
+  readonly chunkPattern: RegExp;
 }) {
   const { enabled, loader, chunkPattern } = params;
   const loaderRef = useRef(loader);
@@ -73,10 +91,26 @@ export function useRetryableModule<T>(params: {
     if (!enabled || state.mod !== null || status === 'error') return;
     let live = true;
     const targetUrl = attempt > 0 ? failedUrlRef.current : null;
-    const loadPromise: Promise<T> = targetUrl
-      ? (import(/* @vite-ignore */ withRetryQuery(targetUrl, attempt)) as Promise<T>)
-      : loaderRef.current();
-    loadPromise
+    const loadModule = (): Promise<T> => {
+      if (!targetUrl || typeof window === 'undefined') return loaderRef.current();
+      try {
+        const retryUrl = withRetryQuery(targetUrl, attempt);
+        const appPath = appRelativePathname(retryUrl.pathname);
+        const pattern = patternRef.current;
+        const sameChunkAsset =
+          retryUrl.origin === window.location.origin &&
+          appPath !== null &&
+          /^\/(?:assets\/|src\/)/.test(appPath) &&
+          !pattern.global &&
+          !pattern.sticky &&
+          pattern.test(appPath);
+        if (!sameChunkAsset) return loaderRef.current();
+        return import(/* @vite-ignore */ retryUrl.href) as Promise<T>;
+      } catch {
+        return loaderRef.current();
+      }
+    };
+    loadModule()
       .then((mod) => {
         if (!live) return;
         failedUrlRef.current = null;

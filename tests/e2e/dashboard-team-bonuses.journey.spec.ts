@@ -115,8 +115,8 @@ test('5-state replay separates filter feedback from global 56-civ coverage and l
   await expect(coverage.locator('h3')).toContainText('全部 56 个文明（不随筛选变化）');
   await expect(coverage.locator('.team-coverage-item.is-all')).toContainText('工具已计入');
   await expect(coverage.locator('.team-coverage-item.is-all dd')).toHaveText('27');
-  await expect(coverage.locator('.team-coverage-item.is-part dd')).toHaveText('10');
-  await expect(coverage.locator('.team-coverage-item.is-none dd')).toHaveText('19');
+  await expect(coverage.locator('.team-coverage-item.is-part dd')).toHaveText('11');
+  await expect(coverage.locator('.team-coverage-item.is-none dd')).toHaveText('18');
   await expect(coverage).toContainText('计入状态仅说明站内工具建模覆盖度，不代表实战强弱。');
 
   // State 2: team-trade (3 / 3)
@@ -137,7 +137,7 @@ test('5-state replay separates filter feedback from global 56-civ coverage and l
   await searchInput.press('Enter');
   expect(await readSummaryText(page)).toBe('命中 1 条 已显示 1 条');
   await expect(page.locator('.combat-team-card')).toHaveCount(1);
-  await expect(coverage.locator('.team-coverage-item.is-part dd')).toHaveText('10');
+  await expect(coverage.locator('.team-coverage-item.is-part dd')).toHaveText('11');
 
   // State 4: + water (0 / 0)
   await page.locator('.combat-check-chip').filter({ hasText: '只看水图' }).locator('input').check();
@@ -146,7 +146,7 @@ test('5-state replay separates filter feedback from global 56-civ coverage and l
   await expect(page.locator('.dash-expand-btn')).toHaveCount(0);
   const conds = await page.locator('.team-empty-conditions li').allTextContents();
   expect(conds).toEqual(['适用场景：团战商路', '关键词：西班牙', '只看水图']);
-  await expect(coverage.locator('.team-coverage-item.is-none dd')).toHaveText('19');
+  await expect(coverage.locator('.team-coverage-item.is-none dd')).toHaveText('18');
 
   // State 5: Clear -> 56 / 12 & focus restored cleanly above topbar
   await page.locator('.team-clear-btn').click();
@@ -288,7 +288,7 @@ test.describe('bonusUsage chunk loading/unavailable/retry/ready isolation', () =
       await expect(p.locator('.combat-level-pill.level-pending').first()).toContainText('计入状态加载中');
       const loadCov = (await p.locator('.team-coverage').textContent()) ?? '';
       expect(loadCov).toContain('正在加载全部 56 个文明的计入状态…');
-      expect(loadCov).not.toMatch(/27|10|19|仅文本/);
+      expect(loadCov).not.toMatch(/27|11|18|仅文本/);
 
       // Abort -> unavailable
       shouldAbort = true;
@@ -298,7 +298,7 @@ test.describe('bonusUsage chunk loading/unavailable/retry/ready isolation', () =
       await expect(p.locator('.combat-level-pill.level-pending').first()).toContainText('计入状态暂不可用');
       const errCov = (await p.locator('.team-coverage').textContent()) ?? '';
       expect(errCov).toContain('全部 56 个文明的计入状态暂不可用');
-      expect(errCov).not.toMatch(/27|10|19|仅文本/);
+      expect(errCov).not.toMatch(/27|11|18|仅文本/);
 
       // Retry -> loading keeps focus on current selected scope button
       shouldAbort = false;
@@ -306,12 +306,12 @@ test.describe('bonusUsage chunk loading/unavailable/retry/ready isolation', () =
       await expect.poll(() => Boolean(release)).toBe(true);
       await expectFocusClearOfTopbar(p, scenario.expectedFocus);
 
-      // Release -> ready restores 27/10/19 and does not steal focus
+      // Release -> ready restores 27/11/18 and does not steal focus
       release!();
       release = null;
       await expect(p.locator('.team-coverage-item.is-all dd')).toHaveText('27');
-      await expect(p.locator('.team-coverage-item.is-part dd')).toHaveText('10');
-      await expect(p.locator('.team-coverage-item.is-none dd')).toHaveText('19');
+      await expect(p.locator('.team-coverage-item.is-part dd')).toHaveText('11');
+      await expect(p.locator('.team-coverage-item.is-none dd')).toHaveText('18');
       await expect(p.locator('.team-fallback-banner')).toHaveCount(0);
       await expect(p.getByRole('group', { name: '适用场景' }).getByRole('button', { name: scenario.expectedFocus })).toBeFocused();
       expect(pageErrors).toEqual([]);

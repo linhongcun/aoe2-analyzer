@@ -2,7 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { isAuditedRelicRetryImport, RELIC_RETRY_CONSUMER, RELIC_RETRY_CONSUMERS, RELIC_RETRY_LITERAL } from './headingScope364RelicAudit';
+import {
+  isAuditedRelicRetryImport,
+  isAuditedRetryableModuleImport,
+  RELIC_RETRY_CONSUMER,
+  RELIC_RETRY_CONSUMERS,
+  RELIC_RETRY_LITERAL,
+  RETRYABLE_MODULE_CONSUMER,
+} from './headingScope364RelicAudit';
 // @ts-expect-error CI policy is a native Node module without a declaration.
 import { duelCssOnly } from '../../scripts/ci-scope.mjs';
 
@@ -29,7 +36,9 @@ function moduleReferences(text: string, path: string) {
             : undefined;
     if (specifier) {
       if (!ts.isStringLiteralLike(specifier)) {
-        if (!isAuditedRelicRetryImport(text, path)) throw new Error(`Nonliteral import in ${path}: consumer scope needs review`);
+        if (!isAuditedRelicRetryImport(text, path) && !isAuditedRetryableModuleImport(text, path)) {
+          throw new Error(`Nonliteral import in ${path}: consumer scope needs review`);
+        }
       } else {
         references.add(specifier.text);
       }
@@ -201,6 +210,95 @@ describe('Duel presentation consumer closure, relic retry AST & local CSS scope'
       expect(source, `${label} fixture must mutate the positive source`).not.toBe(relicSource);
       expect(() => moduleReferences(source, RELIC_RETRY_CONSUMER), label).toThrow(/consumer scope needs review/);
     }
+  });
+
+  it('the retryable sandbox chunk import is admitted only with its 4+1 security guards and strict consumer regexes', () => {
+    const retrySource = readFileSync(RETRYABLE_MODULE_CONSUMER, 'utf8');
+    expect(() => moduleReferences(retrySource, RETRYABLE_MODULE_CONSUMER)).not.toThrow();
+    for (const consumer of ['src/shared/ui/sim/SimPanel.tsx', 'src/shared/ui/RealCost.tsx', 'src/features/builds/custom/useOtherRetry.ts']) {
+      expect(() => moduleReferences(retrySource, consumer), consumer).toThrow(/consumer scope needs review/);
+    }
+
+    const mutations = [
+      ['extra nonliteral import', `${retrySource}\nconst probe = import(extraUrl);\n`],
+      ['arbitrary nonliteral target', retrySource.replace('retryUrl.href) as Promise', 'otherUrl.href) as Promise')],
+      ['optional chunkPattern in hook', retrySource.replace('readonly chunkPattern: RegExp;', 'readonly chunkPattern?: RegExp;')],
+      ['optional chunkPattern in resolver', retrySource.replace('resolveSameOriginChunkUrl(candidate: string, chunkPattern: RegExp)', 'resolveSameOriginChunkUrl(candidate: string, chunkPattern?: RegExp)')],
+      ['optional chunkPattern in extractor', retrySource.replace('extractFailedChunkUrl(error: unknown, chunkPattern: RegExp)', 'extractFailedChunkUrl(error: unknown, chunkPattern?: RegExp)')],
+      ['weakened JS_URL_RE', retrySource.replace('(?:assets\\/[^/\\s"\'()<>]+\\.js|src\\/[^\\s"\'()<>?]+\\.tsx?)', '[^\\s"\'()<>]+\\.js')],
+      ['global flag on JS_URL_RE', retrySource.replace(')?/i;', ')?/gi;')],
+      ['two-arg URL in resolver', retrySource.replace('const parsed = new URL(candidate);', 'const parsed = new URL(candidate, window.location.href);')],
+      ['two-arg URL in withRetryQuery', retrySource.replace('const retryUrl = new URL(rawUrl);', 'const retryUrl = new URL(rawUrl, window.location.href);')],
+      ['removed resolver origin check', retrySource.replace('    if (parsed.origin !== window.location.origin) return null;\n', '')],
+      ['removed base origin check', retrySource.replace('    if (baseUrl.origin !== window.location.origin) return null;\n', '')],
+      ['removed base pathname prefix check', retrySource.replace('    if (!pathname.startsWith(baseUrl.pathname)) return null;\n', '')],
+      ['bypassed appRelativePathname in resolver', retrySource.replace('const appPath = appRelativePathname(parsed.pathname);', 'const appPath = parsed.pathname;')],
+      ['missing search reset', retrySource.replace("  retryUrl.search = '';\n", '')],
+      ['missing hash reset', retrySource.replace("  retryUrl.hash = '';\n", '')],
+      ['search reset after retry set', retrySource.replace("  retryUrl.search = '';\n  retryUrl.hash = '';\n  retryUrl.searchParams.set('retry', String(attempt));", "  retryUrl.searchParams.set('retry', String(attempt));\n  retryUrl.search = '';\n  retryUrl.hash = '';")],
+      ['hash reset after retry set', retrySource.replace("  retryUrl.hash = '';\n  retryUrl.searchParams.set('retry', String(attempt));", "  retryUrl.searchParams.set('retry', String(attempt));\n  retryUrl.hash = '';")],
+      ['extra retryUrl query param', retrySource.replace("  retryUrl.searchParams.set('retry', String(attempt));", "  retryUrl.searchParams.set('x', '1');\n  retryUrl.searchParams.set('retry', String(attempt));")],
+      ['dropped call-site origin guard', retrySource.replace('          retryUrl.origin === window.location.origin &&\n', '')],
+      ['dropped call-site null guard', retrySource.replace('          appPath !== null &&\n', '')],
+      ['dropped call-site prefix guard', retrySource.replace('          /^\\/(?:assets\\/|src\\/)/.test(appPath) &&\n', '')],
+      ['dropped call-site global guard', retrySource.replace('          !pattern.global &&\n', '')],
+      ['dropped call-site sticky guard', retrySource.replace('          !pattern.sticky &&\n', '')],
+      ['dropped call-site pattern test', retrySource.replace(' &&\n          pattern.test(appPath);', ';')],
+      ['mutable sameChunkAsset reassigned', retrySource.replace('const sameChunkAsset =', 'let sameChunkAsset =').replace('        if (!sameChunkAsset)', '        sameChunkAsset = true;\n        if (!sameChunkAsset)')],
+      ['forward entries loop', retrySource.replace('for (let i = entries.length - 1; i >= 0; i -= 1)', 'for (let i = 0; i < entries.length; i += 1)')],
+      ['buffer size mutation', retrySource.replace("performance.getEntriesByType('resource')", "(performance.setResourceTimingBufferSize(999), performance.getEntriesByType('resource'))")],
+      ['buffer clear mutation', retrySource.replace("performance.getEntriesByType('resource')", "(performance.clearResourceTimings(), performance.getEntriesByType('resource'))")],
+      ['forged failedUrlRef write', retrySource.replace('if (captured) failedUrlRef.current = captured;', "failedUrlRef.current = 'https://evil.invalid/assets/a.js';")],
+      ['catch missing loader fallback', retrySource.replace('      } catch {\n        return loaderRef.current();\n      }', '      } catch (err) {\n        return Promise.reject(err);\n      }')],
+    ] as const;
+    for (const [label, mutated] of mutations) {
+      expect(mutated, `${label} fixture must mutate source`).not.toBe(retrySource);
+      expect(() => moduleReferences(mutated, RETRYABLE_MODULE_CONSUMER), label).toThrow(/consumer scope needs review/);
+    }
+
+    const resultSource = readFileSync('src/features/builds/custom/CustomBuildResult.tsx', 'utf8');
+    const resultAst = ts.createSourceFile('CustomBuildResult.tsx', resultSource, ts.ScriptTarget.Latest, true);
+    const regexByName = new Map<string, RegExp>();
+    const collect = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isRegularExpressionLiteral(node.initializer)) {
+        const lit = node.initializer.getText(resultAst);
+        const end = lit.lastIndexOf('/');
+        regexByName.set(node.name.text, new RegExp(lit.slice(1, end), lit.slice(end + 1)));
+      }
+      ts.forEachChild(node, collect);
+    };
+    collect(resultAst);
+
+    for (const [name, prodOk, devOk, nestedBad, noSlashBad, slashHashBad] of [
+      [
+        'CF_CHUNK_RE',
+        '/assets/SandboxCounterfactualTab-BeOuVJN8.js',
+        '/src/features/builds/custom/SandboxCounterfactualTab.tsx',
+        '/assets/sub/SandboxCounterfactualTab-BeOuVJN8.js',
+        'assets/SandboxCounterfactualTab-BeOuVJN8.js',
+        '/assets/SandboxCounterfactualTab-a/b.js',
+      ],
+      [
+        'DUEL_MODAL_CHUNK_RE',
+        '/assets/SandboxDuelExportModal-CMo2p0lH.js',
+        '/src/features/builds/custom/SandboxDuelExportModal.tsx',
+        '/assets/sub/SandboxDuelExportModal-CMo2p0lH.js',
+        'assets/SandboxDuelExportModal-CMo2p0lH.js',
+        '/assets/SandboxDuelExportModal-a/b.js',
+      ],
+    ] as const) {
+      const re = regexByName.get(name);
+      expect(re, name).toBeInstanceOf(RegExp);
+      expect([re!.global, re!.sticky], `${name} flags`).toEqual([false, false]);
+      expect(re!.test(prodOk), `${name} prod`).toBe(true);
+      expect(re!.test(devOk), `${name} dev`).toBe(true);
+      expect(re!.test(nestedBad), `${name} nested`).toBe(false);
+      expect(re!.test(noSlashBad), `${name} noSlash`).toBe(false);
+      expect(re!.test(slashHashBad), `${name} slashHash`).toBe(false);
+      expect(re!.test('/assets/OtherChunk-12345678.js'), `${name} other`).toBe(false);
+    }
+    expect(resultSource).toContain('chunkPattern: CF_CHUNK_RE');
+    expect(resultSource).toContain('chunkPattern: DUEL_MODAL_CHUNK_RE');
   });
 
   it('local CSS requires actual range evidence and every selector stays below #duel', () => {

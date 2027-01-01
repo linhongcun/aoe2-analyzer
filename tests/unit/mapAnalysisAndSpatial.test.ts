@@ -386,6 +386,7 @@ describe('mapModels 16 档懒加载与轻量索引护栏（issue 2624）', () =>
       'src/features/maps/components/MapDetailView.tsx',
       'src/features/maps/components/MapPhysicalWorkbench.tsx',
       'src/features/builds/custom/CustomBuildLoader.tsx',
+      'src/features/builds/BuildOrderList.tsx',
       'src/features/builds/SandboxScienceFooter.tsx',
       'src/domain/mapZoneSummary.ts',
       'src/domain/mapCalibrationSummary.ts',

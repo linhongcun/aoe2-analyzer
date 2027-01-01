@@ -4,7 +4,7 @@
  * 与默认基准单槽缓存完全隔离。
  */
 import type { SandboxPlaybackRate, SandboxReadingTab, SandboxStepFilter } from '../../../domain/sandboxTimelineContract';
-import { cloneCustomBuildDraft, type CustomBuildDraft } from './customBuildCodec';
+import type { CustomBuildDraft } from './customBuildCodec';
 
 export type SandboxResolvedBundleRef =
   | null
@@ -42,7 +42,7 @@ let pendingLegacyCancel = false;
 
 function cloneBundleRef(ref: SandboxResolvedBundleRef): SandboxResolvedBundleRef {
   if (!ref) return null;
-  return { ...ref, bundleDraft: cloneCustomBuildDraft(ref.bundleDraft) };
+  return { ...ref, bundleDraft: structuredClone(ref.bundleDraft) };
 }
 
 function touchEntry(key: string, entry: SandboxHistoryEntrySnapshot): void {
@@ -60,7 +60,7 @@ export function readSandboxHistoryEntry(key: string, search: string): SandboxHis
   if (!entry || entry.search !== search) return null;
   return {
     ...entry,
-    draft: cloneCustomBuildDraft(entry.draft),
+    draft: structuredClone(entry.draft),
     resolvedBundleRef: cloneBundleRef(entry.resolvedBundleRef),
     reading: entry.reading ? { ...entry.reading } : null,
   };
@@ -69,7 +69,7 @@ export function readSandboxHistoryEntry(key: string, search: string): SandboxHis
 export function writeSandboxHistoryEntry(entry: SandboxHistoryEntrySnapshot): void {
   touchEntry(entry.key, {
     ...entry,
-    draft: cloneCustomBuildDraft(entry.draft),
+    draft: structuredClone(entry.draft),
     resolvedBundleRef: cloneBundleRef(entry.resolvedBundleRef),
     reading: entry.reading ? { ...entry.reading } : null,
   });
