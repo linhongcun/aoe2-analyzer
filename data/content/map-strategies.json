@@ -2409,7 +2409,7 @@
               "civ": "Shu",
               "column": "B",
               "summary": "城堡时代按弩手计算；帝王研究弩箭匣后劲弩多射两支近战副箭，靶场出兵无需先建城堡。",
-              "condition": "帝王 · 靶场劲弩配弩箭匣科技",
+              "condition": "城堡至帝王 · 城堡以常规弩手过渡，帝王靶场劲弩于城堡研弩箭匣",
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "蜀步弓系与弩箭匣科技面板",
@@ -2595,6 +2595,7 @@
                 "kind": "civ-bonus",
                 "sourceLabel": "鞑靼高地额外输出加成",
                 "unitIds": [
+                  4,
                   24
                 ],
                 "minAge": 2
@@ -2610,6 +2611,7 @@
                 "kind": "civ-bonus",
                 "sourceLabel": "格鲁吉亚居高承伤减免",
                 "unitIds": [
+                  4,
                   24
                 ],
                 "minAge": 2
@@ -2619,12 +2621,13 @@
             {
               "civ": "Vietnamese",
               "column": "A",
-              "summary": "靶场单位生命值提升，阵地控坡消耗更耐久。",
-              "condition": "全时代对靶场单位自动生效。",
+              "summary": "步弓手与掷矛手生命值提升，阵地控坡消耗更耐久。",
+              "condition": "全时代对步弓手与掷矛手自动生效。",
               "evidenceRef": {
                 "kind": "civ-bonus",
-                "sourceLabel": "越南靶场单位生命加成",
+                "sourceLabel": "越南步弓手与掷矛手生命加成",
                 "unitIds": [
+                  4,
                   24
                 ],
                 "minAge": 2
@@ -2668,6 +2671,7 @@
                 "kind": "civ-bonus",
                 "sourceLabel": "埃塞俄比亚步弓系攻速加成",
                 "unitIds": [
+                  4,
                   24
                 ],
                 "minAge": 2
@@ -2698,6 +2702,7 @@
                 "kind": "civ-bonus",
                 "sourceLabel": "玛雅步弓系造价折扣",
                 "unitIds": [
+                  4,
                   24
                 ],
                 "minAge": 2
@@ -4505,7 +4510,7 @@
               "civ": "Sicilians",
               "column": "A",
               "summary": "有城镇中心时施工大幅加速，三民石墙与木栅栏全场最快。",
-              "condition": "全时代对城墙与建筑施工生效。",
+              "condition": "已有城镇中心时，黑暗时代起对木栅栏等防御工事施工加速 +50%（封建解锁石墙后同享，不含普通经济与军事建筑）。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "西西里施工加速",
@@ -4513,7 +4518,7 @@
                   117,
                   72
                 ],
-                "minAge": 2
+                "minAge": 1
               },
               "participates": "calculated"
             },
@@ -4536,7 +4541,7 @@
               "civ": "Spanish",
               "column": "A",
               "summary": "村民施工速度快于常规文明，抢封窄口更占先手。",
-              "condition": "全时代自动生效。",
+              "condition": "黑暗时代起对木栅栏等建筑施工加速 +30%，封建解锁石墙后同享。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "西班牙施工加速",
@@ -4544,7 +4549,7 @@
                   117,
                   72
                 ],
-                "minAge": 2
+                "minAge": 1
               },
               "participates": "calculated"
             },
@@ -4557,7 +4562,8 @@
                 "kind": "civ-bonus",
                 "sourceLabel": "拜占庭建筑生命加成",
                 "buildingIds": [
-                  117
+                  117,
+                  72
                 ],
                 "minAge": 1
               },
@@ -4568,7 +4574,7 @@
               "civ": "Mayans",
               "column": "A",
               "summary": "团队加成同样适用于己方，木栅栏与石墙费用减半。",
-              "condition": "封建时代起单段木栅栏与石墙自动折半。",
+              "condition": "黑暗时代起木栅栏与木城门费用减半，封建时代解锁石墙与城门后同样减半。",
               "evidenceRef": {
                 "kind": "team-bonus",
                 "sourceLabel": "玛雅团队城墙半价",
@@ -4576,7 +4582,7 @@
                   117,
                   72
                 ],
-                "minAge": 2
+                "minAge": 1
               },
               "participates": "calculated"
             },
@@ -4886,8 +4892,9 @@
               "condition": "城堡时代起于城堡训练飞轮刃投掷手。",
               "evidenceRef": {
                 "kind": "unit",
-                "sourceLabel": "瞿折罗精锐飞轮刃投掷手",
+                "sourceLabel": "瞿折罗飞轮刃投掷手与精锐",
                 "unitIds": [
+                  1741,
                   1743
                 ],
                 "minAge": 3

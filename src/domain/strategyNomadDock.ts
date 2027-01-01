@@ -99,7 +99,9 @@ export interface NomadDockMatrixRow {
   readonly uniqueWarships: readonly string[];
   readonly uniqueWarshipsFull: readonly string[];
   readonly hasGalleon: boolean;
+  readonly hasCarrack: boolean;
   readonly hasFastFireShip: boolean;
+  readonly hasDragonShip: boolean;
   readonly hasHeavyDemoShip: boolean;
   readonly hasShipwright: boolean;
   readonly hasDryDock: boolean;
@@ -394,6 +396,11 @@ export function computeNomadDock(
   };
 }
 
+const DOCK_UNIQUE_LABEL_OVERRIDE: Readonly<Record<number, string>> = {
+  1750: '楼船（达罗毗荼，帝王）',
+  1948: '楼船（东亚攻城舰，帝王）',
+};
+
 function deriveDockUniqueWarships(
   core: Core,
   trees: Trees,
@@ -407,12 +414,12 @@ function deriveDockUniqueWarships(
   for (const cell of dock[3]) {
     if (cell[2] !== 'u' || cell[4] !== 1) continue;
     const uid = cell[3];
-    if (seen.has(uid) || uid === 1302) continue;
+    if (seen.has(uid)) continue;
     const u = core.unitById[uid];
-    if (!u || u.civs.length > 4) continue;
+    if (!u || (u.type !== 'UniqueUnit' && u.type !== 'RegionalUnit')) continue;
     seen.add(uid);
     const ageZh = u.age === 2 ? '封建' : u.age === 3 ? '城堡' : '帝王';
-    const label = `${u.zh}（${ageZh}）`;
+    const label = DOCK_UNIQUE_LABEL_OVERRIDE[uid] ?? `${u.zh}（${ageZh}）`;
     full.push(label);
     if (u.age <= 3 || uid === 1750) base.push(label);
   }
@@ -454,7 +461,9 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
     const hasFireGalley = unitUsableInAge(core, trees, c.en, 1103, 2);
     const unique = deriveDockUniqueWarships(core, trees, c.en);
     const hasGalleon = unitUsableInAge(core, trees, c.en, 442, 4);
+    const hasCarrack = unitUsableInAge(core, trees, c.en, 2628, 4);
     const hasFastFireShip = unitUsableInAge(core, trees, c.en, 532, 4);
+    const hasDragonShip = unitUsableInAge(core, trees, c.en, 1302, 4);
     const hasHeavyDemoShip = unitUsableInAge(core, trees, c.en, 528, 4);
     const hasShipwright = techUsableInAge(core, trees, c.en, 373, 4);
     const hasDryDock = techUsableInAge(core, trees, c.en, 375, 4);
@@ -464,9 +473,10 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
     const colB = rates
       ? `${rates.foodPerShipPerMin.toFixed(2)} 食/分${payback4Min !== null ? ` · 回本 ${payback4Min.toFixed(2)} 分` : ''}${rates.goldPerShipPerMin > 0 ? ` · 副产 ${rates.goldPerShipPerMin.toFixed(2)} 金/分` : ''}`
       : '待加载水路距离';
+    const fireTxt = hasDragonShip ? '龙舟（替代快速喷火船）' : `快速喷火船${hasFastFireShip ? '有' : '无'}`;
     const colC = !hasDemoRaft && unique.base.length > 0
-      ? `爆破筏无 · ${unique.base.join('、')} · 大型战舰${hasGalleon ? '有' : '无'} · 快速喷火船${hasFastFireShip ? '有' : '无'}`
-      : `爆破筏${hasDemoRaft ? '有' : '无'} · 火艨艟${hasFireGalley ? '有' : '无'}${unique.base.length > 0 ? ` · ${unique.base[0]}` : ''} · 造船匠${hasShipwright ? '有' : '无'}`;
+      ? `爆破筏无 · ${unique.base.join('、')} · 大型战舰${hasGalleon ? '有' : '无'} · 大帆船${hasCarrack ? '有' : '无'} · ${fireTxt}`
+      : `爆破筏${hasDemoRaft ? '有' : '无'} · 火艨艟${hasFireGalley ? '有' : '无'}${unique.base.length > 0 ? ` · ${unique.base[0]}` : ''} · 大帆船${hasCarrack ? '有' : '无'}${hasDragonShip ? ` · ${fireTxt}` : ''} · 造船匠${hasShipwright ? '有' : '无'}`;
     return {
       civEn: c.en, civZh: c.zh, cols: [colA, colB, colC],
       dockWood, boatWood, totalWood4, trainTimeSec,
@@ -475,7 +485,7 @@ export function buildNomadDockMatrix56(core: Core, trees: Trees, fishDist: numbe
       payback4Min, teamDockDiscountApplied: dockQuote.teamDiscountApplied, hasDemoRaft, hasFireGalley,
       uniqueWarships: unique.base,
       uniqueWarshipsFull: unique.full,
-      hasGalleon, hasFastFireShip, hasHeavyDemoShip, hasShipwright, hasDryDock, warshipBonusNote,
+      hasGalleon, hasCarrack, hasFastFireShip, hasDragonShip, hasHeavyDemoShip, hasShipwright, hasDryDock, warshipBonusNote,
     };
   });
 }
@@ -485,7 +495,8 @@ export function buildNomadDockRowEvidence(row: NomadDockMatrixRow): ResolvedEvid
   const pbTxt = row.payback4Min !== null ? `，4 船折木回本 ${row.payback4Min.toFixed(2)} 分` : '';
   const demoTxt = row.hasDemoRaft ? '有爆破筏' : '无爆破筏';
   const uniqueTxt = row.uniqueWarshipsFull.length > 0 ? `；独舰：${row.uniqueWarshipsFull.join('、')}` : '';
-  const impTxt = `帝王水军：大型战舰${row.hasGalleon ? '有' : '无'}、快速喷火船${row.hasFastFireShip ? '有' : '无'}、重型爆破船${row.hasHeavyDemoShip ? '有' : '无'}、造船匠${row.hasShipwright ? '有' : '无'}、干船坞${row.hasDryDock ? '有' : '无'}`;
+  const fireTxt = row.hasDragonShip ? '龙舟（替代快速喷火船）' : `快速喷火船${row.hasFastFireShip ? '有' : '无'}`;
+  const impTxt = `帝王水军：大型战舰${row.hasGalleon ? '有' : '无'}、大帆船${row.hasCarrack ? '有' : '无'}、${fireTxt}、重型爆破船${row.hasHeavyDemoShip ? '有' : '无'}、造船匠${row.hasShipwright ? '有' : '无'}、干船坞${row.hasDryDock ? '有' : '无'}`;
   const bonusTxt = row.warshipBonusNote ? `；战船加成：${row.warshipBonusNote}` : '';
   return {
     id: `row:${row.civEn}`,

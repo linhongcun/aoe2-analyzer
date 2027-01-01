@@ -269,6 +269,22 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     const spaBadSize = badSize.rows.find((r) => r.civEn === 'Spanish')!;
     expect(spaBadSize.cells.costAndRate?.kind === 'numeric' && spaBadSize.cells.costAndRate.primary.rawValue).toBe(450);
     expect(spaBadSize.conditionNote).toContain(`40.00${NBSP}秒`);
+
+    // issue 2796: short conditionNote + Carrack 48/8 + Chinese Dragon Ship + Lou Chuan disambiguation
+    const cn = model.rows.find((r) => r.civEn === 'Chinese')!;
+    expect(cn.conditionNote).toBe(`训练 40.00${NBSP}秒 · 大型战舰有 · 大帆船有 · 龙舟 · 造船匠有`);
+    const cnEv = cn.evidenceItems.map((e) => e.dataBasis).join(' ');
+    expect(cnEv).toContain('龙舟（替代快速喷火船）');
+    expect(cnEv).toContain('楼船（东亚攻城舰，帝王）');
+    expect(cnEv).not.toContain('快速喷火船无');
+    const noCarrack = ['Britons', 'Danes', 'Georgians', 'Huns', 'Lithuanians', 'Mongols', 'Romans', 'Tupi'];
+    expect(model.rows.filter((r) => r.conditionNote?.includes('大帆船无')).map((r) => r.civEn)).toEqual(noCarrack);
+    expect(model.rows.filter((r) => r.conditionNote?.includes('大帆船有'))).toHaveLength(48);
+    expect(model.rows.find((r) => r.civEn === 'Dravidians')!.evidenceItems.some((e) => e.dataBasis.includes('楼船（达罗毗荼，帝王）'))).toBe(true);
+    for (const r of model.rows) {
+      expect(r.evidenceItems.every((e) => !e.dataBasis.includes('楼船（帝王）')), r.civEn).toBe(true);
+      expect(r.sideBadges?.find((b) => b.label === '无爆破筏')?.detail ?? '', r.civEn).not.toContain('大型投石战舰');
+    }
   });
 
   it('nomad:dock-boom timeline merges coincident x, handles empty inputs, and verifies full 56x12x3 distances payback identity', () => {

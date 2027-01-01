@@ -54,6 +54,7 @@ import {
   computeWallGoldLedger,
   FAST_IMPERIAL_SELF_CHECK_SCENARIOS,
 } from '../../src/domain/strategyArenaFastImperialEco';
+import { buildFastImperialComparisonModel } from '../../src/domain/strategyArenaFastImperialComparison';
 import { trees } from './helpers';
 
 const arenaModels = rawMapModels.maps.filter((m) => m.mapId === 'arena') as unknown as MapPhysicalModel[];
@@ -485,6 +486,19 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
       expect(m, en).toBeTruthy();
       expect(m![1]!.replace(/<[^>]+>/g, ''), en).toBe(expectedText);
       expect([...m![1]!.matchAll(/<span class="num nw">([^<]+)<\/span>/g)].map((x) => x[1]), en).toEqual(expectedSpans);
+    }
+
+    const fiCmp = buildFastImperialComparisonModel({
+      state: createDefaultFastImperialState(), core: CORE, trees, model: modelOf('1v1'), size: '1v1', effectiveBohemiansPre: true, evidenceByCiv: new Map(),
+    });
+    const khmEcon = fiCmp.rows.find((r) => r.civEn === 'Khmer')!.cells.econ;
+    expect(khmEcon?.kind === 'numeric' && khmEcon.subNote).toBe('靶场 + 大学（仅火枪最小前置）');
+    for (const r of fiCmp.rows) {
+      const texts = [r.mechanism, r.conditionNote ?? '', ...(r.sideBadges ?? []).flatMap((b) => [b.label, b.detail ?? '']), ...Object.values(r.cells).flatMap((c) => [c.kind === 'na' ? c.notApplicableReason : '', c.subNote ?? '']), ...r.evidenceItems.flatMap((e) => [e.subject, e.condition, e.dataBasis, e.sourceLabel])];
+      for (const s of texts) {
+        expect(s, r.civEn).not.toMatch(/(?:靶场|大学|伐木场|磨坊|铁匠铺|修道院|兵营|马厩|攻城厂|聚落|火枪手?|手推炮|榴弹炮|科技|单位|建筑|ID)\s*\d+/u);
+      }
+      expect([r.mechanism, r.conditionNote ?? '', ...Object.values(r.cells).map((c) => c.subNote ?? '')].join(' '), r.civEn).not.toMatch(/(?:^|[^\d,])(?:87|209)(?:[^\d,]|$)/u);
     }
   });
 });
