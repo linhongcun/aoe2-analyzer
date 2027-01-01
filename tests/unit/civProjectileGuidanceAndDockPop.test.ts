@@ -322,7 +322,7 @@ describe('文明级炮舰追踪提速、船坞跨时代工效与团队船坞人�
     }
     expect(freshCallers).toEqual(['src/domain/effects.ts']);
     const effectsSrc = readFileSync(resolve('src/domain/effects.ts'), 'utf8');
-    expect(effectsSrc).toMatch(/DAT\.civs\[civ\]\?\.fresh\[k\]\?\.ok/u);
+    expect(effectsSrc).toMatch(/export const DAT_FRESH\s*=\s*\(civ:\s*string,\s*k:\s*string\)\s*(?::[^\n=]*)?=>\s*own\(own\(DAT\.civs,\s*civ\)\?\.fresh,\s*k\)\?\.ok\b/u);
 
     const effectsPath = resolve('data/game/effects.json');
     const rawDisk = JSON.parse(readFileSync(effectsPath, 'utf8')) as Record<string, unknown>;
