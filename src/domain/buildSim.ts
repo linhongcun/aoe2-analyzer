@@ -250,6 +250,7 @@ export interface EcoData {
   buildingPop?: {
     readonly base: Record<string, number>;
     readonly civAdd: Record<string, { readonly tech: number; readonly effectId: number; readonly buildings: Record<string, number> }>;
+    readonly team?: Record<string, Record<string, number>>;
   };
 }
 export type AgeReqNode = { n: number; of: AgeReqNode[] } | { b: number[]; zh: string } | { civ: string[] };
@@ -480,6 +481,7 @@ const ECO_TASK: Record<Task, string> = {
   build: 'build',
 };
 const TC = TC_BY_AGE[0]!;
+const DOCK_BY_AGE = [45, 133, 47, 51];
 const AGE_NAME = { 2: 'feudal', 3: 'castle', 4: 'imperial' } as const;
 const PHASE_AGE: Record<'feudal' | 'castle' | 'imperial', number> = { feudal: 2, castle: 3, imperial: 4 };
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -1352,7 +1354,9 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
   const unitTrainCycle = (unit: number, b: number, checkTcRate: boolean) => {
     const u = eco.units[unit]!;
     const clsT = !legacy && u.class !== undefined ? (m.timeMul['class:' + u.class] ?? 1) : 1;
-    const workRate = checkTcRate && b === TC ? (m.tcRate['unit:' + TC_BY_AGE[age - 1]!] ?? 1) : (m.rate['unit:' + b] ?? 1);
+    const workRate = checkTcRate && b === TC
+      ? (m.tcRate['unit:' + TC_BY_AGE[age - 1]!] ?? 1)
+      : (m.rate['unit:' + (b === 45 ? DOCK_BY_AGE[age - 1]! : b)] ?? 1);
     return trainingCycle(u.timeAt?.[String(b)] ?? u.trainTime, [
       { kind: 'train', op: 'mul', v: m.timeMul['unit:' + unit] ?? 1 },
       { kind: 'train', op: 'mul', v: clsT },
@@ -2488,7 +2492,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             const extraTcPop = customRuntime?.extraPopulation(c.building) ?? 0;
             if (extraTcPop) popCap = Math.min(200, popCap + extraTcPop);
           } else {
-            const builtPop = resolveCivBuildingPop(eco, civ, c.building, scope) + (customRuntime?.extraPopulation(c.building) ?? 0);
+            const builtPop = resolveCivBuildingPop(eco, civ, c.building, scope, P.team) + (customRuntime?.extraPopulation(c.building) ?? 0);
             if (builtPop) popCap = Math.min(200, popCap + builtPop);
           }
           if (firstPopReadyAt === null && needOpeningPopReady && popCap >= openingPopReadyTarget) {

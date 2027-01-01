@@ -340,17 +340,18 @@ export function resolveBuilderMultiplier(scope: Scope, rows: readonly EffectRow[
  * 统一解析单个建筑完工提供的人口上限增量（单一真源，issue 2581，数值溯源固定 DE 188329 .dat 派生的 eco.buildingPop）。
  * 严防马普切聚落 2556 与机制钩子叠加为 +10。
  */
-export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: number, scope?: Scope): number {
+export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: number, scope?: Scope, team = false): number {
   const bp = eco.buildingPop;
   const civAdd = bp?.civAdd?.[civ]?.buildings?.[String(buildingId)] ?? 0;
-  if (buildingId === 70) return (bp?.base?.['70'] ?? 5) + civAdd;
+  const teamAdd = team ? (bp?.team?.[civ]?.[String(buildingId)] ?? 0) : 0;
+  if (buildingId === 70) return (bp?.base?.['70'] ?? 5) + civAdd + teamAdd;
   if (buildingId === 2556) {
-    if (civ === 'Mapuche' && scope) return civMechanism(civ).buildingPopulation?.(scope, 2556) ?? 0;
-    return (bp?.base?.['2556'] ?? 5) + civAdd;
+    if (civ === 'Mapuche' && scope) return (civMechanism(civ).buildingPopulation?.(scope, 2556) ?? 0) + teamAdd;
+    return (bp?.base?.['2556'] ?? 5) + civAdd + teamAdd;
   }
   if (buildingId === 109) {
-    if (scope) return civMechanism(civ).townCenterPopulation?.(scope) ?? (bp?.base?.['109'] ?? 5);
-    return bp?.base?.['109'] ?? 5;
+    if (scope) return (civMechanism(civ).townCenterPopulation?.(scope) ?? (bp?.base?.['109'] ?? 5)) + teamAdd;
+    return (bp?.base?.['109'] ?? 5) + teamAdd;
   }
-  return scope ? (civMechanism(civ).buildingPopulation?.(scope, buildingId) ?? 0) : 0;
+  return (scope ? (civMechanism(civ).buildingPopulation?.(scope, buildingId) ?? 0) : 0) + teamAdd;
 }

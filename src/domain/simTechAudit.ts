@@ -7,7 +7,7 @@ import { SIM_RESEARCH_PRICES, type SimResearchPricesData } from '../data/simRese
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { isBallisticsActiveForUnit } from './ballistics';
 import { hitCount } from './damageCore';
-import { resolveFriendlyFireDamage } from './datEffects';
+import { DAT, resolveFriendlyFireDamage } from './datEffects';
 import { costSum, damagePerHit, fighterCanAttack, fighterFrom, oneWay, type Fighter } from './duel';
 import { isDuelExcludedUnit } from './gameIds';
 import { resolveDuelSelection, resolveSideAge, verifyDuelSideLosslessExport } from './duelSideContract';
@@ -54,11 +54,14 @@ function buildAuditFighter(
       if (typeof d === 'number' && Number.isFinite(d) && d > 0) projectileSpeedDelta += d;
     }
   }
+  const civGuidanceDelta = DAT.civProjectileGuidance?.[civ]?.[String(unit.id)];
+  const hasCivGuidance = typeof civGuidanceDelta === 'number' && Number.isFinite(civGuidanceDelta) && civGuidanceDelta > 0;
+  if (hasCivGuidance) projectileSpeedDelta += civGuidanceDelta;
   const projectileGuidance =
     selectedTechs.some((t) => {
       const scope = getProjectileGuidanceScope(t.en);
       return Boolean(scope?.tracking && t.civs.includes(civ) && scope.units.includes(unit.id));
-    }) || (civ === 'Spanish' && (unit.id === 420 || unit.id === 691));
+    }) || hasCivGuidance;
   const friendlyFire = resolveFriendlyFireDamage(unit, civ, age, selectedTechs);
   const secondaryVolley = resolveSecondaryVolley(unit, stats, { civ, age, selectedTechs });
   return {

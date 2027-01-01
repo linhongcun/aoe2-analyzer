@@ -141,6 +141,7 @@ export interface DatFile {
   projectilePoison?: Record<string, DatProjectileScope>;
   projectilePassThrough?: Record<string, DatProjectilePassThroughScope>;
   projectileGuidance?: Record<string, DatProjectileGuidanceScope>;
+  civProjectileGuidance?: Record<string, Readonly<Record<string, number>>>;
   combatAbilityBase?: Record<string, number>;
 }
 const rawDat = raw as unknown as DatFile;

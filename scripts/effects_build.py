@@ -839,6 +839,89 @@ def _collect_entity_speed_deltas(entity_ids, forms_map, dat_units, pid_deltas, *
     return out
 
 
+def build_civ_projectile_guidance(
+    civs,
+    adat,
+    AC,
+    AE,
+    AT,
+    tech_by_id,
+    build_tech_ids,
+    fx_triggered_ids,
+    units_and_subforms,
+    attacking_blds,
+    unit_forms,
+    bld_forms,
+    dat_units,
+):
+    """提取文明科技树常驻投射物追踪与弹速提升映射（非科技树来源/建筑目标/不对称能力均 fail-closed）。"""
+    out = {}
+    for c in civs:
+        en = c['en']
+        ai = adat.get(en)
+        if ai is None:
+            continue
+        team_eid = AC[ai]['TeamBonusID']
+        non_tree_sources = [
+            (f'{en}:TeamBonus:{team_eid}', AE[team_eid]['EffectCommands'] if 0 <= team_eid < len(AE) else []),
+        ]
+        team_tech_ids = set(TEAM_TECHS.get(en, []))
+        for tt in sorted(team_tech_ids):
+            eid = AT[tt]['EffectID'] if 0 <= tt < len(AT) else -1
+            non_tree_sources.append((f'{en}:TeamTech:{tt}', AE[eid]['EffectCommands'] if 0 <= eid < len(AE) else []))
+        for tid, t in enumerate(AT):
+            if (
+                t['Civ'] != ai
+                or t['ResearchLocation'] > 0
+                or t['EffectID'] < 0
+                or tid in tech_by_id
+                or tid in team_tech_ids
+                or '+ BL' in t['Name']
+                or is_unreachable_tech(tid, t, build_tech_ids, fx_triggered_ids)
+            ):
+                continue
+            eid = t['EffectID']
+            non_tree_sources.append((f'{en}:HiddenTech:{tid}', AE[eid]['EffectCommands'] if 0 <= eid < len(AE) else []))
+        for label, raw_cmds in non_tree_sources:
+            nt_track, nt_speed = guidance_projectile_scopes(raw_cmds, dat_units)
+            if nt_track or nt_speed:
+                raise ValueError(
+                    f'Unexpected non-TechTree projectile guidance in {label}: tracking={sorted(nt_track)!r}, speed={sorted(nt_speed)!r}'
+                )
+        tree_eid = AC[ai]['TechTreeID']
+        tree_cmds = AE[tree_eid]['EffectCommands'] if 0 <= tree_eid < len(AE) else []
+        track_pids, speed_pids = guidance_projectile_scopes(tree_cmds, dat_units)
+        if not track_pids and not speed_pids:
+            continue
+        scoped_units = [u for u in units_and_subforms if en in (u.get('civs') or ())]
+        scoped_blds = [b for b in attacking_blds if en in (b.get('civs') or ())]
+        t_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, track_pids) if track_pids else ([], [])
+        t_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, track_pids) if track_pids else ([], [])
+        s_units, _ = split_projectile_units(dat_units, unit_forms, scoped_units, speed_pids) if speed_pids else ([], [])
+        s_blds, _ = split_projectile_units(dat_units, bld_forms, scoped_blds, speed_pids) if speed_pids else ([], [])
+        if not (t_units or t_blds or s_units or s_blds):
+            continue
+        if t_blds or s_blds:
+            raise ValueError(
+                f'Civ {en} TechTree projectile guidance unexpectedly targets buildings: tracking={t_blds!r}, speed={s_blds!r}'
+            )
+        if t_units != s_units:
+            raise ValueError(
+                f'Civ {en} TechTree projectile guidance asymmetry: tracking={t_units!r}, speed={s_units!r}'
+            )
+        pid_deltas = guidance_projectile_speed_deltas(tree_cmds, dat_units)
+        out[en] = _collect_entity_speed_deltas(
+            s_units,
+            unit_forms,
+            dat_units,
+            pid_deltas,
+            tech_id=tree_eid,
+            tech_en=f'{en}:TechTree',
+            kind='unit',
+        )
+    return dict(sorted(out.items()))
+
+
 def main():
     A = load_dat()
     fetch(SRC_C)
@@ -1280,6 +1363,21 @@ def main():
                     )
             projectile_guidance[t['en']] = entry
     out['projectileGuidance'] = projectile_guidance
+    out['civProjectileGuidance'] = build_civ_projectile_guidance(
+        civs,
+        adat,
+        AC,
+        AE,
+        AT,
+        tech_by_id,
+        build_tech_ids,
+        fx_triggered_ids,
+        units_and_subforms,
+        attacking_blds,
+        unit_forms,
+        bld_forms,
+        dat_units,
+    )
 
     # ---- #1366 目录单位基础 combatAbility（属性 63 位掩码；全量 248 目录单位，供 effects.ts 零耦合折叠 a:63） ----
     combat_ability_base = {}

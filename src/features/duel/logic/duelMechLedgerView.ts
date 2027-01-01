@@ -4,11 +4,8 @@
  * 严禁复用缺行回退，支持纯驻军独立侧级明细行、无数据阻断与 5 态分流。
  */
 import { civByEn } from '../../../data';
-import {
-  collectDuelUnmodeled,
-  type DuelUnmodeledEntry,
-  type DuelUnmodeledInput,
-} from '../../../domain/duelUnmodeled';
+import type { DuelUnmodeledEntry, DuelUnmodeledInput } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeledWithCivGuidance } from './duelModeledStatusCopy';
 import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import type {
   Sim2dSide,
@@ -106,7 +103,7 @@ export function buildDuelMechLedgerModel(params: {
   readonly simSummary?: Sim2dSummary;
 }): DuelMechLedgerModel {
   const { entries, garrisonEntries = [], group = false, mixed = false, engineKind, activeSim2dMechs, specialTelemetry, simSummary } = params;
-  const allItems = collectDuelUnmodeled(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
+  const allItems = collectDuelUnmodeledWithCivGuidance(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
   const engineMode = engineKind === 'sim2d' ? 'sim2d' : engineKind === 'analytic-fallback' ? 'analytic' : 'static';
   const { modeled, staticModeled } = partitionDuelSpecialMechanisms(allItems, { engineMode, activeSim2dMechs });
   const isFallback = engineMode !== 'sim2d';

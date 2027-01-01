@@ -250,22 +250,30 @@ export function deriveStatusAndChargeConfigs(resolved: Resolved, selectedTechs: 
   const rangedCharge = deriveRangedChargeConfig(resolved, selectedTechs);
   if (rangedCharge) mechIds.push('ranged-charge');
 
-  // ④ 葡萄牙火绳枪弹速闭环
+  // ④ 弹丸追踪与弹速闭环（科技与文明科技树同源）
   if (u.projectileSpeed !== undefined) {
+    let delta = 0;
     for (const tech of selectedTechs) {
       const scope = getProjectileGuidanceScope(tech.en);
       if (!scope?.tracking || !scope.speed || !tech.civs.includes(resolved.civ) || !scope.units.includes(u.id)) continue;
-      const delta = scope.unitSpeedDeltas?.[String(u.id)];
-      if (typeof delta === 'number' && Number.isFinite(delta) && delta > 0) {
-        projectileGuidance = {
-          baseSpeed: u.projectileSpeed,
-          boostedSpeed: Number((u.projectileSpeed + delta).toFixed(6)),
-          delta,
-          isScatter: isOrganGunScatter(u),
-        };
-        mechIds.push('projectile-guidance');
+      const d = scope.unitSpeedDeltas?.[String(u.id)];
+      if (typeof d === 'number' && Number.isFinite(d) && d > 0) {
+        delta = d;
         break;
       }
+    }
+    if (delta <= 0) {
+      const civDelta = DAT.civProjectileGuidance?.[resolved.civ]?.[String(u.id)];
+      if (typeof civDelta === 'number' && Number.isFinite(civDelta) && civDelta > 0) delta = civDelta;
+    }
+    if (delta > 0) {
+      projectileGuidance = {
+        baseSpeed: u.projectileSpeed,
+        boostedSpeed: Number((u.projectileSpeed + delta).toFixed(6)),
+        delta,
+        isScatter: isOrganGunScatter(u),
+      };
+      mechIds.push('projectile-guidance');
     }
   }
 

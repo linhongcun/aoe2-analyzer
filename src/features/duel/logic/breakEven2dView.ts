@@ -9,7 +9,7 @@ import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, type GroupOutcome } from '../../../domain/duel';
 import type { DuelElevation, DuelEnvState, DuelStaggered, DuelTerrain } from '../../../domain/duelParams';
 import { fmtSide, type SideSpec } from '../../../domain/duelState';
-import { collectDuelUnmodeled } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeledWithCivGuidance } from './duelModeledStatusCopy';
 import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { AGE_ZH } from '../../../domain/ratings';
 import { SIM2D_MAX_PER_SIDE, type Sim2dFallback, type Sim2dInput } from '../../../domain/sim2d/types';
@@ -57,7 +57,7 @@ export function buildBreakEvenSnapshot(params: { readonly ctx: SimContext; reado
     };
   };
   const firstBundle = buildSim2dSpecialBundle(ctx, [{ resolved: sideA, count: 1 }], [{ resolved: sideB, count: nb }]);
-  const { modeled } = partitionDuelSpecialMechanisms(collectDuelUnmodeled(unmodeledEntries(sideA, sideB, 1, nb), { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true }), { engineMode: 'sim2d', activeSim2dMechs: firstBundle.activeMechs });
+  const { modeled } = partitionDuelSpecialMechanisms(collectDuelUnmodeledWithCivGuidance(unmodeledEntries(sideA, sideB, 1, nb), { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true }), { engineMode: 'sim2d', activeSim2dMechs: firstBundle.activeMechs });
   const mechNames = [...new Set(modeled.flatMap((entry) => entry.mechanisms.map((m) => modeledBasePillLabel(m, entry.unit))))];
   const conditions = [
     envView.elevation === 'a' ? 'A 占高地' : envView.elevation === 'b' ? 'B 占高地' : '平地',

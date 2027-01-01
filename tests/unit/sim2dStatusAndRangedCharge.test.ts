@@ -216,6 +216,18 @@ describe('陆战 6 组充能远程爆发、弹道学提前量、火绳枪弹速�
     expect([withArq.F.contact?.projectileGuidance, withoutArq.F.contact?.projectileGuidance]).toEqual([true, false]);
   });
 
+  it.each([420, 691] as const)('西班牙科技树炮舰 uid=%i 常驻弹速 +3.5 与追踪', (uid) => {
+    const baseSpd = byId[uid]!.projectileSpeed!;
+    const [withFull, withoutTechs] = [mustRes({ uid, civ: 'Spanish', age: 4, techs: 'f' }), mustRes({ uid, civ: 'Spanish', age: 4, techs: [] })];
+    for (const res of [withFull, withoutTechs]) {
+      expect(res.F.contact?.projectileSpeed).toBeCloseTo(baseSpd + 3.5, 6);
+      expect(res.F.contact?.projectileGuidance).toBe(true);
+      const bundle = buildSim2dSpecialBundle(ctx, [{ resolved: res, count: 1 }], [{ resolved: mustRes({ uid: 691, civ: 'Turks', age: 4, techs: 'f' }), count: 1 }]);
+      expect(bundle.a[0]!.special?.projectileGuidance).toEqual({ baseSpeed: baseSpd, boostedSpeed: baseSpd + 3.5, delta: 3.5, isScatter: false });
+      expect(bundle.activeMechs.has('projectile-guidance')).toBe(true);
+    }
+  });
+
   it.each([
     ['Khitans vs Bengalis', specItem(1922, 'Khitans', 10), specItem(1746, 'Bengalis', 4)],
     ['Chinese vs Franks', specItem(1903, 'Chinese', 10), specItem(569, 'Franks', 8)],

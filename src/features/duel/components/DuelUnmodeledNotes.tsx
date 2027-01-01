@@ -1,7 +1,7 @@
 /** 单位 PK 动态诚实机制提示卡（回落/未建模黄卡、每击命中与瓦兰吉说明；issue 2586 已将 modeledCard 迁出至 DuelMechLedger）。 */
 import type { ReactNode } from 'react';
 import { civByEn } from '../../../data';
-import { collectDuelUnmodeled, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
+import type { DuelUnmodeledInput, UnmodeledMechanism } from '../../../domain/duelUnmodeled';
 import { isOrganGunScatter } from '../../../domain/duelUnmodeledMeta';
 import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
@@ -9,6 +9,7 @@ import type { Unit } from '../../../domain/types';
 import { UnitIcon } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
 import { NumWrappedText, SplitNumText } from '../../../shared/ui/widgets';
+import { collectDuelUnmodeledWithCivGuidance } from '../logic/duelModeledStatusCopy';
 import type { DuelEngineKind, Sim2dFallbackNotice } from '../logic/sim2dAdapter';
 import { prepareVgDisplay, VgNotes, type VgSide } from './VgNotes';
 import '../duel-result.css';
@@ -75,7 +76,7 @@ export function DuelUnmodeledNotes({
   engineKind?: DuelEngineKind; activeSim2dMechs?: ReadonlySet<Sim2dSpecialMechId>; specialTelemetry?: Sim2dSpecialTelemetry;
   simSummary?: Sim2dSummary; fallbackLimit?: number; fallbackReason?: Sim2dFallbackNotice['reason']; fallbackNotice?: Sim2dFallbackNotice;
 }) {
-  const allItems = collectDuelUnmodeled(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
+  const allItems = collectDuelUnmodeledWithCivGuidance(entries, { omitModeledMeleeTrample: true, omitModeledRangedSplash: true, omitModeledPassThrough: true });
   const engineMode = engineKind === 'sim2d' ? 'sim2d' : engineKind === 'analytic-fallback' ? 'analytic' : 'static';
   const { unmodeled: items, hasRecoverable } = partitionDuelSpecialMechanisms(allItems, { engineMode, activeSim2dMechs });
 

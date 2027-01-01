@@ -2,7 +2,8 @@
  * issue 2046：命中状态特效、伤员/低血/阵亡、陆战充能远程与火绳枪 14 项绿卡逐字中文文案与未触发诚实态。
  * 严守体验设计第一部分 §3 逐字稿，1379 正式译名严格写「突袭」（禁写「马隆突袭」）。
  */
-import type { DuelUnmodeledEntry, DuelUnmodeledInput, UnmodeledMechanism } from '../../../domain/duelUnmodeled';
+import { DAT } from '../../../domain/datEffects';
+import { collectDuelUnmodeled, type DuelUnmodeledEntry, type DuelUnmodeledInput, type UnmodeledMechanism } from '../../../domain/duelUnmodeled';
 import { getProjectileGuidanceScope } from '../../../domain/duelUnmodeledEco';
 import type { Sim2dSummary } from '../../../domain/sim2d/types';
 import type { Unit } from '../../../domain/types';
@@ -33,6 +34,55 @@ function allOpponentsImmuneOrganic(item: DuelUnmodeledEntry, allEntries: readonl
 function allOpponentsShips(item: DuelUnmodeledEntry, allEntries: readonly DuelUnmodeledInput[]): boolean {
   const opps = allEntries.filter((e) => e.side !== item.side);
   return opps.length > 0 && opps.every((e) => isShipCatalogUnit(e.unit));
+}
+
+const CIV_GUIDANCE_MECH: UnmodeledMechanism = {
+  kind: 'projectile-guidance',
+  pill: '弹丸追踪与提速',
+  detail: '当前未计入弹丸对移动目标的追踪提前量与弹丸飞行速度提升（文明加成）；面板与 PK 数值不变，对移动目标与拉扯作战的实际命中表现可能更优。',
+  sim2dMechId: 'projectile-guidance',
+};
+
+function hasValidCivGuidance(civ: string, unitId: number): boolean {
+  const raw = DAT.civProjectileGuidance?.[civ]?.[String(unitId)];
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0;
+}
+
+/** 按原收集器去重序补充文明级弹丸追踪与提速机制，绝不修改原返回值。 */
+export function collectDuelUnmodeledWithCivGuidance(
+  entries: readonly DuelUnmodeledInput[],
+  options: { omitModeledMeleeTrample?: boolean; omitModeledRangedSplash?: boolean; omitModeledPassThrough?: boolean } = {},
+): DuelUnmodeledEntry[] {
+  const base = collectDuelUnmodeled(entries, options);
+  const byKey = new Map(base.map((item) => [`${item.side}:${item.unit.id}`, item]));
+  const seen = new Set<string>();
+  const out: DuelUnmodeledEntry[] = [];
+  for (const entry of entries) {
+    const key = `${entry.side}:${entry.unit.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const existing = byKey.get(key);
+    if (!hasValidCivGuidance(entry.civ, entry.unit.id)) {
+      if (existing) out.push(existing);
+      continue;
+    }
+    if (existing) {
+      const hasCiv = existing.mechanisms.some((m) => m.kind === 'projectile-guidance' && m.techId === undefined);
+      out.push(hasCiv ? existing : { ...existing, mechanisms: [...existing.mechanisms, CIV_GUIDANCE_MECH] });
+    } else {
+      out.push({
+        side: entry.side,
+        badge: entry.badge,
+        unit: entry.unit,
+        civ: entry.civ,
+        mechanisms: [CIV_GUIDANCE_MECH],
+        ...(entry.rowIndex !== undefined ? { rowIndex: entry.rowIndex } : {}),
+        ...(entry.count !== undefined ? { count: entry.count } : {}),
+        ...(entry.fighter ? { fighter: entry.fighter } : {}),
+      });
+    }
+  }
+  return out;
 }
 
 export function statusChargeBasePillLabel(m: UnmodeledMechanism): string | null {
@@ -215,7 +265,10 @@ export function buildStatusChargeMechanismView(c: StatusCopyContext): ModeledMec
   if (id === 'projectile-guidance') {
     const scope = m.techEn ? getProjectileGuidanceScope(m.techEn) : undefined;
     const baseSpd = unit.projectileSpeed ?? 0;
-    const delta = scope?.unitSpeedDeltas?.[String(unit.id)] ?? 0;
+    const rawDelta = m.techEn
+      ? scope?.unitSpeedDeltas?.[String(unit.id)]
+      : DAT.civProjectileGuidance?.[item.civ]?.[String(unit.id)];
+    const delta = typeof rawDelta === 'number' && Number.isFinite(rawDelta) && rawDelta > 0 ? rawDelta : 0;
     const boostedSpd = baseSpd + delta;
     const isOrgan = unit.id === 1001 || unit.id === 1003;
     const spdPhrase = isOrgan ? '将主弹与散射副弹丸飞行速度同步由' : '将弹丸飞行速度由';

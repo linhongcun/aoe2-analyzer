@@ -6,7 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { collectDuelUnmodeled } from '../../../domain/duelUnmodeled';
+import { collectDuelUnmodeledWithCivGuidance } from '../logic/duelModeledStatusCopy';
 import { partitionDuelSpecialMechanisms } from '../../../domain/duelUnmodeledPartition';
 import { formatHp } from '../../../domain/hpFormat';
 import { SIM2D_MAX_PER_SIDE, type Sim2dSpecialMechId, type Sim2dSpecialTelemetry, type Sim2dSummary } from '../../../domain/sim2d/types';
@@ -66,7 +66,7 @@ export function computeDuelRiskAnchor(params: {
   readonly friendlyFireOnAllies?: boolean;
   readonly hasModeledSplash?: boolean;
 }): string | null {
-  const allItems = collectDuelUnmodeled(params.entries, {
+  const allItems = collectDuelUnmodeledWithCivGuidance(params.entries, {
     omitModeledMeleeTrample: true,
     omitModeledRangedSplash: true,
     omitModeledPassThrough: true,
@@ -93,7 +93,7 @@ export function DuelMechanicsBox(props: DuelMechanicsBoxProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const effectiveContact = usesContact ?? group;
-  const allItems = collectDuelUnmodeled(entries, {
+  const allItems = collectDuelUnmodeledWithCivGuidance(entries, {
     omitModeledMeleeTrample: true,
     omitModeledRangedSplash: true,
     omitModeledPassThrough: true,

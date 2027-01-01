@@ -228,6 +228,35 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _export_eco(m_unknown)
 
+        # 团队加成码头人口（Dravidians Effect 839）精确值与 4 条 fail-closed 负例
+        self.assertEqual(bp['team'], {'Dravidians': {'1189': 5, '133': 5, '45': 5, '47': 5, '51': 5}})
+        dr_id = next(i for i, c in enumerate(self.data['Civs']) if c.get('Name') == 'Dravidians')
+        dr_eff = self.data['Civs'][dr_id]['TeamBonusID']
+        # 团队负例 1：非 Type=0 命令
+        m_t_type = copy.deepcopy(self.data)
+        for cmd in m_t_type['Effects'][dr_eff]['EffectCommands']:
+            if cmd.get('C') == 21 and cmd.get('A') == 45:
+                cmd['Type'] = 4
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_type)
+        # 团队负例 2：按类命令（B != -1）
+        m_t_cls = copy.deepcopy(self.data)
+        for cmd in m_t_cls['Effects'][dr_eff]['EffectCommands']:
+            if cmd.get('C') == 21 and cmd.get('A') == 45:
+                cmd['B'] = 3
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_cls)
+        # 团队负例 3：目标建筑基础 PopSpace 非零（房屋 70）
+        m_t_house = copy.deepcopy(self.data)
+        m_t_house['Effects'][dr_eff]['EffectCommands'].append({'Type': 0, 'A': 70, 'B': -1, 'C': 21, 'D': 10.0})
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_house)
+        # 团队负例 4：同一文明团队加成重复目标建筑 45
+        m_t_dup = copy.deepcopy(self.data)
+        m_t_dup['Effects'][dr_eff]['EffectCommands'].append({'Type': 0, 'A': 45, 'B': -1, 'C': 21, 'D': 5.0})
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_dup)
+
     def test_army_research_build_team_disables_enables_and_dead_tech_stripping(self):
         units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))
         du = [{'Class': 0, 'Projectiles': [-1, -1], 'ChargeProjectile': -1, 'ChargeEvent': 0, 'RechargeRate': 0, 'Transform': -1} for _ in range(max(u['id'] for u in units) + 1)]
