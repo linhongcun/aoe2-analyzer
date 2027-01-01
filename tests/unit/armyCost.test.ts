@@ -560,5 +560,20 @@ describe('army research pinned data', () => {
       expect(badTarget.partial).toBe(true);
       expect(badTarget.ledger.find((e) => e.id === 1174)?.status).toBe('invalid');
     });
+
+    it('excludes DAT.treeDisabled Sappers (t:321) for 4 civs and preserves Villager training on legacy target', () => {
+      const withSappers = civs
+        .filter((c) => armyResearchChoices(ctx, { ...makeArmyCost(c.en, '4'), rows: [{ unit: 83, qty: '1' }] }).includes(321))
+        .map((c) => c.en);
+      expect(withSappers).toHaveLength(35);
+      expect(withSappers).toContain('Britons');
+      for (const civ of ['Bulgarians', 'Franks', 'Saracens', 'Shu'] as const) {
+        expect(withSappers, civ).not.toContain(civ);
+        const r = evaluateArmyCost(ctx, { ...makeArmyCost(civ, '4'), rows: [{ unit: 83, qty: '1' }], targets: ['t:321'] });
+        expect(r.partial, civ).toBe(true);
+        expect(r.ledger.find((e) => e.id === 321), civ).toMatchObject({ status: 'invalid', cost: null });
+        expect(r.training.lines[0], civ).toMatchObject({ status: 'ok', cost: { Food: 50 } });
+      }
+    });
   });
 });

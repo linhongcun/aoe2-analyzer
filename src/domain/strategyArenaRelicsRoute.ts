@@ -98,7 +98,7 @@ export function availableCarriersForCiv(civ: string): readonly RelicCarrierUnitI
 }
 export function allowedRelicTechIdsForCarrier(civ: string, carrierId: RelicCarrierUnitId): ReadonlySet<number> {
   if (carrierId === 775) return new Set([39, 435, 81, 82, 80, 231, 252, 230, 492]);
-  if (carrierId === 1811) return new Set([215, 252, 921]);
+  if (carrierId === 1811) return new Set([215, 231, 252, 921]);
   return new Set(civ === 'Hindustanis' ? [231, 252, 230, 492, 506] : [231, 252, 230, 492]);
 }
 
@@ -119,9 +119,9 @@ export function getRelicAllowedTechIds(
   const unit = core.unitById[carrierId];
   if (!unit) return new Set();
   const simIds = simTechs(makeSimContext(core.techs, trees), unit, civ)
-    .filter((item) => item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
+    .filter((item) => item.ef !== null && item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
     .map((item) => item.t.id);
-  const extras = carrierId === 775 ? [39, 435, 81, 82, 80, 231, 252, 230, 492] : carrierId === 1811 ? [215, 252, 921] : [231, 252, 230, 492];
+  const extras = carrierId === 775 ? [39, 435, 81, 82, 80, 231, 252, 230, 492] : carrierId === 1811 ? [215, 231, 252, 921] : [231, 252, 230, 492];
   const out = new Set<number>();
   for (const id of [...simIds, ...extras]) {
     if (id === 506 && !opts?.includeGtr) continue;

@@ -246,8 +246,11 @@ function computeSelfSide(
   const eCost = { Food: 0, Wood: 0, Gold: 0, Stone: 0 };
   const bldg = core.buildingById[spd.buildingId];
   if (bldg) addCost(bCost, unitCost(bldg, civ, age, []).cost, 1);
+  const selectedTechs = selectedTechIds
+    .map((tid) => core.techById[tid])
+    .filter((t): t is NonNullable<typeof t> => Boolean(t && t.civs.includes(civ) && hasLitTreeNode(trees, civ, 't', t.id)));
   const unit = core.unitById[carrierUnitId];
-  if (unit) addCost(cCost, unitCost(unit, civ, age, []).cost, carrierCount);
+  if (unit) addCost(cCost, unitCost(unit, civ, age, selectedTechs).cost, carrierCount);
 
   const techIdsToPay = new Set(selectedTechIds);
   if (hasGtr) techIdsToPay.add(506);
