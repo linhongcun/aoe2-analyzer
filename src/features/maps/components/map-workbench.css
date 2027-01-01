@@ -45,7 +45,6 @@ button.map-cal-badge:hover { filter: brightness(0.97); }
 .map-wb-size-note, .map-wb-param-note { margin: 0; font-size: var(--fs-xs); line-height: 1.45; }
 .map-wb-param-note.is-small-sample { color: var(--color-warn); font-weight: 600; }
 .map-wb-role-seg button { min-height: 48px; }
-.map-wb-role-readonly { display: flex; align-items: center; min-height: 36px; }
 
 .map-wb-notice-bar { align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--color-border); font-size: var(--fs-sm); line-height: 1.5; }
 .map-wb-notice-bar.is-warn { background: var(--color-warn-soft); border-color: var(--color-warn); color: var(--color-warn); }
@@ -164,7 +163,6 @@ h4.map-wb-card-title { font-size: var(--fs-detail-micro); line-height: 1.4; }
 .map-wb-prov-table th, .map-wb-prov-table td { padding: 8px 10px; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; }
 .map-wb-prov-table th { background: var(--color-surface-2); color: var(--color-muted); font-weight: 600; white-space: nowrap; }
 .map-wb-dist-table-head { margin: var(--space-4) 0 0; font-size: var(--fs-body); font-weight: 700; line-height: 1.35; }
-.map-wb-dist-table-note { margin: var(--space-2) 0 0; font-size: var(--fs-xs); line-height: 1.55; }
 .map-prov-body { padding-top: var(--space-3); gap: var(--space-4); min-width: 0; }
 .map-prov-summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 10px; min-width: 0; }
 .map-prov-summary-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; }

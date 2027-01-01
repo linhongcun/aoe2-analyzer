@@ -150,7 +150,7 @@ test('P1-4: cold #/unit/569?rankTech=211 respects user wheel cancellation while 
         await route.continue();
       });
       await installScrollApiCounters(p, '__rtCounts');
-      await p.goto('#/unit/569?rankTech=211', { waitUntil: 'commit' });
+      await p.goto('./#/unit/569?rankTech=211', { waitUntil: 'commit' });
       await expect(p.locator('#unit-civ-rank')).toBeVisible();
       await intercepted;
       await nextFrames(p, 5);

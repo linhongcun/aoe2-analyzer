@@ -191,7 +191,7 @@ test('issue 2621: 哥特未解锁试算禁用壳、印加候选近似常规档�
   await expect(page.getByTestId('fm-gold-candidate-note')).toHaveCount(0);
 
   // 独立上下文核对三宽无控制台错误
-  const baseOrigin = new URL(page.url()).origin + '/';
+  const baseOrigin = new URL('./', page.url()).href;
   const ctx = await browser.newContext({ viewport: MOBILE_390, baseURL: baseOrigin });
   try {
     const p = await ctx.newPage();

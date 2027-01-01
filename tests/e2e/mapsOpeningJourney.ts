@@ -282,9 +282,9 @@ export async function assertMapFocusStrategy(page: Page): Promise<void> {
 
   let coldSeq = 0;
   const openCold = async (route: string, ready: string) => {
-    const base = new URL(page.url()).origin;
+    const base = new URL('./', page.url()).href;
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`${base}/?_c=${++coldSeq}#${route}`);
+    await page.goto(`${base}?_c=${++coldSeq}#${route}`);
     await applyTheme(page, 'light');
     await expect(page.locator(ready).first()).toBeVisible({ timeout: 15_000 });
   };

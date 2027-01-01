@@ -133,6 +133,7 @@ export interface ArabiaFlankComputation {
   readonly oneTimeTotal: Cost;
   readonly ledger: FlankSupplyLedger;
   readonly mythRows: readonly FlankMythRow[];
+  readonly mythFreeEcoTechIds: readonly number[];
   readonly mapMetrics: FlankMapMetrics;
   readonly links: {
     readonly maps: StrategyLinkResult;

@@ -454,7 +454,7 @@ test('issue 2681 R1 regressions: delayed map load ResizeObserver, invalid shield
     await route.continue();
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/strategy?map=arena&topic=relics', { waitUntil: 'domcontentloaded' });
+  await page.goto('./#/strategy?map=arena&topic=relics', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#strategy-results')).toContainText('正在读取地图样本');
   await expect(page.locator('#strategy-results')).not.toContainText('缺少路程样本');
   await expect(page.getByRole('button', { name: '更改路程' })).toHaveCount(0);

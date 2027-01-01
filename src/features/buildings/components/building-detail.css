@@ -23,7 +23,6 @@
 .bd-tag :is(img, .dlci) { width: 16px; height: 16px; margin: 0; border: 0; }
 .bd-id-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .bd .cp-trigger { min-height: 44px; background: var(--color-surface); color: var(--color-text); border-color: var(--color-border); border-radius: var(--radius-md); }
-.bd-civ { gap: var(--space-2) var(--space-3); margin: 0; }
 .bd-core { display: block; margin: 0; padding: var(--space-5); }
 
 /* 属性格、护甲与攻击明细 */
@@ -51,7 +50,6 @@
 .bd-stat-lab { gap: 6px; }
 .bd-stat-lab svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--color-accent-graphic); }
 .bd-stat-val { margin-top: 2px; color: var(--color-text); font-family: var(--font-serif); font-size: 32px; font-weight: 400; letter-spacing: -0.015em; line-height: 1.12; }
-.bd-stat-sub { margin-top: 2px; color: var(--color-muted); font-size: 13px; font-weight: 400; }
 .bd-attack { margin-top: var(--space-4); border-top: 1px solid var(--color-border); }
 .bd-attack-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--space-4); align-items: start; }
 .bd-attack-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
@@ -65,9 +63,6 @@
 .bd-attack-targets dt .bd-kicker { display: block; }
 
 /* 造价、按钮、生产研究清单与工作区 */
-.bd-cost .res, .bd-time { margin-top: 8px; }
-.bd-cost .res { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; color: var(--color-text); font-size: 22px; font-weight: 600; white-space: nowrap; }
-.bd-time { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .bd-tools-wrap, .bd-tools { margin-top: 10px; }
 .bd-tools-wrap > .bd-tools { margin-top: 0; }
 .bd-tool-note { margin-top: 6px; }
@@ -133,18 +128,9 @@
 .bd-cost-col { min-width: 0; }
 .bd-cost-col .bd-btn.ds-cta-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
 .bd-cost-col .bd-btn.ds-cta-primary:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); color: var(--color-on-accent); }
-.bd-discount-card { margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-border); border-left: 4px solid var(--color-good); border-radius: var(--radius-md); background: var(--color-surface); }
-.bd-discount-card.is-warn { border-left-color: var(--color-warn); background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-sm); }
-.bd-discount-head { margin-bottom: var(--space-2); }
 .bd-discount-label { color: var(--color-text); font-size: var(--fs-sm); font-weight: 700; }
-.bd-age-badge { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; }
 .bd-discount-price-row { align-items: baseline; gap: var(--space-2) var(--space-3); }
 .bd-discount-main { color: var(--color-text); font-size: 22px; font-weight: 700; line-height: 1.2; }
-.bd-discount-base s, .bd-discount-base s .res { text-decoration: line-through; }
-.bd-discount-source { display: flex; align-items: flex-start; gap: var(--space-1); margin: var(--space-2) 0 0; color: var(--color-good); font-size: var(--fs-xs); line-height: 1.45; }
-.bd-discount-source .ic { margin-top: 2px; }
-.bd-discount-wait { gap: var(--space-1); margin: 0; line-height: 1.45; }
-.bd-discount-scope { margin: var(--space-2) 0 0; line-height: 1.45; }
 .bd-tools-ready { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
 .bd-tools-group-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); font-size: var(--fs-xs); line-height: 1.4; }
 .bd-tools-ready-label { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-good); font-weight: 700; }
@@ -168,7 +154,6 @@
 #building.bd .dh-hero-content { display: grid; grid-template-rows: auto minmax(0, 1fr); padding-bottom: var(--space-4); border-bottom: 0; background: var(--color-bg); }
 #building.bd .dh-hero-content > .dh-hero-top { grid-row: 1; z-index: 2; margin-inline: max(var(--ds-gutter), calc((100% - var(--ds-content-max)) / 2)); padding: var(--space-1) 0; }
 #building.bd .dh-hero-content > .dh-hero-top .crumbs-row { padding-bottom: 0; }
-#building.bd .dh-hero-content > .dh-hero-top > .ctx-bar { width: fit-content; max-width: 100%; margin: var(--space-1) 0 0; }
 #building.bd .dh-hero-content > .dh-hero-body {
   grid-row: 2;
   z-index: 1;

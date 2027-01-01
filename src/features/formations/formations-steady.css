@@ -39,8 +39,6 @@
 .fm-steady-mode-badge { color: var(--color-muted); font-size: var(--fs-sm); font-weight: 650; }
 .fm-steady-head p, .fm-steady-note, .fm-steady-manual-note { margin: 2px 0 0; color: var(--color-muted); font-size: var(--fs-sm); line-height: 1.55; }
 .fm-steady-manual-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); padding: var(--space-3); border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-text-2); }
-.fm-steady-manual-note.is-manual { border-color: var(--color-warn); background: var(--color-warn-soft); color: var(--color-text); }
-.fm-steady-compare-sep { margin-inline: var(--space-2); color: var(--color-muted); }
 .fm-steady-compare-reason { color: var(--color-text-2); }
 .fm-steady-row-meta { display: inline-flex; flex-wrap: wrap; gap: 0; }
 .fm-steady-bottleneck-tag { color: var(--color-warn); font-weight: 700; }
@@ -144,9 +142,6 @@
 
 .fm-steady-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); align-items: end; }
 .fm-steady-settings > label { display: grid; gap: 4px; color: var(--color-muted); font-size: var(--fs-xs); font-weight: 650; }
-.fm-steady-check { display: flex !important; grid-template-columns: none !important; align-items: center; gap: var(--space-2) !important; min-height: 44px; color: var(--color-text-2) !important; font-size: var(--fs-sm) !important; }
-.fm-steady-check input { width: 20px; height: 20px; flex: none; accent-color: var(--color-accent); }
-.fm-steady-check .teco { width: 26px; height: 26px; flex: none; }
 
 .fm-steady-techs { border-top: 1px solid var(--color-line); padding-top: var(--space-3); }
 .fm-steady-techs summary { min-height: 44px; color: var(--color-text-2); font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
@@ -155,7 +150,6 @@
 .fm-steady-tech-btn:hover:not(:disabled) { border-color: var(--color-accent-border); color: var(--color-text); }
 .fm-steady-tech-btn.is-checked { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-text); }
 .fm-steady-tech-btn:disabled { cursor: not-allowed; color: var(--color-muted); }
-.fm-steady-tech-btn .teco { width: 26px; height: 26px; flex: none; }
 :is(.fm-steady-tech-btn):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 :is(.fm-segmented button, .fm-steady-mini-field select, .fm-steady-mini-field input, .fm-steady-settings select, .fm-inline-btn):focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }

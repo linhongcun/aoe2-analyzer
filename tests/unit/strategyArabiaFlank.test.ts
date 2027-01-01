@@ -34,6 +34,7 @@ import {
 import { ARABIA_FLANK_DUEL_CASES, buildArabiaFlankMatrix56, buildArabiaFlankRowEvidence } from '../../src/domain/strategyArabiaFlankMatrix';
 import { computeArabiaPocket } from '../../src/domain/strategyArabiaPocket';
 import { buildArabiaFlankComparisonModel } from '../../src/features/strategy/comparison/arabiaFlankComparison';
+import { formatFlankMythHeading } from '../../src/features/strategy/components/StrategyArabiaFlankResults';
 import { STRATEGY_COMMON_QUERY_KEYS, type StrategyAge } from '../../src/domain/strategyRoute';
 import { trees } from './helpers';
 import { SIM_CTX } from './helpers/coreContext';
@@ -437,5 +438,24 @@ describe('cross-tool deep links & F1-F5 live 2D duel verification (issue 2673)',
     expect(br.panel.volleyVsLoomVil.map((v) => v.count)).toEqual([6, 7, 14]);
     expect(br.panel.volleyVsLoomVil.map((v) => v.volleys)).toEqual([3, 2, 1]);
     expect(br.panel.volleyVsLoomVil[0]!.flightTimeSec).toBeCloseTo(5 / 7, 4);
+  });
+
+  it.each([
+    ['Britons', 2, [], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 无马轭）'],
+    ['Burmese', 2, [202], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 无马轭）'],
+    ['Franks', 2, [14], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 含免费马轭）'],
+    ['Franks', 3, [14], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 含免费马轭）'],
+    ['Khitans', 2, [], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 契丹牧场）'],
+    ['Vikings', 2, [213], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 无马轭 · 含免费独轮推车）'],
+    ['Bohemians', 2, [55, 278], '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 无马轭 · 含免费金矿开采）'],
+  ] as const)('formats tier-4 myth heading for %s age %d', (civ, age, ids, expected) => {
+    const res = runFlank(civ, age, age === 2 ? FEUD_C : FULL_C);
+    expect(res.mythFreeEcoTechIds).toEqual(ids);
+    const heading = formatFlankMythHeading(res.civ, res.mythFreeEcoTechIds);
+    expect(heading).toBe(expected);
+    expect(heading).not.toContain('含免费双刃斧');
+    expect(heading).not.toContain('独轮手推车');
+    expect(heading).not.toContain('石矿开采');
+    if (civ === 'Khitans') expect(heading).not.toContain('无马轭');
   });
 });

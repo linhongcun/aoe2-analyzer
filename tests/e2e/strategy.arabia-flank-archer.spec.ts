@@ -199,9 +199,9 @@ test('comparison table search hits all 8 restored civs and F1-F5 duel links fail
   expect(await page.evaluate(() => document.activeElement?.id)).toBe('strategy-civ-self');
 
   // POP (back/forward onto bad URL pushed in history) keeps fail-closed
-  await page.goto('/#/strategy?map=arabia&topic=flank-archer&opp=Chinese');
+  await page.goto('./#/strategy?map=arabia&topic=flank-archer&opp=Chinese');
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);
-  await page.goto('/#/strategy?map=arabia&topic=flank-archer');
+  await page.goto('./#/strategy?map=arabia&topic=flank-archer');
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('.st-banner-bad[role="alert"]')).toHaveCount(1);

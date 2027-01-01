@@ -397,9 +397,10 @@ export function computeArabiaFlank(
     addCostInto(oneTimeTotal, q.cost);
   }
 
+  const mythFreeEcoTechIds = [...freeProductionTechs({ core, trees }, { civ, age: 2 })].sort((a, b) => a - b);
   const mythSelfProd = calculateProduction({ core, trees }, buildProductionConfig(core, trees, civ, 2, [{ unit: FLANK_ARCHER_ID, building: FLANK_RANGE_BUILDING_ID, count: String(state.ranges) }, { unit: FLANK_VILLAGER_ID, building: FLANK_TC_BUILDING_ID, count: '1' }], [202], state.stc, false));
   const mythSelfFood = spendOf(mythSelfProd, 'Food');
-  const mythSelfReseed = evaluateFlankFarmReseed(core, trees, civ, 2, mythSelfFood, new Set([202, ...freeProductionTechs({ core, trees }, { civ, age: 2 })]));
+  const mythSelfReseed = evaluateFlankFarmReseed(core, trees, civ, 2, mythSelfFood, new Set([202, ...mythFreeEcoTechIds]));
   const mythMaaSkirm = calculateProduction({ core, trees }, { civ: 'Chinese', age: 2, walk: 3, farm: 1, techs: [202], rows: [{ unit: 75, building: 12, count: '1' }, { unit: 7, building: 87, count: '1' }, { unit: 83, building: 109, count: '1' }] });
   const mythSkirmSpear = calculateProduction({ core, trees }, { civ: 'Chinese', age: 2, walk: 3, farm: 1, techs: [202], rows: [{ unit: 7, building: 87, count: '1' }, { unit: 93, building: 12, count: '1' }, { unit: 83, building: 109, count: '1' }] });
   const genericFarmReseed = (food: number) => evaluateFlankFarmReseed(core, trees, '', 2, food, new Set([202])).woodPerMin;
@@ -492,7 +493,7 @@ export function computeArabiaFlank(
       shuWoodFoodFarmersBase,
       ecoForProd,
     },
-    mythRows,
+    mythRows, mythFreeEcoTechIds,
     mapMetrics,
     links: { maps: mapsLink, production: prodLink, sandbox: sbLink },
   };

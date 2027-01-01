@@ -79,10 +79,7 @@
   #tech .td-rule-list.is-multi > .td-rule-item:first-child { border-top: 1px solid var(--color-border); }
   #tech .td-rule-list.is-multi .td-rule-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; }
 }
-#tech .td-text-only-box { padding: var(--space-4); }
-#tech .td-text-only-box p,
 #tech .td-state-box p { margin: 0; }
-#tech .td-text-only-box p { color: var(--color-text-2); }
 #tech .td-carry-note,
 #tech .td-notice-banner { display: flex; align-items: flex-start; gap: 8px; color: var(--color-text-2); font-size: 13px; }
 #tech .td-carry-note { margin: var(--space-3) 0 0; padding: 10px 14px; }

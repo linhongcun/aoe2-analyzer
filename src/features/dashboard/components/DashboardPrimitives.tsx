@@ -19,10 +19,6 @@ export function readDashboardFocusSection(state: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
-export function scrollToDashboardSection(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-}
-
 export const deltaToneClass = (delta10: number) => (delta10 > 0 ? 'win-delta-good' : delta10 < 0 ? 'win-delta-bad' : 'win-delta-flat');
 export const landAxisZh = (key: LandAxisKey) => LAND_AXES.find((a) => a.key === key)?.zh ?? key;
 export const navalAxisZh = (key: NavalAxisKey) => NAVAL_AXES.find((a) => a.key === key)?.zh ?? key;

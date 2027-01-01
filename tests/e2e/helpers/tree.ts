@@ -189,7 +189,7 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
-    await page.goto('/#/civ/Franks', { waitUntil: 'networkidle' });
+    await page.goto('./#/civ/Franks', { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     const treeSrcCount = await page.locator('.civ-tt-frame img[src]').count();
     expect(treeSrcCount, 'overview techtree img[src]').toBe(0);
@@ -199,10 +199,10 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
 
   // 390/360 与 1280/1440 冷开图片硬预算（含页尾 #patches 0 抢发）
   for (const spec of [
-    { width: 390, height: 844, touch: true, path: '/#/civ/Franks?tab=techtree', maxTree: 42, maxAll: 48 },
-    { width: 360, height: 844, touch: true, path: '/#/civ/Franks#techtree', maxTree: 42, maxAll: 48 },
-    { width: 1280, height: 900, touch: false, path: '/#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
-    { width: 1440, height: 900, touch: false, path: '/#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
+    { width: 390, height: 844, touch: true, path: './#/civ/Franks?tab=techtree', maxTree: 42, maxAll: 48 },
+    { width: 360, height: 844, touch: true, path: './#/civ/Franks#techtree', maxTree: 42, maxAll: 48 },
+    { width: 1280, height: 900, touch: false, path: './#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
+    { width: 1440, height: 900, touch: false, path: './#/civ/Franks?tab=techtree', maxTree: 85, maxAll: 92 },
   ]) {
     const ctx = await browser.newContext({ viewport: { width: spec.width, height: spec.height }, hasTouch: spec.touch, isMobile: spec.touch });
     const page = await ctx.newPage();
@@ -230,7 +230,7 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
     page.on('request', (req) => {
       if (req.resourceType() === 'image') imgUrls.push(req.url());
     });
-    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await page.goto('./#/civ/Franks#techtree', { waitUntil: 'networkidle' });
     await expect(page.locator('.civ-techtree .tscroll a.tcell').first()).toBeVisible();
     await page.waitForTimeout(300);
 
@@ -291,7 +291,7 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
     page.on('request', (req) => {
       if (req.resourceType() === 'image') imgUrls.push(req.url());
     });
-    await page.goto(`/#/civ/${spec.civ}#techtree`, { waitUntil: 'networkidle' });
+    await page.goto(`./#/civ/${spec.civ}#techtree`, { waitUntil: 'networkidle' });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 150)))));
     const treeCount = await page.locator('.civ-tt-frame img[src]').count();
     expect(treeCount, `${spec.civ} ${spec.width} cold tree`).toBeLessThanOrEqual(spec.maxTree);
@@ -304,7 +304,7 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
     const touch = width < 720;
     const ctx = await browser.newContext({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch, isMobile: touch });
     const page = await ctx.newPage();
-    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await page.goto('./#/civ/Franks#techtree', { waitUntil: 'networkidle' });
     await activate(page.locator('.tjump-btn'), touch ? 'touch' : 'mouse');
     await activate(page.locator('.tjump-list [role="option"][data-bid="84"]'), touch ? 'touch' : 'mouse');
     await page.waitForTimeout(400);
@@ -339,7 +339,7 @@ export async function runTechTreeViewportPerfAudit(browser: Browser): Promise<vo
         return orig.call(this);
       };
     });
-    await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+    await page.goto('./#/civ/Franks#techtree', { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     const militia = page.locator('.civ-techtree a.tcell[aria-label^="民兵"]');
     expect(await militia.locator('img').evaluate((im: HTMLImageElement) => im.naturalWidth)).toBeGreaterThan(0);
@@ -356,7 +356,7 @@ export async function runCivChaptersAndPatchesLazyAudit(browser: Browser): Promi
       const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
       const page = await ctx.newPage();
       await page.addInitScript((t) => localStorage.setItem('aoe2-theme', t), theme);
-      await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+      await page.goto('./#/civ/Franks#techtree', { waitUntil: 'networkidle' });
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const nav = page.locator('nav.detail-chapters.civ-chapters');
       await expect(nav).toBeVisible();
@@ -396,13 +396,13 @@ export async function runCivChaptersAndPatchesLazyAudit(browser: Browser): Promi
 
   const ctx = await browser.newContext({ viewport: { width: 481, height: 844 } });
   const page = await ctx.newPage();
-  await page.goto('/#/civ/Franks#techtree', { waitUntil: 'networkidle' });
+  await page.goto('./#/civ/Franks#techtree', { waitUntil: 'networkidle' });
   const style481 = await page.locator('nav.detail-chapters.civ-chapters .dc-track').evaluate((el) => {
     const a = el.querySelector('a')!;
     return { gap: getComputedStyle(el).columnGap, padL: getComputedStyle(a).paddingLeft };
   });
   expect(style481).toEqual({ gap: '8px', padL: '12px' });
-  await page.goto('/#/unit/74', { waitUntil: 'networkidle' });
+  await page.goto('./#/unit/74', { waitUntil: 'networkidle' });
   await expect(page.locator('nav.detail-chapters.civ-chapters')).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 844 });
   await page.waitForTimeout(100);
