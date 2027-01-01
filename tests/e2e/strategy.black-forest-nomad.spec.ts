@@ -311,6 +311,43 @@ test('issue 2781: BF choke firepower card placement, Tier A highlights, Shu mix 
   await expectNoHorizontalOverflow(page, 'Gurjaras dark@360');
   const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
   expect(axe.violations, 'Gurjaras dark@360 axe').toEqual([]);
+
+  // 8) R2 regressions: Tatars 16/17/18/19 range evidence, NBSP 发 single-line binding at 360px/390px, and clean unmodeled note split
+  const checkExpanded = async (civEn: string, vp: { width: number; height: number }, token: string, mustMatch: RegExp, forbid?: RegExp) => {
+    await openRoute(page, `/strategy?map=black-forest&topic=chokepoint&civ=${civEn}&age=4`, '#strategy-civ-matrix', { viewport: vp, waitFonts: true });
+    const row = page.locator(`#strategy-civ-matrix tr[data-civ-en="${civEn}"]`);
+    const btn = row.locator(`button[data-civ-ev="${civEn}"]`);
+    if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click();
+    const evRow = page.locator('#strategy-civ-matrix .st-cmp-ev-row');
+    await expect(evRow).toBeVisible();
+    await expect(evRow).toContainText(mustMatch);
+    if (forbid) await expect(evRow).not.toContainText(forbid);
+    for (const theme of ['light', 'dark'] as const) {
+      await applyTheme(page, theme);
+      await nextFrames(page, 2);
+      const splitLines = await evRow.evaluate((root, target) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node: Node | null;
+        while ((node = walker.nextNode())) {
+          const text = node.textContent ?? '';
+          const idx = text.indexOf(target);
+          if (idx < 0) continue;
+          const rg = document.createRange();
+          rg.setStart(node, idx);
+          rg.setEnd(node, idx + target.length);
+          const tops = new Set(Array.from(rg.getClientRects()).filter((r) => r.width > 1 && r.height > 1).map((r) => Math.round(r.top / 4)));
+          if (tops.size > 1) return tops.size;
+        }
+        return 1;
+      }, token);
+      expect(splitLines, `${civEn} ${theme}@${vp.width} "${token}" line count`).toBe(1);
+    }
+  };
+  await checkExpanded('Tatars', { width: 360, height: 800 }, '18\u00A0格', /仅研攻城技师为 17\u00A0格.*仅研帖木儿攻城术为 18\u00A0格.*两项均研究后为 19\u00A0格/, /单研任一项为 17/);
+  await checkExpanded('Koreans', { width: 360, height: 800 }, '16\u00A0发', /16\u00A0发/);
+  await checkExpanded('Khitans', { width: 360, height: 800 }, '10\u00A0发', /上述炮火指标已计入（不影响封墙工期和花费）。另注：灼烧持续伤害未计入。/, /未计入。已计入/);
+  await checkExpanded('Jurchens', { width: 360, height: 800 }, '25%', /上述炮火指标已计入（不影响封墙工期和花费）。另注：霹雳炸弹的陆军爆炸效果未计入。/, /未计入。已计入/);
+  await checkExpanded('Shu', { width: 390, height: 844 }, '3\u00A0发', /3\u00A0发/);
 });
 
 test('all 4 BF/Nomad topics pass 4 widths x light/dark zero overflow, .num.nw, 44px targets, and Axe', async ({ page }) => {

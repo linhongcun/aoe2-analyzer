@@ -24,7 +24,7 @@ const EPS = 1e-9;
 
 const NBSP = '\u00A0';
 const bindUnits = (s: string): string =>
-  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
+  s.replace(/(\d(?:[.,]\d+)?)\s+(秒|分钟|分|格|发|木|石|金|食|资|人|民|名|艘|条|头|件|国|台|下|座|HP)/gu, `$1${NBSP}$2`);
 
 function fmtCost(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
@@ -169,8 +169,12 @@ export function buildBlackForestChokeComparisonModel(
 
     const hl = evMap.get(r.civEn) ?? [];
     const baseEv = buildBfChokeRowEvidence(r);
-    const fpEvNote = fpText.evidenceSentences.length > 0
-      ? `${fpText.evidenceSentences.join('')}已计入。炮火指标不影响封墙工期和花费。`
+    const fpEvRaw = fpText.evidenceSentences.join('');
+    const fpUnmodeledMatch = fpEvRaw.match(/([^。]*未(?:计入|核实)。)$/u);
+    const fpCalculated = fpUnmodeledMatch ? fpEvRaw.slice(0, fpUnmodeledMatch.index) : fpEvRaw;
+    const fpUnmodeled = fpUnmodeledMatch ? fpUnmodeledMatch[1]! : '';
+    const fpEvNote = fpEvRaw
+      ? `${fpCalculated}上述炮火指标已计入（不影响封墙工期和花费）。${fpUnmodeled ? `另注：${fpUnmodeled}` : ''}`
       : '';
     const mergedDataBasis = fpEvNote ? `${baseEv.dataBasis} ${fpEvNote}` : baseEv.dataBasis;
     const boundBaseEv = {

@@ -170,8 +170,13 @@ export function buildBfChokeCardRows(fp: BfChokeFirepowerResult): readonly BfCho
 
 function unitRangeEvidence(d: BfChokeUnitDetail): string {
   if (d.seRangeDelta > 0 && d.uniqueRangeDelta > 0) {
-    const single = d.baseRange + d.seRangeDelta;
-    return `${d.unitZh}基础射程 ${fmtNum(d.baseRange)} 格，单研任一项为 ${fmtNum(single)} 格，两项均研究后为 ${fmtNum(d.effectiveRange)} 格`;
+    const seSingle = d.baseRange + d.seRangeDelta;
+    const utSingle = d.baseRange + d.uniqueRangeDelta;
+    if (Math.abs(d.seRangeDelta - d.uniqueRangeDelta) < 1e-9) {
+      return `${d.unitZh}基础射程 ${fmtNum(d.baseRange)} 格，单研任一项为 ${fmtNum(seSingle)} 格，两项均研究后为 ${fmtNum(d.effectiveRange)} 格`;
+    }
+    const utLabel = d.uniqueRangeTechNames.join('、') || '独特科技';
+    return `${d.unitZh}基础射程 ${fmtNum(d.baseRange)} 格，仅研攻城技师为 ${fmtNum(seSingle)} 格，仅研${utLabel}为 ${fmtNum(utSingle)} 格，两项均研究后为 ${fmtNum(d.effectiveRange)} 格`;
   }
   if (d.hasTeamRangeBonus && d.seRangeDelta > 0) {
     return `${d.unitZh}基础射程 ${fmtNum(d.baseRange)} 格，团队加成与攻城技师各加 ${fmtNum(d.seRangeDelta)} 格`;
