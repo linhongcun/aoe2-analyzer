@@ -558,14 +558,14 @@ test('#38 PK 火焰弓箭手满科技：对建筑射程随射程科技变为 12'
 });
 
 test('页脚在数据版本后显示构建短 SHA（7 位十六进制）', async ({ page }) => {
-  await page.goto('#/builds');
+  await page.goto('./#/builds');
   const foot = page.locator('footer .fbfoot');
   await expect(foot.locator('[data-t="footer-build"]')).toHaveText(/^构建 [0-9a-f]{7}$/);
   expect(await foot.innerText()).toMatch(/数据版本：[^\n]*构建 [0-9a-f]{7}/);
 });
 
 test('页脚在数据版本前显示站点版本（package.json）', async ({ page }) => {
-  await page.goto('#/builds');
+  await page.goto('./#/builds');
   const foot = page.locator('footer .fbfoot');
   await expect(foot.locator('[data-t="footer-app-version"]')).toHaveText('v' + PKG_VERSION);
   expect(await foot.locator('[data-t="footer-meta"]').innerText()).toMatch(
@@ -576,7 +576,7 @@ test('页脚在数据版本前显示站点版本（package.json）', async ({ pa
 for (const w of [360, 375, 390]) {
   test(`${w}：页脚版本 · 数据版本 · 构建号不横向滚动，每项内部不折行`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 844 });
-    await page.goto('#/builds');
+    await page.goto('./#/builds');
     const meta = page.locator('footer [data-t="footer-meta"]');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await meta.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

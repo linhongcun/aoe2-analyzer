@@ -5,13 +5,10 @@ import { formatProductionNumber } from '../../../domain/formatTime';
 import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { DEFAULT_AGE, fmtClock, gatherModel, realCost } from '../../../domain/realCost';
 import type { UnitRelatedTech } from '../../../domain/relatedTechs';
-import { baseStats } from '../../../domain/simulator';
 import { perUnitCost, perUnitTime, unitTrainCount } from '../../../domain/trainBatch';
 import type { Cost, Unit } from '../../../domain/types';
-import type { UnitCorePreviewResult } from '../../../domain/unitCorePreview';
 import { unitBasePopSpace } from '../../../domain/unitPopulation';
 import type { discountView } from '../../../domain/unitDetailView';
-import { buildUnitPortraitDps, buildUnitPortraitRadar, unitHasAttack } from '../../../domain/unitPortrait';
 import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
 import { BuildingIcon, CostView, TechLink } from '../../../shared/ui/art';
 import { Icon } from '../../../shared/ui/Icon';
@@ -19,36 +16,6 @@ import { PairBadge } from '../../../shared/ui/PairTrainingHint';
 import { Basis } from '../../../shared/ui/RealCost';
 import { Loading } from '../../../shared/ui/widgets';
 import { minus } from '../../../shared/utils/minus';
-import { DisplayedReloadNote } from './DisplayedReloadNote';
-import { UnitCoreOutputStack } from './UnitCoreOutputStack';
-import { UnitCoreStatBars } from './UnitCoreStatBars';
-import { UnitRadarChart } from './UnitRadarChart';
-
-export function CatalogStats({ u, base, elite, meleeForm, preview, showRadar = false }: {
-  u: Unit; base: Unit; elite: boolean; meleeForm?: boolean; preview?: UnitCorePreviewResult; showRadar?: boolean;
-}) {
-  const hasAttack = unitHasAttack(u);
-  const baseStat = preview ? preview.baseStats : baseStats(u);
-  const dps = preview ? preview.dps : buildUnitPortraitDps(u, baseStat, baseStat, undefined, false);
-  const radar = preview ? preview.radar : buildUnitPortraitRadar(u, baseStat, baseStat, dps, false);
-
-  return (
-    <div className="ud-core-portrait-col ds-stack-md" data-t="unit-core-portrait-col">
-      {showRadar ? (
-        <div className="ud-radar-stage ds-subcard ds-grid-2" id="unit-core-radar" data-t="unit-core-radar-stage">
-          <UnitRadarChart radar={radar} />
-          <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} />
-        </div>
-      ) : (
-        <div className="ud-radar-stage is-no-radar ds-subcard ds-grid-2">
-          <UnitCoreOutputStack u={u} base={base} elite={elite} hasAttack={hasAttack} dps={dps} preview={preview} showDps={false} />
-        </div>
-      )}
-      <UnitCoreStatBars u={u} base={base} elite={elite} meleeForm={meleeForm} archetype={radar.archetype} preview={preview} />
-      <DisplayedReloadNote unit={u} hasAttack={hasAttack} />
-    </div>
-  );
-}
 
 export interface CatalogTrainingRow {
   readonly buildingId: number;
@@ -186,15 +153,6 @@ export function UnitTreeWaiting({ treesError, rawTrees, treesPending, retryTrees
     );
   }
   return treesPending ? <p className="ud-kicker">科技树资料加载中，目录资料仍可查看。</p> : <p role="alert">科技树资料尚不可用，目录资料仍可查看。</p>;
-}
-
-export function UnitUpgradeSwitch({ isE, baseTo, eliteTo }: { isE: boolean; baseTo: string; eliteTo: string }) {
-  return (
-    <div className="eseg" role="radiogroup" aria-label="普通或精锐">
-      <Link role="radio" aria-checked={!isE} className={isE ? undefined : 'on'} to={baseTo} replace>普通</Link>
-      <Link role="radio" aria-checked={isE} className={isE ? 'on' : undefined} to={eliteTo} replace>精锐</Link>
-    </div>
-  );
 }
 
 const UNIT_DETAIL_JUMPS = [

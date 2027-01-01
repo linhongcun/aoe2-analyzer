@@ -26,34 +26,6 @@
   flex: 0 0 auto;
 }
 
-.sbx-bill-details {
-  border-top: 1px solid var(--color-border);
-  padding-top: 10px;
-}
-
-.ds-disclosure.sbx-bill-details > summary {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 650;
-  color: var(--color-link);
-  cursor: pointer;
-}
-
-.ds-disclosure.sbx-bill-details > summary:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.sbx-bill-body {
-  display: grid;
-  gap: 10px;
-  padding-top: 8px;
-}
-
 .sbx-bill-note {
   margin: 0;
   color: var(--color-text-2);
@@ -89,11 +61,6 @@
 
 .sbx-bill-metric-val.is-good { color: var(--color-good); }
 .sbx-bill-metric-val.is-warn { color: var(--color-warn); }
-
-.sbx-bill-metric-sub {
-  color: var(--color-text-2);
-  font-size: var(--fs-xs);
-}
 
 .sbx-bill-subgrid {
   display: grid;
@@ -132,25 +99,6 @@
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
-}
-
-.sbx-harass-compare-slot {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--color-border);
-  display: grid;
-  gap: 8px;
-  container-type: inline-size;
-}
-
-.sbx-harass-compare-invite {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  font-size: var(--fs-xs);
-  color: var(--color-text-2);
 }
 
 .sbx-compare-btn {
@@ -225,32 +173,6 @@
 
 .sbx-compare-delta-good { color: var(--color-good); font-weight: 650; }
 .sbx-compare-delta-warn { color: var(--color-warn); font-weight: 650; }
-
-.sbx-arena-castle-card {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  container-type: inline-size;
-}
-
-.sbx-arena-castle-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.sbx-arena-castle-head h4 {
-  margin: 0;
-  font-size: var(--fs-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 
 .sbx-mkt-arena-hint {
   margin-top: 8px;

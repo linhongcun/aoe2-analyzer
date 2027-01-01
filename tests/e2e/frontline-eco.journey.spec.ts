@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-const BASE_PROD_URL = '/#/production?civ=Saxons&age=4&walk=3&farm=1&techs=13,14,55,182,202,203,213,221,249,278,315&rows=2706:82:2';
+const BASE_PROD_URL = './#/production?civ=Saxons&age=4&walk=3&farm=1&techs=13,14,55,182,202,203,213,221,249,278,315&rows=2706:82:2';
 
 test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
   test('生产页 stc 0 到 4、前线建筑合并与施工直达、资源点补齐与累计速查卡', async ({ page }) => {
@@ -48,13 +48,13 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
 
   test('训练总价 stc=4 与阵容推荐 stc/前线外算双向往返', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/#/production?mode=train-total&civ=Saxons&age=4&units=2706:60,331:4&stc=4');
+    await page.goto('./#/production?mode=train-total&civ=Saxons&age=4&units=2706:60,331:4&stc=4');
     await expect(page.getByTestId('train-total-page')).toBeVisible();
     await expect(page.locator('[data-testid="train-total-page"]')).toContainText('4,640');
     await expect(page.locator('[data-testid="train-total-page"]')).toContainText('2,480');
 
     // 阵容推荐：撒克逊 0 -> 4 控更新稳态村民，开启前线外算并去生产页精调
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower');
     await expect(page.getByTestId('fm-stc')).toBeVisible();
     await page.getByTestId('fm-stc-4').click();
     await expect(page).toHaveURL(/stc=4/);
@@ -69,7 +69,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
 
   test('360px 窄屏唯一 alert 与 Axe 无障碍基线', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/#/production?civ=Saxons&age=4&stc=9&fb=235:99');
+    await page.goto('./#/production?civ=Saxons&age=4&stc=9&fb=235:99');
     await expect(page.locator('[role="alert"]')).toHaveCount(1);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['color-contrast']).analyze();
     expect(axe.violations).toEqual([]);
@@ -136,7 +136,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('production-total')).toContainText('53');
 
     // P1-2: 带有效 fm 来源时输入周期 0 -> 隐藏旧合计且禁用应用回填
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&stc=4&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&stc=4&fb=235:1');
     await page.getByTestId('fm-frontline-to-prod').click();
     await expect(page).toHaveURL(/#\/production\?.*fm=/);
     await expect(page.getByTestId('production-apply-backfill')).toBeEnabled();
@@ -151,7 +151,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
   test('R1 P1-3/P2-4: 阵容不可建造建筑撤合计拒带出、部分坏行保留、失焦保错与带行可折叠', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     // P1-3: fb=235:1,1665:2 不显示免费、不报另计 8 人、不给带错跳转；主稳态保持可见
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,1665:2');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,1665:2');
     await expect(page.getByTestId('fm-frontline-row-1')).toBeVisible();
     await expect(page.getByTestId('fm-frontline-row-1')).not.toContainText('免费');
     await expect(page.getByTestId('fm-frontline-row-1')).toContainText('不可建造');
@@ -160,12 +160,12 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
 
     // P1-3: 仅留 1665:2 不报另计 0 人
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=1665:2');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=1665:2');
     await expect(page.getByTestId('fm-frontline-row-0')).toContainText('不可建造');
     await expect(page.getByTestId('fm-frontline-summary')).toHaveCount(0);
 
     // P1-3: 部分坏行 fb=235:1,109:0 保留两行且 row-1 显示行错误
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,109:0');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,109:0');
     await expect(page.getByTestId('fm-frontline-row-0')).toBeVisible();
     await expect(page.getByTestId('fm-frontline-row-1')).toBeVisible();
     await expect(page.getByTestId('fm-frontline-period-1')).toHaveValue('0');
@@ -173,7 +173,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('fm-frontline-summary')).toHaveCount(0);
 
     // P1-2 (formations): 失焦保留错误草稿并撤下合计
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
     await expect(page.getByTestId('fm-frontline-summary')).toBeVisible();
     const fmP0 = page.getByTestId('fm-frontline-period-0');
     await fmP0.click();
@@ -185,7 +185,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('fm-frontline-summary')).toHaveCount(0);
 
     // P2-4: 带行入场后连续点击两次标题正确切换 true -> false -> true
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
     const toggle = page.locator('#fm-frontline-title');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await toggle.click();
@@ -235,7 +235,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
 
     // 阵容页带行状态完整 Axe 2.1 A/AA
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
     await expect(page.getByTestId('fm-frontline-row-0')).toBeVisible();
     const fmAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).disableRules(['color-contrast']).analyze();
     expect(fmAxe.violations).toEqual([]);
@@ -245,7 +245,7 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
 
     // R2 P1-1: 逐键改 20 失焦、235:1,109:0 与 235:1,1665:2 统一禁用复制/抽屉/供给精调链接，主稳态保持可见
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
     await expect(page.getByTestId('fm-action-production')).toBeEnabled();
     const fmP0 = page.getByTestId('fm-frontline-period-0');
     await fmP0.click();
@@ -257,20 +257,20 @@ test.describe('前线拍建筑与撒克逊 1469/1465 端到端旅程', () => {
     await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
     await expect(page.getByTestId('fm-steady-workspace')).toBeVisible();
 
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,109:0');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,109:0');
     await expect(page.getByTestId('fm-frontline-error-1')).toBeVisible();
     await expect(page.getByTestId('fm-action-production')).toBeDisabled();
     await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
     await page.getByTestId('fm-steady-supply-toggle').click();
     await expect(page.getByTestId('fm-steady-supply-production')).toBeDisabled();
 
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,1665:2');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1,1665:2');
     await expect(page.getByTestId('fm-frontline-row-1')).toContainText('不可建造');
     await expect(page.getByTestId('fm-action-production')).toBeDisabled();
     await expect(page.getByTestId('formation-copy-link')).toBeDisabled();
 
     // R2 P1-2: 手填同建筑分行 235:1,235:1.5 -> 去持续生产精调正常识别来源并可回填
-    await page.goto('/#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
+    await page.goto('./#/formations?civ=Saxons&age=4&route=saxons-retainer-tower&fb=235:1');
     await page.getByTestId('fm-frontline-add-btn').click();
     await expect(page).toHaveURL(/fb=235(%3A|:)1(%2C|,)235(%3A|:)1\.5/);
     await page.getByTestId('fm-frontline-to-prod').click();

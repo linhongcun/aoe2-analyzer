@@ -14,7 +14,6 @@
 .map-topo-gate { fill: var(--color-accent); stroke: var(--color-text); stroke-width: 1.2; }
 .map-topo-res-gold { fill: var(--res-gold); stroke: var(--color-text); stroke-width: 0.9; }
 .map-topo-res-gold.is-ghost { fill-opacity: 0.35; stroke-dasharray: 3 2; }
-.map-topo-res-gold.is-back-sample { fill-opacity: 0.7; stroke-dasharray: 3 2; }
 .map-topo-res-stone { fill: var(--res-stone); stroke: var(--color-text); stroke-width: 0.9; }
 .map-topo-res-food { fill: var(--res-food); stroke: var(--color-surface); stroke-width: 0.8; }
 .map-topo-relic { fill: var(--color-accent); stroke: var(--color-surface); stroke-width: 1.2; }
@@ -75,7 +74,7 @@
 .map-topo-swatch-stone { background: var(--res-stone); }
 .map-topo-swatch-food { background: var(--res-food); }
 .map-topo-swatch-relic { background: var(--color-accent); transform: rotate(45deg); }
-.map-topo-swatch-gold-ghost, .map-topo-swatch-gold-back { border-radius: var(--radius-pill); background: var(--res-gold); border: 1.5px dashed var(--color-text); opacity: 0.55; }
+.map-topo-swatch-gold-ghost { border-radius: var(--radius-pill); background: var(--res-gold); border: 1.5px dashed var(--color-text); opacity: 0.55; }
 .map-multi-swatch-self { background: var(--color-accent); border-color: var(--color-accent-border); border-radius: var(--radius-pill); }
 .map-multi-swatch-ally { background: var(--color-link-soft); border-color: var(--color-link); }
 .map-multi-swatch-enemy { background: var(--color-bad-soft); border: 1.5px dashed var(--color-bad); }
@@ -86,8 +85,6 @@
 .map-multi-summary-head { gap: 6px var(--space-2); font-size: var(--fs-sm); }
 .map-multi-kpi-grid { gap: var(--space-2); }
 .map-multi-kpi-box { gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); color: var(--color-text); min-width: 0; }
-.map-multi-kpi-val { font-size: var(--fs-h3); font-weight: 700; line-height: 1.25; }
-.map-multi-kpi-meta { line-height: 1.4; }
 .map-spatial-intro, .map-spatial1v1-intro, .map-spatial1v1-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; }
 .map-spatial1v1-group-title { margin: 0; font-size: var(--fs-sm); font-weight: 700; line-height: 1.4; }
 .map-spatial1v1-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--fs-xs); }
@@ -102,7 +99,6 @@
 .map-spatial-route-name { font-size: var(--fs-sm); font-weight: 700; }
 .map-spatial-route-metrics { gap: var(--space-2); width: 100%; }
 .map-spatial-metric-col { gap: 1px; min-width: 0; }
-.map-spatial-metric-val { font-size: var(--fs-body); font-weight: 700; }
 
 .map-dual-card.is-walkable { border-left: 3px solid var(--color-link); }
 .map-dual-card.is-clearance { border-left: 3px solid var(--color-border); background: var(--color-surface); }

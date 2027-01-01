@@ -8,16 +8,6 @@ import { DashboardRankBadge } from '../../components/DashboardPrimitives';
 import { DashboardRankBar, type DashboardRankSwitchTarget } from '../../components/DashboardRankBar';
 import { useDashboardExpandFocus } from '../../components/useDashboardFocus';
 
-export function joinWarnings(warnings: readonly string[]): string {
-  let out = '';
-  for (const raw of warnings) {
-    const part = raw.trim();
-    if (!part) continue;
-    out = !out ? part : out + (/[。！？；]$/.test(out) ? part : `；${part}`);
-  }
-  return out;
-}
-
 export const Num = ({ children }: { children: ReactNode }) => <span className="num nw">{children}</span>;
 
 const NUM_UNIT_TOKEN_RE =

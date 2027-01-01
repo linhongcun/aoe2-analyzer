@@ -147,7 +147,7 @@ test('cold topic switch generates valid defaults, delayed core/trees disables ta
     }
     await route.continue();
   });
-  await page.goto('/#/strategy?map=arabia&topic=feudal-pressure', { waitUntil: 'domcontentloaded' });
+  await page.goto('./#/strategy?map=arabia&topic=feudal-pressure', { waitUntil: 'domcontentloaded' });
   const topicTrigger = page.locator('#st-topic');
   await expect(topicTrigger).toBeVisible();
   await expect(topicTrigger).toBeDisabled();

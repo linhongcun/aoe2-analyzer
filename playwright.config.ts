@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
-const BASE = process.env.BASE_URL ?? 'http://localhost:4173/';
+const rawBase = process.env.BASE_URL ?? 'http://localhost:4173/';
+const BASE = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 export default defineConfig({
   testDir: 'tests/e2e',
   use: { baseURL: BASE, viewport: { width: 1280, height: 900 } },

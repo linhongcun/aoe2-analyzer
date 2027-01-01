@@ -93,6 +93,14 @@ function renderResInfo(info: ArabiaFlankComputation['ledger']['reseedActive']) {
   );
 }
 
+export function formatFlankMythHeading(civ: string, mythFreeEcoTechIds: readonly number[]): string {
+  const prefix = '第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · ';
+  if (civ === 'Khitans') return `${prefix}契丹牧场）`;
+  const free = new Set(mythFreeEcoTechIds);
+  const notes = [free.has(14) ? '含免费马轭' : '无马轭', ...(free.has(213) ? ['含免费独轮推车'] : []), ...(free.has(55) ? ['含免费金矿开采'] : [])];
+  return `${prefix}${notes.join(' · ')}）`;
+}
+
 export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTopic }: StrategyArabiaFlankResultsProps) {
   const [volleyOpen, setVolleyOpen] = useState(false);
   const [oneTimeOpen, setOneTimeOpen] = useState(false);
@@ -326,7 +334,7 @@ export function StrategyArabiaFlankResults({ state, calc, hasInvalid, onResetTop
           aria-expanded={mythOpen}
           onClick={() => setMythOpen((v) => !v)}
         >
-          <span>第 4 层 · 封建误区横向对照（固定含 1 TC · 双刃斧 · 无马轭）</span>
+          <span>{formatFlankMythHeading(calc.civ, calc.mythFreeEcoTechIds)}</span>
           <Icon name={mythOpen ? 'chevron-up' : 'chevron-down'} className="ic" />
         </button>
         {mythOpen && (

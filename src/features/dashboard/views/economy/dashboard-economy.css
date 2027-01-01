@@ -1,6 +1,5 @@
 /* 经济与爆兵专题视图样式（全部消费共享设计令牌与 primitives 原语）。 */
 .econ-view { display: grid; gap: 28px; }
-.econ-anchor-nav-wrap { container-type: inline-size; }
 .econ-anchor-nav { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 @container (max-width: 1007px) {
   .econ-anchor-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -33,7 +32,7 @@
 .econ-card h3 { margin: 0; font-size: var(--fs-md); line-height: 1.35; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .econ-heading-text, .econ-btn-label { min-width: 0; }
 .econ-subhead h3 .ic, .econ-card h3 .ic, .econ-card h3 img { flex: 0 0 auto; }
-.econ-card-note, .econ-empty, .econ-hybrid-banner p, .econ-passive-note, .econ-three-premise, .econ-three-sub, .econ-hybrid-wood-desc { margin: 0; }
+.econ-card-note, .econ-empty, .econ-hybrid-banner p, .econ-passive-note, .econ-hybrid-wood-desc { margin: 0; }
 .econ-card-note { line-height: 1.6; }
 .econ-card a, .econ-actions a, .econ-rank-row a { color: var(--color-link); text-decoration: none; font-weight: 650; }
 .econ-card a:hover, .econ-actions a:hover, .econ-rank-row a:hover { text-decoration: underline; }
@@ -92,35 +91,19 @@
 .econ-est-head > strong { color: var(--color-text); }
 .econ-est-tags { margin: 0; color: var(--color-text-2); font-size: var(--fs-xs); line-height: 1.45; }
 .econ-mini-list { display: grid; gap: 7px; }
-.econ-mini-row, .econ-lithuania-tier { display: grid; gap: 3px; background: var(--color-surface-2); border-radius: 4px; padding: 9px 10px; color: var(--color-text); }
+.econ-mini-row { display: grid; gap: 3px; background: var(--color-surface-2); border-radius: 4px; padding: 9px 10px; color: var(--color-text); }
 .econ-mini-row span { color: var(--color-accent); font-weight: 650; font-size: var(--fs-sm); }
-.econ-mini-row em, .econ-lithuania-tier em { color: var(--color-muted); font-size: var(--fs-xs); font-style: normal; }
-.econ-relic-row { display: grid; grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px; background: var(--color-surface-2); border-radius: 4px; padding: 10px; color: var(--color-text); }
-.econ-relic-row span { color: var(--color-accent); font-weight: 700; }
-.econ-relic-row em { color: var(--color-text-2); font-size: var(--fs-xs); font-style: normal; }
-.econ-lithuania-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.econ-lithuania-tier { justify-items: start; gap: 4px; }
+.econ-mini-row em { color: var(--color-muted); font-size: var(--fs-xs); font-style: normal; }
 .econ-loading { min-height: 90px; place-content: center; background: var(--color-surface-2); border-radius: var(--radius-card); color: var(--color-text-2); padding: 24px; text-align: center; font-size: var(--fs-sm); }
 
 .econ-row-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 12px; font-size: var(--fs-xs); font-weight: 700; text-decoration: none; white-space: nowrap; color: var(--color-link); }
 .econ-row-btn .ic { width: 14px; height: 14px; flex: 0 0 auto; }
 .econ-passive-row { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(170px, auto) minmax(0, 1.4fr) auto; gap: 10px 14px; align-items: center; padding: 12px 14px; min-width: 0; }
-.econ-passive-source, .econ-passive-metric, .econ-three-unit, .econ-three-ledger { display: grid; gap: 4px; min-width: 0; }
-.econ-passive-cond, .econ-passive-sub, .econ-three-meta, .econ-three-sub { line-height: 1.45; }
+.econ-passive-source, .econ-passive-metric { display: grid; gap: 4px; min-width: 0; }
+.econ-passive-cond, .econ-passive-sub { line-height: 1.45; }
 .econ-passive-metric > strong { font-size: var(--fs-body); }
 .econ-est-pill { align-items: center; width: fit-content; border-radius: var(--radius-sm); padding: 3px 8px; background: var(--color-warn-soft); color: var(--color-warn); font-size: var(--fs-xs); font-weight: 700; }
-.econ-passive-note, .econ-three-premise { line-height: 1.55; min-width: 0; }
-.econ-three-groups { display: grid; gap: 14px; }
-.econ-three-group { display: grid; gap: 10px; padding: 14px; }
-.econ-three-group.joint { border-left: 3px solid var(--color-warn); background: var(--color-surface); }
-.econ-three-group-head { align-items: baseline; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--color-line); padding-bottom: 8px; }
-.econ-three-group-head h4 { margin: 0; font-size: var(--fs-body); color: var(--color-text); }
-.econ-three-group-head span { color: var(--color-muted); font-size: var(--fs-xs); }
-.econ-three-row { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(210px, 1.15fr) minmax(0, 1.3fr) auto; gap: 10px 14px; align-items: center; border: 1px solid var(--color-line); min-width: 0; }
-.econ-verdict-pill { width: fit-content; padding: 2px 9px; font-weight: 700; }
-.econ-verdict-pill.good { background: var(--color-good-soft); color: var(--color-good); }
-.econ-verdict-pill.warn { background: var(--color-warn-soft); color: var(--color-warn); }
-.econ-three-main { font-weight: 650; line-height: 1.45; }
+.econ-passive-note { line-height: 1.55; min-width: 0; }
 
 /* —— 200 人口与混合图 —— */
 .econ-pop-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -159,9 +142,8 @@
 @media (max-width: 1100px) {
   .econ-a1-grid, .econ-production-grid, .econ-construction-grid, .econ-payoff-layout, .econ-pop-grid, .econ-hybrid-grid { grid-template-columns: 1fr; }
   .econ-discount-row { grid-template-columns: minmax(110px, auto) minmax(120px, 1fr) auto; }
-  .econ-cost-delta, .econ-discount-row > a, .econ-passive-note, .econ-passive-action, .econ-three-premise, .econ-three-action { grid-column: 1 / -1; }
+  .econ-cost-delta, .econ-discount-row > a, .econ-passive-note, .econ-passive-action { grid-column: 1 / -1; }
   .econ-passive-row { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .econ-three-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
   .econ-a2-grid, .econ-boundary-grid, .econ-building-grid, .econ-relic-grid { grid-template-columns: 1fr; }
@@ -172,7 +154,7 @@
   .econ-production-row > a, .econ-construction-row > a { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
-  .econ-passive-row, .econ-three-row { grid-template-columns: 1fr; }
+  .econ-passive-row { grid-template-columns: 1fr; }
   .econ-row-btn { width: 100%; }
   .econ-pop-row { grid-template-columns: minmax(0, 1fr) auto; }
   .econ-pop-link { grid-column: 1 / -1; display: inline-flex; align-items: center; }
@@ -184,9 +166,8 @@
   .econ-rank-row { grid-template-columns: 1fr; gap: 6px; }
   .econ-discount-row, .econ-payoff-row { grid-template-columns: 1fr; align-items: start; }
   .econ-discount-row > *, .econ-payoff-row > * { grid-column: 1 / -1; }
-  .econ-lithuania-grid, .econ-hybrid-fish-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .econ-relic-row { grid-template-columns: 1fr; }
-  .econ-passive-row, .econ-three-group { padding: 10px; }
+  .econ-hybrid-fish-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .econ-passive-row { padding: 10px; }
 }
 
 /* —— 07 多圈农田与林线实效榜（issue 2587） —— */

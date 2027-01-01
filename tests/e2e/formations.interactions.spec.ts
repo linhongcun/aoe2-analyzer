@@ -427,7 +427,7 @@ test('issue 2635: 趣味玩法版双轨、合集筛选与 POP 焦点恢复、未
   page.on('request', (req) => { if (/\/assets\/(?:civFormations|core|trees)-/i.test(req.url())) formationsReqUrls.push(req.url()); });
 
   // 非法 mode 零加载恢复
-  await page.goto('/#/formations?mode=invalid');
+  await page.goto('./#/formations?mode=invalid');
   await expect(page.getByTestId('formations-invalid-mode')).toBeVisible();
   expect(formationsReqUrls).toHaveLength(0);
 
@@ -446,22 +446,22 @@ test('issue 2635: 趣味玩法版双轨、合集筛选与 POP 焦点恢复、未
   await expect(krCard).toBeFocused();
 
   // 未收录文明保留来路 + 内联合集
-  await page.goto('/#/formations?civ=Franks&mode=fun');
+  await page.goto('./#/formations?civ=Franks&mode=fun');
   await expect(page.getByTestId('fm-fun-uncollected-empty')).toContainText('法兰克暂未收录趣味玩法');
   await expect(page.getByTestId('fm-fun-go-standard')).toBeVisible();
   await expect(page.locator('[data-testid^="fm-fun-card-"]')).toHaveCount(10);
 
   // 格鲁吉亚圣物不计实体上限 + 波希米亚纯野战化学说明 + 保加利亚城堡同题互链
-  await page.goto('/#/formations?civ=Georgians&mode=fun&route=georgians-fun-church-svan-monaspa');
+  await page.goto('./#/formations?civ=Georgians&mode=fun&route=georgians-fun-church-svan-monaspa');
   await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('27 / 120');
-  await page.goto('/#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress');
+  await page.goto('./#/formations?civ=Bohemians&mode=fun&route=bohemians-fun-hussite-fortress');
   await expect(page.getByTestId('fm-fun-no-buildings')).toBeVisible();
   await expect(page.getByTestId('fm-fun-chem-note')).toBeVisible();
-  await page.goto('/#/formations?civ=Bulgarians&mode=fun&route=bulgarians-fun-krepost-konnik');
+  await page.goto('./#/formations?civ=Bulgarians&mode=fun&route=bulgarians-fun-krepost-konnik');
   await expect(page.getByTestId('fm-fun-same-topic-link')).toHaveAttribute('href', /age=3.*bulgarians-krepost-konnik/);
 
   // 高丽 108=120 / 109=121 超限警示与缩编预览 / 201 越界草稿阻断 / 一键带建筑进 PK & bPending 预设覆盖撤销
-  await page.goto('/#/formations?civ=Koreans&mode=fun&route=koreans-fun-fire-lancer-keep');
+  await page.goto('./#/formations?civ=Koreans&mode=fun&route=koreans-fun-fire-lancer-keep');
   const countInput = page.getByTestId('fm-fun-count-input');
   await countInput.fill('108');
   await expect(page.getByTestId('fm-fun-entity-readout')).toContainText('120 / 120');
@@ -490,7 +490,7 @@ test('issue 2635: 趣味玩法版双轨、合集筛选与 POP 焦点恢复、未
 
   // 360 宽浅深双主题零溢出
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto('/#/formations?mode=fun');
+  await page.goto('./#/formations?mode=fun');
   await expect(page.getByTestId('fm-fun-collection-view')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
