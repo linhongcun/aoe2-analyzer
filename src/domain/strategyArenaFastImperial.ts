@@ -5,6 +5,7 @@
 import type { Core } from '../data';
 import { ECO } from '../data/eco';
 import { militaryTechAge } from './availabilityAge';
+import { GARRISON_TECH_DATA } from './garrisonTechs';
 import { khmerBuildingReady, khmerContext } from './khmerEconomy';
 import type { MapMatchSize, MapPhysicalModel, MapSpatialRouteId } from './mapModelTypes';
 import { calculateProduction } from './production';
@@ -60,18 +61,16 @@ function tcWorkRateByAge(civ: string): readonly [number, number, number, number]
   return rates;
 }
 
-/** 仅扫描 ECO.civEco 中 freeTech 授予的采金科技（55 / 182），严禁略去以免抹平波希米亚优势。 */
+/** 读取文明在 maxAge 内免费获得的采金与推车科技（按科技时代过滤）。 */
 export function freeMiningTechIds(civ: string, maxAge = 3): number[] {
-  const out = new Set<number>();
-  for (const row of ECO.civEco[civ] ?? []) {
-    if (row.source === 'team' || row.age > maxAge) continue;
-    for (const e of row.effects) {
-      if (e.kind !== 'freeTech') continue;
-      if (e.techName === 'Gold Mining') out.add(55);
-      if (e.techName === 'Gold Shaft Mining') out.add(182);
-    }
-  }
-  return [...out].sort((a, b) => a - b);
+  const entry = Object.hasOwn(GARRISON_TECH_DATA.civs, civ) ? GARRISON_TECH_DATA.civs[civ] : undefined;
+  if (!entry) return [];
+  const disabled = new Set(entry.disabled);
+  return [...new Set(entry.free.filter((id) => {
+    if (disabled.has(id)) return false;
+    const t = ECO.ecoTechs[id] as { age?: number; effects?: readonly { kind?: string; attr?: string; target?: string }[] } | undefined;
+    return !!t && (t.age ?? 99) <= maxAge && (t.effects ?? []).some((e) => e.target === 'task:gold' || (e.kind === 'attr' && e.attr === 'speed' && e.target === 'class:4'));
+  }))].sort((a, b) => a - b);
 }
 
 /** 读取 ECO.civEco 中 res:276（黄金交存百分数增益，如马里科技 594 为 +10%）。 */

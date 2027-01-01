@@ -1,7 +1,7 @@
 /** 无圣物静态依赖的前置拍堡/拍塔端到端时间账（issue 2644）。 */
 import { civByEn } from '../data';
 import { buildingAge } from './availabilityAge';
-import { calculateConstruction, constructionTechs, effectiveConstructionTechs, idealConstructionSeconds, type ConstructionConfig, type ConstructionTask } from './construction';
+import { calculateConstruction, constructionTechs, effectiveConstructionTechs, freeConstructionTechs, idealConstructionSeconds, type ConstructionConfig, type ConstructionTask } from './construction';
 import type { ForwardDropInput, ForwardDropLedgerResult, MapAnalysisContext } from './mapAnalysisTypes';
 import {
   addRangeScalar, calculateTravelTime, divideRange, isValidAge, MAP_GAME_SPEED_STANDARD,
@@ -81,7 +81,13 @@ export function calculateForwardDropLedger(ctx: MapAnalysisContext, input: Forwa
   };
   const validConsTechIds = new Set(constructionTechs(cCtx, { ...probeConfig, techs: rawInputTechs }).map((t) => t.id));
   // task === '' (none) 时仍须保留合法的村民移速科技（213/249），停采损失单独按 task 决定（issue 2644 R3 P1-2）
-  const rawFiltered = rawInputTechs.filter((id) => validConsTechIds.has(id) || id === 213 || id === 249);
+  const freeMoveIds = originalTask === ''
+    ? [...freeConstructionTechs(cCtx, { ...probeConfig, task: 'wood' })].filter((id) => id === 213 || id === 249)
+    : [];
+  const rawFiltered = [...new Set([
+    ...rawInputTechs.filter((id) => validConsTechIds.has(id) || id === 213 || id === 249),
+    ...freeMoveIds,
+  ])].sort((a, b) => a - b);
   const effTechSet = effectiveConstructionTechs(cCtx, { ...probeConfig, techs: rawFiltered });
   const effectiveTechs = [...effTechSet].sort((a, b) => a - b);
   const travel = calculateTravelTime(ctx, {

@@ -318,6 +318,9 @@ export function StrategyFlankAntiRamResults({
                     </div>
                   ))}
                 </dl>
+                {stone.freeEcoTechIds.includes(278) && stone.freeEcoTechIds.includes(279) && (
+                  <p className="st-muted-xs st-civ-cond">两级采石术均免费，前两档用时相同。</p>
+                )}
               </>
             )}
           </div>

@@ -8,6 +8,7 @@ import { ECO } from '../data/eco';
 import { hasLitTreeNode } from './availabilityAge';
 import { researchPrice, researchResolver } from './armyCost';
 import { armyResearchIndex } from './armyResearchRules';
+import { GARRISON_TECH_DATA } from './garrisonTechs';
 import { calculateProduction, DEFAULT_PRODUCTION, type ProductionConfig, type ProductionResult } from './production';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import { gatherModel } from './realCost';
@@ -33,6 +34,7 @@ export interface FlankAntiRamStoneLedger {
   readonly castleStoneCost: number;
   readonly needStone: number;
   readonly hasShaftMining279: boolean;
+  readonly freeEcoTechIds: readonly number[];
   readonly noneSec: number;
   readonly stoneMiningSec: number;
   readonly wheelbarrowStoneSec: number;
@@ -232,10 +234,19 @@ export function computeFirstCastleStoneLedger(
   const startStone = readStartStone(civ);
   const needStone = Math.max(0, castleStoneCost - startStone);
   const hasShaftMining279 = hasLitTreeNode(trees, civ, 't', 279);
+  const entry = Object.hasOwn(GARRISON_TECH_DATA.civs, civ) ? GARRISON_TECH_DATA.civs[civ] : undefined;
+  const disabled = new Set(entry?.disabled ?? []);
+  const freeEcoTechIds = [...new Set((entry?.free ?? []).filter((id) => {
+    if (disabled.has(id) || !hasLitTreeNode(trees, civ, 't', id)) return false;
+    const t = ECO.ecoTechs[id] as { age?: number; effects?: readonly { kind?: string; attr?: string; target?: string }[] } | undefined;
+    if (!t || (t.age ?? 99) > 3) return false;
+    return (t.effects ?? []).some((e) => e.target === 'task:stone' || (e.kind === 'attr' && e.attr === 'speed' && e.target === 'class:4'));
+  }))].sort((a, b) => a - b);
 
   const calc = (ids: readonly number[]) => {
     if (needStone <= 0) return 0;
-    const ratePerSec = gatherModel(3, civ, { techIds: new Set(ids), walkTiles: 3 }).rate.stone;
+    const merged = [...new Set([...ids, ...freeEcoTechIds])];
+    const ratePerSec = gatherModel(3, civ, { techIds: new Set(merged), walkTiles: 3 }).rate.stone;
     return ratePerSec > 0 ? needStone / (6 * ratePerSec) : 0;
   };
 
@@ -260,6 +271,7 @@ export function computeFirstCastleStoneLedger(
     castleStoneCost,
     needStone,
     hasShaftMining279,
+    freeEcoTechIds,
     noneSec,
     stoneMiningSec,
     wheelbarrowStoneSec,

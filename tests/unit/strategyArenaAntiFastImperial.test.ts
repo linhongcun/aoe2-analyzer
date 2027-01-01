@@ -457,7 +457,7 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
     expect(patchBad.nextSp.get('bn')).toBe('99');
   });
 
-  it('uses feudal villager speed so only Berbers diverges from 57.9875s marchSec across 56 civs (issue 2787)', () => {
+  it('uses feudal villager speed so only Berbers and Vikings diverge from 57.9875s marchSec across 56 civs (issue 2787)', () => {
     const model = arenaModel('1v1');
     const route = getAntiFiRouteSnapshot(model, '1v1', 'flank', 'p50');
     const run = (civ: string) => computeTrushLedger(CORE, trees, { ...createDefaultAntiFiState(CORE, trees, civ), plan: 'trush' }, civ, route, model);
@@ -469,6 +469,6 @@ describe('raid 56-civ coverage, dual-standard siege, TC 5/6/7 rain & breach (iss
     expect(britons.arrivalSec).toBeCloseTo(637.9875, 4);
     expect(berbers.arrivalSec).toBeCloseTo(632.7159, 4);
     const diverged = civs.map((c) => c.en).filter((civ) => Math.abs(run(civ).marchSec! - 57.9875) > 1e-6);
-    expect(diverged).toEqual(['Berbers']);
+    expect(diverged).toEqual(['Berbers', 'Vikings']);
   });
 });

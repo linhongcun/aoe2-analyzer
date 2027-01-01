@@ -11,6 +11,7 @@ import {
   defaultBreachToolForCiv,
   defaultRaidUnitForCiv,
   getCivStartStone,
+  resolveTrushStoneTechIds,
   BREACH_TOOL_LABEL,
   type AntiFiBreachTool,
 } from './strategyArenaAntiFastImperial';
@@ -178,7 +179,7 @@ export function buildAntiFiMatrix56(core: Core, trees: Trees): readonly AntiFiMa
     });
     const build4Sec = cRes.target?.seconds ?? 40;
     const startStone = getCivStartStone(c.en);
-    const stoneTechs = c.en === 'Bohemians' ? new Set([278]) : new Set<number>();
+    const stoneTechs = new Set(resolveTrushStoneTechIds(c.en, 0));
     const stoneRate4 = gatherModel(2, c.en, { walkTiles: 3, techIds: stoneTechs }).rate.stone * 240;
 
     const mainId = defaultRaidUnitForCiv(core, trees, c.en);
@@ -189,7 +190,7 @@ export function buildAntiFiMatrix56(core: Core, trees: Trees): readonly AntiFiMa
     const colAParts = [towerId === 1665 ? `城楼 ${towerCostText}` : `箭塔 ${towerCostText}`, `4 民 ${build4Sec.toFixed(1)} 秒`];
     if (startStone > 200) colAParts.push(`起石 ${startStone}`);
     if (c.en === 'Burgundians') colAParts.push('可双层采石');
-    if (c.en === 'Bohemians') colAParts.push('采石术免费');
+    if (stoneTechs.has(278)) colAParts.push('采石术免费');
     if (c.en === 'Cumans') colAParts.push('封建冲车');
     if (c.en === 'Saracens') colAParts.push('封建步弓破墙');
     const colA = colAParts.join(' · ');

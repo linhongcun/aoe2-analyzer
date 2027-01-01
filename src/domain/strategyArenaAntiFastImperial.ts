@@ -6,6 +6,7 @@ import type { Core } from '../data';
 import { ECO } from '../data/eco';
 import { simulateBuilding } from './buildingSim';
 import { calculateConstruction, type ConstructionConfig } from './construction';
+import { GARRISON_TECH_DATA } from './garrisonTechs';
 import { evaluateRangeCoverage } from './mapAnalysisCombat';
 import type { MapMatchSize, MapPhysicalModel, MapSpatialRouteId, TileRange } from './mapModelTypes';
 import { gatherModel } from './realCost';
@@ -103,11 +104,19 @@ export function getCivStartStone(civ: string): number {
   return stone;
 }
 
-/** 显式提取封建采石科技 ID：波希米亚免费自动包含 278；勃艮第可选 [278, 279]。 */
+function feudalFreeIds(civ: string, withStone = true): number[] {
+  const c = Object.hasOwn(GARRISON_TECH_DATA.civs, civ) ? GARRISON_TECH_DATA.civs[civ] : undefined;
+  if (!c) return [];
+  return [...new Set(c.free.filter((id) => {
+    const t = !c.disabled.includes(id) ? ECO.ecoTechs[id] as { age?: number; effects?: readonly { kind?: string; attr?: string; target?: string }[] } | undefined : undefined;
+    return !!t && (t.age ?? 99) <= 2 && !!t.effects?.some((x) => (x.kind === 'attr' && x.attr === 'speed' && x.target === 'class:4') || (withStone && x.target === 'task:stone'));
+  }))].sort((a, b) => a - b);
+}
+
+/** 显式提取封建采石科技 ID：合并文明免费采石/推车科技；勃艮第可选 [278, 279]。 */
 export function resolveTrushStoneTechIds(civ: string, sm: 0 | 1 | 2): number[] {
-  if (civ === 'Bohemians') return [278];
-  if (civ === 'Burgundians') return sm === 2 ? [278, 279] : sm === 1 ? [278] : [];
-  return sm >= 1 ? [278] : [];
+  const base = civ === 'Burgundians' ? (sm === 2 ? [278, 279] : sm === 1 ? [278] : []) : (sm >= 1 ? [278] : []);
+  return [...new Set([...base, ...feudalFreeIds(civ)])].sort((a, b) => a - b);
 }
 
 export function getAntiFiRouteSnapshot(
@@ -224,10 +233,19 @@ export function computeTrushLedger(
   });
 
   const coverage = evaluateAntiFiTowerCoverage(core, trees, model, civ, state.fl);
-  const vilSpd = simulate(simCtx, core.unitById[83]!, civ, 2, new Set(), new Set()).spd;
+  const feudalSpeedTechIds = feudalFreeIds(civ, false);
+  const vilSpd = simulate(simCtx, core.unitById[83]!, civ, 2, new Set(feudalSpeedTechIds), new Set()).spd;
   const marchSec = route.selectedTiles !== null ? route.selectedTiles / vilSpd : null;
   const arrivalSec = marchSec !== null ? state.ft * 60 + marchSec + buildSec : null;
   const deltas = arrivalSec !== null ? buildRefDeltas(arrivalSec, state.ref) : [];
+  const freeStoneIds = feudalFreeIds(civ);
+  const stoneTechNote = freeStoneIds.includes(278)
+    ? '采石术 · 免费'
+    : feudalSpeedTechIds.includes(213)
+      ? '独轮推车 · 免费'
+      : civ === 'Burgundians' && state.sm === 2
+        ? '双层采石术'
+        : null;
 
   const feudalBenchmarks = [
     { label: '库曼 1 空冲车', seconds: siegeAt(core, trees, 1258, 117, 1, 'Cumans', [], 2, 0).seconds ?? 40 },
@@ -242,7 +260,7 @@ export function computeTrushLedger(
     towerId, towerZh: tower.zh, isDonjon: towerId === 1665,
     woodCost, stoneCost, hp, buildSec, build4Sec,
     startStone, mineStone, maxTowers, stoneTechIds,
-    stoneTechNote: civ === 'Bohemians' ? '采石术 · 免费' : civ === 'Burgundians' && state.sm === 2 ? '双层采石术' : null,
+    stoneTechNote,
     stoneRatePerMin1, stoneRatePerMinBack, polishGoldPerMinBack, sustainRows,
     hasBurgundianDouble: civ === 'Burgundians',
     isBohemianFree: civ === 'Bohemians',
