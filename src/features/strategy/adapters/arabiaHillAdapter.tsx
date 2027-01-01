@@ -155,8 +155,8 @@ function ArabiaHillComparisonSlot({
   const tradeBlocked = invalidFields.some((f) => f.param === 'u' || f.param === 't' || f.param === 'age');
   const evidenceByCiv = useMemo(() => {
     const topicContent = getTopicContent('arabia', 'hill-control')!;
-    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, 3);
-  }, [deps.core, deps.trees]);
+    return groupEvidenceByCiv(topicContent.highlights, deps.core, deps.trees, shared.age);
+  }, [deps.core, deps.trees, shared.age]);
 
   const model = useMemo(
     () => buildArabiaHillComparisonModel({

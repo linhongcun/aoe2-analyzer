@@ -125,7 +125,10 @@ export function parseArabiaHillQuery(
     invalid.push({ param: 'ou', label: '对手单位', reason: '高地控坡已停用对手单位参数，请恢复默认条件。' });
   }
   rejectUnknownQueryParams(sp, ARABIA_HILL_OWN_KEY_SET, invalid, ARABIA_HILL_DEDICATED_KEYS);
-  const rawU = parseStrictIntParam(sp, 'u', '己方单位', 1, 9999, ARABIA_HILL_DEFAULT_UNIT_ID, invalid, 'st-hill-u');
+  const defaultU = !sp.has('u') && age >= 3 && core && trees && !unitUsableInAge(core, trees, civ, ARABIA_HILL_DEFAULT_UNIT_ID, age)
+    ? pickArabiaHillFallbackUnit(core, trees, civ, ARABIA_HILL_DEFAULT_UNIT_ID, age)
+    : ARABIA_HILL_DEFAULT_UNIT_ID;
+  const rawU = parseStrictIntParam(sp, 'u', '己方单位', 1, 9999, defaultU, invalid, 'st-hill-u');
 
   let hillPos: HillPosition = 'high';
   const hiVals = sp.getAll('hi');
@@ -200,6 +203,9 @@ export function patchArabiaHillShared(
   const prevRawU = uVals.length === 1 && /^\d+$/u.test((uVals[0] ?? '').trim()) ? Number((uVals[0] ?? '').trim()) : ARABIA_HILL_DEFAULT_UNIT_ID;
   const wasValidU = uVals.length <= 1 && (uVals.length === 0 || /^\d+$/u.test((uVals[0] ?? '').trim()))
     && unitUsableInAge(core, trees, prevCiv, prevRawU, prevAge);
+  if (uVals.length === 0 && prevAge >= 3 && !unitUsableInAge(core, trees, prevCiv, ARABIA_HILL_DEFAULT_UNIT_ID, prevAge) && nextAge === 2) {
+    nextSp.set('u', String(pickArabiaHillFallbackUnit(core, trees, prevCiv, ARABIA_HILL_DEFAULT_UNIT_ID, prevAge)));
+  }
   if (wasValidU && !unitUsableInAge(core, trees, nextCiv, prevRawU, nextAge)) {
     const oldZh = core.unitById[prevRawU]?.zh ?? String(prevRawU);
     const nextId = pickArabiaHillFallbackUnit(core, trees, nextCiv, prevRawU, nextAge);
