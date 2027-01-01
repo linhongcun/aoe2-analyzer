@@ -273,3 +273,5 @@
     scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
+.army-supply .supply-row.is-hero-exempt { background: var(--color-surface-2); border-style: dashed; }
+.army-supply .supply-hero-exempt-note { margin: 0; color: var(--color-text-2); font-size: var(--fs-sm); }

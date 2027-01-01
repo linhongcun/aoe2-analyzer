@@ -4,7 +4,8 @@ import { decodeProduction, encodeProduction, type ProductionConfig, type Product
 import { applyProductionDraft, applyTrainTotalDraft, draftKeyFor } from '../../domain/productionDraft';
 import { productionMode, TRAIN_COMPARE_ENTRY } from '../../domain/productionMode';
 import { isDefaultProduction, productionToTrainTotal, trainTotalToProduction, type ProductionTransferNotice } from '../../domain/productionTransfer';
-import { emptyTrainTotal, encodeTrainTotal, type TrainTotalConfig } from '../../domain/trainTotal';
+import { evaluateTrainTotal, emptyTrainTotal, encodeTrainTotal, type TrainTotalConfig } from '../../domain/trainTotal';
+import { summarizeTrainTotalHeroState } from './productionHeroPolicy';
 import { productionTransferState } from '../../shared/utils/productionTransferState';
 import { armyContextQuery, decodeArmyCost } from './armyCostCodec';
 import { productionContextChangeFor, type ProductionDrafts } from './productionDrafts';
@@ -164,40 +165,53 @@ export function buildProductionTargets({
     }
   }
   if (trainTotalConfig) {
-    const base = trainTotalToProduction(ctx, trainTotalConfig);
-    const key = draftKeyFor(trainTotalConfig.civ, trainTotalConfig.age);
-    const stored = key && drafts.production[key];
-    const applied = stored ? applyProductionDraft(ctx, base.config, decodeProduction(stored.search).config) : null;
-    const count = base.notice?.source === 'total' ? base.notice.count : 0;
-    const target = applied ? { ...applied.config, rows: count ? applied.config.rows : base.config.rows } : base.config;
-    const lines = count ? (applied?.facts.lines ?? []) : [];
-    const restoredLines = lines.filter((r) => !r.pending);
-    const pendingLines = target.rows
-      .slice(0, count)
-      .filter((r) => !restoredLines.some((l) => l.unitId === r.unit))
-      .map((r) => ({ unitId: r.unit, name: unitName(r.unit), buildingName: ctx.core.buildingById[r.building]?.zh, kind: 'default-building' as const }));
-    const skipped = base.notice?.source === 'total' ? base.notice.skipped : [];
-    const subtitle = transferSubtitle(restoredLines.length, pendingLines.length, skipped.length, '新建', applied ? '恢复生产' : '默认生产');
-    out.legacy = link(
-      encodeProduction(target),
-      !applied && !base.notice
-        ? null
-        : {
-            source: 'total',
-            count,
-            civ: target.civ,
-            age: target.age,
-            techNames: techNames(target.techs),
-            transferKind: restoredLines.length ? (pendingLines.length ? 'mixed' : 'restored') : 'initial',
-            contextChange: applied ? undefined : productionContextChangeFor(drafts.lastContextChange, 'train-total', target.civ, target.age),
-            restoredLines,
-            pendingLines,
-            skipped,
-            walk: applied?.config.walk,
-            farm: applied?.config.farm,
-          },
-      subtitle,
-    );
+    const heroState = summarizeTrainTotalHeroState(evaluateTrainTotal(ctx, trainTotalConfig).lines);
+    if (heroState.hasHeroError) {
+      out.legacy = { to: '', state: null, subtitle: '先修正数量', disabled: true };
+    } else {
+      const base = trainTotalToProduction(ctx, trainTotalConfig);
+      const skipped = base.notice?.source === 'total' ? base.notice.skipped : [];
+      const count = base.notice?.source === 'total' ? base.notice.count : 0;
+      const heroSkipped = skipped.some((s) => s.reason === 'hero');
+      const allHero = heroSkipped && count === 0 && skipped.every((s) => s.reason === 'hero' || s.reason === 'pending');
+      if (allHero) {
+        out.legacy = { to: '', state: null, subtitle: '英雄不持续生产', disabled: true };
+      } else {
+        const key = draftKeyFor(trainTotalConfig.civ, trainTotalConfig.age);
+        const stored = key && drafts.production[key];
+        const applied = stored ? applyProductionDraft(ctx, base.config, decodeProduction(stored.search).config) : null;
+        const target = applied ? { ...applied.config, rows: count ? applied.config.rows : base.config.rows } : base.config;
+        const lines = count ? (applied?.facts.lines ?? []) : [];
+        const restoredLines = lines.filter((r) => !r.pending);
+        const pendingLines = target.rows
+          .slice(0, count)
+          .filter((r) => !restoredLines.some((l) => l.unitId === r.unit))
+          .map((r) => ({ unitId: r.unit, name: unitName(r.unit), buildingName: ctx.core.buildingById[r.building]?.zh, kind: 'default-building' as const }));
+        const subtitle = heroSkipped && count > 0
+          ? `仅带 ${count} 行常规兵`
+          : transferSubtitle(restoredLines.length, pendingLines.length, skipped.length, '新建', applied ? '恢复生产' : '默认生产');
+        out.legacy = link(
+          encodeProduction(target),
+          !applied && !base.notice
+            ? null
+            : {
+                source: 'total',
+                count,
+                civ: target.civ,
+                age: target.age,
+                techNames: techNames(target.techs),
+                transferKind: restoredLines.length ? (pendingLines.length ? 'mixed' : 'restored') : 'initial',
+                contextChange: applied ? undefined : productionContextChangeFor(drafts.lastContextChange, 'train-total', target.civ, target.age),
+                restoredLines,
+                pendingLines,
+                skipped,
+                walk: applied?.config.walk,
+                farm: applied?.config.farm,
+              },
+          subtitle,
+        );
+      }
+    }
   }
   return out;
 }

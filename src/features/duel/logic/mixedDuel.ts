@@ -26,10 +26,11 @@ import { resolveUnitOrForm } from '../../../domain/unitForm';
 import { isUnavail, resolve, type Resolved } from './duelSide';
 import { computeMixedSideEntityTotal, resolveMixedBuildingSlot, type MixedResolvedBuildingSlot, type MixedSideEntityCounts } from './mixedBuildings';
 import { mergeBuildingTechCandidates } from './mixedBuildingsSanitize';
+import { applyMixedSideHeroLimits } from './mixedHeroPolicy';
 
 export { isPresetSelectableMixedTech, type MixedTechOption };
 
-export interface MixedFieldError { field: string; message: string }
+export interface MixedFieldError { field: string; message: string; heroKey?: string; heroName?: string }
 export interface MixedRamGarrisonView {
   uid: number;
   countPerRam: number;
@@ -239,13 +240,13 @@ export function resolveMixedSide(ctx: SimContext, core: Core, input: MixedSideIn
     return slotView;
   });
   const entityCounts = computeMixedSideEntityTotal(total ?? 0, input.buildings, ramGarrisonTotal);
-  return {
+  return applyMixedSideHeroLimits(core, input, side, {
     errors, rows, techs,
     total: errors.some((e) => e.field !== `mix-${side}-techs` && !e.field.startsWith(`mix-${side}-bldg-`) && !e.field.startsWith(`mix-${side}-gar-`)) ? null : total,
     army: errors.length ? null : rows.map((r, i) => ({ uid: r.unit!.id, count: +input.rows[i]!.qty, fighter: r.resolved!.F })),
     ...(buildingViews.length ? { buildings: buildingViews } : {}),
     entityCounts,
-  };
+  });
 }
 
 export type MixedPresetScope = 'none' | 'current' | 'full';

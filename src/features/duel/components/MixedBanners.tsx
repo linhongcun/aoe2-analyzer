@@ -7,6 +7,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { Loading } from '../../../shared/ui/widgets';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import type { MixedFieldError } from '../logic/mixedDuel';
+import { buildMixedHeroBannerErrors } from '../logic/mixedHeroPolicy';
 
 export type MixedNotice = { kind: 'status' | 'error'; text: string };
 
@@ -54,6 +55,8 @@ export function MixedBanners({
   onFocusField: (id: string) => void;
 }) {
   const legacyRuleLabel = isLegacyMixedRule(input.rule) ? LEGACY_MIXED_RULE_LABELS[input.rule] : input.rule;
+  const { nonHeroErrors, heroBanners } = buildMixedHeroBannerErrors(fields);
+  const bannerErrors = [...heroBanners, ...nonHeroErrors];
   return (
     <>
       {legacy && (
@@ -90,7 +93,7 @@ export function MixedBanners({
           )}
         </div>
       )}
-      {notice && (
+      {notice && !(notice.kind === 'error' && !!bannerErrors.length && ready) && (
         <p role={notice.kind === 'error' ? 'alert' : 'status'} className={notice.kind === 'error' ? 'mix-error' : 'mix-info'}>
           {notice.text}
         </p>
@@ -145,11 +148,12 @@ export function MixedBanners({
           </button>
         </section>
       )}
-      {!!fields.length && ready && (
+      {!!bannerErrors.length && ready && (
         <section className="mix-error" aria-label="配置错误" role="alert" tabIndex={-1} ref={configErrorRef}>
+          {notice?.kind === 'error' && <p>{notice.text}</p>}
           <h2>请修正配置后再计算</h2>
           <ul>
-            {fields.map((error, i) => (
+            {bannerErrors.map((error, i) => (
               <li key={`${error.field}-${i}`}>
                 <button type="button" className="mix-error-link" onClick={() => onFocusField(error.field)}>
                   {error.message}

@@ -1,8 +1,8 @@
 /** 单座防御建筑折叠摘要栏与四段展开编辑区（建筑选型 / 摆位 / 科技摘要 / 驻军配置）。 */
-import type { KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Core } from '../../../data';
 import { formatHp } from '../../../domain/hpFormat';
-import type { MixedBuildingGarrisonInput, MixedBuildingInput, MixedBuildingPlacement } from '../../../domain/mixedDuelParams';
+import type { MixedBuildingGarrisonInput, MixedBuildingInput, MixedBuildingPlacement, MixedSideInput } from '../../../domain/mixedDuelParams';
 import type { Building, Trees } from '../../../domain/types';
 import { BuildingThumb } from '../../../shared/ui/art';
 import { BuildingOptionPicker } from '../../../shared/ui/BuildingOptionPicker';
@@ -12,6 +12,7 @@ import {
   BOMBARD_TOWER_ID, BUILDING_PLACEMENT_META, FORTIFIED_CHURCH_ID,
   MAX_GARRISON_ROWS_PER_BUILDING, RELIC_GARRISON_ID, type MixedResolvedBuildingSlot,
 } from '../logic/mixedBuildings';
+import { getMixedHeroTrainLimit, isHeroExhaustedElsewhere, remainingMixedHeroQuota } from '../logic/mixedHeroPolicy';
 import '../duel-env-stagger.css';
 
 const PLACEMENT_ORDER: readonly MixedBuildingPlacement[] = ['front', 'middle', 'rear'];
@@ -19,10 +20,12 @@ const TOWER_IDS = new Set([79, 234, 235]);
 
 interface MixedBuildingSlotCardProps {
   readonly side: 'a' | 'b'; readonly index: number; readonly civ: string; readonly core: Core; readonly trees: Trees;
+  readonly sideInput: MixedSideInput;
   readonly selectedTechIds: readonly string[]; readonly availableBuildings: readonly Building[]; readonly slotView: MixedResolvedBuildingSlot;
   readonly expanded: boolean; readonly onToggleExpand: () => void;
   readonly onChange: (next: MixedBuildingInput, announcement?: string) => void;
   readonly onDelete: () => void; readonly onJumpTech: (buildingIndex: number, hasMurderHoles: boolean) => void;
+  readonly onDraftInvalidChange?: (slotIndex: number, invalid: boolean) => void;
 }
 
 function buildFeaturePills(slotView: MixedResolvedBuildingSlot, civ: string, techSet: ReadonlySet<number>) {
@@ -55,16 +58,26 @@ function buildFeaturePills(slotView: MixedResolvedBuildingSlot, civ: string, tec
 }
 
 export function MixedBuildingSlotCard({
-  side, index, civ, core, trees, selectedTechIds, availableBuildings, slotView, expanded, onToggleExpand, onChange, onDelete, onJumpTech,
+  side, index, civ, core, trees, sideInput, selectedTechIds, availableBuildings, slotView, expanded, onToggleExpand, onChange, onDelete, onJumpTech, onDraftInvalidChange,
 }: MixedBuildingSlotCardProps) {
   const sideLabel = `${side.toUpperCase()} 方`;
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, { value: string; committed: string }>>({});
+  const updateDrafts = (next: Record<string, { value: string; committed: string }>) => {
+    setQtyDrafts(next);
+    onDraftInvalidChange?.(index, Object.keys(next).length > 0);
+  };
+  const onDraftInvalidRef = useRef(onDraftInvalidChange);
+  useEffect(() => { onDraftInvalidRef.current = onDraftInvalidChange; });
+  useEffect(() => () => { onDraftInvalidRef.current?.(index, false); }, [index]);
   const b = slotView.building;
   const p = slotView.preview;
   const stats = slotView.stats;
   const isCannon = b?.id === BOMBARD_TOWER_ID;
   const isChurch = b?.id === FORTIFIED_CHURCH_ID;
   const projUnit = isCannon ? '炮弹' : '箭';
-  const isExpanded = expanded || !slotView.available || slotView.errors.length > 0;
+  const hasHeroError = slotView.errors.some((e) => Boolean((e as { heroKey?: string }).heroKey));
+  const hasStructError = !slotView.available || slotView.errors.some((e) => !(e as { heroKey?: string }).heroKey);
+  const isExpanded = expanded || hasStructError;
   const panelId = `mix-${side}-bldg-panel-${index}`;
   const rawGar = slotView.input.garrison ?? [];
   const usedSlots = slotView.garrisonRows.reduce((s, r) => s + r.count, 0);
@@ -92,7 +105,7 @@ export function MixedBuildingSlotCard({
   };
 
   const takenUids = new Set(slotView.garrisonRows.map((r) => r.canonicalId));
-  const addableCand = slotView.candidates.find((c) => !takenUids.has(c.id));
+  const addableCand = slotView.candidates.find((c) => !takenUids.has(c.id) && (c.isRelic || !isHeroExhaustedElsewhere(core, sideInput, core.unitById[c.id])));
   const canAddGar = slotView.available && remainingSlots > 0 && rawGar.length < MAX_GARRISON_ROWS_PER_BUILDING && Boolean(addableCand);
 function buildVolleyHintView(params: {
   readonly slotView: MixedResolvedBuildingSlot;
@@ -181,6 +194,7 @@ function buildVolleyHintView(params: {
               <strong className="mix-bldg-sum-name">{b?.zh ?? `建筑 ${slotView.input.bid}`}</strong>
               <span className="mix-bldg-pos-pill nw">{BUILDING_PLACEMENT_META[slotView.input.pos].label}</span>
               {!slotView.available && <span className="mix-bldg-bad-pill nw" data-t={`mix-${side}-bldg-unavail-${index}`}>不可建造</span>}
+              {hasHeroError && <span className="mix-bldg-bad-pill nw" data-t={`mix-${side}-bldg-hero-over-${index}`}>驻军超限</span>}
               {hasDeadzoneBadge && <span className="mix-bldg-warn-pill num nw" data-t={`mix-${side}-bldg-deadzone-${index}`}>死角 {formatHp(p!.minRange)} 格</span>}
             </span>
             <span className="mix-bldg-sum-sub ds-muted-xs">
@@ -198,7 +212,10 @@ function buildVolleyHintView(params: {
         <div id={panelId} className="mix-bldg-body">
           {slotView.errors.length > 0 && (
             <div className="mix-bldg-errors" role="status">
-              {slotView.errors.map((err, ei) => <p key={ei} id={`${err.field}-error`} className="mix-field-error">{err.message}</p>)}
+              {slotView.errors.map((err, ei) => {
+                const uniqueId = !/-gar-\d+-qty$/.test(err.field) && slotView.errors.findIndex((x) => x.field === err.field) === ei ? `${err.field}-error` : undefined;
+                return <p key={ei} id={uniqueId} className="mix-field-error">{err.message}</p>;
+              })}
             </div>
           )}
 
@@ -213,9 +230,10 @@ function buildVolleyHintView(params: {
               trees={trees}
               label={`${sideLabel}第 ${index + 1} 座防御建筑`}
               invalid={!slotView.available}
-              describedBy={slotView.errors.length ? `mix-${side}-bldg-${index}-error` : undefined}
+              describedBy={slotView.errors.some((e) => e.field === `mix-${side}-bldg-${index}`) ? `mix-${side}-bldg-${index}-error` : undefined}
               onChange={(nextBid) => {
                 if (nextBid === slotView.input.bid) return;
+                updateDrafts({});
                 onChange({ bid: nextBid, pos: slotView.input.pos }, `${sideLabel}第 ${index + 1} 座防御建筑已切换为${core.buildingById[Number(nextBid)]?.zh ?? nextBid}`);
               }}
             />
@@ -300,10 +318,34 @@ function buildVolleyHintView(params: {
                     const gr = slotView.garrisonRows[j];
                     const rowQty = gr?.count ?? (Number(g.qty) || 1);
                     const rowMax = Math.max(1, capacity - (usedSlots - rowQty));
-                    const rowPickerOptions = pickerOptions.filter((opt) => opt.value === String(gr?.canonicalId ?? g.uid) || !takenUids.has(Number(opt.value)));
+                    const garUnit = gr?.unit ?? core.unitById[Number(g.uid)];
+                    const heroLim = getMixedHeroTrainLimit(garUnit);
+                    const remQuota = heroLim !== null ? remainingMixedHeroQuota(core, sideInput, garUnit, { kind: 'bldg', slotIndex: index, garIndex: j }) : null;
+                    const effMax = heroLim !== null && remQuota !== null ? Math.min(rowMax, remQuota) : rowMax;
+                    const fillGain = heroLim !== null && remQuota !== null ? Math.min(remainingSlots, Math.max(0, remQuota - rowQty)) : remainingSlots;
+                    const rowHeroErrs = slotView.errors.filter((e) => e.field === `mix-${side}-bldg-${index}-gar-${j}-qty`);
+                    const draftKey = `${j}:${g.uid}`;
+                    const draft = qtyDrafts[draftKey];
+                    const shownQty = draft ? draft.value : g.qty;
+                    const qtyInputId = `mix-${side}-bldg-${index}-gar-${j}-qty`;
+                    const errId = `${qtyInputId}-error`;
+                    const clearDraft = () => {
+                      if (!draft) return;
+                      const next = { ...qtyDrafts };
+                      delete next[draftKey];
+                      updateDrafts(next);
+                    };
+                    const rowPickerOptions = pickerOptions.filter((opt) => {
+                      if (opt.value === String(gr?.canonicalId ?? g.uid)) return true;
+                      if (takenUids.has(Number(opt.value))) return false;
+                      return !isHeroExhaustedElsewhere(core, sideInput, core.unitById[Number(opt.value)], { kind: 'bldg', slotIndex: index, garIndex: j });
+                    });
                     const fallbackUnit = core.unitById[Number(g.uid)];
                     const isRelicRow = gr?.isRelic || g.uid === String(RELIC_GARRISON_ID);
                     const setRowQty = (qty: string) => updateGarrison(rawGar.map((item, k) => (k === j ? { ...item, qty } : item)));
+                    const heroCapDone = heroLim !== null && remQuota !== null && rowQty >= remQuota && rowHeroErrs.length === 0 && remainingSlots > 0;
+                    const decDisabled = rowQty <= 1 && !draft;
+                    const incDisabled = remainingSlots <= 0 || (heroLim !== null && (remQuota === null || rowQty >= remQuota));
                     return (
                       <div key={`${j}-${g.uid}`} className="mix-bldg-gar-row">
                         <div className="mix-bldg-gar-main">
@@ -316,29 +358,55 @@ function buildVolleyHintView(params: {
                             triggerDensity="compact"
                             fallback={fallbackUnit ? { zh: fallbackUnit.zh, en: fallbackUnit.en, pic: fallbackUnit.pic, statusText: '当前不可用' } : { zh: isRelicRow ? '圣物' : `单位 ${g.uid}`, fallbackIcon: isRelicRow ? 'church' : undefined, unknown: !isRelicRow, statusText: '当前不可用' }}
                             onChange={(nextVal) => {
+                              clearDraft();
                               const nextCand = slotView.candidates.find((c) => String(c.id) === nextVal);
-                              const nextItem: MixedBuildingGarrisonInput = { uid: nextVal, qty: String(Math.min(rowQty, rowMax)), ...(nextCand?.isRelic ? { entry: 'deposit' } : nextCand ? { entry: nextCand.defaultEntry } : {}) };
+                              const nextUnit = nextCand && !nextCand.isRelic ? core.unitById[nextCand.id] : undefined;
+                              const nextLim = getMixedHeroTrainLimit(nextUnit);
+                              const nextQty = nextLim !== null ? String(Math.min(nextLim, Math.max(1, rowQty))) : String(Math.min(rowQty, rowMax));
+                              const nextItem: MixedBuildingGarrisonInput = { uid: nextVal, qty: nextQty, ...(nextCand?.isRelic ? { entry: 'deposit' } : nextCand ? { entry: nextCand.defaultEntry } : {}) };
                               updateGarrison(rawGar.map((item, k) => (k === j ? nextItem : item)));
                             }}
                           />
                           <div className="mix-bldg-gar-qty">
-                            <button type="button" aria-label="减少驻军人数" disabled={rowQty <= 1} onClick={() => setRowQty(String(Math.max(1, rowQty - 1)))}><Icon name="minus" /></button>
+                            <button type="button" aria-label="减少驻军人数" disabled={decDisabled} onClick={() => { clearDraft(); setRowQty(String(heroLim !== null && remQuota !== null && rowQty > Math.max(1, remQuota) ? Math.max(1, remQuota) : Math.max(1, rowQty - 1))); }}><Icon name="minus" /></button>
                             <input
+                              id={qtyInputId}
                               type="text"
                               inputMode="numeric"
                               className="num"
                               aria-label={`${gr?.candidate?.zh ?? '驻军'}数量`}
-                              value={g.qty}
+                              aria-invalid={draft || rowHeroErrs.length > 0 ? 'true' : undefined}
+                              aria-describedby={draft || rowHeroErrs.length > 0 ? errId : undefined}
+                              value={shownQty}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Escape' && draft) { e.preventDefault(); clearDraft(); }
+                                else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                                  e.preventDefault();
+                                  const delta = e.key === 'ArrowUp' ? 1 : -1;
+                                  const cap = Math.max(1, effMax);
+                                  const nextN = Math.min(cap, Math.max(1, (draft ? 1 : rowQty) + delta));
+                                  clearDraft();
+                                  setRowQty(String(nextN));
+                                }
+                              }}
                               onChange={(e) => {
                                 const digits = e.target.value.replace(/[^\d]/g, '');
-                                setRowQty(digits ? String(Math.min(Math.max(1, Number(digits)), Math.max(capacity, 25))) : '1');
+                                if (!digits || Number(digits) === 0) {
+                                  updateDrafts({ ...qtyDrafts, [draftKey]: { value: e.target.value, committed: g.qty } });
+                                  return;
+                                }
+                                clearDraft();
+                                setRowQty(String(Math.min(Math.max(1, Number(digits)), Math.max(capacity, 25))));
                               }}
                             />
-                            <button type="button" aria-label="增加驻军人数" disabled={remainingSlots <= 0} onClick={() => setRowQty(String(rowQty + 1))}><Icon name="plus" /></button>
-                            {remainingSlots > 0 && <button type="button" className="mix-bldg-fill-btn" onClick={() => setRowQty(String(rowQty + remainingSlots))}>填满</button>}
-                            <button type="button" className="mix-bldg-gar-del" aria-label={`移除第 ${j + 1} 组驻军`} onClick={() => updateGarrison(rawGar.filter((_, k) => k !== j))}><Icon name="x" /></button>
+                            <button type="button" aria-label="增加驻军人数" disabled={incDisabled} onClick={() => { clearDraft(); setRowQty(String(rowQty + 1)); }}><Icon name="plus" /></button>
+                            {remainingSlots > 0 && <button type="button" className="mix-bldg-fill-btn" disabled={fillGain <= 0} onClick={() => { clearDraft(); setRowQty(String(rowQty + fillGain)); }}>填满</button>}
+                            <button type="button" className="mix-bldg-gar-del" aria-label={`移除第 ${j + 1} 组驻军`} onClick={() => { updateDrafts({}); updateGarrison(rawGar.filter((_, k) => k !== j)); }}><Icon name="x" /></button>
                           </div>
                         </div>
+                        {draft && <p id={errId} className="mix-field-error">驻军数量须为正整数。</p>}
+                        {!draft && rowHeroErrs.length > 0 && <p id={errId} className="mix-field-error">{rowHeroErrs.map((e) => e.message).join('；')}</p>}
+                        {heroCapDone && <p className="note mix-bldg-relic-note">本方{garUnit?.zh ?? '英雄'}限 <span className="num nw">{heroLim} 名</span>，名额已用完。</p>}
                         {isRelicRow && <p className="note mix-bldg-relic-note">圣物仅增加强化教堂箭矢，不计入 120 人上限且建筑倒塌后不弹出战斗单位。</p>}
                       </div>
                     );
@@ -354,7 +422,8 @@ function buildVolleyHintView(params: {
                   disabled={!canAddGar}
                   onClick={() => {
                     if (!addableCand) return;
-                    const initQty = String(Math.min(remainingSlots, addableCand.isRelic ? Math.min(4, remainingSlots) : Math.min(5, remainingSlots)));
+                    const addLim = getMixedHeroTrainLimit(core.unitById[addableCand.id]);
+                    const initQty = String(addLim !== null ? 1 : Math.min(remainingSlots, addableCand.isRelic ? Math.min(4, remainingSlots) : Math.min(5, remainingSlots)));
                     updateGarrison([...rawGar, { uid: String(addableCand.id), qty: initQty, ...(addableCand.isRelic ? { entry: 'deposit' } : { entry: addableCand.defaultEntry }) }]);
                   }}
                 >

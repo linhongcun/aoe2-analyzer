@@ -26,6 +26,7 @@ import { buildMixedBattleEnvView } from '../logic/duelEnvView';
 import { mixedSideInvestment } from '../logic/duelInvestment';
 import { buildDefaultMixedDuelParams, mixedSideCanKite } from '../logic/duelKiteView';
 import { reconcileDuelModeMemory, type DuelModeMemory } from '../logic/duelModeMemory';
+import { getMixedHeroTrainLimit } from '../logic/mixedHeroPolicy';
 import { MIXED_READY_SUMMARY, MIXED_STALE_SUMMARY, summarizeSim2dMixed } from '../logic/duelSummary';
 import { mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { buildMixedFallbackOutcome, buildMixedSimSetup, type MixedSimMeta } from '../logic/mixedBuildingsSanitize';
@@ -92,12 +93,31 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const showBuildingsCleanedBanner = dirty.buildings || Boolean(locState?.duelMixedBuildingsCleaned);
   const replacedPositions = useMemo(() => (sanitized.positions.length ? sanitized.positions : (locState?.duelMixedUnitReplaced ?? [])), [sanitized.positions, locState?.duelMixedUnitReplaced]);
   const core = resources.core.data, trees = resources.trees.data;
+  const getHeroLimit = useMemo(
+    () => (core ? (uidRaw: string | number | null | undefined) => {
+      const id = Number(uidRaw);
+      return Number.isInteger(id) && id > 0 ? getMixedHeroTrainLimit(core.unitById[id]) : null;
+    } : null),
+    [core],
+  );
+  reconcileDuelModeMemory(modeMemory, params, navigationType, location.key, typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null, getHeroLimit);
   const dataMismatch = !pureEntry && input.data !== DATA_VERSION;
   const loadError = resources.core.error || resources.trees.error;
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const lastSelfWrittenRawRef = useRef<string | null>(null);
   const [preloadedSnap, setPreloadedSnap] = useState<Sim2dCommittedSnapshot<MixedSimMeta> | null>(null);
   const [lastRadarRawCommit, setLastRadarRawCommit] = useState<string | null>(null);
+  const [bldgDraftInvalid, setBldgDraftInvalid] = useState<Record<string, boolean>>({});
+  const handleBldgDraftInvalidChange = useCallback((side: 'a' | 'b', slotIndex: number, invalid: boolean) => {
+    const key = `${side}:${slotIndex}`;
+    setBldgDraftInvalid((prev) => {
+      if (Boolean(prev[key]) === invalid) return prev;
+      const next = { ...prev };
+      if (invalid) next[key] = true; else delete next[key];
+      return next;
+    });
+  }, []);
+  const hasGarrisonDraftError = Object.values(bldgDraftInvalid).some(Boolean);
 
   useEffect(() => {
     if (!pureEntry || !core || !ctx || loadError) return;
@@ -144,7 +164,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const fields = [...(view?.a?.errors ?? []), ...(bPending ? [] : (view?.b?.errors ?? []))];
   const hasRamGarBlockingError = fields.some((e) => e.field.includes('-gar-') || (e.field.endsWith('-rows') && e.message.includes('超出上限')));
   const ready = !!core && !!ctx && !loadError && !pureEntry;
-  const canCompute = ready && !bPending && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !hasRamGarBlockingError && !!view?.a?.army && !!view.b?.army;
+  const canCompute = ready && !bPending && !legacy && !protocolErrors.length && !dataMismatch && !view?.error && !hasRamGarBlockingError && !hasGarrisonDraftError && !!view?.a?.army && !!view.b?.army;
   const mixedHasModeledSplash = Boolean(view?.a && view.b && mixedDuelHasModeledSplash(view.a, view.b));
   const effectiveFf = mixedHasModeledSplash ? input.friendlyFire !== false : true;
   const envView = useMemo(() => buildMixedBattleEnvView(input, view), [input, view]);
@@ -158,11 +178,12 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
   const training = useMemo(() => {
     if (!core || !trees || !view?.a || !view.b) return null;
     const from = (side: 'a' | 'b') => {
-      const msgs = !ready ? ['资料尚未就绪。'] : legacy ? ['请先载入新规则。'] : sharedErrors.length ? sharedErrors : dataMismatch ? ['请先确认使用当前固定数据重新校验。'] : sideErrors[side];
+      const sideDraftInvalid = Object.keys(bldgDraftInvalid).some((k) => k.startsWith(`${side}:`));
+      const msgs = !ready ? ['资料尚未就绪。'] : legacy ? ['请先载入新规则。'] : sharedErrors.length ? sharedErrors : dataMismatch ? ['请先确认使用当前固定数据重新校验。'] : sideDraftInvalid ? ['存在未完成的驻军数量草稿，请先修正。'] : sideErrors[side];
       return msgs.length ? { errors: msgs.map((message) => ({ field: '', message })) } : mixedTrainingTransfer({ core, trees }, input[side], side, view[side]!);
     };
     return { a: from('a'), b: from('b') };
-  }, [core, trees, view, ready, legacy, sharedErrors, dataMismatch, sideErrors, input]);
+  }, [core, trees, view, ready, legacy, sharedErrors, dataMismatch, sideErrors, input, bldgDraftInvalid]);
   const fullUnits = useMemo(() => (core ? core.units.filter((u) => u.civs.length && !isDuelExcludedUnit(u.id)) : []), [core]);
   const unitEntries = useMemo(() => fullUnits.map((u) => ({ u })), [fullUnits]);
   const formatUnitLabel = useMemo(() => (core ? (unit: Unit) => unitOptionLabel({ core }, unit, fullUnits) : (unit: Unit) => unit.zh), [core, fullUnits]);
@@ -415,7 +436,7 @@ export function MixedDuel({ resources, pendingModeFocusRef, modeMemory }: { reso
       setCalcEl={setCalcEl} setNotice={setNotice} setShareFallback={setShareFallback} setExitMode={setExitMode} setTechObjectHints={setTechObjectHints}
       shareRequestRef={shareRequestRef} originFocusRef={originFocusRef} pendingKeyboardExitRef={pendingKeyboardExitRef} shareFallbackRef={shareFallbackRef}
       lastEditRef={lastEditRef} resultHeading={resultHeading} configError={configError} pendingResultFocusRef={pendingResultFocusRef}
-      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} allowedSteadyRawRef={allowedSteadyRawRef} hasRun={hasRun} clearPreloadedSnap={() => setPreloadedSnap(null)} bindResultEl={bindResultEl}
+      upgradeFocusRef={upgradeFocusRef} lastSelfWrittenRawRef={lastSelfWrittenRawRef} allowedSteadyRawRef={allowedSteadyRawRef} hasRun={hasRun} clearPreloadedSnap={() => setPreloadedSnap(null)} bindResultEl={bindResultEl} onBldgDraftInvalidChange={handleBldgDraftInvalidChange}
     />
   );
 }

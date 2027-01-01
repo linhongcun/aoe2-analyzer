@@ -117,9 +117,13 @@ export function defaultTrainUnit(ctx: ProductionContext, config: TrainTotalConfi
   return pickNewUnit(productionUnits(ctx, shell(config.civ, config.age, config.techs)).map((unit) => unit.id));
 }
 
-/** 新增或切换至某单位时的默认数量（成对训练单位默认 2，常规单位默认 1）。 */
-export function defaultTrainQty(unit: Pick<Unit, 'trainCount'> | null | undefined): string {
-  return String(unitTrainCount(unit));
+const heroLimitOf = (unit: Pick<Unit, 'trainLimit'> | null | undefined): number | null =>
+  unit && typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0 ? Math.trunc(unit.trainLimit) : null;
+
+/** 新增或切换至某单位时的默认数量（唯一英雄默认限额，成对训练单位默认 2，常规单位默认 1）。 */
+export function defaultTrainQty(unit: Pick<Unit, 'trainCount' | 'trainLimit'> | null | undefined): string {
+  const lim = heroLimitOf(unit);
+  return lim !== null ? String(lim) : String(unitTrainCount(unit));
 }
 
 function shell(civ: string, age: number, techs: number[]): ProductionConfig {
@@ -486,6 +490,12 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
       });
       return;
     }
+    const lim = heroLimitOf(unit);
+    if (lim !== null && /^[1-9]\d*$/.test(row.qty) && Number(row.qty) > lim) {
+      const reason = `同场仅限 ${lim} 名，请减少数量。`;
+      lines.push({ ...base, unit, qtyValue: qtyOf(row.qty), status: 'badqty', reason, summary: `第 ${index + 1} 行（${unit.zh}）：${reason}` });
+      return;
+    }
     const count = qtyOf(row.qty);
     if (count == null) {
       const reason = '训练数量须为 1–1000 的整数，未计入下面的小计。';
@@ -497,23 +507,30 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
     for (const id of quote.applied) appliedSomewhere.add(id);
     const billedBatches = batchesForQty(count, trainCount);
     const subtotal = scale(quote.cost, billedBatches);
-    addCost(total, subtotal);
-    lines.push({
-      ...base,
-      unit,
-      qtyValue: count,
-      billedBatches,
-      deliveredQty: deliveredQty(count, trainCount),
-      status: 'ok',
-      reason: '',
-      summary: '',
-      cost: quote.cost,
-      subtotal,
-      notes: quote.notes,
-      ...(quote.pricingProblems.length ? { pricingProblems: quote.pricingProblems } : {}),
-      ...(quote.blockingPricingProblems.length ? { blockingPricingProblems: quote.blockingPricingProblems } : {}),
-    });
+    lines.push({ ...base, unit, qtyValue: count, billedBatches, deliveredQty: deliveredQty(count, trainCount), status: 'ok', reason: '', summary: '', cost: quote.cost, subtotal, notes: quote.notes, ...(quote.pricingProblems.length ? { pricingProblems: quote.pricingProblems } : {}), ...(quote.blockingPricingProblems.length ? { blockingPricingProblems: quote.blockingPricingProblems } : {}) });
   });
+  const heroBuckets = new Map<number, { lim: number; name: string; idxs: number[]; sum: number }>();
+  lines.forEach((line, idx) => {
+    const lim = line.status === 'unavail' ? null : heroLimitOf(line.unit);
+    if (!line.unit || lim === null) return;
+    const raw = config.rows[idx]!.qty;
+    const cur = heroBuckets.get(line.unit.id) ?? { lim, name: line.unit.zh, idxs: [], sum: 0 };
+    cur.idxs.push(idx);
+    cur.sum += /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
+    heroBuckets.set(line.unit.id, cur);
+  });
+  for (const bucket of heroBuckets.values()) {
+    if (bucket.idxs.length < 2 || bucket.sum <= bucket.lim) continue;
+    const dupMsg = bucket.idxs.length === 2 ? `${bucket.name}合计 ${bucket.sum} 名，请删除一行。` : `${bucket.name}合计 ${bucket.sum} 名，请移除重复行。`;
+    for (const idx of bucket.idxs) {
+      const line = lines[idx]!, raw = config.rows[idx]!.qty;
+      line.status = 'badqty';
+      line.reason = /^[1-9]\d*$/.test(raw) && Number(raw) > bucket.lim ? `同场仅限 ${bucket.lim} 名，请减少数量。` : dupMsg;
+      line.summary = `第 ${idx + 1} 行（${bucket.name}）：${line.reason}`;
+      line.billedBatches = null; line.deliveredQty = null; line.cost = null; line.subtotal = null;
+    }
+  }
+  for (const line of lines) if (line.status === 'ok' && line.subtotal) addCost(total, line.subtotal);
   for (const choice of costs) {
     if (choice.effectKind === 'pop-space' && !choice.invalidReason) {
       const hitUnits = [...new Set(lines.flatMap((line) => {

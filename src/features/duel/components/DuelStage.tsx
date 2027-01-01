@@ -1,5 +1,5 @@
 /** 单兵种对战调度舞台：2D Web Worker 引擎接入、回落计算、焦点恢复与结果分发。 */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { civByEn } from '../../../data';
 import type { KiteOptions } from '../../../domain/contactKite';
 import { groupFight, oneVOneFight } from '../../../domain/duel';
@@ -26,7 +26,8 @@ import {
 import { buildSim2dSpecialBundle } from '../logic/sim2dSpecialAdapter';
 import { buildSim2dReplayViewModel } from '../logic/sim2dViewModel';
 import { BattleEnvBar } from './BattleEnvBar';
-import { DuelInputInvalidCard } from './DuelNumericFeedback';
+import { DuelHeroBudgetRecoveryCard, DuelInputInvalidCard } from './DuelNumericFeedback';
+import type { DuelHeroBlock } from '../logic/duelHeroPolicy';
 import type { DuelModelResultKind } from './DuelModelNote';
 import { Group, OneVOne } from './DuelResults';
 import { useDeterministicSeedFocus } from './DuelSharedParts';
@@ -48,7 +49,7 @@ export function DuelStage({
   ctx, A, B, mode, cntA, cntB, bud, vils = 10, mins = 10, economyKey = '', kite, seed, isCustomSeed,
   friendlyFireOnAllies = true, onChangeFriendlyFire, env = { elevation: 'flat', terrain: 'open', staggered: 'none' },
   onChangeElevation, onChangeTerrain, onChangeStaggered, onApplyRadarEnv, onChangeSeed, onResetSeed, budgetErrorParts, inputErrors = [], onApplyCapPatch,
-  onResultKindChange, onExpandConfigForFocus, onSwitchToMix, children,
+  onResultKindChange, onExpandConfigForFocus, onSwitchToMix, heroBlock = null, onApplyHeroBudgetPrimary, onApplyHeroBudgetSecondary, children,
 }: {
   ctx: SimContext; A: SideState; B: SideState; mode: Mode; cntA: number | null; cntB: number | null;
   bud: number; vils?: number; mins?: number; economyKey?: string; kite?: KiteOptions; seed: number; isCustomSeed: boolean;
@@ -58,7 +59,8 @@ export function DuelStage({
   onChangeSeed: (nextSeed: number) => void; onResetSeed: () => void;
   budgetErrorParts?: readonly DuelBudgetPart[] | null; inputErrors?: readonly DuelNumericError[];
   onApplyCapPatch?: (patch: DuelCapPatch) => void; onResultKindChange?: (kind: DuelModelResultKind) => void;
-  onExpandConfigForFocus?: (targetId: string) => void; onSwitchToMix?: () => void; children: ReactNode;
+  onExpandConfigForFocus?: (targetId: string) => void; onSwitchToMix?: () => void;
+  heroBlock?: DuelHeroBlock | null; onApplyHeroBudgetPrimary?: () => void; onApplyHeroBudgetSecondary?: () => void; children: ReactNode;
 }) {
   const [resEl, setResEl] = useState<HTMLDivElement | null>(null);
   const resHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -68,7 +70,7 @@ export function DuelStage({
   const [autoPlayNonce, setAutoPlayNonce] = useState(0);
   const hasInputErrors = inputErrors.length > 0;
   const bothAvail = !isUnavail(A) && !isUnavail(B);
-  const canSim = !hasInputErrors && bothAvail && !budgetErrorParts;
+  const canSim = !hasInputErrors && bothAvail && !budgetErrorParts && !heroBlock;
   const na = mode === '1' ? 1 : (cntA ?? 0);
   const nb = mode === '1' ? 1 : (cntB ?? 0);
   const hasModeledSplash = bothAvail && singleDuelHasModeledSplash(A, B);
@@ -127,8 +129,12 @@ export function DuelStage({
   });
   const batch = useSim2dBatch(batchBaseSig, simSetup?.input ?? null, Boolean(simSetup) && !runState.eligibilityFallback);
 
-  const focusRadarTarget = (rowId: string, focusMode: 'replay' | 'baseline') => {
+  const canSimRef = useRef(canSim);
+  const simGenRef = useRef(0);
+  const activeScanGenRef = useRef(-1);
+  const focusRadarTarget = (rowId: string, focusMode: 'replay' | 'baseline', gen?: number) => {
     requestAnimationFrame(() => {
+      if (!canSimRef.current || (gen !== undefined && gen !== simGenRef.current)) return;
       if (focusMode === 'baseline') {
         const el = document.querySelector<HTMLElement>(`[data-t="duel-radar-row-${rowId}"] button`);
         el?.focus();
@@ -144,26 +150,43 @@ export function DuelStage({
 
   const radar = useDuelRadar<SingleSimMeta>({
     onCommitRow: (bundle: RadarCommittedBundle<SingleSimMeta>, { focusMode }) => {
+      if (!canSimRef.current || activeScanGenRef.current !== simGenRef.current) return;
       setPreloadedSnap(bundle.snapshot);
       lastRadarEnvCommitRef.current = `${bundle.targetConfig.env.elevation}|${bundle.targetConfig.env.terrain}|${bundle.targetConfig.env.staggered}`;
       onApplyRadarEnv?.(bundle.targetConfig.env);
       setAutoPlayNonce((n) => n + 1);
-      focusRadarTarget(bundle.rowId, focusMode);
+      focusRadarTarget(bundle.rowId, focusMode, activeScanGenRef.current);
     },
     onSameConfigReplay: (rowId, { focusMode }) => {
+      if (!canSimRef.current || activeScanGenRef.current !== simGenRef.current) return;
       setAutoPlayNonce((n) => n + 1);
-      focusRadarTarget(rowId, focusMode);
+      focusRadarTarget(rowId, focusMode, activeScanGenRef.current);
     },
   });
+  const radarRef = useRef(radar);
+  useLayoutEffect(() => {
+    canSimRef.current = canSim;
+    radarRef.current = radar;
+  });
 
-  const prevRadarKeyRef = useRef({ base: baseNoEnvKey, envKey });
+  const prevRadarKeyRef = useRef({ canSim, base: baseNoEnvKey, envKey });
   useEffect(() => {
     const prev = prevRadarKeyRef.current;
-    prevRadarKeyRef.current = { base: baseNoEnvKey, envKey };
+    prevRadarKeyRef.current = { canSim, base: baseNoEnvKey, envKey };
+    if (!canSim) {
+      if (prev.canSim || prev.base !== baseNoEnvKey || prev.envKey !== envKey) {
+        simGenRef.current += 1;
+        lastRadarEnvCommitRef.current = null;
+        queueMicrotask(() => setPreloadedSnap(null));
+        radarRef.current.invalidate('clear');
+      }
+      return;
+    }
     if (prev.base !== baseNoEnvKey) {
+      simGenRef.current += 1;
       queueMicrotask(() => setPreloadedSnap(null));
       lastRadarEnvCommitRef.current = null;
-      radar.invalidate('edit');
+      radarRef.current.invalidate('edit');
       return;
     }
     if (prev.envKey !== envKey) {
@@ -171,13 +194,15 @@ export function DuelStage({
         lastRadarEnvCommitRef.current = null;
         return;
       }
+      simGenRef.current += 1;
       queueMicrotask(() => setPreloadedSnap(null));
-      radar.invalidate('edit');
+      radarRef.current.invalidate('edit');
     }
-  }, [baseNoEnvKey, envKey, radar]);
+  }, [canSim, baseNoEnvKey, envKey]);
 
   const handleRequestRadarScan = () => {
-    if (!simSetup || !runState.fresh || runState.eligibilityFallback || runState.workerError || mode === '1' || isUnavail(A) || isUnavail(B)) return;
+    if (!canSim || !simSetup || !runState.fresh || runState.eligibilityFallback || runState.workerError || mode === '1' || isUnavail(A) || isUnavail(B)) return;
+    activeScanGenRef.current = simGenRef.current;
     const baseOutcome = runState.fresh.outcome;
     if (baseOutcome.summary.status !== 'win' && baseOutcome.summary.status !== 'draw') return;
     const baseEnv: DuelEnvState = { elevation: envView.elevation, terrain: envView.effectiveTerrain, staggered: envView.effectiveStaggered };
@@ -384,12 +409,24 @@ export function DuelStage({
         <div id="duel-pending" className="posbox duel-pending">
           <p data-t="pk-pending"><Icon name="info" className="ic" />先在上面选好能造的单位或文明，再出对战结果。</p>
         </div>
+      ) : heroBlock?.kind === 'n' ? (
+        <div id="duel-pending" className="posbox duel-pending">
+          <p data-t="duel-hero-n-pending"><Icon name="info" className="ic" />请先调回超限的唯一英雄数量，再出对战结果。</p>
+        </div>
       ) : budgetErrorParts ? (
         <div id="duel-res" className="posbox" role="alert" ref={setResEl}>
           <h2 ref={resHeadingRef} tabIndex={-1}>群战结果未生成</h2>
           <p>{budgetErrorParts.map((p, i) => (p.num ? <span key={i} className="num nw">{p.text}</span> : p.text))}</p>
           <span className="sr-only">{formatDuelBudgetErrorText(budgetErrorParts)}</span>
         </div>
+      ) : heroBlock?.kind === 'budget' ? (
+        <DuelHeroBudgetRecoveryCard
+          block={heroBlock}
+          onApplyPrimary={() => onApplyHeroBudgetPrimary?.()}
+          onApplySecondary={() => onApplyHeroBudgetSecondary?.()}
+          resultElRef={setResEl}
+          headingRef={resHeadingRef}
+        />
       ) : !resolvedBundle ? (
         <div className="posbox duel-sim2d-boot" data-t="duel-sim2d-boot" role="status">正在计算本次对局…</div>
       ) : resolvedBundle.meta.mode === '1' ? (

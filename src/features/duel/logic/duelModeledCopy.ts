@@ -206,8 +206,9 @@ export function collectUniqueHeroLimitNotices(entries: readonly DuelUnmodeledInp
   const seen = new Set<string>();
   return entries.flatMap((e) => {
     const key = `${e.side}:${e.unit.id}`;
-    if (!e.unit.cls.includes(36) || !(e.count && e.count > 1) || seen.has(key)) return [];
+    const lim = typeof e.unit.trainLimit === 'number' && Number.isFinite(e.unit.trainLimit) && e.unit.trainLimit > 0 ? Math.trunc(e.unit.trainLimit) : null;
+    if (lim === null || !(e.count && e.count > lim) || seen.has(key)) return [];
     seen.add(key);
-    return [{ key, heroName: e.unit.zh, count: e.count, text: `唯一英雄边界提示：游戏内「${e.unit.zh}」全局限造 1 名；当前配置 ${e.count} 名仍按自由配兵推演，但同源光环严格不叠加，场上任意受惠友军至多生效 1 层光环。` }];
+    return [{ key, heroName: e.unit.zh, count: e.count, text: `唯一英雄边界提示：游戏内「${e.unit.zh}」全局限造 ${lim} 名；当前配置 ${e.count} 名，同源光环严格不叠加，场上任意受惠友军至多生效 1 层光环。` }];
   });
 }

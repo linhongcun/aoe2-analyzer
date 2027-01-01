@@ -1,5 +1,5 @@
 /** 混编对战交互与结果视图：动作、编辑器、提交条、结果与退出确认。 */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { formatMixedUnitReplacedNote } from '../../../domain/duelBudget';
 import { emptyMixedDuel, encodeMixedDuel, mixedDataVersion, type MixedDuelInput } from '../../../domain/mixedDuelParams';
@@ -23,6 +23,7 @@ import type { DuelSummary } from '../logic/duelSummary';
 import { swapMixedDuelInput } from '../logic/duelSwap';
 import { collectModeledSplashNames, hasJurchenFriendlyFireReduction, mixedDuelHasModeledSplash } from '../logic/friendlyFireView';
 import { mixedSideCanKite } from '../logic/duelKiteView';
+import { getMixedHeroTrainLimit } from '../logic/mixedHeroPolicy';
 import type { MixedSimMeta } from '../logic/mixedBuildingsSanitize';
 import { resolveMixedSide, type MixedFieldError, type MixedSideView } from '../logic/mixedDuel';
 import { mixedObjectChangeHint, type MixedTechIssueAnalysis } from '../logic/mixedInvalidTechs';
@@ -93,6 +94,7 @@ interface MixedDuelInteractionProps {
   hasRun: boolean;
   clearPreloadedSnap: () => void;
   bindResultEl: (el: HTMLElement | null) => void;
+  onBldgDraftInvalidChange?: (side: 'a' | 'b', slotIndex: number, invalid: boolean) => void;
 }
 
 export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
@@ -105,7 +107,7 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     hasVisibleResult, stickyState, retryResources, replacedPositions, showBuildingsCleanedBanner, notice, shareFallback, exitMode, techObjectHints,
     pendingModeFocusRef, setComputeSig, setAutoEligible, setHasRun, setPendingUserEditRaw, setPendingSeedRaw, setPendingUpgradeRaw,
     setFocusTick, setCalcEl, setNotice, setShareFallback, setExitMode, setTechObjectHints, shareRequestRef, originFocusRef, pendingKeyboardExitRef, shareFallbackRef,
-    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, allowedSteadyRawRef, hasRun, clearPreloadedSnap, bindResultEl,
+    lastEditRef, resultHeading, configError, pendingResultFocusRef, upgradeFocusRef, lastSelfWrittenRawRef, allowedSteadyRawRef, hasRun, clearPreloadedSnap, bindResultEl, onBldgDraftInvalidChange,
   } = props;
 
   const nonSeedRaw = useMemo(() => encodeMixedDuel({ ...input, seed: undefined }, { omitB: bPending }).toString(), [input, bPending]);
@@ -308,6 +310,15 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
   };
   const updateFriendlyFire = (nextOn: boolean) => applyInstantToggle(nextOn ? { ...input, friendlyFire: undefined } : { ...input, friendlyFire: false });
   const focusField = (id: string) => {
+    const bldgMatch = /^mix-(a|b)-bldg-(\d+)-/.exec(id);
+    if (bldgMatch) {
+      const bSide = bldgMatch[1] as 'a' | 'b';
+      const bIdx = Number(bldgMatch[2]);
+      panelState.pinOpen(bSide);
+      window.dispatchEvent(new CustomEvent('mix-expand-bldg', { detail: { side: bSide, index: bIdx } }));
+      requestAnimationFrame(() => panelState.expandAndFocus(bSide, id));
+      return;
+    }
     const side = id.startsWith('mix-b-') ? 'b' : id.startsWith('mix-a-') ? 'a' : 'both';
     if (side === 'a' || side === 'b') { panelState.expandAndFocus(side, id); return; }
     const el = document.getElementById(id);
@@ -377,6 +388,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
     }
   };
 
+  const draftInvalidA = useCallback((slotIdx: number, invalid: boolean) => onBldgDraftInvalidChange?.('a', slotIdx, invalid), [onBldgDraftInvalidChange]);
+  const draftInvalidB = useCallback((slotIdx: number, invalid: boolean) => onBldgDraftInvalidChange?.('b', slotIdx, invalid), [onBldgDraftInvalidChange]);
   const renderSide = (side: 'a' | 'b') => {
     const opp = side === 'a' ? 'b' : 'a';
     const oppKnown = !(side === 'a' && bPending);
@@ -406,12 +419,17 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
         modeMemory={modeMemory}
         pending={side === 'b' && bPending}
         onChange={(value, message, opts) => {
-          if (input[side].rows[0]?.qty !== value.rows[0]?.qty) setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '');
+          if (input[side].rows[0]?.qty !== value.rows[0]?.qty) {
+            const r0Id = Number(value.rows[0]?.uid);
+            const r0Lim = Number.isInteger(r0Id) && r0Id > 0 ? getMixedHeroTrainLimit(core!.unitById[r0Id]) : null;
+            setMixedRowQtySource(modeMemory, side, value.rows[0]?.qty ?? '', r0Lim);
+          }
           const objectHint = mixedObjectChangeHint(core!, input[side], value);
           if (objectHint) setTechObjectHints((current) => ({ ...current, [side]: objectHint }));
           const nextRaw = update({ ...input, [side]: value }, { editSide: side, preserveSeed: opts?.preserveSeed });
           if (message) scheduleStatusNotice(message, nextRaw ?? raw);
         }}
+        onBldgDraftInvalidChange={onBldgDraftInvalidChange ? (side === 'a' ? draftInvalidA : draftInvalidB) : undefined}
       />
     );
   };
@@ -465,16 +483,8 @@ export function MixedDuelInteraction(props: MixedDuelInteractionProps) {
           />
         }
         steadyButtonSlot={
-          <button
-            ref={steadyTriggerRef}
-            type="button"
-            className="mix-quick-load-btn"
-            data-testid="mix-steady-load-trigger"
-            disabled={!canQuickLoad}
-            onClick={() => openSteadyModal('pair', 'steady')}
-          >
-            <Icon name="scale" />
-            <span>从帝王稳态载入双侧对决</span>
+          <button ref={steadyTriggerRef} type="button" className="mix-quick-load-btn" data-testid="mix-steady-load-trigger" disabled={!canQuickLoad} onClick={() => openSteadyModal('pair', 'steady')}>
+            <Icon name="scale" /><span>从帝王稳态载入双侧对决</span>
           </button>
         }
       />

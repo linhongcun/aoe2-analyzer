@@ -16,6 +16,7 @@ export function TrainingPrice({
   batches,
   trainCount = 1,
   formOrigin,
+  hideOutcome = false,
 }: {
   quote: TrainingQuote;
   sel: ReadonlySet<number>;
@@ -25,6 +26,7 @@ export function TrainingPrice({
   batches?: number | null;
   trainCount?: number;
   formOrigin?: Unit['formOrigin'];
+  hideOutcome?: boolean;
 }) {
   const { lines, notes } = trainingLines(quote, sel);
   const tc = Number.isInteger(trainCount) && trainCount > 1 ? trainCount : 1;
@@ -68,7 +70,7 @@ export function TrainingPrice({
           ))}
         </details>
       )}
-      {bud > 0 && (
+      {bud > 0 && !hideOutcome && (
         <div className="pk-budget" data-t="pk-budget">
           <div className="pk-brow">
             <span>派出数量</span>

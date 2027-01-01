@@ -41,6 +41,7 @@ export interface UnitProductionToolState {
   totalVillagers: number | null;
   siteOptions: readonly UnitSustainedSiteOption[];
   summary: string;
+  trainLimit?: number | null;
   productionHref: string | null;
   trainTotalHref: string | null;
   note: string;
@@ -139,7 +140,29 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
     !prodCiv ? '请先选择可训练的文明。' : treesError ? '暂时无法核对工具条件。' : '正在核对训练条件…',
   );
 
-  if (prodCiv && prodAge !== null && !treesError && trees) {
+  const heroLimit = typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0 ? Math.trunc(unit.trainLimit) : null;
+  if (prodCiv && prodAge !== null && heroLimit !== null) {
+    const civObj = prodAge >= prodMinAge ? civByEn(prodCiv) : null;
+    if (!civObj) {
+      production = prodFail(prodIsTrial, UNTRAINABLE_NOTE);
+    } else if (trees && !treesError) {
+      const sustained = computeUnitSustainedPreview({
+        u: unit, core, trees, treesPending, treesError,
+        context: { en: civObj.en, zh: civObj.zh },
+        canTrain: true, isAlternateForm: false, routeAge: prodAge,
+        selectedBuildingId: prodIsTrial ? null : pickedBuildingId,
+        isTrial: prodIsTrial,
+      });
+      production = sustained?.kind === 'single-train'
+        ? {
+            ready: true, isTrial: prodIsTrial, civZh: civObj.zh, ageLabel: AGE_ZH[prodAge] ?? String(prodAge),
+            buildingId: null, buildingName: '', seconds: null, totalVillagers: null, siteOptions: [],
+            summary: `同场限 ${heroLimit} 名，阵亡后可再训练。`, trainLimit: heroLimit,
+            productionHref: null, trainTotalHref: sustained.trainTotalHref, note: '',
+          }
+        : prodFail(prodIsTrial, UNTRAINABLE_NOTE);
+    }
+  } else if (prodCiv && prodAge !== null && !treesError && trees) {
     const civObj = prodAge >= prodMinAge ? civByEn(prodCiv) : null;
     const sustained = civObj
       ? computeUnitSustainedPreview({
@@ -240,7 +263,8 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
         } else {
           const finalAge = effectiveAge ?? Math.max(1, Math.min(4, Math.max(minA, minB)));
           const techs: TechSpec = finalAge === 4 ? 'f' : 'c';
-          const single = unit.rof <= 0 || oppUnit.rof <= 0 || unit.cls.includes(36) || oppUnit.cls.includes(36);
+          const lim = (u: Pick<Unit, 'trainLimit'>) => typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0;
+          const single = unit.rof <= 0 || oppUnit.rof <= 0 || lim(unit) || lim(oppUnit);
           const mode: Mode = single ? '1' : 'r';
           const params = new URLSearchParams({
             a: fmtSide({ uid: unit.id, civ: effectiveCiv, age: finalAge, ageSet: true, techs }),

@@ -27,6 +27,9 @@ export interface ArmySupplySettings {
   supply?: ProductionSupplyConfig;
 }
 
+const heroLimitOf = (unit: { trainLimit?: number } | undefined): number | null =>
+  unit && typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0 ? Math.trunc(unit.trainLimit) : null;
+
 export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfig) {
   const production = { civ: source.civ, age: Number(source.age) };
   const available = new Set(
@@ -34,9 +37,13 @@ export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfi
       .filter((tech) => !isCivEcoTech(tech.id) && !isCivSupplyTech(tech.id))
       .map((tech) => tech.id),
   );
-  const ledger = evaluateArmyCost(ctx, source).ledger;
+  const evaluated = evaluateArmyCost(ctx, source);
+  const ledger = evaluated.ledger;
+  const heroBad = evaluated.training.lines.find((line) => line.unit && heroLimitOf(line.unit) !== null && line.status === 'badqty');
+  const heroError = heroBad ? (heroBad.reason || '原账本中的唯一英雄数量有误，请返回原账本修正。') : '';
   const withSupport = (entry: ResearchEntry) => ({ entry, supported: entry.id !== null && available.has(entry.id) && entry.status !== 'invalid' });
   return {
+    heroError,
     completed: ledger
       .filter((entry) => entry.status === 'done' || entry.status === 'inferred-done' || (entry.status === 'invalid' && source.done.includes(entry.key)))
       .map(withSupport),
@@ -111,6 +118,13 @@ export function projectArmySupply(ctx: ProductionContext, source: ArmyCostConfig
   const rows = source.rows.map((original, index) => {
     const setup = settings.rows[index]!;
     const unit = ctx.core.unitById[original.unit];
+    const trainLimit = heroLimitOf(unit);
+    if (unit && trainLimit !== null) {
+      return {
+        original, setup, unit, buildings: [] as number[], issue: '', availableBuilding: false, validCount: true,
+        isHeroExempt: true, trainLimit, configRowIndex: null as number | null,
+      };
+    }
     const buildings = unit ? productionBuildings(ctx, config, unit) : [];
     const availableBuilding = buildings.includes(setup.building);
     const validCount = /^\d+$/.test(setup.count) && Number(setup.count) <= BUILDING_LIMIT;
@@ -128,9 +142,16 @@ export function projectArmySupply(ctx: ProductionContext, source: ArmyCostConfig
     } else if (!setup.confirmed) issue = '请确认所列形态可训练。';
     else if (!availableBuilding) issue = '请选择当前口径下的专用生产建筑。';
     else if (!validCount) issue = '请填写有效的建筑座数。';
-    if (!issue) config.rows.push({ unit: original.unit, building: setup.building, count: setup.count });
-    return { original, setup, unit, buildings, issue, availableBuilding, validCount };
+    let configRowIndex: number | null = null;
+    if (!issue) {
+      configRowIndex = config.rows.length;
+      config.rows.push({ unit: original.unit, building: setup.building, count: setup.count });
+    }
+    return { original, setup, unit, buildings, issue, availableBuilding, validCount, isHeroExempt: false, trainLimit: null, configRowIndex };
   });
-  const ready = !researchIssue && rows.length > 0 && config.rows.length === rows.length;
-  return { rows, research, researchIssue, invalidPlan, availablePlan, config: ready ? config : null };
+  const regularRows = rows.filter((r) => !r.isHeroExempt);
+  const allHeroExempt = rows.length > 0 && regularRows.length === 0;
+  const heroError = research.heroError ?? '';
+  const ready = !heroError && !researchIssue && regularRows.length > 0 && config.rows.length === regularRows.length;
+  return { rows, research, researchIssue, heroError, invalidPlan, availablePlan, allHeroExempt, config: ready ? config : null };
 }

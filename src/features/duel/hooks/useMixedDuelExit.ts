@@ -5,10 +5,12 @@ import type { Core } from '../../../data';
 import type { Mode } from '../../../domain/duelState';
 import type { MixedDuelInput } from '../../../domain/mixedDuelParams';
 import type { SimContext } from '../../../domain/simulator';
+import { resolveUnitOrForm } from '../../../domain/unitForm';
 import type { TopMode } from '../components/DuelModeBar';
 import type { MixedNotice } from '../components/MixedBanners';
 import { markDuelInternalNavigation, recordMixedFirstRowsAsGroup, type DuelModeMemory } from '../logic/duelModeMemory';
 import { buildExitSingleDuelParams, canRecoverSingleDuelSide, type MixedSideView } from '../logic/mixedDuel';
+import { getMixedHeroTrainLimit } from '../logic/mixedHeroPolicy';
 
 export type MixedExitMode = Exclude<Mode, 't' | 'w'>;
 
@@ -45,22 +47,26 @@ export function useMixedDuelExit({
   setParams: SetURLSearchParams;
   focusField: (id: string) => void;
 }) {
+  const getUnitLimit = (uidRaw: string | number | null | undefined): number | null => {
+    const id = Number(uidRaw);
+    if (!core || !Number.isInteger(id) || id <= 0) return null;
+    return getMixedHeroTrainLimit(resolveUnitOrForm(core.units, core.unitById, id)?.unit);
+  };
+  const isSideQtyInvalid = (side: 'a' | 'b'): boolean => {
+    const row = input[side].rows[0];
+    const qty = row?.qty ?? '';
+    if (!/^[1-9]\d*$/.test(qty) || Number(qty) > 200) return true;
+    const lim = row ? getUnitLimit(row.uid) : null;
+    return lim !== null && Number(qty) > lim;
+  };
   const hasAnyBuildings = Boolean((input.a.buildings?.length ?? 0) > 0 || (input.b.buildings?.length ?? 0) > 0);
-  const invalidQtyText = (['a', 'b'] as const).some((side) => {
-    const qty = input[side].rows[0]?.qty ?? '';
-    return !/^[1-9]\d*$/.test(qty) || Number(qty) > 200;
-  })
+  const invalidQtyText = (['a', 'b'] as const).some(isSideQtyInvalid)
     ? `首行数量无效，未带入该数量。群战沿用 ${modeMemory.group.na} 对 ${modeMemory.group.nb}。`
     : null;
 
   const exit = (mode: MixedExitMode, viaKeyboard = false) => {
     const requireQty = mode === 'n';
-    const invalidQtySide = requireQty
-      ? (['a', 'b'] as const).find((side) => {
-          const qty = input[side].rows[0]?.qty ?? '';
-          return !/^[1-9]\d*$/.test(qty) || Number(qty) > 200;
-        })
-      : undefined;
+    const invalidQtySide = requireQty ? (['a', 'b'] as const).find(isSideQtyInvalid) : undefined;
     if (invalidQtySide) {
       if (pendingModeFocusRef) pendingModeFocusRef.current = null;
       pendingKeyboardExitRef.current = false;
@@ -84,7 +90,7 @@ export function useMixedDuelExit({
     }
     if (pendingModeFocusRef) pendingModeFocusRef.current = viaKeyboard ? mode : null;
     pendingKeyboardExitRef.current = false;
-    recordMixedFirstRowsAsGroup(modeMemory, input);
+    recordMixedFirstRowsAsGroup(modeMemory, input, getUnitLimit);
     const nextParams = buildExitSingleDuelParams(core, input, view, mode);
     markDuelInternalNavigation(modeMemory, nextParams);
     setParams(nextParams, invalidQtyText ? { state: { duelMixedQtyNotice: invalidQtyText } } : undefined);

@@ -7,6 +7,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { duelCapActionLabel, fitDuelCapFromSides } from '../logic/duelCap';
 import type { DuelNumericDrafts, DuelNumericError } from '../logic/duelNumericDraft';
 import type { SideState } from '../logic/duelSide';
+import { DUEL_HERO_BUDGET_REASON_ID, DUEL_HERO_N_ALERT_ID, duelNumericHeroBounds, type DuelHeroBlock } from '../logic/duelHeroPolicy';
 import { DuelFieldErrors, DuelNumericField } from './DuelNumericFeedback';
 import { DuelNPairHints } from './DuelTradeAndBudget';
 import { radioKeyboard } from './radioKeyboard';
@@ -43,6 +44,7 @@ export function DuelModeParams({
   B,
   cntA,
   cntB,
+  heroBlock = null,
 }: {
   mode: Mode;
   eq: boolean;
@@ -66,8 +68,11 @@ export function DuelModeParams({
   B: SideState;
   cntA: number | null;
   cntB: number | null;
+  heroBlock?: DuelHeroBlock | null;
 }) {
-  const capGear = (mode === 'r' || mode === 't') && !hasNumericErrors ? fitDuelCapFromSides({ mode, A, B, cntA, cntB, bud, vils, mins }) : null;
+  const heroN = heroBlock?.kind === 'n' ? heroBlock : null;
+  const heroBudget = heroBlock?.kind === 'budget' ? heroBlock : null;
+  const capGear = (mode === 'r' || mode === 't') && !hasNumericErrors && !heroBudget ? fitDuelCapFromSides({ mode, A, B, cntA, cntB, bud, vils, mins }) : null;
   const capValid = capGear?.status === 'valid' ? capGear : null;
   const focusCapInput = () => {
     requestAnimationFrame(() => {
@@ -106,10 +111,51 @@ export function DuelModeParams({
           </p>
           <div className="duel-config-row duel-config-counts">
             <div className="duel-mode-extra">
-              <DuelNumericField fieldKey="na" label="A 数量" value={fieldVal('na', na)} invalid={activeDrafts.na !== undefined} stepper onChange={onNumericChange} />
-              <DuelNumericField fieldKey="nb" label="B 数量" value={fieldVal('nb', nb)} invalid={activeDrafts.nb !== undefined} stepper onChange={onNumericChange} />
+              <DuelNumericField
+                fieldKey="na"
+                label="A 数量"
+                value={fieldVal('na', na)}
+                invalid={activeDrafts.na !== undefined || Boolean(heroN?.overA)}
+                describedByError={activeDrafts.na !== undefined}
+                boundsOverride={duelNumericHeroBounds('na', mode, A, B)}
+                describedByExtra={heroN?.overA ? DUEL_HERO_N_ALERT_ID : undefined}
+                stepper
+                onChange={onNumericChange}
+              />
+              <DuelNumericField
+                fieldKey="nb"
+                label="B 数量"
+                value={fieldVal('nb', nb)}
+                invalid={activeDrafts.nb !== undefined || Boolean(heroN?.overB)}
+                describedByError={activeDrafts.nb !== undefined}
+                boundsOverride={duelNumericHeroBounds('nb', mode, A, B)}
+                describedByExtra={heroN?.overB ? DUEL_HERO_N_ALERT_ID : undefined}
+                stepper
+                onChange={onNumericChange}
+              />
             </div>
             <DuelFieldErrors errors={numericErrors} />
+            {heroN && onApplyCapPatch && (
+              <div id={DUEL_HERO_N_ALERT_ID} className="duel-hero-n-alert" role="alert" data-t="duel-hero-n-alert">
+                <Icon name="triangle-alert" className="ic" />
+                <span>{heroN.message}</span>
+                <button
+                  type="button"
+                  className="duel-hero-fix-btn"
+                  data-t="duel-hero-fix-n-inline"
+                  onClick={() => {
+                    onApplyCapPatch(heroN.patch);
+                    requestAnimationFrame(() => {
+                      const el = document.getElementById(heroN.focusKey === 'nb' ? 'duel-nb' : 'duel-na') as HTMLInputElement | null;
+                      el?.focus({ preventScroll: true });
+                      el?.select();
+                    });
+                  }}
+                >
+                  {heroN.actionLabel}
+                </button>
+              </div>
+            )}
           </div>
           <DuelNPairHints A={A} B={B} na={activeDrafts.na !== undefined ? null : na} nb={activeDrafts.nb !== undefined ? null : nb} />
         </>
@@ -138,7 +184,15 @@ export function DuelModeParams({
           {(mode === 'r' || mode === 'w') && (
             <div className="duel-config-row duel-config-budget">
               <div className="duel-mode-extra">
-                <DuelNumericField fieldKey="bud" label={mode === 'w' ? '加权预算' : '资源预算'} value={fieldVal('bud', bud)} invalid={activeDrafts.bud !== undefined} stepper onChange={onNumericChange} />
+                <DuelNumericField
+                  fieldKey="bud"
+                  label={mode === 'w' ? '加权预算' : '资源预算'}
+                  value={fieldVal('bud', bud)}
+                  invalid={activeDrafts.bud !== undefined}
+                  describedByExtra={heroBudget ? DUEL_HERO_BUDGET_REASON_ID : undefined}
+                  stepper
+                  onChange={onNumericChange}
+                />
               </div>
               <DuelFieldErrors errors={numericErrors} />
               {mode === 'r' && <p className="note duel-budget-note" data-t="duel-budget-note">按有效训练价整批派出，一次研究费另计。</p>}
@@ -146,7 +200,7 @@ export function DuelModeParams({
             </div>
           )}
           {mode === 'w' && (
-            <WeightedBudgetBar bud={bud} A={A} B={B} cntA={cntA} cntB={cntB} hasInputErrors={hasNumericErrors} onSelectBudget={onSelectWeightedBudget} />
+            <WeightedBudgetBar bud={bud} A={A} B={B} cntA={cntA} cntB={cntB} hasInputErrors={hasNumericErrors} hideCapControls={Boolean(heroBudget)} onSelectBudget={onSelectWeightedBudget} />
           )}
           {mode === 't' && (
             <div className="rc-budget" data-t="rc-budget">
@@ -154,8 +208,8 @@ export function DuelModeParams({
                 村民时间{' '}
                 {hasNumericErrors ? <b data-t="rc-budget-text" className="rc-budget-invalid">待修正输入</b> : <b data-t="rc-budget-text" className="num nw">{`${vils} 个村民 × ${fmtClock(mins * 60)}`}</b>}
               </span>
-              <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} stepper onChange={onNumericChange} />
-              <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} stepper onChange={onNumericChange} />
+              <DuelNumericField fieldKey="vil" label="村民" value={fieldVal('vil', vils)} invalid={activeDrafts.vil !== undefined} describedByExtra={heroBudget ? DUEL_HERO_BUDGET_REASON_ID : undefined} stepper onChange={onNumericChange} />
+              <DuelNumericField fieldKey="min" label="分钟" value={fieldVal('min', mins)} invalid={activeDrafts.min !== undefined} describedByExtra={heroBudget ? DUEL_HERO_BUDGET_REASON_ID : undefined} stepper onChange={onNumericChange} />
               <DuelFieldErrors errors={numericErrors} />
               {capTop}
             </div>

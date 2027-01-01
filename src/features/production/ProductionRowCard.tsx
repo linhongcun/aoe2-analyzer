@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { BuildingThumb } from '../../shared/ui/art';
 import { CivPicker } from '../../shared/ui/CivPicker';
@@ -21,6 +22,7 @@ import {
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import { QtyStepper } from './QtyStepper';
 import { AppliedText, ProductionFieldError as FieldError, ProductionLineMetrics } from './ProductionResources';
+import type { LegacyHeroRowIssue } from './productionHeroPolicy';
 import type { ProductionControlKind } from './productionStepDiff';
 
 export interface ProductionRowState {
@@ -28,6 +30,7 @@ export interface ProductionRowState {
   index: number;
   unit: ProductionContext['core']['units'][number] | undefined;
   buildings: number[];
+  heroIssue?: LegacyHeroRowIssue;
   unitInvalid: boolean;
   buildingInvalid: boolean;
   countInvalid: boolean;
@@ -112,13 +115,13 @@ export function ProductionRowCard({
   onControlFocus: (index: number, control: ProductionControlKind) => void;
   onDelete: (index: number) => void;
 }) {
-  const { row, index, unit, buildings, unitInvalid, buildingInvalid, countInvalid } = state;
+  const { row, index, unit, buildings, heroIssue, unitInvalid, buildingInvalid, countInvalid } = state;
   const stepperClickRef = useRef<'count-dec' | 'count-inc' | null>(null);
   const composingRef = useRef(false);
   const stepperSide = (el: Element | null): 'count-dec' | 'count-inc' =>
     el?.closest('.qty-stepper')?.firstElementChild === el ? 'count-dec' : 'count-inc';
 
-  const rowHasError = unitInvalid || buildingInvalid || countInvalid;
+  const rowHasError = Boolean(heroIssue) || unitInvalid || buildingInvalid || countInvalid;
   const isPaused = !rowHasError && line?.count === 0;
   return (
     <article
@@ -154,7 +157,7 @@ export function ProductionRowCard({
             allowUnavailable={false}
             list={unitEntries}
             invalid={unitInvalid}
-            describedBy={unitInvalid ? `production-unit-error-${index}` : undefined}
+            describedBy={unitInvalid ? `production-unit-error-${index}` : heroIssue ? `production-hero-error-${index}` : undefined}
             unavailableText={unitInvalid ? `当前不可用：${unit?.zh ?? row.unit}` : undefined}
             onChange={(u) => {
               if (u.id === row.unit) return;
@@ -252,6 +255,22 @@ export function ProductionRowCard({
         {buildingHint && !buildingInvalid && <p className="production-row-hint">{buildingHint}</p>}
         {buildingInvalid && <FieldError id={`production-building-error-${index}`}>生产建筑在当前单位、文明、时代和科技方案下不可用，请重新选择。</FieldError>}
       </div>
+      {heroIssue && (
+        <div className="production-hero-row-notice" data-testid="production-hero-row-notice">
+          <p id={`production-hero-error-${index}`} className="production-field-error ds-row">
+            <Icon name="triangle-alert" />
+            <span>{heroIssue.rowReason}</span>
+          </p>
+          <div className="production-hero-row-actions">
+            <Link className="production-hero-link" to={heroIssue.trainTotalHref}>
+              {heroIssue.linkLabel}
+            </Link>
+            <Link className="production-hero-link" to={heroIssue.trainTotalHref}>
+              带入 <span className="num nw">{heroIssue.limit} 名</span>
+            </Link>
+          </div>
+        </div>
+      )}
       {!rowHasError && line && (
         <div className="production-line-result" data-testid="production-line-result">
           <ProductionLineMetrics line={line} />

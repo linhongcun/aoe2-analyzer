@@ -67,13 +67,14 @@ export function formatMixedTechEffectText(opt: MixedTechOption): ReactNode {
 
 export function MixedSideEditor({
   side, input, view, core, ctx, units, formatUnitLabel, transfer, focusField,
-  receiptCtx, techAnalysis, techCountView, techObjectHint, modeMemory, pending = false, onChange,
+  receiptCtx, techAnalysis, techCountView, techObjectHint, modeMemory, pending = false, onChange, onBldgDraftInvalidChange,
 }: {
   side: 'a' | 'b'; input: MixedSideInput; view: MixedSideView; core: Core; ctx: SimContext;
   units?: { u: Unit }[]; formatUnitLabel?: (unit: Unit) => string; transfer: MixedTrainingTransfer;
   focusField: (id: string) => void; receiptCtx?: MixedTechReceiptContext; techAnalysis?: MixedTechIssueAnalysis;
   techCountView?: MixedSideTechCountView | null; techObjectHint?: string | null; modeMemory?: DuelModeMemory; pending?: boolean;
   onChange: (next: MixedSideInput, announcement?: string, opts?: { preserveSeed?: boolean }) => void;
+  onBldgDraftInvalidChange?: (slotIndex: number, invalid: boolean) => void;
 }) {
   const prefix = `mix-${side}`;
   const label = `${side.toUpperCase()} 方`;
@@ -234,6 +235,7 @@ export function MixedSideEditor({
           emitChange(nextBuildings?.length ? { ...rest, buildings: nextBuildings } : rest, announcement);
         }}
         onJumpTech={jumpToBuildingTech}
+        onDraftInvalidChange={onBldgDraftInvalidChange}
       />
       {relicBonus && relicMatchedUnits.length > 0 && (
         <RelicCountSelector

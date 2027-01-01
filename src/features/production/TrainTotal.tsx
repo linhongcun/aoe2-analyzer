@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { civByEn } from '../../data';
 import { PRODUCTION_LIMIT, productionUnits, type ProductionContext } from '../../domain/production';
-import { unitTrainCount } from '../../domain/trainBatch';
 import { defaultTrainQty, defaultTrainUnit, evaluateTrainTotal, TRAIN_TOTAL_QTY_MAX, type TrainTotalConfig } from '../../domain/trainTotal';
 import { AgePicker, buildAgeOptions } from '../../shared/ui/AgePicker';
 import { CostView } from '../../shared/ui/art';
@@ -22,6 +21,7 @@ import { ProdExampleGuide, TRAIN_TOTAL_EXAMPLE_CONFIG, TRAIN_TOTAL_EXAMPLE_PROMP
 import { markProductionControlledEdit, readProductionDrafts, saveTrainTotalDraft, syncProductionControlledArrival, type ProductionDrafts } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { buildProductionTargets } from './productionTargets';
+import { getHeroTrainLimit, heroQtyOnSwitch, summarizeTrainTotalHeroState } from './productionHeroPolicy';
 import { QtyStepper } from './QtyStepper';
 import { decodeTrainTotal, encodeTrainTotal } from './trainTotalCodec';
 import { pendingTrainQuantity, TRAIN_TOTAL_DESCRIPTION, TRAIN_TOTAL_FOOTER, TRAIN_TOTAL_TITLE, trainTotalSummary } from './trainTotalCopy';
@@ -111,6 +111,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
     write({ ...config, rows: config.rows.map((row, i) => (i === index ? { ...row, ...fields } : row)) });
 
   const blocked = result.blocked.length > 0;
+  const heroState = useMemo(() => summarizeTrainTotalHeroState(result.lines), [result.lines]);
   const copyTrainTotalLink = async () => {
     const outcome = await share.copy(() =>
       hashShareUrl('/production', encodeTrainTotal({ ...config, rows: config.rows.map((row) => (row.qty.includes(',') ? { ...row, qty: '' } : row)) })),
@@ -139,7 +140,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
           <CalcDock
             note={share.status}
             resultId={config.rows.length > 0 || blocked ? 'train-total-result-title' : undefined}
-            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: blocked, onClick: copyTrainTotalLink }]}
+            actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: blocked || heroState.hasHeroError, onClick: copyTrainTotalLink }]}
           />
         }
       />
@@ -208,7 +209,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
               <Icon name="plus" />添加兵种
             </button>
             <p className="note">
-              最多 12 条。填写的是训练数量，不是建筑数量。数量须为 <span className="num nw">1–1000</span> 的整数。单位列表随文明、时代和化学等解锁科技变化；当前不可用的行会保留，不会自动改成其它形态。没有可训练形态时，新行保持待选，不会自动填入某个单位。
+              最多 12 条。填写的是训练数量，不是建筑数量。常规单位数量须为 <span className="num nw">1–1000</span> 的整数。单位列表随文明、时代和化学等解锁科技变化；当前不可用的行会保留，不会自动改成其它形态。没有可训练形态时，新行保持待选，不会自动填入某个单位。
             </p>
             {config.rows.length === 0 && !blocked && (
               <ProdExampleGuide prompt={TRAIN_TOTAL_EXAMPLE_PROMPT} testId="train-total-example" onApply={() => write(TRAIN_TOTAL_EXAMPLE_CONFIG)}>
@@ -221,7 +222,8 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                 if (!row) return null;
                 const waiting = pendingTrainQuantity(line),
                   tc = line.trainCount,
-                  isPair = tc > 1;
+                  isPair = tc > 1,
+                  heroLim = getHeroTrainLimit(line.unit);
                 const unavailableText = row.unit > 0 && !options.some((u) => u.id === row.unit) ? `当前不可用：${line.unit?.zh ?? row.unit}` : undefined;
                 const rowErrorId = line.status !== 'ok' ? `train-total-row-error-${index}` : undefined;
                 const unitInvalid = line.status === 'unavail' || line.status === 'pending';
@@ -246,8 +248,8 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                         describedBy={unitInvalid ? rowErrorId : undefined}
                         unavailableText={unavailableText}
                         onChange={(unit) => {
-                          const nextTc = unitTrainCount(unit);
-                          editRow(index, nextTc > 1 && (row.qty === '' || row.qty === '1') ? { unit: unit.id, qty: String(nextTc) } : { unit: unit.id });
+                          const nextQty = heroQtyOnSwitch(unit, row.qty);
+                          editRow(index, nextQty !== undefined ? { unit: unit.id, qty: nextQty } : { unit: unit.id });
                         }}
                       />
                     </div>
@@ -256,11 +258,11 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                       <QtyStepper
                         id={`train-total-qty-${index}`}
                         value={row.qty}
-                        bounds={isPair ? { min: tc, max: TRAIN_TOTAL_QTY_MAX, step: tc } : { min: 1, max: TRAIN_TOTAL_QTY_MAX }}
+                        bounds={heroLim !== null ? { min: 1, max: heroLim } : isPair ? { min: tc, max: TRAIN_TOTAL_QTY_MAX, step: tc } : { min: 1, max: TRAIN_TOTAL_QTY_MAX }}
                         inputLabel={`兵种 ${index + 1} 训练数量`}
                         decrementLabel={`兵种 ${index + 1} 数量减 ${tc}`}
                         incrementLabel={`兵种 ${index + 1} 数量加 ${tc}`}
-                        placeholder={isPair ? `${tc}–${TRAIN_TOTAL_QTY_MAX}` : '1–1000'}
+                        placeholder={heroLim !== null ? `1–${heroLim}` : isPair ? `${tc}–${TRAIN_TOTAL_QTY_MAX}` : '1–1000'}
                         invalid={waiting ? undefined : line.status === 'badqty'}
                         describedBy={waiting || line.status === 'badqty' ? rowErrorId : undefined}
                         onChange={(qty) => editRow(index, { qty })}
@@ -281,7 +283,19 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                         勾选{line.unlockName}
                       </button>
                     )}
-                    <button type="button" className="btn train-total-delete" aria-label={`删除兵种 ${index + 1}`} onClick={() => write({ ...config, rows: config.rows.filter((_, i) => i !== index) })}>
+                    <button
+                      type="button"
+                      className="btn train-total-delete"
+                      aria-label={`删除兵种 ${index + 1}`}
+                      onClick={() => {
+                        const nextRows = config.rows.filter((_, i) => i !== index);
+                        write({ ...config, rows: nextRows });
+                        requestAnimationFrame(() => {
+                          const target = nextRows.length > 0 ? document.getElementById(`train-total-unit-${Math.min(index, nextRows.length - 1)}`) : document.querySelector<HTMLElement>('.train-total-add');
+                          target?.focus({ preventScroll: true });
+                        });
+                      }}
+                    >
                       <Icon name="x" />删除
                     </button>
                     {line.status !== 'ok' && (
@@ -294,6 +308,7 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                       <div className="train-total-mini">
                         <span>{isPair ? '每对单价' : '有效单价'} <CostView c={line.cost} /></span>
                         <span>{isPair && line.billedBatches !== null ? <>小计（<span className="num nw">{line.billedBatches} 对</span>）</> : '小计'} <CostView c={line.subtotal} /></span>
+                        {heroLim !== null && <span className="prod-hero-limit-tag">同场限 <span className="num nw">{heroLim} 名</span></span>}
                         {line.notes.map((note) => <span key={note}>{note}</span>)}
                       </div>
                     )}

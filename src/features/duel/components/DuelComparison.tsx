@@ -48,6 +48,7 @@ export function SingleDuelSummaryCard({
   forcedReason,
   controlsIds,
   onToggle,
+  heroBlocked = false,
 }: {
   k: 'a' | 'b';
   side: SideState;
@@ -56,6 +57,7 @@ export function SingleDuelSummaryCard({
   mode: '1' | 'n' | 'r' | 'w' | 't';
   unitSec?: number;
   vils?: number;
+  heroBlocked?: boolean;
 } & CompareToggleProps) {
   const unavailable = isUnavail(side);
   const civ = civByEn(side.civ);
@@ -111,15 +113,19 @@ export function SingleDuelSummaryCard({
         </button>
       </div>
       <dl className="duel-compare-metrics">
-        <Metric label="派出" value={displayCount === null ? '待修正' : `${displayCount} 名`} invalid={displayCount === null} />
+        <Metric
+          label="派出"
+          value={heroBlocked ? (mode === 'n' ? '填写数量' : '预算折算') : displayCount === null ? '待修正' : `${displayCount} 名`}
+          invalid={!heroBlocked && displayCount === null}
+        />
         <Metric
           label={mode === 'w' ? '加权投入' : '训练投入'}
-          value={investment ? singleInvestmentPrimaryText(investment, mode) : unavailable ? '暂无法核算' : displayCount === null ? '待修正' : '暂无法核算'}
-          invalid={!investment}
+          value={heroBlocked ? '—' : investment ? singleInvestmentPrimaryText(investment, mode) : unavailable ? '暂无法核算' : displayCount === null ? '待修正' : '暂无法核算'}
+          invalid={!heroBlocked && !investment}
         />
         <Metric label="已选科技" value={techCount === null ? '—' : `${techCount} 项`} invalid={unavailable} />
       </dl>
-      {singleInvestmentDetailText(investment, mode, unitSec, vils) && (
+      {!heroBlocked && singleInvestmentDetailText(investment, mode, unitSec, vils) && (
         <p className="duel-compare-breakdown">{singleInvestmentDetailText(investment, mode, unitSec, vils)}</p>
       )}
       {unavailable && <p id={reasonId} className="duel-compare-warning">待修正：当前文明无法训练该单位</p>}

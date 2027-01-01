@@ -24,6 +24,7 @@ import { useRouteScrollContext } from '../../../shared/utils/routeScrollOwner';
 import { useCoreTrees, type CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import '../duel-headings.css';
 import { createDuelCapPatchApplier } from '../logic/duelCap';
+import { clampHeroCountForMixed, clampImplicitHeroGroupParams, evaluateDuelHeroBlock, getDuelHeroTrainLimit, heroUnitSwitchQtyPatch } from '../logic/duelHeroPolicy';
 import { singleSideInvestment } from '../logic/duelInvestment';
 import { buildEnterMixedParams, rawUid, resolveDuelKiteEligibility, techFieldInvalid } from '../logic/duelKiteView';
 import {
@@ -75,7 +76,7 @@ export default function Duel() {
   const pendingModeFocusRef = useRef<TopMode | null>(null);
   const [modeMemory] = useState(() => {
     const memory = createDuelModeMemory();
-    seedDuelModeMemory(memory, params);
+    seedDuelModeMemory(memory, params, resources.core.data ? (uid) => getDuelHeroTrainLimit(resources.core.data!.unitById[Number(uid)]) : null);
     return memory;
   });
   useEffect(() => () => void (pendingModeFocusRef.current = null), []);
@@ -119,19 +120,24 @@ function DuelCalculator({
 
   const ctx = useMemo(() => (core && trees ? makeSimContext(core.techs, trees) : null), [core, trees]);
   const productionContext = useMemo(() => (core && trees ? { core, trees } : null), [core, trees]);
-  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key, typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null);
-  const decodedParams = useMemo(() => memoryDecodedDuelParams(modeMemory, decodeDuelParams(sp), sp), [modeMemory, sp]);
-  const { mode, na, nb, bud, vils, mins } = decodedParams;
-  const kite = decodeDuelKite(sp);
-  const relics = decodeDuelRelics(sp);
-  const seed = decodeDuelSeed(sp);
-  const friendlyFire = decodeDuelFriendlyFire(sp);
+  const getHeroLimit = useMemo(() => (core ? (uid: string | number | null | undefined) => getDuelHeroTrainLimit(core.unitById[Number(uid)]) : null), [core]);
+  const kite = decodeDuelKite(sp), relics = decodeDuelRelics(sp), seed = decodeDuelSeed(sp), friendlyFire = decodeDuelFriendlyFire(sp);
   const env = useMemo(() => decodeDuelEnv(sp), [sp]);
   const isCustomSeed = seed !== DUEL_DEFAULT_SEED;
-  const eq = mode === 'r' || mode === 'w' || mode === 't';
   const A = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(aParam, DEF_A, hasUpgrade), DEF_A.uid, relics.a) : null), [core, ctx, aParam, hasUpgrade, relics.a]);
   const B = useMemo<SideState | null>(() => (core && ctx ? resolve(ctx, core.unitById, parseDuelSpec(bParam, DEF_B, hasUpgrade), DEF_B.uid, relics.b) : null), [core, ctx, bParam, hasUpgrade, relics.b]);
   const modelReady = Boolean(core && ctx && A && B);
+  const heroLimits = useMemo(() => ({ a: A && !isUnavail(A) ? getDuelHeroTrainLimit(A.owner) : null, b: B && !isUnavail(B) ? getDuelHeroTrainLimit(B.owner) : null }), [A, B]);
+  const historyIdx = typeof window !== 'undefined' ? (window.history.state as { idx?: number } | null)?.idx : null;
+  reconcileDuelModeMemory(modeMemory, sp, navigationType, location.key, historyIdx, getHeroLimit);
+  const decodedParams = useMemo(() => {
+    const base = memoryDecodedDuelParams(modeMemory, decodeDuelParams(sp), sp, modelReady ? heroLimits : undefined);
+    if (!modelReady) return base;
+    const clamped = clampImplicitHeroGroupParams(sp, base.mode, A, B, base.na, base.nb);
+    return clamped.na === base.na && clamped.nb === base.nb ? base : { ...base, ...clamped };
+  }, [modeMemory, sp, modelReady, heroLimits, A, B]);
+  const { mode, na, nb, bud, vils, mins } = decodedParams;
+  const eq = mode === 'r' || mode === 'w' || mode === 't';
 
   const canon = new URLSearchParams(sp);
   for (const dropKey of ['me', 'opp', 'practice']) canon.delete(dropKey);
@@ -147,18 +153,10 @@ function DuelCalculator({
   }
   const incoming = sp.toString();
   const canonStr = stripInactiveDuelNumericParams(
-    canonDuelEnv(
-      canonDuelFriendlyFire(
-        canonDuelSeed(
-          canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
-          seed,
-        ),
-        friendlyFire,
-        canonFfEligible,
-      ),
-      env,
-      hasUpgrade ? true : mode !== '1',
-    ),
+    canonDuelEnv(canonDuelFriendlyFire(canonDuelSeed(
+      canonDuelRelics(canonDuelKite(canonDuelParams(canon, decodedParams), kite, hasUpgrade ? undefined : uiKiteEligible), relics, canonRelicMax),
+      seed,
+    ), friendlyFire, canonFfEligible), env, hasUpgrade ? true : mode !== '1'),
     mode,
   ).toString();
   const canonSearch = canonStr ? `?${canonStr}` : '';
@@ -168,24 +166,20 @@ function DuelCalculator({
   const onApplyCapPatch = createDuelCapPatchApplier(sp, applySearch, modeMemory);
 
   useEffect(() => {
-    syncDuelModeMemoryValues(modeMemory, mode, { na, nb, bud, vils, mins }, activeDrafts);
-  }, [mode, na, nb, bud, vils, mins, activeDrafts, modeMemory]);
+    if (!modelReady) return;
+    syncDuelModeMemoryValues(modeMemory, mode, { na, nb, bud, vils, mins }, activeDrafts, heroLimits);
+  }, [modelReady, mode, na, nb, bud, vils, mins, activeDrafts, modeMemory, heroLimits]);
 
   useEffect(() => {
-    if (canonStr === incoming) return;
+    if (!modelReady || canonStr === incoming) return;
     const nextState = invalidLink || unitReplaced || visibleParamsAdjusted.length > 0 || mixedQtyNotice
-      ? {
-          ...(invalidLink ? { duelLinkInvalid: true } : {}),
-          ...(unitReplaced ? { duelUnitReplaced: true } : {}),
-          ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}),
-          ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}),
-        }
+      ? { ...(invalidLink ? { duelLinkInvalid: true } : {}), ...(unitReplaced ? { duelUnitReplaced: true } : {}), ...(visibleParamsAdjusted.length > 0 ? { duelParamsAdjusted: visibleParamsAdjusted } : {}), ...(mixedQtyNotice ? { duelMixedQtyNotice: mixedQtyNotice } : {}) }
       : undefined;
     if (location.hash === '#duel-model') {
       if (anchorHandledRef.current) anchorCanonReplaceRef.current = true;
       navigate({ pathname: location.pathname, search: canonSearch, hash: location.hash }, { replace: true, state: nextState });
     } else setSp(new URLSearchParams(canonStr), { replace: true, state: nextState });
-  }, [canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
+  }, [modelReady, canonStr, canonSearch, incoming, setSp, navigate, location.pathname, location.hash, invalidLink, unitReplaced, visibleParamsAdjusted, mixedQtyNotice]);
 
   const { currentEntryId, suppressAnchorOnHistoryPop } = useRouteScrollContext();
   useEffect(() => {
@@ -333,6 +327,10 @@ function DuelCalculator({
   const budgetErrorParts = A && B && !isUnavail(A) && !isUnavail(B) && budgetA && budgetB
     ? buildDuelBudgetErrorParts({ side: 'A', unitName: A.u.zh, resolved: budgetA }, { side: 'B', unitName: B.u.zh, resolved: budgetB }, { bud, vils, mins })
     : null;
+  const heroBlock = useMemo(() => evaluateDuelHeroBlock({
+    mode, A, B, cntA: hasNumericErrors ? null : cntA, cntB: hasNumericErrors ? null : cntB,
+    budgetErrorParts: hasNumericErrors ? null : budgetErrorParts, hasNumericErrors, vils, mins, unitSecA: budgetA?.unitSec, unitSecB: budgetB?.unitSec,
+  }), [mode, A, B, hasNumericErrors, cntA, cntB, budgetErrorParts, vils, mins, budgetA?.unitSec, budgetB?.unitSec]);
   const forcedA = Boolean(A && isUnavail(A));
   const forcedB = Boolean(B && isUnavail(B));
   const panelState = useDuelPanelState({ a: forcedA, b: forcedB });
@@ -375,7 +373,7 @@ function DuelCalculator({
     const isA = k === 'a';
     const [qtyKey, kiteKey, relicKey] = isA ? (['na', 'ka', 'ra'] as const) : (['nb', 'kb', 'rb'] as const);
     const nextOwner = resolveUnitOrFormFromMap(core.unitById, s.uid)?.owner;
-    const pairPatch = activeDrafts[qtyKey] !== undefined ? {} : pairBatchQtyPatch(mode, k, (isA ? A : B).owner, nextOwner, isA ? na : nb);
+    const pairPatch = heroUnitSwitchQtyPatch(mode, qtyKey, nextOwner, activeDrafts[qtyKey] !== undefined ? {} : pairBatchQtyPatch(mode, k, (isA ? A : B).owner, nextOwner, isA ? na : nb));
     const nextSide = resolve(ctx, core.unitById, s, isA ? DEF_A.uid : DEF_B.uid, isA ? relics.a : relics.b);
     const dropKeys: string[] = [];
     const extraPatch: Record<string, string> = {};
@@ -389,6 +387,15 @@ function DuelCalculator({
     if (!(mode !== '1' && !isUnavail(nextA) && !isUnavail(nextB) && singleDuelHasModeledSplash(nextA, nextB)) && sp.has('ff')) dropKeys.push('ff');
     if (noticeAction === 'clear') clearSideNotice(k);
     else if (noticeAction !== 'keep') setSideNotices((prev) => ({ ...prev, [k]: { sideKey: `${s.uid}.${s.civ}`, info: noticeAction } }));
+    if (qtyKey in pairPatch && activeDrafts[qtyKey] !== undefined) {
+      const nextSp = new URLSearchParams(sp);
+      Object.entries({ [k]: fmtSide(s), ...pairPatch, ...extraPatch }).forEach(([ak, av]) => nextSp.set(ak, av));
+      dropKeys.forEach((d) => nextSp.delete(d));
+      const nextDrafts = { ...activeDrafts };
+      delete nextDrafts[qtyKey];
+      applySearch(nextSp, nextDrafts);
+      return;
+    }
     set({ [k]: fmtSide(s), ...pairPatch, ...extraPatch }, dropKeys);
   };
   const sideCntA = hasNumericErrors ? null : cntA;
@@ -402,39 +409,50 @@ function DuelCalculator({
     const bound = sideNotices[k];
     return (
       <Side
-        k={k}
-        side={side}
-        ctx={ctx}
-        fams={fams}
-        onChange={(s, noticeAction) => upd(k, s, noticeAction)}
-        count={isA ? sideCntA : sideCntB}
-        batches={hasNumericErrors ? null : ((isA ? budgetA : budgetB)?.batches ?? null)}
-        bud={sideBud}
-        budgetMode={budgetMode}
-        time={mode === 't' ? [vils, mins] : null}
-        hideTimeCount={mode === 't' && hasNumericErrors}
-        context={productionContext!}
-        canKite={uiKiteEligible?.[k] ?? false}
-        kite={isA ? effKiteA : effKiteB}
+        k={k} side={side} ctx={ctx} fams={fams} onChange={(s, noticeAction) => upd(k, s, noticeAction)}
+        count={isA ? sideCntA : sideCntB} batches={hasNumericErrors ? null : ((isA ? budgetA : budgetB)?.batches ?? null)}
+        bud={sideBud} budgetMode={budgetMode} time={mode === 't' ? [vils, mins] : null}
+        hideTimeCount={mode === 't' && (hasNumericErrors || heroBlock?.kind === 'budget')} context={productionContext!}
+        canKite={uiKiteEligible?.[k] ?? false} kite={isA ? effKiteA : effKiteB}
         onKiteChange={(v) => set(v ? { [isA ? 'ka' : 'kb']: '1' } : {}, v ? [] : [isA ? 'ka' : 'kb'])}
-        relicBonus={isA ? relicBonusA : relicBonusB}
-        relics={!isUnavail(side) ? side.relics : 0}
+        relicBonus={isA ? relicBonusA : relicBonusB} relics={!isUnavail(side) ? side.relics : 0}
         onRelicsChange={(n) => set(n > 0 ? { [isA ? 'ra' : 'rb']: String(n) } : {}, n > 0 ? [] : [isA ? 'ra' : 'rb'])}
         autoSwitchNotice={bound && bound.sideKey === `${side.u.id}.${side.civ}` ? bound.info : null}
-        hideHead
-        onDismissAutoSwitch={() => clearSideNotice(k)}
+        hideHead hideTransfer={Boolean(heroBlock)} heroBlockedBudget={heroBlock?.kind === 'budget'} onDismissAutoSwitch={() => clearSideNotice(k)}
       />
     );
   };
 
+  const applyHeroBudgetPrimary = () => {
+    if (heroBlock?.kind !== 'budget' || !heroBlock.primary.enabled) return;
+    if (heroBlock.primary.mode === 't') {
+      recordDuelNumericEdit(modeMemory, 'vil', heroBlock.primary.vils);
+      recordDuelNumericEdit(modeMemory, 'min', heroBlock.primary.mins);
+      onApplyCapPatch({ vil: heroBlock.primary.vils, min: heroBlock.primary.mins });
+    } else {
+      recordDuelNumericEdit(modeMemory, 'bud', heroBlock.primary.bud);
+      onApplyCapPatch({ bud: heroBlock.primary.bud });
+    }
+    requestAnimationFrame(() => { const el = document.getElementById(heroBlock.focusId) as HTMLInputElement | null; el?.focus({ preventScroll: true }); el?.select(); });
+  };
+  const applyHeroBudgetSecondary = () => {
+    if (heroBlock?.kind !== 'budget' || !heroBlock.secondary.enabled) return;
+    recordDuelNumericEdit(modeMemory, 'na', heroBlock.secondary.na);
+    recordDuelNumericEdit(modeMemory, 'nb', heroBlock.secondary.nb);
+    set({ m: 'n', na: String(heroBlock.secondary.na), nb: String(heroBlock.secondary.nb) }, ['bud', 'vil', 'min'], true);
+    const targetFocusId = heroBlock.overB && !heroBlock.overA ? 'duel-nb' : 'duel-na';
+    requestAnimationFrame(() => { const el = document.getElementById(targetFocusId) as HTMLInputElement | null; el?.focus({ preventScroll: true }); el?.select(); });
+  };
   const enterMixed = (viaKeyboard: boolean) => {
-    if (hasUnavail || hasNumericErrors) { pendingModeFocusRef.current = null; return; }
+    if (hasUnavail || hasNumericErrors || heroBlock) { pendingModeFocusRef.current = null; return; }
     pendingModeFocusRef.current = viaKeyboard ? 'mix' : null;
     setSideNotices({});
     const issueFor = (resolved: ReturnType<typeof sideBudget>, count: number | null) =>
       !eq ? null : resolved?.error === 'zero-cost' || count === null ? ('missing-price' as const) : count === 0 ? (mode === 't' ? ('under-time' as const) : ('under-budget' as const)) : count > 200 ? ('over-200' as const) : null;
-    const enterA = eq || mode === 'n' ? cntA : modeMemory.group.na, enterB = eq || mode === 'n' ? cntB : modeMemory.group.nb;
-    setMixedEntryQuantities(modeMemory, mode, enterA, enterB, { a: issueFor(budgetA, cntA), b: issueFor(budgetB, cntB) });
+    const rawEnterA = eq || mode === 'n' ? cntA : modeMemory.group.na, rawEnterB = eq || mode === 'n' ? cntB : modeMemory.group.nb;
+    const enterA = rawEnterA !== null && !isUnavail(A) ? clampHeroCountForMixed(A.owner, rawEnterA) : rawEnterA;
+    const enterB = rawEnterB !== null && !isUnavail(B) ? clampHeroCountForMixed(B.owner, rawEnterB) : rawEnterB;
+    setMixedEntryQuantities(modeMemory, mode, enterA, enterB, { a: issueFor(budgetA, cntA), b: issueFor(budgetB, cntB) }, heroLimits);
     const nextParams = buildEnterMixedParams(A, B, mode, { na: modeMemory.group.na, nb: modeMemory.group.nb, cntA: enterA, cntB: enterB }, { a: effKiteA, b: effKiteB }, isCustomSeed ? seed : undefined, !friendlyFire, env);
     markDuelInternalNavigation(modeMemory, nextParams);
     setSp(nextParams);
@@ -450,8 +468,8 @@ function DuelCalculator({
             <DuelModeBar
               active={eq ? 'r' : mode}
               tabTargetId={mode === 'n' ? 'duel-na' : eq ? `duel-eq-mode-${mode}` : 'duel-a-unit'}
-              mixedDisabled={hasUnavail || hasNumericErrors}
-              mixedHint={resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
+              mixedDisabled={hasUnavail || hasNumericErrors || Boolean(heroBlock)}
+              mixedHint={heroBlock ? '请先修正唯一英雄数量后再切混编。' : resolveDuelMixedHint(hasUnavail, hasNumericErrors)}
               onSelect={(nextMode, _trigger, viaKeyboard) => {
                 if (nextMode === 'mix') { enterMixed(viaKeyboard); return; }
                 const targetMode = nextMode === 'r' ? modeMemory.equalMode : nextMode;
@@ -462,20 +480,12 @@ function DuelCalculator({
         />
         <DuelLinkNotices invalidLink={invalidLink} unitReplaced={unitReplaced} mixedQtyNotice={mixedQtyNotice} adjusted={visibleParamsAdjusted} />
         <DuelModeParams
-          mode={mode}
-          eq={eq}
-          na={na}
-          nb={nb}
-          bud={bud}
-          vils={vils}
-          mins={mins}
-          activeDrafts={activeDrafts}
-          numericErrors={numericErrors}
-          hasNumericErrors={hasNumericErrors}
+          mode={mode} eq={eq} na={na} nb={nb} bud={bud} vils={vils} mins={mins}
+          activeDrafts={activeDrafts} numericErrors={numericErrors} hasNumericErrors={hasNumericErrors}
           groupSourceText={duelGroupSourceText(modeMemory.group.source)}
           budgetSourceText={`${SOURCE_LABELS[modeMemory.budget.source]}预算 · ${bud}`}
           timeSourceText={`${SOURCE_LABELS[modeMemory.time.source]}时间 · ${vils} × ${mins} 分钟`}
-          onNumericChange={(key, raw) => { recordDuelNumericEdit(modeMemory, key, parseDuelNumericInput(key, raw)); onNumericChange(key, raw); }}
+          onNumericChange={(key, raw) => { recordDuelNumericEdit(modeMemory, key, parseDuelNumericInput(key, raw), key === 'na' ? heroLimits.a : key === 'nb' ? heroLimits.b : null); onNumericChange(key, raw); }}
           fieldVal={fieldVal}
           onEqualMode={(next) => { setDuelEqualModeMemory(modeMemory, next); set({ m: next }, [], mode !== next); }}
           onApplyCapPatch={onApplyCapPatch}
@@ -486,26 +496,12 @@ function DuelCalculator({
             nextSp.set('bud', String(nextBud));
             applySearch(nextSp, {});
           }}
-          A={A}
-          B={B}
-          cntA={sideCntA}
-          cntB={sideCntB}
+          A={A} B={B} cntA={sideCntA} cntB={sideCntB} heroBlock={heroBlock}
         />
         <DuelStage
-          ctx={ctx}
-          A={A}
-          B={B}
-          mode={mode}
-          cntA={sideCntA}
-          cntB={sideCntB}
-          bud={sideBud}
-          vils={vils}
-          mins={mins}
+          ctx={ctx} A={A} B={B} mode={mode} cntA={sideCntA} cntB={sideCntB} bud={sideBud} vils={vils} mins={mins}
           economyKey={mode === 'r' || mode === 'w' ? `bud=${bud}` : mode === 't' ? `vil=${vils}|min=${mins}` : ''}
-          kite={kiteOpt}
-          seed={seed}
-          isCustomSeed={isCustomSeed}
-          friendlyFireOnAllies={friendlyFire}
+          kite={kiteOpt} seed={seed} isCustomSeed={isCustomSeed} friendlyFireOnAllies={friendlyFire}
           onChangeFriendlyFire={(nextOn) => set(nextOn ? {} : { ff: '0' }, nextOn ? ['ff'] : [])}
           env={env}
           onChangeElevation={(nextEl: DuelElevation) => set(nextEl === 'flat' ? {} : { el: nextEl }, nextEl === 'flat' ? ['el'] : [])}
@@ -524,18 +520,16 @@ function DuelCalculator({
             set(patch, drop);
           }}
           onChangeSeed={(nextSeed) => set({ seed: String(nextSeed) })}
-          onResetSeed={() => set({}, ['seed'])}
-          budgetErrorParts={hasNumericErrors ? null : budgetErrorParts}
-          inputErrors={numericErrors}
-          onApplyCapPatch={onApplyCapPatch}
-          onResultKindChange={setResultKind}
+          onResetSeed={() => set({}, ['seed'])} budgetErrorParts={hasNumericErrors ? null : budgetErrorParts} inputErrors={numericErrors}
+          onApplyCapPatch={onApplyCapPatch} onResultKindChange={setResultKind}
           onExpandConfigForFocus={(targetId) => panelState.expandAndFocus(targetId === 'duel-b-unit' ? 'b' : 'a', targetId)}
-          onSwitchToMix={!hasUnavail && !hasNumericErrors ? () => enterMixed(false) : undefined}
+          onSwitchToMix={!hasUnavail && !hasNumericErrors && !heroBlock ? () => enterMixed(false) : undefined}
+          heroBlock={heroBlock} onApplyHeroBudgetPrimary={applyHeroBudgetPrimary} onApplyHeroBudgetSecondary={applyHeroBudgetSecondary}
         >
           <div className="duel-sides">
             <SingleDuelSummaryCard
               k="a" side={A} count={sideCntA} investment={!isUnavail(A) ? singleSideInvestment(A, mode, sideCntA, budgetA?.batches ?? null) : null}
-              mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils}
+              mode={mode} unitSec={budgetA?.unitSec ?? 0} vils={vils} heroBlocked={Boolean(heroBlock)}
               open={panelState.open.a} forcedOpen={lockA} forcedReason={reasonA} controlsIds={controlsIds('a')}
               onToggle={() => panelState.toggle('a', 'duel-a-unit', 'duel-compare-edit-a')}
             />
@@ -549,20 +543,17 @@ function DuelCalculator({
             />
             <SingleDuelSummaryCard
               k="b" side={B} count={sideCntB} investment={!isUnavail(B) ? singleSideInvestment(B, mode, sideCntB, budgetB?.batches ?? null) : null}
-              mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils}
+              mode={mode} unitSec={budgetB?.unitSec ?? 0} vils={vils} heroBlocked={Boolean(heroBlock)}
               open={panelState.open.b} forcedOpen={lockB} forcedReason={reasonB} controlsIds={controlsIds('b')}
               onToggle={() => panelState.toggle('b', 'duel-b-unit', 'duel-compare-edit-b')}
             />
             <div id="duel-form-a" className={`duel-form-slot duel-form-a${panelState.open.a && !panelState.open.b ? ' is-solo-open' : ''}`} hidden={!panelState.open.a}>{renderSide('a')}</div>
             <div id="duel-form-b" className={`duel-form-slot duel-form-b${panelState.open.b && !panelState.open.a ? ' is-solo-open' : ''}`} hidden={!panelState.open.b}>{renderSide('b')}</div>
           </div>
-          {anyPanelOpen && <DuelConfigShare disabled={hasNumericErrors || hasUnavail || Boolean(budgetErrorParts)} />}
+          {anyPanelOpen && <DuelConfigShare disabled={hasNumericErrors || hasUnavail || Boolean(budgetErrorParts) || Boolean(heroBlock)} />}
         </DuelStage>
         <UpgradeComparison
-          ctx={ctx}
-          byId={core.unitById}
-          params={sp}
-          available={!hasUnavail}
+          ctx={ctx} byId={core.unitById} params={sp} available={!hasUnavail}
           onSave={(a, b) => {
             const next: Record<string, string> = { a: fmtSide(a), b: fmtSide(b), m: '1', base: fmtSide(a), fixed: fmtSide(b), basev: String(DATA_SOURCES?.patch?.build ?? '') };
             const drop: string[] = [];
@@ -570,21 +561,15 @@ function DuelCalculator({
             if (b.relics && b.relics > 0) next.fixedr = String(b.relics); else drop.push('fixedr');
             set(next, drop, true);
           }}
-          onClear={() => set({}, ['base', 'fixed', 'basev', 'baser', 'fixedr'])}
-          onNormalize={(values) => set(values)}
+          onClear={() => set({}, ['base', 'fixed', 'basev', 'baser', 'fixedr'])} onNormalize={(values) => set(values)}
         />
         {!hasUnavail && <AgeComparison ctx={ctx} byId={core.unitById} a={{ ...A.spec, civ: A.civ, relics: A.relics }} b={{ ...B.spec, civ: B.civ, relics: B.relics }} />}
-        {!eq && !hasNumericErrors && !hasUnavail && (
+        {!eq && !hasNumericErrors && !hasUnavail && !heroBlock && (
           <BreakEven
-            ctx={ctx}
-            sideA={A}
-            sideB={B}
-            mode={mode === '1' ? '1' : 'n'}
-            currentNa={mode === 'n' ? cntA : null}
-            nb={mode === '1' ? 1 : (cntB ?? 1)}
+            ctx={ctx} sideA={A} sideB={B} mode={mode === '1' ? '1' : 'n'}
+            currentNa={mode === 'n' ? cntA : null} nb={mode === '1' ? 1 : (cntB ?? 1)}
             battle={{ env, friendlyFireOnAllies: friendlyFire, seed, kite: kiteOpt }}
-            auto={sp.get('be') === '1'}
-            onComputed={() => set({ be: '1' })}
+            auto={sp.get('be') === '1'} onComputed={() => set({ be: '1' })}
             onOpen={(n, m) => set({ m: 'n', na: String(n), nb: String(m), be: '1' }, [], true)}
           />
         )}

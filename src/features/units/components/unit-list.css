@@ -217,3 +217,4 @@
 #unit-preview .usp-site-input:focus-visible + .usp-site-face { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 #unit-preview .ec-preview-prod-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 0; color: var(--color-text-2); font-size: 13px; line-height: 1.5; }
 #unit-preview .ec-preview-prod-summary strong { color: var(--color-accent); font-weight: 700; }
+#unit-preview .ec-tool-link .num { white-space: nowrap; }

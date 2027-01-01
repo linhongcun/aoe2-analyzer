@@ -66,6 +66,11 @@ export interface UnitSustainedPreviewError {
   readonly buildingName: string;
   readonly productionHref: '/production';
 }
+export interface UnitSustainedPreviewSingleTrain {
+  readonly kind: 'single-train';
+  readonly trainLimit: number;
+  readonly trainTotalHref: string;
+}
 export interface UnitSustainedPreviewReady {
   readonly kind: 'ready';
   readonly mode: 'civ' | 'generic';
@@ -92,7 +97,7 @@ export interface UnitSustainedPreviewReady {
   readonly productionHref: string;
   readonly trainTotalHref: string;
 }
-export type UnitSustainedPreviewResult = UnitSustainedPreviewLoading | UnitSustainedPreviewError | UnitSustainedPreviewReady;
+export type UnitSustainedPreviewResult = UnitSustainedPreviewLoading | UnitSustainedPreviewError | UnitSustainedPreviewSingleTrain | UnitSustainedPreviewReady;
 
 const MONASTERY = 104;
 const validSiteSeconds = (unitId: number, buildingId: number, isDistinctAdditional = false): number | null => {
@@ -235,6 +240,22 @@ export function computeUnitSustainedPreview(input: UnitSustainedPreviewInput): U
     routeAge, selectedTechIds = [], selectedBuildingId = null, isTrial = false,
   } = input;
   if (isAlternateForm || (context && !canTrain) || u.id === CUMAN_MERCENARY_KIPCHAK_ID) return null;
+  const trainLimit = typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null;
+  if (trainLimit !== null) {
+    const heroCiv = context && canTrain ? context.en : u.civs.find((c) => civByEn(c) !== undefined);
+    if (!heroCiv) return null;
+    const heroAge = clampAge(trainingUnitAge(heroCiv, u.id, u.age), routeAge);
+    const unlockTid = resolveRequiredUnlockTech(u, preferredTrainingBuilding(u, heroCiv));
+    const unlockTechs = unlockTid !== undefined ? [unlockTid] : [];
+    const trainTotalHref = `/production?${encodeTrainTotal({
+      civ: heroCiv,
+      age: heroAge,
+      ageRaw: null,
+      techs: unlockTechs,
+      rows: [{ unit: u.id, qty: String(trainLimit) }],
+    })}`;
+    return { kind: 'single-train', trainLimit, trainTotalHref };
+  }
   const ecoUnit = eco.units[u.id];
   if (!ecoUnit || regularCostTotal(ecoUnit.cost) <= 0) return null;
 

@@ -8,6 +8,7 @@ import type { Tech } from '../../domain/types';
 import { CostView, RK, StatIcon, TechIcon, UnitIcon } from '../../shared/ui/art';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { ProductionDuelHandoffBar } from './ProductionDuelHandoffBar';
+import { summarizeTrainTotalHeroState } from './productionHeroPolicy';
 import { pendingTrainQuantity, TRAIN_TOTAL_EMPTY_SCOPE, TRAIN_TOTAL_PENDING, type TrainTotalSummary } from './trainTotalCopy';
 
 const RESOURCES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
@@ -31,6 +32,8 @@ export function TrainTotalResult({
   write: (next: TrainTotalConfig) => void;
 }) {
   const blocked = result.blocked.length > 0;
+  const heroState = useMemo(() => summarizeTrainTotalHeroState(result.lines), [result.lines]);
+  const hideForHero = !blocked && heroState.hasHeroError;
   const duelHandoff = useMemo(() => {
     const simCtx = makeSimContext(context.core.techs, context.trees);
     return buildTrainTotalDuelHandoff({
@@ -71,7 +74,23 @@ export function TrainTotalResult({
           ))}
         </div>
       )}
-      {(decodedWarnings.length > 0 || (!blocked && (excluded.length > 0 || result.invalidTechIds.length > 0))) && (
+      {hideForHero && (
+        <div className="train-total-alert ds-grid-sm" role="alert" data-testid="train-total-hero-alert">
+          <p>{heroState.alertText}</p>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              const target = document.getElementById(`train-total-qty-${heroState.firstErrorIndex ?? 0}`);
+              target?.scrollIntoView({ block: 'center', behavior: 'auto' });
+              target?.focus({ preventScroll: true });
+            }}
+          >
+            返回修改
+          </button>
+        </div>
+      )}
+      {!hideForHero && (decodedWarnings.length > 0 || (!blocked && (excluded.length > 0 || result.invalidTechIds.length > 0))) && (
         <div className="train-total-alert ds-grid-sm" role="status">
           {decodedWarnings.map((warning) => (
             <p key={warning}>{warning}</p>
@@ -110,12 +129,12 @@ export function TrainTotalResult({
           <span className="train-total-empty-scope ds-text2-sm">{TRAIN_TOTAL_EMPTY_SCOPE}</span>
         </div>
       )}
-      {summary.none && (
+      {!hideForHero && summary.none && (
         <p className="train-total-empty" data-testid="train-total-none">
           {result.lines.every(pendingTrainQuantity) ? TRAIN_TOTAL_PENDING : <>{summary.none}不展示合计数字。可改回文明或时代、勾选所需科技，或移除不可用行。</>}
         </p>
       )}
-      {summary.showCards && (
+      {!hideForHero && summary.showCards && (
         <div className="train-total-resources ds-grid-2">
           {RESOURCES.map((key) => (
             <div className="train-total-resource ds-inset ds-stack-md" key={key} data-testid={'train-total-resource-' + key}>
@@ -128,7 +147,7 @@ export function TrainTotalResult({
           ))}
         </div>
       )}
-      {summary.showCards && (
+      {!hideForHero && summary.showCards && (
         <ul className="train-total-lines ds-grid ds-list-reset">
           {result.lines.flatMap((line, index) => {
             if (line.status !== 'ok' || !line.unit || !line.cost || !line.subtotal) return [];
@@ -164,7 +183,7 @@ export function TrainTotalResult({
           })}
         </ul>
       )}
-      {!blocked && config.rows.length > 0 && (
+      {!blocked && !hideForHero && config.rows.length > 0 && (
         <ProductionDuelHandoffBar handoff={duelHandoff} testId="train-total-duel-handoff" />
       )}
     </section>

@@ -46,6 +46,19 @@ export function UnitSustainedPreview({ preview, onSelectBuilding, onRetryTrees }
     );
   }
 
+  if (preview.kind === 'single-train') {
+    return (
+      <div className="usp-box" data-t="unit-sustained-single">
+        <div className="usp-head ds-wrap">
+          <h3 className="usp-title ds-title-sm">单次训练</h3>
+        </div>
+        <p className="ds-muted-sm">
+          同场限 <span className="num nw">{preview.trainLimit} 名</span>，阵亡后可再训练。
+        </p>
+      </div>
+    );
+  }
+
   if (preview.kind === 'error') {
     return (
       <div className="usp-box usp-error" role="alert" data-t="unit-sustained-error">

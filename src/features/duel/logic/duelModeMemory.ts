@@ -27,17 +27,22 @@ export interface DuelModeMemory {
   lastRaw: string | null;
 }
 
-const validNum = (key: DuelNumericKey, raw: string | null): number | null => {
+export type DuelUnitLimitLookup = (uidRaw: string | number | null | undefined) => number | null;
+export interface DuelSideLimits { readonly a?: number | null; readonly b?: number | null }
+
+const validNum = (key: DuelNumericKey, raw: string | null, maxLimit?: number | null): number | null => {
   if (raw === null || !/^[1-9]\d*$/.test(raw)) return null;
   const n = Number(raw);
   const b = DUEL_NUMERIC_BOUNDS[key];
-  return Number.isSafeInteger(n) && n >= b.min && n <= b.max ? n : null;
+  const cap = maxLimit !== null && maxLimit !== undefined ? Math.min(b.max, maxLimit) : b.max;
+  return Number.isSafeInteger(n) && n >= b.min && n <= cap ? n : null;
 };
 
-const validRowQty = (raw: string | undefined): number | null => {
+const validRowQty = (raw: string | undefined, maxLimit?: number | null): number | null => {
   if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
   const n = Number(raw);
-  return Number.isSafeInteger(n) && n >= 1 && n <= 200 ? n : null;
+  const cap = maxLimit !== null && maxLimit !== undefined ? Math.min(200, maxLimit) : 200;
+  return Number.isSafeInteger(n) && n >= 1 && n <= cap ? n : null;
 };
 
 export function createDuelModeMemory(): DuelModeMemory {
@@ -53,16 +58,27 @@ export function createDuelModeMemory(): DuelModeMemory {
   };
 }
 
-/** 按目标地址重建记忆：只读当前模式自己的合法数值；混编首行另作链接来源。 */
-export function seedDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams): void {
+/** 按目标地址重建记忆：只读当前模式自己的合法数值；混编首行另作链接来源。getUnitLimit 为 null 时表示资料未就绪，暂缓写入群战/混编人数记忆。 */
+export function seedDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams, getUnitLimit?: DuelUnitLimitLookup | null): void {
   const decoded = decodeDuelParams(sp);
   Object.assign(memory, createDuelModeMemory());
   memory.equalMode = decoded.mode === 'r' || decoded.mode === 'w' || decoded.mode === 't' ? decoded.mode : memory.equalMode;
   if (decoded.mode === 'n') {
-    const na = validNum('na', sp.get('na'));
-    const nb = validNum('nb', sp.get('nb'));
-    const explicit = na !== null || nb !== null;
-    memory.group = { na: na ?? 10, nb: nb ?? 10, source: explicit ? 'link' : 'default' };
+    if (getUnitLimit !== null) {
+      const limA = getUnitLimit ? getUnitLimit(sp.get('a')?.split('.')[0]) : null;
+      const limB = getUnitLimit ? getUnitLimit(sp.get('b')?.split('.')[0]) : null;
+      const rawNa = sp.get('na');
+      const rawNb = sp.get('nb');
+      const na = validNum('na', rawNa, limA);
+      const nb = validNum('nb', rawNb, limB);
+      const pairValid = (rawNa === null || na !== null) && (rawNb === null || nb !== null);
+      if (pairValid) {
+        const defA = limA !== null ? Math.min(limA, 10) : 10;
+        const defB = limB !== null ? Math.min(limB, 10) : 10;
+        const explicit = na !== null || nb !== null;
+        memory.group = { na: na ?? defA, nb: nb ?? defB, source: explicit ? 'link' : 'default' };
+      }
+    }
   } else if (decoded.mode === 'r' || decoded.mode === 'w') {
     const bud = validNum('bud', sp.get('bud'));
     memory.budget = { value: bud ?? 3000, source: bud !== null ? 'link' : 'default' };
@@ -72,18 +88,20 @@ export function seedDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams):
     const explicit = vils !== null || mins !== null;
     memory.time = { vils: vils ?? DEFAULT_VILS, mins: mins ?? DEFAULT_MIN, source: explicit ? 'link' : 'default' };
   }
-  if (sp.get('m') !== 'mix') return;
+  if (sp.get('m') !== 'mix' || getUnitLimit === null) return;
   const mixedInput = decodeMixedDuel(sp).input;
   const a = mixedInput.a;
   const b = mixedInput.b;
-  const qa = a.rows[0] ? validRowQty(a.rows[0].qty) : null;
-  const qb = b.rows[0] ? validRowQty(b.rows[0].qty) : null;
+  const limA = getUnitLimit && a.rows[0] ? getUnitLimit(a.rows[0].uid) : null;
+  const limB = getUnitLimit && b.rows[0] ? getUnitLimit(b.rows[0].uid) : null;
+  const qa = a.rows[0] ? validRowQty(a.rows[0].qty, limA) : null;
+  const qb = b.rows[0] ? validRowQty(b.rows[0].qty, limB) : null;
   const hasRows = Boolean(a.rows[0] && b.rows[0]);
   const linked = sp.has('ma') || sp.has('mb');
   const mixedSource = linked ? ('link' as const) : ('default' as const);
   memory.mixedQty = {
-    a: { qty: a.rows[0]?.qty ?? '10', source: mixedSource },
-    b: { qty: b.rows[0]?.qty ?? '10', source: mixedSource },
+    a: { qty: qa !== null ? String(qa) : (limA !== null ? String(limA) : (a.rows[0]?.qty ?? '10')), source: qa !== null ? mixedSource : 'default' },
+    b: { qty: qb !== null ? String(qb) : (limB !== null ? String(limB) : (b.rows[0]?.qty ?? '10')), source: qb !== null ? mixedSource : 'default' },
   };
   if (hasRows && qa !== null && qb !== null) memory.group = { na: qa, nb: qb, source: 'link' };
 }
@@ -98,9 +116,17 @@ export function markDuelInternalNavigation(memory: DuelModeMemory, next: URLSear
  * 同一签名重复渲染多少次结果完全一致；internalTarget 只在真实命中目标地址时消费，
  * 导航尚未到达目标地址的中间渲染不会提前清空它。
  */
-export function reconcileDuelModeMemory(memory: DuelModeMemory, sp: URLSearchParams, navigationType: string, locationKey?: string, historyIdx?: number | null): void {
+export function reconcileDuelModeMemory(
+  memory: DuelModeMemory,
+  sp: URLSearchParams,
+  navigationType: string,
+  locationKey?: string,
+  historyIdx?: number | null,
+  getUnitLimit?: DuelUnitLimitLookup | null,
+): void {
   const raw = sp.toString();
-  const sig = `${locationKey ?? 'default'}|${historyIdx ?? 'none'}|${raw}|${navigationType}`;
+  const readyTag = getUnitLimit === null ? 'wait' : getUnitLimit ? 'ready' : 'plain';
+  const sig = `${locationKey ?? 'default'}|${historyIdx ?? 'none'}|${raw}|${navigationType}|${readyTag}`;
   if (memory.reconciledSig === sig) return;
   if (memory.internalTarget !== null && memory.internalTarget === raw) {
     memory.internalTarget = null;
@@ -109,14 +135,14 @@ export function reconcileDuelModeMemory(memory: DuelModeMemory, sp: URLSearchPar
     return;
   }
   if (navigationType === 'POP' || navigationType === 'PUSH') {
-    seedDuelModeMemory(memory, sp);
+    seedDuelModeMemory(memory, sp, getUnitLimit);
   }
   memory.reconciledSig = sig;
   memory.lastRaw = raw;
 }
 
-export function recordDuelNumericEdit(memory: DuelModeMemory, key: DuelNumericKey, parsed: number | null): void {
-  if (parsed === null) {
+export function recordDuelNumericEdit(memory: DuelModeMemory, key: DuelNumericKey, parsed: number | null, maxLimit?: number | null): void {
+  if (parsed === null || (maxLimit !== null && maxLimit !== undefined && parsed > maxLimit)) {
     if (key === 'na' || key === 'nb') memory.group.source = 'manual';
     if (key === 'bud') memory.budget.source = 'manual';
     if (key === 'vil' || key === 'min') memory.time.source = 'manual';
@@ -129,15 +155,18 @@ export function recordDuelNumericEdit(memory: DuelModeMemory, key: DuelNumericKe
   if (key === 'min') memory.time = { ...memory.time, mins: parsed, source: 'manual' };
 }
 
-/** 计算参数落地后同步记忆值（保留来源标识）；输入草稿激活期间不回写对应字段。 */
+/** 计算参数落地后同步记忆值（保留来源标识）；输入草稿激活或唯一英雄超限期间不回写对应字段。 */
 export function syncDuelModeMemoryValues(
   memory: DuelModeMemory,
   mode: Mode,
   values: { na: number; nb: number; bud: number; vils: number; mins: number },
   activeDrafts: Partial<Record<DuelNumericKey, string>>,
+  limits?: DuelSideLimits,
 ): void {
   if (mode === 'n' && activeDrafts.na === undefined && activeDrafts.nb === undefined) {
-    memory.group = { ...memory.group, na: values.na, nb: values.nb };
+    const nextNa = limits?.a != null && values.na > limits.a ? memory.group.na : values.na;
+    const nextNb = limits?.b != null && values.nb > limits.b ? memory.group.nb : values.nb;
+    memory.group = { ...memory.group, na: nextNa, nb: nextNb };
   }
   if ((mode === 'r' || mode === 'w') && activeDrafts.bud === undefined) memory.budget = { ...memory.budget, value: values.bud };
   if (mode === 't' && activeDrafts.vil === undefined && activeDrafts.min === undefined) {
@@ -149,10 +178,12 @@ export function setDuelEqualModeMemory(memory: DuelModeMemory, mode: 'r' | 'w' |
   memory.equalMode = mode;
 }
 
-/** 混编退出时，双方首行均合法才成对写回群战记忆。 */
-export function recordMixedFirstRowsAsGroup(memory: DuelModeMemory, input: MixedDuelInput): boolean {
-  const qa = validRowQty(input.a.rows[0]?.qty);
-  const qb = validRowQty(input.b.rows[0]?.qty);
+/** 混编退出时，双方首行均合法且未超唯一英雄上限才成对写回群战记忆。 */
+export function recordMixedFirstRowsAsGroup(memory: DuelModeMemory, input: MixedDuelInput, getUnitLimit?: DuelUnitLimitLookup | null): boolean {
+  const limA = getUnitLimit && input.a.rows[0] ? getUnitLimit(input.a.rows[0].uid) : null;
+  const limB = getUnitLimit && input.b.rows[0] ? getUnitLimit(input.b.rows[0].uid) : null;
+  const qa = validRowQty(input.a.rows[0]?.qty, limA);
+  const qb = validRowQty(input.b.rows[0]?.qty, limB);
   if (qa === null || qb === null) return false;
   memory.group = { na: qa, nb: qb, source: 'mixed' };
   return true;
@@ -164,12 +195,17 @@ export function setMixedEntryQuantities(
   qtyA: number | null,
   qtyB: number | null,
   issues?: { a?: DuelMixedQtyIssue; b?: DuelMixedQtyIssue },
+  limits?: DuelSideLimits,
 ): void {
   const source: DuelMixedQtySource = mode === 'n' ? 'group' : mode === '1' ? (memory.group.source === 'default' ? 'default' : 'last-group') : mode === 't' ? 'time' : 'budget';
-  const qtyText = (n: number | null) => (n === null ? '' : String(Math.max(0, Math.floor(n))));
+  const qtyText = (n: number | null, lim?: number | null) => {
+    if (n === null) return '';
+    const v = Math.max(0, Math.floor(n));
+    return String(lim != null ? Math.min(lim, v) : v);
+  };
   memory.mixedQty = {
-    a: { qty: qtyText(qtyA), source, issue: issues?.a ?? null },
-    b: { qty: qtyText(qtyB), source, issue: issues?.b ?? null },
+    a: { qty: qtyText(qtyA, limits?.a), source, issue: issues?.a ?? null },
+    b: { qty: qtyText(qtyB, limits?.b), source, issue: issues?.b ?? null },
   };
 }
 
@@ -184,7 +220,8 @@ export function swapDuelGroupMemory(memory: DuelModeMemory): void {
   memory.group = { ...memory.group, na: memory.group.nb, nb: memory.group.na };
 }
 
-export function setMixedRowQtySource(memory: DuelModeMemory, side: 'a' | 'b', qty: string): void {
+export function setMixedRowQtySource(memory: DuelModeMemory, side: 'a' | 'b', qty: string, maxLimit?: number | null): void {
+  if (maxLimit !== null && maxLimit !== undefined && validRowQty(qty, maxLimit) === null) return;
   if (!memory.mixedQty) {
     memory.mixedQty = {
       a: { qty: side === 'a' ? qty : '10', source: 'manual' },
@@ -196,10 +233,12 @@ export function setMixedRowQtySource(memory: DuelModeMemory, side: 'a' | 'b', qt
 }
 
 /** 用页内记忆构造当前模式的规范数值；地址中已写明的合法现值优先，缺省才回落页内记忆。 */
-export function memoryDecodedDuelParams(memory: DuelModeMemory, decoded: DuelParams, sp?: URLSearchParams): DuelParams {
+export function memoryDecodedDuelParams(memory: DuelModeMemory, decoded: DuelParams, sp?: URLSearchParams, limits?: DuelSideLimits): DuelParams {
   const present = (key: DuelNumericKey) => sp?.get(key) !== null && sp?.get(key) !== undefined;
   if (decoded.mode === 'n') {
-    return { ...decoded, na: present('na') ? decoded.na : memory.group.na, nb: present('nb') ? decoded.nb : memory.group.nb };
+    const memNa = limits?.a != null && memory.group.na > limits.a ? limits.a : memory.group.na;
+    const memNb = limits?.b != null && memory.group.nb > limits.b ? limits.b : memory.group.nb;
+    return { ...decoded, na: present('na') ? decoded.na : memNa, nb: present('nb') ? decoded.nb : memNb };
   }
   if (decoded.mode === 'r' || decoded.mode === 'w') {
     return { ...decoded, bud: present('bud') ? decoded.bud : memory.budget.value };

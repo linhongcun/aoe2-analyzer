@@ -1,6 +1,7 @@
 /** 单位 PK 单兵与混编共用的轻量表现原语与状态钩子（不触碰域逻辑）。 */
-import { useCallback, useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useRef } from 'react';
 import type { DuelCapPatch } from '../../../domain/duelCapCompare';
+import { useEffect, type MutableRefObject, type ReactNode } from 'react';
 import type { Unit } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import type { UseSim2dBatchController } from '../hooks/useSim2dEngine';
@@ -57,20 +58,38 @@ export function NumericStepper({
   wrapClass: string; btnClass?: string; inputId: string; inputClass: string; value: string; min: number; max: number;
   decLabel: string; incLabel: string; inputAriaLabel?: string; invalid?: boolean; disabled?: boolean; describedBy?: string; onChange: (next: string) => void;
 }) {
+  const committedRef = useRef<string | null>(null);
+  const parsed = /^-?\d+$/.test(value.trim()) ? Number(value.trim()) : null;
+  const decDisabled = disabled || (parsed !== null && parsed <= min);
+  const incDisabled = disabled || (parsed !== null && parsed >= max);
   const step = (delta: -1 | 1) => {
-    if (disabled) return;
-    onChange(String(Math.min(max, Math.max(min, (/^-?\d+$/.test(value) ? Number(value) : min) + delta))));
+    if (disabled || (delta < 0 && decDisabled) || (delta > 0 && incDisabled)) return;
+    const base = parsed ?? min;
+    const next = delta < 0 && base > max ? max : Math.min(max, Math.max(min, base + delta));
+    onChange(String(next));
   };
   return (
     <span className={wrapClass}>
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} disabled={disabled} onClick={() => step(-1)}>−</button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={decLabel} disabled={decDisabled} onClick={() => step(-1)}>−</button>
       <input
         id={inputId} type="text" inputMode="numeric" autoComplete="off" className={inputClass} value={value}
         disabled={disabled} readOnly={disabled}
         aria-label={inputAriaLabel} aria-invalid={invalid ? 'true' : undefined} aria-describedby={describedBy}
+        onFocus={() => { committedRef.current = value; }}
+        onBlur={() => { committedRef.current = null; }}
+        onKeyDown={(e) => {
+          if (disabled) return;
+          if (e.key === 'Escape' && committedRef.current !== null) {
+            e.preventDefault();
+            onChange(committedRef.current);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            step(e.key === 'ArrowUp' ? 1 : -1);
+          }
+        }}
         onChange={(e) => { if (!disabled) onChange(e.target.value); }}
       />
-      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} disabled={disabled} onClick={() => step(1)}>+</button>
+      <button type="button" tabIndex={-1} className={btnClass} aria-label={incLabel} disabled={incDisabled} onClick={() => step(1)}>+</button>
     </span>
   );
 }

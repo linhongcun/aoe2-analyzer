@@ -16,6 +16,7 @@ export interface ProductionModeTransfer {
   to: string;
   state: unknown;
   subtitle?: string;
+  disabled?: boolean;
 }
 export type ProductionModeKey = 'legacy' | 'total' | 'compare' | 'army';
 
@@ -122,7 +123,7 @@ export function ProductionModeNav({
       if (key === 'legacy' && mode.kind === 'supply') return '阵容补给';
       return CURRENT_MODE_SUBTITLES[key];
     }
-    if (disabled) return CURRENT_MODE_SUBTITLES[key];
+    if (disabled) return targets?.[key]?.subtitle ?? CURRENT_MODE_SUBTITLES[key];
     if (mode.kind === 'supply') {
       if (key === 'army' && supplyReturn) return supplyReturn.subtitle;
       if (key === 'total') return shared ? '仅文明和时代' : '新开空表';
@@ -136,7 +137,7 @@ export function ProductionModeNav({
   };
   const item = (key: ProductionModeKey, fallback: string | { pathname: string; search: string }) => {
     const isCurrent = current === key;
-    const isDisabled = (key === 'legacy' || key === 'total') && !isCurrent && needsTransfer && !transfer && !targets?.[key];
+    const isDisabled = Boolean(targets?.[key]?.disabled) || ((key === 'legacy' || key === 'total') && !isCurrent && needsTransfer && !transfer && !targets?.[key]);
     const subId = `${navUid}-${key}-sub`;
     const subtitle = subtitleFor(key, isDisabled);
     return (
