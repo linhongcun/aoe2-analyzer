@@ -20,7 +20,7 @@ export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
     outcome: {
       kind: 'monte-carlo',
       sides: [{ winner: '步弓', wins: 10, runs: 10 }],
-      metricsLine: '均剩 14.6/15 · 战损比 37.50:1',
+      metricsLine: '均剩 12.2/15 · 战损比 5.36:1',
       sampleNote: SAMPLE_NOTE_MONTE_CARLO,
     },
     details: {
@@ -29,8 +29,8 @@ export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       techLines: ['步弓：箭羽、射手软甲。武士：锻造、步兵鳞甲。'],
       costLine: '纯兵价 1,050 对 1,050 资，不含研究费。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '步弓胜 · 50.30 秒 · 剩 13/15（390 HP）· 374 次掷骰',
-      batch10Result: '步弓胜 10/10 · 均时 44.07 秒（38.30–57.70 秒）· 均剩 14.6/15 · 战损比 37.50:1',
+      defaultSingleResult: '步弓胜 · 39.55 秒 · 剩 14/15（354 HP）· 292 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 42.57 秒（38.30–48.60 秒）· 均剩 12.2/15 · 战损比 5.36:1',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
     replay: {
@@ -75,9 +75,9 @@ export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       techLines: ['步弓：箭羽。武士：无。'],
       costLine: '纯兵价 700 对 700 资。一次性费用为箭羽 150 资对升武士 140 资，合计 850 对 840 资。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '步弓胜 · 33.45 秒 · 剩 10/10（294 HP，零损）· 168 次掷骰',
-      batch10Result: '步弓胜 10/10 · 均时 34.36 秒（30.70–44.05 秒）· 均剩 10.0/10 · 零损',
-      standGroundResult: '默认局武士反胜 · 22.70 秒 · 剩 6/10。另跑 10 局武士胜 10/10，均时 23.16 秒。',
+      defaultSingleResult: '步弓胜 · 33.55 秒 · 剩 10/10（294 HP，零损）· 168 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 33.12 秒（31.55–35.80 秒）· 均剩 10.0/10 · 零损',
+      standGroundResult: '默认局武士反胜 · 21.15 秒 · 剩 6/10。另跑 10 局武士胜 10/10，均时 20.77 秒。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
     replay: {
@@ -94,7 +94,7 @@ export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
     outcome: {
       kind: 'monte-carlo',
       sides: [{ winner: '步弓', wins: 10, runs: 10 }],
-      metricsLine: '均剩 11.3/12 · 战损比 17.14:1',
+      metricsLine: '均剩 11.5/12 · 战损比 24.00:1',
       sampleNote: SAMPLE_NOTE_MONTE_CARLO,
     },
     details: {
@@ -103,8 +103,8 @@ export const FLANK_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       techLines: ['步弓：箭羽、射手软甲。长矛兵：锻造、步兵鳞甲。'],
       costLine: '纯兵价 840 对 840 资，不含研究费。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '步弓胜 · 21.70 秒 · 剩 11/12（282 HP）· 128 次掷骰',
-      batch10Result: '步弓胜 10/10 · 均时 21.93 秒（19.45–23.80 秒）· 均剩 11.3/12 · 战损比 17.14:1',
+      defaultSingleResult: '步弓胜 · 19.40 秒 · 剩 12/12（267 HP）· 118 次掷骰',
+      batch10Result: '步弓胜 10/10 · 均时 21.59 秒（19.30–23.65 秒）· 均剩 11.5/12 · 战损比 24.00:1',
       noteLine: '验证纯粹兵种克制与等兵价输出效率。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },

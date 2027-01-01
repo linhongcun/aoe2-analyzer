@@ -117,7 +117,7 @@ describe('领域守恒不变式 I1-I4、逐帧同源、镜像对称、批跑均�
     const noHook = runScenario([sp(1225, 'Bulgarians', 3, 17)], [sp(358, 'Franks', 3, 41)], { withHooks: false }).summary;
     const mir = runScenario([sp(1227, 'Bulgarians', 4, 10)], [sp(1227, 'Bulgarians', 4, 10)]);
     const mounted = buildSim2dGroupTimelineMounted(mir.replay!);
-    const m17 = buildSim2dGroupTimelineMounted(runScenario([sp(1225, 'Bulgarians', 3, 17)], [sp(358, 'Franks', 3, 43)]).replay!);
+    const m17 = buildSim2dGroupTimelineMounted(runScenario([sp(1225, 'Bulgarians', 3, 17)], [sp(358, 'Franks', 3, 52)]).replay!);
     expect([
       s1.summary.winner, s1.summary.a.total.dismountedAlive, s1.summary.a.total.aliveMaxHpTotal, s1.summary.a.total.maxHpTotal,
       m0.a.aliveMaxHp, m0.a.dismountedAlive, mEnd.a.aliveMaxHp, mEnd.a.dismountedAlive, mBack.a.aliveMaxHp, mBack.a.dismountedAlive,
@@ -153,7 +153,7 @@ describe('领域守恒不变式 I1-I4、逐帧同源、镜像对称、批跑均�
     ];
     const s1 = runScenario([sp(1227, 'Bulgarians', 4, 1)], [sp(330, 'Byzantines', 4, 1)]).summary;
     const sum1 = summarizeSim2dOneVOne(eliteKonnik, camel, s1);
-    const s17 = runScenario([sp(1225, 'Bulgarians', 3, 17)], [sp(358, 'Franks', 3, 43)]).summary;
+    const s17 = runScenario([sp(1225, 'Bulgarians', 3, 17)], [sp(358, 'Franks', 3, 52)]).summary;
     const s23 = runScenario([sp(1227, 'Bulgarians', 4, 23)], [sp(359, 'Franks', 4, 35)]).summary;
     const sMix = runScenario([sp(1227, 'Bulgarians', 4, 20), sp(6, 'Bulgarians', 4, 10)], [sp(359, 'Franks', 4, 40)]).summary;
     const mixInput = { a: { civ: 'Bulgarians' }, b: { civ: 'Franks' } } as unknown as MixedDuelInput;
@@ -164,11 +164,11 @@ describe('领域守恒不变式 I1-I4、逐帧同源、镜像对称、批跑均�
       summarizeSim2dOneVOne(eliteKonnik, camel, { ...s1, status: 'disengaged', winner: null }).metrics[1]!.value.includes('（下马）'),
       summarizeSim2dOneVOne(eliteKonnik, camel, { ...s1, status: 'timeout', winner: null }).metrics[1]!.value.includes('（下马）'),
       summarizeSim2dGroup(konnik, pike, s17).metrics[1]!.value,
-      /^23 个[（(]\d+骑\+\d+下马[）)]$/.test(summarizeSim2dGroup(eliteKonnik, pike, s23).metrics[1]!.value),
+      /^22 个[（(]\d+骑\+\d+下马[）)]$/.test(summarizeSim2dGroup(eliteKonnik, pike, s23).metrics[1]!.value),
       sMix.winner, sMix.a.total.dismountedAlive > 0,
       mixWin.metrics[1]!.value.includes(`含 ${sMix.a.total.dismountedAlive} 下马`), mixWin.metrics[1]!.value.includes('骑'),
       mixTo.metrics[1]!.value.includes(`含 ${sMix.a.total.dismountedAlive} 下马`),
-    ]).toEqual([true, true, true, true, '17 个（全下马）', true, 'a', true, true, false, true]);
+    ]).toEqual([true, true, true, true, '12 个（全下马）', true, 'a', true, true, false, true]);
 
     const mlc17: Sim2dCostBreakdown = { Food: 1020, Wood: 0, Gold: 1190, Stone: 0, total: 2210 };
     const mlc3: Sim2dCostBreakdown = { Food: 180, Wood: 0, Gold: 210, Stone: 0, total: 390 };

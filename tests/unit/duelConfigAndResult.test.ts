@@ -434,7 +434,7 @@ describe('单位 PK 结果口径、城堡坍塌战损核算与回归渲染', () 
         return [];
       })
       .sort((x, y) => x - y);
-    expect(deathTimes).toEqual([105.4, 106.1, 106.2, 106.8, 107.65]);
+    expect(deathTimes).toEqual([102.7, 102.9, 103.1, 104.9, 104.9]);
     const collapse = vm.markers.find((m) => m.kind === 'building-collapsed')!;
     expect(collapse.t).toBeCloseTo(res.replay.events.find((e) => e.kind === 'building_destroyed')!.t + 0.05, 4);
     expect(getSim2dFrameLossBreakdown(vm, collapse.frameIndex, 'b')).toMatchObject({ Stone: 650, Wood: 0, Gold: 0, total: 650 });

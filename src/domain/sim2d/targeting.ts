@@ -51,6 +51,14 @@ export function compareRangedFireOrder(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit,
   return compareMirrorTie(a, b);
 }
 
+/** issue 2791：strict A<->B 镜像不变的同侧近战索敌全序（前排优先 -> compareMirrorTie）。 */
+export function compareMeleeOrder(a: Sim2dRuntimeUnit, b: Sim2dRuntimeUnit): number {
+  const aFront = -a.x * a.sideSign;
+  const bFront = -b.x * b.sideSign;
+  if (Math.abs(aFront - bFront) > EPS) return aFront - bFront;
+  return compareMirrorTie(a, b);
+}
+
 function isBetterMirror(cur: Sim2dRuntimeUnit | null, curScore: number, cand: Sim2dRuntimeUnit, score: number): boolean {
   return cur === null || score < curScore - EPS || (Math.abs(score - curScore) <= EPS && compareMirrorTie(cand, cur) < 0);
 }
@@ -80,7 +88,9 @@ export function selectMeleeTarget(
       const d = combatEdgeDistance(u, ct);
       const slots = meleeSlots[ct.id]!;
       let score = d;
-      if (slots > 0) {
+      // issue 2791：已触达近战攻击窗且未卡死的当前目标豁免拥挤惩罚，绝不对候选新敌豁免
+      const inTouchWindow = d <= u.fighter.rng + SIM2D_PHYSICS.MELEE_TOUCH_EPS && u.stuckTime < SIM2D_PHYSICS.STUCK_RETARGET_SEC;
+      if (slots > 0 && !inTouchWindow) {
         const maxSlots = Math.max(3, Math.round((Math.PI * (ct.combatRadius + rU)) / denomR));
         const congFactor = isReachMelee && d <= reachLim ? SIM2D_PHYSICS.CONGESTION_WEIGHT * 0.35 : SIM2D_PHYSICS.CONGESTION_WEIGHT;
         score += (congFactor * slots) / maxSlots;

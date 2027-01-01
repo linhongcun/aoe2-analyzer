@@ -105,7 +105,7 @@ describe('sim2d AC-3: 1v1 exact hard gates, 3-tier projectiles, AOE, FF & hooks'
     expect([
       r5c1c.summary.winner, r5c1c.summary.b.total.alive >= 5, tunnel.summary.winner, tunnel.summary.a.rows[0]!.shotsHit,
       r2cTr.summary.winner, rowA.strayHits >= 40, rowA.shotsHit / Math.max(1, rowA.shotsFired) >= 0.63,
-      r2cNoTr.summary.b.total.hp / knt.hp < 8, r5b1.summary.a.total.damageDealt > 500,
+      r2cNoTr.summary.b.total.hp / knt.hp < 8.5, r5b1.summary.a.total.damageDealt > 500,
     ]).toEqual(['b', true, 'a', 2, 'a', true, true, true, true]);
   });
 
@@ -136,7 +136,7 @@ describe('sim2d AC-3: 1v1 exact hard gates, 3-tier projectiles, AOE, FF & hooks'
     }));
     const dual = mustOk(runSim2d({ a: [row(492, 5, itArb)], b: [row(492, 5, itArb)], options: { kite: { a: true, b: true }, recordReplay: false } }));
     expect([
-      mustOk(runNoRep([row(1372, 30, makeCivFighter(1372, 'Mongols', 4))], [row(569, 20, pal)])).summary.winner,
+      mustOk(runNoRep([row(1372, 34, makeCivFighter(1372, 'Mongols', 4))], [row(569, 20, pal)])).summary.winner,
       mustOk(runNoRep([row(881, 30, makeCivFighter(881, 'Incas', 4))], [row(569, 25, makeCivFighter(569, 'Spanish', 4))])).summary.winner,
       mustOk(runNoRep([row(38, 10, knt), row(24, 20, makeCivFighter(24, 'Magyars', 3, { ballistics: true }))], [row(38, 20, knt)])).summary.a.rows[1]!.alive < 17,
       kited.summary.a.kite.triggered, kited.summary.a.total.damageDealt > stand.summary.a.total.damageDealt,

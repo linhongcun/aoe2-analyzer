@@ -212,7 +212,7 @@ describe('twelve-scenario execution matrix, baseline drift detector & CLI mode c
       if (DETERMINISTIC.includes(id)) expect([single.stochasticRolls, batch.runs], id).toEqual([0, 1]);
       else expect([STOCHASTIC.includes(id), single.stochasticRolls > 0, batch.runs], id).toEqual([true, true, 10]);
     }
-    for (const [id, status, winner, duration] of [['A1', 'win', 'a', 23.55], ['A2', 'win', 'b', 28.45], ['B1', 'win', 'b', 16.1], ['C1', 'win', 'a', 8], ['D5', 'timeout', null, 69.5]] as const) {
+    for (const [id, status, winner, duration] of [['A1', 'win', 'a', 19.5], ['A2', 'win', 'b', 23.15], ['B1', 'win', 'b', 16.1], ['C1', 'win', 'a', 8], ['D5', 'win', 'a', 28.5]] as const) {
       const sc = byId(report.scenarios, id);
       expect([sc.singleRun.status, sc.singleRun.winner], id).toEqual([status, winner]);
       expect(sc.singleRun.duration, id).toBeCloseTo(duration, 6);
@@ -224,12 +224,13 @@ describe('twelve-scenario execution matrix, baseline drift detector & CLI mode c
       expect([[t.firstFireAtA, t.firstFireAtB, t.firstRangedHitAtA, t.firstRangedHitAtB, t.returnFireAt].every((v) => v !== null), sc.singleRun.opening && typeof sc.singleRun.opening === 'object' ? sc.singleRun.opening.endReason : null], id).toEqual([true, 'return-fire']);
     }
     expect([
-      d5.singleRun.enemyEliminatedAt, d5.batch.aWins, d5.activeSpecialMechs, (d5.singleRun.specialTelemetry?.a.shieldBlocks ?? 0) > 0,
+      d5.singleRun.enemyEliminatedAt, d5.singleRun.a.alive, d5.singleRun.b.alive, d5.batch.aWins, d5.activeSpecialMechs,
+      (d5.singleRun.specialTelemetry?.a.shieldBlocks ?? 0) > 0, (d5.singleRun.specialTelemetry?.a.shieldBlockedDamage ?? 0) > 0,
       c1.singleRun.enemyEliminatedAt, (c1.singleRun.enemyEliminatedAt ?? 99) < c1.singleRun.duration, c1.singleRun.a.friendlyFireDamage > 0, c1.singleRun.a.friendlyFireKills > 0,
       (d4.singleRun.a.buildings?.[0]?.shotsFired ?? 0) > 0, d4.singleRun.a.buildings?.[0]?.garrisonEjected, d4.singleRun.a.buildings?.[0]?.destroyedAt,
       d4.singleRun.enemyEliminatedAt, (d4.singleRun.a.garrison?.[0]?.shotsFired ?? 0) > 0, (d4.singleRun.a.rows[0]?.shotsFired ?? 0) > 0,
       d4.analyticReference.mode, d4.analyticReference.available,
-    ]).toEqual([null, 10, ['dodge-shield'], true, 7, true, true, true, true, 10, 57, 61.9, true, true, 'unsupported-buildings', false]);
+    ]).toEqual([28.5, 12, 0, 10, ['dodge-shield'], true, true, 7.2, true, true, true, true, 10, 55.55, 60.95, true, true, 'unsupported-buildings', false]);
 
     const original = byId(file.scenarios, 'C2');
     const reordered = structuredClone(original);
@@ -238,14 +239,17 @@ describe('twelve-scenario execution matrix, baseline drift detector & CLI mode c
     const canon = (s: ScenarioBaseline['singleRun']) => ({ ...s, a: { ...s.a, rows: [...s.a.rows].sort((x, y) => x.uid - y.uid) }, b: { ...s.b, rows: [...s.b.rows].sort((x, y) => x.uid - y.uid) } });
     const nanReport = structuredClone(report);
     nanReport.scenarios[0]!.singleRun.duration = Number.NaN;
+    const committedBaseline = readJson<Sim2dValidationBaselineFile>(join(ROOT, SIM2D_BASELINE_PATH));
     expect([
       isDeepStrictEqual(canon(runScenario(ctx, reordered).model.singleRun), canon(runScenario(ctx, original).model.singleRun)),
       validateBaselineSchema(report), report.meta.scenarioCount, report.meta.observationCounts,
       report.meta.calibrated, report.meta.reproduceCommand, JSON.stringify(report).includes('overallAccuracy'),
       validateBaselineSemantics(nanReport, dataSources()).some((p) => p.message.includes('NaN')),
+      validateBaselineSchema(committedBaseline), validateBaselineSemantics(committedBaseline, dataSources()),
+      diffBaselineReports(committedBaseline, report),
     ]).toEqual([
       true, [], 12, { 'missing-client-sample': 12, 'condition-mismatch': 0, 'insufficient-replicates': 0, comparable: 0 },
-      false, 'npm run sim2d:validate:check', false, true,
+      false, 'npm run sim2d:validate:check', false, true, [], [], [],
     ]);
   });
 

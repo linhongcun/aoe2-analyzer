@@ -33,7 +33,7 @@ describe('issue 2586: chargeBonusDamage, shieldBlockedDamage, secondaryHits/Dama
       const bonusTrue = rTrue.summary.specialTelemetry!.a.chargeBonusDamage;
       const bonusFalse = rFalse.summary.specialTelemetry!.a.chargeBonusDamage;
       expect(bonusTrue).toBe(bonusFalse);
-      expect(bonusTrue).toBe(324 + 885);
+      expect(bonusTrue).toBe(300 + 735);
     }
   });
 

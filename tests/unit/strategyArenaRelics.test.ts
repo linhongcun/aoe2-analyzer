@@ -244,8 +244,8 @@ describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665
       'wp-vs-scout': { winner: 'a', sec: 8.5, hp: 30 },
       'wp-vs-scout-up': { winner: 'a', sec: 12.5, hp: 3 },
       'wp-vs-lightcav': { winner: 'b', sec: 8.55, hp: 5 },
-      'wp-2v1-lightcav-bare': { winner: 'a', sec: 4.6, hp: 112 },
-      'wp-2v1-lightcav-full': { winner: 'a', sec: 8.55, hp: 80 },
+      'wp-2v1-lightcav-bare': { winner: 'a', sec: 4.8, hp: 112 },
+      'wp-2v1-lightcav-full': { winner: 'a', sec: 8.5, hp: 80 },
     };
 
     for (const row of WARRIOR_PRIEST_BENCHMARKS) {

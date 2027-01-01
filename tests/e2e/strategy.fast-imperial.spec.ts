@@ -60,11 +60,11 @@ test('single-civ UI, gold threshold, Malians +10%, Artillery 14, 5 tools + 2 sel
   const selfCheckSection = page.locator('section[aria-labelledby="fi-selfcheck-heading"]');
   await expect(selfCheckSection.locator('.st-cs-q-btn')).toHaveCount(2);
   await expect(selfCheckSection.locator('#fi-cs-btn-1')).toHaveAttribute('aria-expanded', 'true');
-  await expect(selfCheckSection).toContainText('双方全灭 37.30 秒');
+  await expect(selfCheckSection).toContainText('土耳其胜 37.35 秒');
   await expect(selfCheckSection).toContainText('土耳其');
-  await expect(selfCheckSection).toContainText('8 胜');
+  await expect(selfCheckSection).toContainText('6 胜');
   await expect(selfCheckSection).toContainText('西班牙');
-  await expect(selfCheckSection).toContainText('10 胜');
+  await expect(selfCheckSection).toContainText('8 胜');
   await expect(selfCheckSection).not.toContainText(/8A–2B|9A–1B|0A–10B|A\s*胜|B\s*胜/);
   await expect(selfCheckSection.locator('a[href]')).toHaveCount(2);
 
@@ -327,8 +327,8 @@ test('FI dual-scheme viewer: byte-exact hrefs, details, keyboard, ar=45 reset, m
   await page.keyboard.press('Enter');
   await expect(section.locator('#fi-cs-btn-2')).toHaveAttribute('aria-expanded', 'true');
   await expect(section.locator('#fi-cs-detail-panel-2')).toBeHidden();
-  await expect(section.locator('#fi-cs-panel-2')).toContainText('土耳其胜 57.35 秒');
-  await expect(section.locator('#fi-cs-panel-2')).toContainText('西班牙胜 44.85 秒');
+  await expect(section.locator('#fi-cs-panel-2')).toContainText('土耳其胜 43.90 秒');
+  await expect(section.locator('#fi-cs-panel-2')).toContainText('西班牙胜 45.95 秒');
   hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-2-primary').getAttribute('href'))!, 'utf8'));
   hrefBytes.push(Buffer.byteLength((await section.locator('#fi-cs-replay-2-alt').getAttribute('href'))!, 'utf8'));
   expect(hrefBytes).toEqual([...EXPECTED_BYTES]);

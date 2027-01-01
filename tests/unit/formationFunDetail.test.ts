@@ -37,7 +37,7 @@ const PRD_ORDER_EXPECTED: readonly {
   { civ: 'Bulgarians', routeId: 'bulgarians-fun-krepost-konnik', techCount: 18, duelHrefBytes: 570, hasSameTopic: true, sameTopicAge: 3, entityTotal: 31, fixedEntity: 11 },
   { civ: 'Georgians', routeId: 'georgians-fun-church-svan-monaspa', techCount: 18, duelHrefBytes: 653, hasSameTopic: true, sameTopicAge: 4, entityTotal: 27, fixedEntity: 2 },
   { civ: 'Teutons', routeId: 'teutons-fun-crenellations-tk', techCount: 16, duelHrefBytes: 540, hasSameTopic: false, entityTotal: 31, fixedEntity: 11 },
-  { civ: 'Spanish', routeId: 'spanish-fun-supremacy-villagers', techCount: 15, duelHrefBytes: 661, hasSameTopic: false, entityTotal: 72, fixedEntity: 12 },
+  { civ: 'Spanish', routeId: 'spanish-fun-supremacy-villagers', techCount: 15, duelHrefBytes: 661, hasSameTopic: false, entityTotal: 77, fixedEntity: 12 },
   { civ: 'Bohemians', routeId: 'bohemians-fun-hussite-fortress', techCount: 10, duelHrefBytes: 426, hasSameTopic: true, sameTopicAge: 4, entityTotal: 68, fixedEntity: 0 },
   { civ: 'Byzantines', routeId: 'byzantines-fun-greek-fire-bbt', techCount: 15, duelHrefBytes: 513, hasSameTopic: false, entityTotal: 26, fixedEntity: 2 },
 ];

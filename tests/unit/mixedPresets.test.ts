@@ -44,7 +44,7 @@ function runPresetSim(input: ReturnType<typeof buildMixedPresetInput> extends in
 }
 
 describe('issue 2586 / issue 2635: 12 curated mixed highlight presets & product option A verification', () => {
-  it('validates all 12 presets with zero errors, preset 5 omits 489, saxon kite=927 rolls, and castle/church pass gate', () => {
+  it('validates all 12 presets with zero errors, preset 5 omits 489, saxon kite=947 rolls, and castle/church pass gate', () => {
     expect(MIXED_HIGHLIGHT_PRESETS).toHaveLength(12);
 
     const p2 = MIXED_HIGHLIGHT_PRESETS.find((p) => p.id === 'choke-scorpion')!;
@@ -73,7 +73,7 @@ describe('issue 2586 / issue 2635: 12 curated mixed highlight presets & product 
       if (preset.id === 'saxons-retainer-double-keep') {
         expect(built.input.b.kite).toBe(true);
         expect(setup.input.options?.kite).toEqual({ a: false, b: true });
-        expect(sum.stochasticRolls).toBe(927);
+        expect(sum.stochasticRolls).toBe(947);
       }
       if (preset.id === 'choke-scorpion') {
         expect(sum.winner).toBe('a');

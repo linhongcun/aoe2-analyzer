@@ -245,9 +245,9 @@ describe('arena case study viewer contract & verbatim specs (issue 2695)', () =>
     // 关键口径断言
     const screen = ARENA_FAST_IMPERIAL_CASE_STUDIES[0]!;
     expect(screen.premise.join('')).toContain('兵种、科技和造价都不同，差异不能全归因于前排。');
-    expect(screen.outcome.schemes[0].defaultSingleText).toBe('双方全灭 37.30 秒');
-    expect(screen.outcome.schemes[0].sides[0]).toMatchObject({ winner: '土耳其', wins: 8, runs: 10 });
-    expect(screen.outcome.schemes[1].sides[1]).toMatchObject({ winner: '西班牙', wins: 10, runs: 10 });
+    expect(screen.outcome.schemes[0].defaultSingleText).toBe('土耳其胜 37.35 秒');
+    expect(screen.outcome.schemes[0].sides[0]).toMatchObject({ winner: '土耳其', wins: 6, runs: 10 });
+    expect(screen.outcome.schemes[1].sides[1]).toMatchObject({ winner: '西班牙', wins: 8, runs: 10 });
 
     const afi2 = ARENA_ANTI_FAST_IMPERIAL_CASE_STUDIES[1]!;
     expect(afi2.outcome.kind === 'deterministic-siege' ? afi2.outcome.warningLine : '').toBe('同升级比答刺罕多花 120 资，仍未拆城。');
