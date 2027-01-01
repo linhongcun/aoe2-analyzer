@@ -9,14 +9,7 @@ import { isUniqueBuilding } from '../../src/domain/buildings';
 import { buildingMark } from '../../src/domain/civBuildings';
 import { treeAge } from '../../src/domain/treeAge';
 import { offColumnSpecialBuildings, treeNodeIdentity, treePresentBuildingIds } from '../../src/domain/treeIdentity';
-import {
-  buildTreePreviewModel,
-  previewCostLabel,
-  previewCostParts,
-  previewStatusLines,
-  previewSummary,
-  previewTime,
-} from '../../src/domain/treePreview';
+import { buildTreePreviewModel, previewCostLabel, previewCostParts, previewStatusLines, previewSummary, previewTime } from '../../src/domain/treePreview';
 import {
   consumeTreeSummaryHistory,
   readTreeSummaryMemory,
@@ -59,7 +52,13 @@ beforeAll(async () => {
 describe('Tech tree identity, layout & off-column special buildings (#886 / #1364)', () => {
   it('verifies node identities, unique building marks, layout coordinates & off-column special buildings across all civs', () => {
     expect([TW > 0, TH > 0, LW > 0, HD > 0, jumpScrollLeft(0, 2000), jumpScrollLeft(500, 2000) > 0, jumpScrollLeft(9999, 2000)]).toEqual([
-      true, true, true, true, 0, true, 2000,
+      true,
+      true,
+      true,
+      true,
+      0,
+      true,
+      2000,
     ]);
     expect([
       treeNodeIdentity('u', 569, 'Unit'),
@@ -69,8 +68,7 @@ describe('Tech tree identity, layout & off-column special buildings (#886 / #136
     ]).toEqual([null, 'unique', null, 'unique']);
     expect([isUniqueBuilding(core.buildingById[1665]!), buildingMark(1665)]).toEqual([true, 'unique']);
 
-    const exists = (k: 'u' | 't' | 'b', id: number) =>
-      k === 'u' ? !!core.unitById[id] : k === 't' ? !!core.techById[id] : !!core.buildingById[id];
+    const exists = (k: 'u' | 't' | 'b', id: number) => (k === 'u' ? !!core.unitById[id] : k === 't' ? !!core.techById[id] : !!core.buildingById[id]);
     for (const c of civs.slice(0, 10)) {
       const blocks = trees.t[c.en]!;
       const present = treePresentBuildingIds(blocks);
@@ -109,20 +107,25 @@ describe('Tech tree node preview model, layout & state machine (#1696)', () => {
       cmpCiv: { en: 'Britons', zh: '不列颠' },
     });
     expect(model.zh).toBe(pal.zh);
-    expect(buildTreePreviewModel({
-      kind: 'b',
-      id: 82,
-      entity: castle,
-      trigger: { trigger: 'header' },
-      mainCiv: { en: 'Franks', zh: '法兰克' },
-    }).zh).toBe(castle.zh);
+    expect(
+      buildTreePreviewModel({
+        kind: 'b',
+        id: 82,
+        entity: castle,
+        trigger: { trigger: 'header' },
+        mainCiv: { en: 'Franks', zh: '法兰克' },
+      }).zh,
+    ).toBe(castle.zh);
 
     // Preview layout geometry & viewport clamping
     const a = { left: 0, top: 0, width: 100, height: 100 };
     const b = { left: 50, top: 50, width: 100, height: 100 };
     const c = { left: 200, top: 200, width: 50, height: 50 };
     expect([rectsIntersect(a, b), rectsIntersect(a, c), treePreviewShell('mouse'), treePreviewShell('touch')]).toEqual([
-      true, false, 'anchored', 'bottom-sheet',
+      true,
+      false,
+      'anchored',
+      'bottom-sheet',
     ]);
     expect(isAnchorVisible({ left: 100, top: 100, width: 60, height: 40 }, { width: 1280, height: 800 })).toBe(true);
     const layout = computeTreePreviewLayout({
@@ -164,8 +167,7 @@ describe('Tech tree unavailable summary & navigation return memory (#1119)', () 
 });
 
 describe('Tech tree viewport window, jump budget & short labels (issue 2617)', () => {
-  const exists = (k: 'u' | 't' | 'b', id: number) =>
-    k === 'u' ? !!core.unitById[id] : k === 't' ? !!core.techById[id] : !!core.buildingById[id];
+  const exists = (k: 'u' | 't' | 'b', id: number) => (k === 'u' ? !!core.unitById[id] : k === 't' ? !!core.techById[id] : !!core.buildingById[id]);
   const cellCountsOf = (civEn: string) => {
     const L = layoutTree(trees, civEn, null, exists);
     const map = new Map<number, number>();
@@ -257,9 +259,7 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
       primaryBid: 84,
     });
     expect(jumpSel.primary).toEqual([84]);
-    const added = jumpSel.allSelected
-      .filter((bid) => !active.has(bid))
-      .reduce((sum, bid) => sum + colImageCost(bid, map), 0);
+    const added = jumpSel.allSelected.filter((bid) => !active.has(bid)).reduce((sum, bid) => sum + colImageCost(bid, map), 0);
     expect(added).toBeLessThanOrEqual(JUMP_INCREMENT_BUDGET);
     // 中间列（攻城武器厂 49 / 城堡 82 / 修道院 104）不得被激活。
     for (const midBid of [49, 82, 104]) {
@@ -327,6 +327,92 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
         expect(dup[1]!.lines).toEqual(['精锐', '钦察 2']);
         expect(dup[1]!.duplicateHint).toBe('同名第 2 项');
       }
+    }
+  });
+
+  it('resolves all 3497 non-null links across 56 civs including 112 cross-type links with zero drift or ambiguity', () => {
+    const crossByEdge = new Map<string, string[]>();
+    const perCivDelta = new Map<string, number>();
+    let totalLk = 0;
+    let sameTypeCount = 0;
+    let ambiguousLk = 0;
+    let lk440Count = 0;
+    let missingLinks = 0;
+
+    for (const c of civs) {
+      const laid = layoutTree(trees, c.en, null, exists);
+      const rendered = new Set(laid.lines.map((l) => `${l.d}|${l.avail ? 1 : 0}`));
+      const byBid = new Map(laid.buildings.map((b) => [b.bid, b]));
+      let civCross = 0;
+      let civTotalLk = 0;
+
+      for (const [bid, , , cs] of trees.t[c.en]!) {
+        const b = byBid.get(bid)!;
+        const pos = new Map<string, [number, number]>();
+        for (const [r, col, k, id] of cs) {
+          if (!exists(k, id)) continue;
+          pos.set(k + id, [b.x + col * TW + TW / 2, HD + (r - 1) * TH]);
+        }
+        for (const [, , k, id, st, lk] of cs) {
+          if (!exists(k, id) || lk == null) continue;
+          totalLk++;
+          civTotalLk++;
+          if (lk === 440) lk440Count++;
+          const q = pos.get(k + id)!;
+          const same = pos.get(k + lk);
+          let p = same;
+          if (same) {
+            sameTypeCount++;
+          } else {
+            const cands = (['u', 't', 'b'] as const).filter((pk) => pos.has(pk + lk));
+            if (cands.length !== 1) ambiguousLk++;
+            const pk = cands[0];
+            if (pk) {
+              p = pos.get(pk + lk);
+              civCross++;
+              const edge = `${bid}:${pk}${lk}->${k}${id}`;
+              crossByEdge.set(edge, [...(crossByEdge.get(edge) ?? []), c.en]);
+            }
+          }
+          if (!p) {
+            missingLinks++;
+            continue;
+          }
+          const y1 = p[1] + TH - 6;
+          const y2 = q[1] + 4;
+          const ym = (y1 + y2) / 2;
+          const sig = `M${p[0]} ${y1}V${ym}H${q[0]}V${y2}|${st ? 1 : 0}`;
+          if (!rendered.has(sig)) missingLinks++;
+        }
+      }
+      expect(laid.lines, c.en).toHaveLength(civTotalLk);
+      perCivDelta.set(c.en, civCross);
+    }
+
+    expect([totalLk, sameTypeCount, missingLinks, ambiguousLk, lk440Count]).toEqual([3497, 3385, 0, 0, 0]);
+    expect(crossByEdge.get('45:u13->b199')).toHaveLength(56);
+    expect(crossByEdge.get('45:b199->t906')).toHaveLength(55);
+    expect(crossByEdge.get('45:b199->t906')).not.toContain('Burgundians');
+    expect(crossByEdge.get('82:t690->u1260')).toEqual(['Cumans']);
+    expect(crossByEdge.size).toBe(3);
+    expect(perCivDelta.get('Burgundians')).toBe(1);
+    expect(perCivDelta.get('Cumans')).toBe(3);
+    expect([...perCivDelta.values()].filter((d) => d === 2)).toHaveLength(54);
+
+    // Spanish castle has both u440 and t440; neither should originate or receive any connector.
+    const spanishCastle = trees.t.Spanish!.find(([bid]) => bid === 82)![3].filter(([, , , id]) => id === 440);
+    expect(spanishCastle.map(([, , k, id, , lk]) => [k, id, lk])).toEqual([
+      ['u', 440, null],
+      ['t', 440, null],
+    ]);
+    const esLaid = layoutTree(trees, 'Spanish', null, exists);
+    const es440 = esLaid.cells.filter((cell) => cell.bid === 82 && cell.id === 440);
+    expect(es440).toHaveLength(2);
+    for (const cell of es440) {
+      const cx = cell.x - 4 + TW / 2;
+      const yTop = cell.y;
+      const yBot = cell.y - 4 + TH - 6;
+      expect(esLaid.lines.filter((l) => l.d.includes(`M${cx} ${yBot}V`) || l.d.endsWith(`H${cx}V${yTop}`))).toEqual([]);
     }
   });
 });

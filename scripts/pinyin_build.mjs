@@ -24,6 +24,8 @@ const FIX = {
   弹道: 'dàn dào',
   掷弹: 'zhì dàn',
   弹射: 'tán shè',
+  柏柏尔: 'bó bó ěr',
+  劲弩: 'jìng nǔ',
 };
 customPinyin(FIX);
 

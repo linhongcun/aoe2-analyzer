@@ -79,7 +79,7 @@ export function layoutTree(trees: Trees, civ: string, cmpCiv: string | null, exi
     });
     cs.forEach(([, , k, id, st, lk]) => {
       if (lk == null) return;
-      const p = pos[k + lk],
+      const p = pos[k + lk] ?? pos['u' + lk] ?? pos['t' + lk] ?? pos['b' + lk],
         q = pos[k + id];
       if (!p || !q) return;
       const y1 = p[1] + TH - 6,
