@@ -45,8 +45,6 @@ export interface CustomBuildResultProps {
   readonly summaryTotalVillagers?: number | null;
   readonly summaryTargetAge?: 2 | 3 | 4;
   readonly onOpenSummary?: () => void;
-  readonly onAddGoldRelocate?: () => void;
-  readonly onRevealHarassment?: () => void;
   readonly onApplyGoldRelocateStrategy?: (strategy: 'build_camp' | 'walk_tc') => void;
   readonly onApplyArenaBuyStone?: () => void;
   readonly restoredReading?: SandboxReadingSnapshot | null;

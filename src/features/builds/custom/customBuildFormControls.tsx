@@ -32,7 +32,6 @@ export interface CustomBuildFormProps {
   onOpenSummary?: () => void;
   siteDistances?: Partial<SiteDistances>;
   mapGoldDefaults?: HarassmentMapGoldDefaults;
-  harassmentRevealSignal: number;
   revealRequest?: { readonly seq: number; readonly section: import('./SandboxCounterfactualTab').ConfigRevealSection } | null;
   updateDraft: UpdateCustomBuildDraft;
   setTimelineSetting: (key: string, value: string | null) => void;

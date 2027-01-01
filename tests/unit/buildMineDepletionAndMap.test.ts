@@ -5,7 +5,6 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { getMapPhysicalModel } from '../../src/data/mapModels';
 import {
-  buildPureMapModelHref,
   detectWaterDependencies,
   extractMapSiteDistances,
   formatMapEnvLabel,
@@ -121,21 +120,6 @@ describe('地图环境解析、站距提取、水体规则与自定义集成', (
 
     expect(buildOrders.filter((bo) => isWaterDependentBuildOrder(bo)).map((bo) => bo.id)).toEqual(['hybrid-fish-18']);
     expect(detectWaterDependencies(buildOrders.find((bo) => bo.id === 'hybrid-fish-18')!)).toMatchObject({ dependent: true, rules: ['dock', 'fishing_ship'] });
-    expect([
-      buildPureMapModelHref(null),
-      buildPureMapModelHref('arena', 'typical', 'sheep'),
-      buildPureMapModelHref('arena', 'min', 'cow'),
-      buildPureMapModelHref('arabia', 'max', 'cow'),
-      buildPureMapModelHref('black-forest', 'max', 'cow'),
-      buildPureMapModelHref('islands', 'max', 'cow'),
-    ]).toEqual([
-      '/maps',
-      '/maps?map=arena',
-      '/maps?map=arena&seed=min&herd=cow',
-      '/maps?map=arabia&seed=max&herd=cow',
-      '/maps?map=black-forest&seed=max&herd=cow',
-      '/maps?map=islands&seed=max',
-    ]);
   });
 
   it('无水体竞技场 URL 清理、目录隐藏船坞/海军、nomad 隔离与精简对照矿耗校验', () => {

@@ -122,7 +122,7 @@
 #builds.pane .cbo-result.is-stale { border-color: var(--color-warn); }
 #builds.pane .cbo-result-body { display: grid; gap: var(--space-5); min-width: 0; }
 #builds.pane .cbo-result-body.is-stale { padding: var(--space-3); border: 1px dashed var(--color-warn); border-radius: var(--radius-lg); background: var(--color-surface-2); }
-#builds.pane .cbo-result-body.is-stale > :not([data-testid='sandbox-map-strategy']):not(.cbo-stale-body-note), #builds.pane .cbo-result-body.is-stale [data-testid='sandbox-map-strategy'] .sbx-ms-toggle { filter: saturate(0.32); }
+#builds.pane .cbo-result-body.is-stale > :not(.cbo-stale-body-note) { filter: saturate(0.32); }
 #builds.pane .cbo-stale-body-note { margin: 0; color: var(--color-muted); font-size: var(--fs-xs); }
 #builds.pane .cbo-overrides-stale-note { color: var(--color-warn); font-size: var(--fs-xs); font-weight: 600; }
 #builds.pane .cbo-status.is-stale { gap: 5px; border: 1px solid var(--color-warn); background: var(--color-warn-soft); color: var(--color-warn); }
@@ -141,8 +141,8 @@
 #builds.pane .cbo-basis-badge { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); }
 #builds.pane .cbo-result textarea { width: 100%; min-height: 74px; padding: var(--space-2); font-size: var(--fs-xs); }
 #builds.pane .cbo-share-status { margin: 0; color: var(--color-good); }
-#builds.pane .cbo-result .ds-card, #builds.pane .cbo-result .bo-mine-card, #builds.pane .cbo-result .cbo-horizon-snap, #builds.pane .cbo-result .sbx-ms-shell, #builds.pane .cbo-result .tl-card, #builds.pane .cbo-result .tl-steps { border-radius: var(--radius-lg); }
-#builds.pane .cbo-result .tl-card, #builds.pane .cbo-result .sbx-ms-shell { margin: 0; }
+#builds.pane .cbo-result .ds-card, #builds.pane .cbo-result .bo-mine-card, #builds.pane .cbo-result .cbo-horizon-snap, #builds.pane .cbo-result .tl-card, #builds.pane .cbo-result .tl-steps { border-radius: var(--radius-lg); }
+#builds.pane .cbo-result .tl-card { margin: 0; }
 #builds.pane .cbo-result .tl-steps { margin: 0 calc(var(--space-4) - var(--space-6) - 1px); }
 /* —— 移动端摘要抽屉与单栏吸底条 —— */
 #builds.pane .cbo-summary-sheet-root { position: fixed; inset: 0; z-index: var(--z-modal-elevated); display: grid; align-items: end; }

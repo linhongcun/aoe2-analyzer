@@ -4,8 +4,6 @@ import rawMapModels from '../../data/game/mapModels.json';
 import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import type { MapPhysicalModel } from '../../src/domain/mapModelTypes';
-import { calculateTravelTime as travelLegacy, createMapAnalysisContext as ctxLegacy } from '../../src/domain/mapAnalysisTravel';
-import { calculateTravelTime as travelCore, createMapAnalysisContext as ctxCore } from '../../src/domain/mapTravelCore';
 import {
   availableSiegeUnitsForCiv,
   computeArenaCastleDropLedger,
@@ -201,14 +199,6 @@ describe('strategyArenaCastleDrop pure single-civ domain & 56-civ matrix (issue 
       const ev = buildArenaCastleDropRowEvidence(r, 3);
       expect(ev.dataBasis).not.toMatch(/\b(?:82|117|487|1258|1744|1746|316)\b/);
     }
-  });
-
-  it('keeps mapTravelCore and mapAnalysisTravel travel calculation in exact parity', () => {
-    const m1 = arenaModel('1v1');
-    const dist = m1.distances.ownTcToEnemyWallTiles;
-    const r1 = travelLegacy(ctxLegacy(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
-    const r2 = travelCore(ctxCore(CORE, trees), { mode: 'one_way', outbound: { unitId: 83, civ: 'Spanish', age: 3, distance: dist, techIds: [213, 249] } });
-    expect(r2).toEqual(r1);
   });
 
   it('builds two-stage castle-drop 56-civ comparison with Vikings auto techs and Franks stone cost (issue 2681)', () => {

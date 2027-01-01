@@ -58,7 +58,6 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
   const planner = useCustomBuildPlanner(core, trees, { initialAutoPreviewCancelled });
   const { draft, bundle } = planner;
   const [hasInvalidHorizon, setHasInvalidHorizon] = useState(false);
-  const [harassmentRevealSignal, setHarassmentRevealSignal] = useState(0);
   const [revealRequest, setRevealRequest] = useState<{ readonly seq: number; readonly section: ConfigRevealSection } | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const inputFocused = useSandboxInputFocusVisibility();
@@ -171,7 +170,6 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     setEditingPlan(false);
     planner.setEditingPlanRefValue(false);
     planner.persistHistory({ editingPlan: false });
-    setHarassmentRevealSignal(0);
     requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="sbx-edit-config-btn"]')?.focus({ preventScroll: true }));
   };
   const handleAdjustStartField = (field: StartOverrideField) => {
@@ -206,12 +204,6 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     });
   };
 
-  const handleRevealHarassment = () => { setEditingPlan(true); setHarassmentRevealSignal((v) => v + 1); };
-  const handleAddGoldRelocate = () => {
-    handleRevealHarassment();
-    if (!draft.harassmentEvents.some((ev) => ev.type === 'gold_relocate'))
-      planner.updateDraft((d) => ({ ...d, harassmentEvents: toggleHarassmentPreset(d.harassmentEvents, 'gold-relocate-camp-1200') }), { intent: 'formEdit', autosolve: false });
-  };
   const scrollAndFocusResultHeading = () => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -251,7 +243,6 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
     if (opts?.closeSummaryOnProceed) setSummaryOpen(false);
     setEditingPlan(false);
     setSavedReading(null);
-    setHarassmentRevealSignal(0);
     planner.generate();
     requestAnimationFrame(() => document.getElementById('cbo-result-heading')?.focus({ preventScroll: true }));
   };
@@ -313,7 +304,6 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
           updateOverrides={planner.updateOverrides} resetOverrides={planner.resetOverrides} setStep={planner.setStep} onEdit={editGoal}
           onRevealConfigSection={handleRevealConfigSection}
           summaryTotalVillagers={totalVillagers} summaryTargetAge={draft.targetAge} onOpenSummary={() => setSummaryOpen(true)}
-          onAddGoldRelocate={handleAddGoldRelocate} onRevealHarassment={handleRevealHarassment}
           onApplyGoldRelocateStrategy={handleApplyGoldRelocateStrategy} onApplyArenaBuyStone={handleApplyArenaBuyStone}
           restoredReading={effectiveRestoredReading} onSaveReading={handleSaveReading} chartPrefs={chartPrefs} onChartPrefsChange={setChartPrefs}
         />
@@ -337,7 +327,7 @@ export default function CustomBuildPlanner({ core, trees, datCivs, environment, 
                   />
                 }
                 onOpenSummary={() => setSummaryOpen(true)} siteDistances={siteDistances} mapGoldDefaults={mapGoldDefaults}
-                harassmentRevealSignal={harassmentRevealSignal} revealRequest={revealRequest} updateDraft={planner.updateDraft} setTimelineSetting={planner.setTimelineSetting}
+                revealRequest={revealRequest} updateDraft={planner.updateDraft} setTimelineSetting={planner.setTimelineSetting}
                 onHorizonInvalidChange={setHasInvalidHorizon}
               />
               {bundle?.kind === 'nomad_trial' && (

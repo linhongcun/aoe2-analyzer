@@ -134,8 +134,6 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
     summaryTotalVillagers = null,
     summaryTargetAge,
     onOpenSummary,
-    onAddGoldRelocate,
-    onRevealHarassment,
     onApplyGoldRelocateStrategy,
     onApplyArenaBuyStone,
     restoredReading,
@@ -507,14 +505,13 @@ export function CustomBuildResult(props: CustomBuildResultProps) {
 
             <SandboxResultSecondaryPanels
               draft={draft} result={result} baseline={baseline} recommendations={recommendations} timeline={timeline}
-              core={core} ctx={ctx} horizonEndSnap={horizonEndSnap} mapModel={mapModel} blackForestChoke={blackForestChoke}
+              core={core} horizonEndSnap={horizonEndSnap} mapModel={mapModel} blackForestChoke={blackForestChoke}
               mineReport={mineReport} depletedSteps={depletedSteps} civZh={civ?.zh ?? '通用文明'} goalCiv={goal.civ}
-              startScouts={startScouts} isBfTrial={isBfTrial} blocked={blocked} isDirty={isDirty}
-              resultGeneration={resultGeneration} configKey={configKey} suppressAlert={suppressAlert}
+              isBfTrial={isBfTrial} blocked={blocked} isDirty={isDirty}
+              resultGeneration={resultGeneration} configKey={configKey}
               shareDescribed={shareDescribed} renderSnapshotActions={renderSnapshotActions}
               onOpenDuelEndpoint={(el) => openDuelAt(el, horizonEndSnap?.atSec ?? effectiveEndSec, 'endpoint')}
               updateOverrides={updateOverrides} resetOverrides={resetOverrides}
-              onAddGoldRelocate={onAddGoldRelocate} onRevealHarassment={onRevealHarassment}
               onJumpToWoodlineCf={() => jumpToCounterfactualCard('woodline')}
               onJumpToHarassCf={() => jumpToCounterfactualCard('harassment_gold')}
             />

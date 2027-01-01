@@ -74,7 +74,6 @@ export interface CustomBuildAdvancedSectionProps {
   readonly core: Core;
   readonly siteDistances?: Partial<SiteDistances>;
   readonly mapGoldDefaults?: HarassmentMapGoldDefaults;
-  readonly harassmentRevealSignal: number;
   readonly revealRequest?: { readonly seq: number; readonly section: ConfigRevealSection } | null;
   readonly updateDraft: (fn: (draft: CustomBuildDraft) => CustomBuildDraft, options?: { intent?: 'formEdit'; autosolve?: boolean; message?: string; debounceMs?: number }) => void;
   readonly setTimelineSetting: (key: string, value: string | null) => void;
@@ -82,20 +81,14 @@ export interface CustomBuildAdvancedSectionProps {
 }
 
 export function CustomBuildAdvancedSection({
-  draft, catalog, core, siteDistances, mapGoldDefaults, harassmentRevealSignal, revealRequest, updateDraft, setTimelineSetting, onHorizonInvalidChange,
+  draft, catalog, core, siteDistances, mapGoldDefaults, revealRequest, updateDraft, setTimelineSetting, onHorizonInvalidChange,
 }: CustomBuildAdvancedSectionProps) {
   const needsAdvOpen =
-    harassmentRevealSignal > 0 ||
     revealRequest?.section === 'horizon' ||
     revealRequest?.section === 'market' ||
     revealRequest?.section === 'harassment';
   const [advOpen, setAdvOpen] = useState(needsAdvOpen);
-  const [syncedReveal, setSyncedReveal] = useState(harassmentRevealSignal);
   const [syncedReqSeq, setSyncedReqSeq] = useState(revealRequest?.seq ?? 0);
-  if (harassmentRevealSignal !== syncedReveal) {
-    setSyncedReveal(harassmentRevealSignal);
-    if (!advOpen) setAdvOpen(true);
-  }
   if ((revealRequest?.seq ?? 0) !== syncedReqSeq) {
     setSyncedReqSeq(revealRequest?.seq ?? 0);
     if (needsAdvOpen && !advOpen) setAdvOpen(true);
@@ -106,25 +99,10 @@ export function CustomBuildAdvancedSection({
     setAdvOpen((v) => !v);
   };
 
-  const handledRevealRef = useRef(0);
   const handledReqSeqRef = useRef(0);
   const harassAnchorRef = useRef<HTMLDivElement | null>(null);
   const horizonAnchorRef = useRef<HTMLDivElement | null>(null);
   const marketAnchorRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (harassmentRevealSignal <= handledRevealRef.current) return;
-    handledRevealRef.current = harassmentRevealSignal;
-    const frame = requestAnimationFrame(() => {
-      const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const target =
-        harassAnchorRef.current?.querySelector<HTMLElement>('[data-harass-preset="gold-relocate-camp-1200"]') ??
-        harassAnchorRef.current?.querySelector<HTMLElement>('[data-testid="sandbox-harassment-panel"]');
-      target?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
-      target?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [harassmentRevealSignal]);
-
   useEffect(() => {
     if (!revealRequest || revealRequest.seq <= handledReqSeqRef.current) return;
     if (revealRequest.section !== 'horizon' && revealRequest.section !== 'market' && revealRequest.section !== 'harassment') return;
