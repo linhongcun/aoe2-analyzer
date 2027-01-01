@@ -419,10 +419,20 @@ function deriveDockUniqueWarships(
   return { base, full };
 }
 
+export const NOMAD_WARSHIP_BONUS_RULES = {
+  includeKeywords: ['战船', '船只', '船舰', '喷火船', '德罗蒙战舰', '楼船', '长船', '箭船', '炮舰', '投石战舰', '修船厂', '干船坞', '修船', '码头', '船坞'],
+  excludeKeywords: ['捕鱼船', '渔船', '运输船', '贸易船', '养鱼场', '提供的人口空间', '提供的食物'],
+} as const;
+
+export function matchesNomadWarshipBonus(line: string): boolean {
+  return NOMAD_WARSHIP_BONUS_RULES.includeKeywords.some((k) => line.includes(k))
+    && !NOMAD_WARSHIP_BONUS_RULES.excludeKeywords.some((k) => line.includes(k));
+}
+
 function resolveWarshipBonusNote(civEn: string): string | null {
   const c = civByEn(civEn);
   if (!c) return null;
-  const hit = [...c.bon, c.tb].filter((s) => /战船|船只|长船|箭船|炮舰|投石战舰|码头|修船|船坞/u.test(s) && !/捕鱼船|渔船/u.test(s));
+  const hit = [...c.bon, c.tb].filter(matchesNomadWarshipBonus);
   return hit.length > 0 ? hit.join('；') : null;
 }
 

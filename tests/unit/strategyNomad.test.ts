@@ -16,6 +16,8 @@ import {
   computeNomadDock,
   createDefaultNomadDockState,
   encodeNomadDockQuery,
+  matchesNomadWarshipBonus,
+  NOMAD_WARSHIP_BONUS_RULES,
   parseNomadDockQuery,
 } from '../../src/domain/strategyNomadDock';
 import {
@@ -134,6 +136,51 @@ describe('Nomad dock-boom & close-neighbor pure single-civ engines (issue 2666)'
 
     // R1 P1-1: unknown key rejected on dock-boom
     expect(parseNomadDockQuery(new URLSearchParams('bogus=1'), m1).invalidFields.map((f) => f.param)).toEqual(['bogus']);
+  });
+
+  it('matches Nomad warship bonus lines via declarative rules with exact 21-civ / 22-line coverage', () => {
+    expect(NOMAD_WARSHIP_BONUS_RULES.includeKeywords).toEqual(
+      expect.arrayContaining(['船舰', '喷火船', '德罗蒙战舰', '楼船']),
+    );
+    expect(NOMAD_WARSHIP_BONUS_RULES.excludeKeywords).toEqual(
+      expect.arrayContaining(['捕鱼船', '渔船', '运输船', '贸易船', '养鱼场', '提供的人口空间', '提供的食物']),
+    );
+    expect(matchesNomadWarshipBonus('船舰移动速度 +10%')).toBe(true);
+    expect(matchesNomadWarshipBonus('码头提供的人口空间 +5')).toBe(false);
+    expect(matchesNomadWarshipBonus('军事生产建筑和码头建成后，提供的食物 +55')).toBe(false);
+
+    const matrix = buildNomadDockMatrix56(CORE, trees, 3.71);
+    const byEn = (en: string) => matrix.find((r) => r.civEn === en)!;
+    const added: ReadonlyArray<readonly [string, string]> = [
+      ['Berbers', '船舰移动速度 +10%'],
+      ['Bengalis', '船舰每分钟恢复 15 生命值'],
+      ['Byzantines', '喷火船和德罗蒙战舰的攻击速度 +25%'],
+      ['Chinese', '火矛兵和喷火船在城堡/帝王时代移动速度 +5/10%'],
+      ['Wei', '牵引抛石机和楼船费用 -25%'],
+    ];
+    for (const [civEn, text] of added) {
+      const row = byEn(civEn);
+      expect(row.warshipBonusNote, civEn).toBe(text);
+      expect(buildNomadDockRowEvidence(row).dataBasis, civEn).toContain(`；战船加成：${text}`);
+    }
+
+    expect(byEn('Dravidians').warshipBonusNote).toBeNull();
+    expect(buildNomadDockRowEvidence(byEn('Dravidians')).dataBasis).not.toContain('提供的人口空间');
+    expect(byEn('Wu').warshipBonusNote).toBe('修船厂、干船坞免费');
+    expect(buildNomadDockRowEvidence(byEn('Wu')).dataBasis).not.toContain('提供的食物');
+
+    const hitRows = matrix.filter((r) => r.warshipBonusNote !== null);
+    expect(hitRows.map((r) => r.civEn).sort()).toEqual([
+      'Armenians', 'Bengalis', 'Berbers', 'Byzantines', 'Chinese', 'Danes', 'Italians',
+      'Japanese', 'Koreans', 'Malay', 'Persians', 'Portuguese', 'Romans', 'Saracens',
+      'Saxons', 'Shu', 'Spanish', 'Varangians', 'Vikings', 'Wei', 'Wu',
+    ]);
+    const totalLines = hitRows.reduce((s, r) => s + r.warshipBonusNote!.split('；').length, 0);
+    expect(totalLines).toBe(22);
+    expect(matrix.filter((r) => r.warshipBonusNote === null)).toHaveLength(35);
+    for (const row of hitRows) {
+      expect(row.warshipBonusNote, row.civEn).not.toMatch(/捕鱼船|渔船|运输船|贸易船|养鱼场/u);
+    }
   });
 
   it('retires d2/d2src, compares dropDeltaVsP50, distinguishes first vs next TC, and checks 52+4 siege vs generic TC', () => {
