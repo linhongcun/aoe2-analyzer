@@ -93,7 +93,7 @@ export function normalizeMiningDropOffBuilding(civ: string): {
     return {
       buildingId: 2556,
       nameZh: '聚落',
-      popBonus: 5,
+      popBonus: civ === 'Incas' ? 10 : 5,
       assumptionNoteZh: null,
     };
   }

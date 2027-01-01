@@ -170,7 +170,7 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       maxTimeSec: 1200,
       useConstructionTcTime: true,
       constructionTcBuildTime: 150,
-      buildingPop: { 82: 20, 1251: 20 },
+      buildingPop: {},
       naturalFood: { sheep: 8, boar: 0, berries: 0, deerCount: 0, animalFood: { sheep: 100, boar: 340, deer: 140 }, forageBushFood: 125, decay: { sheep: 0.1, boar: 0.12, berries: 0, deer: 0.12 } },
       farm: { woodCost: 60, buildTime: 15, baseCapacity: 175, techAdds: {}, upgradeMultiplier: 1, pendingReason: null },
       steadyProduction: [],
@@ -342,7 +342,7 @@ describe('沙盘物理经济底座校准（issue 2581）', () => {
       recordCashflow: true,
       useConstructionTcTime: true,
       constructionTcBuildTime: 150,
-      buildingPop: { 82: 20, 1251: 20 },
+      buildingPop: {},
       naturalFood: {
         sheep: 0,
         boar: 0,

@@ -1679,11 +1679,13 @@
           "type": "object",
           "properties": {
             "70": {"type": "integer", "minimum": 1},
+            "82": {"type": "integer", "minimum": 1},
             "109": {"type": "integer", "minimum": 1},
+            "1251": {"type": "integer", "minimum": 1},
             "1734": {"type": "integer", "minimum": 1},
             "2556": {"type": "integer", "minimum": 1}
           },
-          "required": ["70", "109", "1734", "2556"],
+          "required": ["70", "82", "109", "1251", "1734", "2556"],
           "additionalProperties": false
         },
         "civAdd": {

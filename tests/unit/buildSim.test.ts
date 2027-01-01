@@ -225,7 +225,7 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
       (r.cashflowEvents ?? []).filter((e) => e.kind === 'age_up_start').reduce((sum, e) => sum - e.delta.food, 0);
     expect(Math.round(ageFood(gRun) - ageFood(itRun))).toBe(Math.round(500 * 0.15) + Math.round(800 * 0.15));
     expect(itRun.steps.at(-1)!.stock.food).toBeGreaterThan(gRun.steps.at(-1)!.stock.food);
-    expect(run('Muisca').steps.at(-1)!.stock.gold - gRun.steps.at(-1)!.stock.gold).toBe(100);
+    expect(run('Muisca').steps.at(-1)!.stock.gold - gRun.steps.at(-1)!.stock.gold).toBe(110);
     expect(castle('Italians')).toBeLessThan(castle('Generic'));
   });
   it('初始资源：波斯 +50 食 +50 木只算一次；阿兹特克 +50 金；埃塞俄比亚暗黑无幻影起资、仅升封建赠 +100 食 +100 金', () => {

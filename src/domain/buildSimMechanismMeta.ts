@@ -11,7 +11,7 @@ import { georgianBuildOrder, georgianContext } from './georgianEconomy';
 import { gurjaraContext } from './gurjaraEconomy';
 import { jurchenContext } from './jurchenEconomy';
 import { khmerContext } from './khmerEconomy';
-import { mapucheBuildOrder, mapucheContext, type MapucheContext } from './mapucheEconomy';
+import { mapucheBuildOrder, mapucheContext, SETTLEMENT_CIV_SET, settlementBuildOrder, type MapucheContext } from './mapucheEconomy';
 import { polishBuildOrder, polishContext } from './polishEconomy';
 import { romanContext } from './romanEconomy';
 import { slavicContext } from './slavicEconomy';
@@ -40,6 +40,9 @@ export const CIV_MECHANISM_KEYS = Object.freeze([
   'Poles',
   'Gurjaras',
   'Mapuche',
+  'Incas',
+  'Muisca',
+  'Tupi',
   'Chinese',
   'Jurchens',
   'Portuguese',
@@ -82,6 +85,7 @@ export const mechanismContext = (eco: EcoData, civ?: string): MechanismContext =
 export function prepareMechanismBuildOrder(order: BuildOrder, civ: string, eco: EcoData): BuildOrder {
   if (civ === 'Poles') return polishBuildOrder(order, civ, eco);
   if (civ === 'Mapuche') return mapucheBuildOrder(order, civ, eco);
+  if (SETTLEMENT_CIV_SET.has(civ)) return settlementBuildOrder(order, civ, eco);
   if (civ === 'Armenians') return armenianBuildOrder(order, civ, eco);
   if (civ === 'Georgians') return georgianBuildOrder(order, civ, eco);
   return order;

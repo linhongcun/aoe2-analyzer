@@ -278,10 +278,10 @@ describe('市场同源结算、机制注册表、可行性与时间线布局', (
   });
 
   it('机制注册表、来源原子性、开局可行性（56×8）与时间线布局坐标', () => {
-    const MECHS = ['Romans', 'Poles', 'Gurjaras', 'Mapuche', 'Chinese', 'Jurchens', 'Portuguese', 'Shu', 'Malians', 'Varangians', 'Tatars', 'Mayans', 'Franks', 'Sicilians', 'Wei', 'Bengalis', 'Armenians', 'Georgians', 'Slavs', 'Khmer'];
+    const MECHS = ['Romans', 'Poles', 'Gurjaras', 'Mapuche', 'Incas', 'Muisca', 'Tupi', 'Chinese', 'Jurchens', 'Portuguese', 'Shu', 'Malians', 'Varangians', 'Tatars', 'Mayans', 'Franks', 'Sicilians', 'Wei', 'Bengalis', 'Armenians', 'Georgians', 'Slavs', 'Khmer'];
     expect([Object.isFrozen(CIV_MECHANISM_KEYS), Object.isFrozen(CIV_NOTES_KEYS)]).toEqual([true, true]);
     expect([...CIV_MECHANISM_KEYS].sort()).toEqual([...MECHS].sort());
-    expect([...CIV_NOTES_KEYS].sort()).toEqual(MECHS.filter((c) => c !== 'Portuguese' && c !== 'Franks').sort());
+    expect([...CIV_NOTES_KEYS].sort()).toEqual(MECHS.filter((c) => !['Portuguese', 'Franks', 'Incas', 'Muisca', 'Tupi'].includes(c)).sort());
 
     const boom = buildOrders.find((b) => b.id === 'fast-castle-boom')!;
     const bad = structuredClone(E);

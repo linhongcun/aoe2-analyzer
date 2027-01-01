@@ -35,7 +35,7 @@ const openFor = (civ: string, config: InitialSetupConfig, effectiveMapId: 'nomad
 
 const tcCustom = (opening: ReturnType<typeof resolveOpeningState>): CustomSimOptions => ({
   targetAge: 2, skipErrorBand: true, maxTimeSec: 1200, useConstructionTcTime: true, constructionTcBuildTime: 150,
-  buildingPop: { 82: 20, 1251: 20 },
+  buildingPop: {},
   naturalFood: { sheep: 8, boar: 0, berries: 0, deerCount: 0, animalFood: { sheep: 100, boar: 340, deer: 140 }, forageBushFood: 125, decay: { sheep: 0.1, boar: 0.12, berries: 0, deer: 0.12 } },
   farm: { woodCost: 60, buildTime: 15, baseCapacity: 175, techAdds: {}, upgradeMultiplier: 1, pendingReason: null },
   steadyProduction: [], trainingSites: {}, builderPlans: [{ buildingId: 109, builders: 3, fromPriority: ['sheep', 'hunt', 'wood'], returnPlan: { sheep: 3 } }],

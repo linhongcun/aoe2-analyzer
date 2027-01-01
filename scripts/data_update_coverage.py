@@ -368,11 +368,70 @@ def context_prefixes(source: str) -> list[str]:
 
 
 def mechanism_keys(source: str) -> list[str]:
-    start = source.find('export const CIV_MECHANISMS')
-    end = source.find('export const CIV_MECHANISM_KEYS')
-    if start < 0 or end < start:
+    match = re.search(r'^export const CIV_MECHANISMS\b[^=]*=\s*\{', source, re.M)
+    if not match:
         raise ValueError('找不到 CIV_MECHANISMS')
-    return re.findall(r'^  ([A-Z][A-Za-z0-9]*): ', source[start:end], re.M)
+    keys: list[str] = []
+    i, n = match.end(), len(source)
+    depth = 1
+    expect_key = True
+    while i < n and depth > 0:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ''
+        if ch == '/' and nxt == '/':
+            end = source.find('\n', i + 2)
+            i = n if end < 0 else end + 1
+            continue
+        if ch == '/' and nxt == '*':
+            end = source.find('*/', i + 2)
+            if end < 0:
+                raise ValueError('找不到 CIV_MECHANISMS')
+            i = end + 2
+            continue
+        if ch in ("'", '"', '`'):
+            quote = ch
+            i += 1
+            while i < n:
+                if source[i] == '\\':
+                    i += 2
+                    continue
+                if source[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            else:
+                raise ValueError('找不到 CIV_MECHANISMS')
+            continue
+        if ch == '{':
+            depth += 1
+            expect_key = False
+            i += 1
+            continue
+        if ch == '}':
+            depth -= 1
+            i += 1
+            continue
+        if depth == 1:
+            if ch == ',':
+                expect_key = True
+                i += 1
+                continue
+            if expect_key and (ch.isalpha() or ch == '_'):
+                start = i
+                while i < n and (source[i].isalnum() or source[i] == '_'):
+                    i += 1
+                ident = source[start:i]
+                j = i
+                while j < n and source[j] in ' \t\r\n':
+                    j += 1
+                if j < n and source[j] == ':' and ident[0].isupper():
+                    keys.append(ident)
+                expect_key = False
+                continue
+        i += 1
+    if depth != 0 or not keys:
+        raise ValueError('找不到 CIV_MECHANISMS')
+    return keys
 
 
 def economy_imports(source: str) -> list[str]:

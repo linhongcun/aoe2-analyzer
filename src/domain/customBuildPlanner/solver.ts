@@ -117,7 +117,7 @@ export function solveCustomBuildPlan(ctx: CustomBuildPlannerContext, rawGoal: Cu
   const upgrades = buildUpgradeData(ctx);
   const constructionTcTime = constructionTownCenterBuildTime() ?? 150;
   const buildingPop = Object.fromEntries(
-    ctx.core.buildings.filter((b) => ![70, 109, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
+    ctx.core.buildings.filter((b) => ![70, 82, 109, 1251, 1734, 2556].includes(b.id) && (b.pop ?? 0) > 0).map((b) => [b.id, b.pop ?? 0]),
   );
   const buildingAgeMap = Object.fromEntries(ctx.core.buildings.map((b) => [b.id, goal.civ === 'Generic' ? b.age : buildingAge(b, goal.civ, ctx.trees)]));
   const startVils = startVillagersFor(goal.civ, goal.opening);

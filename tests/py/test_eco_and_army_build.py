@@ -186,8 +186,9 @@ class EcoAndArmyBuildTests(unittest.TestCase):
 
     def test_eco_building_pop_exact_and_fail_closed(self):
         bp = self.checked_eco['buildingPop']
-        self.assertEqual(bp['base'], {'70': 5, '109': 5, '1734': 5, '2556': 5})
+        self.assertEqual(bp['base'], {'70': 5, '82': 20, '109': 5, '1251': 20, '1734': 5, '2556': 5})
         self.assertEqual(bp['civAdd'], {'Incas': {'tech': 495, 'effectId': 550, 'buildings': {'70': 5, '2556': 5}}})
+        eco_build.validate_building_pop(bp)
 
         # 反例 1：篡改 Tech 495 归属文明
         m_civ = copy.deepcopy(self.data)
@@ -228,8 +229,14 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _export_eco(m_unknown)
 
-        # 团队加成码头人口（Dravidians Effect 839）精确值与 4 条 fail-closed 负例
-        self.assertEqual(bp['team'], {'Dravidians': {'1189': 5, '133': 5, '45': 5, '47': 5, '51': 5}})
+        # 团队加成建筑人口（达罗毗荼 Eff 839 + 斯拉夫 Tech 721/Eff 758 + 图皮 Tech 1403/Eff 1403）精确值与 fail-closed 负例
+        self.assertEqual(bp['team'], {
+            'Dravidians': {'1189': 5, '133': 5, '45': 5, '47': 5, '51': 5},
+            'Slavs': {'10': 5, '101': 5, '12': 5, '132': 5, '14': 5, '150': 5, '153': 5, '20': 5, '49': 5, '498': 5, '86': 5, '87': 5},
+            'Tupi': {'1251': 10, '1665': 10, '234': 10, '235': 10, '236': 10, '79': 10, '82': 10},
+        })
+        self.assertNotIn('82', bp['team']['Slavs'])
+        self.assertNotIn('598', bp['team']['Tupi'])
         dr_id = next(i for i, c in enumerate(self.data['Civs']) if c.get('Name') == 'Dravidians')
         dr_eff = self.data['Civs'][dr_id]['TeamBonusID']
         # 团队负例 1：非 Type=0 命令
@@ -256,6 +263,56 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         m_t_dup['Effects'][dr_eff]['EffectCommands'].append({'Type': 0, 'A': 45, 'B': -1, 'C': 21, 'D': 5.0})
         with self.assertRaises(ValueError):
             _export_eco(m_t_dup)
+
+        # 轨 2 负例（含排雷 #10 d721）：D 等于基值 / 重复目标 / 非法空类交集 / 未登记自动团队科技 / Tech 721 EffectID=-1
+        m_t_eq = copy.deepcopy(self.data)
+        e1403 = m_t_eq['Techs'][1403]['EffectID']
+        for cmd in m_t_eq['Effects'][e1403]['EffectCommands']:
+            if cmd.get('A') == 82 and cmd.get('C') == 21:
+                cmd['D'] = 20.0
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_eq)
+
+        m_t_tdup = copy.deepcopy(self.data)
+        e1403 = m_t_tdup['Techs'][1403]['EffectID']
+        m_t_tdup['Effects'][e1403]['EffectCommands'].append({'Type': 10, 'A': 79, 'B': -1, 'C': 21, 'D': 10.0})
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_tdup)
+
+        m_t_empty = copy.deepcopy(self.data)
+        e1403 = m_t_empty['Techs'][1403]['EffectID']
+        for cmd in m_t_empty['Effects'][e1403]['EffectCommands']:
+            if cmd.get('A') == -1 and cmd.get('B') == 52:
+                cmd['B'] = 999
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_empty)
+
+        m_t_unreg = copy.deepcopy(self.data)
+        m_t_unreg['Effects'].append({'Name': 'FakeTeamPop', 'EffectCommands': [{'Type': 10, 'A': 12, 'B': -1, 'C': 21, 'D': 5.0}]})
+        m_t_unreg['Techs'].append({
+            'Name': 'FakeTeamPopTech',
+            'EffectID': len(m_t_unreg['Effects']) - 1,
+            'Civ': 1,
+            'RequiredTechs': [-1] * 6,
+            'RequiredTechCount': 0,
+            'ResearchLocation': -1,
+            'ResearchAt': [],
+            'ResearchTime': 0,
+            'Cost': [],
+        })
+        with self.assertRaises(ValueError):
+            _export_eco(m_t_unreg)
+
+        d721 = copy.deepcopy(self.data)
+        d721['Techs'][721]['EffectID'] = -1
+        with self.assertRaises(ValueError):
+            eco_build.validate_building_pop(json.loads(_export_eco(d721)[0])['buildingPop'])
+
+        # 未登记正人口目录建筑 fail-closed
+        m_cat = copy.deepcopy(self.data)
+        m_cat['Civs'][1]['Units'][1665]['PopSpace'] = 5.0
+        with self.assertRaises(ValueError):
+            _export_eco(m_cat)
 
     def test_army_research_build_team_disables_enables_and_dead_tech_stripping(self):
         units = json.loads((ROOT / 'data/game/units.json').read_text(encoding='utf-8'))

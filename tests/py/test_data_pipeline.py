@@ -174,6 +174,22 @@ class DataPipelineTests(unittest.TestCase):
         m_dual['costBonuses']['status'] = 'current-dual-track'
         self.assertTrue(any('unified-cost-policy' in e for e in coverage.check(ROOT, manifest=m_dual)))
         self.assertTrue(any('ghostEconomy.ts' in e for e in coverage.check(ROOT, extra_economy=['ghostEconomy.ts'])))
+        sample_mech = (
+            'export const CIV_MECHANISMS: Readonly<Record<string, object>> = {\n'
+            '  // FakeComment: { }\n'
+            '  /* BlockComment: { Alpha: {} } */\n'
+            '  Alpha: { label: "NotKey: { } \\"}", nested: { Inner: 1 } },\n'
+            '  Beta: { note: `x}y` },\n'
+            '};\n'
+        )
+        self.assertEqual(coverage.mechanism_keys(sample_mech), ['Alpha', 'Beta'])
+        for bad_mech in (
+            'export const OTHER = { Alpha: {} };\n',
+            'export const CIV_MECHANISMS = {\n  Alpha: { nested: {} },\n',
+            'export const CIV_MECHANISMS = {};\n',
+        ):
+            with self.subTest(bad_mech=bad_mech), self.assertRaisesRegex(ValueError, '找不到 CIV_MECHANISMS'):
+                coverage.mechanism_keys(bad_mech)
         src_du = (ROOT / 'scripts/data_update.py').read_text(encoding='utf-8').replace('check=True', 'check=False')
         self.assertTrue(any('失败即停' in e for e in coverage.check(ROOT, sources={'scripts/data_update.py': src_du})))
         # P2-1：civs_build 静默改写、eco_build 未登记 *_CONTEXT_TECHS 与成本策略漂移负例

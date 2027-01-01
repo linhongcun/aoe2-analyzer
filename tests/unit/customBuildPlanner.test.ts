@@ -40,7 +40,7 @@ const makeOrder = (steps: BuildOrder['steps'], targetAge: 2 | 3, targetVils: num
 });
 const baseCustom = (patch: Partial<CustomSimOptions> = {}): CustomSimOptions => ({
   targetAge: 2, skipErrorBand: true, maxTimeSec: 1200, useConstructionTcTime: true, constructionTcBuildTime: 150,
-  buildingPop: { 82: 20, 1251: 20 }, naturalFood: nf(),
+  buildingPop: {}, naturalFood: nf(),
   farm: { woodCost: 60, buildTime: 15, baseCapacity: 175, techAdds: { '14': 75, '13': 125, '12': 175 }, upgradeMultiplier: 1, pendingReason: null },
   steadyProduction: [], trainingSites: {}, builderPlans: [], initialCompletedTechs: [], ...patch,
 });

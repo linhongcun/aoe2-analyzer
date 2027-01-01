@@ -19,6 +19,9 @@ import {
   mapucheNotes,
   mapucheRowAllowed,
   MAPUCHE_MODEL_NOTE,
+  settlementBuildOrder,
+  settlementResearchSites,
+  settlementBuildingReady,
 } from './mapucheEconomy';
 /** Declarative extension points for opening mechanics; source guards remain explicit and fail closed. */
 import type { BuildOrder } from './buildOrder';
@@ -42,7 +45,7 @@ import {
   ARMENIAN_RESEARCH_NOTE,
 } from './armenianEconomy';
 import { georgianAssumption, georgianContext, georgianBuildOrder } from './georgianEconomy';
-import { slavicContext, slavicFarmRate, slavicHasFarmAssignment, SLAVIC_FARM_NOTE, SLAVIC_FARM_DETAIL, SLAVIC_TEAM_NOTE } from './slavicEconomy';
+import { slavicContext, slavicFarmRate, slavicHasFarmAssignment, SLAVIC_FARM_NOTE, SLAVIC_FARM_DETAIL } from './slavicEconomy';
 import { khmerContext, khmerRowClass, khmerFarmRate, khmerBuildingReady, khmerModel } from './khmerEconomy';
 import { chineseContext, chinesePopulation, chineseStartingVillagers, chineseRowAllowed, chineseModel } from './chineseEconomy';
 import { jurchenContext, jurchenNotes, jurchenRowClass, JURCHEN_RESEARCH_NOTE } from './jurchenEconomy';
@@ -102,6 +105,12 @@ interface CivMechanism {
   assumptions?: (input: Assumptions) => string[];
 }
 const knightNote = (bo: BuildOrder, note: string) => (bo.id === 'fast-castle-knights' ? [note] : []);
+const SETTLEMENT_MECHANISM: CivMechanism = {
+  source: CURRENT_MODEL_SOURCE,
+  prepare: settlementBuildOrder,
+  buildingReady: settlementBuildingReady,
+  researchSites: settlementResearchSites,
+};
 /** Numbers are source identities, not copied gameplay multipliers: actual values still come from eco. */
 export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
   Romans: {
@@ -140,6 +149,9 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     atomicGather: true,
     assumptions: ({ eco, bo }) => (mapucheContext(eco).complete ? [...mapucheNotes(eco, bo.id), MAPUCHE_MODEL_NOTE] : []),
   },
+  Incas: SETTLEMENT_MECHANISM,
+  Muisca: SETTLEMENT_MECHANISM,
+  Tupi: SETTLEMENT_MECHANISM,
   Chinese: {
     source: CURRENT_MODEL_SOURCE,
     civContext: chineseModel.context,
@@ -220,9 +232,8 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     context: (eco) => ({ slavs: slavicContext(eco) }),
     atomicGather: true,
     farmRate: (scope, average) => (scope.slavs?.physical ? slavicFarmRate(scope.slavs, average) : undefined),
-    assumptions: ({ eco, bo, params }) => [
+    assumptions: ({ eco, bo }) => [
       ...(slavicContext(eco).physical && slavicHasFarmAssignment(bo) ? [SLAVIC_FARM_NOTE, SLAVIC_FARM_DETAIL] : []),
-      ...(params.team ? [SLAVIC_TEAM_NOTE] : []),
     ],
   },
   Khmer: {
@@ -342,8 +353,9 @@ export function resolveBuilderMultiplier(scope: Scope, rows: readonly EffectRow[
  */
 export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: number, scope?: Scope, team = false): number {
   const bp = eco.buildingPop;
-  const civAdd = bp?.civAdd?.[civ]?.buildings?.[String(buildingId)] ?? 0;
-  const teamAdd = team ? (bp?.team?.[civ]?.[String(buildingId)] ?? 0) : 0;
+  const key = String(buildingId);
+  const civAdd = bp?.civAdd?.[civ]?.buildings?.[key] ?? 0;
+  const teamAdd = team ? (bp?.team?.[civ]?.[key] ?? 0) : 0;
   if (buildingId === 70) return (bp?.base?.['70'] ?? 5) + civAdd + teamAdd;
   if (buildingId === 2556) {
     if (civ === 'Mapuche' && scope) return (civMechanism(civ).buildingPopulation?.(scope, 2556) ?? 0) + teamAdd;
@@ -353,5 +365,9 @@ export function resolveCivBuildingPop(eco: EcoData, civ: string, buildingId: num
     if (scope) return (civMechanism(civ).townCenterPopulation?.(scope) ?? (bp?.base?.['109'] ?? 5)) + teamAdd;
     return (bp?.base?.['109'] ?? 5) + teamAdd;
   }
-  return (scope ? (civMechanism(civ).buildingPopulation?.(scope, buildingId) ?? 0) : 0) + teamAdd;
+  if (civ === 'Poles' && scope && (buildingId === 1734 || buildingId === 1711 || buildingId === 1720)) {
+    return (civMechanism(civ).buildingPopulation?.(scope, buildingId) ?? 0) + civAdd + teamAdd;
+  }
+  const mechPop = scope ? civMechanism(civ).buildingPopulation?.(scope, buildingId) : undefined;
+  return (mechPop || (bp?.base?.[key] ?? 0)) + civAdd + teamAdd;
 }
