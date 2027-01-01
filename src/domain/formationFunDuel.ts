@@ -22,6 +22,7 @@ import {
 } from './formationFunScale';
 import { makeSimContext } from './simulator';
 import { evaluateTrainTotal, type TrainTotalEvaluation } from './trainTotal';
+import { unitCost } from './unitCost';
 
 export {
   FUN_CATEGORY_META,
@@ -171,7 +172,7 @@ export async function projectFunFormation(
     const b = catalog.core.buildingById[slot.bid];
     const baseCost: Record<string, number> = {};
     if (b?.cost) {
-      for (const [k, v] of Object.entries(b.cost)) {
+      for (const [k, v] of Object.entries(unitCost(b, civ, route.age).discount.cost)) {
         if (typeof v === 'number' && v > 0) baseCost[k] = v;
       }
     }

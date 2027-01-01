@@ -8,8 +8,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { allFunFormationEntries, findFormationRoute } from '../../src/domain/civFormations';
+import { discountedCost } from '../../src/domain/costDiscount';
 import { projectFunFormation } from '../../src/domain/formationFunDuel';
+import { explainGeneralGarrison } from '../../src/domain/garrison/calculate';
+import { getGarrisonTechs } from '../../src/domain/garrison/techFilter';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { unitCost } from '../../src/domain/unitCost';
 import { civs } from '../../src/data';
 import { FormationFunDetailCard } from '../../src/features/formations/components/FormationFunDetailCard';
 import { FormationModeBar } from '../../src/features/formations/components/FormationModeBar';
@@ -241,5 +245,91 @@ describe('issue 2744: FormationModeBar 趣味合集本页隐藏同名自链接',
     );
     expect(invalidHtml).toContain('data-testid="fm-recover-fun"');
     expect(invalidHtml).toContain('href="/formations?mode=fun"');
+  });
+});
+
+describe('issue 2774: 趣味阵地建筑折后参考价与驻军文案核对', () => {
+  it('unitCost(...).discount.cost 与 discountedCost(...).cost 在 56×9×4 = 2,016 次对照中完全相等且可建折价 30 组', () => {
+    const bids = [109, 79, 234, 235, 236, 82, 1251, 1665, 1806];
+    let total = 0;
+    let buildable = 0;
+    const byCiv: Record<string, number> = {};
+    for (const c of civs) {
+      for (const bid of bids) {
+        const b = CORE_CATALOG.core.buildingById[bid]!;
+        for (const age of [1, 2, 3, 4] as const) {
+          total += 1;
+          const viaUnitCost = unitCost(b, c.en, age).discount.cost;
+          const viaDiscounted = discountedCost(b, c.en, age).cost;
+          expect(viaUnitCost, `${c.en}-${bid}-A${age}`).toEqual(viaDiscounted);
+          if (b.civs.includes(c.en) && b.age <= age) {
+            buildable += 1;
+            if (JSON.stringify(viaUnitCost) !== JSON.stringify(b.cost)) {
+              byCiv[c.en] = (byCiv[c.en] ?? 0) + 1;
+            }
+          }
+        }
+      }
+    }
+    expect(total).toBe(2016);
+    expect(buildable).toBe(668);
+    expect(byCiv).toEqual({ Britons: 2, Bulgarians: 4, Franks: 2, Incas: 12, Malians: 10 });
+  });
+
+  it('全部 10 条路线 15 槽仅输出正值折后价，马里 TC 为 234 木 / 100 石且零值键不输出', async () => {
+    let slotCount = 0;
+    let discountedSlots = 0;
+    for (const { civ, route } of allFunFormationEntries()) {
+      const preview = await projectFunFormation(civ, route, CORE_CATALOG);
+      expect(preview.buildings.length).toBe(route.duelBuildings?.length ?? 0);
+      for (const slot of preview.buildings) {
+        slotCount += 1;
+        const raw = CORE_CATALOG.core.buildingById[slot.bid]!;
+        const expectedPositive: Record<string, number> = {};
+        for (const [k, v] of Object.entries(unitCost(raw, civ, route.age).discount.cost)) {
+          if (typeof v === 'number' && v > 0) expectedPositive[k] = v;
+        }
+        expect(slot.baseCost, `${civ}-${route.id}-${slot.bid}`).toEqual(expectedPositive);
+        for (const val of Object.values(slot.baseCost)) expect(val).toBeGreaterThan(0);
+        const rawPositive: Record<string, number> = {};
+        for (const [k, v] of Object.entries(raw.cost)) {
+          if (typeof v === 'number' && v > 0) rawPositive[k] = v;
+        }
+        if (JSON.stringify(slot.baseCost) !== JSON.stringify(rawPositive)) {
+          discountedSlots += 1;
+          expect([civ, route.id, slot.bid]).toEqual(['Malians', 'malians-fun-tigui-tc-push', 109]);
+          expect(slot.baseCost).toEqual({ Wood: 234, Stone: 100 });
+        }
+        if ((civ === 'Teutons' && slot.bid === 82) || (civ === 'Byzantines' && slot.bid === 236)) {
+          expect(slot.baseCost).not.toHaveProperty('Wood');
+        }
+      }
+    }
+    expect(slotCount).toBe(15);
+    expect(discountedSlots).toBe(1);
+  });
+
+  it('西西里城楼与保加利亚营垒趣味阵地 when 文案精确匹配 explainGeneralGarrison 实算', async () => {
+    const sicRoute = findFormationRoute('Sicilians', 'sicilians-fun-donjon-serjeant')!;
+    const bulRoute = findFormationRoute('Bulgarians', 'bulgarians-fun-krepost-konnik')!;
+    expect(sicRoute.when).toBe('两座前线城楼各驻五名劲弩手补强齐射（满科单楼七箭，满驻十名十一箭），配三十名精锐萨金特卫兵顶前线抗伤。');
+    expect(bulRoute.when).toBe('前线营垒自带五箭，驻十名精锐保加利亚骑兵作伏兵（不增弹）待爆楼弹出接战，马镫大幅提升攻速。');
+
+    const sicPrev = await projectFunFormation('Sicilians', sicRoute, CORE_CATALOG);
+    const bulPrev = await projectFunFormation('Bulgarians', bulRoute, CORE_CATALOG);
+    const donjon = CORE_CATALOG.core.buildingById[1665]!;
+    const krepost = CORE_CATALOG.core.buildingById[1251]!;
+
+    const sicAvail = new Set(getGarrisonTechs(CORE_CATALOG, donjon, { civ: 'Sicilians', age: 4, techs: [], rows: [{ unitId: 492, count: '5', entry: 'enter' }] }).map((t) => t.id));
+    const sicTechs = sicPrev.aTechIds.filter((id) => sicAvail.has(id));
+    const sic5 = explainGeneralGarrison(CORE_CATALOG, donjon, { civ: 'Sicilians', age: 4, techs: sicTechs, rows: [{ unitId: 492, count: '5', entry: 'enter' }] });
+    const sic10 = explainGeneralGarrison(CORE_CATALOG, donjon, { civ: 'Sicilians', age: 4, techs: sicTechs, rows: [{ unitId: 492, count: '10', entry: 'enter' }] });
+    expect([sic5.errors, sic5.totalProjectiles, sic5.maxProjectiles]).toEqual([[], 7, 12]);
+    expect([sic10.errors, sic10.totalProjectiles, sic10.maxProjectiles]).toEqual([[], 11, 12]);
+
+    const bulAvail = new Set(getGarrisonTechs(CORE_CATALOG, krepost, { civ: 'Bulgarians', age: 4, techs: [], rows: [{ unitId: 1227, count: '10', entry: 'enter' }] }).map((t) => t.id));
+    const bulTechs = bulPrev.aTechIds.filter((id) => bulAvail.has(id));
+    const bul10 = explainGeneralGarrison(CORE_CATALOG, krepost, { civ: 'Bulgarians', age: 4, techs: bulTechs, rows: [{ unitId: 1227, count: '10', entry: 'enter' }] });
+    expect([bul10.errors, bul10.totalProjectiles, bul10.maxProjectiles, bul10.garrisonPower]).toEqual([[], 5, 21, 0]);
   });
 });
