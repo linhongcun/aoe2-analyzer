@@ -3,7 +3,7 @@
  * Intentionally named civEvaluationNavalEco.ts (NOT *Economy.ts) per data_update_coverage.py rule.
  * Pure data-driven, zero civ-name hardcoding.
  */
-import { militaryTechAge } from './availabilityAge';
+import { earlyEcoGatherTechAge, militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { buildingRankCategory } from './buildingCivRankMeta';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
 import { garrisonArrowsFor } from './civEvaluationDefense';
@@ -61,7 +61,8 @@ export function evaluateNavalWaterEcoAxis(
       activeEffects.filter((e) => e.kind === 'attr' && e.target === target && e.attr === attr && e.op === 'mul' && typeof e.v === 'number').reduce((m, e) => m * (e.v as number), 1);
 
     // Pillar A: Water Fishing & Fish Traps (0..3.4)
-    const has65 = age >= 3 && st['t65'] === 1;
+    const t65 = ctx.core.techById[65];
+    const has65 = st['t65'] === 1 && t65 != null && earlyEcoGatherTechAge(t65, c.en, true) <= age;
     let pA = (st['t906'] === 1 ? 0.35 : 0) + (has65 ? 0.35 : 0);
     const fishWorkMul = mulAttr('class:21', 'workRate'), fishSpeedMul = mulAttr('class:21', 'speed'), trapCostMul = mulAttr('unit:199', 'cost');
     const fishCarryAdd = activeEffects.filter((e) => e.kind === 'attr' && e.target === 'class:21' && e.attr === 'carry' && e.op === 'add' && typeof e.v === 'number').reduce((s, e) => s + (e.v as number), 0);
@@ -94,7 +95,9 @@ export function evaluateNavalWaterEcoAxis(
       const foodPart = trapFoodSet ? `储量 ${Math.round(trapFoodSet)} 食物（${fmtTrim(mult)} 倍）` : '';
       addF(costPart && foodPart ? `${costPart}且${foodPart}` : costPart || `养鱼场${foodPart}`);
     }
-    const fishTechDiscounts = [906, ...(age >= 3 ? [65] : [])].filter((tid) => techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99);
+    const fishTechDiscounts = [906, ...(has65 ? [65] : [])].filter(
+      (tid) => st['t' + tid] === 1 && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99,
+    );
     if (fishTechDiscounts.length > 0) {
       pA += Math.min(0.35, fishTechDiscounts.length * 0.18);
       addF(`渔业科技费用折价（${fishTechDiscounts.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}）`);
@@ -116,16 +119,21 @@ export function evaluateNavalWaterEcoAxis(
     }
 
     for (const d of DAT.costDiscounts[c.en] ?? []) {
-      let bestDrop = 0, shipHits = 0, isGoldOnly = false;
+      let bestDrop = 0, rawShipHits = 0, isGoldOnly = false;
       for (const g of d.groups) {
         const ships = g.units.filter((uid) => ALL_COMBAT_SHIP_IDS.has(uid));
         if (!ships.length) continue;
+        const activeOwnedShips = ships.filter((uid) => {
+          const u = ctx.core.unitById[uid];
+          return Boolean(u && u.civs.includes(c.en) && trainingUnitAge(c.en, u.id, u.age) <= age);
+        });
+        if (!activeOwnedShips.length) continue;
         const drop = Math.max(0, 1 - tierAtAge(g.tiers, age));
         if (drop > bestDrop) { bestDrop = drop; isGoldOnly = g.res.length === 1 && g.res[0] === 'Gold'; }
-        shipHits += ships.length;
+        rawShipHits += ships.length;
       }
-      if (!shipHits || bestDrop <= 0.01) continue;
-      pB += shipHits >= 15 ? Math.min(1.15, bestDrop * (isGoldOnly ? 4.4 : 5.4)) : Math.min(0.45, bestDrop * 2.0);
+      if (!rawShipHits || bestDrop <= 0.01) continue;
+      pB += rawShipHits >= 15 ? Math.min(1.15, bestDrop * (isGoldOnly ? 4.4 : 5.4)) : Math.min(0.45, bestDrop * 2.0);
       const indexedBon = typeof d.idx === 'number' ? c.bon[d.idx] : undefined;
       const line = indexedBon && NAVAL_DISCOUNT_LINE_RE.test(indexedBon) ? indexedBon : c.bon.find((b) => /战船|船只/.test(b));
       addF(line ? `造船费用折价：${line}` : `战船造价折价（最高 -${Math.round(bestDrop * 100)}%）`);
@@ -138,7 +146,11 @@ export function evaluateNavalWaterEcoAxis(
     if (st['t1404'] === 1 && t1404 && t1404.civs.includes(c.en) && militaryTechAge(c.en, 1404, t1404.age) <= age) { pB += 0.65; addF(`独特科技「${t1404.zh}」（全船坞单位建造提速 +33%）`); }
     const freeNavalIds = (GARRISON_TECH_DATA.civs[c.en]?.free ?? []).filter((tid) => { const t = ctx.core.techById[tid]; return poolTechs.includes(tid) && !!t && militaryTechAge(c.en, tid, t.age) <= age; });
     if (freeNavalIds.length > 0) { pB += Math.min(0.85, freeNavalIds.length * 0.42); addF(`免费海战科技：${freeNavalIds.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}`); }
-    const arDiscounted = (age === 4 ? [...poolTechs, 376] : [...poolTechs]).filter((tid) => !freeNavalIds.includes(tid) && !fishTechDiscounts.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99);
+    // Tech 376 (Elite Cannon Galleon upgrade) lives on unit slot u691 in trees.json rather than t376.
+    const isOwnedDiscountTech = (tid: number) => (tid === 376 ? st['u691'] === 1 : st['t' + tid] === 1);
+    const arDiscounted = (age === 4 ? [...poolTechs, 376] : [...poolTechs]).filter(
+      (tid) => isOwnedDiscountTech(tid) && !freeNavalIds.includes(tid) && !fishTechDiscounts.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99,
+    );
     if (arDiscounted.length > 0) { pB += Math.min(1.05, 0.22 + arDiscounted.length * 0.08); addF(`海战/码头相关科技费用折价（${arDiscounted.length} 项）`); }
     const res85Vals = activeEffects.filter((e) => e.kind === 'res' && e.res === 85 && typeof e.v === 'number' && e.v < 0.99).map((e) => e.v as number);
     if (res85Vals.length > 0) { const minV = Math.min(...res85Vals); pB += Math.min(0.75, (1 - minV) * 4.5); addF(`全科技费用 -${Math.round((1 - minV) * 100)}%`); }

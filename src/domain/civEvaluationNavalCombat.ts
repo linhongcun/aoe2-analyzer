@@ -12,9 +12,10 @@ import {
   evalClamp, evalQuantile, evalRankPercentile, evalRound1,
   type ArmyResearchLite, type CivEvalContext, type EvalAge, type NavalCombatAxisEvidence, type NavalCombatAxisKey, type UnitRankCache,
 } from './civEvaluationTypes';
-import { modeledFullProjectiles } from './duelFighter';
+import { modeledFullProjectiles, type FighterSecondaryVolley } from './duelFighter';
 import { detectUnitUnmodeled } from './duelUnmodeled';
 import { TECH_EFFECTS } from './effects';
+import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { civStatus, simulate, type SimContext } from './simulator';
 import type { Civ, Tech, Unit } from './types';
 import type { UnitCivRankMissingTech, UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
@@ -70,18 +71,29 @@ function effectiveNavalMissingCount(u: Unit, res: UnitCivRankResult, row: UnitCi
 
 const geoProd = (terms: readonly (readonly [number, number])[]) => terms.reduce((p, [v, e]) => p * Math.pow(v, e), 1);
 
+function secondaryNavalDps(secV: FighterSecondaryVolley | undefined): number {
+  if (!secV || secV.count <= 0) return 0;
+  const pierce = Math.max(0, (secV.attack['穿刺'] ?? 0) - 5);
+  const melee = Math.max(0, secV.attack['近战'] ?? 0);
+  const ship = Math.max(0, secV.attack['船只'] ?? 0);
+  return (secV.count * secV.acc * Math.max(1, pierce + melee + ship)) / Math.max(0.15, secV.effectiveCycleRof);
+}
+
 /** Deterministic full-tech naval unit combat power scalar (TRD R2 §3.2). */
-export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: UnitCivRankRow, bonus: Record<string, number>): number {
+export function computeNavalUnitPower(
+  axis: NavalCombatAxisKey, u: Unit, row: UnitCivRankRow, bonus: Record<string, number>, secondaryVolley?: FighterSecondaryVolley,
+): number {
   const cost = Math.max(40, row.totalCost), gold = Math.max(20, row.gold), bt = Math.max(10, row.bt);
   const atk = row.atk ?? 0, rof = Math.max(0.15, row.rof ?? 2), dps = row.dps ?? atk / rof, rng = row.rng ?? 0;
   const bShip = Math.max(0, bonus['船只'] ?? 0, bonus['远程战船'] ?? 0, bonus['喷火船'] ?? 0, bonus['重型战舰'] ?? 0, bonus['渔船'] ?? 0);
   const bBldg = Math.max(0, bonus['标准建筑'] ?? 0, bonus['所有建筑'] ?? 0, bonus['石质防御'] ?? 0, bonus['城堡'] ?? 0);
   const proj = axis === 'galley' || axis === 'hulk' ? modeledFullProjectiles(u) : 1;
+  const secDps = axis === 'galley' || axis === 'hulk' ? secondaryNavalDps(secondaryVolley) : 0;
   const spd = Math.max(0.5, row.spd);
 
   if (axis === 'galley') {
     const D = row.hp * (1 + 0.04 * row.ma + 0.11 * row.pa);
-    const oEff = ((0.55 * atk + 0.45 * Math.max(1, atk - 5) + 0.28 * bShip) * proj) / rof;
+    const oEff = ((0.55 * atk + 0.45 * Math.max(1, atk - 5) + 0.28 * bShip) * proj) / rof + secDps;
     return geoProd([[Math.max(1, D), 0.32], [Math.max(0.1, oEff), 0.42], [Math.max(4, rng), 0.36], [spd, 0.24], [120 / cost, 0.3], [30 / gold, 0.14], [27 / bt, 0.08]]);
   }
   if (axis === 'fire') {
@@ -89,7 +101,7 @@ export function computeNavalUnitPower(axis: NavalCombatAxisKey, u: Unit, row: Un
     return geoProd([[Math.max(1, D), 0.36], [Math.max(0.1, O), 0.4], [Math.max(1.5, rng), 0.24], [spd, 0.28], [120 / cost, 0.28], [45 / gold, 0.12], [27 / bt, 0.08]]);
   }
   if (axis === 'hulk') {
-    const D = row.hp * (1 + 0.09 * row.ma + 0.1 * row.pa), O = (dps + (0.2 * bShip) / rof) * proj;
+    const D = row.hp * (1 + 0.09 * row.ma + 0.1 * row.pa), O = (dps + (0.2 * bShip) / rof) * proj + secDps;
     return geoProd([[Math.max(1, D), 0.42], [Math.max(0.1, O), 0.38], [1 + 0.22 * Math.max(0, rng - 1), 0.3], [spd, 0.22], [110 / cost, 0.3], [35 / gold, 0.12], [27 / bt, 0.08]]);
   }
   if (axis === 'demo') {
@@ -158,10 +170,17 @@ export function evaluateNavalCombatAxes(
           const S = simulate(simCtx, u, row.civ, age, new Set(row.selTechIds), new Set(), undefined, 0);
           const detectTechs = [...new Set<number>([...row.selTechIds, ...row.activeUnmodeledTechIds])].map((id) => ctx.core.techById[id]!).filter(Boolean);
           const unm = detectUnitUnmodeled({ unit: u, civ: row.civ, age, selectedTechs: detectTechs });
+          const secondaryVolley = resolveSecondaryVolley(u, S, { civ: row.civ, age, selectedTechs: detectTechs });
           const missing = computeNavalMissingTechs(ctx, simCtx, u, row, row.civ, age, st);
           civUnitMap.get(row.civ)?.set(uid, {
-            unit: u, row, rankResult: res, missingTechs: missing, effectiveMissingCount: effectiveNavalMissingCount(u, res, row, missing),
-            unmodeledPills: [...new Set(unm.map((x) => x.pill))], power: computeNavalUnitPower(axis, u, row, S.bonus),
+            unit: u,
+            row,
+            rankResult: res,
+            missingTechs: missing,
+            effectiveMissingCount: effectiveNavalMissingCount(u, res, row, missing),
+            unmodeledPills: [...new Set(unm.filter((x) => x.staticModeled !== 'full').map((x) => x.pill))],
+            power: computeNavalUnitPower(axis, u, row, S.bonus, secondaryVolley),
+            ...(secondaryVolley ? { secondaryVolley } : {}),
           });
         }
       }
