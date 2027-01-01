@@ -1,7 +1,7 @@
 /** 沙盘五种开局条件、七项可调初态、唯一初态结算（ResolvedOpeningState）、56 文明无城可达性 BFS 与游牧能力注入契约。 */
 import { civByEn, type Core } from '../data';
 import { ECO } from '../data/eco';
-import { MAP_CATALOG } from '../data/mapCatalog';
+import { MAP_CATALOG_LITE_BY_ID } from '../data/mapCatalogLite';
 import type { EcoData, EffectRow, Res, Stock } from './buildSim';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
@@ -132,7 +132,7 @@ function stockForPreset(preset: StartConditionPresetId, civDeltas: Readonly<Stoc
   };
 }
 
-const mapNameFor = (mapId: string) => MAP_CATALOG.maps.find((m) => m.id === mapId)?.name ?? mapId;
+const mapNameFor = (mapId: string) => MAP_CATALOG_LITE_BY_ID.get(mapId)?.name ?? mapId;
 
 export function resolveOpeningState(input: {
   readonly config?: InitialSetupConfig | null; readonly civ: string; readonly effectiveMapId: string | null;

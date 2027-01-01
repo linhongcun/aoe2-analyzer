@@ -3,7 +3,7 @@
  * 触屏滑轨以 7px 位移阈值判向，纵向滑动始终优先交还页面滚动。
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { formatSandboxClock, parseSandboxTimeInput } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock, parseSandboxTimeInput } from '../../../domain/sandboxClock';
 import type { SandboxPlaybackRate, SandboxPlaybackStatus } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';

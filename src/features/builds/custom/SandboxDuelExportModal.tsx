@@ -6,7 +6,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Core } from '../../../data';
 import type { BuildTimeline } from '../../../domain/buildSim';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxSnapshotLookup } from '../../../domain/sandboxSnapshot';
 import type { Trees } from '../../../domain/types';
 import { DEFAULT_FOCUSABLE_SELECTOR, trapFocusTab } from '../../../shared/ui/focusTrap';

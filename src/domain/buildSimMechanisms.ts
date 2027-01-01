@@ -32,7 +32,7 @@ import { TC_BY_AGE } from './buildSimEffects';
 import { FARM_PHYSICS } from './farmPhysicsConstants';
 import { CIV_MECHANISM_KEYS, mechanismContext, type MechanismContext } from './buildSimMechanismMeta';
 export { CIV_MECHANISM_KEYS, mechanismContext, type MechanismContext };
-import { CONSTRUCTION_DATA } from '../data/construction';
+import { CONSTRUCTION_TC_SICILIANS } from '../data/constructionTcSicilians';
 import * as rules from './buildSimCivRules';
 import { weiRewardFamily, WEI_SPAWN_ASSUMPTION, WEI_KNIGHT_TEMPLATE_NOTE } from './weiEconomy';
 import { bengaliRewardFamily, BENGALI_SPAWN_ASSUMPTION, BENGALI_KNIGHT_TEMPLATE_NOTE } from './bengaliEconomy';
@@ -187,8 +187,8 @@ export const CIV_MECHANISMS: Readonly<Record<string, CivMechanism>> = {
     buildingTime: (scope, eco, mods, id, age, fallback) => {
       if (!rules.sicilianGroupOk(scope, 770)) return undefined;
       if (id === 109) {
-        const form = CONSTRUCTION_DATA.buildings[109]!.forms[age - 1]!;
-        return CONSTRUCTION_DATA.civs.Sicilians!.units[form]!.time * (mods.timeMul['unit:' + form] ?? 1);
+        const form = CONSTRUCTION_TC_SICILIANS.forms[age - 1]!;
+        return CONSTRUCTION_TC_SICILIANS.times[age - 1]! * (mods.timeMul['unit:' + form] ?? 1);
       }
       return (eco.buildings[id]?.buildTime ?? fallback) * (mods.timeMul['unit:' + id] ?? 1) * (mods.timeMul['class:' + eco.buildings[id]?.class] ?? 1);
     },

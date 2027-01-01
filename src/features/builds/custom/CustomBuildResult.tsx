@@ -8,7 +8,8 @@ import { hasMapHerdChoice, resolveMapHerdPreset } from '../../../domain/mapHerdP
 import { formatBfTierLabelZh, resolveMapCalibrationSummary } from '../../../domain/mapCalibrationSummary';
 import { AGE_SHORT_ZH } from '../../../domain/ratings';
 import { evaluateCounterfactualApplicability, type CounterfactualKind } from '../../../domain/sandboxCounterfactualMeta';
-import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, formatSandboxClock, lastCombatBatchDoneAt } from '../../../domain/sandboxDuelExport';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
+import { evaluateUnitCombatEligibility, findFirstCombatUnitTime, lastCombatBatchDoneAt } from '../../../domain/sandboxCombatEligibility';
 import { isWithinEffectiveWindow, resolveMilestones, resolveSandboxVillagerPeak } from '../../../domain/sandboxReadingModel';
 import { resolveBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import { effectiveTimelineEndSec, extractSandboxSnapshotAt } from '../../../domain/sandboxSnapshot';

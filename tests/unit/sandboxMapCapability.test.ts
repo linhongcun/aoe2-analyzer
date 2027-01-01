@@ -1,6 +1,14 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MAP_CATALOG } from '../../src/data/mapCatalog';
+import { MAP_CATALOG_LITE, MAP_CATALOG_LITE_BY_ID } from '../../src/data/mapCatalogLite';
 import { getMapPhysicalModel, MAP_MODELS_ALL } from '../../src/data/mapModels';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { parseImports } from '../../scripts/check-layers.mjs';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { buildMapCatalogLite } from '../../scripts/vite-data-slices.mjs';
 import {
   buildDomainMapSandboxHref,
   buildReturnToMapDetailHref,
@@ -231,5 +239,35 @@ describe('四图 16 档沙盘能力矩阵、79 未建模图、水域双谓词与
 
     // 核对真实模型存在
     expect(getMapPhysicalModel('black-forest', '1v1')).not.toBeNull();
+  });
+
+  it('virtual:map-catalog-lite 与 83 图目录全字段等价、<4500B、非默认图片退四元组并阻断回流', () => {
+    const raw = buildMapCatalogLite();
+    expect(Buffer.byteLength(JSON.stringify(raw), 'utf8')).toBeLessThan(4500);
+    expect(MAP_CATALOG_LITE).toHaveLength(MAP_CATALOG.maps.length);
+    for (const m of MAP_CATALOG.maps) {
+      expect(MAP_CATALOG_LITE_BY_ID.get(m.id)).toEqual({ id: m.id, name: m.name, en: m.en, previewImage: m.preview.image });
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'aoe2-maplite-'));
+    try {
+      mkdirSync(join(dir, 'data/game'), { recursive: true });
+      const first = structuredClone(MAP_CATALOG.maps[0]!);
+      first.preview.image = 'img/maps/custom.webp';
+      writeFileSync(join(dir, 'data/game/mapCatalog.json'), JSON.stringify({ meta: MAP_CATALOG.meta, maps: [first] }));
+      expect(buildMapCatalogLite(dir)).toEqual([[first.id, first.name, first.en, 'img/maps/custom.webp']]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const seen = new Set<string>(), q = [
+      'src/data/mapCatalogLite.ts', 'src/domain/buildMapEnv.ts', 'src/domain/mapDetailHref.ts',
+      'src/domain/sandboxMapCapability.ts', 'src/domain/sandboxStartConfig.ts', 'src/features/builds/custom/CustomBuildResult.tsx',
+    ];
+    while (q.length) {
+      const f = q.shift()!;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      if (/\.(?:ts|tsx)$/.test(f)) for (const e of parseImports(resolve(f))) if (e.to && !e.dynamic && !e.typeOnly && !seen.has(e.to)) q.push(e.to);
+    }
+    expect([...seen].filter((f) => f === 'src/data/mapCatalog.ts' || f === 'data/game/mapCatalog.json')).toEqual([]);
   });
 });

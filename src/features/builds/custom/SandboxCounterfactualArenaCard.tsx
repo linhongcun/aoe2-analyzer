@@ -1,6 +1,6 @@
 /** 反事实对照卡 B2：竞技场拍堡「纯挖石与买石 2 手」（issue 2620）。 */
 import type { ArenaBuyStoneCompareResult } from '../../../domain/sandboxCounterfactual';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { Icon } from '../../../shared/ui/Icon';
 import { counterfactualTitleId, type CounterfactualSlotState } from './useCounterfactualTask';
 

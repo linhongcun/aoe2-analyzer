@@ -31,3 +31,20 @@ declare module 'virtual:map-model/*' {
   const model: unknown;
   export default model;
 }
+
+declare module 'virtual:map-catalog-lite' {
+  const rows: readonly (readonly [string, string, string] | readonly [string, string, string, string])[];
+  export default rows;
+}
+
+declare module 'virtual:construction-tc-sicilians' {
+  const slice: {
+    readonly tcTime: number | null;
+    readonly tcOk: boolean;
+    readonly forms: readonly number[];
+    readonly times: readonly number[];
+    readonly sOk: boolean;
+    readonly cls: Readonly<Record<string, readonly number[]>>;
+  };
+  export default slice;
+}

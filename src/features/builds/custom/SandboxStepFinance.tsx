@@ -1,6 +1,6 @@
 import type { Core } from '../../../data';
 import type { Res, Stock } from '../../../domain/buildSim';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { Icon } from '../../../shared/ui/Icon';
 import { RES_ZH } from '../timelineModel';

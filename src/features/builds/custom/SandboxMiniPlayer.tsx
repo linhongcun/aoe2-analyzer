@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { Icon } from '../../../shared/ui/Icon';
 import { resolveSandboxMiniPlayerVisibility, sandboxMiniPlayIcon, sandboxMiniPlayLabel } from './sandboxMiniPlayerModel';
 import { useSandboxStepAvailability } from './SandboxResultTimePlayer';

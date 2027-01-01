@@ -4,7 +4,7 @@
  */
 import type { HarassmentTimelineWindow } from '../../domain/buildHarassmentTypes';
 import type { TimelineSeriesSample } from '../../domain/buildSim';
-import { formatSandboxClock } from '../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../domain/sandboxClock';
 import { Icon } from '../../shared/ui/Icon';
 import { AGE_FULL_ZH, formatCompactInt, type ChartDim, type SeriesFeatures } from './timelineChartModel';
 import type { SandboxWaitHint } from './custom/sandboxWaitHint';
