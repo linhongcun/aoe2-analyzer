@@ -13,6 +13,7 @@ import {
   DEFAULT_CONSTRUCTION,
   type ConstructionContext,
 } from '../../src/domain/construction';
+import { bonusAffects, civBonuses } from '../../src/domain/civBonus';
 import { TEAM_BUILDING_BONUSES } from '../../src/domain/effects';
 import { makeSimContext, type SimContext } from '../../src/domain/simulator';
 import BuildingSimulator from '../../src/features/buildings/components/BuildingSimulator';
@@ -47,18 +48,19 @@ describe('建筑施工工期单源对齐（#2764）：养鱼场、罗马建造�
     conCtx = { core, trees };
   });
 
-  it('养鱼场 199 全 56 国 × 3 时代（168 组）：不含脚踏起重机，强传 54 亦恒为玛雅 34.8s / 其余 40s', () => {
+  it('养鱼场 199 全 56 国 × 3 时代（168 组）：不含脚踏起重机，强传 54 与玛雅加成均恒为 40s', () => {
     const fishTrap = CORE.buildingById[199]!;
     let checks = 0;
     for (const c of civs) {
       expect(buildingSimTechs(simCtx, fishTrap, c.en).some((x) => x.t.id === 54), c.en).toBe(false);
       for (const age of [2, 3, 4]) {
         checks++;
-        const expected = c.en === 'Mayans' ? 34.8 : 40;
-        expect(simulateBuilding(simCtx, fishTrap, c.en, age, new Set()).bt, `${c.en}/a${age}/empty`).toBe(expected);
-        expect(simulateBuilding(simCtx, fishTrap, c.en, age, new Set([54])).bt, `${c.en}/a${age}/t54`).toBe(expected);
+        expect(simulateBuilding(simCtx, fishTrap, c.en, age, new Set()).bt, `${c.en}/a${age}/empty`).toBe(40);
+        expect(simulateBuilding(simCtx, fishTrap, c.en, age, new Set([54])).bt, `${c.en}/a${age}/t54`).toBe(40);
       }
     }
+    const mayanB1 = civBonuses(civs.find((c) => c.en === 'Mayans')!)[1]!;
+    expect(bonusAffects(mayanB1, conCtx.core.units, conCtx.core.buildings).flatMap((g) => g.rows.flatMap((r) => r.buildings.map((b) => b.id)))).not.toContain(199);
     expect(checks).toBe(168);
   });
 

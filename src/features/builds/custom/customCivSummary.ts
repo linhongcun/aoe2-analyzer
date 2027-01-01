@@ -16,10 +16,15 @@ const CURATED: Record<string, string[]> = {
   Hindustanis: ['研究城堡时代特色科技大干道后，市场手续费切换为 10%（与行会不叠乘）。'],
 };
 
+const HARD_NON_ECO_RE =
+  /攻击|伤害|护甲|射程|狼群|窃取|抢掠|[击战]败|徒步士兵|敌方|驻扎容量|村民.*驻扎|铁匠铺|可以训练|(?:恢复|建筑).*生命值/;
+const OPENING_ECO_RE =
+  /初始|开局|开始游戏|经济升级|升级[到至]|进入下|[村农]民|伐木|猎人|羊倌|采果|矿工|捕鱼|牲畜|农田|磨坊|养鱼场|聚落|房屋|城镇中心|建筑[工的]|织布机|推车|建成后|靶场和马厩|科技后获得/;
+
 export function customCivSummary(civ: Civ | null | undefined): string[] {
   if (!civ) return ['未选择文明时按通用文明计算；建筑、科技与兵种仍按通用科技树过滤。'];
   const curated = CURATED[civ.en];
   if (curated) return curated;
-  const eco = civ.bon.filter((line) => /食物|木材|黄金|石料|村民|农田|采集|房屋|建筑|科技|时代/.test(line)).slice(0, 2);
+  const eco = civ.bon.filter((line) => !HARD_NON_ECO_RE.test(line) && OPENING_ECO_RE.test(line)).slice(0, 2);
   return eco.length ? eco : ['该文明通用经济机制已计入模拟；特殊机制缺口会在结果区明确提示。'];
 }

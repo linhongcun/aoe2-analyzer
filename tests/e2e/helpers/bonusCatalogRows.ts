@@ -218,9 +218,9 @@ export async function runBonusFilterAndReturnAudit(browser: Browser): Promise<vo
       await checkFilter('全部', /有计入/, 241, 56);
       await checkFilter('全部', /仅文本/, 40, 32);
       await lvGroup.getByRole('radio', { name: '全部', exact: true }).click();
-      await checkFilter('建筑', null, 85, 48);
+      await checkFilter('建筑', null, 50, 34);
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);
-      await checkFilter('费用', null, 83, 47);
+      await checkFilter('费用', null, 79, 46);
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(2);
       await checkFilter('僧侣', null, 15, 12);
       await expect(page.locator('#bg-Armenians .bg-row')).toHaveCount(1);

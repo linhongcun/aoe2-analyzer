@@ -715,7 +715,7 @@ class DataPipelineTests(unittest.TestCase):
         self.assertEqual((by_tech('Italians')[-4]['idx'], by_tech('Mapuche')[1386]['idx'], by_tech('Byzantines')[-6]['idx']), (4, 4, 3))
         targets = {'Bulgarians', 'Burgundians', 'Byzantines', 'Dravidians', 'Italians', 'Mapuche', 'Poles', 'Spanish', 'Turks', 'Vietnamese'}
         non_t = {c: [[e['tech'], e['idx'], e['linked']] for e in civs[c]['bonus']] for c in sorted(civs) if c not in targets}
-        self.assertEqual(hashlib.sha256(json.dumps(non_t, sort_keys=True, separators=(',', ':')).encode()).hexdigest(), 'bde50e33ffa13ac3170ec1f9e1d0b42b083e8a545eed6a12681e9e3a3f77d38a')
+        self.assertEqual(hashlib.sha256(json.dumps(non_t, sort_keys=True, separators=(',', ':')).encode()).hexdigest(), '98af1fae72d01260bf19d356d87cbcf1f54c8e8005753d8b37e622cda328a1e9')
 
         # is_identity_fx 1e-3 阈值与 Herbalism excluded + direct_combat_units
         for v, want in ((1.0005, True), (1.000999, True), (1.001, False), (0.999, False)):

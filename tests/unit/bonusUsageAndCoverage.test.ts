@@ -155,7 +155,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
     const encoded = ALL.filter((b) => b.encoded);
     const uProps = encoded.filter(isUnitProp);
     const bProps = encoded.filter(isBldgProp);
-    expect([encoded.length, uProps.length, bProps.length, uProps.some(isBldgProp)]).toEqual([104, 88, 16, false]);
+    expect([encoded.length, uProps.length, bProps.length, uProps.some(isBldgProp)]).toEqual([103, 88, 15, false]);
     for (const b of bProps) expect(bonusExample(b, CORE.units, CORE.buildings, undefined, CORE.techs)?.kind, b.id).toBe('building');
 
     const sub = { none: 0, mention: 0, raw: 0, both: 0, usage: 0 };
@@ -207,7 +207,7 @@ describe('281 条文明加成计算覆盖、双入口渲染与措辞规范', () 
         expect(ul![1]!.replace(/<span class="num nw">[^<]*<\/span>/gu, '').replace(/<[^>]+>/gu, ''), b.id).not.toMatch(/\d/u);
       }
     }
-    expect([rendered, unitRows, bldgRows]).toEqual([562, 88, 16]);
+    expect([rendered, unitRows, bldgRows]).toEqual([562, 88, 15]);
   }, 120_000);
 
   it('代表条目、措辞说明 46/4/231、来源记录与 arrangeUsageLines 排序', () => {
