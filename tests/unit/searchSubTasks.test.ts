@@ -27,9 +27,7 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
       href: '/strategy?map=arena&topic=castle-drop',
       sub: '算施工、压金与破墙时间',
     });
-    expect(byId.get('strategy-arena-castle-drop')?.aliases).toEqual(
-      expect.arrayContaining(['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙']),
-    );
+    expect(byId.get('strategy-arena-castle-drop')?.aliases).toEqual(expect.arrayContaining(['竞技场战略', '隔墙拍堡', '前置拍堡', '破墙']));
     expect(byId.get('strategy-arena-castle-drop')?.aliases).not.toContain('破墙攻防');
     expect(byId.get('strategy-arena-fast-imperial')).toMatchObject({
       zh: '战略 · 竞技场直帝火药推进',
@@ -69,18 +67,14 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
       pyi: 'zlalbbdblbgyz',
       href: '/strategy?map=arabia&topic=flank-archer',
     });
-    expect(byId.get('strategy-arabia-flank-archer')?.aliases).toEqual(
-      expect.arrayContaining(['边路步弓', '阿拉伯边路', 'Flank', '封建步弓']),
-    );
+    expect(byId.get('strategy-arabia-flank-archer')?.aliases).toEqual(expect.arrayContaining(['边路步弓', '阿拉伯边路', 'Flank', '封建步弓']));
     expect(byId.get('strategy-arabia-pocket-cavalry')).toMatchObject({
       zh: '战略 · 阿拉伯半岛中路斥候与骑兵支援',
       py: 'zhanlvealabobandaozhongluchihouyuqibingzhiyuan',
       pyi: 'zlalbbdzlchyqbzy',
       href: '/strategy?map=arabia&topic=pocket-cavalry',
     });
-    expect(byId.get('strategy-arabia-pocket-cavalry')?.aliases).toEqual(
-      expect.arrayContaining(['中路斥候', '中路骑兵', '阿拉伯中路', 'Pocket']),
-    );
+    expect(byId.get('strategy-arabia-pocket-cavalry')?.aliases).toEqual(expect.arrayContaining(['中路斥候', '中路骑兵', '阿拉伯中路', 'Pocket']));
     expect(byId.get('strategy-black-forest-chokepoint')?.href).toBe('/strategy?map=black-forest&topic=chokepoint');
     expect(byId.get('strategy-black-forest-tree-cut')?.href).toBe('/strategy?map=black-forest&topic=tree-cut');
     expect(byId.get('strategy-nomad-dock-boom')?.href).toBe('/strategy?map=nomad&topic=dock-boom');
@@ -155,5 +149,15 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     const payoff = search(fullIndex, '科技回本');
     expect(payoff.some((it) => it.id === 'eco-payoff')).toBe(true);
     expect(payoff.some((it) => it.id === 'dash-eco-benchmarks')).toBe(true);
+  });
+
+  it('matches calibrated polyphonic pinyin for Berbers and Arbalester while keeping initials', () => {
+    expect(search(fullIndex, 'boboer')[0]).toMatchObject({ kind: 'civ', zh: '柏柏尔', href: '/civ/Berbers' });
+    expect(search(fullIndex, 'bbe')[0]).toMatchObject({ kind: 'civ', zh: '柏柏尔', href: '/civ/Berbers' });
+    expect(search(fullIndex, 'jingnu')[0]).toMatchObject({ kind: 'unit', zh: '劲弩手', href: '/unit/492' });
+    expect(search(fullIndex, 'jingnushou')[0]).toMatchObject({ kind: 'unit', zh: '劲弩手', href: '/unit/492' });
+    expect(search(fullIndex, 'jns')[0]).toMatchObject({ kind: 'unit', zh: '劲弩手', href: '/unit/492' });
+    expect(search(fullIndex, 'baibaier')).toHaveLength(0);
+    expect(search(fullIndex, 'jinnu')).toHaveLength(0);
   });
 });
