@@ -70,6 +70,34 @@ describe('Black Forest & Nomad 56-civ comparison builders and dock timeline (iss
     expect(model.rows.filter((r) => r.groupKeys.includes('mangonel-only')).map((r) => r.civEn)).toEqual(['Huns', 'Turks']);
     expect(model.rows.filter((r) => r.groupKeys.includes('no-fortified'))).toHaveLength(13);
     expect(model.rows.filter((r) => r.groupKeys.includes('traction-treb')).map((r) => r.civEn)).toEqual(['Shu', 'Wei', 'Wu']);
+
+    // issue 2781: Tier A 16 civs exact Imperial short phrases & Khitans/Jurchens/Shu/Danes evidence
+    const expectedPhrases: readonly (readonly [string, string])[] = [
+      ['Danes', `重投射程 10${NBSP}格`],
+      ['Koreans', `重火箭 10${NBSP}格，齐射 16 发`],
+      ['Turks', `手推炮射程 14${NBSP}格`],
+      ['Khmer', `重弩炮 9${NBSP}格，双发穿透`],
+      ['Shu', '战车集火 7 发，掩护 12 发'],
+      ['Wu', `牵引抛石机 14${NBSP}格，齐射 3 发`],
+      ['Khitans', `骆驼投石机 11${NBSP}格，不可破林`],
+      ['Jurchens', `掷弹兵 7${NBSP}格，己方友伤 25%`],
+      ['Bohemians', `精锐胡斯派战车 7${NBSP}格，齐射 6 发`],
+      ['Ethiopians', `扭绞机使半径 +0.45${NBSP}格`],
+      ['Britons', `巨投半径 0.50${NBSP}格，命中 100%`],
+      ['Tatars', `巨投射程 19${NBSP}格`],
+      ['Hindustanis', `火枪手射程 9${NBSP}格`],
+      ['Portuguese', `精锐风琴炮 8${NBSP}格，齐射 6 发`],
+      ['Italians', '火枪手穿透 15%，命中 90%'],
+      ['Gurjaras', '飞轮刃直线穿透 100%'],
+    ];
+    for (const [civEn, phrase] of expectedPhrases) {
+      const cell = byEn(civEn).cells.imperialPush;
+      expect(cell?.kind === 'category' && cell.subNote, civEn).toContain(phrase);
+    }
+    expect(byEn('Danes').evidenceItems.some((e) => e.dataBasis.includes('×1.40'))).toBe(true);
+    expect(byEn('Khitans').evidenceItems.some((e) => e.dataBasis.includes('不能破林') && e.dataBasis.includes('灼烧持续伤害未计入'))).toBe(true);
+    expect(byEn('Jurchens').evidenceItems.some((e) => e.dataBasis.includes('25%') && e.dataBasis.includes('霹雳炸弹的陆军爆炸效果未计入'))).toBe(true);
+    expect(byEn('Shu').evidenceItems.some((e) => e.dataBasis.includes('掩护从 9 发增至 12 发') && e.dataBasis.includes('15'))).toBe(true);
   });
 
   it('black-forest:tree-cut uses fixed Age 4 dual baselines (50 onager / 4 rocket / 2 single-point na) with NBSP', () => {

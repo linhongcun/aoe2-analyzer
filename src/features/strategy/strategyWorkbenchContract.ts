@@ -64,6 +64,7 @@ export interface StrategyToolLinkItem {
   readonly label: string;
   readonly href: string | null;
   readonly note?: string;
+  readonly noteContent?: ReactNode;
   readonly disabledReason?: string;
 }
 

@@ -39,7 +39,16 @@ describe('Phase 2 strategy deep-links & lazy civFormations boundary (issue 2666)
 
   it('round-trips PendingB mixed chokepoint duel href with dynamic data version, tf=c, and no mb', () => {
     const href = buildStrategyMixedDuelPendingBHref(
-      { rule: MIXED_RULE, terrain: 'chokepoint', a: { civ: 'Celts', age: '4', techs: [], rows: [{ uid: '93', qty: '5' }] } },
+      {
+        rule: MIXED_RULE,
+        terrain: 'chokepoint',
+        a: {
+          civ: 'Celts',
+          age: '4',
+          techs: [],
+          rows: [{ uid: '359', qty: '16' }, { uid: '542', qty: '6' }, { uid: '588', qty: '4' }],
+        },
+      },
       dataSources,
     );
     const sp = new URLSearchParams(href.split('?')[1]);
@@ -50,6 +59,7 @@ describe('Phase 2 strategy deep-links & lazy civFormations boundary (issue 2666)
     const dec = decodeMixedDuel(sp);
     expect(dec.errors).toEqual([]);
     expect(dec.bPending).toBe(true);
+    expect(dec.input.a.rows.map((r) => Number(r.uid))).toEqual([359, 542, 588]);
   });
 
   it('supports elevation el=a/b vs flat omitted in duel links against Chinese target and production links', () => {

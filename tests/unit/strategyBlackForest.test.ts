@@ -45,7 +45,7 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     expect(celt.knightsFrontRow).toBe(16);
     expect(celt.knightsOverflow).toBe(4);
     expect(celt.siegeOnagerBlast).toBe(1.5);
-    expect(celt.onagerBlast).toBe(1.25);
+    expect(celt.onagerBlast).toBeNull(); // 550 superseded by 588 via u.from_
     expect(celt.bombardCannonBlast).toBeNull(); // Celts have no BBC 36
     expect(celt.scorpionPassThrough).toBe(true);
 
@@ -53,6 +53,7 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     expect(turk.bombardCannonBlast).toBe(0.5);
     const boh = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Bohemians', 4, m4, CORE, trees);
     expect(boh.houfniceBlast).toBe(0.7);
+    expect(boh.bombardCannonBlast).toBeNull(); // 36 superseded by 1709 via u.from_
     const kor = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Koreans', 4, m4, CORE, trees);
     expect(kor.heavyRocketCartBlast).toBe(1.25);
 
@@ -187,7 +188,7 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     expect(hits).toEqual(['Ethiopians@4']);
 
     const eth4 = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Ethiopians', 4, m4, CORE, trees);
-    expect(eth4.onagerBlast).toBe(1.25);
+    expect(eth4.onagerBlast).toBeNull(); // 550 superseded by 588 via u.from_
     expect(eth4.siegeOnagerBlast).toBe(1.5);
     expect(eth4.bombardCannonBlast).toBe(0.5);
     expect(eth4.blastTechBoost).toEqual({
@@ -196,12 +197,15 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
       researchBuildingZh: '城堡',
       delta: 0.45,
       byUnitId: {
-        550: { unitId: 550, base: 1.25, boosted: 1.7, delta: 0.45 },
         588: { unitId: 588, base: 1.5, boosted: 1.95, delta: 0.45 },
         36: { unitId: 36, base: 0.5, boosted: 0.95, delta: 0.45 },
       },
     });
     expect(eth4.blastTechBoost!.techNames[0]).toBe('扭绞机');
+
+    // Britons Warwolf (T461) adds 0.50 blast radius to Trebuchet (331)
+    const bri4 = computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Britons', 4, m4, CORE, trees);
+    expect(bri4.firepower.units.find((u) => u.unitId === 331)?.blastAdd).toBeCloseTo(0.5, 6);
 
     for (const age of [1, 2, 3] as const) {
       expect(computeBfChoke({ width: { value: 8, source: 'sample_default' }, wall: 'stone', builders: 3 }, 'Ethiopians', age, m4, CORE, trees).blastTechBoost).toBeUndefined();
@@ -237,7 +241,7 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
     expect(sicHighlight.summary).toContain('25.00 秒');
     expect(sicHighlight.summary).toContain('24.00 秒');
 
-    // Verify team.eco affects ONLY Vikings nomad dock-boom and Mayans BF chokepoint among all 272 highlights
+    // Verify team.eco affects ONLY Vikings nomad dock-boom and Mayans BF chokepoint among all 282 highlights
     const changed: string[] = [];
     let total = 0;
     for (const map of rawStrategies.maps) {
@@ -259,7 +263,7 @@ describe('Black Forest chokepoint & tree-cut pure single-civ engines (issue 2666
         }
       }
     }
-    expect(total).toBe(272);
+    expect(total).toBe(282);
     expect(changed.sort()).toEqual(['black-forest:chokepoint:A:Mayans', 'nomad:dock-boom:C:Vikings']);
   });
 });

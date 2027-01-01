@@ -212,27 +212,105 @@ test('issue 2752 facts: Vikings tie-3rd toggle, Byzantines dark HP evidence, Sic
   await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('适用时代：黑暗时代起 · 所有建筑的生命值随时代提高');
   await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).not.toContainText('黑暗时代起 · 黑暗时代起');
 
-  // Celts Imperial Age has no blastTechBoost tag or boosted values
+  // Celts Imperial Age has no blastTechBoost tag or 550 duplicate (u.from_ dedup keeps 588)
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Celts&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   const celtBlastCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
   await expect(celtBlastCard).not.toContainText('扭绞机');
-  await expect(celtBlastCard).not.toContainText('研究后');
+  await expect(celtBlastCard).not.toContainText('中型投石车');
+  await expect(celtBlastCard).toContainText('重型投石车');
+  await expect(celtBlastCard).toContainText('1.50 格');
 
-  // Ethiopians Imperial Age shows Torsion Engines (扭绞机) parallel blast lines and accent tag
+  // Ethiopians Imperial Age shows Torsion Engines (扭绞机) boosted radii and prereq without 550 duplicate
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Ethiopians&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
   const blastCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
-  await expect(blastCard).toContainText('中型投石车 基础 1.25 格，研究后 1.70 格');
-  await expect(blastCard).toContainText('重型投石车 基础 1.50 格，研究后 1.95 格');
-  await expect(blastCard).toContainText('手推炮 基础 0.50 格，研究后 0.95 格');
-  await expect(blastCard.locator('.st-bf-access-list .st-bf-tag.is-accent').first()).toContainText('需在城堡研究「扭绞机」 · 半径 +0.45 格');
+  await expect(blastCard).toContainText('重型投石车');
+  await expect(blastCard).toContainText('1.95 格');
+  await expect(blastCard).toContainText('+0.45 格');
+  await expect(blastCard).toContainText('手推炮');
+  await expect(blastCard).toContainText('0.95 格');
+  await expect(blastCard).toContainText('需扭绞机');
+  await expect(blastCard).not.toContainText('中型投石车');
   await expect(blastCard).not.toContainText('扭力机');
   await page.locator('#strategy-civ-matrix tr[data-civ-en="Ethiopians"] button[data-civ-ev="Ethiopians"]').click();
   await expect(page.locator('#strategy-civ-matrix .st-cmp-ev-row')).toContainText('扭绞机（帝王时代）');
 
-  // Castle Age hides boost tag & boosted values
+  // Castle Age hides boost tag & shows castle splash card
   await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&size=4v4&civ=Ethiopians&age=3', '#strategy-results', { viewport: { width: 390, height: 844 }, waitFonts: true });
-  await expect(blastCard).not.toContainText('扭绞机');
-  await expect(blastCard).not.toContainText('研究后');
+  const castleBlastCard = page.locator('#strategy-results section[aria-label="城堡推进与远射"]');
+  await expect(castleBlastCard).toContainText('轻型投石车');
+  await expect(castleBlastCard).toContainText('1.00 格');
+  await expect(castleBlastCard).not.toContainText('扭绞机');
+});
+
+test('issue 2781: BF choke firepower card placement, Tier A highlights, Shu mix round-trip Esc focus, bad param opacity & Gurjaras 360px dark Axe', async ({ page }) => {
+  // 1) Koreans Imperial: card directly under hero, 10 tiles / 16 volley / 5.00s
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Koreans&age=4', '#strategy-results', { viewport: { width: 1440, height: 900 }, waitFonts: true });
+  const order = await page.locator('#strategy-results > section').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  expect(order.slice(0, 2)).toEqual(['封墙工期与展开面', '帝王推进与远射']);
+  const korCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
+  await expect(korCard).toContainText('重型火箭推车');
+  await expect(korCard).toContainText('10 格');
+  await expect(korCard).toContainText('16 发');
+  await expect(korCard).toContainText('5.00 秒');
+  await expect(korCard).toContainText('需攻城技师、神机箭');
+
+  // 2) Bohemians Imperial: Houfnice replaces BBC (36 deduped)
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Bohemians&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const bohCard = page.locator('#strategy-results section[aria-label="帝王推进与远射"]');
+  await expect(bohCard).toContainText('精锐胡斯派战车');
+  await expect(bohCard).toContainText('榴弹炮');
+  await expect(bohCard).not.toContainText('手推炮');
+
+  // 3) Jurchens Castle: Grenadier 7 tiles / 25% friendly fire / early Siege Engineers
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Jurchens&age=3', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const jurCard = page.locator('#strategy-results section[aria-label="城堡推进与远射"]');
+  await expect(jurCard).toContainText('掷弹兵');
+  await expect(jurCard).toContainText('7 格');
+  await expect(jurCard).toContainText('25%');
+  await expect(jurCard).toContainText('需攻城技师（城堡起）');
+
+  // 4) Armenians Feudal: no siege firepower message + spearman/pikeman preview
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Armenians&age=2', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const armCard = page.locator('#strategy-results section[aria-label="封建推进与远射"]');
+  await expect(armCard).toContainText('封建时代暂无窄口炮火，城堡时代起可用轻型投石车。');
+  await expect(armCard).toContainText('长枪兵 ×10');
+
+  // 5) Shu Imperial: identical preview text -> click duel-mix -> pick-B dialog -> Esc restores focus
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Shu&age=4', '#strategy-results', { viewport: { width: 1280, height: 900 }, waitFonts: true });
+  const shuExpected = '己方 长戟兵 ×16 战车 ×6 中型投石车 ×4 含帝王战斗科技 15 项 固定 4 格窄口，另选 B 方';
+  const norm = (s: string) => s.replace(/\s+/gu, ' ').trim();
+  const cardFootText = norm((await page.locator('.st-bf-fp-foot .st-bf-mix-preview').textContent()) ?? '');
+  const linkLocator = page.locator('#strategy-page a[data-tool-key="duel-mix"]');
+  const linkNoteText = norm((await linkLocator.locator('.st-bf-mix-preview').textContent()) ?? '');
+  expect(cardFootText).toBe(shuExpected);
+  expect(linkNoteText).toBe(shuExpected);
+  await linkLocator.click();
+  await expect(page.locator('[data-testid="mix-b-pending-banner"]')).toBeVisible();
+  expect(page.url()).toContain('tf=c');
+  expect(page.url()).not.toContain('mb=');
+  const pickBtn = page.locator('[data-testid="mix-b-pending-banner"] button').first();
+  await pickBtn.click();
+  const dialog = page.locator('[role="dialog"]');
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(120);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await nextFrames(page, 3);
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="mix-b-pending-banner"]') !== null)).toBe(true);
+
+  // 6) Invalid width param at 360px: disabled tool links stay solid opacity:1 with no old preview
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&w=13&wsrc=custom', '#strategy-page', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  const disabledMix = page.locator('#strategy-page [data-tool-key="duel-mix"]');
+  await expect(disabledMix).toHaveCSS('opacity', '1');
+  await expect(page.locator('.st-bf-fp-card')).toHaveCount(0);
+
+  // 7) Gurjaras Imperial 360px dark theme: zero overflow, .num.nw zero wrap, Axe zero violations
+  await openRoute(page, '/strategy?map=black-forest&topic=chokepoint&civ=Gurjaras&age=4', '#strategy-results', { viewport: { width: 360, height: 800 }, waitFonts: true });
+  await applyTheme(page, 'dark');
+  await nextFrames(page, 2);
+  await expectNoHorizontalOverflow(page, 'Gurjaras dark@360');
+  const axe = await new AxeBuilder({ page }).include('#strategy-page').withTags(AXE_TAGS).analyze();
+  expect(axe.violations, 'Gurjaras dark@360 axe').toEqual([]);
 });
 
 test('all 4 BF/Nomad topics pass 4 widths x light/dark zero overflow, .num.nw, 44px targets, and Axe', async ({ page }) => {

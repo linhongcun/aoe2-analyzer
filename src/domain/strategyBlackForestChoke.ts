@@ -14,10 +14,10 @@ import {
   parseSourcedNumberParam,
   rejectUnknownQueryParams,
   techUsableInAge,
-  unitUsableInAge,
   type StrategySourcedValue,
 } from './strategyMatrixHelpers';
 import type { ResolvedEvidenceDetail } from './strategyEvidence';
+import { computeBfChokeFirepower, type BfChokeFirepowerResult } from './strategyBlackForestChokeFirepower';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 import { unitCost } from './unitCost';
@@ -80,6 +80,7 @@ export interface BfChokeComputation {
   readonly bombardCannonBlast: number | null;
   readonly blastTechBoost?: BfChokeBlastTechBoost;
   readonly scorpionPassThrough: boolean;
+  readonly firepower: BfChokeFirepowerResult;
 }
 
 export interface BfChokeMatrixRow {
@@ -101,6 +102,7 @@ export interface BfChokeMatrixRow {
   readonly hasTrebuchet: boolean;
   readonly hasTractionTrebuchet: boolean;
   readonly teamWallDiscountApplied: boolean;
+  readonly firepower: BfChokeFirepowerResult;
 }
 
 export function resolveChokeSampleWidth(model: MapPhysicalModel | null): number | null {
@@ -238,53 +240,29 @@ function quoteWall(core: Core, trees: Trees, civ: string, age: StrategyAge, buil
   };
 }
 
-/** 动态派生当前时代可用科技对 5 个圆形溅射槽位的正增量（issue 2752：不硬编码增量、仅复用 DAT 与 techUsableInAge）。 */
-function deriveBlastTechBoost(
-  core: Core,
-  trees: Trees,
-  civ: string,
-  age: StrategyAge,
-  baseBlasts: Readonly<Partial<Record<BfChokeBlastSlotId, number | null>>>,
+/** 从去重后的 5 维炮火结果提取 5 个圆形溅射槽位与正增量（issue 2781：550/36 随上位替代自动置 null）。 */
+function deriveBlastTechBoostFromFirepower(
+  firepower: BfChokeFirepowerResult,
 ): BfChokeBlastTechBoost | undefined {
-  const usableSlotIds = BF_CHOKE_BLAST_SLOT_IDS.filter(
-    (uid) => typeof baseBlasts[uid] === 'number' && Number.isFinite(baseBlasts[uid]!),
-  );
-  if (!usableSlotIds.length) return undefined;
-
-  const perUnitAdd: Partial<Record<BfChokeBlastSlotId, number>> = {};
+  const byUnitId: Partial<Record<BfChokeBlastSlotId, BfChokeBlastBoostItem>> = {};
   const techIds: number[] = [];
   const techNames: string[] = [];
   const buildings: string[] = [];
-
-  for (const t of core.techs) {
-    if (!techUsableInAge(core, trees, civ, t.id, age)) continue;
-    const eco = DAT.techs[t.en]?.eco;
-    if (!eco?.length) continue;
-    let hitTech = false;
-    for (const e of eco) {
-      if (e.a !== 22 || e.op !== 'add' || typeof e.v !== 'number' || !Number.isFinite(e.v) || e.v <= 0 || !e.t?.length) continue;
-      for (const uid of usableSlotIds) {
-        if (!e.t.includes(uid)) continue;
-        perUnitAdd[uid] = (perUnitAdd[uid] ?? 0) + e.v;
-        hitTech = true;
-      }
-    }
-    if (hitTech) {
-      techIds.push(t.id);
-      const techMeta = core.techById[t.id];
-      techNames.push(techMeta?.zh ?? t.zh);
-      if (techMeta?.bz && !buildings.includes(techMeta.bz)) buildings.push(techMeta.bz);
-    }
-  }
-
-  const byUnitId: Partial<Record<BfChokeBlastSlotId, BfChokeBlastBoostItem>> = {};
   let firstDelta: number | null = null;
-  for (const uid of usableSlotIds) {
-    const add = perUnitAdd[uid];
-    const base = baseBlasts[uid];
-    if (typeof add !== 'number' || !(add > EPS) || typeof base !== 'number') continue;
-    byUnitId[uid] = { unitId: uid, base, boosted: base + add, delta: add };
-    if (firstDelta === null) firstDelta = add;
+
+  for (const slotId of BF_CHOKE_BLAST_SLOT_IDS) {
+    const d = firepower.units.find((u) => u.unitId === slotId && u.blastAdd > EPS);
+    if (!d) continue;
+    byUnitId[slotId] = {
+      unitId: slotId,
+      base: d.baseBlast,
+      boosted: d.effectiveBlast,
+      delta: d.blastAdd,
+    };
+    if (firstDelta === null) firstDelta = d.blastAdd;
+    for (const tid of d.blastTechIds) if (!techIds.includes(tid)) techIds.push(tid);
+    for (const tn of d.blastTechNames) if (!techNames.includes(tn)) techNames.push(tn);
+    if (d.blastBuildingZh && !buildings.includes(d.blastBuildingZh)) buildings.push(d.blastBuildingZh);
   }
   if (firstDelta === null) return undefined;
   return {
@@ -314,18 +292,17 @@ export function computeBfChoke(
   const knightsFrontRow = effectiveWidth !== null ? Math.min(knightsTotal, Math.floor(effectiveWidth / knightDiameter)) : null;
   const knightsOverflow = knightsFrontRow !== null ? Math.max(0, knightsTotal - knightsFrontRow) : null;
 
-  const onagerBlast = unitUsableInAge(core, trees, civ, 550, age) ? (core.unitById[550]?.blast ?? null) : null;
-  const siegeOnagerBlast = unitUsableInAge(core, trees, civ, 588, age) ? (core.unitById[588]?.blast ?? null) : null;
-  const heavyRocketCartBlast = unitUsableInAge(core, trees, civ, 1907, age) ? (core.unitById[1907]?.blast ?? null) : null;
-  const houfniceBlast = unitUsableInAge(core, trees, civ, 1709, age) ? (core.unitById[1709]?.blast ?? null) : null;
-  const bombardCannonBlast = unitUsableInAge(core, trees, civ, 36, age) ? (core.unitById[36]?.blast ?? null) : null;
-  const blastTechBoost = deriveBlastTechBoost(core, trees, civ, age, {
-    550: onagerBlast,
-    588: siegeOnagerBlast,
-    1907: heavyRocketCartBlast,
-    1709: houfniceBlast,
-    36: bombardCannonBlast,
-  });
+  const firepower = computeBfChokeFirepower(core, trees, civ, age);
+  const slotBlast = (uid: BfChokeBlastSlotId): number | null => {
+    const hit = firepower.units.find((u) => !u.isSubform && u.unitId === uid);
+    return hit ? hit.baseBlast : null;
+  };
+  const onagerBlast = slotBlast(550);
+  const siegeOnagerBlast = slotBlast(588);
+  const heavyRocketCartBlast = slotBlast(1907);
+  const houfniceBlast = slotBlast(1709);
+  const bombardCannonBlast = slotBlast(36);
+  const blastTechBoost = deriveBlastTechBoostFromFirepower(firepower);
 
   return {
     effectiveWidth,
@@ -339,7 +316,8 @@ export function computeBfChoke(
     houfniceBlast,
     bombardCannonBlast,
     ...(blastTechBoost ? { blastTechBoost } : {}),
-    scorpionPassThrough: unitUsableInAge(core, trees, civ, 542, age) && Boolean(core.unitById[542]?.projectilePassThrough),
+    scorpionPassThrough: firepower.scorpionPassThrough,
+    firepower,
   };
 }
 
@@ -349,15 +327,16 @@ export function buildBfChokeMatrix56(core: Core, trees: Trees, age: StrategyAge,
     const wallQuote = stone.usable ? stone : quoteWall(core, trees, c.en, age, 72, builders, null);
     const wallResourceZh = stone.usable ? '石' : '木';
     const hasFortifiedWall = techUsableInAge(core, trees, c.en, 194, 3);
-    const hasSO = unitUsableInAge(core, trees, c.en, 588, 4);
-    const hasHRC = unitUsableInAge(core, trees, c.en, 1907, 4);
-    const hasOnager = unitUsableInAge(core, trees, c.en, 550, 4);
-    const hasHeavyScorpion = unitUsableInAge(core, trees, c.en, 542, 4);
-    const hasHoufnice = unitUsableInAge(core, trees, c.en, 1709, 4);
-    const hasBBC = unitUsableInAge(core, trees, c.en, 36, 4);
-    const hasSE = techUsableInAge(core, trees, c.en, 377, 4);
-    const hasTreb = unitUsableInAge(core, trees, c.en, 331, 4);
-    const hasTractionTreb = unitUsableInAge(core, trees, c.en, 1942, 4);
+    const firepower = computeBfChokeFirepower(core, trees, c.en, age);
+    const hasSO = firepower.hasSiegeOnager;
+    const hasHRC = firepower.hasHeavyRocketCart;
+    const hasOnager = firepower.hasOnager;
+    const hasHeavyScorpion = firepower.hasHeavyScorpion;
+    const hasHoufnice = firepower.hasHoufnice;
+    const hasBBC = firepower.hasBombardCannon;
+    const hasSE = firepower.hasSiegeEngineers;
+    const hasTreb = firepower.hasTrebuchet;
+    const hasTractionTreb = firepower.hasTractionTreb;
 
     const costFmt = Number.isInteger(wallQuote.unitResourceAmount) ? String(wallQuote.unitResourceAmount) : wallQuote.unitResourceAmount.toFixed(1);
     const colA = stone.usable && wallQuote.secPerTile !== null
@@ -385,6 +364,7 @@ export function buildBfChokeMatrix56(core: Core, trees: Trees, age: StrategyAge,
       hasHoufnice, hasBombardCannon: hasBBC, hasSiegeEngineers: hasSE,
       hasTrebuchet: hasTreb, hasTractionTrebuchet: hasTractionTreb,
       teamWallDiscountApplied: wallQuote.teamDiscountApplied,
+      firepower,
     };
   });
 }
