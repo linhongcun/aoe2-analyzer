@@ -460,9 +460,9 @@ describe('arena fast-imperial single-civ domain engine (issue 2661)', () => {
       disclosure: muiscaDisclosure,
     });
     expect(computePrereqWoodLedger('Khmer', CORE, trees)).toMatchObject({ buildingIds: [87, 209], effectiveWood: 375, savedWood: 900 });
-    expect(computePrereqWoodLedger('Armenians', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
-    expect(computePrereqWoodLedger('Georgians', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
-    expect(computePrereqWoodLedger('Poles', CORE, trees)).toMatchObject({ effectiveWood: 1275, savedWood: 0 });
+    expect(computePrereqWoodLedger('Armenians', CORE, trees)).toMatchObject({ buildingIds: [68, 1808, 103, 84, 209, 49, 12, 87], effectiveWood: 1235, savedWood: 40 });
+    expect(computePrereqWoodLedger('Georgians', CORE, trees)).toMatchObject({ buildingIds: [68, 103, 84, 209, 49, 12, 87], effectiveWood: 1175, savedWood: 100 });
+    expect(computePrereqWoodLedger('Poles', CORE, trees)).toMatchObject({ buildingIds: [1734, 562, 103, 84, 209, 49, 12, 87], effectiveWood: 1275, savedWood: 0, disclosure: null });
     expect(computePrereqWoodLedger('Malians', CORE, trees)).toMatchObject({ effectiveWood: 1084, savedWood: 191 });
 
     for (const [en, expectedText, expectedSpans] of [

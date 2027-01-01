@@ -2,6 +2,7 @@
 import { civs, type Core } from '../data';
 import type { MapMatchSize, MapPhysicalModel } from './mapModelTypes';
 import {
+  buildingAdjustedCost,
   computeAgeUpLedger,
   computeChemAndGoldLedger,
   computePrereqWoodLedger,
@@ -129,6 +130,13 @@ export function buildFastImperialComparisonModel(opts: {
     }
     if (c.en === 'Turks') mechParts.push('若补修道院前置 1,250 木');
     if (c.en === 'Khmer') mechParts.push('免建筑前置');
+    if (prereq.buildingIds.includes(1734)) mechParts.push('大庄园代磨坊');
+    else if (prereq.buildingIds.includes(1808)) {
+      const mFood = Math.round(buildingAdjustedCost(c.en, 1808, 'Food'));
+      mechParts.push(`骡车替伐木场省 ${fmt0(prereq.savedWood)} 木${mFood > 0 ? `（另耗 ${fmt0(mFood)} 食）` : ''}`);
+    } else if (prereq.disclosure?.startsWith('开局免费骡车')) {
+      mechParts.push(`开局免费骡车折抵前置省 ${fmt0(prereq.savedWood)} 木`);
+    }
     const mech = mechParts.join(' · ');
 
     const arriveCell = routeBad

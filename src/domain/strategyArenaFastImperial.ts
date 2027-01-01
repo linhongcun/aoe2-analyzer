@@ -129,14 +129,15 @@ export function computeAgeUpLedger(civ: string): FastImperialAgeUpLedger {
   };
 }
 
-function buildingAdjustedWood(civ: string, buildingId: number): number {
-  const base = ECO.buildings[buildingId]?.cost.Wood ?? 0;
+export function buildingAdjustedCost(civ: string, buildingId: number, res: 'Wood' | 'Food'): number {
+  const base = ECO.buildings[buildingId]?.cost[res] ?? 0;
+  const specificAttr = res === 'Wood' ? 'woodCost' : 'foodCost';
   let mul = 1;
   let add = 0;
   for (const r of ECO.civEco[civ] ?? []) {
     if (r.source === 'team') continue;
     for (const e of r.effects) {
-      if (e.kind !== 'attr' || (e.attr !== 'woodCost' && e.attr !== 'cost') || typeof e.v !== 'number') continue;
+      if (e.kind !== 'attr' || (e.attr !== specificAttr && e.attr !== 'cost') || typeof e.v !== 'number') continue;
       if (e.target === 'class:3' || e.target === `unit:${buildingId}`) {
         if (e.op === 'mul') mul *= e.v;
         else if (e.op === 'add') add += e.v;
@@ -146,7 +147,28 @@ function buildingAdjustedWood(civ: string, buildingId: number): number {
   return Math.max(0, base * mul + add);
 }
 
-/** 全文明前置建筑木税求解（处理 class:3 乘法、unit:<id> 乘法/加法、土耳其免大学披露与高棉 375W 最小链）。 */
+function buildingAdjustedWood(civ: string, buildingId: number): number {
+  return buildingAdjustedCost(civ, buildingId, 'Wood');
+}
+
+function hasFreeStartMuleCart(civ: string): boolean {
+  for (const r of ECO.civEco[civ] ?? []) {
+    if (r.source === 'team' || r.age > 1) continue;
+    for (const val of Object.values(r)) {
+      if (!val || typeof val !== 'object' || !('commands' in val)) continue;
+      const cmds = (val as { commands?: unknown }).commands;
+      if (!Array.isArray(cmds)) continue;
+      if (cmds.some((c) => {
+        if (!c || typeof c !== 'object') return false;
+        const cmd = c as { Type?: unknown; A?: unknown; C?: unknown };
+        return cmd.Type === 7 && cmd.A === 1808 && typeof cmd.C === 'number' && cmd.C > 0;
+      })) return true;
+    }
+  }
+  return false;
+}
+
+/** 全文明前置建筑木税求解（处理 class:3 乘法、unit:<id> 乘法/加法、聚落/大庄园/骡车替代、土耳其免大学披露与高棉 375W 最小链）。 */
 export function computePrereqWoodLedger(civ: string, core: Core, trees: Trees): FastImperialPrereqWoodLedger {
   const baseIds = FAST_IMPERIAL_BASE_PREREQ_BUILDINGS.map((b) => b.id);
   const baseWood = baseIds.reduce((s, id) => s + (ECO.buildings[id]?.cost.Wood ?? 0), 0);
@@ -173,10 +195,26 @@ export function computePrereqWoodLedger(civ: string, core: Core, trees: Trees): 
     buildingUsableInAge(core, trees, civ, 2556, 1) &&
     !buildingUsableInAge(core, trees, civ, 68, 1) &&
     !buildingUsableInAge(core, trees, civ, 562, 1);
-  const baseChain = isSettlementCiv ? [2556, ...baseIds.filter((id) => id !== 68 && id !== 562)] : baseIds;
-  const ids = isTurksFreeChem ? baseChain.filter((id) => id !== 209) : [...baseChain];
+  const isFolwarkCiv =
+    !isSettlementCiv &&
+    buildingUsableInAge(core, trees, civ, 1734, 1) &&
+    !buildingUsableInAge(core, trees, civ, 68, 1);
+  const isMuleCartCiv =
+    !isSettlementCiv &&
+    buildingUsableInAge(core, trees, civ, 1808, 1) &&
+    !buildingUsableInAge(core, trees, civ, 562, 1);
+  const hasFreeMuleCart = isMuleCartCiv && hasFreeStartMuleCart(civ);
+  const baseChain = isSettlementCiv
+    ? [2556, ...baseIds.filter((id) => id !== 68 && id !== 562)]
+    : baseIds.flatMap((id) => {
+        if (id === 68 && isFolwarkCiv) return [1734];
+        if (id === 562 && isMuleCartCiv) return hasFreeMuleCart ? [] : [1808];
+        return [id];
+      });
+  const ids = isTurksFreeChem ? baseChain.filter((id) => id !== 209) : baseChain;
   const exact = ids.reduce((s, id) => s + buildingAdjustedWood(civ, id), 0);
   const effectiveWood = Math.round(exact);
+  const savedWood = baseWood - effectiveWood;
   const altWithMonasteryWood = isTurksFreeChem ? Math.round(exact + buildingAdjustedWood(civ, 104)) : null;
   let disclosure: string | null = null;
   if (isTurksFreeChem) {
@@ -187,9 +225,21 @@ export function computePrereqWoodLedger(civ: string, core: Core, trees: Trees): 
     disclosure = sWood < baseS
       ? `按升封建最小硬前置计 1 座聚落（折后 ${sWood} 木，替代磨坊与伐木场）；若实战另建第 2 座聚落另增 ${sWood} 木，自带人口未折抵房木。`
       : `按升封建最小硬前置计 1 座聚落（${sWood} 木，替代磨坊与伐木场）；若实战另建第 2 座聚落分管林/金区另增 ${sWood} 木，自带人口未折抵房木。`;
+  } else if (isMuleCartCiv) {
+    const mWood = Math.round(buildingAdjustedCost(civ, 1808, 'Wood'));
+    const mFood = Math.round(buildingAdjustedCost(civ, 1808, 'Food'));
+    const extraFoodPart = mFood > 0 ? `、${mFood} 食` : '';
+    if (hasFreeMuleCart) {
+      const millWood = Math.round(buildingAdjustedWood(civ, 68));
+      disclosure = `开局免费骡车已计为 1 种升封建前置（不占人口），黑暗最小自建仅计 1 座磨坊（${millWood} 木，较标准前置省 ${savedWood} 木）；若实战另建第 2 辆骡车另增 ${mWood} 木${extraFoodPart}。`;
+    } else {
+      const muleLabel = mWood < (ECO.buildings[1808]?.cost.Wood ?? 80) ? '折后骡车' : '骡车';
+      const foodPart = mFood > 0 ? `，另耗 ${mFood} 食未折入木税` : '';
+      disclosure = `按升封建最小硬前置计 1 座磨坊与 1 辆${muleLabel}（${mWood} 木，替代伐木场${foodPart}；建 2 辆骡车仅计 1 种前置）；若实战另建第 2 辆骡车另增 ${mWood} 木${extraFoodPart}。`;
+    }
   }
   return {
-    baseWood, effectiveWood, savedWood: baseWood - effectiveWood, buildingIds: ids,
+    baseWood, effectiveWood, savedWood, buildingIds: ids,
     isKhmerMinimalChain: false, isTurksNoUniversity: isTurksFreeChem, altWithMonasteryWood,
     disclosure,
   };

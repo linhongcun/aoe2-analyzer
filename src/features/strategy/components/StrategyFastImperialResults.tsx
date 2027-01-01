@@ -47,7 +47,7 @@ const fmt2 = (n: number) => n.toLocaleString('zh-CN', { minimumFractionDigits: 2
 const fmtDiff = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 const nw = (v: ReactNode) => <span className="num nw">{v}</span>;
 const renderDisclosureWithNw = (text: string): ReactNode =>
-  text.split(/(\d+(?:,\d+)*\s*(?:座|木))/).map((part, i) => (i % 2 === 1 ? <Fragment key={i}>{nw(part)}</Fragment> : part));
+  text.split(/(\d+(?:,\d+)*\s*(?:座|辆|种|木|食))/).map((part, i) => (i % 2 === 1 ? <Fragment key={i}>{nw(part)}</Fragment> : part));
 const kvCard = (label: string, val: ReactNode, sub: ReactNode) => (
   <div className="st-fi-kv">
     <span className="st-fi-kv-label">{label}</span>
