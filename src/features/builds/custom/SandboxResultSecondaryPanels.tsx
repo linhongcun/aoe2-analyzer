@@ -1,6 +1,7 @@
 /** 沙盘结果次级面板区：延展快照、黑森林试算、矿量核对、进阶节点、微调、纯骚扰回执与地图策略（issue 2620）。 */
 import { lazy, Suspense, type ReactNode } from 'react';
-import type { Core } from '../../../data';
+import { Link } from 'react-router-dom';
+import { civByEn, type Core } from '../../../data';
 import type { BlackForestChokeStatus } from '../../../domain/blackForestTrial';
 import type { BuildMineDepletionReport } from '../../../domain/buildMineDepletion';
 import type { BuildTimeline } from '../../../domain/buildSim';
@@ -17,8 +18,16 @@ import { CustomBuildOverrides } from './CustomBuildOverrides';
 import type { BaselineRecommendations, PlannerContext } from './plannerAdapter';
 import { ResultAdvancedNodes } from './ResultAdvancedNodes';
 import { SandboxHorizonSnapCard } from './SandboxResultFooter';
+import { Icon } from '../../../shared/ui/Icon';
 
 const LazySandboxMapStrategySlot = lazy(() => import('../strategy/SandboxMapStrategySlot'));
+
+/** 沙盘竞技场直达战略页单方白名单链接（严禁静态导入 strategyRoute.ts，仅携带合法具名 civ）。 */
+export function buildSandboxArenaStrategyHref(civ: string | null | undefined): string {
+  return civ && civ !== 'Generic' && civByEn(civ)
+    ? `/strategy?map=arena&topic=relics&civ=${encodeURIComponent(civ)}`
+    : '/strategy?map=arena&topic=relics';
+}
 
 export interface SandboxResultSecondaryPanelsProps {
   readonly draft: CustomBuildDraft;
@@ -146,7 +155,7 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
           onJumpToHarassCf={onJumpToHarassCf}
         />
       )}
-      {isFullPlanMap && mapModel && (
+      {isFullPlanMap && mapModel && mapModel.topology.enclosedKind === 'open' && (
         <Suspense fallback={<div className="sbx-ms-skeleton" role="status" aria-label="正在加载地图策略摘要" />}>
           <LazySandboxMapStrategySlot
             model={mapModel}
@@ -154,7 +163,6 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
             trees={ctx.trees}
             civ={goalCiv}
             tier={draft.tier}
-            herd={draft.herd}
             planTargetAge={clampStrategyAge(draft.targetAge)}
             startingScoutCount={startScouts}
             suppressAlert={suppressAlert || result.status !== 'feasible'}
@@ -164,6 +172,15 @@ export function SandboxResultSecondaryPanels(props: SandboxResultSecondaryPanels
             onRevealHarassment={onRevealHarassment}
           />
         </Suspense>
+      )}
+      {isFullPlanMap && mapModel && mapModel.mapId === 'arena' && (
+        <div className="sbx-origin-bar">
+          <span>圣物争夺、拍堡、直帝</span>
+          <Link className="bo-map-model-link nw" to={buildSandboxArenaStrategyHref(goalCiv)} data-testid="sandbox-arena-strategy-link">
+            <span>前往竞技场战略</span>
+            <Icon name="arrow-right" />
+          </Link>
+        </div>
       )}
     </>
   );

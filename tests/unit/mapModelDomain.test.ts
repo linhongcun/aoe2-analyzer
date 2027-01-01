@@ -26,19 +26,18 @@ import {
   resolveMapBarrierPermissions,
   resolveMapStartingAssets,
   resolveNaturalFoodUnitAmount,
-  resolveRelicEscortUnit,
   resolveStartingScoutUnitId,
   summarizeZoneResources,
 } from '../../src/domain/mapModel';
 import type { MapMatchSize, MapPhysicalModel, MapPlayerRole } from '../../src/domain/mapModelTypes';
 import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWorkbenchCapabilities';
-import { CORE_CATALOG, TREES } from './helpers/coreContext';
+import { CORE_CATALOG } from './helpers/coreContext';
 import { clearAllDistances, MAP_SIZES, PLAYERS_PER_MATCH } from './helpers/maps';
 
 const arena = getMapPhysicalModel('arena')!;
 
-describe('地图物理领域模型：56 文明权限/斥候/护送、三分区资源与约束投影', () => {
-  it('56 文明石墙补建权限、开局斥候 56/56 对账、护送分时代解析与开局资产/建筑占地', () => {
+describe('地图物理领域模型：56 文明权限/斥候、三分区资源与约束投影', () => {
+  it('56 文明石墙补建权限、开局斥候 56/56 对账与开局资产/建筑占地', () => {
     const cannotBuild: string[] = [];
     for (const c of civs) {
       const perm = resolveMapBarrierPermissions(arena, c.en, CORE_CATALOG);
@@ -57,19 +56,6 @@ describe('地图物理领域模型：56 文明权限/斥候/护送、三分区�
       resolveStartingScoutUnitId('Incas', CORE), resolveStartingScoutUnitId('Gurjaras', CORE), resolveStartingScoutUnitId('Aztecs', CORE),
       resolveStartingScoutUnitId('Franks', CORE, 751), resolveStartingScoutUnitId('Generic', CORE), resolveStartingScoutUnitId('UnknownCiv', CORE),
     ]).toEqual([2550, 1755, 751, 751, 448, null]);
-
-    expect(civs.filter((c) => resolveRelicEscortUnit(c.en, 3, CORE, TREES).unitId === 546)).toHaveLength(49);
-    expect([
-      resolveRelicEscortUnit('Franks', 3, CORE, TREES),
-      resolveRelicEscortUnit('Teutons', 3, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Aztecs', 3, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Incas', 3, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Gurjaras', 2, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Generic', 3, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Generic', 2, CORE, TREES).unitId,
-      resolveRelicEscortUnit('Generic', 1, CORE, TREES).unitId,
-    ]).toEqual([{ unitId: 546, isFallback: false, note: null }, 448, 753, 2552, 1755, 546, 448, null]);
-    expect(civs.filter((c) => resolveRelicEscortUnit(c.en, 1, CORE, TREES).unitId === 2550).map((c) => c.en).sort()).toEqual(['Incas', 'Mapuche', 'Muisca', 'Tupi']);
 
     expect(resolveMapStartingAssets(arena, 'Chinese', CORE_CATALOG)).toMatchObject({ startingVillagers: 6, startingResourceDeltas: { food: -200, wood: -50, gold: 0, stone: 0 } });
     expect(resolveMapStartingAssets(arena, 'Mayans', CORE_CATALOG)).toMatchObject({ startingVillagers: 4, startingResourceDeltas: { food: -50 } });

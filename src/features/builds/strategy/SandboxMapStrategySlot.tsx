@@ -1,24 +1,22 @@
 /**
- * 沙盘地图策略 Tier 1 懒加载宿主（issue 1989）。
- * 严守三层隔离：折叠态仅深层导入 mapAnalysisTravel/mapModel/buildHarassment，零 trees.json、
- * 零 relicIncome 与零竞技场/阿拉伯重分包；展开态通过 useLazyResource 门控
- * trees 就绪后按 enclosedKind 二选一挂载 Tier 2 懒包面板。
+ * 沙盘开放地图策略 Tier 1 懒加载宿主（阿拉伯半岛 1v1）。
+ * 严守三层隔离：折叠态仅深层导入 mapAnalysisTravel/mapModel/buildHarassment，零 trees.json
+ * 与零阿拉伯重分包；展开态通过 useLazyResource 门控 trees 就绪后挂载 Tier 2 懒包面板。
  */
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { loadTrees, treesCache, type Core } from '../../../data';
 import { extractMapGoldRelocateDefaults } from '../../../domain/buildHarassment';
 import type { HarassmentEvent } from '../../../domain/buildHarassmentTypes';
 import { BUILD_MAP_TIER_LABELS, isSandboxFullPlanMapModel } from '../../../domain/buildMapEnv';
-import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext } from '../../../domain/mapAnalysisTravel';
+import { calculateTravelTime, createMapAnalysisContext } from '../../../domain/mapAnalysisTravel';
 import { resolveStartingScoutUnitId } from '../../../domain/mapModel';
-import type { DistanceTier, MapHerdPresetId, MapPhysicalModel } from '../../../domain/mapModelTypes';
+import type { DistanceTier, MapPhysicalModel } from '../../../domain/mapModelTypes';
 import type { Trees } from '../../../domain/types';
 import { Icon } from '../../../shared/ui/Icon';
 import { useLazyResource } from '../../../shared/utils/useCoreTrees';
 import './sandboxMapStrategy.css';
 
 const LazyArabiaPanel = lazy(() => import('./SandboxArabiaStrategyPanel'));
-const LazyArenaPanel = lazy(() => import('./SandboxArenaStrategyPanel'));
 
 /** 仅限折叠摘要实算初始侦察移速，严禁传入任何展开态面板。 */
 const EMPTY_TREES: Trees = { b: {}, t: {} };
@@ -32,7 +30,6 @@ interface SandboxMapStrategySlotProps {
   readonly trees?: Trees | null;
   readonly civ: string;
   readonly tier: DistanceTier;
-  readonly herd?: MapHerdPresetId;
   readonly planTargetAge: 2 | 3 | 4;
   readonly startingScoutCount?: number;
   readonly suppressAlert?: boolean;
@@ -48,7 +45,6 @@ export default function SandboxMapStrategySlot({
   trees = null,
   civ,
   tier,
-  herd = 'sheep',
   planTargetAge,
   startingScoutCount,
   suppressAlert = false,
@@ -77,40 +73,28 @@ export default function SandboxMapStrategySlot({
   const treesRes = useLazyResource(treesCache, loadTrees, expanded && !trees);
   const resolvedTrees: Trees | null = trees ?? treesRes.data;
 
-  const isSupported = isSandboxFullPlanMapModel(model);
+  const isSupported = isSandboxFullPlanMapModel(model) && isOpen;
   const summary = useMemo(() => {
     if (!isSupported) return null;
     const analysisCtx = createMapAnalysisContext(core, EMPTY_TREES);
     const scoutId = resolveStartingScoutUnitId(civ, core) ?? 448;
     const scoutName = core.unitById[scoutId]?.zh ?? '斥候骑兵';
-    if (isOpen) {
-      const tcMetric = model.distances.ownTcToEnemyTcTiles;
-      const tcTiles = tcMetric?.status === 'known' ? tcMetric.range[tier] : null;
-      const scoutTravel =
-        tcMetric && tcMetric.status === 'known'
-          ? calculateTravelTime(analysisCtx, { mode: 'one_way', outbound: { unitId: scoutId, civ, age: activeAge, distance: tcMetric } })
-          : null;
-      const goldDefaults = extractMapGoldRelocateDefaults(model, tier);
-      const relocMetric = model.distances.mainGoldToSecondaryGoldTiles;
-      const relocTiles = goldDefaults?.relocateWalkTiles ?? (relocMetric?.status === 'known' ? relocMetric.range[tier] : null);
-      return {
-        kind: 'arabia' as const,
-        tcTiles,
-        scoutName,
-        scoutSec: scoutTravel?.gameSeconds?.[tier] ?? null,
-        relocTiles,
-      };
-    }
-    const wallMetric = model.distances.ownGateToEnemyGateTiles;
-    const wallTiles = wallMetric.status === 'known' ? wallMetric.range[tier] : null;
-    const scoutWall = calculateScoutWallReachTime(analysisCtx, model, { civ, age: activeAge });
+    const tcMetric = model.distances.ownTcToEnemyTcTiles;
+    const tcTiles = tcMetric?.status === 'known' ? tcMetric.range[tier] : null;
+    const scoutTravel =
+      tcMetric && tcMetric.status === 'known'
+        ? calculateTravelTime(analysisCtx, { mode: 'one_way', outbound: { unitId: scoutId, civ, age: activeAge, distance: tcMetric } })
+        : null;
+    const goldDefaults = extractMapGoldRelocateDefaults(model, tier);
+    const relocMetric = model.distances.mainGoldToSecondaryGoldTiles;
+    const relocTiles = goldDefaults?.relocateWalkTiles ?? (relocMetric?.status === 'known' ? relocMetric.range[tier] : null);
     return {
-      kind: 'arena' as const,
-      wallTiles,
+      tcTiles,
       scoutName,
-      scoutWallSec: scoutWall.travel.gameSeconds?.[tier] ?? null,
+      scoutSec: scoutTravel?.gameSeconds?.[tier] ?? null,
+      relocTiles,
     };
-  }, [core, civ, isOpen, isSupported, model, tier, activeAge]);
+  }, [core, civ, isSupported, model, tier, activeAge]);
 
   if (!isSupported || !summary) return null;
 
@@ -118,11 +102,11 @@ export default function SandboxMapStrategySlot({
     <section
       className={`ds-card sbx-ms-shell${expanded ? ' is-open' : ''}`}
       data-testid="sandbox-map-strategy"
-      data-map-strategy-kind={isOpen ? 'arabia' : 'arena'}
+      data-map-strategy-kind="arabia"
       aria-labelledby={headingId}
     >
       <h2 id={headingId} className="sr-only">
-        {isOpen ? `${model.name} 1v1 行军窗口与转矿策略参照` : `${model.name} 1v1 隔墙射程与攻防推演`}
+        {model.name} 1v1 行军窗口与转矿策略参照
       </h2>
 
       <button
@@ -134,8 +118,8 @@ export default function SandboxMapStrategySlot({
         onClick={() => setExpanded((prev) => !prev)}
       >
         <span className="sbx-ms-toggle-main">
-          <Icon name={isOpen ? 'footprints' : 'compass'} className="ic sbx-ms-toggle-ico" />
-          <span className="sbx-ms-toggle-title">{isOpen ? '阿拉伯半岛 1v1 策略参照' : '竞技场 1v1 攻防与策略推演'}</span>
+          <Icon name="footprints" className="ic sbx-ms-toggle-ico" />
+          <span className="sbx-ms-toggle-title">阿拉伯半岛 1v1 策略参照</span>
           <span className="sbx-ms-pill nw">
             <span className="num nw">1v1</span> · {tierLabel}档
           </span>
@@ -143,32 +127,19 @@ export default function SandboxMapStrategySlot({
         </span>
 
         <span className="sbx-ms-toggle-metrics" data-testid="sbx-ms-summary">
-          {summary.kind === 'arabia' ? (
-            <>
-              <span>
-                双 TC <strong className="num nw">{fmtTiles(summary.tcTiles)} 格</strong>
-              </span>
-              <span aria-hidden="true"> · </span>
-              <span>
-                {summary.scoutName}直驱 <strong className="num nw">{fmtSec(summary.scoutSec)} 秒</strong>
-              </span>
-              <span aria-hidden="true"> · </span>
-              <span className="sbx-ms-inline-arrow">
-                主金
-                <Icon name="arrow-right" className="ic sbx-ms-mini-ic" />
-                备金 <strong className="num nw">{fmtTiles(summary.relocTiles)} 格</strong>
-              </span>
-            </>
-          ) : (
-            <>
-              <span>
-                侦察摸墙 <strong className="num nw">{fmtSec(summary.scoutWallSec)} 秒</strong>（<span className="num nw">{fmtTiles(summary.wallTiles)} 格</span>
-                ）
-              </span>
-              <span aria-hidden="true"> · </span>
-              <span>隔墙射程 · 拍堡 / 破墙 / 圣物 / 切树</span>
-            </>
-          )}
+          <span>
+            双 TC <strong className="num nw">{fmtTiles(summary.tcTiles)} 格</strong>
+          </span>
+          <span aria-hidden="true"> · </span>
+          <span>
+            {summary.scoutName}直驱 <strong className="num nw">{fmtSec(summary.scoutSec)} 秒</strong>
+          </span>
+          <span aria-hidden="true"> · </span>
+          <span className="sbx-ms-inline-arrow">
+            主金
+            <Icon name="arrow-right" className="ic sbx-ms-mini-ic" />
+            备金 <strong className="num nw">{fmtTiles(summary.relocTiles)} 格</strong>
+          </span>
         </span>
 
         <span className="sbx-ms-toggle-cta nw">
@@ -209,39 +180,22 @@ export default function SandboxMapStrategySlot({
                 </p>
               }
             >
-              {isOpen ? (
-                <LazyArabiaPanel
-                  model={model}
-                  core={core}
-                  trees={resolvedTrees}
-                  civ={civ}
-                  tier={tier}
-                  age={activeAge}
-                  planTargetAge={planTargetAge}
-                  isAgeOverridden={isAgeOverridden}
-                  hasInvalidHarassment={hasInvalidHarassment}
-                  harassmentEvents={harassmentEvents}
-                  onAgeChange={(next) => setAgeState({ plan: planTargetAge, override: next === planTargetAge ? null : next })}
-                  onResetAge={() => setAgeState({ plan: planTargetAge, override: null })}
-                  onAddGoldRelocate={onAddGoldRelocate}
-                  onRevealHarassment={onRevealHarassment}
-                />
-              ) : (
-                <LazyArenaPanel
-                  model={model}
-                  core={core}
-                  trees={resolvedTrees}
-                  civ={civ}
-                  tier={tier}
-                  herd={herd}
-                  age={activeAge}
-                  planTargetAge={planTargetAge}
-                  isAgeOverridden={isAgeOverridden}
-                  suppressAlert={suppressAlert}
-                  onAgeChange={(next) => setAgeState({ plan: planTargetAge, override: next === planTargetAge ? null : next })}
-                  onResetAge={() => setAgeState({ plan: planTargetAge, override: null })}
-                />
-              )}
+              <LazyArabiaPanel
+                model={model}
+                core={core}
+                trees={resolvedTrees}
+                civ={civ}
+                tier={tier}
+                age={activeAge}
+                planTargetAge={planTargetAge}
+                isAgeOverridden={isAgeOverridden}
+                hasInvalidHarassment={hasInvalidHarassment}
+                harassmentEvents={harassmentEvents}
+                onAgeChange={(next) => setAgeState({ plan: planTargetAge, override: next === planTargetAge ? null : next })}
+                onResetAge={() => setAgeState({ plan: planTargetAge, override: null })}
+                onAddGoldRelocate={onAddGoldRelocate}
+                onRevealHarassment={onRevealHarassment}
+              />
             </Suspense>
           )}
         </div>

@@ -141,7 +141,6 @@ export interface MapStartingAssetSummary {
   startingResourceDeltas: { food: number; wood: number; gold: number; stone: number };
   noHousesRequired: boolean; barriers: MapBarrierPermissions;
 }
-export interface ResolvedRelicEscortUnit { unitId: number | null; isFallback: boolean; note: string | null; }
 export interface ZoneFoodItemSummary {
   kind: 'sheep' | 'boar' | 'berries' | 'deer'; entityId: number; count: CountRange; unitFood: number;
   decayRate: number; grossFood: TileRange; estimatedGatherableFood: TileRange; themeSubstitutable: boolean; provenance: Provenance;

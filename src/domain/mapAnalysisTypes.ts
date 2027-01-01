@@ -2,7 +2,6 @@
 import type { Core } from '../data';
 import type { ConstructionConfig, ConstructionResult, ConstructionTask } from './construction';
 import type { BuildingFootprint, DistanceMetric, DistanceTier, TileRange } from './mapModelTypes';
-import type { RelicAtheism, RelicIncomeConfig, RelicIncomeData, RelicIncomeResult } from './relicIncome';
 import type { SiegeConfig, SiegeResult, SiegeTargetAge } from './siege';
 import type { SimContext } from './simulator';
 import type { Cost, Trees } from './types';
@@ -23,7 +22,6 @@ export interface TravelTimeResult {
   status: 'known' | 'unknown' | 'invalid'; mode: 'one_way' | 'round_trip'; outbound: TravelLegResult;
   returnLeg: TravelLegResult | null; gameSeconds: TileRange | null; realSeconds: TileRange | null; reason: string | null;
 }
-export interface ScoutWallReachResult { civ: string; age: 1 | 2 | 3 | 4; scoutUnitId: number | null; travel: TravelTimeResult; }
 
 export type RangeCoverageStatus = 'covered' | 'seedDependent' | 'outOfRange' | 'unknown' | 'unavailable';
 export interface RangeCoverageInput {
@@ -76,38 +74,5 @@ export interface ForwardDropLedgerResult {
   totalForgone: TileRange | null; gatherRatePerSec: number | null; baseBuildingCost: Cost | null;
   buildingCost: UnitCostResult | null; effectiveBuildingCost: Cost | null;
   constructionConfig: ConstructionConfig | null; constructionResult: ConstructionResult | null;
-  errors: readonly string[]; warnings: readonly string[];
-}
-
-export type RelicControlStatus = 'valid' | 'paused' | 'invalid';
-export interface RelicInvestment { Food?: number; Wood?: number; Gold?: number; Stone?: number; }
-export interface RelicControlInput {
-  relicData: RelicIncomeData; civ: string; age?: 1 | 2 | 3 | 4; opponentCiv?: string;
-  relicCount: number; holdMinutes: number; grandTrunkRoad?: boolean; atheism?: RelicAtheism;
-  monkTechIds?: readonly number[]; escortTechIds?: readonly number[];
-  distances: { outboundToRelic: DistanceMetric; returnToMonastery?: DistanceMetric; escortToRelic?: DistanceMetric };
-  investment?: RelicInvestment;
-}
-export interface RelicPaybackSummary {
-  goldInvestment: number; nonGoldInvestment: Partial<Record<'Food' | 'Wood' | 'Stone', number>>;
-  postDepositGoldPaybackMinutes: number | null; endToEndGoldPaybackMinutes: TileRange | null;
-  postDepositFoodPaybackMinutes: number | null; endToEndFoodPaybackMinutes: TileRange | null;
-  crossResourceNote: string;
-}
-export interface RelicControlLedgerResult {
-  status: RelicControlStatus; civ: string; age: 1 | 2 | 3 | 4; relicCount: number; holdMinutes: number;
-  collection: {
-    monkAvailableAtAge: boolean; monkOutboundUnitId: 125; monkReturnUnitId: 286;
-    carryingRelicRuleNote: string; depositStartRuleNote: string; monkRoundTrip: TravelTimeResult;
-    firstRelicCollectionSec: TileRange | null;
-    escortUnit: { unitId: number | null; isFallback: boolean; note: string | null };
-    escortTravel: TravelTimeResult | null;
-  };
-  income: RelicIncomeResult;
-  civHighlights: {
-    burmeseRelicsVisibleAtStart: boolean; armenianFreeRelicNote: string | null; opponentHunsAtheismWarning: string | null;
-    lithuanianAttackBonus: { bonus: number; cap: number; thresholds: readonly number[]; applicableUnitIds: readonly number[] } | null;
-  };
-  payback: RelicPaybackSummary | null; relicIncomeConfig: RelicIncomeConfig | null;
   errors: readonly string[]; warnings: readonly string[];
 }

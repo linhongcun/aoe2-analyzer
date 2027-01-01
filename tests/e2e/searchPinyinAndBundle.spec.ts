@@ -69,7 +69,7 @@ test.describe('构建产物与入口包体预算', () => {
   const MAIN_GZIP_LIMIT = 162_023 - 40 * 1024;
   const LOCKED_PREFIXES = [
     'index-', 'core-', 'trees-', 'relicIncome-', 'bonusUsage-', 'BonusBody-', 'CommandPalette-',
-    'search-', 'mapCatalog-', 'civFormations-', 'BuildingDetail-', 'SandboxArabiaStrategyPanel-', 'SandboxArenaStrategyPanel-',
+    'search-', 'mapCatalog-', 'civFormations-', 'BuildingDetail-', 'SandboxArabiaStrategyPanel-',
   ] as const;
 
   test('dist JS 不包含运行时拼音库代码且入口 gzip <= 121,063 字节', () => {
@@ -81,7 +81,7 @@ test.describe('构建产物与入口包体预算', () => {
     expect(entries[0]!.gz, `入口 ${entries[0]!.f} gzip ${entries[0]!.gz}`).toBeLessThanOrEqual(MAIN_GZIP_LIMIT);
   });
 
-  test('12 组 13 个锁定前缀恰好各 1 个，7 条 PRD 路由完整挂载根静态闭包与零泄漏护栏全过（issue 2624）', () => {
+  test('12 个锁定前缀恰好各 1 个，7 条 PRD 路由完整挂载根静态闭包与零泄漏护栏全过（issue 2624）', () => {
     const { files, info, find, closure } = buildStaticGraph();
     for (const prefix of LOCKED_PREFIXES) {
       expect(files.filter((f) => f.startsWith(prefix)), prefix).toHaveLength(1);
@@ -106,7 +106,7 @@ test.describe('构建产物与入口包体预算', () => {
       ['#/maps', [idx, mustOne(/^Maps-/, 'Maps')], [12, 720, 225], /mapModel-|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
       ['#/maps?map=arena', [idx, mustOne(/^Maps-/, 'Maps'), mustOne(/^MapPhysicalWorkbench-/, 'MapPhysicalWorkbench'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')], [18, 1100, 320], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|buildSim|steadyState|datEffects|realCost|garrison_general/],
       ['#/sandbox', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner')], [24, 2350, 665], /mapModel-|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
-      ['#/sandbox?map=arena', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1'), mustOne(/^SandboxMapStrategySlot-/, 'SandboxMapStrategySlot')], [26, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general/],
+      ['#/sandbox?map=arena', [idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')], [25, 2420, 680], /mapModel-(?!arena-1v1)|relic-logic|relicIncome|page-metadata|sim2d-runtime|garrison_general|SandboxMapStrategySlot|SandboxArenaStrategyPanel/],
       ['#/duel', [idx, mustOne(/^Duel-/, 'Duel'), core, trees], [25, 2780, 680], /garrisonGeneral|garrison_general|MixedDuel|relic-logic|relicIncome|page-metadata|mapModel-|sim2d-runtime/],
     ];
     for (const [label, roots, [maxCh, maxRawK, maxGzK], forbidden] of routes) {
@@ -119,7 +119,7 @@ test.describe('构建产物与入口包体预算', () => {
       expect(list.filter((f) => forbidden.test(f)), `${label} leaks`).toEqual([]);
     }
     expect(closure([idx, mustOne(/^Maps-/, 'Maps'), mustOne(/^MapPhysicalWorkbench-/, 'MapPhysicalWorkbench'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
-    expect(closure([idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1'), mustOne(/^SandboxMapStrategySlot-/, 'SandboxMapStrategySlot')]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
+    expect(closure([idx, mustOne(/^BuildOrderList-/, 'BuildOrderList'), mustOne(/^CustomBuildPlanner-/, 'CustomBuildPlanner'), mustOne(/^mapModel-arena-1v1-/, 'mapModel-arena-1v1')]).filter((f) => f.startsWith('mapModel-'))).toHaveLength(1);
     expect(files.filter((f) => f.startsWith('mapModel-'))).toHaveLength(16);
   });
 

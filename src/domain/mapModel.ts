@@ -1,7 +1,6 @@
-/** 1v1 地图物理建模纯领域模型与下游投影契约：56 文明壁垒、斥候/护送、三分区资源账本与开局规划约束投影。 */
+/** 1v1 地图物理建模纯领域模型与下游投影契约：56 文明壁垒、斥候、三分区资源账本与开局规划约束投影。 */
 import { civByEn, type Core } from '../data';
 import { ECO } from '../data/eco';
-import { availableUnitAge, hasLitTreeNode, treeNodeEarliestAge } from './availabilityAge';
 import type { EcoData, Res } from './buildSim';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, techAtomicOk } from './buildSimCoverage';
@@ -15,7 +14,7 @@ import { resolveLivestockUnitFood, resolveMapHerdPreset } from './mapHerdPresets
 import type {
   BuildingFootprint, KnownDistanceMetric, MapBarrierPermissions, MapBuildConstraints, MapHerdPresetId,
   MapPhysicalModel, MapStartingAssetSummary, MapZoneResourceSummary,
-  NaturalFoodAmountRef, NaturalFoodDecayRates, Provenance, ResolvedRelicEscortUnit, TileRange, ZoneMineralSummary,
+  NaturalFoodAmountRef, NaturalFoodDecayRates, Provenance, TileRange, ZoneMineralSummary,
 } from './mapModelTypes';
 import type { Trees } from './types';
 
@@ -25,8 +24,6 @@ export { DEFAULT_NATURAL_FOOD_DECAY };
 
 export const STARTING_SCOUT_PRIORITY_IDS: readonly [2550, 1755, 751, 448] = [2550, 1755, 751, 448];
 
-const RELIC_ESCORT_CASTLE_IDS = [546, 753, 2552, 448] as const;
-const RELIC_ESCORT_EARLY_IDS = [1755, 751, 2550, 448] as const;
 const BASE_START_RESOURCES = { food: 200, wood: 200, gold: 100, stone: 200 } as const;
 
 /** 与 buildSim 同源的黑暗时代文明经济效果推导。 */
@@ -66,29 +63,6 @@ export function resolveStartingScoutUnitId(civ: string, core: Pick<Core, 'unitBy
   if (civ === 'Generic' || civ === '') return core.unitById[448] ? 448 : null;
   if (!civByEn(civ)) return null;
   return STARTING_SCOUT_PRIORITY_IDS.find((id) => core.unitById[id]?.civs.includes(civ)) ?? null;
-}
-
-/** 按 availableUnitAge <= age 解析护送单位：age >= 3 走 [546, 753, 2552, 448]，age <= 2 走 [1755, 751, 2550, 448]。 */
-export function resolveRelicEscortUnit(civ: string, age: 1 | 2 | 3 | 4, core: Pick<Core, 'unitById'>, trees: Trees): ResolvedRelicEscortUnit {
-  const civInfo = civByEn(civ);
-  if (civ === 'Generic' || civ === '') {
-    if (age >= 3 && core.unitById[546]) return { unitId: 546, isFallback: false, note: null };
-    if (age === 2 && core.unitById[448]) return { unitId: 448, isFallback: true, note: '封建时代轻骑兵尚未解锁，按斥候骑兵探路护送。' };
-    return { unitId: null, isFallback: false, note: '当前时代暂无可训练的圣物护送单位。' };
-  }
-  if (!civInfo) return { unitId: null, isFallback: false, note: '文明无效，无法解析圣物护送单位。' };
-  for (const uid of age >= 3 ? RELIC_ESCORT_CASTLE_IDS : RELIC_ESCORT_EARLY_IDS) {
-    const unit = core.unitById[uid];
-    if (!unit || !unit.civs.includes(civ) || !hasLitTreeNode(trees, civ, 'u', uid)) continue;
-    if (availableUnitAge(civ, uid, unit.age, treeNodeEarliestAge(trees, civ, 'u', uid)) > age) continue;
-    if (age >= 3) {
-      return uid === 546
-        ? { unitId: uid, isFallback: false, note: null }
-        : { unitId: uid, isFallback: true, note: `${civInfo.zh}无轻骑兵，按科技树回退为${unit.zh}护送。` };
-    }
-    return { unitId: uid, isFallback: true, note: age === 2 ? `封建时代轻骑兵尚未解锁，按${unit.zh}探路护送。` : `黑暗时代按可训练的${unit.zh}探路护送。` };
-  }
-  return { unitId: null, isFallback: false, note: '当前时代暂无可训练的圣物护送单位。' };
 }
 
 export function resolveMapBarrierPermissions(
