@@ -29,7 +29,7 @@ import { computeNavalMissingTechs, computeNavalUnitPower, techCostMultiplier } f
 import { DOCK_FORM_TARGET_BY_AGE, evaluateNavalWaterEcoAxis, NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
 import { auditNavalUnitPool, NAVAL_AXIS_BONUS_RULES, NAVAL_COMBAT_BRANCHES, NAVAL_ECO_SHIP_IDS, NAVAL_REGIONAL_UNIT_IDS, NAVAL_UNIQUE_UNIT_IDS, navalUnitDisplayName } from '../../src/domain/civEvaluationNavalPool';
 import { buildNonTradeGoldProfile } from '../../src/domain/civEvaluationNonTradeGold';
-import { AXIS_BONUS_RE } from '../../src/domain/civEvaluationPool';
+import { matchesLandAxisBonus } from '../../src/domain/civEvaluationPool';
 import { DEF_TECH_IDS, effectiveBuildingAge, evaluateDefenseAxis, evaluateMonkAxis, MONK_DIFF_TECH_IDS, RELIGIOUS_UNIT_IDS, simulateUniqueDefBuilding, UNIQUE_DEF_BLDG_IDS, WARRIOR_PRIEST_ID } from '../../src/domain/civEvaluationSystems';
 import {
   ALL_LAND_SLICES,
@@ -138,12 +138,12 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
 
     const hits = { cavalry: 0, ranged: 0, infantry: 0, siege: 0 };
     for (const c of ctx.civs) for (const line of c.bon) {
-      if (AXIS_BONUS_RE.cavalry.test(line)) hits.cavalry++;
-      if (AXIS_BONUS_RE.ranged.test(line)) hits.ranged++;
-      if (AXIS_BONUS_RE.infantry.test(line)) hits.infantry++;
-      if (AXIS_BONUS_RE.siege.test(line)) hits.siege++;
+      if (matchesLandAxisBonus('cavalry', line)) hits.cavalry++;
+      if (matchesLandAxisBonus('ranged', line)) hits.ranged++;
+      if (matchesLandAxisBonus('infantry', line)) hits.infantry++;
+      if (matchesLandAxisBonus('siege', line)) hits.siege++;
     }
-    expect(hits).toEqual({ cavalry: 23, ranged: 28, infantry: 25, siege: 12 });
+    expect(hits).toEqual({ cavalry: 30, ranged: 32, infantry: 33, siege: 12 });
 
     const deprecated = new Set(['缺骑兵板甲', '缺步兵板甲', '缺弓兵环甲', '缺弓兵皮甲', '缺轻骑兵', '缺轻骑兵/翼骑兵']);
     const officialZh = new Set([...CORE.techs.map((t) => t.zh), ...CORE.units.map((u) => u.zh)]);

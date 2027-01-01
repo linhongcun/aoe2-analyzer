@@ -22,7 +22,8 @@ import {
   computeNoneCoverage, computeNoneUnitPower, computeUnitAoeMultipliers,
   isNonFieldCombatTech, isStatModeledMissingTech, scoreMilitaryNoneBranch, tierFactor,
 } from '../../src/domain/civEvaluationMilitaryMath';
-import type { CivBranchEval } from '../../src/domain/civEvaluationMilitaryEvidence';
+import { bonusTargetMinAge, isBonusActiveAtAge, isBonusTargetAvailableAtAge, isEarlyMilitaryBonusActiveAtAge, type CivBranchEval } from '../../src/domain/civEvaluationMilitaryEvidence';
+import { matchingLandAxisBonusRules } from '../../src/domain/civEvaluationPool';
 import { buildNonTradeGoldProfile } from '../../src/domain/civEvaluationNonTradeGold';
 import {
   ALL_LAND_SLICES, landSliceKey,
@@ -418,5 +419,67 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
       },
     ])));
     expect(sha256(proj)).toBe(hash);
+  });
+
+  it('locks declarative 16-civ/19-line land bonus union, 5 fixed empties, Persians A3 window, 7 multi-axis cases & 0 cross-age leakage', () => {
+    const civByEn = new Map(civs.map((c) => [c.en, c]));
+    const added19: readonly [string, MilAxisKey, number][] = [
+      ['Bengalis', 'cavalry', 2], ['Burmese', 'cavalry', 2], ['Khitans', 'cavalry', 1], ['Khmer', 'cavalry', 3],
+      ['Magyars', 'cavalry', 2], ['Malay', 'cavalry', 2], ['Varangians', 'cavalry', 1],
+      ['Koreans', 'ranged', 1], ['Persians', 'ranged', 2], ['Tatars', 'ranged', 3], ['Wei', 'ranged', 1],
+      ['Chinese', 'infantry', 3], ['Danes', 'infantry', 3], ['Italians', 'infantry', 1], ['Jurchens', 'infantry', 1],
+      ['Khitans', 'infantry', 1], ['Magyars', 'infantry', 2], ['Muisca', 'infantry', 2], ['Varangians', 'infantry', 2],
+    ];
+    // R1 P2: A4 covers 15 civs / 18 lines; cross-age union incl. Castle-only Persians[2] covers 16 civs / 19 lines.
+    expect([added19.length, new Set(added19.map(([en]) => en)).size]).toEqual([19, 16]);
+    const a4Rows = added19.filter(([en, , idx]) => !(en === 'Persians' && idx === 2));
+    expect([a4Rows.length, new Set(a4Rows.map(([en]) => en)).size]).toEqual([18, 15]);
+    for (const [en, ax, idx] of added19) {
+      const line = civByEn.get(en)!.bon[idx]!;
+      const present = Object.entries(pinned).filter(([, d]) => d.civs[en]!.axes[ax].bonuses.includes(line)).map(([k]) => k).sort();
+      expect(present.length, `${en}.${ax}[${idx}]`).toBeGreaterThan(0);
+      if (en === 'Persians' && idx === 2) expect(present).toEqual(['a3_full', 'a3_none']);
+      else if (en === 'Italians' && idx === 1) expect(present).toEqual(['a4_full', 'a4_none']);
+      else expect(present, `${en}.${ax}[${idx}]`).toContain('a4_full');
+    }
+    for (const [en, ax] of [['Malay', 'cavalry'], ['Chinese', 'infantry'], ['Jurchens', 'infantry'], ['Italians', 'infantry'], ['Magyars', 'infantry']] as const) {
+      expect(a4Full.civs[en]!.axes[ax].bonuses.length, `${en}.${ax}`).toBeGreaterThan(0);
+    }
+    const checkMin = (en: string, idx: number, ax: MilAxisKey | 'defense') =>
+      bonusTargetMinAge(ctx, en, idx, ax, ax === 'defense' ? [] : matchingLandAxisBonusRules(ax, civByEn.get(en)!.bon[idx]!));
+    expect([
+      checkMin('Byzantines', 1, 'cavalry'), checkMin('Byzantines', 1, 'ranged'), checkMin('Byzantines', 1, 'infantry'),
+      checkMin('Koreans', 2, 'defense'), checkMin('Koreans', 2, 'ranged'),
+      checkMin('Tupi', 3, 'ranged'), checkMin('Tupi', 3, 'infantry'),
+      checkMin('Danes', 2, 'siege'), checkMin('Danes', 2, 'infantry'),
+      checkMin('Bulgarians', 1, 'siege'),
+      checkMin('Jurchens', 1, 'infantry'), checkMin('Jurchens', 1, 'cavalry'),
+      checkMin('Italians', 1, 'infantry'), checkMin('Italians', 1, 'ranged'),
+      checkMin('Huns', 2, 'siege'), checkMin('Burmese', 2, 'cavalry'), checkMin('Persians', 2, 'ranged'),
+    ]).toEqual([3, 2, 2, 3, 2, 3, 1, 4, 2, 4, 3, 2, 4, 2, 4, 3, 3]);
+    expect(matchingLandAxisBonusRules('cavalry', civByEn.get('Dravidians')!.bon[2]!)).toEqual([]);
+    expect(matchingLandAxisBonusRules('ranged', civByEn.get('Japanese')!.bon[2]!).length).toBeGreaterThan(0);
+    for (const protoKey of ['toString', 'constructor', '__proto__']) {
+      expect(bonusTargetMinAge(ctx, protoKey, 0, 'cavalry')).toBeNull();
+      expect(isBonusTargetAvailableAtAge(ctx, protoKey, 0, 'defense', 2)).toBe(true);
+    }
+    const leaks: string[] = [];
+    for (const [sk, data] of Object.entries(pinned) as [LandEvalSliceKey, CivEvaluationData][]) {
+      const age = data.meta.slice.age;
+      for (const c of civs) {
+        for (const ax of ['cavalry', 'ranged', 'infantry', 'siege', 'defense'] as const) {
+          for (const b of data.civs[c.en]!.axes[ax].bonuses) {
+            const idx = c.bon.indexOf(b);
+            if (idx < 0) continue;
+            const rules = ax === 'defense' ? [] : matchingLandAxisBonusRules(ax, b);
+            const badText = !isBonusActiveAtAge(c.bonEn?.[idx], age);
+            const badTarget = !isBonusTargetAvailableAtAge(ctx, c.en, idx, ax, age, rules);
+            const badEarly = ax !== 'defense' && !isEarlyMilitaryBonusActiveAtAge(c.en, ax, b, age, CORE);
+            if (badText || badTarget || badEarly) leaks.push(`${sk}:${c.en}.${ax}[${idx}]`);
+          }
+        }
+      }
+    }
+    expect(leaks).toEqual([]);
   });
 });
