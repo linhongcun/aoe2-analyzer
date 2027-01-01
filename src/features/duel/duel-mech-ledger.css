@@ -8,33 +8,6 @@
   gap: var(--space-3);
 }
 
-#duel .duel-ledger-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
-#duel .duel-ledger-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-#duel .duel-ledger-title {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-#duel .duel-ledger-sub {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--color-text-2);
-  line-height: 1.5;
-}
-
 #duel .duel-ledger-chips-group {
   display: flex;
   flex-direction: column;
@@ -364,9 +337,6 @@
 #duel .duel-mech-summary:hover { text-decoration: underline; }
 #duel .duel-mech-chevron { width: 16px; height: 16px; flex: none; }
 #duel .duel-mech-details[open] .duel-mech-chevron { transform: rotate(180deg); }
-#duel .duel-mech-less,
-#duel .duel-mech-details[open] .duel-mech-more { display: none; }
-#duel .duel-mech-details[open] .duel-mech-less { display: inline; }
 #duel .duel-mech-rules-body {
   display: flex;
   flex-direction: column;

@@ -7,7 +7,6 @@ import {
   SIM2D_UNIT_FRAME_STRIDE,
   SIM2D_UNIT_STATE,
   type Sim2dReplay,
-  type Sim2dUnitMeta,
 } from '../../../domain/sim2d/types';
 import { drawBuildingEffect } from './sim2dCanvasBuildings';
 import { drawStatusAndChargeEffect } from './sim2dCanvasStatus';
@@ -111,99 +110,6 @@ export function drawVectorArrow(ctx: CanvasRenderingContext2D, x1: number, y1: n
   ctx.lineTo(x2, y2);
   ctx.lineTo(x2 - ux * head + uy * head * 0.6, y2 - uy * head - ux * head * 0.6);
   ctx.stroke();
-}
-
-export function drawUnitShape(
-  ctx: CanvasRenderingContext2D,
-  sx: number,
-  sy: number,
-  rPx: number,
-  u: Sim2dUnitMeta,
-  sideColor: string,
-  surfaceColor: string,
-  icon: HTMLImageElement | null,
-  compact = false,
-) {
-  if (rPx >= 9 && icon) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(sx, sy, Math.max(2, rPx - 1.5), 0, TWO_PI);
-    ctx.clip();
-    ctx.drawImage(icon, sx - rPx, sy - rPx, rPx * 2, rPx * 2);
-    ctx.restore();
-    return;
-  }
-  ctx.fillStyle = sideColor;
-  ctx.beginPath();
-  if (u.ranged) {
-    ctx.arc(sx, sy, Math.max(compact ? 2.3 : 3, rPx * 0.68), 0, TWO_PI);
-  } else {
-    const d = Math.max(compact ? 2.7 : 4, rPx * 0.78);
-    ctx.moveTo(sx, sy - d);
-    ctx.lineTo(sx + d, sy);
-    ctx.lineTo(sx, sy + d);
-    ctx.lineTo(sx - d, sy);
-    ctx.closePath();
-  }
-  ctx.fill();
-  if (u.side === 'b') {
-    ctx.strokeStyle = surfaceColor;
-    ctx.lineWidth = compact ? 0.9 : 1.2;
-    ctx.stroke();
-  }
-}
-
-export function drawFacingMarker(
-  ctx: CanvasRenderingContext2D,
-  sx: number,
-  sy: number,
-  rPx: number,
-  facing: number,
-  side: 'a' | 'b',
-  sideColor: string,
-  surfaceColor: string,
-  compact = false,
-) {
-  const cos = Math.cos(facing);
-  const sin = Math.sin(facing);
-  const tipOut = compact ? Math.max(2.4, rPx * 0.62) : 5.5;
-  const baseOut = compact ? 0.6 : 1.2;
-  const tx = sx + cos * (rPx + tipOut), ty = sy + sin * (rPx + tipOut);
-  const bx = sx + cos * (rPx + baseOut), by = sy + sin * (rPx + baseOut);
-  const halfW = Math.min(compact ? 2.8 : 4.2, Math.max(compact ? 1.6 : 2.6, rPx * 0.34));
-  const px = -sin * halfW, py = cos * halfW;
-
-  if (side === 'a') {
-    ctx.strokeStyle = sideColor;
-    ctx.lineWidth = compact ? 1.4 : 2.2;
-    ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, TWO_PI);
-    ctx.stroke();
-    ctx.fillStyle = sideColor;
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(bx + px, by + py);
-    ctx.lineTo(bx - px, by - py);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    ctx.strokeStyle = surfaceColor;
-    ctx.lineWidth = compact ? 2.2 : 3.4;
-    ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, TWO_PI);
-    ctx.stroke();
-    ctx.strokeStyle = sideColor;
-    ctx.lineWidth = compact ? 1.3 : 2;
-    ctx.beginPath();
-    ctx.arc(sx, sy, rPx, 0, TWO_PI);
-    ctx.stroke();
-    ctx.lineWidth = compact ? 1.2 : 1.8;
-    ctx.beginPath();
-    ctx.moveTo(bx + px, by + py);
-    ctx.lineTo(tx, ty);
-    ctx.lineTo(bx - px, by - py);
-    ctx.stroke();
-  }
 }
 
 function hasNearbyEnemy(replay: Sim2dReplay, frameBase: number, sideCode: number, px: number, py: number): boolean {

@@ -69,7 +69,6 @@ export interface TechRelationsModel {
   readonly civBuildings: readonly Building[];
   readonly catalogPrevious: Tech | null;
   readonly catalogNext: readonly Tech[];
-  readonly preIsCatalogOnly: boolean;
 }
 
 const CIV_ZH_BY_NODE_ID = new Map<number, string>(
@@ -246,7 +245,7 @@ export function buildTechRelations(
   if (!node) {
     return {
       hasNode: false, directPrereqs: [], directNeededCount: 0, isMultiChoice: false, directFollowups: [],
-      primaryBuilding, civBuildings, catalogPrevious, catalogNext, preIsCatalogOnly: false,
+      primaryBuilding, civBuildings, catalogPrevious, catalogNext,
     };
   }
 
@@ -288,7 +287,6 @@ export function buildTechRelations(
     civBuildings,
     catalogPrevious,
     catalogNext,
-    preIsCatalogOnly: Boolean(catalogPrevious && !node.requires.includes(catalogPrevious.id)),
   };
 }
 

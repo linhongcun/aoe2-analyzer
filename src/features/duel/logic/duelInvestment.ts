@@ -170,15 +170,6 @@ export function buildMixedSummaryViewModel(input: MixedSideInput, view: MixedSid
   return makeSummaryVm({ kind: 'pure-building', kindLabel: '纯建筑', compItems, countValue: `${entityTotal} 个`, investmentValue, investmentInvalid, breakdownItems });
 }
 
-export const formatSingleInvestment = (investment: SingleInvestment | null, mode: Mode): string =>
-  !investment ? '—' : mode === 'w' ? `${formatWeighted(investment.weightedTotal)} 加权（原资源 ${formatHp(investment.rawTotal)}）` : formatHp(investment.rawTotal);
-
-export function singleInvestmentText(investment: SingleInvestment | null, mode: Mode, unitSec = 0, vils = 1): string {
-  if (!investment) return '—';
-  if (mode === 'w') return `${formatWeighted(investment.weightedTotal)} 加权（原资源 ${formatHp(investment.rawTotal)}）`;
-  return mode === 't' && unitSec > 0 && vils > 0 ? `${formatHp(investment.rawTotal)}（折算用时 ${fmtClock((investment.batches * unitSec) / vils)}）` : formatHp(investment.rawTotal);
-}
-
 export const singleInvestmentPrimaryText = (investment: SingleInvestment | null, mode: Mode): string =>
   !investment ? '—' : mode === 'w' ? `${formatWeighted(investment.weightedTotal)} 加权` : formatHp(investment.rawTotal);
 
