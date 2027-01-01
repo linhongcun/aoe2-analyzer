@@ -9,7 +9,7 @@ import { calculateConstruction, type ConstructionConfig } from './construction';
 import { evaluateRangeCoverage } from './mapAnalysisCombat';
 import type { MapMatchSize, MapPhysicalModel, MapSpatialRouteId, TileRange } from './mapModelTypes';
 import { gatherModel } from './realCost';
-import { makeSimContext } from './simulator';
+import { makeSimContext, simulate } from './simulator';
 import {
   type AntiFiDistTier,
   type AntiFiRole,
@@ -224,7 +224,7 @@ export function computeTrushLedger(
   });
 
   const coverage = evaluateAntiFiTowerCoverage(core, trees, model, civ, state.fl);
-  const vilSpd = core.unitById[83]?.spd ?? 0.8;
+  const vilSpd = simulate(simCtx, core.unitById[83]!, civ, 2, new Set(), new Set()).spd;
   const marchSec = route.selectedTiles !== null ? route.selectedTiles / vilSpd : null;
   const arrivalSec = marchSec !== null ? state.ft * 60 + marchSec + buildSec : null;
   const deltas = arrivalSec !== null ? buildRefDeltas(arrivalSec, state.ref) : [];

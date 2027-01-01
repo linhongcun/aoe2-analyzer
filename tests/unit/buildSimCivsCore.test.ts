@@ -1,14 +1,19 @@
 // 19 个专项文明的开局模拟核心力学、反事实对照与归属不变量（原 44 份 *197*.test.ts 按业务域归并）。
 import { describe, expect, it } from 'vitest';
 import eco from '../../data/game/eco.json';
+import rawTrees from '../../data/game/trees.json';
 import units from '../../data/game/units.json';
 import { civs } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
+import { CORE } from '../../src/data/core';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild, simSupport, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { foragerWoodIncome, lumberFoodIncome, varangianGoldIncome } from '../../src/domain/buildSimCivRules';
 import { baseMods } from '../../src/domain/buildSimEffects';
 import { calibratedFarmRate } from '../../src/domain/buildSimPhysics';
+import { feudalTransitionBudget } from '../../src/domain/customBuildPlanner/planAdvanced';
+import { solveCustomBuildPlan } from '../../src/domain/customBuildPlanner/solver';
+import type { Trees } from '../../src/domain/types';
 import { armenianContext, ARMENIAN_RESEARCH_IDS } from '../../src/domain/armenianEconomy';
 import { bengaliRewardFamily, bengaliRewardsForReachedAge } from '../../src/domain/bengaliEconomy';
 import { bonusUsage } from '../../src/domain/bonusUsage';
@@ -245,5 +250,134 @@ describe('19 个文明物理力学与反事实对照', () => {
     expect(weiRewardsForCompletedResearch(weiFam, new Set([202]), 2, 1, new Set(r202.map((x) => x.tech)))).toEqual([]);
     expect(weiRewardsForCompletedResearch(weiFam, new Set([202]), 2, 0, new Set())).toEqual([]);
     expect(sim(arch, 'Wei').steps.at(-1)!.stock.food).toBeGreaterThan(sim(arch, 'Wei', withoutTechs('Wei', weiFam!.map((x) => x.tech))).steps.at(-1)!.stock.food);
+  });
+});
+
+describe('沙盘单位升级费时、自由推演过渡预算与非 TC 研究速率（issue 2787）', () => {
+  const trees = rawTrees as unknown as Trees;
+  const ctx = { core: CORE, trees, eco: E, upgrades: ups };
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const durOf = (tl: ReturnType<typeof sim>, kind: 'research' | 'upgrade' | 'ageUp', entityId: number) => {
+    const a = tl.observationTrace!.stepActions.find((x) => x.kind === kind && x.entityId === entityId);
+    expect(a, `${kind}:${entityId}`).toBeDefined();
+    expect(a!.doneAt, `${kind}:${entityId} doneAt`).not.toBeNull();
+    expect(a!.startedAt, `${kind}:${entityId} startedAt`).not.toBeNull();
+    return { dur: r1(a!.doneAt! - a!.startedAt!), cost: a!.cost, seqs: a!.cashflowSeqs };
+  };
+  const richEco = (fastAges: boolean): EcoData => {
+    const c = structuredClone(E);
+    c.ageReq = undefined;
+    if (fastAges) for (const tid of [101, 102, 103]) c.techs[tid] = { ...c.techs[tid]!, cost: {}, researchTime: 1 };
+    for (const civ of Object.keys(c.civEco)) {
+      c.civEco[civ]!.push({ source: 'bonus', tech: -999, name: 'seed', age: 1, requires: [], effects: [
+        { kind: 'res', res: 0, op: 'add', v: 3000 }, { kind: 'res', res: 1, op: 'add', v: 3000 }, { kind: 'res', res: 3, op: 'add', v: 3000 },
+      ] } as never);
+    }
+    return c;
+  };
+  const runResearch = (civ: string, age: 1 | 2 | 3 | 4, action: BuildOrder['steps'][number]['actions'][number], prereqBldg: number | null, team: boolean, fastAges = true) => {
+    const steps: BuildOrder['steps'] = [{ vils: 3, actions: [{ type: 'gather', task: 'wood', count: 3 }, ...(prereqBldg ? [{ type: 'build' as const, building: prereqBldg }] : [])] }];
+    if (age >= 2) steps.push({ vils: 3, actions: [{ type: 'ageUp', age: 2 }] });
+    if (age >= 3) steps.push({ vils: 3, phase: 'feudal', actions: [{ type: 'ageUp', age: 3 }] });
+    if (age >= 4) steps.push({ vils: 3, phase: 'castle', actions: [{ type: 'ageUp', age: 4 }] });
+    steps.push({ vils: 3, ...(age === 2 ? { phase: 'feudal' as const } : age === 3 ? { phase: 'castle' as const } : age === 4 ? { phase: 'imperial' as const } : {}), actions: [action] });
+    steps.push({ vils: 3, actions: [] });
+    return sim(probe(`rate-${civ}-${age}-${action.type}`, age === 1 ? 2 : age, 3, steps), civ, richEco(fastAges), { autoHouses: false, team });
+  };
+
+  it('AC1：6 国预置升级费时、自由推演过渡预算、保加利亚双场景点城时间与图皮非法目标', () => {
+    const maa = boById('maa-archers-18');
+    const presetExpect = [
+      ['Bulgarians', 0, 0, 0], ['Danes', 100, 14, 39.9], ['Tupi', 50, 40, 39.9], ['Dravidians', 50, 20, 39.9], ['Chinese', 95, 38, 39.9],
+    ] as const;
+    for (const [civ, food, gold, dur] of presetExpect) {
+      const up = durOf(sim(maa, civ), 'upgrade', 75);
+      expect([up.cost.food, up.cost.gold, up.dur], civ).toEqual([food, gold, dur]);
+      if (civ === 'Bulgarians') expect(up.seqs).toEqual([]);
+    }
+    const bgtExpect = [
+      ['Bulgarians', 75, 3, 150, 60, 63, 4, 3],
+      ['Bulgarians', 75, 6, 300, 120, 126, 7, 3],
+      ['Danes', 75, 3, 250, 74, 103, 5, 3],
+      ['Tupi', 2588, 3, 195, 135, 142, 7, 4],
+      ['Dravidians', 75, 3, 200, 80, 103, 5, 3],
+      ['Chinese', 75, 3, 245, 98, 103, 5, 3],
+    ] as const;
+    for (const [civ, unitId, count, food, gold, trainTimeTotal, extraFeudalVils, feudalGoldTarget] of bgtExpect) {
+      const b = feudalTransitionBudget({ unitId, buildingId: 12, buildingCount: 1, count }, E, civ);
+      expect(b, `${civ}:${unitId}:${count}`).toMatchObject({ food, gold, trainTimeTotal, extraFeudalVils, feudalGoldTarget });
+    }
+    const solveFt = (civ: string, unitId: number, bldg: number, techs?: { loom: 'dark'; ecoTechs: number[] }) =>
+      solveCustomBuildPlan(ctx, {
+        civ, targetAge: 3, milestoneBuildings: [{ buildingId: bldg, count: 2 }],
+        feudalTransition: { unitId, buildingId: 12, buildingCount: 1, count: 3 },
+        ...(techs ? { techs } : {}),
+      });
+    // 保加利亚省略 techs 求解器调用点城 980.2s（修复前 1055.2s，-75.0s）；默认 URL 含 loom+202 为 1005.2s（修复前 1036.5s，-31.3s）
+    const bulgNoTech = solveFt('Bulgarians', 75, 101);
+    const bulgDefaultUrl = solveFt('Bulgarians', 75, 101, { loom: 'dark', ecoTechs: [202] });
+    expect([bulgNoTech.status, bulgNoTech.milestones?.castleClick?.at]).toEqual(['feasible', 980.2]);
+    expect([bulgDefaultUrl.status, bulgDefaultUrl.milestones?.castleClick?.at]).toEqual(['feasible', 1005.2]);
+    for (const tl of [bulgNoTech.timeline!, bulgDefaultUrl.timeline!]) {
+      const up = durOf(tl, 'upgrade', 75);
+      expect([up.cost.food, up.cost.gold, up.dur, up.seqs]).toEqual([0, 0, 0, []]);
+      let badNum = false;
+      JSON.stringify(tl, (_k, v: unknown) => {
+        if (typeof v === 'number' && !Number.isFinite(v)) badNum = true;
+        return v;
+      });
+      expect(badNum).toBe(false);
+    }
+    const danes = solveFt('Danes', 75, 101);
+    expect([danes.status, danes.milestones?.castleClick?.at]).toEqual(['feasible', 985.9]);
+    expect(durOf(danes.timeline!, 'upgrade', 75)).toMatchObject({ cost: { food: 100, gold: 14 }, dur: 39.9 });
+    const tupi = solveFt('Tupi', 2588, 87);
+    expect([tupi.status, tupi.milestones?.castleClick?.at]).toEqual(['feasible', 1005.7]);
+    expect(durOf(tupi.timeline!, 'upgrade', 2588)).toMatchObject({ cost: { food: 45, gold: 60 }, dur: 39.9 });
+    expect(solveFt('Tupi', 75, 87).status).toBe('invalid_goal');
+    const drav = solveFt('Dravidians', 75, 101);
+    expect([drav.status, drav.milestones?.castleClick?.at]).toEqual(['feasible', 1030.4]);
+    expect(durOf(drav.timeline!, 'upgrade', 75)).toMatchObject({ cost: { food: 50, gold: 20 }, dur: 39.9 });
+    const cn = solveFt('Chinese', 75, 101);
+    const cnTl = cn.timeline ?? (cn.bestAttempt as { timeline?: ReturnType<typeof sim> } | null)?.timeline;
+    expect(cnTl).toBeDefined();
+    expect(durOf(cnTl!, 'upgrade', 75)).toMatchObject({ cost: { food: 95, gold: 38 }, dur: 39.9 });
+  });
+
+  it('AC2：波斯码头时代映射、7 国团队研究速率、葡萄牙 res 86 排除升时代及反例零误伤', () => {
+    expect(durOf(runResearch('Persians', 3, { type: 'research', tech: 65 }, 45, false), 'research', 65).dur).toBe(26);
+    expect(durOf(runResearch('Persians', 4, { type: 'research', tech: 65 }, 45, false), 'research', 65).dur).toBe(24.9);
+    expect(durOf(runResearch('Generic', 3, { type: 'research', tech: 65 }, 45, false), 'research', 65).dur).toBe(29.9);
+    const teamCases: readonly [string, 1 | 2 | 3 | 4, BuildOrder['steps'][number]['actions'][number], 'research' | 'upgrade', number, number | null, number][] = [
+      ['Bulgarians', 2, { type: 'research', tech: 199 }, 'research', 199, 103, 16.6],
+      ['Malians', 4, { type: 'research', tech: 47 }, 'research', 47, 209, 55.5],
+      ['Bohemians', 4, { type: 'research', tech: 15 }, 'research', 15, 84, 27.7],
+      ['Goths', 2, { type: 'upgrade', unit: 75 }, 'upgrade', 75, 12, 33.3],
+      ['Britons', 3, { type: 'research', tech: 437 }, 'research', 437, 87, 40.9],
+      ['Huns', 2, { type: 'research', tech: 435 }, 'research', 435, 101, 41.6],
+      ['Lithuanians', 3, { type: 'research', tech: 231 }, 'research', 231, 104, 49.9],
+      ['Portuguese', 1, { type: 'research', tech: 22 }, 'research', 22, null, 20],
+      ['Portuguese', 2, { type: 'research', tech: 213 }, 'research', 213, null, 60],
+      ['Portuguese', 2, { type: 'research', tech: 202 }, 'research', 202, 562, 19.9],
+      ['Portuguese', 2, { type: 'research', tech: 199 }, 'research', 199, 103, 23.9],
+      ['Portuguese', 4, { type: 'research', tech: 47 }, 'research', 47, 209, 79.9],
+      ['Portuguese', 2, { type: 'upgrade', unit: 75 }, 'upgrade', 75, 12, 31.9],
+      ['Aztecs', 2, { type: 'research', tech: 199 }, 'research', 199, 103, 29.9],
+      ['Aztecs', 2, { type: 'upgrade', unit: 75 }, 'upgrade', 75, 12, 39.9],
+      ['Turks', 2, { type: 'research', tech: 199 }, 'research', 199, 103, 29.9],
+      ['Turks', 2, { type: 'upgrade', unit: 75 }, 'upgrade', 75, 12, 39.9],
+    ];
+    for (const [civ, age, act, kind, id, bldg, expected] of teamCases) {
+      expect(durOf(runResearch(civ, age, act, bldg, true), kind, id).dur, `${civ}:${kind}:${id}`).toBe(expected);
+    }
+    const ptAge = sim(probe('pt-ages', 4, 3, [
+      { vils: 3, actions: [{ type: 'ageUp', age: 2 }] },
+      { vils: 3, phase: 'feudal', actions: [{ type: 'ageUp', age: 3 }] },
+      { vils: 3, phase: 'castle', actions: [{ type: 'ageUp', age: 4 }] },
+      { vils: 3, actions: [] },
+    ]), 'Portuguese', richEco(false), { autoHouses: false, team: true });
+    expect(ptAge.ageUps.map((x) => r1(x.reachAt - x.clickAt))).toEqual([130, 160, 190]);
+    expect(durOf(runResearch('Bulgarians', 2, { type: 'upgrade', unit: 75 }, 12, false), 'upgrade', 75)).toMatchObject({ dur: 0, seqs: [] });
+    expect(simSupport(E, 'Portuguese', buildOrders)).toEqual({ supported: true, reasons: [] });
   });
 });

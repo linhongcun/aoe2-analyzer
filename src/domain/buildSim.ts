@@ -55,7 +55,7 @@ import {
 import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from './buildSimNotes';
 import { hasUniqueMayanTree } from './buildSimCivRules';
 import { simScope, simSupport, techAtomicOk } from './buildSimCoverage';
-import { applyEffects, applyMod, baseMods, RES_HUNT_FOOD, RES_START } from './buildSimEffects';
+import { applyEffects, applyMod, baseMods, RES_HUNT_FOOD, RES_START, UPGRADE_TECH_ID } from './buildSimEffects';
 import { chooseDynamicWorkerTask, classifySpendCategory, createMacroLedgerRecorder } from './buildSimMacro';
 import {
   createSimMarketState,
@@ -114,7 +114,7 @@ import {
   type Stage1PrefixCache,
 } from './buildSimStage1Checkpoint';
 import type { CustomSimOptions, CustomTimelineTrace } from './customBuildPlanner/types';
-import { HOUSE_ID, isGsEcoRow, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
+import { HOUSE_ID, isAgeTech, isGsEcoRow, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
 import { effectiveGatherRate } from './gatherRate';
 import { georgianResearchSites, type GeorgianInfrastructure, type GeorgianRawTech } from './georgianEconomy';
 import type { GurjaraRawTech } from './gurjaraEconomy';
@@ -589,7 +589,7 @@ function calcGatherWorkCarry(eco: EcoData, m: ReturnType<typeof baseMods>, et: s
 function calcResourceCost(
   rawCost: Cost,
   m: ReturnType<typeof baseMods>,
-  kind: 'unit' | 'building' | 'up',
+  kind: 'unit' | 'building',
   id: number,
   eco: EcoData,
   civ: string,
@@ -598,7 +598,7 @@ function calcResourceCost(
 ): Stock {
   const out = zeroStock();
   for (const [k, v] of Object.entries(rawCost)) out[RES_OF[k]!] = v ?? 0;
-  const add = kind !== 'up' ? m.costAdd['unit:' + id] : undefined;
+  const add = m.costAdd['unit:' + id];
   const cls = !legacy && kind === 'unit' && eco.units[id]?.class !== undefined ? m.costMul['class:' + eco.units[id]!.class] : undefined;
   const mul = m.costMul['unit:' + id];
   const civFactors = kind === 'unit' && !legacy ? civDiscountFactors(id, civ, age) : undefined;
@@ -606,7 +606,7 @@ function calcResourceCost(
   const buildingWood = kind === 'building' ? m.buildingWoodCost[bldgClass] : undefined;
   const buildingStone = !legacy && bldgClass >= 0 ? m.costMul['class:' + bldgClass]?.stone : undefined;
   const mayanWall = kind === 'building' ? m.mayanWallCost[bldgClass] : undefined;
-  const multiply = kind !== 'up' && Boolean(mul || cls || buildingWood !== undefined || buildingStone !== undefined || mayanWall !== undefined);
+  const multiply = Boolean(mul || cls || buildingWood !== undefined || buildingStone !== undefined || mayanWall !== undefined);
   for (let ri = 0; ri < 4; ri++) {
     const r = RES_LIST[ri]!;
     let factor: number | undefined;
@@ -972,16 +972,17 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           : kind === 'tech'
             ? (eco.techs[id]?.cost ?? {})
             : (ups[id]?.[0] ?? {});
-    if (kind === 'tech') {
-      if (frankMillFree && freeIds.has(id)) {
+    if (kind === 'tech' || kind === 'up') {
+      const tid = kind === 'tech' ? id : UPGRADE_TECH_ID[id];
+      if (kind === 'tech' && frankMillFree && freeIds.has(id)) {
         const zero = zeroStock();
         cacheMap.set(id, zero);
         return zero;
       }
       const out = zeroStock();
       for (const [k, v] of Object.entries(c)) out[RES_OF[k]!] = v ?? 0;
-      const tm = m.techCost[id] ?? {};
-      const applyAll = mechanism.techCostRule?.('tech', id, scope)?.applyTechCostAll ?? true;
+      const tm = tid !== undefined ? (m.techCost[tid] ?? {}) : {};
+      const applyAll = mechanism.techCostRule?.(kind, tid ?? id, scope)?.applyTechCostAll ?? true;
       for (let ri = 0; ri < 4; ri++) {
         const r = RES_LIST[ri]!;
         out[r] = Math.max(0, Math.round(applyMod(applyMod(out[r] * (applyAll ? m.techCostAll : 1), tm.all), tm[r])));
@@ -989,17 +990,15 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       cacheMap.set(id, out);
       return out;
     }
-    if (kind === 'up' && mechanism.techCostRule?.('up', id, scope)?.applyTechCostAll) {
-      const out = zeroStock();
-      for (const [k, v] of Object.entries(c)) out[RES_OF[k]!] = Math.max(0, Math.round((v ?? 0) * m.techCostAll));
-      cacheMap.set(id, out);
-      return out;
-    }
     const out = calcResourceCost(c, m, kind, id, eco, civ, age, legacy);
     cacheMap.set(id, out);
     return out;
   };
-  const techTimeOf = (tech: number) => Math.max(0, applyMod(eco.techs[tech]?.researchTime ?? 0, m.techTime[tech]));
+  const techTimeOf = (tech: number | undefined, bldg?: number, base?: number) => {
+    const rateBldg = bldg === 45 ? DOCK_BY_AGE[age - 1]! : bldg;
+    const raw = base ?? (tech !== undefined ? (eco.techs[tech]?.researchTime ?? 0) : 0);
+    return (Math.max(0, applyMod(raw, tech !== undefined ? m.techTime[tech] : undefined)) * (tech !== undefined && isAgeTech(tech) ? 1 : m.techTimeAll)) / (rateBldg !== undefined ? (m.rate['unit:' + rateBldg] ?? 1) : 1);
+  };
   const afford = (c: Stock) => stock.food + 1e-9 >= c.food && stock.wood + 1e-9 >= c.wood && stock.gold + 1e-9 >= c.gold && stock.stone + 1e-9 >= c.stone;
   const pay = (
     c: Stock,
@@ -1973,7 +1972,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
         if (a.type === 'research' && eco.techs[a.tech]?.at !== TC) {
           p.startedAt = r1(t);
           obsRecorder?.noteActionStarted(p.obsAction, t);
-          constructions.push({ building: -a.tech, progress: 0, bt: techTimeOf(a.tech), step: p.step, p, borrowed: undefined });
+          constructions.push({ building: -a.tech, progress: 0, bt: techTimeOf(a.tech, eco.techs[a.tech]?.at), step: p.step, p, borrowed: undefined });
         } else {
           p.queuedAt = t;
           p.queuedBusy = tcState?.kind === 'research' ? 'research' : 'vil';
@@ -1982,7 +1981,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
       } else if (a.type === 'upgrade') {
         p.startedAt = r1(t);
         obsRecorder?.noteActionStarted(p.obsAction, t);
-        constructions.push({ building: -100000 - a.unit, progress: 0, bt: ups[a.unit]?.[1] ?? 0, step: p.step, p });
+        constructions.push({ building: -100000 - a.unit, progress: 0, bt: techTimeOf(UPGRADE_TECH_ID[a.unit], eco.units[a.unit]?.at[0], ups[a.unit]?.[1] ?? 0), step: p.step, p });
       }
     }
     if (payQ.length !== payQLenBefore) didSimEvent = true;

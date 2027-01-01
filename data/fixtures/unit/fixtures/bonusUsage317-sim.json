@@ -1,5 +1,5 @@
 {
-  "inputs": "d754d1fdba3f0d1ca24413fc797f6866a45c9678eb0e7203806638b3f1120d52",
+  "inputs": "c8f32cb7cd07de31a1d509b331d38538002096e535bb63a87d3b8a4db3c5fc71",
   "firstChanged": {
     "Armenians-0": "feudal-drush-18",
     "Armenians-1": "scouts-18",
@@ -12,7 +12,7 @@
     "Bohemians-1": "fast-castle-boom",
     "Britons-0": "feudal-drush-18",
     "Britons-1": "fast-castle-boom",
-    "Bulgarians-0": null,
+    "Bulgarians-0": "maa-archers-18",
     "Bulgarians-2": null,
     "Burmese-0": "feudal-drush-18",
     "Burmese-3": null,
@@ -25,7 +25,7 @@
     "Cumans-2": "maa-archers-18",
     "Danes-0": "feudal-drush-18",
     "Danes-1": null,
-    "Danes-2": null,
+    "Danes-2": "maa-archers-18",
     "Dravidians-0": "hybrid-fish-18",
     "Dravidians-1": "feudal-drush-18",
     "Dravidians-4": null,
@@ -94,7 +94,7 @@
     "Teutons-3": null,
     "Tupi-0": "feudal-drush-18",
     "Tupi-2": null,
-    "Tupi-3": null,
+    "Tupi-3": "maa-archers-18",
     "Turks-0": "hybrid-fish-18",
     "Varangians-0": "feudal-drush-18",
     "Vietnamese-0": null,
