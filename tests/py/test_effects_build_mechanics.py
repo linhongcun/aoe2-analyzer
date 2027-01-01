@@ -300,10 +300,29 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         self.assertEqual(ro_b0['rules'][0]['b'], 1)
         self.assertEqual(sorted(t for e in ro_b0['eco'] if e['a'] == 13 and e['op'] == 'mul' and e['v'] == 1.05 for t in e['t']), [50, 83])
 
-        # 保留西班牙世界奇观 276、玛雅养鱼场 199、吴国团队房屋 70
+        # 保留西班牙世界奇观 276、吴国团队房屋 70；玛雅养鱼场 199 bt 双边对偶抵消，保留 eco class 21 C=13 与 fresh['1'].ok
         self.assertEqual(self.fx['civs']['Spanish']['bonus'][2]['rules'], [{'t': [276], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.833331}], 'b': 1}])
-        self.assertEqual(self.fx['civs']['Mayans']['bonus'][0]['rules'], [{'t': [199], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.87}], 'b': 1}])
+        mayans = self.fx['civs']['Mayans']
+        self.assertFalse(any(199 in r.get('t', ()) and any(f.get('s') == 'bt' for f in r.get('fx', ())) for e in mayans['bonus'] for r in e.get('rules', ())))
+        self.assertTrue(any(x.get('a') == 13 and x.get('op') == 'mul' and x.get('cls') == 21 and x.get('v') == 0.87 for e in mayans['bonus'] for x in e.get('eco', ())))
+        self.assertIs(mayans['fresh']['1']['ok'], True)
         self.assertEqual(self.fx['civs']['Wu']['team']['rules'], [{'t': [70], 'fx': [{'op': 'mul', 's': 'bt', 'v': 0.5}], 'b': 1}])
+        # 护航日本 T306/422-424、刺网 T65、钓线 T906 及双边抵消纯函数边界
+        jp_fish = [e for e in self.fx['civs']['Japanese']['bonus'] if e['tech'] in (306, 422, 423, 424)]
+        self.assertEqual(len(jp_fish), 4)
+        for e in jp_fish:
+            self.assertTrue(any(x.get('a') == 13 and x.get('op') == 'mul' for x in e['eco']))
+            self.assertFalse(any(199 in r.get('t', ()) for r in e['rules']))
+        for name in ('Gillnets', 'Fishing Lines'):
+            self.assertTrue(any(x.get('a') == 13 and x.get('op') == 'mul' for x in self.fx['techs'][name]['eco']))
+            self.assertFalse(any(199 in r.get('t', ()) for r in self.fx['techs'][name]['rules']))
+        fn = effects_build.fish_trap_dual_cancellations
+        self.assertEqual(fn([(5, -1, 21, 13, 0.87), (5, 199, -1, 101, 0.87)], 21, [199]), [(199, 1.149425)])
+        self.assertEqual(fn([(15, 13, -1, 13, 0.5), (15, 199, -1, 101, 0.5)], 21, [199]), [(199, 2.0)])
+        self.assertEqual(fn([(5, -1, 21, 13, 0.5), (5, -1, 21, 13, 0.8), (5, 199, -1, 101, 0.4)], 21, [199]), [(199, 2.5)])
+        for bad in ([(5, -1, 21, 13, 0.87)], [(5, 199, -1, 101, 0.87)], [(5, -1, 21, 13, 0.87), (5, 199, -1, 101, 0.5)],
+                    [(4, -1, 21, 13, 0.87), (4, 199, -1, 101, 0.87)], [(5, -1, 21, 13, 0.0), (5, 199, -1, 101, 0.0)]):
+            self.assertEqual(fn(bad, 21, [199]), [])
 
         # Eff 1265（科技 1311-1322）不泄漏到 generic 规则
         generic_techs = {g['tech'] for g in self.fx.get('generic', [])}

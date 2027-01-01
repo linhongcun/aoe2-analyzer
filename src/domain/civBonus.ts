@@ -97,24 +97,27 @@ export function parseAges(en: string): number[] | null {
     : null;
 }
 
+const AGE_PHRASE_RE = /(?:Dark|Feudal|Castle|Imperial)(?:(?:\/|,\s*(?:and\s+)?|\s+and\s+)(?:Dark|Feudal|Castle|Imperial))*\s+Ages?/gi;
+
 const CAT_PATTERNS: readonly [BonusCat, RegExp][] = [
   ['海军', /Ship|Galley|Dromon|Longship|Galleon|Warship|Dock|Caravel|Lou Chuan|Fish Trap|Careening|Dry Dock|Turtle/i],
   ['僧侣', /\bMonks?\b|Monaster|Relic|Fortified Church|Fervor|Sanctity|faith|healing/i],
-  ['费用', /cost|free|-\d+%|discount|cheaper/i],
-  ['科技', /technolog|upgrade/i],
+  ['费用', /\bcosts?\b|\bfree\b|discount|cheaper/i],
+  ['科技', /technolog|upgrade|Loom|Bloodlines|Chemistry|Parthian Tactics|Siege Engineers|Wheelbarrow|Hand Cart|\bAdvancing to\b/i],
   [
     '经济',
-    /Villager|work|gather|Farm|Fish|Lumber|Miner|Forag|Hunt|Shepherd|Trade|Market|resource|drop off|carry|Mill|Camp|Livestock|food|gold|wood|stone|Pasture|Folwark|population|Start with/i,
+    /Villager|\bwork\b|gather|Farm|Fish|Lumber|Miner|Forag|Hunt|Shepherd|Trade|Market|resource|drop off|carry|Mill|Camp|Livestock|food|gold|wood|stone|Pasture|Folwark|population|Start with|Mule Cart|\bCaravans?\b|Wheelbarrow|Hand Cart/i,
   ],
   ['建筑', /Town Center|Building|Castle|Tower|Wall|House|Fortif|Krepost|Donjon|Settlement|Caravanserai|Feitoria|repair/i],
   [
     '军事',
-    /HP|attack|armor|range|line of sight|move|Infantry|Cavalry|Archer|Mounted|Units?\b|Soldiers|Spearman|Militia|Knight|Scout|Elephant|Camel|Siege|Gunpowder|Skirmisher/i,
+    /HP|attack|armor|range|line of sight|move|Infantry|Cavalry|Archer|Mounted|Units?\b|Soldiers|Spearman|Militia|Knight|Scout|Elephant|Camel|Siege|Gunpowder|Skirmisher|Scorpion|Trebuchet|Condottier[io]|Dromon|Cannon Galleon|Hand Cannoneer|Cavalier|Parthian Tactics/i,
   ],
 ];
 
 export function classify(en: string): BonusCat[] {
-  const matched = new Set<BonusCat>(CAT_PATTERNS.filter(([, re]) => re.test(en)).map(([cat]) => cat));
+  const bldgText = en.replace(AGE_PHRASE_RE, '');
+  const matched = new Set<BonusCat>(CAT_PATTERNS.filter(([cat, re]) => re.test(cat === '建筑' ? bldgText : en)).map(([cat]) => cat));
   return matched.size ? BONUS_CATS.filter((x) => matched.has(x)) : ['其他'];
 }
 

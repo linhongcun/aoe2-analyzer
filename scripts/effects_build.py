@@ -922,6 +922,33 @@ def build_civ_projectile_guidance(
     return dict(sorted(out.items()))
 
 
+def fish_trap_dual_cancellations(cmds, fish_ship_cls, fish_trap_blds):
+    """同 cmds 同时存在渔船工作率乘数与养鱼场建造时间乘数且相等时，抵消后者 bt（保留 eco 工作率）。"""
+    if not fish_trap_blds:
+        return []
+    trap_set = set(fish_trap_blds)
+    ship_wr_mul = 1.0
+    has_ship_wr = False
+    trap_bt_mul = defaultdict(lambda: 1.0)
+    for c in cmds:
+        t, a, b, attr, d = c
+        t_norm = t - 10 if 10 <= t <= 16 else t
+        if t_norm != 5 or not _is_finite_number(d) or d <= 0:
+            continue
+        if attr == 13 and (a == 13 or (a < 0 and fish_ship_cls is not None and b == fish_ship_cls)):
+            ship_wr_mul *= d
+            has_ship_wr = True
+        elif attr == 101 and a in trap_set:
+            trap_bt_mul[a] *= d
+    if not has_ship_wr or not trap_bt_mul:
+        return []
+    return [
+        (tid, r6(1 / ship_wr_mul))
+        for tid in sorted(trap_bt_mul)
+        if math.isclose(ship_wr_mul, trap_bt_mul[tid], rel_tol=1e-5, abs_tol=1e-5)
+    ]
+
+
 def main():
     A = load_dat()
     fetch(SRC_C)
@@ -957,6 +984,12 @@ def main():
         b['id']
         for b in blds
         if 118 in [x[0] for x in (AC[1]['Units'][621 if b['id'] == 109 else b['id']].get('TrainAt') or [])]
+    )
+    fish_ship_cls = dcls.get(13)
+    fish_trap_blds = sorted(
+        b['id']
+        for b in blds
+        if 13 in [x[0] for x in (AC[1]['Units'][b['id']].get('TrainAt') or [])]
     )
 
 
@@ -1053,6 +1086,8 @@ def main():
             if e: eco.append(e)
             r = res_txt(c)
             if r: eco.append(r)
+        for tid, v in fish_trap_dual_cancellations(cmds, fish_ship_cls, fish_trap_blds):
+            per[tid].append({'s': 'bt', 'op': 'mul', 'v': v})
         groups = defaultdict(list)
         canceled_units = set()
         for i, l in per.items():

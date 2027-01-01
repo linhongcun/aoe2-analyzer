@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import civsRaw from '../../data/game/civs.json';
 import raw from '../../data/game/buildings.json';
 import { allCivBonuses, bonusAffects, bonusExample, civBonuses, classify, parseAges } from '../../src/domain/civBonus';
+import { civBonusIcon } from '../../src/features/civs/logic/civBonusIcon';
 import { formatHp } from '../../src/domain/hpFormat';
 import { BUILDING_CIV_BONUSES } from '../../src/domain/buildingSim';
 import { buildingType } from '../../src/domain/buildings';
@@ -51,11 +52,39 @@ describe('实体与原文', () => {
       const rows = all.filter((b) => b.cats.includes(cat));
       return { rows: rows.length, civs: new Set(rows.map((b) => b.civ)).size, armenians: rows.filter((b) => b.civ === 'Armenians').length };
     };
-    expect(stats('建筑')).toEqual({ rows: 85, civs: 48, armenians: 1 });
-    expect(stats('费用')).toEqual({ rows: 83, civs: 47, armenians: 2 });
+    expect(stats('建筑')).toEqual({ rows: 50, civs: 34, armenians: 1 });
+    expect(stats('费用')).toEqual({ rows: 79, civs: 46, armenians: 2 });
     expect(stats('僧侣')).toEqual({ rows: 15, civs: 12, armenians: 1 });
+    expect(stats('海军')).toEqual({ rows: 31, civs: 23, armenians: 1 });
+    expect(stats('其他')).toEqual({ rows: 0, civs: 0, armenians: 0 });
+    expect(stats('经济')).toEqual({ rows: 118, civs: 55, armenians: 2 });
+    expect(stats('军事')).toEqual({ rows: 151, civs: 56, armenians: 3 });
+    expect(stats('科技')).toEqual({ rows: 51, civs: 35, armenians: 2 });
     const church = all.find((b) => b.id === 'Armenians-3')!;
     expect(church.cats).toEqual(['建筑', '费用', '僧侣']);
+  });
+  it('剥离时代词误标、费用减伤误标、work 子串与无其他兜底（issue 2793）', () => {
+    const byId = (id: string) => allCivBonuses(civs).find((b) => b.id === id)!;
+    const removedBldg = [
+      'Berbers-1', 'Berbers-team', 'Bohemians-4', 'Britons-2', 'Burgundians-2', 'Burmese-1', 'Celts-2',
+      'Chinese-1', 'Chinese-3', 'Cumans-1', 'Cumans-3', 'Georgians-2', 'Goths-2', 'Gurjaras-2',
+      'Hindustanis-0', 'Huns-1', 'Incas-2', 'Incas-3', 'Japanese-3', 'Jurchens-2', 'Khitans-3',
+      'Malay-2', 'Malians-2', 'Mapuche-2', 'Mayans-2', 'Mongols-2', 'Muisca-2', 'Persians-2',
+      'Poles-1', 'Portuguese-3', 'Shu-2', 'Teutons-2', 'Vikings-2', 'Wei-1', 'Wu-1',
+    ];
+    expect(removedBldg).toHaveLength(35);
+    for (const id of removedBldg) expect(byId(id).cats, id).not.toContain('建筑');
+    for (const id of ['Franks-3', 'Mapuche-4', 'Saxons-1', 'Saxons-2', 'Slavs-team', 'Tupi-team']) {
+      expect(byId(id).cats, id).toContain('建筑');
+    }
+    for (const id of ['Bengalis-2', 'Georgians-1', 'Jurchens-4', 'Sicilians-2']) {
+      expect(byId(id).cats, id).not.toContain('费用');
+    }
+    for (const id of ['Cumans-3', 'Slavs-2']) expect(byId(id).cats, id).not.toContain('经济');
+    for (const id of ['Goths-0', 'Italians-team', 'Malay-0', 'Varangians-1']) {
+      expect(byId(id).cats, id).not.toContain('其他');
+    }
+    expect([byId('Portuguese-2').cats, civBonusIcon(byId('Portuguese-2'))]).toEqual([['建筑'], 'landmark']);
   });
 });
 

@@ -138,7 +138,7 @@ describe('bonusUsage 非团队加成全站对账（#317 / #1497）', () => {
   });
 
   it('分类覆盖面、src=text 计数 21 条、Armenians-1 反事实、四键切片+终输出双正向与来源标签显隐', () => {
-    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 77, 119, 29, 0]);
+    expect([NON_TEAM.length, NON_TEAM.filter((b) => b.src === 'dat').length, ECO.filter((b) => b.src === 'eco').length, ECO.filter((b) => b.src === 'text').length, NON_TEAM.filter((b) => b.src === 'manual').length]).toEqual([225, 76, 120, 29, 0]);
     const countedText = ECO.filter((b) => b.src === 'text' && bonusUsage(b).some((l) => l.on === true)).map((b) => b.id);
     expect(countedText).toEqual([
       'Armenians-1', 'Armenians-2', 'Bohemians-4', 'Britons-0', 'Burgundians-2', 'Celts-0', 'Cumans-3', 'Franks-0', 'Incas-0',
