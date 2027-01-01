@@ -3,7 +3,7 @@
  * for deterministic 6-axis naval capability evaluation.
  */
 import type { Core } from '../data/core';
-import type { NavalCombatAxisKey } from './civEvaluationTypes';
+import type { EvalAge, NavalCombatAxisKey } from './civEvaluationTypes';
 import type { Unit } from './types';
 
 export interface NavalBranchDef {
@@ -42,13 +42,71 @@ export const NAVAL_COMBAT_BRANCHES: Readonly<Record<NavalCombatAxisKey, readonly
   siege_ship: [{ id: 'nv_siege', zh: '攻城舰船', core: true, unitIds: [420, 691, 2633, 1795, 1948] }],
 });
 
-export const NAVAL_AXIS_BONUS_RE: Readonly<Record<NavalCombatAxisKey, RegExp>> = Object.freeze({
-  galley: /箭船|战舰|维京长船|卡拉维尔|战船|船只/,
-  fire: /喷火船|龙舟|战船|船只/,
-  hulk: /趸船|大帆船|龟甲船|楼船|战船|船只/,
-  demo: /爆破|战船|船只/,
-  siege_ship: /炮舰|投石战舰|德罗蒙|楼船|火药|战船|船只/,
+export interface NavalAxisBonusRule {
+  readonly include: readonly string[];
+  readonly exclude?: readonly string[];
+  readonly minAge?: EvalAge;
+  readonly maxAge?: EvalAge;
+  readonly requireUnitIds?: readonly number[];
+}
+
+export interface NavalAxisBonusMatchContext {
+  readonly age: EvalAge;
+  readonly presentUnitIds: ReadonlySet<number>;
+}
+
+const ALL_WARSHIP_BONUS_RULES: readonly NavalAxisBonusRule[] = Object.freeze([
+  { include: ['战船'], exclude: ['攻城战船'] },
+  { include: ['船只', '船舰', '军事单位训练速度', '所有单位的黄金费用'] },
+]);
+
+export const NAVAL_AXIS_BONUS_RULES: Readonly<Record<NavalCombatAxisKey, readonly NavalAxisBonusRule[]>> = Object.freeze({
+  galley: [
+    ...ALL_WARSHIP_BONUS_RULES,
+    { include: ['箭船', '大型战舰'] },
+    { include: ['维京长船'], requireUnitIds: [250, 533] },
+    { include: ['卡拉维尔'], requireUnitIds: [1004, 1006] },
+    { include: ['城堡时代可使用化学'], minAge: 3, maxAge: 3 },
+  ],
+  fire: [
+    ...ALL_WARSHIP_BONUS_RULES,
+    { include: ['喷火船'], exclude: ['在城堡/帝王时代', '在城堡时代', '在帝王时代'] },
+    { include: ['喷火船'], minAge: 3 },
+    { include: ['龙舟'], requireUnitIds: [1302] },
+  ],
+  hulk: [
+    ...ALL_WARSHIP_BONUS_RULES,
+    { include: ['趸船', '大帆船', '近战攻击升级效果翻倍'], requireUnitIds: [2626, 2627, 2628] },
+    { include: ['龟甲船'], requireUnitIds: [831, 832] },
+    { include: ['楼船'], requireUnitIds: [1750] },
+  ],
+  demo: [
+    ...ALL_WARSHIP_BONUS_RULES,
+    { include: ['爆破'] },
+    { include: ['攻城工程技师在城堡时代可用'], minAge: 3, maxAge: 3 },
+  ],
+  siege_ship: [
+    ...ALL_WARSHIP_BONUS_RULES,
+    { include: ['攻城战船'] },
+    { include: ['炮舰', '火药'], requireUnitIds: [420, 691] },
+    { include: ['投石战舰'], requireUnitIds: [2633] },
+    { include: ['德罗蒙'], requireUnitIds: [1795] },
+    { include: ['楼船'], requireUnitIds: [1948] },
+  ],
 });
+
+/** Declarative rule matcher for civ bonuses on a naval combat axis at the given age and unit roster. */
+export function matchesNavalAxisBonus(axis: NavalCombatAxisKey, line: string, ctx: NavalAxisBonusMatchContext): boolean {
+  for (const rule of NAVAL_AXIS_BONUS_RULES[axis]) {
+    if (rule.minAge !== undefined && ctx.age < rule.minAge) continue;
+    if (rule.maxAge !== undefined && ctx.age > rule.maxAge) continue;
+    if (rule.requireUnitIds && !rule.requireUnitIds.some((id) => ctx.presentUnitIds.has(id))) continue;
+    if (!rule.include.some((kw) => line.includes(kw))) continue;
+    if (rule.exclude?.some((kw) => line.includes(kw))) continue;
+    return true;
+  }
+  return false;
+}
 
 export const navalUnitDisplayName = (u: Pick<Unit, 'id' | 'zh'>): string =>
   u.id === 1948 ? '楼船（东亚攻城舰）' : u.id === 1750 ? '楼船（达罗毗荼重型独特战船）' : u.zh;

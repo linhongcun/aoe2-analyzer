@@ -27,7 +27,7 @@ import { buildFreeGoldTechPrereqs, buildMilitaryGaps, FREE_GOLD_CONVERSION_TECHS
 import { evaluateNavalCivs, topNavalAxes } from '../../src/domain/civEvaluationNaval';
 import { computeNavalMissingTechs, computeNavalUnitPower, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
 import { DOCK_FORM_TARGET_BY_AGE, evaluateNavalWaterEcoAxis, NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
-import { auditNavalUnitPool, NAVAL_AXIS_BONUS_RE, NAVAL_COMBAT_BRANCHES, NAVAL_ECO_SHIP_IDS, NAVAL_REGIONAL_UNIT_IDS, NAVAL_UNIQUE_UNIT_IDS, navalUnitDisplayName } from '../../src/domain/civEvaluationNavalPool';
+import { auditNavalUnitPool, NAVAL_AXIS_BONUS_RULES, NAVAL_COMBAT_BRANCHES, NAVAL_ECO_SHIP_IDS, NAVAL_REGIONAL_UNIT_IDS, NAVAL_UNIQUE_UNIT_IDS, navalUnitDisplayName } from '../../src/domain/civEvaluationNavalPool';
 import { buildNonTradeGoldProfile } from '../../src/domain/civEvaluationNonTradeGold';
 import { AXIS_BONUS_RE } from '../../src/domain/civEvaluationPool';
 import { DEF_TECH_IDS, effectiveBuildingAge, evaluateDefenseAxis, evaluateMonkAxis, MONK_DIFF_TECH_IDS, RELIGIOUS_UNIT_IDS, simulateUniqueDefBuilding, UNIQUE_DEF_BLDG_IDS, WARRIOR_PRIEST_ID } from '../../src/domain/civEvaluationSystems';
@@ -246,7 +246,7 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
 
   it('28 船坞审计、海战红线、5 艘满额多弹丸战船与 176 命中证据', () => {
     expect(auditNavalUnitPool(CORE)).toEqual({ dockTotal: 28, combatAssignedCount: 25, ecoShipCount: 3, duplicates: [], unassigned: [], missingInCore: [], nonDockInPool: [] });
-    expect([NAVAL_ECO_SHIP_IDS.size, NAVAL_UNIQUE_UNIT_IDS.size, NAVAL_REGIONAL_UNIT_IDS.size, Object.keys(NAVAL_COMBAT_BRANCHES), Object.keys(NAVAL_AXIS_BONUS_RE)]).toEqual([
+    expect([NAVAL_ECO_SHIP_IDS.size, NAVAL_UNIQUE_UNIT_IDS.size, NAVAL_REGIONAL_UNIT_IDS.size, Object.keys(NAVAL_COMBAT_BRANCHES), Object.keys(NAVAL_AXIS_BONUS_RULES)]).toEqual([
       3, 6, 5, ['galley', 'fire', 'hulk', 'demo', 'siege_ship'], ['galley', 'fire', 'hulk', 'demo', 'siege_ship'],
     ]);
     expect([
@@ -432,7 +432,7 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     };
 
     for (const [k, expScore, expRank] of [
-      ['a4_full', 6.5, 20],
+      ['a4_full', 6.6, 20],
       ['a4_none', 4.0, 30],
       ['a3_full', 6.0, 20],
       ['a3_none', 4.1, 27],
