@@ -6,7 +6,7 @@ import { ECO as eco } from '../data/eco';
 import type { Core } from '../data';
 import { DAT } from './datEffects';
 import type { CivSupplyData } from './ecoTypes';
-import { buildingAge, litTreeIds, trainingUnitAge } from './availabilityAge';
+import { buildingAge, litTreeIds, trainingUnitAge, treeBlocks } from './availabilityAge';
 import { productionTechAge } from './productionTechAge';
 import { CUMAN_MERCENARY_KIPCHAK_ID, TC_BY_AGE, VILLAGER_UNIT_ID } from './gameIds';
 import { toggleSelected } from './prereq';
@@ -309,7 +309,7 @@ export function productionBuildings(ctx: ProductionContext, config: ProductionCo
   const data = eco.units[u.id];
   if (!data || !u.civs.includes(config.civ)) return [];
   const selected = effectiveProductionTechs(ctx, config);
-  return (ctx.trees.t[config.civ] ?? [])
+  return (treeBlocks(ctx.trees, config.civ) ?? [])
     .filter((block) => {
       const b = ctx.core.buildingById[block[0]];
       if (!b || !b.civs.includes(config.civ)) return false;

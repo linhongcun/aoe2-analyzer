@@ -1,5 +1,6 @@
 /** 科技树布局：按建筑分列、按时代分行，计算格子坐标与升级连线 */
 import type { Trees } from '../../../domain/types';
+import { treeBlocks } from '../../../domain/availabilityAge';
 import { civStatus } from '../../../domain/simulator';
 
 export const TW = 52,
@@ -63,7 +64,7 @@ export function layoutTree(trees: Trees, civ: string, cmpCiv: string | null, exi
   const buildings: LBuilding[] = [],
     cells: LCell[] = [],
     lines: LLine[] = [];
-  (trees.t[civ] ?? []).forEach(([bid, , nc, cs]) => {
+  (treeBlocks(trees, civ) ?? []).forEach(([bid, , nc, cs]) => {
     const gw = nc * TW,
       pos: Record<string, [number, number]> = {};
     buildings.push({ bid, x, w: gw });
@@ -95,7 +96,7 @@ export function layoutTree(trees: Trees, civ: string, cmpCiv: string | null, exi
 export function extraItems(trees: Trees, a: string, b: string): ['u' | 't' | 'b', number][] {
   const sa = civStatus(trees, a),
     r: ['u' | 't' | 'b', number][] = [];
-  (trees.t[b] ?? []).forEach((bl) =>
+  (treeBlocks(trees, b) ?? []).forEach((bl) =>
     bl[3].forEach((c) => {
       if (c[4] && !sa[c[2] + c[3]]) r.push([c[2], c[3]]);
     }),

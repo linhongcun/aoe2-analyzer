@@ -1,5 +1,5 @@
 /** 早一时代解锁清单的确定性扫描与链接派生。 */
-import { buildingAge, treeRowAge } from './availabilityAge';
+import { buildingAge, treeBlocks, treeRowAge } from './availabilityAge';
 import { buildBuildingRankSimHref } from './buildingCivRank';
 import { buildCeilingsDuelHref, getSingleBuildingRank, getSingleUnitRank, pickMetricOpponent, unitSideRow, type CeilingsPool } from './dashboardCeilingsPool';
 import { civZhOf } from './shared/formatNumbers';
@@ -69,7 +69,7 @@ function scanEarlyEntries(pool: CeilingsPool): EarlyScanEntry[] {
   const litAges = new Map<string, { civ: string; age: number }[]>();
   for (const civ of Object.keys(pool.trees.t)) {
     const earliest = new Map<string, number>();
-    for (const block of pool.trees.t[civ] ?? []) {
+    for (const block of treeBlocks(pool.trees, civ) ?? []) {
       for (const cell of block[3]) {
         if (cell[4] !== 1 || (cell[2] !== 'u' && cell[2] !== 't')) continue;
         const key = `${cell[2]}:${cell[3]}`;
