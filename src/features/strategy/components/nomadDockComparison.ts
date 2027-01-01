@@ -208,7 +208,7 @@ export function buildNomadDockComparisonModel({
       civEn: r.civEn,
       civZh: r.civZh,
       mechanism: mechParts.join(' · '),
-      conditionNote: `训练 ${fmt2(r.trainTimeSec)}${NBSP}秒 · 大型战舰${r.hasGalleon ? '有' : '无'} · 大帆船${r.hasCarrack ? '有' : '无'}${r.hasDragonShip ? ' · 龙舟' : ''} · 造船匠${r.hasShipwright ? '有' : '无'}`,
+      conditionNote: `训练 ${fmt2(r.trainTimeSec)}${NBSP}秒 · 大型战舰${r.hasGalleon ? '有' : '无'} · 大帆船${r.hasCarrack ? '有' : '无'}${r.hasDragonShip ? ' · 龙舟' : ''} · 造船匠${r.hasShipwright ? '有' : '无'} · 外板平接船体${r.hasCarvelHull ? '有' : '无'}${r.hasClinkerConstruction ? '' : ' · 无鱼鳞式建造法'}`,
       featured: queryDist !== null ? hasEcoOrFish : hasWoodDiscount || hasTrainBonus,
       groupKeys,
       relevanceScore,

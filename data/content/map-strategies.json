@@ -482,7 +482,7 @@
               "civ": "Magyars",
               "column": "C",
               "summary": "斥候骑兵系食物造价更低，降低中场持续巡逻成本。",
-              "condition": "全时代对斥候系训练生效。",
+              "condition": "封建时代起对斥候系训练生效。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "马扎尔斥候系折扣",
@@ -1027,7 +1027,7 @@
               "civ": "Italians",
               "column": "B",
               "summary": "三时代升级费用全线折扣，大学科技折扣使化学更便宜但仍需等待满时研究，火药单位造价进一步降低。",
-              "condition": "全时代升代与大学折扣自动生效，化学抵帝后仍需等待百秒。",
+              "condition": "三时代升代折扣与城堡时代起大学折扣自动生效，化学抵帝后仍需等待百秒。",
               "evidenceRef": {
                 "kind": "unit",
                 "sourceLabel": "意大利火枪手、手推炮与折价化学",
@@ -1104,8 +1104,8 @@
             {
               "civ": "Muisca",
               "column": "B",
-              "summary": "三时代升级所需黄金减半，大幅缓解直帝采金压力；无火枪与手推炮，适合僧侣或非火药变体。",
-              "condition": "全时代黄金升代折扣自动生效，不含火药推进。",
+              "summary": "城堡与帝王两时代升级所需黄金减半（升封建不耗金），大幅缓解直帝采金压力；无火枪与手推炮，适合僧侣或非火药变体。",
+              "condition": "城堡与帝王升代黄金减半自动生效（升封建不耗金），不含火药推进。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "穆伊斯卡升代黄金减半",
@@ -2622,7 +2622,7 @@
               "civ": "Vietnamese",
               "column": "A",
               "summary": "步弓手与掷矛手生命值提升，阵地控坡消耗更耐久。",
-              "condition": "全时代对步弓手与掷矛手自动生效。",
+              "condition": "封建时代起对步弓手与掷矛手自动生效。",
               "evidenceRef": {
                 "kind": "civ-bonus",
                 "sourceLabel": "越南步弓手与掷矛手生命加成",

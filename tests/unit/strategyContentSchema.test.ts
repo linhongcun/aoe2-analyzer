@@ -215,6 +215,13 @@ describe('map-strategies schema, cross-checks & static closure guards (issue 266
     expect(asRef(get('black-forest/chokepoint:Gurjaras')).unitIds).toEqual([1741, 1743]);
     for (const en of ['Tatars', 'Georgians', 'Vietnamese', 'Ethiopians', 'Mayans']) expect(asRef(get(`arabia/hill-control:${en}`)).unitIds, en).toContain(4);
     expect(get('arabia/hill-control:Vietnamese').condition).not.toContain('靶场单位');
+    expect(get('arena/fast-imperial:Muisca').summary).not.toContain('三时代升级所需黄金减半');
+    expect(get('arena/fast-imperial:Muisca').summary).toContain('城堡与帝王两时代升级所需黄金减半（升封建不耗金）');
+    expect(get('arena/fast-imperial:Muisca').condition).not.toContain('全时代黄金升代');
+    expect(get('arena/fast-imperial:Muisca').condition).toContain('城堡与帝王升代黄金减半自动生效（升封建不耗金）');
+    expect(get('arena/relics:Magyars').condition).toBe('封建时代起对斥候系训练生效。');
+    expect(get('arena/fast-imperial:Italians').condition).toBe('三时代升代折扣与城堡时代起大学折扣自动生效，化学抵帝后仍需等待百秒。');
+    expect(get('arabia/hill-control:Vietnamese').condition).toBe('封建时代起对步弓手与掷矛手自动生效。');
     for (const { k, h } of hls) {
       const ref = asRef(h);
       const ma = ref.minAge ?? 1;
