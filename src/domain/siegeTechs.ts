@@ -105,7 +105,7 @@ export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, 
       status = civStatus(ctx.trees, civEn);
       treeCache.set(civEn, status);
     }
-    return Boolean(status['t' + techId]);
+    return Boolean(status['t' + techId]) && !(DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civEn) && DAT.treeDisabled[civEn]?.includes(techId));
   };
   const statSet = isRamUnitId(u.id) ? SIEGE_RAM_ATTACKER_STATS : SIEGE_ATTACKER_STATS;
   const found: Tech[] = [];
@@ -117,7 +117,7 @@ export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, 
     const tech = techById[entry.id];
     if (!tech || tech.en !== en) continue;
     if (civ) {
-      if (!tech.civs.includes(civ) || !selectedTree?.['t' + tech.id]) continue;
+      if (!tech.civs.includes(civ) || !selectedTree?.['t' + tech.id] || (DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) && DAT.treeDisabled[civ]?.includes(tech.id))) continue;
     } else {
       if (tech.type === 'UniqueTech') continue;
       if (!u.civs.some((c) => tech.civs.includes(c) && civHasInTree(c, tech.id))) continue;

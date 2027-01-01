@@ -12,6 +12,12 @@ import type { Building, Cost, Tech, Trees } from '../../../domain/types';
 import { SPIES_TECH_ID, uniqueValidCivs } from './techDetailSummary';
 
 export type TechQualificationStatus = 'available' | 'unavailable' | 'conflict' | 'missing-node';
+export type TechConflictDirection = 'tree-only' | 'dat-only';
+
+export interface TechQualificationConflict {
+  readonly civEn: string;
+  readonly direction: TechConflictDirection;
+}
 
 export interface TechQualificationResult {
   readonly status: TechQualificationStatus;
@@ -21,6 +27,7 @@ export interface TechQualificationResult {
   readonly earlyEcoNote: string | null;
   readonly altBuildings: readonly Building[];
   readonly franksBloodlinesNote: boolean;
+  readonly conflictDirection?: TechConflictDirection;
 }
 
 export interface TechPriceBand {
@@ -71,11 +78,29 @@ const CIV_ZH_BY_NODE_ID = new Map<number, string>(
 
 const isAgeUpTech = (techId: number) => techId === 101 || techId === 102 || techId === 103;
 
-/** 扫描当前科技的目录文明，找出科技树点亮但研究表禁用的冲突文明（不擅改可用性）。 */
-export function detectTechQualificationConflicts(tech: Tech, trees: Trees | null): string[] {
-  return uniqueValidCivs(tech.civs).filter(
-    (civEn) => ARMY_RESEARCH.civs[civEn]?.disabled.includes(tech.id) && (!trees || hasLitTreeNode(trees, civEn, 't', tech.id)),
-  );
+const ownCiv = (en: string) => (Object.hasOwn(ARMY_RESEARCH.civs, en) ? ARMY_RESEARCH.civs[en] : undefined);
+const REENABLED = new Set(Object.values(ARMY_RESEARCH.civs).flatMap((c) => c.enabled ?? []));
+const REGIONAL_DISABLED = new Set(
+  Object.values(ARMY_RESEARCH.nodes)
+    .filter((n) => n.civ < 0 && n.location <= 0 && !n.requires.length && !n.count && !n.time && !n.cost.length)
+    .flatMap((n) => n.mods.filter((m) => m.Type === 102).map((m) => Math.round(m.D)))
+    .filter((d) => REENABLED.has(d)),
+);
+
+const isDatAvailable = (tid: number, en: string): boolean => {
+  const n = Object.hasOwn(ARMY_RESEARCH.nodes, String(tid)) ? ARMY_RESEARCH.nodes[String(tid)] : undefined;
+  const c = ownCiv(en);
+  return !!n && !!c && (n.civ < 0 || n.civ === c.id) && !c.disabled.includes(tid) && (!REGIONAL_DISABLED.has(tid) || !!c.enabled?.includes(tid));
+};
+
+/** 扫描全文明与当前科技树，找出正向（树亮研究表禁）与反向（树暗研究表未禁）的资格冲突。 */
+export function detectTechQualificationConflicts(tech: Tech, trees: Trees | null): TechQualificationConflict[] {
+  const cat = new Set(uniqueValidCivs(tech.civs));
+  return civs.flatMap<TechQualificationConflict>(({ en }) => {
+    const ok = cat.has(en) && (!trees || hasLitTreeNode(trees, en, 't', tech.id));
+    if (ok && ownCiv(en)?.disabled.includes(tech.id)) return [{ civEn: en, direction: 'tree-only' as const }];
+    return !ok && trees && isDatAvailable(tech.id, en) ? [{ civEn: en, direction: 'dat-only' as const }] : [];
+  });
 }
 
 export function findCivAltResearchBuildings(tech: Tech, civEn: string, trees: Trees, core: Pick<Core, 'buildingById'>): Building[] {
@@ -95,14 +120,14 @@ export function findCivAltResearchBuildings(tech: Tech, civEn: string, trees: Tr
 
 export function evaluateTechQualification(tech: Tech, civEn: string, trees: Trees, core: Pick<Core, 'buildingById'>): TechQualificationResult {
   const civZh = civByEn(civEn)?.zh ?? civEn;
-  const blocked = (status: Exclude<TechQualificationStatus, 'available'>, franksBloodlinesNote = false): TechQualificationResult => ({
-    status, civEn, civZh, earliestAge: tech.age, earlyEcoNote: null, altBuildings: [], franksBloodlinesNote,
+  const blocked = (status: Exclude<TechQualificationStatus, 'available'>, franksBloodlinesNote = false, conflictDirection?: TechConflictDirection): TechQualificationResult => ({
+    status, civEn, civZh, earliestAge: tech.age, earlyEcoNote: null, altBuildings: [], franksBloodlinesNote, ...(conflictDirection ? { conflictDirection } : {}),
   });
   if (!uniqueValidCivs(tech.civs).includes(civEn) || !hasLitTreeNode(trees, civEn, 't', tech.id)) {
-    return blocked('unavailable', tech.id === 435 && civEn === 'Franks');
+    return isDatAvailable(tech.id, civEn) ? blocked('conflict', false, 'dat-only') : blocked('unavailable', tech.id === 435 && civEn === 'Franks');
   }
-  if (ARMY_RESEARCH.civs[civEn]?.disabled.includes(tech.id)) return blocked('conflict');
-  if (!ARMY_RESEARCH.nodes[String(tech.id)]) return blocked('missing-node');
+  if (ownCiv(civEn)?.disabled.includes(tech.id)) return blocked('conflict', false, 'tree-only');
+  if (!Object.hasOwn(ARMY_RESEARCH.nodes, String(tech.id))) return blocked('missing-node');
 
   const rowAge = treeNodeEarliestAge(trees, civEn, 't', tech.id);
   const earliestAge = isAgeUpTech(tech.id)

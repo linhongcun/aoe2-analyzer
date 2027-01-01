@@ -76,7 +76,7 @@ export function useTechDetailController(idParam: string) {
   const simMod = simRes.data;
 
   const qualification = useMemo(() => (tech && core && trees && researchMod && selectedCiv ? researchMod.evaluateTechQualification(tech, selectedCiv, trees, core) : null), [tech, core, trees, researchMod, selectedCiv]);
-  const conflictCivs = useMemo(() => (tech && researchMod ? researchMod.detectTechQualificationConflicts(tech, trees) : []), [tech, researchMod, trees]);
+  const conflictEntries = useMemo(() => (tech && researchMod ? researchMod.detectTechQualificationConflicts(tech, trees) : []), [tech, researchMod, trees]);
   const relations = useMemo(() => (tech && core && researchMod ? researchMod.buildTechRelations(tech, core, selectedCiv, qualification, trees) : null), [tech, core, researchMod, selectedCiv, qualification, trees]);
 
   const civFilteredEntries = useMemo(() => {
@@ -309,7 +309,7 @@ export function useTechDetailController(idParam: string) {
   return {
     location, currentEntryId, coreRes, core, tech, treesRes, trees, researchRes, researchMod, simRes, simMod, shouldLoadSim,
     rawEntries, civFilteredEntries, costChanges, popChanges, ageTech, hasNotes, parsed, selectedCiv, selectedAge,
-    selectedTarget, activeRuleId, qualification, conflictCivs, relations, allGroupCount, scopeGroupCount,
+    selectedTarget, activeRuleId, qualification, conflictEntries, relations, allGroupCount, scopeGroupCount,
     simResult, priceSchedule, excludedNotice, returnExpandState,
     cleanShareSearch: buildCleanTechShareSearch(parsed),
     affectsHref: buildTechDetailSearch(location.search, { tab: 'affects' }),

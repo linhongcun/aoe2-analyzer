@@ -70,13 +70,14 @@ export function buildNavalCombatBonusesAndUnmodeled(
     const t377 = ctx.core.techById[377];
     if (st['t377'] === 1 && t377 && militaryTechAge(civ.en, 377, t377.age) <= age) pushUnique(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
   }
+  const disabled = Object.hasOwn(ctx.armyResearch.civs, civ.en) ? ctx.armyResearch.civs[civ.en]?.disabled : undefined;
   const hasKw = (kw: string) => unmodeled.some((u) => u.includes(kw));
   for (const { bestUnit: ev } of topBranches) {
     const name = navalUnitDisplayName(ev.unit);
     const pills = axis === 'demo' ? ev.unmodeledPills.filter((p) => p !== '固有溅射伤害') : ev.unmodeledPills;
     if (pills.length) pushUnique(unmodeled, `${name}：${pills.join('、')}`);
     for (const s of NAVAL_UNMODELED_SPECS) {
-      if (s.axis !== axis || (s.unitId !== undefined && ev.unit.id !== s.unitId) || st['t' + s.techId] !== 1 || hasKw(s.keyword)) continue;
+      if (s.axis !== axis || (s.unitId !== undefined && ev.unit.id !== s.unitId) || st['t' + s.techId] !== 1 || disabled?.includes(s.techId) || hasKw(s.keyword)) continue;
       const t = ctx.core.techById[s.techId];
       if (t && (!s.requireCiv || t.civs.includes(civ.en)) && militaryTechAge(civ.en, s.techId, t.age) <= age) pushUnique(unmodeled, `${name}：${s.desc}`);
     }

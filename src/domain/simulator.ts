@@ -143,6 +143,8 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   const cached = byCiv.get(civ);
   if (cached) return [...cached];
   const st = civStatus(ctx.trees, civ);
+  const dis = own(DAT.treeDisabled, civ);
+  const hasTech = (id: number) => !!st['t' + id] && !dis?.includes(id);
   const r: SimTech[] = [];
   const seen = new Set<number>();
   const add = (item: SimTech) => {
@@ -158,7 +160,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   if (!ex) {
     for (const { en: n, ef } of baseList) {
       const t = ctx.techByEn[n];
-      if (!t || !st['t' + t.id]) continue;
+      if (!t || !hasTech(t.id)) continue;
       if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
       add({ t, ef });
     }
@@ -174,7 +176,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
     const merged = extraInTechEffects.length ? [...baseList, ...extraInTechEffects].sort((a, b) => a.order - b.order) : baseList;
     for (const { en: n, ef: baseEf } of merged) {
       const t = ctx.techByEn[n];
-      if (!t || !st['t' + t.id]) continue;
+      if (!t || !hasTech(t.id)) continue;
       if (t.type === 'UniqueTech' && !t.civs.includes(civ)) continue;
       const exList = ex[n];
       if (exList && baseNames.has(n)) {
@@ -187,7 +189,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
     // 本文明加成由科技触发、但通用科技本身不作用于该单位（如印加村民 + 锻造）
     Object.entries(ex).forEach(([n, l]) => {
       const t = ctx.techByEn[n];
-      if (!t || !st['t' + t.id] || seen.has(t.id)) return;
+      if (!t || !hasTech(t.id) || seen.has(t.id)) return;
       const ef = l.filter((x) => !x.b && x.pred(u)).flatMap((x) => x.fx);
       if (ef.length) add({ t, ef });
     });
@@ -196,12 +198,12 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   for (const t of ctx.techs) {
     if (seen.has(t.id)) continue;
     if (t.type === 'UniqueTech') {
-      if (!t.civs.includes(civ)) continue;
+      if (!t.civs.includes(civ) || dis?.includes(t.id)) continue;
       const datTech = DAT.techs[t.en];
       if (datTech?.excluded?.includes(u.id)) continue;
       const guidance = getProjectileGuidanceScope(t.en);
       if (guidance) {
-        if (st['t' + t.id] && guidance.units.includes(u.id)) {
+        if (hasTech(t.id) && guidance.units.includes(u.id)) {
           const scopeNote = projectileGuidanceUnitScopeNote(guidance);
           add(scopeNote ? { t, ef: null, scopeNote } : { t, ef: null });
         }
@@ -210,7 +212,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
       add({ t, ef: null });
       continue;
     }
-    if (st['t' + t.id] !== 1) continue;
+    if (st['t' + t.id] !== 1 || dis?.includes(t.id)) continue;
     const guidance = getProjectileGuidanceScope(t.en);
     if (guidance) {
       if (t.civs.includes(civ) && !DAT.techs[t.en]?.excluded?.includes(u.id) && guidance.units.includes(u.id)) {
@@ -234,7 +236,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   }
   TEXT_ONLY_TECHS.forEach((n) => {
     const t = ctx.techByEn[n];
-    if (!t || !st['t' + t.id]) return;
+    if (!t || !hasTech(t.id)) return;
     if (n === 'Ballistics') {
       const scope = ballisticsScope(u.id);
       if (!scope) return;
