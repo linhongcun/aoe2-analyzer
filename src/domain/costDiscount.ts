@@ -10,6 +10,7 @@ import { civByEn } from '../data';
 import { ECO as eco } from '../data/eco';
 import { matchCostGroup, priceFromRawFactor } from './costPolicy';
 import { DAT, type DatCostDiscount } from './datEffects';
+import { own } from './effects';
 import type { Cost } from './types';
 import { roundHalfPrice } from './roundHalfPrice';
 
@@ -79,7 +80,7 @@ export function discountedCost(
     unsupported: CostBonusLine[] = [],
     half: (CostBonusLine & { res: string[] })[] = [];
   const records = opts.discountProbe ? ([] as VisibleDiscount[]) : undefined;
-  (table[civEn] ?? []).forEach((d) => {
+  (own(table, civEn) ?? []).forEach((d) => {
     d.groups.forEach((g) => {
       if (!g.units.includes(u.id)) return;
       const tier = g.tiers[String(age)];
@@ -141,7 +142,7 @@ export function discountedCost(
   const noCost: CostBonusLine[] = [];
   if (opts.techIds) {
     const byIdx = new Map<number, number[]>();
-    (DAT.civs[civEn]?.bonus ?? []).forEach((e) =>
+    (own(DAT.civs, civEn)?.bonus ?? []).forEach((e) =>
       e.eco.forEach((x) => {
         if (x.tid !== undefined && opts.techIds!.has(x.tid) && e.idx !== null && e.idx >= 0) byIdx.set(e.idx, [...(byIdx.get(e.idx) ?? []), x.tid]);
       }),

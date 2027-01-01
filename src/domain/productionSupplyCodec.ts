@@ -146,8 +146,9 @@ export function decodeProductionBase(
   }
   const techsRaw = p.get('techs');
   if (techsRaw !== null) {
-    if (techsRaw && !TECHS_RE.test(techsRaw)) { errors.push('链接中的科技格式无效，已清空。'); rawInvalid.techs = techsRaw; }
-    else config.techs = techsRaw ? [...new Set(techsRaw.split(',').map(Number))] : [];
+    const techIds = techsRaw && TECHS_RE.test(techsRaw) ? techsRaw.split(',').map(Number) : null;
+    if (techsRaw && (!techIds || techIds.some((id) => !Number.isSafeInteger(id)))) { errors.push('链接中的科技格式无效，已清空。'); rawInvalid.techs = techsRaw; }
+    else config.techs = techIds ? [...new Set(techIds)] : [];
   }
   const supplyParsed = parseProductionSupplyParams(p);
   errors.push(...supplyParsed.errors);
@@ -165,8 +166,9 @@ export function decodeProductionBase(
         const dropped: string[] = [];
         config.rows = items.flatMap((item) => {
           const m = ROW_ITEM_RE.exec(item);
-          if (!m) { errors.push('链接中的生产需求格式无效，该项已移除。'); dropped.push(item); return []; }
-          return [{ unit: Number(m[1]), building: Number(m[2]), count: m[3]! }];
+          const unit = m ? Number(m[1]) : -1, building = m ? Number(m[2]) : -1;
+          if (!m || !Number.isSafeInteger(unit) || !Number.isSafeInteger(building)) { errors.push('链接中的生产需求格式无效，该项已移除。'); dropped.push(item); return []; }
+          return [{ unit, building, count: m[3]! }];
         });
         if (dropped.length > 0) rawInvalid.droppedRows = dropped;
       }

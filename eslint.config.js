@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import hooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+import { noUnguardedCodecLookup } from './scripts/eslint-rules/no-unguarded-codec-lookup.mjs';
 
 // #288：存量巨文件仍报 500 行警告；新增文件不能再超过 600 行。
 // 物理行计数与 max-lines 一致，包含空行/注释，不把末尾换行额外算一行。
@@ -46,7 +47,10 @@ export default tseslint.config(
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
-    plugins: { 'react-hooks': hooks, maintenance: { rules: { 'max-new-file-lines': maxNewFileLines } } },
+    plugins: {
+      'react-hooks': hooks,
+      maintenance: { rules: { 'max-new-file-lines': maxNewFileLines, 'no-unguarded-codec-lookup': noUnguardedCodecLookup } },
+    },
     rules: {
       ...hooks.configs.recommended.rules,
       'max-lines': ['warn', { max: 500, skipBlankLines: false, skipComments: false }],
@@ -61,6 +65,15 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': ['error', ...iconRestrictions, civLookupRestriction],
+    },
+  },
+  {
+    files: [
+      'src/**/*{Codec,Url,Route,Query,Params,Href,Redirect}.{ts,tsx}',
+      'src/**/*{codec,url,route,query,params,href,redirect}.{ts,tsx}',
+    ],
+    rules: {
+      'maintenance/no-unguarded-codec-lookup': 'error',
     },
   },
   {

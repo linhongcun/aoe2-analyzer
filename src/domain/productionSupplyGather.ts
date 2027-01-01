@@ -120,6 +120,8 @@ function rowActive(row: (typeof eco.civEco)[string][number], age: number, select
   return row.source !== 'team' && row.age <= age && (row.requires ?? []).every((id) => requirementMet(id, age, selected));
 }
 
+const civEcoRows = (civ: string) => (Object.hasOwn(eco.civEco, civ) ? (eco.civEco[civ] ?? []) : []);
+
 function collectMods(config: ProductionConfig, selected: ReadonlySet<number>): Mods {
   const mods = blankMods();
   const applyGatherTech = (effects: readonly Effect[] | undefined) => {
@@ -130,7 +132,7 @@ function collectMods(config: ProductionConfig, selected: ReadonlySet<number>): M
     for (const [id, tech] of Object.entries(eco.civEcoTechs))
       if (tech.civ === config.civ && tech.age <= config.age && selected.has(Number(id))) applyGatherTech(tech.effects);
   }
-  for (const row of eco.civEco[config.civ] ?? []) {
+  for (const row of civEcoRows(config.civ)) {
     if (!rowActive(row, config.age, selected)) continue;
     for (const effect of row.effects) applyVillagerEffect(mods, effect, config.civ, row.source);
   }
@@ -153,7 +155,7 @@ function collectShipMods(civ: string, age: number, fishTechs: readonly number[])
     for (const effect of effects ?? []) applyShipEffect(mods, effect, fish.unit, shipClass);
   };
   for (const id of new Set(fishTechs)) applyTech(eco.ecoTechs[String(id)]?.effects);
-  for (const row of eco.civEco[civ] ?? []) {
+  for (const row of civEcoRows(civ)) {
     if (row.source === 'team' || row.age > age) continue;
     for (const effect of row.effects) applyShipEffect(mods, effect, fish.unit, shipClass);
   }
@@ -226,7 +228,7 @@ function collectByproductEdges(
   supply: ProductionSupplyConfig,
   passive: UnconditionalPassiveByproducts,
 ): Omit<SupplyByproductItem, 'amount'>[] {
-  const rows = eco.civEco[config.civ] ?? [];
+  const rows = civEcoRows(config.civ);
   const edges: Omit<SupplyByproductItem, 'amount'>[] = [...passive.edges];
   const pt = config.civ === 'Portuguese' && supply.foodTask === 'berries' ? findEcoRes(rows, config.age, 453, 267, 'add') : 0;
   if (pt) edges.push({ source: 'Food', target: 'Wood', ratio: pt, label: '葡萄牙采果副产' });

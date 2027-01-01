@@ -58,7 +58,7 @@ export function parseCivSupplyParams(p: URLSearchParams): { hasAny: boolean; civ
       const mapped: GatherRes[] = [];
       let invalid = false;
       for (const token of fcRaw.split(',')) {
-        const res = TOKEN_TO_RES[token];
+        const res = Object.hasOwn(TOKEN_TO_RES, token) ? TOKEN_TO_RES[token] : undefined;
         if (!res || mapped.includes(res)) { invalid = true; break; }
         mapped.push(res);
       }
