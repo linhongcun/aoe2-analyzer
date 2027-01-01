@@ -5,7 +5,7 @@ import { MARKET_DATA } from '../market';
 import type { BuilderPlan, NormalizedCustomBuildGoal, PlanParams } from './types';
 import { emitMarketTrades, marketStonePlan, needsMarketBuilding } from './planAdvanced';
 import { maybeEmitLandingCampExpansions, type CivCampPhysicsSnapshot } from './planCampExpansion';
-import { fitSplit, HEAVY_IDS, planHeavyReturn, RES4, resOf, splitOfAlloc } from './planHelpers';
+import { fitSplit, HEAVY_IDS, RES4, resOf, splitOfAlloc } from './planHelpers';
 import type { createPlanWriter } from './planHelpers';
 
 const CHURCH_CIVS = new Set(['Armenians', 'Georgians']);
@@ -237,5 +237,4 @@ export function appendImperialStages(input: {
   // 6) 首轮帝王主力训练（依赖化学的单位自动等待化学完工）
   const trainActs: Action[] = goal.steadyProduction.filter((r) => r.unitId !== 83).map((r) => ({ type: 'train', unit: r.unitId, count: r.count }));
   if (trainActs.length) addSame('产兵条件就绪后启动首轮帝王主力持续训练。', trainActs);
-  void planHeavyReturn;
 }
