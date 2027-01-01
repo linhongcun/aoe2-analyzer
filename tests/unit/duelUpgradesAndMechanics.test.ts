@@ -13,6 +13,8 @@ import { varangianGold } from '../../src/domain/generateResource';
 import { duelToTrainTotal } from '../../src/domain/productionTransfer';
 import { detectScriptedUnmodeled, SCRIPTED_UNMODELED_DATA } from '../../src/domain/scriptedUnmodeled';
 import { applicableSimCostTechs, presetCostTechIds } from '../../src/domain/simEffectiveCost';
+import { resolveAuditOpponent, runSimTechAudit } from '../../src/domain/simTechAudit';
+import { resolveSimWorkbenchState } from '../../src/domain/simWorkbench';
 import { allNumeric, makeSimContext, presetUpTo, simTechs, simulate, type SimContext } from '../../src/domain/simulator';
 import { classifyTechDataConsumption } from '../../src/domain/techDataConsumption';
 import { evaluateTrainTotal } from '../../src/domain/trainTotal';
@@ -272,5 +274,81 @@ describe('满科技未建模盲区、马普切 1380、瓦兰吉产金/标注、�
       if (!row.a || !row.b) expect(row.result).toBeNull();
       else expect(row.result).toEqual(duel(simSide(row.a.u.id, 'Japanese', row.age).F, simSide(row.b.u.id, 'Franks', row.age).F));
     }
+  });
+
+  it('全链路放行 18 组副弹丸对手预设弹道学 93 规范化与 17 项反例拦截（issue 2770）', () => {
+    const simCat = { units: CORE.units, unitById: CORE.unitById, techById: CORE.techById, fam: CORE.fam };
+    const targets: readonly (readonly [number, string, number, number])[] = [
+      [4, 'Shu', 1069, 2], [24, 'Shu', 1069, 2], [492, 'Shu', 1069, 2],
+      [6, 'Mayans', 485, 1], [7, 'Mayans', 485, 1],
+      [279, 'Khmer', 623, 1], [542, 'Khmer', 623, 1], [1120, 'Khmer', 623, 1], [1122, 'Khmer', 623, 1],
+    ];
+    const cases: { oppRaw: string; myUid: number; myCiv: string; myTech: number; oppTech: number; extraCount: number; age: number; preset: 'f' | 'c' }[] = [];
+    for (const [uid, civ, techId, extraCount] of targets) {
+      for (const preset of ['f', 'c'] as const) {
+        const isKhmer = civ === 'Khmer';
+        cases.push({ oppRaw: `${uid}.${civ}.4.${preset}`, myUid: isKhmer ? 492 : 542, myCiv: isKhmer ? 'Shu' : 'Khmer', myTech: isKhmer ? 1069 : 623, oppTech: techId, extraCount, age: 4, preset });
+      }
+    }
+    cases.push({ oppRaw: '7.Mayans.3.c', myUid: 542, myCiv: 'Khmer', myTech: 623, oppTech: 485, extraCount: 1, age: 3, preset: 'c' });
+
+    for (const c of cases) {
+      const oppRes = resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, c.oppRaw);
+      expect(oppRes.status, c.oppRaw).toBe('ready');
+      if (oppRes.status !== 'ready') throw new Error(c.oppRaw);
+      expect(oppRes.selectedTechIds, `${c.oppRaw} raw opp has 93`).toContain(93);
+      const state = resolveSimWorkbenchState(`?u=${c.myUid}&civ=${c.myCiv}&age=4&techs=`, null, simCat, ctx);
+      expect(state.mode).toBe('ready');
+      if (state.mode !== 'ready') throw new Error('not ready');
+      const auditRes = runSimTechAudit({ ctx, unitById: CORE.unitById, techById: CORE.techById, buildingById: CORE.buildingById, state, opponent: oppRes });
+      const row = auditRes.directRows.find((r) => r.tech.id === c.myTech)!;
+      expect(row.links.oneVOneHref, c.oppRaw).toBeTruthy();
+      const params = new URLSearchParams(row.links.oneVOneHref!.split('?')[1]!);
+      const a0 = parseUpgradeSide(params.get('base'))!;
+      const a1 = parseUpgradeSide(params.get('a'))!;
+      const b0 = parseUpgradeSide(params.get('fixed'))!;
+      const b1 = parseUpgradeSide(params.get('b'))!;
+      expect(b0.techs, `${c.oppRaw} fixed raw has 93`).toContain(93);
+      expect(b1.techs, `${c.oppRaw} b raw has 93`).toContain(93);
+      const cmp = upgradeComparison(ctx, CORE.unitById, a0, a1, b0, b1);
+      expect(cmp.ok, `${c.oppRaw} ${!cmp.ok ? cmp.reason : ''}`).toBe(true);
+      if (!cmp.ok) throw new Error(cmp.reason);
+      const directOpp = upgPlan({ uid: b1.uid, civ: b1.civ, age: c.age, techs: c.preset });
+      expect(cmp.opponent.spec.techs, c.oppRaw).toEqual(directOpp.spec.techs);
+      expect(cmp.opponent.spec.techs, c.oppRaw).not.toContain(93);
+      expect(cmp.opponent.spec.techs, c.oppRaw).toContain(c.oppTech);
+      expect(cmp.opponent.F.secondaryVolley?.count, c.oppRaw).toBe(c.extraCount);
+      expect(cmp.added.map((t) => t.id), c.oppRaw).toEqual([c.myTech]);
+      const selfCmp = upgradeComparison(ctx, CORE.unitById, directOpp.spec, b1, directOpp.spec, directOpp.spec);
+      expect(selfCmp.ok && [selfCmp.added, selfCmp.cost, selfCmp.time], `${c.oppRaw} self diff`).toEqual([[], {}, 0]);
+    }
+
+    // 17 negative counterexamples + incomplete audit opponent + Shu 24 castle preset
+    const shuFull = upgPlan({ uid: 492, civ: 'Shu', age: 4, techs: 'f' }).spec.techs;
+    const shu24Castle = upgPlan({ uid: 24, civ: 'Shu', age: 3, techs: 'c' }).spec.techs;
+    expect(shu24Castle).not.toContain(1069);
+    const britFull = upgPlan({ uid: 492, civ: 'Britons', age: 4, techs: 'f' }).spec.techs;
+    const negatives: UpgradeSide[] = [
+      { uid: 492, civ: 'Shu', age: 4, techs: [999999] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [67.5] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [0] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [9007199254740992] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [...shuFull.filter((id) => id !== 199), 93] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [93, 1069] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [...shuFull, 93, 315] },
+      { uid: 492, civ: 'Shu', age: 4, techs: [93] },
+      { uid: 24, civ: 'Shu', age: 3, techs: shuFull },
+      { uid: 24, civ: 'Shu', age: 3, techs: [1069] },
+      { uid: 24, civ: 'Shu', age: 3, techs: [...shu24Castle, 93] },
+      { uid: 492, civ: 'Britons', age: 4, techs: [...britFull, 93] },
+      { uid: 1962, civ: 'Shu', age: 4, techs: [1069] },
+      { uid: 1980, civ: 'Shu', age: 4, techs: [1069] },
+      { uid: 1948, civ: 'Shu', age: 4, techs: [1069] },
+      { uid: 1942, civ: 'Wu', age: 4, techs: [1081] },
+      { uid: 1948, civ: 'Jurchens', age: 4, techs: [997] },
+    ];
+    expect(negatives).toHaveLength(17);
+    for (const neg of negatives) expect(upgradePlan(ctx, CORE.unitById, neg).ok, JSON.stringify(neg)).toBe(false);
+    expect(resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, '492.Shu.4.93-1069-200')).toMatchObject({ status: 'error', code: 'invalid-techs' });
   });
 });

@@ -1,8 +1,9 @@
 /** 对同一对手比较科技方案；所有属性和战斗结果复用现有模拟器。 */
 import { militaryTechAge, trainingUnitAge } from './availabilityAge';
+import { BALLISTICS_TECH_ID, ballisticsScope } from './ballistics';
 import { duel, fighterCanAttack, fighterFrom, type DuelOutcome, type Fighter } from './duel';
 import { unitRelicBonus } from './effects';
-import { resolveSecondaryVolley } from './secondaryProjectileModel';
+import { computeSecondaryProjectileExtraCount, resolveSecondaryVolley } from './secondaryProjectileModel';
 import { civStatus, presetUpTo, simTechs, simulate, type SimContext } from './simulator';
 import type { Cost, StatSet, Tech, Unit } from './types';
 import { resolveUnitOrFormFromMap } from './unitForm';
@@ -60,10 +61,28 @@ export function upgradePlan(ctx: SimContext, byId: Record<number, Unit>, spec: U
   }
 
   const avail = simTechs(ctx, u, spec.civ);
-  const numeric = new Set(avail.filter(({ ef }) => ef?.length).map(({ t }) => t.id));
-  const requested = spec.techs === 'f' || spec.techs === 'c' ? [...presetUpTo(avail, spec.age, spec.civ)] : sortedUnique(spec.techs);
+  const baseSecondary = u.secondaryProjectile ? computeSecondaryProjectileExtraCount(spec.civ, spec.age, u, []) : 0;
+  const hasModeledSecondary = (t: Tech) =>
+    Boolean(u.secondaryProjectile) && computeSecondaryProjectileExtraCount(spec.civ, spec.age, u, [t]) > baseSecondary;
+  const numeric = new Set(avail.filter(({ ef, t }) => Boolean(ef?.length) || hasModeledSecondary(t)).map(({ t }) => t.id));
+  const fullPreset = sortedUnique([
+    ...presetUpTo(avail, spec.age, spec.civ),
+    ...avail.filter(({ t }) => hasModeledSecondary(t) && militaryTechAge(spec.civ, t.id, t.age) <= spec.age).map(({ t }) => t.id),
+  ]);
+  const rawRequested = spec.techs === 'f' || spec.techs === 'c' ? fullPreset : sortedUnique(spec.techs);
   const techById = Object.fromEntries(ctx.techs.map((t) => [t.id, t])) as Record<number, Tech>;
-  for (const id of requested) if (!Number.isInteger(id) || !techById[id]) return { ok: false, reason: `科技 ID ${id} 无效。` };
+  for (const id of rawRequested) if (!Number.isInteger(id) || !techById[id]) return { ok: false, reason: `科技 ID ${id} 无效。` };
+
+  const ballisticsTech = techById[BALLISTICS_TECH_ID];
+  const requested =
+    Array.isArray(spec.techs) &&
+    rawRequested.includes(BALLISTICS_TECH_ID) &&
+    ballisticsScope(u.id) === 'normal' &&
+    Boolean(ballisticsTech && status['t' + BALLISTICS_TECH_ID] && militaryTechAge(spec.civ, BALLISTICS_TECH_ID, ballisticsTech.age) <= spec.age) &&
+    rawRequested.some((id) => hasModeledSecondary(techById[id]!)) &&
+    sameIds(rawRequested.filter((id) => id !== BALLISTICS_TECH_ID), fullPreset)
+      ? fullPreset
+      : rawRequested;
 
   const closure = new Set<number>();
   const prerequisites = new Set<number>();

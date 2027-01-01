@@ -26,7 +26,7 @@ export interface SiegeBudgetRowBase {
   readonly isGenericGroup: boolean; readonly schemeLabel: string; readonly techIds: readonly number[];
   readonly techNames: readonly string[]; readonly unitCost: Cost; readonly unitTotal: number;
   readonly rawCount: number; readonly count: number; readonly cappedByMaxCount: boolean;
-  readonly spent: number; readonly remain: number; readonly requiresCastle: boolean;
+  readonly spent: number; readonly remain: number; readonly requiresCastle: boolean; readonly castleStoneCost: number | null;
   readonly upgradeCost: Cost; readonly techCost: Cost; readonly requiresChemistryUnlock: boolean;
 }
 

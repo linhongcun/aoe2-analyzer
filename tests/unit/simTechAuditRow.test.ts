@@ -129,5 +129,17 @@ describe('SimTechAuditRow (issue 2694)', () => {
     const balHtml = renderRow(r93, { myCivZh: '不列颠', myUnitZh: '劲弩手', oppCivZh: '法兰克', oppUnitZh: '游侠', oppHp: 192 });
     expect(balHtml).not.toContain('data-out-of-scope="true"');
     expect(balHtml).toContain('弹道学提前量不计入静态单挑');
+
+    // Khmer Double Crossbow vs Shu Arbalester keeps upgrade badge & 1v1 link; Varangians 1474 shows pure charge label
+    const khmerVsShu = getAudit('?u=542&civ=Khmer&age=4&techs=', '492.Shu.4.f');
+    const r623 = khmerVsShu.directRows.find((r) => r.tech.id === 623)!;
+    const khmerHtml = renderRow(r623, { myCivZh: '高棉', myUnitZh: '重型弩炮', oppCivZh: '蜀', oppUnitZh: '劲弩手', oppHp: khmerVsShu.opp.stats.hp });
+    expect(khmerHtml).toContain('另含群战穿透，未计入静态单挑');
+    expect(khmerHtml).toContain('1v1 升级对比');
+    const vg = getAudit('?u=2704&civ=Varangians&age=4&techs=', '569.Franks.4.f');
+    const vgHtml = renderRow(vg.directRows.find((r) => r.tech.id === 1474)!, { myCivZh: '瓦兰吉', myUnitZh: vg.myUnit.zh, oppCivZh: '法兰克', oppUnitZh: '游侠', oppHp: 192 });
+    expect(vgHtml).toContain('充能攻击');
+    expect(vgHtml).not.toContain('额外弹矢');
+    expect(vgHtml).not.toContain('特殊触发事件');
   });
 });

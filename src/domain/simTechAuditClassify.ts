@@ -6,10 +6,11 @@
 import { BALLISTICS_TECH_ID, ballisticsScope } from './ballistics';
 import { DAT, type DatEco } from './datEffects';
 import { unitHasNormalAttack, unitIsNonAttackingCaster } from './duelFighter';
-import { getProjectileGuidanceScope, hasPositiveDamageReflection, hasPositiveExtraProjectiles, hasPositiveRegen, hasPositiveSplash, hasProjectilePassThrough, hasProjectilePoison, projectileGuidanceLabel, resolveTechChargeGrant } from './duelUnmodeledEco';
+import { getProjectileGuidanceScope, hasPositiveDamageReflection, hasPositiveExtraProjectiles, hasPositiveRegen, hasPositiveSplash, hasProjectilePassThrough, hasProjectilePoison, isSingleShotChargeProjectileEco, projectileGuidanceLabel, resolveTechChargeGrant, type TechChargeGrant } from './duelUnmodeledEco';
 import { CIV_TECH_EXTRAS, TECH_EFFECTS } from './effects';
 import { AGE_ZH } from './ratings';
 import { scriptedTechMechanism } from './scriptedUnmodeled';
+import { computeSecondaryProjectileExtraCount } from './secondaryProjectileModel';
 import { NON_HTK_DIM_LABELS, type AuditClassification, type AuditNonHtkDim, type AuditOutOfScopeKind } from './simTechAuditTypes';
 import { CONDITIONAL_TRAINING_FAMILIES } from './trainingUnlocks';
 import type { Effect, Tech, Unit } from './types';
@@ -18,10 +19,10 @@ import { trainingSites } from './unitTrainingSites';
 
 export const BUILDING_ONLY_BONUS_CLASSES: ReadonlySet<string> = new Set(['城堡', '城墙/城门', '所有建筑', '标准建筑', '石质防御']);
 
-const DEFAULT_BUILDING_NAMES: Readonly<Record<number, string>> = Object.freeze({
-  12: '兵营', 45: '船坞', 49: '攻城武器厂', 68: '磨坊', 70: '伐木场', 79: '瞭望箭塔', 82: '城堡', 84: '市场',
-  87: '靶场', 101: '马厩', 103: '铁匠铺', 104: '修道院', 109: '城镇中心', 199: '大学', 209: '学院', 584: '采矿营地',
-  1251: '营垒', 1665: '城楼', 1806: '强化教堂', 2556: '聚落',
+export const DEFAULT_BUILDING_NAMES: Readonly<Record<number, string>> = Object.freeze({
+  12: '兵营', 45: '船坞', 49: '攻城武器厂', 68: '磨坊', 70: '房屋', 79: '瞭望箭塔', 82: '城堡', 84: '市场',
+  87: '靶场', 101: '马厩', 103: '铁匠铺', 104: '修道院', 109: '城镇中心', 199: '养鱼场', 209: '大学', 562: '伐木场',
+  584: '采矿场', 1251: '营垒', 1665: '城楼', 1806: '强化教堂', 2556: '聚落',
 });
 
 const CONVERSION_SPEED_RES = new Set([176, 177, 180, 181, 182]);
@@ -45,6 +46,7 @@ export interface AuditProdBuildingMatch {
 
 export interface AuditTechSignals {
   readonly activeEf: readonly Effect[];
+  readonly hasModeledSecondaryVolley: boolean;
   readonly delayedExtraAge: number | null;
   readonly hasActualCost: boolean;
   readonly rawCostHitZeroDelta: boolean;
@@ -94,38 +96,50 @@ function isPureCombatEffect(ef: Effect): boolean {
 
 function collectSpecialMechanismLabels(
   tech: Tech, unit: Unit, civ: string, bScope: 'normal' | 'charge-only' | null,
+  hasModeledSecondaryVolley: boolean, techChargeGrant: TechChargeGrant | null,
   hasUnitWorkRate: boolean, hasUnitFaith: boolean, hasUnitGarrisonHeal: boolean, hasOtherUnitEco: boolean, scopedResSpecial: string | null,
-): string[] {
+): { labels: string[]; hasRemainingUnmodeled: boolean } {
   const labels: string[] = [];
-  const add = (label: string) => { if (label && !labels.includes(label)) labels.push(label); };
+  let hasRemainingUnmodeled = false;
+  const add = (label: string, countsAsUnmodeled = false) => {
+    if (label && !labels.includes(label)) labels.push(label);
+    if (countsAsUnmodeled) hasRemainingUnmodeled = true;
+  };
   if (bScope === 'normal') add('弹道学提前量');
   else if (bScope === 'charge-only') add('弹道学（仅蓄力远程攻击适用）');
-  if (hasProjectilePoison(tech.en, unit.id)) add('命中后持续伤害');
-  if (hasProjectilePassThrough(tech.en, unit.id)) add('直线穿透');
+  if (hasProjectilePoison(tech.en, unit.id)) add('命中后持续伤害', true);
+  if (hasProjectilePassThrough(tech.en, unit.id)) add('直线穿透', true);
   const guidance = getProjectileGuidanceScope(tech.en);
   if (guidance && tech.civs.includes(civ) && guidance.units.includes(unit.id)) {
     const gLabel = projectileGuidanceLabel(guidance);
-    if (gLabel) add(gLabel);
+    if (gLabel) add(gLabel, true);
   }
   const scripted = scriptedTechMechanism(tech.en);
   if (scripted && tech.civs.includes(civ) && (scripted.units?.includes(unit.id) || (scripted.armorClasses?.length && unit.cls.some((c) => scripted.armorClasses!.includes(c))))) {
-    add(scripted.label);
+    add(scripted.label, true);
   }
   const eco = DAT.techs[tech.en]?.eco;
   if (eco?.length) {
-    if (hasPositiveSplash(eco, unit.id)) add('践踏 / 溅射伤害');
-    if (hasPositiveExtraProjectiles(eco, unit.id)) add('额外弹矢');
-    if (hasPositiveRegen(eco, unit.id)) add('生命回复');
-    if (hasPositiveDamageReflection(eco, unit.id)) add('近战伤害反弹');
-    if (resolveTechChargeGrant(eco, unit.id, unit.chargeType ?? 0) !== null) add('充能攻击');
-    if (eco.some((e) => e.a === 63 && e.t?.includes(unit.id) && (Math.trunc(Math.abs(e.v)) & ~3) !== 0)) add('特殊能力标记');
+    if (hasPositiveSplash(eco, unit.id)) add('践踏 / 溅射伤害', true);
+    // 严格保持既有导出首次引用顺序，避免 domain-effects 与 duel-shared 发生别名轮换。
+    const hasExtraProj = hasPositiveExtraProjectiles(eco, unit.id);
+    const hasRegen = hasPositiveRegen(eco, unit.id);
+    const hasReflect = hasPositiveDamageReflection(eco, unit.id);
+    if (hasExtraProj && !isSingleShotChargeProjectileEco(eco, unit.id, techChargeGrant)) {
+      if (!hasModeledSecondaryVolley) add('额外弹矢', true);
+      else if (unit.secondaryProjectile?.passThrough === true) add('群战穿透', true);
+    }
+    if (hasRegen) add('生命回复', true);
+    if (hasReflect) add('近战伤害反弹', true);
+    if (techChargeGrant !== null) add('充能攻击', true);
+    if (eco.some((e) => e.a === 63 && e.t?.includes(unit.id) && (Math.trunc(Math.abs(e.v)) & ~3) !== 0)) add('特殊能力标记', true);
   }
   if (hasUnitWorkRate) add(unit.id === 1811 ? '治疗加速' : unit.id === 331 ? '打包 / 拆装加速' : '自身工作效率提升');
   if (hasUnitFaith) add('信仰恢复加速');
   if (hasUnitGarrisonHeal) add('驻扎回血加速');
   if (hasOtherUnitEco) add('特殊触发事件');
   if (scopedResSpecial) add(scopedResSpecial);
-  return labels;
+  return { labels, hasRemainingUnmodeled };
 }
 
 function matchUnitProductionBuildings(
@@ -160,9 +174,11 @@ function matchUnitProductionBuildings(
   };
 }
 
-function resolveScopedResSpecial(tech: Tech, unit: Unit, civ: string, eco: readonly DatEco[]): string | null {
+function resolveScopedResSpecial(
+  tech: Tech, unit: Unit, civ: string, eco: readonly DatEco[], buildingById?: Readonly<Record<number, { zh: string }>>,
+): string | null {
   const unlock = CONDITIONAL_UNLOCK_MAP.get(tech.id);
-  if (unlock && unlock.civ === civ && unlock.units.has(unit.id)) return `解锁${DEFAULT_BUILDING_NAMES[unlock.building] ?? '条件建筑'}训练`;
+  if (unlock && unlock.civ === civ && unlock.units.has(unit.id)) return `解锁${buildingName(unlock.building, buildingById)}训练`;
   if (tech.id === 28) return unit.id === 125 ? '僧侣自动群疗' : null;
   if (VILLAGER_ONLY_ECO_TECH_IDS.has(tech.id)) {
     return unit.id !== 83 ? null : tech.id === 754 ? '农夫产金' : tech.id === 629 ? '伐木工产金' : '村民转化战斗单位';
@@ -198,15 +214,19 @@ export function inspectAuditTechSignals(input: {
   const { activeEf, delayedExtraAge } = resolveActiveEffectsForAge(myUnit, myCiv, myAge, tech.en);
   const hasActualCost = costTechIds.has(tech.id);
   const rawCostHitZeroDelta = !hasActualCost && eco.some((e) => isUnitCostAttribute(e.a) && (e.t?.includes(myUnit.id) || e.t?.includes(myOwner.id)));
-  // 域级目标作用域未建模战斗机制（如 573/1379，以及亚美尼亚/勃艮第等 910）在优先级 1 之前计算
-  const hasScopedUnmodeled = scopedUnmodeledIds.has(tech.id);
+  const hasModeledSecondaryVolley =
+    Boolean(myUnit.secondaryProjectile) &&
+    computeSecondaryProjectileExtraCount(myCiv, myAge, myUnit, [tech]) >
+      computeSecondaryProjectileExtraCount(myCiv, myAge, myUnit, []);
   const bScope = tech.id === BALLISTICS_TECH_ID ? ballisticsScope(myUnit.id) : null;
+  const techChargeGrant = resolveTechChargeGrant(eco, myUnit.id, myUnit.chargeType ?? 0);
 
   let hasUnitWorkRate = false, hasUnitPopSpace = false, hasUnitCarry = false;
   let hasUnitFaith = false, hasUnitGarrisonHeal = false, hasOtherUnitEco = false;
   for (const e of eco) {
     if (!(e.t?.includes(myUnit.id) || e.t?.includes(myOwner.id))) continue;
     if (e.a === undefined || isUnitCostAttribute(e.a) || [22, 24, 62, 63, 102, 107, 109, 118].includes(e.a)) continue;
+    if (techChargeGrant !== null && (e.a === 59 || e.a === 60 || e.a === 61)) continue;
     if (e.a === 13) hasUnitWorkRate = true;
     else if (e.a === 110) hasUnitPopSpace = true;
     else if (e.a === 14) hasUnitCarry = true;
@@ -220,11 +240,11 @@ export function inspectAuditTechSignals(input: {
   const prodMatch = matchUnitProductionBuildings(myOwner, myCiv, eco, techById, buildingById);
   const hasMatchingProdSpeed = prodMatch.matchedIds.length > 0;
   const wrongBuildingWorkRate = !hasUnitWorkRate && (hasMatchingProdSpeed || prodMatch.unmatchedTechBuildingIds.length > 0) && !hasMatchingProdSpeed;
-  const scopedResSpecial = resolveScopedResSpecial(tech, myUnit, myCiv, eco);
+  const scopedResSpecial = resolveScopedResSpecial(tech, myUnit, myCiv, eco, buildingById);
 
   const dimSet = new Set<AuditNonHtkDim>();
   let hasRofOrAcc = false;
-  let allPure = activeEf.length > 0;
+  let allPure = activeEf.length > 0 || hasModeledSecondaryVolley;
   for (const ef of activeEf) {
     if (!isPureCombatEffect(ef)) allPure = false;
     if (ef.s === 'rof') { hasRofOrAcc = true; dimSet.add('rof'); }
@@ -237,17 +257,23 @@ export function inspectAuditTechSignals(input: {
   if (hasUnitPopSpace) dimSet.add('popSpace');
   if (hasUnitCarry) dimSet.add('carry');
 
+  const { labels: specialMechanisms, hasRemainingUnmodeled } = collectSpecialMechanismLabels(
+    tech, myUnit, myCiv, bScope, hasModeledSecondaryVolley, techChargeGrant,
+    hasUnitWorkRate, hasUnitFaith, hasUnitGarrisonHeal, hasOtherUnitEco, scopedResSpecial,
+  );
+  // 域级目标作用域未建模战斗机制（如 573/1379，以及亚美尼亚/勃艮第等 910）在优先级 1 之前计算
+  const hasScopedUnmodeled = scopedUnmodeledIds.has(tech.id)
+    ? !hasModeledSecondaryVolley || hasRemainingUnmodeled
+    : Boolean(hasModeledSecondaryVolley && myUnit.secondaryProjectile?.passThrough === true);
+
   const isTargetRelevant =
-    activeEf.length > 0 || hasActualCost || hasScopedUnmodeled || bScope !== null ||
+    activeEf.length > 0 || hasModeledSecondaryVolley || hasActualCost || hasScopedUnmodeled || bScope !== null ||
     hasUnitWorkRate || hasUnitPopSpace || hasUnitCarry || hasUnitFaith || hasUnitGarrisonHeal ||
     hasOtherUnitEco || hasMatchingProdSpeed || scopedResSpecial !== null;
   const pkApplicable =
     isTargetRelevant &&
-    (activeEf.length > 0 || hasActualCost || hasScopedUnmodeled || bScope !== null || hasUnitWorkRate || hasUnitPopSpace || hasMatchingProdSpeed);
+    (activeEf.length > 0 || hasModeledSecondaryVolley || hasActualCost || hasScopedUnmodeled || bScope !== null || hasUnitWorkRate || hasUnitPopSpace || hasMatchingProdSpeed);
 
-  const specialMechanisms = collectSpecialMechanismLabels(
-    tech, myUnit, myCiv, bScope, hasUnitWorkRate, hasUnitFaith, hasUnitGarrisonHeal, hasOtherUnitEco, scopedResSpecial,
-  );
   const scopeTargetHint = guessScopeTargetHint(tech, buildingById);
   let outOfScopeKind: AuditOutOfScopeKind | null = null;
   let outOfScopeNote: string | null = null;
@@ -267,7 +293,7 @@ export function inspectAuditTechSignals(input: {
     }
   }
   return {
-    activeEf, delayedExtraAge, hasActualCost, rawCostHitZeroDelta, hasScopedUnmodeled, bScope,
+    activeEf, hasModeledSecondaryVolley, delayedExtraAge, hasActualCost, rawCostHitZeroDelta, hasScopedUnmodeled, bScope,
     hasUnitWorkRate, hasUnitPopSpace, hasUnitCarry, hasUnitFaith, hasUnitGarrisonHeal, hasOtherUnitEco,
     hasMatchingProdSpeed, wrongBuildingWorkRate, prodMatch, scopedResSpecial, isTargetRelevant, pkApplicable,
     nonHtkDims: [...dimSet], hasRofOrAcc, isPureCombatEffects: allPure, specialMechanisms,
@@ -296,7 +322,7 @@ export function classifyAuditTech(input: {
     };
   }
   if (hasAnySpecial) {
-    if (signals.activeEf.length > 0 && fullImproved && !signals.hasRofOrAcc) {
+    if ((signals.activeEf.length > 0 || signals.hasModeledSecondaryVolley) && fullImproved && !signals.hasRofOrAcc) {
       return {
         bucket: 'upgrade', subLabel: exchangeGain >= 0.25 - 1e-9 ? '质变优先' : '有效跨档', note: null,
         isTargetRelevant: true, pkApplicable: signals.pkApplicable, dims, hasRofOrAcc: false,

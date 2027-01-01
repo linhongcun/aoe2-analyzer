@@ -1,6 +1,7 @@
 /** 同预算拆建筑横向对照与纯 .dat 等价折叠纯领域模块（目录全参注入；由 Siege.tsx 动态加载以维持 CORE_ISOLATED）。 */
 import { civs } from '../data';
 import { civStatus } from './civStatus';
+import { discountedCost } from './costDiscount';
 import { DAT, toEffects } from './datEffects';
 import { civZhOf, RESOURCE_KEYS, round2 } from './shared/formatNumbers';
 import {
@@ -12,6 +13,7 @@ import {
   type SiegeBudgetCompareInput, type SiegeBudgetCompareResult, type SiegeBudgetInsufficientRow, type SiegeBudgetRowBase,
   type SiegeBudgetTechPreset, type SiegeBudgetUnbreakableRow, type SiegeBudgetUntrainableRow, type SiegeBudgetUnverifiedRow,
 } from './siegeBudgetTypes';
+import { quoteSimTechPrice } from './simResearchCost';
 import { requiredTrainingUnlockTech } from './trainingUnlocks';
 import type { Cost, Tech, Unit } from './types';
 import { unitCost } from './unitCost';
@@ -36,20 +38,94 @@ function addCostInto(target: Cost, add: Cost | undefined): void {
   }
 }
 
-function computeUpgradeCost(u: Unit, unitById: Record<number, Unit>): Cost {
+const WHAT_TO_RES: Readonly<Record<string, readonly (typeof RESOURCE_KEYS)[number][]>> = {
+  食物: ['Food'],
+  木材: ['Wood'],
+  黄金: ['Gold'],
+  石料: ['Stone'],
+  全部资源: ['Food', 'Wood', 'Gold', 'Stone'],
+};
+
+interface RowPrereqPricing {
+  readonly castleStoneCost: number | null;
+  readonly upgradeCost: Cost;
+  readonly techCost: Cost;
+  readonly requiresChemistryUnlock: boolean;
+}
+
+const samePrereqPricing = (a: RowPrereqPricing, b: RowPrereqPricing): boolean =>
+  a.castleStoneCost === b.castleStoneCost &&
+  a.requiresChemistryUnlock === b.requiresChemistryUnlock &&
+  sameCostTuple(canonicalCostTuple(a.upgradeCost), canonicalCostTuple(b.upgradeCost)) &&
+  sameCostTuple(canonicalCostTuple(a.techCost), canonicalCostTuple(b.techCost));
+
+function upgradeGlobalMult(civ: string, attackerAge: SiegeTargetAge): number {
+  if (!civ) return 1;
+  const entries = (DAT.civs[civ]?.bonus ?? [])
+    .filter((entry) => entry.age <= attackerAge && !entry.req.length)
+    .sort((a, b) => a.age - b.age);
+  let mult = 1;
+  for (const entry of entries) {
+    for (const e of entry.eco ?? []) {
+      if (e.res !== 85 || !Number.isFinite(e.v)) continue;
+      if (e.op === 'set') mult = e.v;
+      else if (e.op === 'mul') mult *= e.v;
+    }
+  }
+  return mult;
+}
+
+function applyUpgradeTechDiscounts(base: Cost, techEn: string, civ: string, attackerAge: SiegeTargetAge, globalMult: number): Cost {
+  const out: Cost = {};
+  for (const key of RESOURCE_KEYS) {
+    const v = base[key];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[key] = v * globalMult;
+  }
+  if (civ) {
+    const entries = (DAT.civs[civ]?.bonus ?? [])
+      .filter((entry) => entry.age <= attackerAge && !entry.req.length)
+      .sort((a, b) => a.age - b.age);
+    for (const entry of entries) {
+      for (const e of entry.eco ?? []) {
+        if (e.tech !== techEn || !e.what || !Number.isFinite(e.v)) continue;
+        const keys = WHAT_TO_RES[e.what];
+        if (!keys) continue;
+        for (const key of keys) {
+          if (out[key] === undefined) continue;
+          if (e.op === 'set') out[key] = e.v;
+          else if (e.op === 'mul') out[key] = out[key]! * e.v;
+          else if (e.op === 'add') out[key] = Math.max(0, out[key]! + e.v);
+        }
+      }
+    }
+  }
+  const rounded: Cost = {};
+  addCostInto(rounded, out);
+  return rounded;
+}
+
+function computeUpgradeCost(u: Unit, unitById: Record<number, Unit>, civ: string, attackerAge: SiegeTargetAge): Cost {
   const total: Cost = {}, seen = new Set<number>();
+  const globalMult = upgradeGlobalMult(civ, attackerAge);
   let cur: Unit | undefined = u;
   while (cur && !seen.has(cur.id)) {
     seen.add(cur.id);
-    if (cur.up?.[0]) addCostInto(total, cur.up[0]);
+    if (cur.up?.[0]) addCostInto(total, applyUpgradeTechDiscounts(cur.up[0], cur.en, civ, attackerAge, globalMult));
     cur = cur.from_ !== null ? unitById[cur.from_] : undefined;
   }
   return total;
 }
 
-function computeTechCost(techIds: readonly number[], techById: Record<number, Tech>): Cost {
+function computeTechCost(techIds: readonly number[], techById: Record<number, Tech>, civ: string, attackerAge: SiegeTargetAge): Cost {
   const total: Cost = {};
-  for (const id of techIds) addCostInto(total, techById[id]?.cost);
+  for (const id of techIds) {
+    const t = techById[id];
+    if (!t) continue;
+    if (!civ) { addCostInto(total, t.cost); continue; }
+    const q = quoteSimTechPrice(t, civ, attackerAge);
+    if (q.state === 'free') continue;
+    addCostInto(total, q.cost ?? t.cost);
+  }
   return total;
 }
 
@@ -131,6 +207,8 @@ export function computeSiegeBudgetCompare(input: SiegeBudgetCompareInput): Siege
   }
   const unitIds = eraView === 'castle' ? SIEGE_BUDGET_CASTLE_UNITS : SIEGE_BUDGET_IMPERIAL_UNITS;
   const attackerAge: SiegeTargetAge = eraView === 'castle' ? 3 : 4;
+  const castle82 = catalog.buildings.find((bldg) => bldg.id === 82);
+  const baseCastleStone = castle82?.cost.Stone ?? 650;
   const techCtx = { techs, trees };
   const { groups, untrainable } = buildCandidateGroups(unitIds, attackerAge, techPreset, onlyCurrentCiv, currentCiv, catalog);
   const breakableRaw: Omit<SiegeBudgetBreakableRow, 'rank' | 'tied'>[] = [];
@@ -164,12 +242,26 @@ export function computeSiegeBudgetCompare(input: SiegeBudgetCompareInput): Siege
     if (!res.verified && res.code !== 'unbreakable') { pushUnverified(res.reason); continue; }
     if (castleFreeOnly && requiresCastle) continue;
 
+    const needsChem = requiredTrainingUnlockTech(u.id, u.b) === 47;
+    const chemTech = techById[47];
+    const prereqForCiv = (civ: string): RowPrereqPricing => ({
+      castleStoneCost: requiresCastle
+        ? Math.round(civ && castle82 ? (discountedCost(castle82, civ, attackerAge).cost.Stone ?? baseCastleStone) : baseCastleStone)
+        : null,
+      upgradeCost: computeUpgradeCost(u, unitById, civ, attackerAge),
+      techCost: computeTechCost(group.techIds, techById, civ, attackerAge),
+      requiresChemistryUnlock: needsChem && !(civ && chemTech && quoteSimTechPrice(chemTech, civ, attackerAge).state === 'free'),
+    });
+    const firstPrereq = prereqForCiv(sortedCivs[0]!);
+    const prereq =
+      onlyCurrentCiv || sortedCivs.length === 1 || sortedCivs.slice(1).every((c) => samePrereqPricing(firstPrereq, prereqForCiv(c)))
+        ? firstPrereq
+        : prereqForCiv('');
+
     const rowBase: SiegeBudgetRowBase = {
       key, unitId: u.id, unitZh: u.zh, counter: siegeUnitCounter(u), attackerAge, repCiv, civs: sortedCivs, isGenericGroup,
       schemeLabel, techIds: group.techIds, techNames, unitCost: group.effectiveCost, unitTotal, rawCount, count,
-      cappedByMaxCount: rawCount > SIEGE_MAX_COUNT, spent, remain, requiresCastle,
-      upgradeCost: computeUpgradeCost(u, unitById), techCost: computeTechCost(group.techIds, techById),
-      requiresChemistryUnlock: requiredTrainingUnlockTech(u.id, u.b) === 47,
+      cappedByMaxCount: rawCount > SIEGE_MAX_COUNT, spent, remain, requiresCastle, ...prereq,
     };
     if (count === 0) { insufficientBudget.push({ kind: 'insufficient', ...rowBase }); continue; }
     if (res.verified) {

@@ -66,7 +66,7 @@ export function PrereqBlock({ row }: { row: SiegeBudgetRowBase }) {
     <div className="sbg-prereq ds-stack-md">
       <span className={`sbg-gate ${row.requiresCastle ? 'sbg-gate-castle' : 'sbg-gate-free'} ds-pill`}>
         <Icon name={row.requiresCastle ? 'castle' : 'check'} />
-        {row.requiresCastle ? <span className="nw">需城堡（<span className="num nw">650 石</span>）</span> : <span className="nw">免城堡（攻城厂）</span>}
+        {row.requiresCastle ? <span className="nw">需城堡（<span className="num nw">{formatBudgetNumber(row.castleStoneCost ?? 650)} 石</span>）</span> : <span className="nw">免城堡（攻城厂）</span>}
       </span>
       {(hasUpgrade || hasTech || row.requiresChemistryUnlock) && (
         <span className="sbg-sub">

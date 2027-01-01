@@ -11,6 +11,7 @@ import { applicableTrainingTechs } from '../../src/domain/duelTrainingCost';
 import { applicableUnmodeledTechIds } from '../../src/domain/duelUnmodeled';
 import { checkSim2dEligibility } from '../../src/domain/sim2d/eligibility';
 import { applicableSimCostTechs } from '../../src/domain/simEffectiveCost';
+import { DEFAULT_BUILDING_NAMES } from '../../src/domain/simTechAuditClassify';
 import {
   resolveAuditOpponent,
   runSimTechAudit,
@@ -384,5 +385,90 @@ describe('R2 P1-1 & R3 P2-2 target scope positive/negative matrix & invariants',
     expect(resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, '38.Franks.3.68')).toMatchObject({ status: 'error', code: 'invalid-techs' });
     expect(resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, '38.Franks.3.68-67-67')).toMatchObject({ status: 'ready', canonicalOpp: '38.Franks.3.67-68', needsCanonicalSort: true });
     expect(resolveAuditOpponent(ctx, CORE.unitById, CORE.techById, '38.Franks.3.', { duplicate: true })).toMatchObject({ status: 'error', code: 'invalid-format' });
+  });
+
+  it('unblocks modeled secondary volleys, handles 1 HP boundaries, cleans charge labels & aligns 21 building names (issue 2770)', () => {
+    const modeled: readonly (readonly [string, number, number, readonly [number, number], readonly [number, number], string, readonly [string, string]])[] = [
+      ['Shu', 1069, 4, [192, 64], [70, 24], '', ['质变优先', '质变优先']],
+      ['Shu', 1069, 24, [192, 64], [70, 24], '', ['质变优先', '质变优先']],
+      ['Shu', 1069, 492, [192, 64], [70, 24], '', ['质变优先', '质变优先']],
+      ['Mayans', 485, 6, [192, 96], [70, 35], '', ['质变优先', '质变优先']],
+      ['Mayans', 485, 7, [192, 96], [70, 35], '', ['质变优先', '质变优先']],
+      ['Khmer', 623, 279, [48, 39], [12, 10], '另含群战穿透，未计入静态单挑', ['有效跨档', '有效跨档']],
+      ['Khmer', 623, 542, [28, 20], [7, 5], '另含群战穿透，未计入静态单挑', ['质变优先', '质变优先']],
+      ['Khmer', 623, 1120, [96, 64], [24, 18], '另含群战穿透，未计入静态单挑', ['质变优先', '质变优先']],
+      ['Khmer', 623, 1122, [64, 48], [18, 14], '另含群战穿透，未计入静态单挑', ['质变优先', '质变优先']],
+    ];
+    for (const [civ, tid, uid, fHtk, jHtk, badge, subs] of modeled) {
+      for (const [i, oppRaw, htk] of [[0, '569.Franks.4.f', fHtk], [1, '567.Japanese.4.f', jHtk]] as const) {
+        const r = rowOf(audit(`?u=${uid}&civ=${civ}&age=4&techs=`, oppRaw), tid);
+        expect([r.classification.bucket, r.classification.subLabel, r.attack.fullBefore, r.attack.fullAfter], `${civ} u${uid} vs ${oppRaw}`).toEqual([
+          'upgrade', subs[i], htk[0], htk[1],
+        ]);
+        expect(r.classification.specialMechanisms, `${civ} u${uid}`).not.toContain('额外弹矢');
+        expect(r.classification.extraMechanismBadge, `${civ} u${uid}`).toBe(badge || null);
+        expect(r.links.oneVOneHref, `${civ} u${uid} vs ${oppRaw}`).toBeTruthy();
+      }
+    }
+    for (const [oppRaw, f0, f1] of [['569.Franks.4.f', 48, 39], ['567.Japanese.4.f', 14, 12]] as const) {
+      const rChem = rowOf(audit('?u=1122&civ=Khmer&age=4&techs=47', oppRaw), 623);
+      expect([rChem.classification.bucket, rChem.classification.subLabel, rChem.attack.fullBefore, rChem.attack.fullAfter], `1122+47 vs ${oppRaw}`).toEqual([
+        'upgrade', '有效跨档', f0, f1,
+      ]);
+      expect(rChem.classification.extraMechanismBadge).toBe('另含群战穿透，未计入静态单挑');
+    }
+
+    // 1 HP / 7 PA extreme opponent: Shu/Mayans need both full & expected unchanged for trap; Khmer falls back to special
+    const lowById = { ...CORE.unitById, 569: { ...CORE.unitById[569]!, hp: 1, pa: 7 } };
+    const lowOpp = resolveAuditOpponent(ctx, lowById, CORE.techById, '569.Spanish.4.');
+    expect(lowOpp.status).toBe('ready');
+    if (lowOpp.status !== 'ready') throw new Error('expected lowOpp ready');
+    const lowAudit = (search: string) =>
+      runSimTechAudit({ ctx, unitById: lowById, techById: CORE.techById, buildingById: CORE.buildingById, state: ready(search), opponent: lowOpp });
+    for (const [civ, tid, uid] of [['Shu', 1069, 4], ['Shu', 1069, 24], ['Shu', 1069, 492], ['Mayans', 485, 6], ['Mayans', 485, 7]] as const) {
+      const bare = rowOf(lowAudit(`?u=${uid}&civ=${civ}&age=4&techs=`), tid);
+      expect([bare.attack.fullBefore, bare.attack.fullAfter, bare.attack.expBefore, bare.attack.expAfter], `bare ${civ} u${uid}`).toEqual([1, 1, 2, 1]);
+      expect([bare.classification.bucket, bare.classification.onlyExpectedGain, bare.classification.note]).toEqual(['upgrade', true, '仅期望出手改善。']);
+      const tr = rowOf(lowAudit(`?u=${uid}&civ=${civ}&age=4&techs=437`), tid);
+      expect([tr.attack.fullBefore, tr.attack.fullAfter, tr.attack.expBefore, tr.attack.expAfter], `tr ${civ} u${uid}`).toEqual([1, 1, 1, 1]);
+      expect([tr.classification.bucket, tr.classification.subLabel]).toEqual(['trap', '建议缓点']);
+    }
+    for (const uid of [279, 542, 1120, 1122]) {
+      const r = rowOf(lowAudit(`?u=${uid}&civ=Khmer&age=4&techs=`), 623);
+      expect([r.classification.bucket, r.classification.subLabel, r.classification.note], `low Khmer u${uid}`).toEqual([
+        'special', '群战穿透', '群战穿透不计入静态单挑。2D 是否覆盖该机制，请以单位 PK 的说明为准。',
+      ]);
+    }
+
+    // Unmodeled multi-projectile technologies stay special with 额外弹矢
+    for (const [civ, tid, uid] of [
+      ['Shu', 1069, 1962], ['Shu', 1069, 1980], ['Shu', 1069, 1948],
+      ['Wu', 1081, 1942], ['Wu', 1081, 1948],
+      ['Koreans', 445, 831], ['Koreans', 445, 832], ['Koreans', 445, 1904], ['Koreans', 445, 1907],
+      ['Jurchens', 997, 1948],
+    ] as const) {
+      const r = rowOf(audit(`?u=${uid}&civ=${civ}&age=4&techs=`, '569.Franks.4.f'), tid);
+      expect(r.classification.bucket, `${civ} u${uid} t${tid}`).toBe('special');
+      expect(r.classification.specialMechanisms, `${civ} u${uid} t${tid}`).toContain('额外弹矢');
+    }
+
+    // Charge-granting techs purify a=59/60/61; non-charge techs keep 特殊触发事件
+    for (const [civ, tid, uid] of [['Varangians', 1474, 2703], ['Varangians', 1474, 2704], ['Romans', 884, 1793], ['Byzantines', 909, 532]] as const) {
+      expect(rowOf(audit(`?u=${uid}&civ=${civ}&age=4&techs=`, '569.Franks.4.f'), tid).classification.specialMechanisms, `${civ} u${uid} t${tid}`).toEqual(['充能攻击']);
+    }
+    for (const [civ, tid, uid, pre] of [['Saxons', 199, 2705, ''], ['Saxons', 200, 2705, '199'], ['Saxons', 201, 2706, '199,200'], ['Shu', 377, 1948, ''], ['Varangians', 1473, 38, '']] as const) {
+      expect(rowOf(audit(`?u=${uid}&civ=${civ}&age=4&techs=${pre}`, '569.Franks.4.f'), tid).classification.specialMechanisms, `${civ} u${uid} t${tid}`).toContain('特殊触发事件');
+    }
+
+    // All 21 DEFAULT_BUILDING_NAMES entries match CORE.buildingById and buildingById reaches conditional unlocks
+    const nameKeys = Object.keys(DEFAULT_BUILDING_NAMES).map(Number);
+    expect(nameKeys).toHaveLength(21);
+    for (const id of nameKeys) expect(DEFAULT_BUILDING_NAMES[id], `building ${id}`).toBe(CORE.buildingById[id]?.zh);
+    const customBld = { ...CORE.buildingById, 12: { ...CORE.buildingById[12]!, zh: '传入兵营' } };
+    const goth = rowOf(
+      runSimTechAudit({ ctx, unitById: CORE.unitById, techById: CORE.techById, buildingById: customBld, state: ready('?u=41&civ=Goths&age=4&techs='), opponent: opp('569.Franks.4.f') }),
+      16,
+    );
+    expect(goth.classification.specialMechanisms).toContain('解锁传入兵营训练');
   });
 });
