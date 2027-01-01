@@ -10,7 +10,7 @@ import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { effectParts } from '../../src/domain/affects';
-import { trainingUnitAge } from '../../src/domain/availabilityAge';
+import { trainingUnitAge, treeBlocks } from '../../src/domain/availabilityAge';
 import { buildBuildingCivRank } from '../../src/domain/buildingCivRank';
 import { buildingSimTechs, simulateBuilding } from '../../src/domain/buildingSim';
 import { auditMilitaryUnitPool, topLandAxes } from '../../src/domain/civEvaluation';
@@ -30,6 +30,7 @@ import {
   type CivEvalContext, type CivEvaluationData, type EconomyAxisEvidence, type EvalAge, type LandEvalSliceKey, type MilAxisKey,
 } from '../../src/domain/civEvaluationTypes';
 import { hasIgnoreArmor } from '../../src/domain/damageCore';
+import { marketHasGuilds } from '../../src/domain/market';
 import { computeDominance, computeRangeBreakers, getCeilingsPool, projectDominanceView } from '../../src/domain/dashboardCeilings';
 import { DAT } from '../../src/domain/datEffects';
 import { detectUnitUnmodeled } from '../../src/domain/duelUnmodeled';
@@ -262,6 +263,20 @@ describe('Economy counterfactual invariance, defense bdr/regen, non-attacking rn
     expect(a4None.civs.Aztecs!.axes.economy.nonTradeGold?.relicIncome).toContain('39.9 金/分');
     expect(a4None.civs.Hindustanis!.axes.economy.nonTradeGold?.relicIncome).toContain('33 金/分');
     expect([a4Full.civs.Khitans!.axes.economy.gatherTotal, a4None.civs.Khitans!.axes.economy.gatherTotal]).toEqual([9, 5]);
+    const mutT15 = structuredClone(ctx) as CivEvalContext;
+    let flips = 0;
+    for (const en of ['Bulgarians', 'Japanese', 'Malay']) {
+      for (const b of treeBlocks(mutT15.trees, en) ?? []) for (const cell of b[3]) if (cell[2] === 't' && cell[3] === 15) { cell[4] = cell[4] === 1 ? 0 : 1; flips++; }
+    }
+    const afterT15 = evaluateEconomyAxis(mutT15, 4, 'full');
+    expect(flips).toBe(3);
+    for (const [en, guilds, score] of [['Bulgarians', false, 3.0], ['Japanese', false, 2.4], ['Malay', true, 9.0]] as const) {
+      expect([marketHasGuilds(en), beforeFull[en]!.score, afterT15[en]!.score], en).toEqual([guilds, score, score]);
+    }
+    for (const k of [a4Full, a3Full]) {
+      const sum = k.civs.Spanish!.axes.monk.lines.find((l) => l.id === 775)?.summary ?? '';
+      expect([k.civs.Spanish!.axes.monk.score, sum.includes('不可拾取圣物'), sum.includes('可拾取圣物')]).toEqual([k === a4Full ? 9.6 : 9.3, false, true]);
+    }
   });
 
   it('models buildingSim bdr/regenPerMin, effectiveDefenseHp, and excludes exact 5 non-attacking non-caster units from rng', () => {
@@ -331,8 +346,8 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
     for (const [en, scores] of Object.entries(milOracles)) expect(a4None.civs[en]!.scores.slice(0, 3), en).toEqual(scores);
 
     const ecoOracles: Record<string, [number, number]> = {
-      Armenians: [4.2, 1.5], Bengalis: [8.5, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
-      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.4], Poles: [6.3, 5.6], Vietnamese: [4.8, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.6, 3.1],
+      Armenians: [4.3, 1.5], Bengalis: [8.5, 9.1], Khmer: [7.2, 7.2], Burgundians: [9.5, 9.6], Hindustanis: [9.0, 7.1],
+      Chinese: [9.5, 8.5], Bohemians: [9.1, 4.4], Poles: [6.3, 5.6], Vietnamese: [4.9, 7.5], Portuguese: [7.5, 8.4], Georgians: [3.6, 3.1],
     };
     for (const [en, [full, none]] of Object.entries(ecoOracles)) {
       expect([a4Full.civs[en]!.axes.economy.score, a4None.civs[en]!.axes.economy.score], en).toEqual([full, none]);
@@ -345,7 +360,7 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
       a2None.civs.Saxons!.axes.economy.score,
       a3None.civs.Saxons!.axes.economy.score,
       a4None.civs.Saxons!.axes.economy.score,
-    ]).toEqual([3.7, 3.7, 4.3, 3.3, 3.6, 4.1]);
+    ]).toEqual([3.7, 3.7, 4.4, 3.3, 3.6, 4.1]);
     for (const [key, data] of Object.entries(pinned) as [LandEvalSliceKey, CivEvaluationData][]) {
       const saxEco = data.civs.Saxons!.axes.economy;
       expect(saxEco.factors.some((f) => f.includes('1469')), key).toBe(true);
@@ -403,9 +418,9 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[LandEvalSliceKey, string]>([
-    ['a4_full', '01fcb8b3d880f6188811dd17d451f525bf13f5595c9bca3775b319bb97662554'],
-    ['a4_none', 'd64011c28eb059eaaffa5d023e199aa1acf2fb96042ca0666fa836a324e84cef'],
-    ['a3_full', '27b22ffb46221076ebae652c7e55b15a6d92b5462c6344606d55a84a54d33dce'],
+    ['a4_full', '6cb814a2b65e447bfa783e07710b0747886f612eeb27eb377c01089ac88589ab'],
+    ['a4_none', 'fd0f226c10e8cb42d59d31c8fabc8c942553d88b1732c7a8bac2c8b7eb0644d9'],
+    ['a3_full', 'f356a4283ebb9d51e2f4d03e432afc410678bc0703997cc939eec51a750786fd'],
     ['a3_none', 'd696fdf647980397274f70ab050da46d2c33df98f06d71eea1554aec2242c4f7'],
     ['a2_full', '29e941c3ea8c06be1210221b7d8f728434b3cde41c897f80a9ddf6e1f8ed9d7a'],
     ['a2_none', '7dab868d51f0d9042fc4b04f044bc0c05a7496a71990b4f984d6ca22d592d9d8'],

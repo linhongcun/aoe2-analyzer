@@ -71,7 +71,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     const earlyExtraCount = applicableGather.filter((id) => { const t = ctx.core.techById[id]; return !!t && t.age > age && earlyEcoGatherTechAge(t, c.en, true) <= age; }).length;
     const ownedCount = applicableGather.filter((id) => owned11.has(id)).length;
     const missingGatherIds = applicableGather.filter((id) => !owned11.has(id));
-    const auxCount = ageAuxTechs.filter((id) => st['t' + id] === 1).length;
+    const auxCount = ageAuxTechs.filter((id) => (id === 15 ? marketHasGuilds(c.en) : st['t' + id] === 1)).length;
     const f1 = (ownedCount / Math.max(1, applicableGather.length)) * 1.25 + (ageAuxTechs.length > 0 ? (auxCount / ageAuxTechs.length) * 0.35 : 0);
     addF(
       `通用采集科技持有 ${ownedCount}/${applicableGather.length}${
