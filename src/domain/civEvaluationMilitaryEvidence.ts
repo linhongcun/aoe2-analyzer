@@ -1,6 +1,7 @@
 /** Military evidence assembly, age/goldState-gated gap detection, and free-gold conversion UT prerequisite builder. */
 import { SIM_RESEARCH_PRICES } from '../data/simResearchPrices';
 import { EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge, trainingUnitAge } from './availabilityAge';
+import { parseAges } from './civBonus';
 import { pushUnique } from './civEvaluationEcoResilience';
 import { isNonFieldCombatTech } from './civEvaluationMilitaryMath';
 import { ALL_MIL_BRANCHES, AXIS_BONUS_RE } from './civEvaluationPool';
@@ -126,6 +127,12 @@ const AXIS_UNIT_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
 };
 const AXIS_EARLY_TECH_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = { cavalry: new Set(), ranged: new Set([47, 436]), infantry: new Set(), siege: new Set([377]) };
 
+/** Pure age gate for English civ bonus text; returns true when no age phrase is present or earliest age <= target age. */
+export function isBonusActiveAtAge(en: string | undefined, age: EvalAge): boolean {
+  const ages = en ? parseAges(en) : null;
+  return !ages || ages.length === 0 || Math.min(...ages) <= age;
+}
+
 export function isEarlyMilitaryBonusActiveAtAge(
   civEn: string, axis: MilAxisKey, line: string, age: EvalAge, catalog: Pick<CivEvalContext['core'], 'unitById' | 'techById'>,
 ): boolean {
@@ -161,7 +168,16 @@ export function buildMilitaryBonusesAndUnmodeled(
   ctx: CivEvalContext, axis: MilAxisKey, age: EvalAge, civ: Civ, hasSE: boolean, topBranches: readonly CivBranchEval[],
 ): { bonuses: string[]; unmodeled: string[] } {
   const bonuses: string[] = [], unmodeled: string[] = [];
-  for (const line of civ.bon) if (AXIS_BONUS_RE[axis].test(line) && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core) && bonuses.length < 3) pushUnique(bonuses, line);
+  for (const [i, line] of civ.bon.entries()) {
+    if (
+      isBonusActiveAtAge(civ.bonEn?.[i], age)
+      && AXIS_BONUS_RE[axis].test(line)
+      && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core)
+      && bonuses.length < 3
+    ) {
+      pushUnique(bonuses, line);
+    }
+  }
   collectBranchUniqueTechBonuses(ctx, civ.en, topBranches, (s) => pushUnique(bonuses, s));
   if (axis === 'siege' && hasSE) pushUnique(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');
   if (topBranches.some((b) => b.bestUnit.bloodlinesCompensated)) pushUnique(bonuses, '缺血统但文明骑兵生命加成已高于常规满科技线');

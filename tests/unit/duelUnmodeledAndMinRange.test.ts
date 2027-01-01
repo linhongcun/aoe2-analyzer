@@ -522,4 +522,22 @@ describe('duelUnmodeled: 248-unit data-driven audit, charge, regen, pass-through
       ])[0]!.mechanisms.some((m) => m.kind === 'charge' && m.detail === genericDetail)).toBe(true);
     }
   });
+
+  it('女真 T997 霹雳炸弹全链路未建模正反例与楼船三胶囊零重复（issue 2786）', () => {
+    const t997 = techById[997]!;
+    for (const id of [1904, 1907, 1911, 1948] as const) {
+      const u = byId[id]!;
+      expect(applicableUnmodeledTechIds(simTechs(ctx, u, 'Jurchens'), u.id, u.combatAbility, u.chargeType, u.cls).has(997), String(id)).toBe(true);
+      const on = detectUnitUnmodeled({ unit: u, civ: 'Jurchens', age: 4, selectedTechs: [t997] });
+      expect(on.filter((m) => m.kind === 'death-explosion' && m.techId === 997).map((m) => m.pill), String(id)).toEqual(['阵亡与延时爆炸 · 霹雳炸弹']);
+      const off = detectUnitUnmodeled({ unit: u, civ: 'Jurchens', age: 4, selectedTechs: [] });
+      expect(off.some((m) => m.kind === 'death-explosion' && m.techId === 997), String(id)).toBe(false);
+    }
+    const lc = byId[1948]!;
+    expect(applicableUnmodeledTechIds(simTechs(ctx, lc, 'Chinese'), lc.id, lc.combatAbility, lc.chargeType, lc.cls).has(997)).toBe(false);
+    expect(detectUnitUnmodeled({ unit: lc, civ: 'Chinese', age: 4, selectedTechs: [t997] }).some((m) => m.kind === 'death-explosion' && m.techId === 997)).toBe(false);
+    expect(detectUnitUnmodeled({ unit: lc, civ: 'Jurchens', age: 4, selectedTechs: [t997] }).map((m) => m.pill)).toEqual([
+      '充能多箭齐射', '额外弹矢 · 霹雳炸弹', '阵亡与延时爆炸 · 霹雳炸弹',
+    ]);
+  });
 });

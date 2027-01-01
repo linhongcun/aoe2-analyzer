@@ -10,19 +10,41 @@ import { buildNavalCombatBonusesAndUnmodeled, buildNavalCombatGaps, formatNavalU
 import { NAVAL_COMBAT_BRANCHES, type NavalBranchDef } from './civEvaluationNavalPool';
 import {
   evalClamp, evalQuantile, evalRankPercentile, evalRound1,
-  type ArmyResearchLite, type CivEvalContext, type EvalAge, type NavalCombatAxisEvidence, type NavalCombatAxisKey, type UnitRankCache,
+  type ArmyResearchLite, type ArmyResearchModLite, type ArmyResearchNodeLite,
+  type CivEvalContext, type EvalAge, type NavalCombatAxisEvidence, type NavalCombatAxisKey, type UnitRankCache,
 } from './civEvaluationTypes';
 import { modeledFullProjectiles, type FighterSecondaryVolley } from './duelFighter';
 import { detectUnitUnmodeled } from './duelUnmodeled';
 import { TECH_EFFECTS } from './effects';
+import { AGE_BY_TECH } from './gameIds';
 import { resolveSecondaryVolley } from './secondaryProjectileModel';
 import { civStatus, simulate, type SimContext } from './simulator';
 import type { Civ, Tech, Unit } from './types';
 import type { UnitCivRankMissingTech, UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
 
-/** Computes effective research cost multiplier for a tech from army_research.json civ mods (Type 101). */
-export function techCostMultiplier(armyResearch: ArmyResearchLite, civEn: string, techId: number): number {
-  const mods = (armyResearch.civs[civEn]?.mods ?? []).filter((m) => m.Type === 101 && m.A === techId);
+function isActiveCivAutoModNode(
+  node: ArmyResearchNodeLite, tid: number, civId: number, disabled: readonly number[] | undefined, age: EvalAge,
+): boolean {
+  if (node.civ !== civId || disabled?.includes(tid) || (node.location ?? -1) > 0 || (node.time ?? 0) > 0) return false;
+  if ((node.cost ?? []).some(([r, v, enabled]) => Boolean(enabled) && (v ?? 0) > 0 && r !== undefined && r >= 0 && r <= 3)) return false;
+  const reqs = node.requires ?? [], need = node.count ?? reqs.length;
+  if (need > reqs.length) return false;
+  if (!reqs.length) return true;
+  if (!reqs.every((r) => AGE_BY_TECH[r] !== undefined)) return false;
+  return reqs.filter((r) => AGE_BY_TECH[r]! <= age).length >= Math.max(1, need);
+}
+
+/** Computes effective research cost multiplier for a tech from army_research.json civ and active civ_auto node mods (Type 101). */
+export function techCostMultiplier(armyResearch: ArmyResearchLite, civEn: string, techId: number, age: EvalAge = 4): number {
+  const civEntry = armyResearch.civs[civEn];
+  const mods: ArmyResearchModLite[] = (civEntry?.mods ?? []).filter((m) => m.Type === 101 && m.A === techId);
+  if (civEntry?.id !== undefined && armyResearch.nodes) {
+    for (const [tidStr, node] of Object.entries(armyResearch.nodes)) {
+      if (node.mods?.length && isActiveCivAutoModNode(node, Number(tidStr), civEntry.id, civEntry.disabled, age)) {
+        for (const m of node.mods) if (m.Type === 101 && m.A === techId) mods.push(m);
+      }
+    }
+  }
   if (!mods.length) return 1;
   let allResMul = 1;
   const perRes = new Map<number, number>();
@@ -208,7 +230,7 @@ export function evaluateNavalCombatAxes(
         let bScore: number;
         if (axis === 'siege_ship') {
           const [base, span, lo, hi] = SIEGE_SHIP_BANDS[ev.unit.id] ?? SIEGE_SHIP_BANDS[2633]!;
-          const extra = ev.unit.id === 691 ? 0.6 * Math.max(0, 1 - techCostMultiplier(ctx.armyResearch, c.en, 376)) : 0;
+          const extra = ev.unit.id === 691 ? 0.6 * Math.max(0, 1 - techCostMultiplier(ctx.armyResearch, c.en, 376, age)) : 0;
           bScore = evalClamp(base + span * blend(ev.power, siegeClusters!.get(ev.unit.id) ?? siegeClusters!.get(2633)!) + extra, lo, hi);
         } else if (tieFracAtMedian >= 0.65) {
           bScore = evalClamp(5.5 + 22.0 * (ev.power / Math.max(0.01, p50) - 1), 2.5, 9.6);

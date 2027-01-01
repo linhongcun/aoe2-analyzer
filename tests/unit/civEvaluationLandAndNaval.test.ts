@@ -23,7 +23,7 @@ import { evaluateEconomyAxis, GENERIC_GATHER_11, isExtraVillagerEcoRow, isGsEcoR
 import { isGenerateResourceActiveForCiv, scoreEcoNoGoldResilience } from '../../src/domain/civEvaluationEcoResilience';
 import { buildNavalRubric, buildNavalSliceSummary, EVAL_AGE_SHORT_ZH, EVAL_AGE_ZH, EVAL_GOLD_SHORT_ZH, EVAL_GOLD_ZH, EVAL_THEATER_SHORT_ZH, EVAL_THEATER_ZH } from '../../src/domain/civEvaluationMeta';
 import { ALL_MIL_BRANCHES, computeEffectiveMissing, computeUnitPower, evaluateMilitaryAxes, EXCLUDED_MIL_UNIT_IDS, NON_COMBAT_BONUS_CLASSES } from '../../src/domain/civEvaluationMilitary';
-import { buildFreeGoldTechPrereqs, buildMilitaryGaps, FREE_GOLD_CONVERSION_TECHS, militaryEmptyReason } from '../../src/domain/civEvaluationMilitaryEvidence';
+import { buildFreeGoldTechPrereqs, buildMilitaryGaps, FREE_GOLD_CONVERSION_TECHS, isBonusActiveAtAge, militaryEmptyReason } from '../../src/domain/civEvaluationMilitaryEvidence';
 import { evaluateNavalCivs, topNavalAxes } from '../../src/domain/civEvaluationNaval';
 import { computeNavalMissingTechs, computeNavalUnitPower, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
 import { DOCK_FORM_TARGET_BY_AGE, evaluateNavalWaterEcoAxis, NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
@@ -447,5 +447,27 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
         .sort();
       expect(keepers, k).toEqual(['Byzantines', 'Danes', 'Saxons', 'Tatars', 'Varangians', 'Vikings']);
     }
+  });
+
+  it('issue 2786: 陆战跨时代加成门控边界、56 国零泄漏与女真 T997 双轴回归', () => {
+    const bul = ctx.civs.find((c) => c.en === 'Bulgarians')?.bonEn?.find((s) => /Krepost/i.test(s));
+    const sic = ctx.civs.find((c) => c.en === 'Sicilians')?.bonEn?.find((s) => /Donjon/i.test(s));
+    expect([undefined, '', 'Villagers work faster', bul, sic, 'Units move faster in Imperial Age'].map((s) => [2, 3, 4].map((a) => isBonusActiveAtAge(s, a as 2 | 3 | 4)))).toEqual([
+      [true, true, true], [true, true, true], [true, true, true],
+      [false, true, true], [true, true, true], [false, false, true],
+    ]);
+    for (const [key, age] of [['a2_full', 2], ['a2_none', 2], ['a3_full', 3], ['a3_none', 3]] as const) {
+      for (const civ of ctx.civs) {
+        const inactive = new Set(civ.bon.filter((_, i) => !isBonusActiveAtAge(civ.bonEn?.[i], age)));
+        const active = new Set(civ.bon.filter((_, i) => isBonusActiveAtAge(civ.bonEn?.[i], age)));
+        for (const ax of ['cavalry', 'ranged', 'infantry', 'siege', 'defense'] as const) {
+          for (const b of pinnedLand[key].civs[civ.en]!.axes[ax].bonuses) expect(inactive.has(b) && !active.has(b), `${key} ${civ.en}.${ax}: ${b}`).toBe(false);
+        }
+      }
+    }
+    const jur = pinnedLand.a4_full.civs.Jurchens!.axes;
+    expect([jur.ranged.bonuses, jur.siege.bonuses].map((bs) => bs.includes('独特科技「霹雳炸弹」'))).toEqual([true, true]);
+    expect([jur.ranged.unmodeled.some((u) => u.includes('掷弹兵')), jur.siege.unmodeled.some((u) => u.includes('重型火箭推车'))]).toEqual([true, true]);
+    expect(JSON.stringify(pinnedLand.a4_none.civs.Jurchens)).not.toContain('霹雳炸弹');
   });
 });

@@ -147,7 +147,7 @@ function SpecialMechanisms({ catalog }: { catalog: SpecialMechanismCatalog }) {
               links={[{ to: tt.duelTractionHref, label: 'PK：打牵引抛石机', primary: true }, { to: tt.duelOrdinaryHref, label: 'PK：打普通巨投' }, { to: tt.unitHref, label: '牵引抛石机详情' }]}
             >
               <p>
-                {tt.tractionUnitZh}（<span className="num nw">{tt.tractionHp} HP</span>）在底层带有「冲车」护甲类（值 <span className="num nw">{tt.ramArmorValue}</span>），而普通{tt.ordinaryUnitZh}（<span className="num nw">{tt.ordinaryHp} HP</span>）不含。满科法兰克工兵村民对前者吃到对冲车加伤，拆毁快 <span className="num nw">{tt.efficiencyRatio.toFixed(2)} 倍</span>。
+                {tt.tractionUnitZh}（<span className="num nw">{tt.tractionHp} HP</span>）在底层带有「冲车」护甲类（值 <span className="num nw">{tt.ramArmorValue}</span>），而普通{tt.ordinaryUnitZh}（<span className="num nw">{tt.ordinaryHp} HP</span>）不含。满科不列颠工兵村民对前者吃到对冲车加伤，拆毁快 <span className="num nw">{tt.efficiencyRatio.toFixed(2)} 倍</span>。
               </p>
               <div className="combat-mech-compare ds-grid-2">
                 <div className="combat-mech-compare-box highlight ds-surface">

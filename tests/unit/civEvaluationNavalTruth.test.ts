@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { civEvaluationNavalDestForAge, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
-import { computeNavalUnitPower } from '../../src/domain/civEvaluationNavalCombat';
+import { computeNavalUnitPower, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
 import { NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
 import { buildNavalCombatBonusesAndUnmodeled, type NavalBranchEval } from '../../src/domain/civEvaluationNavalEvidence';
 import { matchesNavalAxisBonus } from '../../src/domain/civEvaluationNavalPool';
@@ -33,7 +33,7 @@ describe('海战 6 维评估真值回归套件', () => {
     const { naval_a2: a2, naval_a3: a3, naval_a4: a4 } = slices;
     expect(a2.civs.Wei!.axes.water_eco.score).toBe(3.6);
     expect(a2.civs.Wei!.axes.water_eco.factors.join(' ')).not.toContain('楼船');
-    expect(a3.civs.Wei!.axes.water_eco.score).toBe(4.7);
+    expect(a3.civs.Wei!.axes.water_eco.score).toBe(4.6);
     expect(a3.civs.Wei!.axes.water_eco.factors.join(' ')).not.toContain('楼船');
     expect(a4.civs.Wei!.axes.water_eco.score).toBe(4.7);
     expect(a4.civs.Wei!.axes.water_eco.factors.join(' ')).toContain('楼船');
@@ -198,5 +198,42 @@ describe('海战 6 维评估真值回归套件', () => {
         expect(unmodeled.join(' '), `${uid} ${pills.join(',')}`).toContain('固有溅射伤害');
       }
     }
+  });
+
+  it('issue 2786: 海战 civ_auto 折价补齐蜀/女真、防双折及合成节点守卫', () => {
+    const { naval_a2: a2, naval_a3: a3, naval_a4: a4 } = slices;
+    expect([a2.civs.Shu!.axes.water_eco.score, a3.civs.Shu!.axes.water_eco.score, a4.civs.Shu!.axes.water_eco.score]).toEqual([5.2, 5.3, 6.4]);
+    expect([a2.civs.Shu, a3.civs.Shu, a4.civs.Shu].every((e) => e!.axes.water_eco.factors.some((f) => f.includes('海战/码头相关科技费用折价（1 项）')))).toBe(true);
+    expect([techCostMultiplier(ctx.armyResearch, 'Shu', 199, 2), techCostMultiplier(ctx.armyResearch, 'Shu', 200, 3), techCostMultiplier(ctx.armyResearch, 'Shu', 201, 4)]).toEqual([0.75, 0.75, 0.75]);
+    expect(a4.civs.Jurchens!.axes.water_eco.score).toBe(3.9);
+    expect(a4.civs.Jurchens!.axes.water_eco.factors.some((f) => f.includes('海战/码头相关科技费用折价（1 项）'))).toBe(true);
+    expect(techCostMultiplier(ctx.armyResearch, 'Jurchens', 377, 4)).toBe(0.25);
+    expect(a4.civs.Jurchens!.axes.siege_ship.unmodeled.join(' ')).toContain('阵亡与延时爆炸 · 霹雳炸弹');
+
+    for (const age of [2, 3, 4] as const) {
+      const pool = age === 4 ? [...NAVAL_ECO_TECH_IDS[age], 376] : [...NAVAL_ECO_TECH_IDS[age]];
+      for (const tid of pool) expect(techCostMultiplier(ctx.armyResearch, 'Chinese', tid, age), `Chinese A${age} t${tid}`).toBe(1);
+    }
+    expect([techCostMultiplier(ctx.armyResearch, 'Wu', 374, 3), techCostMultiplier(ctx.armyResearch, 'Wu', 374, 4), techCostMultiplier(ctx.armyResearch, 'Wu', 375, 4)]).toEqual([0, 0, 0]);
+    expect([a3.civs.Wu!.axes.water_eco.factors.join(' '), a4.civs.Wu!.axes.water_eco.factors.join(' ')].some((s) => s.includes('海战/码头相关科技费用折价'))).toBe(false);
+
+    const mod101 = { A: 377, B: -1, C: 2, D: 0.5, Type: 101 };
+    const mod85 = { A: 85, B: -1, C: 2, D: 0.5, Type: 1 };
+    const synth = (tid: number, node: Record<string, unknown>, disabled: number[] = []) =>
+      ({ civs: { Test: { id: 9, disabled, mods: [] } }, nodes: { [String(tid)]: node } }) as Parameters<typeof techCostMultiplier>[0];
+    expect([
+      techCostMultiplier(synth(10, { civ: 8, mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, mods: [mod101] }, [10]), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, location: 45, mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, time: 5, mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, cost: [[0, 100, 1]], mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, requires: [102], count: 2, mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, requires: [199], count: 1, mods: [mod101] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, requires: [103], count: 1, mods: [mod101] }), 'Test', 377, 3),
+      techCostMultiplier(synth(10, { civ: 9, requires: [102], count: 1, mods: [mod85] }), 'Test', 377, 4),
+      techCostMultiplier(synth(10, { civ: 9, requires: [102], count: 1, mods: [mod101] }), 'Test', 377, 2),
+      techCostMultiplier(synth(10, { civ: 9, requires: [102], count: 1, mods: [mod101] }), 'Test', 377, 3),
+      techCostMultiplier({ civs: { Franks: { mods: [] } } }, 'Franks', 377, 4),
+    ]).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.5, 1]);
   });
 });

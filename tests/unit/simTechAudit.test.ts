@@ -471,4 +471,15 @@ describe('R2 P1-1 & R3 P2-2 target scope positive/negative matrix & invariants',
     );
     expect(goth.classification.specialMechanisms).toContain('解锁传入兵营训练');
   });
+
+  it('女真 T997 体检自动纳管且保持左栏不可选（issue 2786）', () => {
+    for (const id of [1904, 1907, 1911, 1948] as const) {
+      const search = `?u=${id}&civ=Jurchens&age=4&techs=`;
+      expect(ready(search).selectableAll.has(997), String(id)).toBe(false);
+      const r = rowOf(audit(search, '569.Franks.4.f'), 997);
+      expect([r.classification.isTargetRelevant, r.classification.pkApplicable], String(id)).toEqual([true, true]);
+      if (id === 1948) expect(r.classification.subLabel).toBe('阵亡与延时爆炸、额外弹矢、特殊能力标记');
+      else expect(r.classification.subLabel, String(id)).toContain('阵亡与延时爆炸');
+    }
+  });
 });

@@ -56,7 +56,7 @@ const NAVAL_UNMODELED_SPECS: readonly { axis: NavalCombatAxisKey; techId: number
 
 export function buildNavalCombatBonusesAndUnmodeled(
   ctx: CivEvalContext, axis: NavalCombatAxisKey, civ: Civ, age: EvalAge, st: Readonly<Record<string, number>>,
-  topBranches: readonly NavalBranchEval[], techCostMultiplierFn: (armyResearch: ArmyResearchLite, civEn: string, techId: number) => number,
+  topBranches: readonly NavalBranchEval[], techCostMultiplierFn: (armyResearch: ArmyResearchLite, civEn: string, techId: number, age?: EvalAge) => number,
 ): { bonuses: string[]; unmodeled: string[] } {
   const bonuses: string[] = [], unmodeled: string[] = [];
   const presentUnitIds = new Set(topBranches.map((b) => b.bestUnit.unit.id));
@@ -65,7 +65,7 @@ export function buildNavalCombatBonusesAndUnmodeled(
   }
   collectBranchUniqueTechBonuses(ctx, civ.en, topBranches, (s) => pushUnique(bonuses, s));
   if (axis === 'siege_ship') {
-    const mult376 = techCostMultiplierFn(ctx.armyResearch, civ.en, 376);
+    const mult376 = techCostMultiplierFn(ctx.armyResearch, civ.en, 376, age);
     if (mult376 < 0.99 && topBranches.some((b) => b.bestUnit.unit.id === 691)) pushUnique(bonuses, `精锐炮舰升级费用 -${Math.round((1 - mult376) * 100)}%`);
     const t377 = ctx.core.techById[377];
     if (st['t377'] === 1 && t377 && militaryTechAge(civ.en, 377, t377.age) <= age) pushUnique(bonuses, '已拥有攻城技师（射程 +1 / 对建筑伤害 +20%）');

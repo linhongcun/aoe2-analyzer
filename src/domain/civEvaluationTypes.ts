@@ -77,7 +77,24 @@ export interface GenerateResourceLite {
   units: Record<string, { resMul: number; resOut: number; value: number }>;
 }
 export interface ArmyResearchModLite { A: number; B: number; C: number; D: number; Type: number }
-export interface ArmyResearchLite { civs: Record<string, { mods: readonly ArmyResearchModLite[] }> }
+export interface ArmyResearchNodeLite {
+  civ?: number;
+  location?: number;
+  time?: number;
+  cost?: readonly (readonly number[])[];
+  requires?: readonly number[];
+  count?: number;
+  mods?: readonly ArmyResearchModLite[];
+}
+export interface ArmyResearchCivLite {
+  id?: number;
+  disabled?: readonly number[];
+  mods: readonly ArmyResearchModLite[];
+}
+export interface ArmyResearchLite {
+  civs: Record<string, ArmyResearchCivLite>;
+  nodes?: Record<string, ArmyResearchNodeLite>;
+}
 export interface CivEvalContext {
   civs: readonly Civ[]; core: Core; trees: Trees; eco: EcoDataView; relicIncome: RelicIncomeLite;
   generateResource: GenerateResourceLite; armyResearch: ArmyResearchLite; metaSource: { patch: string; date: string; commit: string; sha256: string };
