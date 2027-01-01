@@ -107,9 +107,50 @@ export const SIEGE_TOP_TIER_IDS: ReadonlySet<number> = new Set([548, 1746, 588, 
 export const SIEGE_MID_TIER_IDS: ReadonlySet<number> = new Set([422, 550, 1904, 1744, 1942]);
 export const TREB_BOOST_UT_IDS: ReadonlySet<number> = new Set([461, 59, 688, 454, 1081]);
 export const ROCKET_CART_IDS: ReadonlySet<number> = new Set([1904, 1907]);
-export const AXIS_BONUS_RE: Readonly<Record<MilAxisKey, RegExp>> = {
-  cavalry: /骑兵|骑乘|马厩|轻骑|骑士|游侠|骆驼|战象|草原|骑手|骑马/,
-  ranged: /弓|(?<!发|近)射|火药|火枪|靶场|(?<!对)掷矛|散兵|投石手|亲兵|(?<!蝎式)弩(?!炮)/,
-  infantry: /步兵(?!的?铁匠铺升级[^，。；]{0,6}村民)|兵营|剑士|民兵|长矛|长戟|鹰|军团|武士|步卒/,
-  siege: /攻城|冲车|投石(?!手|战舰)|弩炮|蝎式弩|手推炮|火炮|抛石|火箭|弹道|攻城武器/,
-};
+export interface LandAxisBonusRule {
+  readonly include: readonly string[];
+  readonly exclude?: readonly string[];
+  readonly targetUnitIds?: readonly number[];
+  readonly targetTechIds?: readonly number[];
+}
+
+export const LAND_AXIS_BONUS_RULES: Readonly<Record<MilAxisKey, readonly LandAxisBonusRule[]>> = Object.freeze({
+  cavalry: [
+    { include: ['骑兵', '骑乘', '马厩', '轻骑', '骑士', '游侠', '骆驼', '战象', '草原', '骑手', '骑马', '象兵', '血统', '近战攻击升级'] },
+  ],
+  ranged: [
+    { include: ['弓', '火药', '火枪', '靶场', '散兵', '投石手', '亲兵', '鲜卑掠骑兵'] },
+    { include: ['射'], exclude: ['发射', '近射'] },
+    { include: ['掷矛'], exclude: ['对掷矛'] },
+    { include: ['弩'], exclude: ['蝎式弩', '弩炮'] },
+    { include: ['远程士兵'], exclude: ['对远程士兵'] },
+    { include: ['帕提亚战术'], targetTechIds: [436] },
+    { include: ['扳指'], targetTechIds: [437] },
+  ],
+  infantry: [
+    { include: ['步兵'], exclude: ['铁匠铺升级会对村民'] },
+    { include: ['兵营', '剑士', '民兵', '长矛', '长戟', '鹰', '军团', '武士', '步卒', '火矛兵', '蔷琵战士', '瓦兰吉卫队', '意大利佣兵', '近战攻击升级'] },
+  ],
+  siege: [
+    { include: ['攻城', '冲车', '弩炮', '蝎式弩', '手推炮', '火炮', '火箭', '弹道', '攻城武器'] },
+    { include: ['投石'], exclude: ['投石手', '投石战舰', '巨型投石机'] },
+    { include: ['抛石'], exclude: ['巨型投石机'] },
+    { include: ['巨型投石机'], targetUnitIds: [331] },
+  ],
+});
+
+/** Return all declarative bonus rules matching a civ bonus line on the given land military axis. */
+export function matchingLandAxisBonusRules(axis: MilAxisKey, line: string): LandAxisBonusRule[] {
+  const hits: LandAxisBonusRule[] = [];
+  for (const rule of LAND_AXIS_BONUS_RULES[axis]) {
+    if (!rule.include.some((kw) => line.includes(kw))) continue;
+    if (rule.exclude?.some((kw) => line.includes(kw))) continue;
+    hits.push(rule);
+  }
+  return hits;
+}
+
+/** Return whether any declarative bonus rule matches a civ bonus line on the given land military axis. */
+export function matchesLandAxisBonus(axis: MilAxisKey, line: string): boolean {
+  return matchingLandAxisBonusRules(axis, line).length > 0;
+}

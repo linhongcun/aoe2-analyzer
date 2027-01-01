@@ -1,12 +1,14 @@
 /** Military evidence assembly, age/goldState-gated gap detection, and free-gold conversion UT prerequisite builder. */
 import { SIM_RESEARCH_PRICES } from '../data/simResearchPrices';
-import { EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge, trainingUnitAge } from './availabilityAge';
+import { buildingAge, disabledTechSet, EARLY_MILITARY_TECH_AGES, EARLY_UNIT_AGES, militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { parseAges } from './civBonus';
 import { pushUnique } from './civEvaluationEcoResilience';
 import { isNonFieldCombatTech } from './civEvaluationMilitaryMath';
-import { ALL_MIL_BRANCHES, AXIS_BONUS_RE } from './civEvaluationPool';
+import { ALL_MIL_BRANCHES, matchingLandAxisBonusRules, type LandAxisBonusRule } from './civEvaluationPool';
 import type { CivEvalContext, EvalAge, EvalEvidenceLine, FreeGoldTechPrereq, GoldState, MilAxisKey } from './civEvaluationTypes';
-import type { Civ, Cost, Unit } from './types';
+import { DAT } from './datEffects';
+import { civStatus } from './simulator';
+import type { Building, Civ, Cost, Tech, Unit } from './types';
 import type { UnitCivRankResult, UnitCivRankRow } from './unitCivRank';
 import { unitCost } from './unitCost';
 
@@ -119,13 +121,131 @@ export function buildMilitaryGaps(
 }
 
 const EARLY_UNLOCK_BONUS_RE = /提前一个时代|在(?:封建|城堡)时代(?:可用|可使用|可升级)|可在(?:封建|城堡)时代升级/;
+export type LandBonusTargetAxis = MilAxisKey | 'defense';
 const AXIS_UNIT_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
   cavalry: new Set(ALL_MIL_BRANCHES.cavalry.flatMap((b) => b.unitIds)),
   ranged: new Set(ALL_MIL_BRANCHES.ranged.flatMap((b) => b.unitIds)),
   infantry: new Set(ALL_MIL_BRANCHES.infantry.flatMap((b) => b.unitIds)),
   siege: new Set(ALL_MIL_BRANCHES.siege.flatMap((b) => b.unitIds)),
 };
+const AXIS_PROD_BLDG_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = {
+  cavalry: new Set([101]),
+  ranged: new Set([87]),
+  infantry: new Set([12]),
+  siege: new Set([49]),
+};
+const DEF_TARGET_BLDG_IDS: ReadonlySet<number> = new Set([72, 79, 82, 109, 117, 155, 234, 235, 236, 487, 792, 1251, 1665, 1806]);
+const DEF_TECH_ID_SET: ReadonlySet<number> = new Set([50, 51, 54, 63, 64, 140, 194, 322, 380, 608, 379, 93, 47, 199, 200, 201]);
 const AXIS_EARLY_TECH_IDS: Readonly<Record<MilAxisKey, ReadonlySet<number>>> = { cavalry: new Set(), ranged: new Set([47, 436]), infantry: new Set(), siege: new Set([377]) };
+const techByEnCache = new WeakMap<object, Map<string, Tech>>();
+
+const ownVal = <T>(rec: Readonly<Record<PropertyKey, T>> | undefined, key: PropertyKey): T | undefined => (rec && Object.hasOwn(rec, key) ? rec[key] : undefined);
+const getTechByEn = (core: CivEvalContext['core']): Map<string, Tech> => {
+  let map = techByEnCache.get(core);
+  if (!map) { map = new Map(core.techs.map((t) => [t.en, t])); techByEnCache.set(core, map); }
+  return map;
+};
+
+/** Compute the earliest age a civ bonus index affects a specific land axis using .dat/catalog targets only. */
+export function bonusTargetMinAge(
+  ctx: CivEvalContext, civEn: string, bonIdx: number, axis: LandBonusTargetAxis, matchedRules: readonly LandAxisBonusRule[] = [],
+): number | null {
+  if (!Object.hasOwn(ctx.trees.t, civEn)) return null;
+  const st = civStatus(ctx.trees, civEn);
+  const disabled = disabledTechSet(ctx.armyResearch.civs, civEn);
+  const nodes = ctx.armyResearch.nodes;
+  const techByEn = getTechByEn(ctx.core);
+  const targetBldgs = axis === 'defense' ? DEF_TARGET_BLDG_IDS : AXIS_PROD_BLDG_IDS[axis];
+  const unitSet = axis === 'defense' ? null : AXIS_UNIT_IDS[axis];
+  const bldgMinAge = (b: Pick<Building, 'id' | 'age'>) => (b.id === 1665 ? 2 : buildingAge(b, civEn, ctx.trees));
+  let minAge = Infinity;
+  const record = (a: number) => { if (Number.isFinite(a) && a < minAge) minAge = a; };
+  const recordEntity = (id: number, floor: number) => {
+    if (unitSet?.has(id)) {
+      const u = ownVal(ctx.core.unitById, id);
+      if (u?.civs.includes(civEn)) record(Math.max(floor, trainingUnitAge(civEn, u.id, u.age)));
+    }
+    if (targetBldgs.has(id)) {
+      const b = ownVal(ctx.core.buildingById, id);
+      if (b?.civs.includes(civEn)) record(Math.max(floor, bldgMinAge(b)));
+    }
+  };
+  const techMatchesAxis = (ct: Tech, node: { upgrades?: readonly (readonly [number, number])[]; enables?: readonly number[] } | undefined): boolean => {
+    if (axis === 'defense') return DEF_TECH_ID_SET.has(ct.id);
+    const datTech = ownVal(DAT.techs, ct.en);
+    if (datTech?.rules.some((r) => !r.b && r.t.some((uid) => unitSet!.has(uid) && ownVal(ctx.core.unitById, uid)?.civs.includes(civEn)))) return true;
+    if (node?.upgrades?.some(([, toId]) => unitSet!.has(toId) && ownVal(ctx.core.unitById, toId)?.civs.includes(civEn))) return true;
+    if (node?.enables?.some((eid) => unitSet!.has(eid) && ownVal(ctx.core.unitById, eid)?.civs.includes(civEn))) return true;
+    if (ct.id === 93) {
+      const bUnits = [...(DAT.ballistics?.units ?? []), ...(DAT.ballistics?.chargeOnly ?? [])];
+      if (bUnits.some((uid) => unitSet!.has(uid) && ownVal(ctx.core.unitById, uid)?.civs.includes(civEn))) return true;
+    }
+    return false;
+  };
+  const recordTech = (tid: number, floor: number) => {
+    if (disabled.has(tid)) return;
+    const node = ownVal(nodes, String(tid));
+    const ct = ownVal(ctx.core.techById, tid);
+    if (ct) {
+      if (ct.civs.includes(civEn) && techMatchesAxis(ct, node)) record(Math.max(floor, militaryTechAge(civEn, ct.id, ct.age)));
+      return;
+    }
+    if (!node) return;
+    for (const [, toId] of node.upgrades ?? []) recordEntity(toId, floor);
+    for (const eid of node.enables ?? []) recordEntity(eid, floor);
+  };
+  const datCiv = ownVal(DAT.civs, civEn);
+  const datEntries = [...(datCiv?.bonus ?? []), ...(datCiv?.conditional ?? [])];
+  for (const e of datEntries) {
+    if (e.idx !== bonIdx) continue;
+    let reqFloor = 1;
+    let reqOk = true;
+    for (const reqEn of e.req) {
+      const rt = techByEn.get(reqEn);
+      if (!rt) continue;
+      if (st['t' + rt.id] !== 1 || disabled.has(rt.id) || !rt.civs.includes(civEn)) { reqOk = false; break; }
+      reqFloor = Math.max(reqFloor, militaryTechAge(civEn, rt.id, rt.age));
+    }
+    if (!reqOk) continue;
+    const entryFloor = Math.max(e.age, reqFloor);
+    for (const r of e.rules) {
+      if (r.b === 1) {
+        for (const bid of r.t) if (targetBldgs.has(bid)) { const b = ownVal(ctx.core.buildingById, bid); if (b?.civs.includes(civEn)) record(Math.max(entryFloor, bldgMinAge(b))); }
+      } else if (unitSet) {
+        for (const uid of r.t) if (unitSet.has(uid)) { const u = ownVal(ctx.core.unitById, uid); if (u?.civs.includes(civEn)) record(Math.max(entryFloor, trainingUnitAge(civEn, u.id, u.age))); }
+      }
+    }
+    for (const x of e.eco) {
+      if (typeof x.tid === 'number') recordTech(x.tid, entryFloor);
+      if (x.t) for (const id of x.t) recordEntity(id, entryFloor);
+      if (typeof x.unit === 'number') recordEntity(x.unit, entryFloor);
+    }
+  }
+  for (const d of ownVal(DAT.costDiscounts, civEn) ?? []) {
+    if (d.idx !== bonIdx) continue;
+    for (const g of d.groups) {
+      const activeTiers = Object.entries(g.tiers).filter(([, v]) => Number.isFinite(v) && Math.abs(v - 1) > 1e-9).map(([k]) => Number(k)).filter(Number.isFinite);
+      if (!activeTiers.length) continue;
+      const tierFloor = Math.min(...activeTiers);
+      for (const id of g.units) recordEntity(id, tierFloor);
+    }
+  }
+  if (minAge === Infinity) {
+    for (const rule of matchedRules) {
+      for (const uid of rule.targetUnitIds ?? []) if (unitSet?.has(uid)) { const u = ownVal(ctx.core.unitById, uid); if (u?.civs.includes(civEn)) record(trainingUnitAge(civEn, u.id, u.age)); }
+      for (const tid of rule.targetTechIds ?? []) recordTech(tid, 1);
+    }
+  }
+  return minAge === Infinity ? null : minAge;
+}
+
+/** Return true when a civ bonus targets an entity available by the given age (or has no resolvable target age). */
+export function isBonusTargetAvailableAtAge(
+  ctx: CivEvalContext, civEn: string, bonIdx: number, axis: LandBonusTargetAxis, age: EvalAge, matchedRules: readonly LandAxisBonusRule[] = [],
+): boolean {
+  const minAge = bonusTargetMinAge(ctx, civEn, bonIdx, axis, matchedRules);
+  return minAge === null || minAge <= age;
+}
 
 /** Pure age gate for English civ bonus text; returns true when no age phrase is present or earliest age <= target age. */
 export function isBonusActiveAtAge(en: string | undefined, age: EvalAge): boolean {
@@ -169,9 +289,11 @@ export function buildMilitaryBonusesAndUnmodeled(
 ): { bonuses: string[]; unmodeled: string[] } {
   const bonuses: string[] = [], unmodeled: string[] = [];
   for (const [i, line] of civ.bon.entries()) {
+    const matched = matchingLandAxisBonusRules(axis, line);
     if (
-      isBonusActiveAtAge(civ.bonEn?.[i], age)
-      && AXIS_BONUS_RE[axis].test(line)
+      matched.length > 0
+      && isBonusActiveAtAge(civ.bonEn?.[i], age)
+      && isBonusTargetAvailableAtAge(ctx, civ.en, i, axis, age, matched)
       && isEarlyMilitaryBonusActiveAtAge(civ.en, axis, line, age, ctx.core)
       && bonuses.length < 3
     ) {

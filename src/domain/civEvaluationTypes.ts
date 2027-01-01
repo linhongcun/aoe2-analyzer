@@ -85,6 +85,8 @@ export interface ArmyResearchNodeLite {
   requires?: readonly number[];
   count?: number;
   mods?: readonly ArmyResearchModLite[];
+  upgrades?: readonly (readonly [number, number])[];
+  enables?: readonly number[];
 }
 export interface ArmyResearchCivLite {
   id?: number;
