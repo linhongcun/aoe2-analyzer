@@ -1,5 +1,5 @@
 /** 四张物理建模地图 × 四档规模（16 档）唯一能力判定矩阵、水域证据双谓词与来源分离契约（CORE-free / ECO-free / 零 React）。 */
-import { MAP_CATALOG } from '../data/mapCatalog';
+import { MAP_CATALOG_LITE_BY_ID } from '../data/mapCatalogLite';
 import { getIndexedMapAvailableSizes, getMapModelIndex } from '../data/mapModelsIndex';
 import { isValidHomePondRatio, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from './mapCalibrationSummary';
 import { hasMapHerdChoice } from './mapHerdPresets';
@@ -40,15 +40,14 @@ export interface SandboxSelectableMapOption {
 }
 
 const FULL_PLAN_MAP_IDS: ReadonlySet<string> = new Set(['arabia', 'arena']);
-const CATALOG_MAP_BY_ID = new Map(MAP_CATALOG.maps.map((m) => [m.id, m] as const));
 
 export function getCatalogMapMeta(mapId: string | null | undefined) {
   const id = mapId?.trim() ?? '';
-  return id ? (CATALOG_MAP_BY_ID.get(id) ?? null) : null;
+  return id ? (MAP_CATALOG_LITE_BY_ID.get(id) ?? null) : null;
 }
 
 const mapOpt = (mapId: string | null, shortNameZh: string, subLabelZh: string, fullNameZh: string, matchSize: MapMatchSize | null): SandboxSelectableMapOption =>
-  Object.freeze({ mapId, shortNameZh, subLabelZh, fullNameZh, matchSize, previewImage: mapId ? (CATALOG_MAP_BY_ID.get(mapId)?.preview.image ?? null) : null });
+  Object.freeze({ mapId, shortNameZh, subLabelZh, fullNameZh, matchSize, previewImage: mapId ? (MAP_CATALOG_LITE_BY_ID.get(mapId)?.previewImage ?? null) : null });
 
 function deriveBlackForestSubLabelZh(): string {
   const cal = resolveMapCalibrationLightSummary('black-forest', '1v1');
@@ -117,7 +116,7 @@ export function resolveSandboxMapCapability(
   if (!trimmed) return makeCap({ mapId: null, mapNameZh: '通用标准陆图', matchSize: null, kind: 'generic', canSolveDirectly: true, supportsUnitDuelPk: true });
 
   const validSize = matchSize && isMapMatchSize(matchSize) ? matchSize : null;
-  const item = CATALOG_MAP_BY_ID.get(trimmed);
+  const item = MAP_CATALOG_LITE_BY_ID.get(trimmed);
   if (!item) return makeCap({ mapId: null, mapNameZh: trimmed, matchSize: validSize, kind: 'unknown_map' });
 
   const availableSizes = getIndexedMapAvailableSizes(trimmed);

@@ -1,7 +1,7 @@
 /** 页头四格核心 KPI：分列点击/到达目标时代、方案末村民与末期分配；保留既有定位 data-testid。 */
 import type { ReactNode } from 'react';
 import type { TimelineSeriesSample } from '../../../domain/buildSimTimelineSeries';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { StatIcon } from '../../../shared/ui/art';
 

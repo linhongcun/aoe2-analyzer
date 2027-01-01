@@ -3,7 +3,7 @@
  * 输出只依赖传入实算事实，不读阅读页签、筛选器或当前暂停时刻。
  */
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 
 export interface OpeningTextFacts {
   readonly civZh: string;

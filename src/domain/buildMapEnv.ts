@@ -2,7 +2,7 @@
  * 1v1 地图环境解析、分资源站距映射、水体依赖数据规则与展示文案（issue 1868）。
  * 纯领域模块：100% CORE-free，供 #/sandbox 冷加载入口、自定义规划校验与时间线共享。
  */
-import { MAP_CATALOG } from '../data/mapCatalog';
+import { MAP_CATALOG_LITE_BY_ID } from '../data/mapCatalogLite';
 import { getIndexedMapAvailableSizes, getMapModelIndex, MODELED_BUILD_MAP_IDS } from '../data/mapModelsIndex';
 import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
@@ -137,7 +137,7 @@ export function resolveBuildMapEnv(rawMap: string | null | undefined, rawTier?: 
       shouldCleanUrl: invalidTier,
     };
   }
-  const catalogMap = MAP_CATALOG.maps.find((m) => m.id === trimmed);
+  const catalogMap = MAP_CATALOG_LITE_BY_ID.get(trimmed);
   if (catalogMap) {
     const existingModel = lookupMapModelSync(trimmed, '1v1');
     const idx = getMapModelIndex(trimmed, '1v1');

@@ -4,7 +4,7 @@
  * - virtual:map-models-index：< 2.5 KiB 紧凑静态标量索引（含 5 值 EnclosedKind 与 40 路由字典）
  * - virtual:map-model/<mapId>/<size>：16 档单模型按需懒包
  */
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build as esbuild } from 'esbuild';
 
@@ -29,8 +29,22 @@ const CAL_CODES = { rms_only: 0, small_sample: 1, calibrated: 2 };
 
 const V_BUILD_ORDER_SCOPES = 'virtual:build-order-scopes';
 const V_BONUS_SIM_SLICE = 'virtual:bonus-sim-slice';
+const V_CONSTRUCTION_TC_SICILIANS = 'virtual:construction-tc-sicilians';
+const V_MAP_CATALOG_LITE = 'virtual:map-catalog-lite';
 const V_MAP_MODELS_INDEX = 'virtual:map-models-index';
 const V_MAP_MODEL_PREFIX = 'virtual:map-model/';
+
+const TC_BUILDING_ID = 109;
+const SICILIAN_TC_FORMS = [621, 617, 484, 597];
+const SICILIAN_TIME_TARGETS = new Set([
+  'unit:82',
+  ...SICILIAN_TC_FORMS.map((id) => `unit:${id}`),
+  'class:27',
+  'class:39',
+  'class:52',
+]);
+const sameIdList = (actual, expected) =>
+  Array.isArray(actual) && actual.length === expected.length && actual.every((id, index) => id === expected[index]);
 
 function isPositiveFinite(v) {
   return typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -243,8 +257,78 @@ function buildOrderScopesJson(root = process.cwd()) {
   );
 }
 
+export function buildMapCatalogLite(root = process.cwd()) {
+  const data = JSON.parse(readFileSync(join(root, 'data/game/mapCatalog.json'), 'utf8'));
+  return data.maps.map((m) =>
+    m.preview.image === `img/maps/${m.id}.webp`
+      ? [m.id, m.name, m.en]
+      : [m.id, m.name, m.en, m.preview.image],
+  );
+}
+
+export function buildConstructionTcSicilians(root = process.cwd()) {
+  const data = JSON.parse(readFileSync(join(root, 'data/game/construction.json'), 'utf8'));
+  const tc = data.buildings?.[String(TC_BUILDING_ID)];
+  const forms = Array.isArray(tc?.forms) ? tc.forms : [];
+  const allTimes = new Set();
+  for (const civ of Object.values(data.civs ?? {})) {
+    const units = data.unitSets?.[civ.units];
+    if (!units) continue;
+    for (const form of forms) {
+      const value = units[String(form)]?.time;
+      if (typeof value === 'number' && Number.isFinite(value)) allTimes.add(value);
+    }
+  }
+  const tcTime = allTimes.size === 1 ? [...allTimes][0] : null;
+  const tcOk = Boolean(tc?.supported && sameIdList(forms, SICILIAN_TC_FORMS));
+  const sCiv = data.civs?.Sicilians;
+  const sUnits = sCiv ? data.unitSets?.[sCiv.units] : undefined;
+  const sAuto = sCiv ? data.automaticSets?.[sCiv.automatic] : undefined;
+  const rules = Array.isArray(sAuto) ? sAuto.filter((r) => r.id === 770) : [];
+  const formTimes = forms.map((id) => sUnits?.[String(id)]?.time);
+  const validForms =
+    tcOk &&
+    !!sUnits &&
+    SICILIAN_TC_FORMS.every((id) => {
+      const unit = sUnits[String(id)];
+      return (
+        unit?.class === 3 &&
+        typeof unit.time === 'number' &&
+        Number.isFinite(unit.time) &&
+        unit.time > 0 &&
+        sameIdList(unit.at, [118]) &&
+        [118, 212].every((b) => sUnits[String(b)]?.class === 4 && sUnits[String(b)]?.rate === 1)
+      );
+    });
+  const validRule =
+    rules.length === 1 &&
+    sameIdList(rules[0].requires, [307]) &&
+    rules[0].count === 1 &&
+    Array.isArray(rules[0].commands) &&
+    rules[0].commands.length === SICILIAN_TIME_TARGETS.size &&
+    new Set(rules[0].commands.map((c) => (c.A >= 0 ? `unit:${c.A}` : `class:${c.B}`))).size === SICILIAN_TIME_TARGETS.size &&
+    rules[0].commands.every(
+      (c) => c.Type === 5 && c.C === 101 && Number.isFinite(c.D) && c.D > 0 && SICILIAN_TIME_TARGETS.has(c.A >= 0 ? `unit:${c.A}` : `class:${c.B}`),
+    );
+  const sOk = Boolean(sCiv && sUnits && validForms && validRule);
+  const ecoPath = join(root, 'data/game/eco.json');
+  const buildingIds = existsSync(ecoPath)
+    ? Object.keys(JSON.parse(readFileSync(ecoPath, 'utf8')).buildings ?? {}).map(Number).filter(Number.isInteger).sort((a, b) => a - b)
+    : Object.keys(sUnits ?? {}).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
+  const cls = {};
+  if (sUnits) {
+    for (const id of buildingIds) {
+      const physical = id === TC_BUILDING_ID ? sUnits[String(forms[0])] : sUnits[String(id)];
+      if (physical && Number.isInteger(physical.class) && physical.class >= 0) (cls[String(physical.class)] ??= []).push(id);
+    }
+  }
+  const times = formTimes.every((t) => typeof t === 'number' && Number.isFinite(t) && t > 0) ? formTimes : [];
+  return { tcTime, tcOk, forms, times, sOk, cls };
+}
+
 async function buildBonusSimSliceJson(root = process.cwd()) {
   const scopeSource = `export default ${buildOrderScopesJson(root)};`;
+  const tcSiciliansSource = `export default ${JSON.stringify(buildConstructionTcSicilians(root))};`;
   const result = await esbuild({
     entryPoints: [join(root, 'src/domain/bonusSimEval.ts')],
     bundle: true,
@@ -260,6 +344,8 @@ async function buildBonusSimSliceJson(root = process.cwd()) {
       setup(b) {
         b.onResolve({ filter: /^virtual:build-order-scopes$/ }, () => ({ path: 'scopes', namespace: 'v-scopes' }));
         b.onLoad({ filter: /.*/, namespace: 'v-scopes' }, () => ({ contents: scopeSource, loader: 'js' }));
+        b.onResolve({ filter: /^virtual:construction-tc-sicilians$/ }, () => ({ path: 'tc-sicilians', namespace: 'v-tc-sicilians' }));
+        b.onLoad({ filter: /.*/, namespace: 'v-tc-sicilians' }, () => ({ contents: tcSiciliansSource, loader: 'js' }));
       },
     }],
   });
@@ -327,7 +413,14 @@ export function dataSlicesPlugin() {
       bonusSimSliceCache = null;
     },
     resolveId(id) {
-      if (id === V_BUILD_ORDER_SCOPES || id === V_BONUS_SIM_SLICE || id === V_MAP_MODELS_INDEX || id.startsWith(V_MAP_MODEL_PREFIX)) {
+      if (
+        id === V_BUILD_ORDER_SCOPES ||
+        id === V_BONUS_SIM_SLICE ||
+        id === V_CONSTRUCTION_TC_SICILIANS ||
+        id === V_MAP_CATALOG_LITE ||
+        id === V_MAP_MODELS_INDEX ||
+        id.startsWith(V_MAP_MODEL_PREFIX)
+      ) {
         return `\0${id}`;
       }
       return null;
@@ -356,6 +449,12 @@ export function dataSlicesPlugin() {
       if (id === `\0${V_BONUS_SIM_SLICE}`) {
         bonusSimSliceCache ??= await buildBonusSimSliceJson(root);
         return `export default ${bonusSimSliceCache};`;
+      }
+      if (id === `\0${V_CONSTRUCTION_TC_SICILIANS}`) {
+        return `export default ${JSON.stringify(buildConstructionTcSicilians(root))};`;
+      }
+      if (id === `\0${V_MAP_CATALOG_LITE}`) {
+        return `export default ${JSON.stringify(buildMapCatalogLite(root))};`;
       }
       if (id === `\0${V_MAP_MODELS_INDEX}`) {
         return `export default ${JSON.stringify(buildCompactMapModelsIndex(root))};`;

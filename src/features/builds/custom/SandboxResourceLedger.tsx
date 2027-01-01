@@ -5,7 +5,7 @@ import type { Res, Stock } from '../../../domain/buildSim';
 import type { SimCashflowEvent } from '../../../domain/buildSimLedgerTypes';
 import type { BuildSimObservationTrace } from '../../../domain/buildSimObservationTypes';
 import type { TimelineSeriesTrace } from '../../../domain/buildSimTimelineSeries';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { computeRollingResourceLedger, type RollingResourceLedger } from '../../../domain/sandboxRollingLedger';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { StatIcon } from '../../../shared/ui/art';

@@ -15,7 +15,7 @@ import type { BuildTimeline, TimelineSeriesSample } from '../../../domain/buildS
 import { findTimelineSeriesSampleAt, isTimelineCombatUnit } from '../../../domain/buildSimTimelineSeries';
 import type { CustomBuildPlanResult, SteadyStateSummary } from '../../../domain/customBuildPlanner';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { khitanSandboxSummaryNote } from '../../../domain/khitanPasture';
 import type { SandboxMilestoneItem } from '../../../domain/sandboxReadingModel';
 import { Icon } from '../../../shared/ui/Icon';

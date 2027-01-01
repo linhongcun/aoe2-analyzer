@@ -1,8 +1,7 @@
 import type { EcoData, EffectRow } from './buildSim';
 import type { simScope } from './buildSimCoverage';
 import type { Mods } from './buildSimEffects';
-import { CONSTRUCTION_DATA } from '../data/construction';
-const TC = 109;
+import { CONSTRUCTION_TC_SICILIANS, SICILIAN_BUILDING_CLASS_BY_ID } from '../data/constructionTcSicilians';
 /** tech453 / effect510，res267 add33.333302；Function12 的连续收入与离散触发边界见 FORAGER_WOOD_ASSUMPTION。 */
 export const RES_FORAGER_WOOD = 267;
 export const FORAGER_WOOD_NOTE = '采果兼产木材按连续收入估算';
@@ -150,7 +149,7 @@ export function sicilianGroup(row: EffectRow): SicilianGroup | undefined {
   return undefined;
 }
 export const onlyEffectKeys = (effect: EffectRow['effects'][number], keys: string[]) => Object.keys(effect).every((key) => keys.includes(key));
-export const sameIds = (actual: number[] | undefined, expected: readonly number[]) =>
+export const sameIds = (actual: readonly number[] | undefined, expected: readonly number[]) =>
   Array.isArray(actual) && actual.length === expected.length && actual.every((id, index) => id === expected[index]);
 export function sicilianRowContext(row: EffectRow, group: SicilianGroup): boolean {
   if (!Array.isArray(row.effects)) return false;
@@ -197,36 +196,14 @@ export function sicilianRowContext(row: EffectRow, group: SicilianGroup): boolea
 }
 /** Reuse the validated physical construction source; completed TC109 has a different time. */
 export function sicilianConstructionSource(scope: ReturnType<typeof simScope>): boolean {
-  const data = CONSTRUCTION_DATA.civs.Sicilians;
-  const forms = CONSTRUCTION_DATA.buildings[TC];
-  const rules = data?.automatic.filter((r) => r.id === 770);
+  const slice = CONSTRUCTION_TC_SICILIANS;
   return (
-    !!data &&
-    !!forms?.supported &&
-    sameIds(forms.forms, SICILIAN_TC_FORMS) &&
-    rules?.length === 1 &&
-    sameIds(rules[0]!.requires, [307]) &&
-    rules[0]!.count === 1 &&
-    rules[0]!.commands.length === SICILIAN_TIME_TARGETS.size &&
-    new Set(rules[0]!.commands.map((c) => (c.A >= 0 ? 'unit:' + c.A : 'class:' + c.B))).size === SICILIAN_TIME_TARGETS.size &&
-    rules[0]!.commands.every(
-      (c) => c.Type === 5 && c.C === 101 && Number.isFinite(c.D) && c.D > 0 && SICILIAN_TIME_TARGETS.has(c.A >= 0 ? 'unit:' + c.A : 'class:' + c.B),
-    ) &&
+    slice.sOk &&
+    sameIds(slice.forms, SICILIAN_TC_FORMS) &&
+    slice.times.length === SICILIAN_TC_FORMS.length &&
+    slice.times.every((time) => Number.isFinite(time) && time > 0) &&
     [...scope.buildingClass.values()].every((cls) => Number.isInteger(cls) && cls >= 0) &&
-    Object.entries(scope.sicilianBuildings ?? {}).every(([id, unit]) => {
-      const physical = Number(id) === TC ? data.units[forms.forms[0]!] : data.units[id];
-      return physical?.class === unit.class;
-    }) &&
-    SICILIAN_TC_FORMS.every((id) => {
-      const unit = data.units[id];
-      return (
-        unit?.class === 3 &&
-        Number.isFinite(unit.time) &&
-        unit.time > 0 &&
-        sameIds(unit.at, [118]) &&
-        [118, 212].every((builder) => data.units[builder]?.class === 4 && data.units[builder]?.rate === 1)
-      );
-    })
+    Object.entries(scope.sicilianBuildings ?? {}).every(([id, unit]) => SICILIAN_BUILDING_CLASS_BY_ID.get(Number(id)) === unit.class)
   );
 }
 export function sicilianGroupOk(scope: ReturnType<typeof simScope>, group: SicilianGroup): boolean {

@@ -7,7 +7,7 @@
 import type { Core } from '../../../data';
 import type { BuildTimeline, Res } from '../../../domain/buildSim';
 import type { MuleRelocationLifecycleRecord, SimBuildingLifecycleRecord } from '../../../domain/buildSimObservationTypes';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import {
   formatDowntimeSec,

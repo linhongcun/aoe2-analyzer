@@ -9,8 +9,10 @@ import { makeSimContext } from './simulator';
 
 export { effectiveTimelineEndSec, timelineEndSec } from './sandboxSnapshot';
 export { civSupportsSnapshotUnits, computeStandardOpponentTechIds, defaultFrontlineRowOrder, defaultOpponentForAge, getBenchmarkOpponentsForAge, listOpponentCombatUnits } from './sandboxDuelBenchmarks';
-export { describeStartingScoutControl, evaluateUnitCombatEligibility, filterExplicitMilitaryTechs, formatSandboxClock, parseSandboxTimeInput, reconcileSandboxDuelOverrides, scaleRowsToCap } from './sandboxDuelCore';
-export { extractTimelineKeyNodes, findDefaultSnapshotSec, findFirstCombatUnitTime, lastCombatBatchDoneAt } from './sandboxDuelTimeline';
+export { formatSandboxClock, parseSandboxTimeInput } from './sandboxClock';
+export { evaluateUnitCombatEligibility, findFirstCombatUnitTime, lastCombatBatchDoneAt } from './sandboxCombatEligibility';
+export { describeStartingScoutControl, filterExplicitMilitaryTechs, reconcileSandboxDuelOverrides, scaleRowsToCap } from './sandboxDuelCore';
+export { extractTimelineKeyNodes, findDefaultSnapshotSec } from './sandboxDuelTimeline';
 export type * from './sandboxDuelTypes';
 
 const sideHasOmissions = (s: SandboxDuelSidePlan) => s.omittedUnits.length > 0 || s.omittedTechs.length > 0 || s.inTraining.length > 0 || s.scaled;

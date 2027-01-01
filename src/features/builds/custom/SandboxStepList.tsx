@@ -5,7 +5,7 @@ import type { Core } from '../../../data';
 import type { BuildOrder } from '../../../domain/buildOrder';
 import type { BuildTimeline, OpeningLedgerSummary, Stock } from '../../../domain/buildSim';
 import type { EnclosedKind } from '../../../domain/mapModelTypes';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxOrderedStepItem, SandboxStepFilter } from '../../../domain/sandboxTimelineContract';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
 import { NumUnitText } from '../NumUnitText';

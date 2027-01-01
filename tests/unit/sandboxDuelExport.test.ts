@@ -1,14 +1,19 @@
+import { resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { civs } from '../../src/data';
+import { civs, civByEn } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
 import { simulateBuild } from '../../src/domain/buildSim';
 import { contactFight, contactFighterError } from '../../src/domain/contactFight';
 import { costSum } from '../../src/domain/duel';
+import { fighterFrom, unitHasNormalAttack, unitIsNonAttackingCaster } from '../../src/domain/duelFighter';
+import { isDuelExcludedUnit } from '../../src/domain/gameIds';
 import { adjustedDuelNumericParams, decodeDuelParams } from '../../src/domain/duelParams';
 import { parseSide } from '../../src/domain/duelState';
 import { MIXED_RULE } from '../../src/domain/mixedFight';
 import { decodeMixedDuel } from '../../src/domain/mixedDuelParams';
+import { AGE_SHORT_ZH } from '../../src/domain/ratings';
+import { evaluateUnitCombatEligibility as evaluateLeafEligibility } from '../../src/domain/sandboxCombatEligibility';
 import {
   buildSandboxDuelExport, civSupportsSnapshotUnits, describeStartingScoutControl,
   evaluateUnitCombatEligibility, extractTimelineKeyNodes, filterExplicitMilitaryTechs,
@@ -16,9 +21,14 @@ import {
   getBenchmarkOpponentsForAge, parseSandboxTimeInput, reconcileSandboxDuelOverrides,
   scaleRowsToCap, type SandboxDuelAge, type StartingScoutStatus,
 } from '../../src/domain/sandboxDuelExport';
-import { extractSandboxSnapshotAt, timelineEndSec, type SandboxTimeSnapshot } from '../../src/domain/sandboxSnapshot';
+import { extractSandboxSnapshotAt, NON_COMBAT_ECO_UNIT_IDS, timelineEndSec, VILLAGER_FORM_UNIT_IDS, type SandboxTimeSnapshot } from '../../src/domain/sandboxSnapshot';
+import { baseStats } from '../../src/domain/simulator';
+import { unitAvailable } from '../../src/domain/unitAvailability';
+import type { Unit } from '../../src/domain/types';
 import { canonicalizeDuelSide, isUnavail, resolve } from '../../src/features/duel/logic/duelSide';
 import { resolveMixedSide } from '../../src/features/duel/logic/mixedDuel';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { parseImports } from '../../scripts/check-layers.mjs';
 import {
   DATA_VER, ECO_DATA, LOOKUP, makeSyntheticTimeline, makeSynthSnap, SIM_CTX, TREES, UPS,
 } from './helpers/sandboxFixtures';
@@ -204,5 +214,42 @@ describe('sandboxDuelExport: boundaries, 56 civs starting scout, cap scaling, cl
     for (const bad of ['', '   ', '-1', '99:99', '18:60', '1:5', '1:05.12', '10:00:00', 'abc', '1500.1']) {
       expect(parseSandboxTimeInput(bad, 1500)).toEqual({ ok: false });
     }
+  });
+
+  it('matches reference contactFighterError across 248 catalog + 14 synthetic units x 6 contexts & blocks P1 static leaks', () => {
+    const k = CORE.unitById[38]!, mk = (patch: Partial<Unit>, id: number): Unit => ({ ...k, ...patch, id });
+    const synth: Unit[] = [
+      mk({ hp: 1e-9 }, -1), mk({ hp: 1e-9 + 1e-12 }, -2), mk({ collisionRadiusX: 1e308 }, -3), mk({ collisionRadiusY: 1e308 }, -4),
+      mk({ acc: Infinity }, -5), mk({ acc: Number.NaN }, -6), mk({ rng: 4, attackDelaySeconds: -0.1 }, -7), mk({ rof: 0 }, -8),
+      mk({ rng: 2, minr: 3 }, -9), mk({ armc: [['近战', 2], ['近战', Number.NaN]] }, -10), mk({ armc: [['穿刺', 1], ['穿刺', 9]] }, -11),
+      mk({ atks: [['近战', 10], ['穿刺', 5], ['穿刺', Number.NaN]] }, -12), mk({ atks: [['近战', 10], ['骑士', 4], ['骑士', Number.NaN]] }, -13), mk({ atk: 0, atks: [['近战', 0], ['骑兵', 5]] }, -14),
+    ];
+    const refEval = (u: Unit, ctx?: { civ?: string; reachedAge?: SandboxDuelAge }) => {
+      if (VILLAGER_FORM_UNIT_IDS.has(u.id) || NON_COMBAT_ECO_UNIT_IDS.has(u.id)) return { eligible: false, code: 'eco_or_villager', reasonZh: '经济或运输单位，不参与单位 PK 战斗验算' };
+      if (isDuelExcludedUnit(u.id)) return { eligible: false, code: 'excluded_unit', reasonZh: '免费召唤单位（无训练造价），单位 PK 已排除' };
+      if (contactFighterError(fighterFrom(u, baseStats(u))) !== null) {
+        if (unitIsNonAttackingCaster(u)) return { eligible: false, code: 'non_attacking_caster', reasonZh: '无常规普通攻击，治疗与招降不在单位 PK 模型内' };
+        if (u.rof <= 0 && unitHasNormalAttack(u)) return { eligible: false, code: 'self_destruct', reasonZh: '单次爆炸单位，无常规可重复普通攻击' };
+        return { eligible: false, code: 'no_repeatable_attack', reasonZh: '无常规可重复普通攻击，无法参与单位 PK 验算' };
+      }
+      if (ctx?.civ && ctx.civ !== 'Generic' && civByEn(ctx.civ) && TREES.t[ctx.civ]) {
+        if (!u.civs.includes(ctx.civ)) return { eligible: false, code: 'civ_unavailable', reasonZh: `${civByEn(ctx.civ)?.zh ?? ctx.civ}无法训练该兵种` };
+        if (ctx.reachedAge && !unitAvailable({ core: CORE, trees: TREES }, ctx.civ, u.id, ctx.reachedAge)) return { eligible: false, code: 'age_unavailable', reasonZh: `在${AGE_SHORT_ZH[ctx.reachedAge]}时代尚未解锁，无法送入单位 PK` };
+      }
+      return { eligible: true };
+    };
+    const ctxs = [undefined, { civ: 'Generic' }, ...([1, 2, 3, 4] as const).map((reachedAge) => ({ civ: 'Franks', reachedAge }))];
+    let total = 0;
+    for (const u of [...CORE.units, ...synth]) for (const c of ctxs) { expect(evaluateLeafEligibility(u, c ? { core: CORE, trees: TREES, ...c } : undefined)).toEqual(refEval(u, c)); total += 1; }
+    expect(total).toBe((CORE.units.length + 14) * 6);
+    const seen = new Set<string>(), q = [
+      'src/domain/sandboxClock.ts', 'src/domain/sandboxCombatEligibility.ts', 'src/features/builds/TimelineChartReadout.tsx', 'src/features/builds/timelineChartModel.ts',
+      'src/features/builds/custom/CustomBuildResult.tsx', 'src/features/builds/custom/SandboxBaseStage.tsx', 'src/features/builds/custom/SandboxDuelLaunchButton.tsx', 'src/features/builds/custom/SandboxExtensionEventsList.tsx',
+      'src/features/builds/custom/SandboxMiniPlayer.tsx', 'src/features/builds/custom/SandboxPlanHeader.tsx', 'src/features/builds/custom/SandboxPlanKpiGrid.tsx', 'src/features/builds/custom/SandboxResourceLedger.tsx',
+      'src/features/builds/custom/SandboxResultFooter.tsx', 'src/features/builds/custom/SandboxResultTimePlayer.tsx', 'src/features/builds/custom/SandboxStepFinance.tsx', 'src/features/builds/custom/SandboxStepList.tsx',
+      'src/features/builds/custom/SandboxTimePlayer.tsx', 'src/features/builds/custom/serializeOpening.ts',
+    ];
+    while (q.length) { const f = q.shift()!; if (seen.has(f)) continue; seen.add(f); if (/\.(?:ts|tsx)$/.test(f)) for (const e of parseImports(resolvePath(f))) if (e.to && !e.dynamic && !e.typeOnly && !seen.has(e.to)) q.push(e.to); }
+    for (const ban of ['sandboxDuelCore.ts', 'sandboxDuelTimeline.ts', 'sandboxDuelExport.ts', 'duel.ts', 'contactValidate.ts', 'duelFighter.ts', 'simulator.ts']) expect([...seen].filter((f) => f.endsWith(`/${ban}`))).toEqual([]);
   });
 });

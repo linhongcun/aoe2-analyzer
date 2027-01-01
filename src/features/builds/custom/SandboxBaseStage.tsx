@@ -7,7 +7,7 @@ import type { Core } from '../../../data';
 import type { BuildSimObservationTrace } from '../../../domain/buildSimObservationTypes';
 import type { TimelineSeriesVillagers } from '../../../domain/buildSimTimelineSeries';
 import { resolveStartingScoutUnitId } from '../../../domain/mapModel';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import type { SandboxBaseStateAt } from '../../../domain/sandboxRollingLedger';
 import type { SandboxOrderedStepItem } from '../../../domain/sandboxTimelineContract';
 import { StatIcon } from '../../../shared/ui/art';

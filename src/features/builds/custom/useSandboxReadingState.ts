@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BuildOrder } from '../../../domain/buildOrder';
 import type { BuildTimeline } from '../../../domain/buildSim';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { buildOrderedStepItems, resolveActiveStepAt, stepNavigationTarget } from '../../../domain/sandboxReadingModel';
 import { effectiveTimelineEndSec } from '../../../domain/sandboxSnapshot';
 import type {

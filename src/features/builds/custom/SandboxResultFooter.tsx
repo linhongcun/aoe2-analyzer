@@ -7,7 +7,7 @@ import { isKhmerCiv } from '../../../domain/buildSimFarmRings';
 import type { CustomBuildPlanResult, StartOverrideField } from '../../../domain/customBuildPlanner';
 import type { MapPhysicalModel } from '../../../domain/mapModel';
 import { summarizeWoodlineChipText } from '../../../domain/sandboxCounterfactualMeta';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { netEcoSurplusOf, symmetricRound, total4Stock, type SandboxTimeSnapshot } from '../../../domain/sandboxSnapshot';
 import { Icon } from '../../../shared/ui/Icon';
 import { hasCustomOverrides, type CustomBuildDraft } from './customBuildCodec';

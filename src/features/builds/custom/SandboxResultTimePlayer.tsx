@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { BuildTimeline } from '../../../domain/buildSim';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { resolveTimelineKeyMarkers } from './sandboxTimelineMarkers';
 import { SandboxTimePlayer } from './SandboxTimePlayer';
 import type { SandboxReadingState } from './useSandboxReadingState';

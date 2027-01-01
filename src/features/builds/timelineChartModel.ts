@@ -1,7 +1,7 @@
 /** 沙盘单方案多维度实算曲线图纯逻辑模型（维度/系列配置、默认里程碑、路径构建与无障碍播报）。 */
 import type { HarassmentTimelineWindow } from '../../domain/buildHarassmentTypes';
 import type { BuildTimeline, TimelineSeriesSample, TimelineSeriesTrace } from '../../domain/buildSim';
-import { formatSandboxClock } from '../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../domain/sandboxClock';
 import { pickReason, type AgeMark, type Bottleneck, type TimelineView } from './timelineModel';
 
 export type ChartDim = 'villagers' | 'stock' | 'pop' | 'gathered';

@@ -1,7 +1,7 @@
 /**
  * 沙盘四类触发入口共用的「送入单位 PK」按钮（issue 1959）。
  */
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { Icon } from '../../../shared/ui/Icon';
 
 export interface SandboxDuelLaunchButtonProps {

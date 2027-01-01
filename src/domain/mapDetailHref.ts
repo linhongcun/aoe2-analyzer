@@ -1,5 +1,5 @@
 /** 纯领域 6 键地图详情规范化与地图页 ↔ 沙盘双向带参链接真源（CORE-free / ECO-free / 零 React）。 */
-import { MAP_CATALOG } from '../data/mapCatalog';
+import { MAP_CATALOG_LITE_BY_ID } from '../data/mapCatalogLite';
 import { getIndexedMapAvailableSizes, getMapModelIndex } from '../data/mapModelsIndex';
 import { setIfNotDefault } from '../shared/utils/queryCodec';
 import { DEFAULT_MAP_HERD_PRESET_ID, hasMapHerdChoice, isMapHerdPresetId } from './mapHerdPresets';
@@ -8,7 +8,6 @@ import { defaultRoleForMatchSize, defaultRoleForModel, getDefaultMatchSizeForMap
 import { resolveSandboxMapCapability, type SandboxMapOrigin } from './sandboxMapCapability';
 
 const DEFAULT_SEED: DistanceTier = 'typical';
-const CATALOG_IDS = new Set(MAP_CATALOG.maps.map((m) => m.id));
 
 const CLOSED_SECONDARY_TO_PRIMARY: Readonly<Record<string, MapSpatialRouteId>> = {
   flank_to_direct_enemy_gate: 'flank_to_direct_enemy_wall', flank_to_ally_flank_gate: 'flank_to_ally_flank_wall',
@@ -68,7 +67,7 @@ export interface CanonicalMapDetailParamsInput {
 /** 纯领域 6 键规范化序列化（唯一真源）。 */
 export function serializeCanonicalMapDetailParams(input: CanonicalMapDetailParamsInput): URLSearchParams | null {
   const mapId = input.mapId.trim();
-  if (!mapId || !CATALOG_IDS.has(mapId)) return null;
+  if (!mapId || !MAP_CATALOG_LITE_BY_ID.has(mapId)) return null;
   const availableSizes = getIndexedMapAvailableSizes(mapId);
   if (availableSizes.length === 0) {
     const out = new URLSearchParams({ map: mapId });

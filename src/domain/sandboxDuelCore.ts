@@ -5,13 +5,13 @@
  */
 import { civByEn, type Core } from '../data';
 import { militaryTechAge } from './availabilityAge';
-import { contactFighterError, FIGHT_CAP } from './contactValidate';
-import { isDuelExcludedUnit } from './duelBudget';
-import { fighterFrom, unitHasNormalAttack, unitIsNonAttackingCaster } from './duelFighter';
+import { FIGHT_CAP } from './contactValidate';
+import { unitIsNonAttackingCaster } from './duelFighter';
 import { applicableTrainingTechs } from './duelTrainingCost';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { prereqChain } from './prereq';
-import { AGE_SHORT_ZH } from './ratings';
+import { formatSandboxClock, parseSandboxTimeInput } from './sandboxClock';
+import { evaluateUnitCombatEligibility } from './sandboxCombatEligibility';
 import type {
   OmittedTechDisclosure,
   SandboxDuelAge,
@@ -20,52 +20,13 @@ import type {
   ScaleRowsResult,
   StartingScoutControlView,
   StartingScoutStatus,
-  UnitCombatEligibility,
 } from './sandboxDuelTypes';
-import { NON_COMBAT_ECO_UNIT_IDS, VILLAGER_FORM_UNIT_IDS } from './sandboxSnapshot';
-import { baseStats, civStatus, simTechs, type SimContext } from './simulator';
+import { civStatus, simTechs, type SimContext } from './simulator';
 import type { Tech, Trees, Unit } from './types';
-import { unitAvailable } from './unitAvailability';
 
-const EPS = 1e-6;
+export { evaluateUnitCombatEligibility, formatSandboxClock, parseSandboxTimeInput };
+
 const REM_EPS = 1e-12;
-const r1 = (sec: number): number => Math.round(sec * 10) / 10;
-
-/** 与 #/duel 同源的单兵种可战性预检（零硬编码排除名单）。 */
-export function evaluateUnitCombatEligibility(
-  unit: Unit | undefined,
-  ctx?: { readonly core: Pick<Core, 'unitById'>; readonly trees: Trees; readonly civ?: string; readonly reachedAge?: SandboxDuelAge },
-): UnitCombatEligibility {
-  if (!unit) {
-    return { eligible: false, code: 'unknown_unit', reasonZh: '未在单位目录中找到该兵种' };
-  }
-  if (VILLAGER_FORM_UNIT_IDS.has(unit.id) || NON_COMBAT_ECO_UNIT_IDS.has(unit.id)) {
-    return { eligible: false, code: 'eco_or_villager', reasonZh: '经济或运输单位，不参与单位 PK 战斗验算' };
-  }
-  if (isDuelExcludedUnit(unit.id)) {
-    return { eligible: false, code: 'excluded_unit', reasonZh: '免费召唤单位（无训练造价），单位 PK 已排除' };
-  }
-  const fighterErr = contactFighterError(fighterFrom(unit, baseStats(unit)));
-  if (fighterErr !== null) {
-    if (unitIsNonAttackingCaster(unit)) {
-      return { eligible: false, code: 'non_attacking_caster', reasonZh: '无常规普通攻击，治疗与招降不在单位 PK 模型内' };
-    }
-    if (unit.rof <= 0 && unitHasNormalAttack(unit)) {
-      return { eligible: false, code: 'self_destruct', reasonZh: '单次爆炸单位，无常规可重复普通攻击' };
-    }
-    return { eligible: false, code: 'no_repeatable_attack', reasonZh: '无常规可重复普通攻击，无法参与单位 PK 验算' };
-  }
-  if (ctx?.civ && ctx.civ !== 'Generic' && civByEn(ctx.civ) && ctx.trees.t[ctx.civ]) {
-    if (!unit.civs.includes(ctx.civ)) {
-      const civZh = civByEn(ctx.civ)?.zh ?? ctx.civ;
-      return { eligible: false, code: 'civ_unavailable', reasonZh: `${civZh}无法训练该兵种` };
-    }
-    if (ctx.reachedAge && !unitAvailable({ core: ctx.core, trees: ctx.trees }, ctx.civ, unit.id, ctx.reachedAge)) {
-      return { eligible: false, code: 'age_unavailable', reasonZh: `在${AGE_SHORT_ZH[ctx.reachedAge]}时代尚未解锁，无法送入单位 PK` };
-    }
-  }
-  return { eligible: true };
-}
 
 /**
  * C5 显式军事科技过滤与省略归因（与 mixedDuel.ts / duelSide.ts 100% 集合等价，绝不套用 'c' / 'f'）。
@@ -239,37 +200,6 @@ export function scaleRowsToCap(rows: readonly ScaledRowInput[], cap = FIGHT_CAP)
 
   const outRows: ScaledRowOutput[] = work.map((w) => ({ unitId: w.unitId, rawQty: w.rawQty, qty: w.qty }));
   return { scaled: true, rawTotal, finalTotal: sum, cap: safeCap, rows: outRows };
-}
-
-/** 整数十分之一秒时钟格式化（整秒 MM:SS，非整秒 MM:SS.d，结构上杜绝 :60 进位错）。 */
-export function formatSandboxClock(sec: number): string {
-  const safe = Number.isFinite(sec) ? Math.max(0, sec) : 0;
-  const tenths = Math.round(safe * 10);
-  const wholeSec = Math.floor(tenths / 10);
-  const frac = tenths % 10;
-  const mins = Math.floor(wholeSec / 60);
-  const remSec = wholeSec % 60;
-  const base = `${mins}:${String(remSec).padStart(2, '0')}`;
-  return frac === 0 ? base : `${base}.${frac}`;
-}
-
-/** 时刻草稿解析（兼容 MM:SS、MM:SS.d、秒数与 1 位小数秒；与 formatSandboxClock 100% 无损往返）。 */
-export function parseSandboxTimeInput(raw: string, maxSec: number): { readonly ok: true; readonly sec: number } | { readonly ok: false } {
-  const s = raw.trim();
-  if (!s || !Number.isFinite(maxSec) || maxSec < 0) return { ok: false };
-  let sec: number;
-  const mmssMatch = /^(\d+):([0-5]\d(?:\.\d)?)$/.exec(s);
-  if (mmssMatch) {
-    sec = Number(mmssMatch[1]) * 60 + Number(mmssMatch[2]);
-  } else if (/^\d+(?:\.\d)?$/.test(s)) {
-    sec = Number(s);
-  } else {
-    return { ok: false };
-  }
-  const rounded = r1(sec);
-  const maxR1 = r1(maxSec);
-  if (!Number.isFinite(rounded) || rounded < 0 || rounded > maxR1 + EPS) return { ok: false };
-  return { ok: true, sec: Math.min(rounded, maxSec) };
 }
 
 /** 顶栏单一 C2 初始侦察单位复选框视图派生（覆盖 0 侦察、Generic、黑暗时代锁、异文明与单侧跳过）。 */

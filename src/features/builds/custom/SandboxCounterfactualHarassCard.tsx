@@ -3,7 +3,7 @@ import type { GoldRelocateReceipt } from '../../../domain/buildHarassmentTypes';
 import { formatHarassmentClock } from '../../../domain/buildHarassment';
 import type { HarassmentGoldCompareResult } from '../../../domain/sandboxCounterfactual';
 import { classifyGoldRelocateCompareEntry } from '../../../domain/sandboxCounterfactualMeta';
-import { formatSandboxClock } from '../../../domain/sandboxDuelCore';
+import { formatSandboxClock } from '../../../domain/sandboxClock';
 import { Icon } from '../../../shared/ui/Icon';
 import { counterfactualTitleId, type CounterfactualSlotState } from './useCounterfactualTask';
 

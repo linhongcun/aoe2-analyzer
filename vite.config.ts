@@ -112,6 +112,7 @@ const CIV_DOMAIN_KIT_FILES = new Set([
   'src/domain/numericEffects.ts',
   'src/domain/trainingCycle.ts',
   'src/domain/civUnits.ts',
+  'src/domain/unitAvailability.ts',
   'src/domain/shared/rankViewHelpers.ts',
 ]);
 
@@ -170,6 +171,7 @@ const SHARED_UI_KIT_FILES = new Set([
 const MAP_WORKBENCH_ONLY_RE = /^src\/features\/maps\/map(?:Multi|OpenTeam|ForestChoke)?TopologyLayout\.ts$|^src\/features\/maps\/map(?:Nomad)?ProvenanceRows\.ts$|^src\/features\/maps\/mapWorkbench(?:Format|Capabilities)\.ts$/;
 
 const MAP_SHARED_FILES = new Set([
+  'src/data/mapCatalogLite.ts',
   'src/data/mapModelsIndex.ts',
   'src/data/mapModelsLoader.ts',
   'src/domain/mapCalibrationSummary.ts',
@@ -298,7 +300,8 @@ const relOf = (id: string) => {
 function manualChunks(id: string): string | undefined {
   const norm = id.replace(/\\/g, '/');
   if (/\0?vite\/preload-helper\.js$/.test(norm)) return 'civs-data';
-  if (norm === '\0virtual:map-models-index') return 'map-shared';
+  if (norm === '\0virtual:map-models-index' || norm === '\0virtual:map-catalog-lite') return 'map-shared';
+  if (norm === '\0virtual:construction-tc-sicilians') return 'production-core';
   if (norm === '\0virtual:build-order-scopes') return 'build-sim-coverage';
   if (norm === '\0virtual:bonus-sim-slice') return 'bonusUsage';
   const mapModelMatch = /^\0virtual:map-model\/([^/]+)\/([^/]+)$/.exec(norm);
@@ -348,7 +351,7 @@ function manualChunks(id: string): string | undefined {
   if (CATALOG_UI_KIT_FILES.has(rel)) return 'catalog-ui-kit';
   if (SHARED_UI_KIT_FILES.has(rel)) return 'shared-ui-kit';
   if (rel === 'src/domain/siege.ts' || rel === 'src/domain/siegeUrl.ts' || rel === 'src/domain/ramGarrison.ts') return 'siege';
-  if (rel === 'src/domain/productionCatalog.ts' || rel === 'src/domain/frontlineRoute.ts' || rel === 'src/domain/productionSupplyTypes.ts' || rel === 'src/domain/productionTechAge.ts' || rel === 'src/domain/unitTrainingSites.ts' || rel === 'src/domain/buildTimeFacts.ts' || rel === 'src/domain/foodAmountFacts.ts' || rel === 'src/domain/market.ts') return 'production-core';
+  if (rel === 'src/data/constructionTcSicilians.ts' || rel === 'src/domain/productionCatalog.ts' || rel === 'src/domain/frontlineRoute.ts' || rel === 'src/domain/productionSupplyTypes.ts' || rel === 'src/domain/productionTechAge.ts' || rel === 'src/domain/unitTrainingSites.ts' || rel === 'src/domain/buildTimeFacts.ts' || rel === 'src/domain/foodAmountFacts.ts' || rel === 'src/domain/market.ts') return 'production-core';
   return undefined;
 }
 

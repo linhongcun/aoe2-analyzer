@@ -1,9 +1,20 @@
 // 19 个专项文明来源守卫（fail-closed）：防跨文明误用、防原子族残缺、防顶层数据结构篡改、保完整反事实摘除。
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import eco from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
 import { buildOrders } from '../../src/data/buildOrders';
+import { CONSTRUCTION_DATA } from '../../src/data/construction';
+import { CONSTRUCTION_TC_SICILIANS } from '../../src/data/constructionTcSicilians';
+import { ECO } from '../../src/data/eco';
 import { simulateBuild, simSupport, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { sicilianConstructionSource } from '../../src/domain/buildSimCivRules';
+import { simScope } from '../../src/domain/buildSimCoverage';
+import { constructionTownCenterBuildTime, townCenterBuildTimeNote, townCenterBuildTimes } from '../../src/domain/buildTimeFacts';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { parseImports } from '../../scripts/check-layers.mjs';
+// @ts-expect-error 纯 JS 脚本，没有类型声明
+import { buildConstructionTcSicilians } from '../../scripts/vite-data-slices.mjs';
 import { armenianContext, ARMENIAN_RESEARCH_IDS } from '../../src/domain/armenianEconomy';
 import { bengaliRewardFamily } from '../../src/domain/bengaliEconomy';
 import { chineseContext } from '../../src/domain/chineseEconomy';
@@ -146,5 +157,28 @@ describe('原子族残缺、顶层结构篡改与合法反事实摘除', () => {
 
   it.each(LEGAL_OMISSIONS)('%s 整组反事实摘除 %j 仍保持合法支持', (civ, techs) => {
     expect(simSupport(dropTechs(civ, techs), civ, buildOrders)).toEqual({ supported: true, reasons: [] });
+  });
+
+  it('construction 微切片 <300B、56 国 TC/西西里四形态等价、38 建筑类突变 fail-closed 并阻断回流', () => {
+    const raw = buildConstructionTcSicilians();
+    expect(Buffer.byteLength(JSON.stringify(raw), 'utf8')).toBeLessThan(300);
+    expect(CONSTRUCTION_TC_SICILIANS).toEqual(raw);
+    expect([CONSTRUCTION_TC_SICILIANS.forms, CONSTRUCTION_TC_SICILIANS.times, CONSTRUCTION_TC_SICILIANS.sOk]).toEqual([[621, 617, 484, 597], [150, 150, 150, 150], true]);
+    expect(constructionTownCenterBuildTime()).toBe(150);
+    const altered = structuredClone(CONSTRUCTION_DATA);
+    altered.civs.Franks!.units['621']!.time = 151;
+    expect([constructionTownCenterBuildTime(altered), townCenterBuildTimes(ECO, altered).construction, townCenterBuildTimeNote(ECO, altered)]).toEqual([null, null, null]);
+    expect(sicilianConstructionSource(simScope(E, buildOrders, 'Sicilians'))).toBe(true);
+    const ids = Object.keys(E.buildings);
+    expect(ids).toHaveLength(38);
+    for (const id of ids) {
+      const mutEco = cloneEco();
+      const b = mutEco.buildings[id]!;
+      b.class = (b.class ?? 0) + 1;
+      expect(sicilianConstructionSource(simScope(mutEco, buildOrders, 'Sicilians')), `building:${id}`).toBe(false);
+    }
+    const seen = new Set<string>(), q = ['src/data/constructionTcSicilians.ts', 'src/domain/buildTimeFacts.ts', 'src/domain/buildSimCivRules.ts', 'src/domain/buildSimMechanisms.ts'];
+    while (q.length) { const f = q.shift()!; if (seen.has(f)) continue; seen.add(f); if (/\.(?:ts|tsx)$/.test(f)) for (const e of parseImports(resolve(f))) if (e.to && !e.dynamic && !e.typeOnly && !seen.has(e.to)) q.push(e.to); }
+    expect([...seen].filter((f) => f === 'src/data/construction.ts' || f === 'data/game/construction.json')).toEqual([]);
   });
 });
