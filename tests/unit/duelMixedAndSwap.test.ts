@@ -334,6 +334,30 @@ describe('mixedFight contact physics & duel swap / recovery (#1054 / #1279)', ()
     expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: [], rows: [{ uid: '440', qty: '10' }] }, false)).toBe(true);
     expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['67', '68', '75'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
     expect(canRecoverSingleDuelSide(ctx, CORE, { civ: 'Franks', age: '3', techs: ['435'], rows: [{ uid: '38', qty: '10' }] }, false)).toBe(false);
+    const blockedRecoveryCases: readonly (readonly [string, string, string])[] = [
+      ['Jurchens', '529', '910'], ['Jurchens', '1103', '910'],
+      ['Bulgarians', '83', '321'], ['Franks', '83', '321'], ['Saracens', '83', '321'], ['Shu', '83', '321'],
+      ['Bulgarians', '83', '15'], ['Japanese', '83', '15'],
+      ['Malay', '83', '15'], ['Mapuche', '38', '252'], ['Gurjaras', '83', '321'], ['Shu', '83', '441'],
+    ];
+    for (const [civ, uid, tid] of blockedRecoveryCases) {
+      for (const reqQty of [false, true]) {
+        expect(canRecoverSingleDuelSide(ctx, CORE, { civ, age: '4', techs: [tid], rows: [{ uid, qty: '10' }] }, reqQty), `${civ}:${uid}:${tid}:${reqQty}`).toBe(false);
+      }
+    }
+    for (const protoCiv of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf']) {
+      for (const reqQty of [false, true]) {
+        expect(canRecoverSingleDuelSide(ctx, CORE, { civ: protoCiv, age: '4', techs: ['321'], rows: [{ uid: '83', qty: '10' }] }, reqQty), `${protoCiv}:${reqQty}`).toBe(false);
+      }
+    }
+    for (const [civ, age, uid, techs, qty, reqQty, want] of [
+      ['Britons', '4', '83', ['15'], '10', true, true], ['Celts', '4', '83', ['321'], '10', true, true],
+      ['Franks', '4', '83', ['441'], '10', true, true], ['Armenians', '4', '529', ['910'], '10', true, true],
+      ['Britons', '4', '83', ['15'], '', false, true], ['Britons', '4', '83', ['15'], '', true, false],
+      ['Britons', '4', '83', ['15'], '201', true, false], ['Britons', '3', '83', ['15'], '10', false, false],
+    ] as const) {
+      expect(canRecoverSingleDuelSide(ctx, CORE, { civ, age, techs: [...techs], rows: [{ uid, qty }] }, reqQty), `${civ}:${age}:${uid}:${techs.join(',')}:${qty}:${reqQty}`).toBe(want);
+    }
     expect(buildEnterMixedParams(a, b, '1', { na: 10, nb: 10, cntA: 1, cntB: 1 }, { a: false, b: false }).get('m')).toBe('mix');
 
     // issue 2016: mixed seed whitelist, swap preservation, cross-mode preservation & regular Ballistics preset/text
