@@ -12,6 +12,7 @@ import { fighterFrom } from '../../src/domain/duel';
 import { runSim2d } from '../../src/domain/sim2d';
 import { makeSimContext, simulate } from '../../src/domain/simulator';
 import {
+  availableCarriersForCiv,
   availableEscortUnitsForCiv,
   basePoolForSize,
   canonicalizeArenaRelicsInboundSp,
@@ -21,6 +22,7 @@ import {
   encodeArenaRelicsQuery,
   encodeCanonicalRelicsShareQuery,
   formatPlainDecimal,
+  getRelicAllowedTechIds,
   parseArenaRelicsQuery,
   parseRelicDurationString,
   patchArenaRelicsAge,
@@ -392,5 +394,41 @@ describe('strategyArenaRelics pure single-civ domain & 56-civ matrix (issue 2665
     const teamParsed = parseArenaRelicsQuery(teamLegacySp, '4v4', arenaModel('4v4'), 'Spanish', { core: CORE, trees, age: 3 });
     expect(encodeCanonicalRelicsShareQuery(teamParsed.state, '4v4', arenaModel('4v4'), 'Spanish').metric).toBeUndefined();
     expect(encodeCanonicalRelicsShareQuery(teamParsed.state, '4v4', arenaModel('4v4'), 'Spanish').dur).toBe('25');
+  });
+
+  it('filters ef=null relic tech pollution across 56 civs/58 carriers and keeps cold-start WP Sanctity valid', () => {
+    const m1 = arenaModel('1v1');
+    const carriers = civs.flatMap((c) => availableCarriersForCiv(c.en).map((cu) => [c.en, cu] as const));
+    expect(carriers).toHaveLength(58);
+    const banned = [315, 785, 834, 756, 21, 28, 923, 784, 3, 461, 922] as const;
+    for (const includeGtr of [false, true]) {
+      for (const [age, expTotal, expDistinct] of [[4, includeGtr ? 164 : 163, includeGtr ? 28 : 27], [3, includeGtr ? 118 : 117, includeGtr ? 20 : 19]] as const) {
+        let total = 0;
+        const distinct = new Set<number>();
+        for (const [civ, cu] of carriers) {
+          const ids = getRelicAllowedTechIds(CORE, trees, civ, age, cu, { includeGtr });
+          total += ids.size;
+          for (const id of ids) distinct.add(id);
+          for (const bad of banned) expect(ids.has(bad), `${civ}:${cu}:age${age}:t${bad}`).toBe(false);
+        }
+        expect(total, `age=${age}:gtr=${includeGtr}:total`).toBe(expTotal);
+        expect(distinct.size, `age=${age}:gtr=${includeGtr}:distinct`).toBe(expDistinct);
+      }
+    }
+    expect(getRelicAllowedTechIds(CORE, trees, 'Britons', 4, 125)).toEqual(new Set([231, 252, 230]));
+    expect([...getRelicAllowedTechIds(CORE, trees, 'Spanish', 4, 125)]).toContain(492);
+    expect([...getRelicAllowedTechIds(CORE, trees, 'Spanish', 4, 775)]).toContain(492);
+    expect([...getRelicAllowedTechIds(CORE, trees, 'Saxons', 4, 125)]).toContain(1491);
+    const wpIds = getRelicAllowedTechIds(CORE, trees, 'Armenians', 4, 1811);
+    expect(wpIds.has(231) && wpIds.has(921)).toBe(true);
+    expect([...getRelicAllowedTechIds(CORE, trees, 'Aztecs', 4, 125)]).toEqual(expect.arrayContaining([45, 46, 233, 316, 319, 438, 439, 441]));
+    const coldWp = parseArenaRelicsQuery(new URLSearchParams('civ=Armenians&cu=1811&t=231'), '1v1', m1, 'Armenians');
+    expect(coldWp.invalidFields).toEqual([]);
+    expect(coldWp.state.t).toEqual([231]);
+    for (const [civ, qs, expT] of [['Britons', 't=315', []], ['Bohemians', 't=785', []], ['Britons', 't=3,461', []], ['Britons', 't=231,315', [231]], ['Britons', 't=__proto__', []], ['Britons', 't=constructor', []]] as const) {
+      const p = parseArenaRelicsQuery(new URLSearchParams(qs), '1v1', m1, civ, { core: CORE, trees, age: 4 });
+      expect(p.invalidFields.some((f) => f.param === 't'), `${civ}:${qs}`).toBe(true);
+      expect(p.state.t, `${civ}:${qs}`).toEqual(expT);
+    }
   });
 });

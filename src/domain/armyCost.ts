@@ -159,7 +159,8 @@ function unitUnlocks(ctx: ProductionContext, civ: string, age: number, unit: Uni
 
 function scopedTechs(sim: ReturnType<typeof makeSimContext>, civ: string, age: number) {
   const tree = civStatus(sim.trees, civ);
-  return sim.techs.filter((t) => !AGE_BY_TECH[t.id] && militaryTechAge(civ, t.id, t.age) <= age && t.civs.includes(civ) && tree['t' + t.id]);
+  const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) ? new Set(DAT.treeDisabled[civ]) : null;
+  return sim.techs.filter((t) => !AGE_BY_TECH[t.id] && !dis?.has(t.id) && militaryTechAge(civ, t.id, t.age) <= age && t.civs.includes(civ) && tree['t' + t.id]);
 }
 
 /** Unit-scoped combat mechanics, including text-only projectile effects; no production speed. */
