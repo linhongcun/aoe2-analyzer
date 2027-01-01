@@ -1,33 +1,24 @@
 /**
  * Consolidated Arena 1v1 physical calibration & cow-herd planner integration (#1908),
- * Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895),
  * and Arabia 1v1 open map schema/relocation/layout/viewModel tests (#1958).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import mapModelsRaw from '../../data/game/mapModels.json';
 import { validateDocument } from '../../scripts/content-schema.mjs';
-import { civs, loadCore, loadTrees, type Core } from '../../src/data';
+import { loadCore, loadTrees, type Core } from '../../src/data';
 import { ECO } from '../../src/data/eco';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/mapModels';
-import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
 import { extractMapGoldRelocateDistances, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
-import { decodeConstruction } from '../../src/domain/construction';
-import { calculateBreachLedger, evaluateBreachOptions, evaluateRangeCoverage } from '../../src/domain/mapAnalysisCombat';
-import { calculateForwardDropLedger, calculateRelicControlLedger } from '../../src/domain/mapAnalysisEco';
-import { calculateTravelTime, createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
+import { calculateBreachLedger } from '../../src/domain/mapAnalysisCombat';
+import { createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
 import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { decodeSiege, encodeSiege } from '../../src/domain/siege';
-import { buildMapArenaTacticsModel } from '../../src/domain/mapArenaTactics';
 import { resolveLivestockUnitFood } from '../../src/domain/mapHerdPresets';
 import {
-  getBuildingFootprint,
   projectMapToNaturalFoodConfig,
-  resolveMapStartingAssets,
   resolveNaturalFoodUnitAmount,
   summarizeZoneResources,
 } from '../../src/domain/mapModel';
-import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
-import { decodeSiegeWithTrim } from '../../src/domain/siege';
 import type { EcoData } from '../../src/domain/buildSim';
 import type { Trees } from '../../src/domain/types';
 import { reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
@@ -47,13 +38,10 @@ import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWork
 let core: Core;
 let trees: Trees;
 let ctx: Required<MapAnalysisContext>;
-let relicData: RelicIncomeData;
 
 beforeAll(async () => {
   [core, trees] = await Promise.all([loadCore(), loadTrees()]);
   ctx = createMapAnalysisContext(core, trees);
-  if (!validRelicIncomeData(RELIC_INCOME_RAW)) throw new Error('bad relic fixture');
-  relicData = RELIC_INCOME_RAW;
 });
 
 describe('Arena 1v1 calibration, livestock presets & custom-build herd integration (#1908)', () => {
@@ -114,129 +102,10 @@ describe('Arena 1v1 calibration, livestock presets & custom-build herd integrati
     expect(plannedSheep.status).toBe('feasible');
     expect(plannedSheep.timeline?.mineralExtraction).toBeDefined();
     expect(plannedCow.timeline?.mineralExtraction).toBeDefined();
-  });
-});
-
-describe('Arena 5-card tactics engine across 56 civs x 3 ages (#1868 / #1895)', () => {
-  it('audits all 168 (56 civs x 3 ages) tactics models with zero bad links, 56/56 tree-cut & buildMapEnv', () => {
-    const arena = getMapPhysicalModel('arena', '1v1')!;
-    let totalCombos = 0;
-    let treeCutCovered = 0;
-
-    const siegeCat = { units: core.units, buildings: core.buildings, techs: core.techs, trees };
-    for (const c of civs) {
-      for (const age of [2, 3, 4] as const) {
-        totalCombos++;
-        const wallThick = arena.topology.wallThicknessTiles;
-        const coverage = evaluateRangeCoverage(ctx, {
-          buildingId: 82,
-          civ: c.en,
-          age,
-          techIds: [],
-          targetDistanceInsideWall: arena.distances.mainGoldToWallTiles,
-          wallThicknessTiles: wallThick,
-          wallExternalSetbackTiles: 0,
-          buildingFootprint: getBuildingFootprint(arena, 82),
-        });
-        const forwardDrop = calculateForwardDropLedger(ctx, {
-          civ: c.en,
-          age,
-          buildingId: 82,
-          builders: 3,
-          travelDistance: arena.distances.ownTcToEnemyWallTiles,
-          hasTownCenter: true,
-          techIds: [],
-          originalTask: 'wood',
-          gatherWalkTiles: 3,
-          gatherFarmTiles: 0,
-          baselineBuilders: 1,
-        });
-        const breachInput = {
-          attackerCiv: c.en,
-          attackerAge: age,
-          defenderCiv: 'Franks',
-          defenderAge: age,
-          count: 2,
-          travelDistance: arena.distances.forwardWorkshopToEnemyWallTiles,
-        } as const;
-        const breachWall = evaluateBreachOptions(ctx, { ...breachInput, targetBuildingId: 117 });
-        const breachGate = evaluateBreachOptions(ctx, { ...breachInput, targetBuildingId: 487 });
-        const relicControl = calculateRelicControlLedger(ctx, {
-          relicData,
-          civ: c.en,
-          age,
-          opponentCiv: 'Franks',
-          relicCount: 3,
-          holdMinutes: 10,
-          grandTrunkRoad: false,
-          atheism: 'none',
-          distances: {
-            outboundToRelic: arena.distances.ownGateToRelicMedianTiles,
-            returnToMonastery: arena.distances.ownGateToRelicMedianTiles,
-            escortToRelic: arena.distances.ownGateToRelicMedianTiles,
-          },
-        });
-        const escortId = relicControl.collection.escortUnit.unitId;
-        const relicEscortNearest =
-          escortId === null
-            ? null
-            : calculateTravelTime(ctx, {
-                mode: 'one_way',
-                outbound: { unitId: escortId, civ: c.en, age, distance: arena.distances.ownGateToRelicNearestTiles },
-              });
-        const relicEscortFarthest =
-          escortId === null
-            ? null
-            : calculateTravelTime(ctx, {
-                mode: 'one_way',
-                outbound: { unitId: escortId, civ: c.en, age, distance: arena.distances.ownGateToRelicFarthestTiles },
-              });
-        const tactics = buildMapArenaTacticsModel({
-          model: arena,
-          analysisCtx: ctx,
-          civ: c.en,
-          opp: 'Franks',
-          age,
-          seed: 'typical',
-          builders: 3,
-          relics: 3,
-          rmin: 10,
-          goldpos: 'unknown',
-          castleOffenseMainGoldCoverage: coverage,
-          forwardDrop,
-          breachWall,
-          breachGate,
-          relicControl,
-          relicEscortNearest,
-          relicEscortFarthest,
-          zoneSummary: summarizeZoneResources(arena, { civ: c.en, herd: 'sheep' }),
-          startingAssetsSelf: resolveMapStartingAssets(arena, c.en, { core, trees }),
-          relicStatus: 'ready',
-        });
-        expect(tactics.wallBreach.wallHp, `${c.en}/a${age}`).toBeGreaterThan(0);
-        if (age === 4 && tactics.backForestCut.options.length > 0) treeCutCovered++;
-        if (tactics.castleDrop.constructionLink) {
-          expect(decodeConstruction('?' + tactics.castleDrop.constructionLink.split('?')[1]!).errors, `${c.en}/a${age}`).toEqual([]);
-        }
-        if (c.en === 'Hindustanis') {
-          expect(tactics.relicControl.civNotes.some((n) => n.includes('城堡时代') && n.includes('大干道'))).toBe(true);
-        }
-        expect(tactics.relicControl.boundaries.join('')).not.toContain('7 键协议');
-        for (const opt of tactics.wallBreach.verifiedRows) {
-          if (opt.wallSiegeLink) {
-            const dec = decodeSiegeWithTrim('?' + opt.wallSiegeLink.split('?')[1]!, siegeCat);
-            expect([dec.trimmedTechs, dec.trimmedArmor], `${c.en}/a${age}`).toEqual([[], []]);
-          }
-        }
-      }
-    }
-    expect([totalCombos, treeCutCovered]).toEqual([168, 56]);
-
-    // P2 #1895: resolveBuildMapEnv 4-kind checks
     expect(resolveBuildMapEnv('arena', 'typical').kind).toBe('modeled');
     expect(resolveBuildMapEnv('invalid-map', 'typical').kind).toBe('unknown');
     expect(resolveBuildMapEnv('', 'typical').kind).toBe('generic');
-  }, 30000);
+  });
 });
 
 describe('Arabia 1v1–4v4 open map physical model, relocation distances & open workbench (#1958 / Issue 1996)', () => {

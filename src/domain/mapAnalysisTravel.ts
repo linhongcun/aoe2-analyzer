@@ -1,9 +1,8 @@
-/** 地图分析上下文、公共辅助、行军时间账与开局斥候摸墙耗时。 */
+/** 地图分析上下文、公共辅助与行军时间账。 */
 import { civByEn, type Core } from '../data';
 import { militaryTechAge } from './availabilityAge';
-import type { MapAnalysisContext, ScoutWallReachResult, TravelLegInput, TravelLegResult, TravelTimeInput, TravelTimeResult } from './mapAnalysisTypes';
-import { resolveStartingScoutUnitId } from './mapModel';
-import type { DistanceMetric, MapPhysicalModel, TileRange } from './mapModelTypes';
+import type { MapAnalysisContext, TravelLegInput, TravelLegResult, TravelTimeInput, TravelTimeResult } from './mapAnalysisTypes';
+import type { TileRange } from './mapModelTypes';
 import { RESOURCE_KEYS } from './shared/formatNumbers';
 import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
 import type { Cost, Trees } from './types';
@@ -70,17 +69,4 @@ export function calculateTravelTime(ctx: MapAnalysisContext, input: TravelTimeIn
   }
   const gameSeconds = input.mode === 'round_trip' && retLeg?.result.gameSeconds ? addRanges(outLeg.result.gameSeconds, retLeg.result.gameSeconds) : outLeg.result.gameSeconds;
   return { status: 'known', ...base, gameSeconds, realSeconds: divideRange(gameSeconds, MAP_GAME_SPEED_STANDARD), reason: null };
-}
-
-export function calculateScoutWallReachTime(
-  ctx: MapAnalysisContext, model: MapPhysicalModel,
-  input: { civ: string; age: 1 | 2 | 3 | 4; techIds?: readonly number[]; distanceOverride?: DistanceMetric; overrideScoutId?: number },
-): ScoutWallReachResult {
-  const scoutUnitId = resolveStartingScoutUnitId(input.civ, ctx.core, input.overrideScoutId);
-  const distance = input.distanceOverride ?? model.distances.ownGateToEnemyGateTiles;
-  if (scoutUnitId === null) {
-    const outbound: TravelLegResult = { unitId: input.overrideScoutId ?? -1, effectiveSpeed: null, appliedTechIds: [], droppedTechIds: [], distance, gameSeconds: null, realSeconds: null };
-    return { civ: input.civ, age: input.age, scoutUnitId: null, travel: { status: 'invalid', mode: 'one_way', outbound, returnLeg: null, gameSeconds: null, realSeconds: null, reason: '无法解析该文明的开局斥候单位。' } };
-  }
-  return { civ: input.civ, age: input.age, scoutUnitId, travel: calculateTravelTime(ctx, { mode: 'one_way', outbound: { unitId: scoutUnitId, civ: input.civ, age: input.age, distance, techIds: input.techIds } }) };
 }

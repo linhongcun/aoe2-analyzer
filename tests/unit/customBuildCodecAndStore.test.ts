@@ -15,11 +15,13 @@ import {
   DEFAULT_CUSTOM_BUILD_DRAFT, encodeCustomBuildQuery, hasCustomOverrides,
 } from '../../src/features/builds/custom/customBuildCodec';
 import {
+  buildCleanedSandboxSearchParams,
   hasPendingSandboxLegacyClean,
   SANDBOX_CUSTOM_TARGET_KEYS,
   SANDBOX_FUTURE_EXTENSION_KEYS,
   SANDBOX_LEGACY_AB_B_KEYS,
   SANDBOX_LEGACY_CLASSIC_KEYS,
+  SANDBOX_SILENT_STRIP_KEYS,
 } from '../../src/features/builds/sandboxLegacyKeys';
 import {
   goalFromDraft, planDraft, previewSteadyState, recommendationsFromResult, targetAgeTiming,
@@ -312,6 +314,31 @@ describe('自定义 URL 编解码、骚扰预设与精简双方案对照', () =>
     expect(reencoded.get('tc')).toBe('3');
     expect(reencoded.get('x')).toBe('keep');
     expect(pageKey('/builds', '?mode=ab&bo=scouts-18')).toBe('/sandbox');
+  });
+
+  it('历史 opp 参数静默剥离：不弹废弃横幅、保留 v=1 求解、双端防回流与伴随 mode=ab 清洗', () => {
+    expect(SANDBOX_SILENT_STRIP_KEYS).toEqual(['opp']);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('map=arena&opp=Byzantines'))).toBe(false);
+    expect(hasPendingSandboxLegacyClean(new URLSearchParams('opp=Franks'))).toBe(false);
+
+    const noV = decode('map=arena&opp=Byzantines&tab=castle');
+    expect([noV.notices, noV.hasPlanKeys, noV.unknown, noV.preservedFutureParams]).toEqual([[], false, [['tab', 'castle']], []]);
+    expect(encodeCustomBuildQuery(noV.draft, { generated: true, unknown: noV.unknown, preservedFutureParams: noV.preservedFutureParams })).toBe('v=1&map=arena&tab=castle');
+
+    const withV = decode('v=1&civ=Turks&map=arena&opp=Byzantines&tab=castle');
+    expect([withV.notices, withV.hasPlanKeys, withV.unknown]).toEqual([[], true, [['tab', 'castle']]]);
+    expect(encodeCustomBuildQuery(withV.draft, { generated: true, unknown: withV.unknown })).toBe('v=1&civ=Turks&map=arena&tab=castle');
+
+    const dup = decode('map=arena&opp=Byzantines&opp=Franks&extra=one&extra=two&b_tc=3');
+    expect([dup.notices, dup.unknown, dup.preservedFutureParams]).toEqual([[], [['extra', 'one'], ['extra', 'two']], [['b_tc', '3']]]);
+    expect(encodeCustomBuildQuery(dup.draft, { generated: true, unknown: dup.unknown, preservedFutureParams: dup.preservedFutureParams })).toBe('v=1&map=arena&b_tc=3&extra=one&extra=two');
+
+    const oppOnly = decode('opp=Franks');
+    expect([oppOnly.notices, oppOnly.unknown]).toEqual([[], []]);
+    expect(encodeCustomBuildQuery(oppOnly.draft, { generated: true, unknown: oppOnly.unknown })).toBe('v=1');
+
+    expect(buildCleanedSandboxSearchParams(new URLSearchParams('mode=ab&map=arena&opp=Byzantines&tab=castle')).toString()).toBe('map=arena&tab=castle');
+    expect(encodeCustomBuildQuery({ ...draft(), mapId: 'arena' }, { generated: true, unknown: [['opp', 'Franks'], ['tab', 'castle']] })).toBe('v=1&map=arena&tab=castle');
   });
 
   it('resolveSandboxProductionHandoff 守卫：5 国、Generic、非法输入、isMapSwitching、空队列回退与化学拦截（issue 2620）', () => {

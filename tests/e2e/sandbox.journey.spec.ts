@@ -1,13 +1,12 @@
 /**
  * Sandbox core journey: direct free-planner entry, civ/map environment & legacy link degradation,
  * 5 opening start presets & fail-closed validation, representative civ mechanics, stale edit tracking,
- * and lazy-loaded map strategy panels (Arabia / Arena).
+ * and lazy-loaded Arabia map strategy panel / Arena strategy redirect link.
  */
 import {
   expect,
   expectAxeClean,
   expectNoHorizontalOverflow,
-  expectNoWrappedNums,
   hashParams,
   openRoute,
   pickCiv,
@@ -187,19 +186,21 @@ test('map strategy lazy chunk isolation (Arabia & Arena + relicIncome chunk)', a
     expect(reqs.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
   });
 
-  // 3. Arena loads relicIncome exactly once upon expanding strategy panel
+  // 3. Arena shows lightweight strategy link without lazy panel chunks, strips opp & routes cleanly
   await withIsolatedPage(browser, async (p) => {
     const reqs: string[] = [];
     p.on('request', (req) => reqs.push(req.url()));
-    await p.goto('./#/sandbox?v=1&map=arena&civ=Spanish&bld=101:2&prod=83:109:1,38:101:2');
-    await expect(p.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
-    expect(reqs.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
-    await p.getByTestId('sbx-ms-toggle').click();
-    await expect(p.getByTestId('arena-strategy-panel')).toBeVisible();
-    await expect.poll(() => reqs.filter((u) => /\/assets\/relicIncome-[^/]+\.js/.test(u)).length).toBe(1);
+    await p.goto('./#/sandbox?v=1&map=arena&civ=Spanish&opp=Byzantines&opp=Franks&bld=101:2&prod=83:109:1,38:101:2');
+    const link = p.getByTestId('sandbox-arena-strategy-link');
+    await expect(link).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByTestId('sandbox-map-strategy').or(p.getByTestId('bo-legacy-notice'))).toHaveCount(0);
+    await expect.poll(() => hashParams(p).get('opp')).toBeNull();
+    expect(reqs.filter((u) => /SandboxMapStrategySlot|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
+    await expect(link).toHaveAttribute('href', '#/strategy?map=arena&topic=relics&civ=Spanish');
     await expectNoHorizontalOverflow(p);
-    await expectNoWrappedNums(p, '[data-testid="arena-strategy-panel"]');
-    await expectAxeClean(p, { include: '[data-testid="arena-strategy-panel"]', tags: SANDBOX_AXE_TAGS });
+    await expectAxeClean(p, { include: '.sbx-origin-bar', tags: SANDBOX_AXE_TAGS });
+    await link.click();
+    await expect(p).toHaveURL(/#\/strategy\?map=arena&topic=relics&civ=Spanish$/);
   });
 });
 

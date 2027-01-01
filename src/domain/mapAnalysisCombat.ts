@@ -16,8 +16,7 @@ import { applyEffects, simTechs, type SimContext } from './simulator';
 import type { Building, Effect, Tech } from './types';
 import { unitCost } from './unitCost';
 
-export const ARENA_BREACH_CANDIDATE_UNIT_IDS: readonly number[] = [1258, 1744, 422, 548, 1746, 440, 280, 550, 588, 1904, 1907, 331, 1942, 36];
-export const GENERIC_BREACH_UNIT_IDS: ReadonlySet<number> = new Set([1258, 422, 548, 36, 331, 440, 280, 550, 588]);
+const GENERIC_BREACH_UNIT_IDS: ReadonlySet<number> = new Set([1258, 422, 548, 36, 331, 440, 280, 550, 588]);
 
 const RANGE_GEOMETRY_ASSUMPTIONS: readonly string[] = [
   '建筑射程按边缘起算，不因建筑半径缩减贴墙外射有效射程。',
@@ -26,7 +25,7 @@ const RANGE_GEOMETRY_ASSUMPTIONS: readonly string[] = [
 const BREACH_COST_SCOPE_NOTE = '仅含单位有效训练造价，不含科技研究费与生产建筑造价。';
 
 /** 通用文明建筑射程科技：直接按 .dat 建筑效果表反查非独特科技，绕开空科技树。 */
-export function genericRangeTechsForBuilding(
+function genericRangeTechsForBuilding(
   simCtx: Pick<SimContext, 'techByEn'>, building: Building, age: 1 | 2 | 3 | 4,
 ): readonly { readonly t: Tech; readonly ef: readonly Effect[] }[] {
   const byId = new Map<number, { t: Tech; ef: readonly Effect[] }>();
@@ -179,10 +178,3 @@ export function calculateBreachLedger(ctx: MapAnalysisContext, input: BreachLedg
     appliedSiegeTechIds, droppedTechIds, siegeConfig, siegeResult, reason: null,
   };
 }
-
-export const evaluateBreachOptions = (
-  ctx: MapAnalysisContext, input: Omit<BreachLedgerInput, 'unitId'> & { unitIds?: readonly number[] },
-): BreachLedgerResult[] => {
-  const { unitIds, ...rest } = input;
-  return (unitIds ?? ARENA_BREACH_CANDIDATE_UNIT_IDS).map((unitId) => calculateBreachLedger(ctx, { ...rest, unitId }));
-};

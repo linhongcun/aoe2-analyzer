@@ -14,26 +14,13 @@ import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/m
 import { getIndexedMapAvailableSizes, getMapModelIndex, MAP_MODELS_INDEX_RAW, MODELED_BUILD_MAP_IDS } from '../../src/data/mapModelsIndex';
 import { loadMapModel, resetMapModelsLoaderForTest } from '../../src/data/mapModelsLoader';
 import { NATURAL_ANIMAL_FOOD } from '../../src/domain/naturalFoodConstants';
-import { RELIC_INCOME_RAW } from '../../src/data/relicIncome';
-import { decodeConstruction } from '../../src/domain/construction';
 import {
-  ARENA_BREACH_CANDIDATE_UNIT_IDS,
   calculateBreachLedger,
   detectDefenderWallCaveats,
-  evaluateBreachOptions,
   evaluateRangeCoverage,
 } from '../../src/domain/mapAnalysisCombat';
-import {
-  buildSafeConstructionLink,
-  buildSafeSiegeLink,
-  dedupeDefenderCaveats,
-  selectDisplayBreachRows,
-  type BreachDisplayRow,
-  type BreachRowKind,
-  type DedupedDefenderCaveat,
-} from '../../src/domain/mapAnalysisDisplay';
-import { calculateForwardDropLedger, calculateRelicControlLedger } from '../../src/domain/mapAnalysisEco';
-import { calculateScoutWallReachTime, calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from '../../src/domain/mapAnalysisTravel';
+import { calculateForwardDropLedger } from '../../src/domain/mapForwardDrop';
+import { calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from '../../src/domain/mapAnalysisTravel';
 import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';
@@ -55,8 +42,7 @@ import {
   normalizeRoleForModel,
   resolveSpatialDistance,
 } from '../../src/domain/mapSpatial';
-import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
-import { decodeSiegeWithTrim, SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
+import { SIEGE_MANGONEL_REASON } from '../../src/domain/siege';
 import type { Trees } from '../../src/domain/types';
 
 import {
@@ -84,13 +70,10 @@ import { resolveMapWorkbenchCapabilities } from '../../src/features/maps/mapWork
 let core: Core;
 let trees: Trees;
 let ctx: Required<MapAnalysisContext>;
-let relicData: RelicIncomeData;
 
 beforeAll(async () => {
   [core, trees] = await Promise.all([loadCore(), loadTrees()]);
   ctx = createMapAnalysisContext(core, trees);
-  if (!validRelicIncomeData(RELIC_INCOME_RAW)) throw new Error('bad relic fixture');
-  relicData = RELIC_INCOME_RAW;
 });
 
 const dist = (tiles: number) => knownDistanceFromTiles(tiles, { kind: 'rms_script_bound', summary: 'fixture' });
@@ -103,14 +86,13 @@ const unknownDist: UnknownDistanceMetric = {
 };
 
 describe('Map analysis combat & economy ledgers (#1866)', () => {
-  it('computes travel time, scout wall reach, breach ledger, range coverage, forward drop & relic control with fail-closed unknown distance', () => {
-    expect([MAP_GAME_SPEED_STANDARD, ARENA_BREACH_CANDIDATE_UNIT_IDS.length > 0, SIEGE_MANGONEL_REASON.length > 0]).toEqual([1.7, true, true]);
+  it('computes travel time, breach ledger, range coverage & forward drop with fail-closed unknown distance', () => {
+    expect([MAP_GAME_SPEED_STANDARD, SIEGE_MANGONEL_REASON.length > 0]).toEqual([1.7, true]);
     const arena = getMapPhysicalModel('arena')!;
     const travel = calculateTravelTime(ctx, { mode: 'one_way', outbound: { unitId: 38, civ: 'Franks', age: 3, distance: dist(27) } });
     expect(travel.status).toBe('known');
     expect([travel.gameSeconds?.typical, travel.realSeconds?.typical]).toEqual([expect.closeTo(20, 2), expect.closeTo(20 / 1.7, 2)]);
     expect(calculateTravelTime(ctx, { mode: 'one_way', outbound: { unitId: 38, civ: 'Franks', age: 3, distance: unknownDist } }).status).toBe('unknown');
-    expect(calculateScoutWallReachTime(ctx, arena, { civ: 'Franks', age: 1, distanceOverride: dist(24) }).travel.status).toBe('known');
 
     // Breach ledger: Franks Castle Ram 1258 vs Age 2/3 Stone Wall 117, Cumans Feudal Ram, unavailable vs unsupported
     const ramA2 = calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) });
@@ -120,7 +102,6 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     expect(calculateBreachLedger(ctx, { attackerCiv: 'Cumans', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('supported');
     expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 2, defenderAge: 2, targetBuildingId: 117, unitId: 1258, travelDistance: dist(24) }).breachStatus).toBe('unavailable');
     expect(calculateBreachLedger(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, unitId: 280, travelDistance: dist(24) }).breachStatus).toBe('unsupported');
-    expect(evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) }).length).toBeGreaterThan(0);
     expect(detectDefenderWallCaveats(ctx, 117, 'Byzantines', 3).length).toBeGreaterThan(0);
 
     // Range coverage 3 states (outOfRange, seedDependent, covered) & unknown distance fail-closed
@@ -137,41 +118,6 @@ describe('Map analysis combat & economy ledgers (#1866)', () => {
     expect(frDrop.effectiveBuildingCost!.Stone).toBeLessThan(650);
     expect(spDrop.buildSeconds!).toBeLessThan(frDrop.buildSeconds!);
     expect(calculateForwardDropLedger(ctx, { civ: 'Franks', age: 3, buildingId: 82, builders: 8, travelDistance: unknownDist, originalTask: 'wood', gatherWalkTiles: 3 }).status).toBe('unknown_travel');
-
-    // Relic control ledger: 3 relics x 10 min = 900g Franks vs bad relicData fail-closed
-    const relFr = calculateRelicControlLedger(ctx, { relicData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) }, investment: { Gold: 100 } });
-    expect(relFr.status === 'valid' && relFr.income.resources.Gold.total).toBeCloseTo(900, 4);
-    const invalidRelic = calculateRelicControlLedger(ctx, { relicData: {} as RelicIncomeData, civ: 'Franks', relicCount: 3, holdMinutes: 10, distances: { outboundToRelic: dist(20) } });
-    expect(invalidRelic.status).toBe('invalid');
-
-    // Display helpers & safe downstream links from domain/mapAnalysisDisplay
-    const byzWall = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 117, travelDistance: dist(24) });
-    const byzGate = evaluateBreachOptions(ctx, { attackerCiv: 'Franks', attackerAge: 3, defenderCiv: 'Byzantines', defenderAge: 3, targetBuildingId: 487, travelDistance: dist(24) });
-    const dedupSingle: readonly DedupedDefenderCaveat[] = dedupeDefenderCaveats(byzWall, core.buildingById);
-    const dedupDoubled = dedupeDefenderCaveats([...byzWall, ...byzWall], core.buildingById);
-    const dedupWallAndGate = dedupeDefenderCaveats([...byzWall, ...byzGate], core.buildingById);
-    expect(dedupSingle.length).toBeGreaterThan(0);
-    expect(dedupSingle[0]!.targetLabel).toBe('石墙');
-    expect(dedupDoubled).toEqual(dedupSingle);
-    expect(dedupWallAndGate.length).toBeGreaterThan(dedupSingle.length);
-
-    const displayRows: readonly BreachDisplayRow[] = selectDisplayBreachRows(byzWall, byzGate, 3, core.unitById);
-    const displayKinds: readonly BreachRowKind[] = displayRows.map((row) => row.kind);
-    expect(displayKinds).toEqual(expect.arrayContaining(['supported', 'petard', 'mangonel_unsupported']));
-    const supportedBreach = displayRows.find((row) => row.kind === 'supported')!;
-    const unsupportedBreach = displayRows.find((row) => row.kind === 'mangonel_unsupported')!;
-    expect(supportedBreach.gate?.targetBuildingId).toBe(487);
-
-    const conLink = buildSafeConstructionLink(frDrop);
-    expect(conLink?.startsWith('/construction?')).toBe(true);
-    expect(decodeConstruction('?' + conLink!.split('?')[1]!).errors).toEqual([]);
-    expect(buildSafeConstructionLink({ ...frDrop, constructionConfig: null })).toBeNull();
-
-    const siegeLink = buildSafeSiegeLink(supportedBreach.wall);
-    expect(siegeLink?.startsWith('/siege?')).toBe(true);
-    const siegeDec = decodeSiegeWithTrim('?' + siegeLink!.split('?')[1]!, { units: core.units, buildings: core.buildings, techs: core.techs, trees });
-    expect([siegeDec.trimmedTechs, siegeDec.trimmedArmor]).toEqual([[], []]);
-    expect([buildSafeSiegeLink(unsupportedBreach.wall), buildSafeSiegeLink(null)]).toEqual([null, null]);
 
     expect(arena.mapId).toBe('arena');
   });

@@ -14,6 +14,7 @@ import {
   SANDBOX_FUTURE_EXTENSION_KEYS,
   SANDBOX_LEGACY_AB_B_KEYS,
   SANDBOX_LEGACY_CLASSIC_KEYS,
+  SANDBOX_SILENT_STRIP_KEYS,
 } from '../sandboxLegacyKeys';
 import {
   cloneFeudalTransition, cloneMarketGoal, decodeFeudalTransitionParam, decodeMarketParam, DEFAULT_CUSTOM_MARKET,
@@ -60,7 +61,7 @@ interface CustomBuildDecodeResult {
 
 const CUSTOM_BUILD_KEYS = ['v', 'age', 'bld', 'tech', 'loom', 'prod', 'ft', 'mkt', 'maint', 'deer', 'dist', 'house', 'step', 'ov', 'herd', 'ev', 'hz'] as const;
 const FUTURE_EXTENSION_KEY_SET: ReadonlySet<string> = new Set(SANDBOX_FUTURE_EXTENSION_KEYS);
-const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_MAP_QUERY_KEYS, ...SANDBOX_START_KEYS, ...SANDBOX_LEGACY_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS]);
+const RESERVED = new Set<string>(['mode', 'civ', 'map', 'tier', ...CUSTOM_BUILD_KEYS, ...SANDBOX_MAP_QUERY_KEYS, ...SANDBOX_START_KEYS, ...SANDBOX_LEGACY_AB_B_KEYS, ...SANDBOX_LEGACY_CLASSIC_KEYS, ...SANDBOX_SILENT_STRIP_KEYS]);
 const ECO_TECH_WHITELIST = new Set([202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506]);
 const ECO_TECH_PREREQS: Record<number, number[]> = { 203: [202], 221: [202, 203], 13: [14], 12: [14, 13], 182: [55], 279: [278], 249: [213] };
 const LEGACY_OV_KEYS = new Set(['hb', 'sp', 'ps']);

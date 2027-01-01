@@ -29,6 +29,9 @@ export const SANDBOX_LEGACY_AB_B_KEYS = Object.freeze([
 /** 已退役的经典开局旧参数白名单（精确 5 键；含旧经典方案 B 键 b_bo / b_kind）。 */
 export const SANDBOX_LEGACY_CLASSIC_KEYS = Object.freeze(['bo', 'b_bo', 'b_kind', 'view', 'var'] as const);
 
+/** 静默剥离的历史单方口径不兼容键（不触发方案对比/经典开局废弃横幅，不进入 unknown 与分享链接）。 */
+export const SANDBOX_SILENT_STRIP_KEYS = Object.freeze(['opp'] as const);
+
 /** 保留前向无损透传的未来扩展 URL 参数白名单（2 键）。 */
 export const SANDBOX_FUTURE_EXTENSION_KEYS = Object.freeze(['tc', 'b_tc'] as const);
 
@@ -74,6 +77,7 @@ export function buildCleanedSandboxSearchParams(prev: URLSearchParams): URLSearc
   const next = new URLSearchParams(prev);
   for (const key of SANDBOX_LEGACY_AB_B_KEYS) next.delete(key);
   for (const key of SANDBOX_LEGACY_CLASSIC_KEYS) next.delete(key);
+  for (const key of SANDBOX_SILENT_STRIP_KEYS) next.delete(key);
   if (hasLegacyAb || hasLegacyOtherMode) next.delete('mode');
   if ((hasLegacyAb || hasLegacyBo) && !hasCustomTargetKeys) {
     next.delete('step');
