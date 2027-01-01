@@ -249,10 +249,12 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       continue;
     }
     const extraTechs = gun.requiresChemistry ? [47] : [];
+    const hasTrainLimit = typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0;
     const ok =
-      goal.civ === 'Generic'
+      !hasTrainLimit &&
+      (goal.civ === 'Generic'
         ? genericProductionOk(ctx, eco, row.unitId, normalizedSite.building, targetAge)
-        : productionBuildings(ctx, productionConfig({ ...normalizedBase, targetAge }, extraTechs), unit).includes(normalizedSite.building);
+        : productionBuildings(ctx, productionConfig({ ...normalizedBase, targetAge }, extraTechs), unit).includes(normalizedSite.building));
     if (!ok) errors.push(err('unavailable_unit', field, `${goal.civ} 不能在建筑 ${normalizedSite.building} 持续训练单位 ${row.unitId}。`));
     else {
       if (gun.requiresChemistry && !requiredUnlockTechs.includes(47)) requiredUnlockTechs.push(47);

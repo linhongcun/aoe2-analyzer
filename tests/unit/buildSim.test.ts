@@ -6,7 +6,15 @@ import { buildOrders } from '../../src/data/buildOrders';
 import { simSupport as simSupportFn } from '../../src/domain/simSupport';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { idleAnomaly, simSupport, simulateBuild, unhandledEffects, unknownCivEffects, WALK, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
+import { hasFreeGuilds } from '../../src/domain/customBuildPlanner/planImperial';
+import { planCustomBuild } from '../../src/domain/customBuildPlanner';
+import { rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { decodeCustomBuildQuery } from '../../src/features/builds/custom/customBuildCodec';
+import { goalFromDraft } from '../../src/features/builds/custom/plannerAdapter';
+import { CORE } from '../../src/data/core';
+import { getMapPhysicalModel } from '../../src/data/mapModels';
 import { isGsEcoRow } from '../../src/domain/gameIds';
+import { trees } from './helpers';
 
 const E = eco as unknown as EcoData;
 const ups = Object.fromEntries((units as { id: number; up?: unknown }[]).filter((u) => u.up).map((u) => [u.id, u.up])) as UpgradeData;
@@ -350,5 +358,80 @@ describe('#42 P0 buildSim 文明加成不得静默忽略', () => {
     expect(simSupportFn('Persians')).toBe(true);
     expect(simSupportFn('Khmer')).toBe(true);
     expect(simSupportFn('Chinese')).toBe(true);
+  });
+});
+
+describe('免费经济科技全链路一致与跨时代守卫', () => {
+  const fck = buildOrders.find((b) => b.id === 'fast-castle-knights')!;
+  const maa = buildOrders.find((b) => b.id === 'maa-archers-18')!;
+  const drushFc = buildOrders.find((b) => b.id === 'drush-fc')!;
+  const withTech = (bo: BuildOrder, tech: number, phase: 'feudal' | 'castle' | 'imperial' | 'last'): BuildOrder => {
+    const out = structuredClone(bo);
+    (phase === 'last' ? out.steps.at(-1)! : (out.steps.find((s) => s.phase === phase) ?? out.steps.at(-1)!)).actions.push({ type: 'research', tech });
+    return out;
+  };
+  const imperialBo = (): BuildOrder => {
+    const out = structuredClone(fck);
+    out.target = { ...out.target, age: 4 };
+    out.steps.push(
+      { vils: 25, actions: [{ type: 'build', building: 209 }, { type: 'build', building: 104 }, { type: 'ageUp', age: 4 }], note: '升帝' },
+      { vils: 25, phase: 'imperial' as never, actions: [{ type: 'build', building: 70 }], note: '帝王' },
+    );
+    return out;
+  };
+
+  it('hasFreeGuilds 全 56+1 文明仅 Muisca 为真', () => {
+    expect([...Object.keys(E.civEco), 'Generic'].filter((c) => hasFreeGuilds(E, c))).toEqual(['Muisca']);
+  });
+
+  it('5 国 × 14 项免费经济科技 simulateBuild 显式与省略逐字段相等', () => {
+    const cases: [string, number, 'feudal' | 'castle' | 'imperial'][] = [
+      ['Franks', 14, 'feudal'], ['Franks', 13, 'castle'], ['Franks', 12, 'imperial'], ['Vikings', 213, 'feudal'], ['Vikings', 249, 'castle'],
+      ['Bohemians', 55, 'feudal'], ['Bohemians', 278, 'feudal'], ['Bohemians', 182, 'castle'], ['Bohemians', 279, 'castle'],
+      ['Burmese', 202, 'feudal'], ['Burmese', 203, 'castle'], ['Burmese', 221, 'imperial'], ['Muisca', 48, 'castle'], ['Muisca', 15, 'imperial'],
+    ];
+    for (const [civ, tid, phase] of cases) {
+      const base = phase === 'imperial' ? imperialBo() : fck;
+      const explicit = sim(withTech(base, tid, phase), civ);
+      expect(explicit.ageUps.find((a) => a.age === phase)?.reachAt ?? 3600, `${civ} T${tid}`).toBeLessThan(3600);
+      expect(explicit, `${civ} T${tid}`).toEqual(sim(base, civ));
+    }
+  });
+
+  it('跨时代防抢跑与无市场穆伊斯卡 T48 真正到城且零超时', () => {
+    for (const [civ, tid, expectedDone] of [['Burmese', 221, 1154.2], ['Franks', 12, 1159.2], ['Muisca', 15, 1074.5]] as const) {
+      const injected = sim(withTech(fck, tid, 'last'), civ);
+      expect(injected.steps.at(-1)!.doneAt, `${civ} T${tid}`).toBe(expectedDone);
+      expect(injected.steps.at(-1)!.doneAt).toBeGreaterThan(sim(fck, civ).steps.at(-1)!.doneAt);
+    }
+    const noMarket = { ...structuredClone(fck), steps: structuredClone(fck.steps).map((s) => ({ ...s, actions: s.actions.map((a) => (a.type === 'build' && a.building === 84 ? { ...a, building: 87 } : a)) })) };
+    const explicit = sim(withTech(noMarket, 48, 'castle'), 'Muisca');
+    expect(explicit.ageUps.find((a) => a.age === 'castle')?.reachAt ?? 3600).toBeLessThan(3600);
+    expect(explicit.anomalies.filter((a) => a.type === 'timeout')).toHaveLength(0);
+    expect(explicit).toEqual(sim(noMarket, 'Muisca'));
+  });
+
+  it('缅甸正向改善、保加利亚零回归与维京/缅甸/波希米亚沙盘基准', () => {
+    expect([sim(maa, 'Burmese').steps.at(-1)!.stock.wood, sim(drushFc, 'Burmese').steps.at(-1)!.stock.wood]).toEqual([170, 1097]);
+    const bg = sim(maa, 'Bulgarians');
+    expect([bg.ageUps.find((a) => a.age === 'feudal')?.clickAt, bg.steps.at(-1)!.stock]).toEqual([448.2, { food: 305, wood: 110, gold: 90, stone: 200 }]);
+    const pctx = { core: CORE, trees, eco: E, mapModelOverride: getMapPhysicalModel('arabia')! };
+    const rules = rulesForCustomBuild({ core: CORE, trees });
+    const runQ = (q: string) => planCustomBuild(pctx, goalFromDraft(decodeCustomBuildQuery(new URLSearchParams(q), rules).draft));
+    for (const t of ['202,203,14,13,213,249', '202,203,14,13']) {
+      const r = runQ(`v=1&civ=Vikings&map=arabia&age=3&bld=109:2&tech=${t}&prod=83:109:3&hz=25`);
+      const cu = r.timeline!.ageUps.find((a) => a.age === 'castle')!;
+      expect([cu.clickAt, cu.reachAt, cu.clickVils, r.timeline!.steps.length, r.timeline!.macroTrace?.samples.at(-1)?.aliveVillagers, r.timeline!.steps.at(-1)!.stock]).toEqual([917.3, 1077.3, 33, 42, 75, { food: 272, wood: 208, gold: 162, stone: 0 }]);
+    }
+    for (const [civ, list, exp] of [
+      ['Burmese', ['', '&tech=202', '&tech=202,203'], [958.3, 35, { food: 224, wood: 555, gold: 250, stone: 0 }]],
+      ['Bohemians', ['&tech=202', '&tech=202,55', '&tech=202,55,182,278,279'], [984.4, 36, { food: 222, wood: 165, gold: 380, stone: 0 }]],
+    ] as const) {
+      for (const t of list) {
+        const r = runQ(`v=1&civ=${civ}&map=arabia&age=3&bld=109:2&prod=38:101:2${t}`);
+        const cu = r.timeline!.ageUps.find((a) => a.age === 'castle')!;
+        expect([cu.clickAt, cu.clickVils, r.timeline!.steps.at(-1)!.stock], `${civ}${t}`).toEqual(exp);
+      }
+    }
   });
 });

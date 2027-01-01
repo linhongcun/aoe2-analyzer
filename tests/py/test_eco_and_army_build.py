@@ -376,6 +376,37 @@ class EcoAndArmyBuildTests(unittest.TestCase):
         ]
         self.assertEqual(eco_build.unreachable_hidden_techs(synthetic), {0, 1, 2, 3, 7})
 
+    def test_bonus_free_eco_techs_in_place_and_military_negative_guards(self):
+        # 1) split_tree_effects 白名单：默认全拆；限定 ecoTechs 时保留非白名单 techCost/techTime:set:0
+        sample = [
+            {'kind': 'techTime', 'tech': 202, 'techName': 'Double Bit Axe', 'op': 'set', 'v': 0},
+            {'kind': 'techCost', 'tech': 202, 'techName': 'Double Bit Axe', 'op': 'set', 'v': 0},
+            {'kind': 'techTime', 'tech': 693, 'techName': 'Militia Line', 'op': 'set', 'v': 0},
+            {'kind': 'techCost', 'tech': 693, 'techName': 'Militia Line', 'op': 'set', 'v': 0},
+        ]
+        default_tree, default_free = eco_build.split_tree_effects(sample)
+        self.assertEqual((default_tree, default_free), ([], ['Double Bit Axe', 'Militia Line']))
+        filtered_tree, filtered_free = eco_build.split_tree_effects(sample, {202})
+        self.assertEqual(filtered_free, ['Double Bit Axe'])
+        self.assertEqual([x['tech'] for x in filtered_tree], [693, 693])
+
+        # 2) 已生成 eco.json：civEco 总行数不变，仅缅甸 645 与穆伊斯卡 1374 原地转为 freeTech
+        civ_eco = self.checked_eco['civEco']
+        self.assertEqual(sum(len(rows) for rows in civ_eco.values()), 258)
+        for civ, tid, expected in (
+            ('Burmese', 645, {'Bow Saw', 'Double Bit Axe', 'Two Man Saw'}),
+            ('Muisca', 1374, {'Caravan', 'Guilds'}),
+        ):
+            row = next(r for r in civ_eco[civ] if r.get('tech') == tid)
+            self.assertEqual(row['source'], 'bonus')
+            self.assertEqual({e['techName'] for e in row['effects'] if e['kind'] == 'freeTech'}, expected)
+            self.assertFalse(any(e['kind'] in ('techTime', 'techCost') and e.get('op') == 'set' and e.get('v') == 0 for e in row['effects']))
+
+        # 3) 5 个非 ecoTechs 军事免费升级负例：0 误拆
+        for civ, tid in (('Bulgarians', 693), ('Ethiopians', 590), ('Koreans', 451), ('Tatars', 698), ('Wu', 1079)):
+            row = next(r for r in civ_eco[civ] if r.get('tech') == tid)
+            self.assertFalse(any(e['kind'] == 'freeTech' for e in row['effects']), f'{civ} {tid}')
+
 
 if __name__ == '__main__':
     unittest.main()
