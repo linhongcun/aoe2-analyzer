@@ -32,6 +32,7 @@ import { fmtClock } from '../../src/domain/realCost';
 import { validRelicIncomeData, type RelicIncomeData } from '../../src/domain/relicIncome';
 import { makeSimContext } from '../../src/domain/simulator';
 import type { Trees } from '../../src/domain/types';
+import { evaluateTechQualification } from '../../src/features/techs/logic/techResearchEngine';
 import {
   BREAKPOINT_PK_NOTE,
   buildBreakpointCardViewModel,
@@ -302,6 +303,14 @@ describe('dashboard combat: 17 breakpoints, 25 high counters, mechanisms & 54 te
       duelHref: '/duel?a=559.Chinese.4.f&b=548.Celts.4.f&m=1',
     });
     expect(data.specialMechanisms.chuKoNuBoundary.effectiveCycleRof).toBeCloseTo(3.286668, 6);
+    expect(data.specialMechanisms.tractionTrebRamArmor).toMatchObject({
+      tractionHp: 115, ramArmorValue: 0, sappersVsTractionDamage: 5, sappersVsTractionHits: 23,
+      ordinaryHp: 150, sappersVsOrdinaryDamage: 1, sappersVsOrdinaryHits: 150,
+      duelTractionHref: '/duel?a=83.Britons.4.22-321&b=1942.Wei.4.f&m=1',
+      duelOrdinaryHref: '/duel?a=83.Britons.4.22-321&b=331.Franks.4.f&m=1',
+    });
+    expect(data.specialMechanisms.tractionTrebRamArmor.efficiencyRatio).toBeCloseTo(150 / 23, 6);
+    expect([evaluateTechQualification(core.techById[321]!, 'Britons', trees, core).status, evaluateTechQualification(core.techById[321]!, 'Franks', trees, core).status]).toEqual(['available', 'conflict']);
     expect([data.teamBonuses.totalCivs, data.teamBonuses.tradeOnlyCivs.map((r) => r.civEn).sort()]).toEqual([56, ['Bengalis', 'Spanish']]);
     expect(data.teamBonuses.countsByCategory).toEqual({ trade: 3, unlock: 3, speed: 11, eco: 16, combat: 12, vision: 11 });
     expect(data.teamBonuses.countsByScope).toEqual({ all: 56, solo: 54, 'team-trade': 3, 'shared-unit': 3 });

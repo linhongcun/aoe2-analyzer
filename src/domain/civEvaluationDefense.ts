@@ -2,6 +2,7 @@
 import { buildingAge, militaryTechAge } from './availabilityAge';
 import { buildBuildingCivRank, type BuildingCivRankRow, type BuildingGarrisonArrowEntry } from './buildingCivRank';
 import { buildingSimTechs, simulateBuilding } from './buildingSim';
+import { isBonusActiveAtAge } from './civEvaluationMilitaryEvidence';
 import { evalClamp, evalRankPercentile, evalRound1, type CivEvalContext, type DefenseAxisEvidence, type EvalAge, type EvalEvidenceLine, type GoldState } from './civEvaluationTypes';
 import { clampBonusDamageResistance } from './damageCore';
 import { calculateGeneralGarrison, getFreeGarrisonTechs, getGarrisonTechs } from './garrisonGeneral';
@@ -136,7 +137,7 @@ export function evaluateDefenseAxis(ctx: CivEvalContext, simCtx: SimContext, age
     if (age === 2 && tcr) lines.push({ id: bTC!.id, zh: bTC!.zh, summary: `${Math.round(tcr.hp)} HP / ${tcr.atk ?? 0} 攻 / ${tcr.rng ?? 0} 射程 / 最大 ${tcr.maxProj ?? 0} 箭${defenseMechSuffix(tcr.bdr, tcr.regenPerMin)}` });
 
     const bonuses = [`持有 ${ownedDefCount}/${Math.max(stdDefTechs.length, ownedDefCount)} 项防御与投射科技`];
-    for (const line of c.bon) if (DEF_BON_RE.test(line) && bonuses.length < 4) bonuses.push(line);
+    for (const [i, line] of c.bon.entries()) if (isBonusActiveAtAge(c.bonEn?.[i], age) && DEF_BON_RE.test(line) && bonuses.length < 4) bonuses.push(line);
 
     const gaps: string[] = [];
     if (age === 2) {

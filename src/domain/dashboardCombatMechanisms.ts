@@ -277,7 +277,7 @@ function computeTractionTrebRamArmor(input: SpecialMechanismsInput): TractionTre
     ordinaryUnitId = 331;
   const traction = input.unitById[tractionUnitId],
     ordinary = input.unitById[ordinaryUnitId];
-  const villagerSpec = { uid: 83, civ: 'Franks', age: 4, ageSet: true, techs: [22, 321] as number[] };
+  const villagerSpec = { uid: 83, civ: 'Britons', age: 4, ageSet: true, techs: [22, 321] as number[] };
   const tractionSpec = side(tractionUnitId, 'Wei'),
     ordinarySpec = side(ordinaryUnitId, 'Franks');
   const villager = evaluateCombatSide(input.ctx, input.unitById, villagerSpec, 0);

@@ -96,7 +96,7 @@ export function evaluateNavalWaterEcoAxis(
       addF(costPart && foodPart ? `${costPart}且${foodPart}` : costPart || `养鱼场${foodPart}`);
     }
     const fishTechDiscounts = [906, ...(has65 ? [65] : [])].filter(
-      (tid) => st['t' + tid] === 1 && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99,
+      (tid) => st['t' + tid] === 1 && techCostMultiplier(ctx.armyResearch, c.en, tid, age) < 0.99,
     );
     if (fishTechDiscounts.length > 0) {
       pA += Math.min(0.35, fishTechDiscounts.length * 0.18);
@@ -149,7 +149,7 @@ export function evaluateNavalWaterEcoAxis(
     // Tech 376 (Elite Cannon Galleon upgrade) lives on unit slot u691 in trees.json rather than t376.
     const isOwnedDiscountTech = (tid: number) => (tid === 376 ? st['u691'] === 1 : st['t' + tid] === 1);
     const arDiscounted = (age === 4 ? [...poolTechs, 376] : [...poolTechs]).filter(
-      (tid) => isOwnedDiscountTech(tid) && !freeNavalIds.includes(tid) && !fishTechDiscounts.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid) < 0.99,
+      (tid) => isOwnedDiscountTech(tid) && !freeNavalIds.includes(tid) && !fishTechDiscounts.includes(tid) && techCostMultiplier(ctx.armyResearch, c.en, tid, age) < 0.99,
     );
     if (arDiscounted.length > 0) { pB += Math.min(1.05, 0.22 + arDiscounted.length * 0.08); addF(`海战/码头相关科技费用折价（${arDiscounted.length} 项）`); }
     const res85Vals = activeEffects.filter((e) => e.kind === 'res' && e.res === 85 && typeof e.v === 'number' && e.v < 0.99).map((e) => e.v as number);

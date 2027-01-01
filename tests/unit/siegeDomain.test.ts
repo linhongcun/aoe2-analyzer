@@ -511,4 +511,16 @@ describe('unified simulate() engine, team bonuses, DAT.generic, CIV_TECH_EXTRAS 
       }
     }
   });
+
+  it('siegeBoundaryNotes 仅对女真 1911/1948 提示霹雳炸弹且 1904/1907 维持停算（issue 2786）', () => {
+    const note = '未计女真帝王独科「霹雳炸弹」的弹丸延时爆炸（对建筑附加伤害）与阵亡自爆。';
+    for (const id of [1911, 1948] as const) expect(siegeBoundaryNotes(CORE.unitById[id]!, 'Jurchens')).toContain(note);
+    for (const id of [1904, 1907] as const) {
+      expect(classifySiegeUnit(CORE.unitById[id]!)).toMatchObject({ calculable: false, kind: 'multi-projectile' });
+      expect(siegeBoundaryNotes(CORE.unitById[id]!, 'Jurchens')).not.toContain(note);
+    }
+    for (const civ of [...civs.map((c) => c.en).filter((en) => en !== 'Jurchens'), '']) {
+      for (const id of [1904, 1907, 1911, 1948] as const) expect(siegeBoundaryNotes(CORE.unitById[id]!, civ), `${civ}:${id}`).not.toContain(note);
+    }
+  });
 });

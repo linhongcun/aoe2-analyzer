@@ -392,9 +392,9 @@ describe('Generated 6-land & 3-naval slice benchmarks, 504 no-gold cells, 1176 d
   });
 
   it.each<[string, string]>([
-    ['civ_evaluation_naval_a2.json', '6f904df49f76ae0cde3c68c2397ddfae3bd37813a2e4d2d018515505ed4ade71'],
-    ['civ_evaluation_naval_a3.json', '0d0ecb85d25497d21094a3090faae82134c096d9f2e8c85f9704a02522c44a37'],
-    ['civ_evaluation_naval_a4.json', 'e22fe58c57a9ce6bdbc1bde3138c2fccd1e0c812745c7badc84a28d6f04c0988'],
+    ['civ_evaluation_naval_a2.json', '722e0be25e676cf2a675b24810c61583473a2aa9f1d1687ed7947c5db62b443a'],
+    ['civ_evaluation_naval_a3.json', 'f66c7f024edfbdebe79b7c680c8f8c324e94d09a6b74910a3cc615b6ab7a04db'],
+    ['civ_evaluation_naval_a4.json', 'b44fc677d0c875bd3ec3b0d4242200e1008178f1211c7e58f878ea133db6f348'],
   ])('locks byte-stable naval payload %s', (file, hash) => {
     const raw = readFileSync(`data/game/${file}`, 'utf8');
     expect(sha256(raw)).toBe(hash);
