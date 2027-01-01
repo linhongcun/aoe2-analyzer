@@ -120,7 +120,8 @@ def build_techs(cache_dir, corrections, load_dat_techs):
             print('building fix', t['id'], t['en'], t['b'], '->', ra[0])
             t['b'] = ra[0]
         t['bz'], t['ben'] = buildings.get(t['b'], ('?', '?'))
-        if t['pre'] not in techs:
+        req = {r for r in dat_techs[t['id']]['RequiredTechs'] if r >= 0} if 0 <= t['id'] < len(dat_techs) else set()
+        if t['pre'] not in techs or t['pre'] not in req:
             t['pre'] = None
     return sorted(techs.values(), key=lambda t: (t['type'] != 'UniqueTech', t['b'], t['age'], t['id']))
 

@@ -349,8 +349,8 @@ class CatalogBuildTests(unittest.TestCase):
             cache = Path(d) / 'cache'
             write_tech_cache(cache)
             # 正例：全部 6 项校正生效，descEn 与未校正项 3 保持原样，且 .dat ResearchAt 覆盖生效
-            dat_techs = [{'ResearchAt': []} for _ in range(1100)]
-            dat_techs[875] = {'ResearchAt': [(12, 0)]}
+            dat_techs = [{'ResearchAt': [], 'RequiredTechs': []} for _ in range(1100)]
+            dat_techs[875] = {'ResearchAt': [(12, 0)], 'RequiredTechs': []}
             rows = techs_build.build_techs(cache, copy.deepcopy(real_corr), lambda: dat_techs)
             by_id = {r['id']: r for r in rows}
             for raw_id, fields in real_corr.items():
@@ -418,6 +418,30 @@ class CatalogBuildTests(unittest.TestCase):
         self.assertNotIn('村民', (ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
         meta = json.loads((ROOT / 'data/game/page-metadata.json').read_text(encoding='utf-8'))
         self.assertEqual(meta['/civ/Saracens/bonus/team']['description'], '步弓手和掷矛手对建筑的攻击力 +3')
+
+    def test_techs_build_filters_fake_pre_against_dat_required_techs(self):
+        # 上游科技树将挂在建筑 199（养鱼场）下的钓线标为 Research/199，须对照 .dat RequiredTechs 拦截假前置。
+        specs = [(199, 'Fletching', '箭羽', 103, 2, -1, 'Building'), (200, 'Bodkin Arrow', '锥子箭', 103, 3, 199, 'Research'),
+                 (906, 'Fishing Lines', '钓线', 45, 2, 199, 'Research'), (65, 'Gillnets', '刺网', 45, 3, 906, 'Research'),
+                 (1100, 'Out Of Bounds', '越界', 45, 3, 199, 'Research')]
+        with tempfile.TemporaryDirectory() as d:
+            cache = Path(d) / 'cache'
+            (cache / 'trees').mkdir(parents=True)
+            meta = {str(tid): {'LanguageNameId': 7000 + tid, 'Cost': {'Food': 100}, 'ResearchTime': 30} for tid, *_ in specs}
+            nodes = [{'use_type': 'Tech', 'node_id': tid, 'name': ename, 'name_string_id': 7000 + tid, 'node_type': 'Research',
+                      'age_id': age, 'building_id': bld, 'picture_index': tid, 'link_id': link, 'link_node_type': ltype, 'node_status': 'Research'}
+                     for tid, ename, _, bld, age, link, ltype in specs]
+            (cache / 'data.json').write_text(json.dumps({'civs': {'Franks': {'internal_name': 'Franks'}}, 'data': {'Tech': meta}}), encoding='utf-8')
+            (cache / 'zh.json').write_text(json.dumps({'5045': '船坞', '5103': '铁匠铺', **{str(7000 + tid): z for tid, _, z, *_ in specs}}, ensure_ascii=False), encoding='utf-8')
+            (cache / 'en.json').write_text(json.dumps({str(7000 + tid): e for tid, e, *_ in specs}), encoding='utf-8')
+            (cache / 'trees/FRANKS.json').write_text(json.dumps({'buildings': [{'building_id': 45, 'name': 'Dock', 'name_string_id': 5045}, {'building_id': 103, 'name': 'Blacksmith', 'name_string_id': 5103}], 'units_techs': nodes}), encoding='utf-8')
+            dat_techs = [{'ResearchAt': [], 'RequiredTechs': []} for _ in range(1100)]
+            dat_techs[199]['RequiredTechs'], dat_techs[200]['RequiredTechs'] = [101, -1], [102, 199, -1]
+            dat_techs[906]['RequiredTechs'], dat_techs[65]['RequiredTechs'] = [101, 758, -1], [102, 912, 906, -1]
+            by_id = {r['id']: r for r in techs_build.build_techs(cache, {}, lambda: dat_techs)}
+            self.assertEqual({tid: by_id[tid]['pre'] for tid, *_ in specs}, {199: None, 200: 199, 906: None, 65: 906, 1100: None})
+        committed = {t['id']: t for t in json.loads((ROOT / 'data/game/techs.json').read_text(encoding='utf-8'))}
+        self.assertEqual((committed[906]['pre'], committed[65]['pre'], committed[199]['pre'], committed[200]['pre']), (None, 906, None, 199))
 
 
 if __name__ == '__main__':
