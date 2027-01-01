@@ -1442,8 +1442,7 @@ def main():
         overlap = sorted(disabled_ids & lit_ids)
         if overlap:
             tree_disabled[en] = overlap
-    if tree_disabled:
-        out['treeDisabled'] = dict(sorted(tree_disabled.items()))
+    out['treeDisabled'] = dict(sorted(tree_disabled.items()))
 
     # .dat 中不存在的站内单位/建筑（应为空）：其科技/加成作用范围由运行时回退到手工判定
     U0 = AC[0]['Units']

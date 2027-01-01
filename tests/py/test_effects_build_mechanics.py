@@ -2,6 +2,7 @@
 import copy
 import inspect
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -385,6 +386,45 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         ])
         with self.assertRaises(ValueError):
             run_extract(at, m_ae, ac)
+
+    def test_tree_disabled_empty_contract_and_schema(self) -> None:
+        src = inspect.getsource(effects_build.main)
+        self.assertIn("out['treeDisabled'] = dict(sorted(tree_disabled.items()))", src)
+        self.assertNotIn('if tree_disabled:', src)
+
+        effects = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
+        empty_case = copy.deepcopy(effects)
+        empty_case['treeDisabled'] = {}
+        missing_case = copy.deepcopy(effects)
+        missing_case.pop('treeDisabled', None)
+
+        script = (
+            "import { validateDocument } from './scripts/content-schema.mjs';"
+            "const payload = JSON.parse(await new Promise((res, rej) => {"
+            "  let buf = ''; process.stdin.setEncoding('utf8');"
+            "  process.stdin.on('data', (c) => { buf += c; });"
+            "  process.stdin.on('end', () => res(buf));"
+            "  process.stdin.on('error', rej);"
+            "}));"
+            "const out = payload.map((doc) => validateDocument('data/game/effects.json', doc));"
+            "console.log(JSON.stringify(out));"
+        )
+        proc = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            input=json.dumps([empty_case, missing_case]),
+            text=True,
+            capture_output=True,
+            cwd=ROOT,
+            check=True,
+        )
+        empty_res, missing_res = json.loads(proc.stdout)
+        self.assertTrue(empty_res['valid'], empty_res)
+        self.assertEqual(empty_res['problems'], [])
+        self.assertFalse(missing_res['valid'], missing_res)
+        self.assertTrue(
+            any("must have required property 'treeDisabled'" in p['message'] for p in missing_res['problems']),
+            missing_res['problems'],
+        )
 
 
 if __name__ == '__main__':

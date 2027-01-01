@@ -61,12 +61,6 @@
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--color-text); font-family: var(--font-sans);
   font-size: var(--fs-h3); font-weight: 800;
 }
-#duel .mix-side-civ { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-sm); color: var(--color-text-2); }
-#duel .mix-side-civ .ico { width: 18px; height: 18px; flex: none; }
-#duel.pane .mix-side-total {
-  flex: none; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-surface-2); color: var(--color-text-2); font-size: var(--fs-sm);
-  font-weight: 600;
-}
 #duel .mix-dismount-pill {
   display: inline-flex; align-items: center; padding: 2px var(--space-2); border: 1px solid var(--color-good); border-radius: var(--radius-pill);
   background: var(--color-good-soft); color: var(--color-good); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap;

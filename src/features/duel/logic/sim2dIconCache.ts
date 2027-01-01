@@ -77,11 +77,6 @@ function getOrLoadEntry(ns: 'units' | 'buildings', pic: number | string | undefi
   return null;
 }
 
-/** 返回已就绪的单位图标 HTMLImageElement；尚未加载时启动异步加载并在 onload 时回调 onReady。 */
-export function getSim2dUnitIcon(pic: Unit['pic'] | undefined, onReady?: () => void): HTMLImageElement | null {
-  return getOrLoadEntry('units', pic, onReady)?.imgEl ?? null;
-}
-
 /** 返回 48×48 离屏预裁圆形单位图标（消除放大态每单位每帧 save/clip/restore）。 */
 export function getSim2dCircularUnitIcon(pic: Unit['pic'] | undefined, onReady?: () => void): HTMLCanvasElement | HTMLImageElement | null {
   const entry = getOrLoadEntry('units', pic, onReady);

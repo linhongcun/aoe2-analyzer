@@ -1,5 +1,5 @@
 import { SIM2D_UNIT_FRAME_STRIDE, SIM2D_UNIT_STATE, type Sim2dSide } from '../../../domain/sim2d/types';
-import { formatWeighted, weightedCost } from '../../../domain/weightedCost';
+import { weightedCost } from '../../../domain/weightedCost';
 import { formatHp } from '../../../domain/hpFormat';
 import type { Sim2dReplayViewModel } from './sim2dViewModel';
 
@@ -91,8 +91,4 @@ export function formatCostBreakdown(cost: Pick<ResourceLossBreakdown, 'Food' | '
   if (cost.total <= 0) return '0';
   const parts = costBreakdownParts(cost);
   return parts.length ? `${formatHp(cost.total)}（${parts.join(' · ')}）` : formatHp(cost.total);
-}
-
-export function formatWeightedLoss(value: number): string {
-  return formatWeighted(value);
 }

@@ -97,14 +97,11 @@
 }
 #duel.pane .be-list-head h3 { margin: 0; font-size: var(--fs-h3); }
 #duel.pane .be-list-head > span { color: var(--color-muted); font-size: var(--fs-xs); }
-#duel.pane .be-tw { overflow-x: auto; }
 #duel.pane .be-tab { display: grid; gap: var(--space-2); width: 100%; margin: 0; padding: 0; list-style: none; }
 #duel.pane .be-tab td { white-space: nowrap; }
 #duel.pane .be-tab td:first-child { width: auto; }
 #duel.pane .be-tab tr.on td { background: var(--color-warn-soft); font-weight: 600; }
 #duel.pane .be-tab .ic { vertical-align: -2px; }
-#duel.pane .be-w { color: var(--color-good); white-space: nowrap; }
-#duel.pane .be-l { color: var(--color-bad); white-space: nowrap; }
 #duel.pane .bx-row {
   display: grid; min-width: 0; grid-template-columns: minmax(74px, 0.65fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(132px, 166px);
   gap: var(--space-2) var(--space-3); align-items: stretch; padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md);

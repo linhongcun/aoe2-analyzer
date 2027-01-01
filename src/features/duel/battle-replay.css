@@ -228,13 +228,11 @@
 }
 #duel .br-link-btn .ic { width: 15px; height: 15px; flex: none; }
 #duel .br-multi-collapse { min-width: 60px; min-height: 46px; }
-#duel .br-count-group { display: inline-block; white-space: nowrap; }
 #duel .br-multi-status, #duel .br-multi-panel {
   margin-top: var(--space-2); padding: 10px; border-radius: var(--radius-sm); font-size: 13px; color: var(--color-text);
 }
 #duel .br-multi-status-row, #duel .br-multi-head { gap: var(--space-2); margin-bottom: var(--space-2); align-items: center; }
 #duel .br-multi-head { font-size: 13px; color: var(--color-text); }
-#duel .br-multi-head-main { gap: 6px var(--space-2); align-items: center; min-width: 0; }
 #duel .br-multi-lead { margin: 0 0 var(--space-2); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.45; }
 #duel .br-multi-env {
   display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--radius-pill); border: 1px solid var(--color-accent-border);
@@ -252,7 +250,7 @@
 #duel .br-multi-dist-value { color: var(--color-text-2); }
 #duel .br-multi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
 #duel .br-multi-kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-sm); }
-#duel .br-multi-counts, #duel .br-multi-note {
+#duel .br-multi-note {
   margin: var(--space-2) 0 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--color-text-2);
 }
 #duel .br-note { margin: var(--space-3) 0 0; line-height: 1.5; }

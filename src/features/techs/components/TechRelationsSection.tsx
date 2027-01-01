@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { civByEn } from '../../../data';
 import type { Tech } from '../../../domain/types';
 import { BuildingIcon, TechIcon } from '../../../shared/ui/art';
-import { Icon } from '../../../shared/ui/Icon';
 import { buildSiblingTechHref } from '../logic/techDetailQuery';
 import type { TechRelationsModel } from '../logic/techResearchEngine';
 
@@ -160,12 +159,6 @@ export function TechRelationsSection({ tech, selectedCiv, selectedAge, relations
             )}
           </div>
         </div>
-        {relations?.preIsCatalogOnly && relations.catalogPrevious && (
-          <p className="td-kicker td-pre-mismatch" data-t="catalog-pre-not-req">
-            <Icon name="info" />
-            <span>{`${relations.catalogPrevious.zh}是目录前一项，研究${tech.zh}不要求先研究${relations.catalogPrevious.zh}。`}</span>
-          </p>
-        )}
       </div>
     </section>
   );

@@ -1,8 +1,7 @@
 import { civByEn } from '../../data';
 import { formatProductionNumber as num } from '../../domain/formatTime';
 import type { FrontlineBuildingsEvaluation } from '../../domain/frontlineBuildings';
-import { DEFAULT_PRODUCTION, type ProductionConfig, type ProductionResult } from '../../domain/production';
-import { DEFAULT_PRODUCTION_SUPPLY } from '../../domain/productionSupplyTypes';
+import type { ProductionConfig, ProductionResult } from '../../domain/production';
 import { AGE_ZH } from '../../domain/ratings';
 import type { RelicIncomeLoadState } from '../../shared/hooks/useRelicIncomeData';
 import { Icon } from '../../shared/ui/Icon';
@@ -169,5 +168,3 @@ export function ProductionSummaryPanel({
     </section>
   );
 }
-
-export { DEFAULT_PRODUCTION, DEFAULT_PRODUCTION_SUPPLY };
