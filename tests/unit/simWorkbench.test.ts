@@ -9,6 +9,7 @@ import { buildSimEffectiveCost, presetCostTechIds } from '../../src/domain/simEf
 import { buildSimPresetTargets, resolveActiveSimPreset } from '../../src/domain/simPresetState';
 import { summarizeSimResearch, type SimResearchSummary } from '../../src/domain/simResearchCost';
 import { parseUnitPath, unitPath } from '../../src/domain/simRoute';
+import { computeSecondaryProjectileExtraCount } from '../../src/domain/secondaryProjectileModel';
 import { allNumeric, baseStats, presetUpTo, simulate } from '../../src/domain/simulator';
 import {
   activeSwitchCivForUnit,
@@ -531,5 +532,42 @@ describe('科技模拟器并排工作台视图、差额模型、账单与 PK 导
     for (const id of ['sim-row-los', 'sim-row-acc', 'sim-row-ignore-armor', 'sim-row-bdr', 'sim-row-dps']) {
       expect(resultHtml, id).toMatch(new RegExp(`id="${id}"[^>]*><td><svg[^>]*si si-line`));
     }
+  });
+
+  it('issue 2821: 15 组多弹丸裸 DPS 脚注正反例与模拟器亚美尼亚被动/裁剪负例', () => {
+    const multiNote = '按单发主攻击 ÷ 间隔，不含额外弹道';
+    const singleNote = '单次主攻击 ÷ 攻击间隔';
+    const groups: readonly (readonly [string, number, number | null])[] = [
+      ['Armenians', 539, null], ['Armenians', 21, null], ['Armenians', 442, null],
+      ['Shu', 4, 1069], ['Shu', 24, 1069], ['Shu', 492, 1069], ['Shu', 1948, 1069],
+      ['Mayans', 7, 485], ['Mayans', 6, 485],
+      ['Khmer', 279, 623], ['Khmer', 542, 623], ['Khmer', 1120, 623], ['Khmer', 1122, 623],
+      ['Jurchens', 1948, 997], ['Wu', 1942, 1081],
+    ];
+    for (const [civ, uid, tid] of groups) {
+      const u = CORE.unitById[uid]!;
+      const b = baseStats(u);
+      const techs = tid ? [CORE.techById[tid]!] : [];
+      const extra = computeSecondaryProjectileExtraCount(civ, 4, u, techs) > 0;
+      expect(extra, `${civ}:${uid}`).toBe(true);
+      expect(buildUnitPortraitDps(u, b, b, undefined, false, true)).toMatchObject({ isMultiProjectile: true, footnote: multiNote });
+      expect(buildUnitPortraitDps(u, b, b, undefined, false, false)).toMatchObject({ isMultiProjectile: false, footnote: singleNote });
+    }
+    const checkSim = (query: string) => {
+      const s = mustReady(query);
+      const u = s.resolved.unit, b = baseStats(u);
+      const cur = simulate(ctx, u, s.civ, s.age, s.sel, new Set(), undefined, s.relics);
+      const techs = [...s.sel].map((id) => CORE.techById[id]!).filter(Boolean);
+      const extra = computeSecondaryProjectileExtraCount(s.civ, s.age, u, techs) > 0;
+      return { s, extra, dps: buildUnitPortraitDps(u, b, cur, undefined, false, extra) };
+    };
+    for (const uid of [539, 21, 442]) {
+      const arm = checkSim(`?u=${uid}&civ=Armenians&age=4&techs=`);
+      expect([arm.extra, arm.dps.isMultiProjectile, arm.dps.footnote], `arm:${uid}`).toEqual([true, true, multiNote]);
+    }
+    const fr = checkSim('?u=442&civ=Franks&age=4&techs=');
+    expect([fr.extra, fr.dps.isMultiProjectile, fr.dps.footnote]).toEqual([false, false, singleNote]);
+    const shu = checkSim('?u=492&civ=Shu&age=4&techs=1069');
+    expect([[...shu.s.sel], shu.extra, shu.dps.isMultiProjectile, shu.dps.footnote]).toEqual([[], false, false, singleNote]);
   });
 });

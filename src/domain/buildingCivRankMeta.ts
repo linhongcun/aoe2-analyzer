@@ -58,7 +58,7 @@ export const BUILDING_RANK_COL_META_BY_KEY = Object.fromEntries(BUILDING_RANK_ME
   Record<BuildingRankMetricCol, BuildingRankColMeta>
 >;
 
-export const CAT_A_BUILDING_IDS = new Set<number>([79, 234, 235, 82, 109, 1806]);
+export const CAT_A_BUILDING_IDS = new Set<number>([45, 79, 234, 235, 82, 109, 1806]);
 export const CAT_B_BUILDING_IDS = new Set<number>([236]);
 export const GARRISON_HOST_SET = new Set<number>(GARRISON_HOST_IDS);
 

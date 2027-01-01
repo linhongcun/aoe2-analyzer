@@ -31,7 +31,8 @@ import {
   type StorageLike,
 } from '../../../domain/simWorkbench';
 import { resolveAuditOpponent } from '../../../domain/simTechAudit';
-import type { Trees } from '../../../domain/types';
+import { computeSecondaryProjectileExtraCount } from '../../../domain/secondaryProjectileModel';
+import type { Tech, Trees } from '../../../domain/types';
 import { buildUnitPortraitDps } from '../../../domain/unitPortrait';
 import { CalcDock } from '../../../shared/ui/CalcDock';
 import { Icon } from '../../../shared/ui/Icon';
@@ -229,9 +230,11 @@ function SimulatorWorkbenchReady({ core, trees }: { core: Core; trees: Trees }) 
     const unit = state.resolved.unit;
     const base = baseStats(unit);
     const cur = simulate(ctx, unit, state.civ, state.age, state.sel, new Set(), undefined, state.relics);
-    const dps = buildUnitPortraitDps(unit, base, cur, undefined, false);
-    const cmpStats = state.cmp ? simulate(ctx, unit, state.cmp, 4, allNumeric(simTechs(ctx, unit, state.cmp)), new Set()) : null;
-    const cmpDps = cmpStats ? buildUnitPortraitDps(unit, base, cmpStats, undefined, false) : null;
+    const toTechs = (ids: Iterable<number>) => [...ids].map((id) => core.techById[id]).filter((t): t is Tech => t !== undefined);
+    const dps = buildUnitPortraitDps(unit, base, cur, undefined, false, computeSecondaryProjectileExtraCount(state.civ, state.age, unit, toTechs(state.sel)) > 0);
+    const cmpSel = state.cmp ? allNumeric(simTechs(ctx, unit, state.cmp)) : null;
+    const cmpStats = state.cmp && cmpSel ? simulate(ctx, unit, state.cmp, 4, cmpSel, new Set()) : null;
+    const cmpDps = cmpStats && cmpSel ? buildUnitPortraitDps(unit, base, cmpStats, undefined, false, computeSecondaryProjectileExtraCount(state.cmp, 4, unit, toTechs(cmpSel)) > 0) : null;
     const cmpRelic = state.cmp && state.cmp !== state.civ ? unitRelicBonus(state.cmp, unit) : null;
     const effectiveCost = unit.formOrigin ? undefined : buildSimEffectiveCost(unit, 'unit', state.civ, state.age, state.sel, state.costTechs, cur.bt);
     const researchSummary = summarizeSimResearch(state.avail, state.sel, state.civ, state.age);
