@@ -207,7 +207,7 @@ export function buildBuildingPeakPortraitView({
 
     const ref = peakModel?.axes[key] ?? null;
     if (!ref) {
-      const applicable = key === 'atk' || key === 'rng' ? hasAtk && building.id !== ORDINARY_DOCK_ID : key === 'gar' ? singleHasGar : true;
+      const applicable = key === 'atk' || key === 'rng' ? hasAtk : key === 'gar' ? singleHasGar : true;
       return applicable
         ? makeCell(key, uniqueCivCount, {
             ...makeValueFields(),
@@ -285,10 +285,9 @@ export function buildBuildingPeakPortraitView({
   const extraStats: BuildingPeakExtraStat[] = [];
   if (building.pop > 0) extraStats.push({ key: 'pop', label: '提供人口 · 基础', valueText: String(building.pop), anchorId: 'pop' });
   if (hasAtk) {
-    const scope = building.id === ORDINARY_DOCK_ID ? '目录' : '当前';
     extraStats.push(
-      { key: 'rof', label: `攻击间隔 · ${scope}`, valueText: Number.isFinite(currentStats.rof) ? `${fmtTrim(currentStats.rof, 2)} 秒` : '—' },
-      { key: 'minr', label: `最小射程 · ${scope}`, valueText: Number.isFinite(currentStats.minr) ? fmtTrim(currentStats.minr, 2) : '—' },
+      { key: 'rof', label: '攻击间隔 · 当前', valueText: Number.isFinite(currentStats.rof) ? `${fmtTrim(currentStats.rof, 2)} 秒` : '—' },
+      { key: 'minr', label: '最小射程 · 当前', valueText: Number.isFinite(currentStats.minr) ? fmtTrim(currentStats.minr, 2) : '—' },
     );
   }
 
@@ -307,7 +306,7 @@ export function buildBuildingPeakPortraitView({
     cells,
     geometry,
     extraStats,
-    dockNote: building.id === ORDINARY_DOCK_ID ? '普通船坞的目录记录为攻击 3、射程 6，不代表能够开火。' : null,
+    dockNote: building.id === ORDINARY_DOCK_ID ? '普通船坞在黑暗时代或未驻扎渔船时不开火。每驻扎 1 艘渔船多射 1 箭，封建时代最多 3 箭，城堡时代最多 4 箭，帝王时代最多 5 箭。铁匠铺科技可提高攻击力，射程固定为 6。马来升级后请查看巨港页。' : null,
     singleCivNote: isSingleCiv ? `仅${singleOwnerZh ?? '单一文明'}可建，不作跨文明对照` : null,
     losNotice,
     hasGap: !isSingleCiv && plottableCount < 7,

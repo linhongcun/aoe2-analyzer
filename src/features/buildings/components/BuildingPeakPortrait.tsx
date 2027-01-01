@@ -9,6 +9,7 @@ import type { Building } from '../../../domain/types';
 import { AgePicker, buildAgeOptions, type AgeNum } from '../../../shared/ui/AgePicker';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { radioKeyboard } from '../../../shared/ui/radioKeyboard';
+import { NumWrappedText } from '../../../shared/ui/widgets';
 import { BuildingArmourDetails } from './BuildingArmourDetails';
 import { BuildingAttackDetails } from './BuildingAttackDetails';
 import { BuildingPeakRadarSvg } from './BuildingPeakRadarSvg';
@@ -258,7 +259,7 @@ export function BuildingPeakPortrait({
           <p>当前为 {civZh} 在{AGE_ZH[age] ?? `第 ${age} 时代`}的无自选科技模型：已计入该时代自动效果、文明被动与本方常驻团队加成各一次，未计自选科技、外部队友、驻军或目标护甲。</p>
         </div>
       )}
-      {notices.map(([dt, text]) => <p key={dt} className="bd-inline-notice" data-t={dt}>{text}</p>)}
+      {notices.map(([dt, text]) => <p key={dt} className="bd-inline-notice" data-t={dt}>{dt === 'dock-note' ? <span><NumWrappedText text={text} /></span> : text}</p>)}
       {treesError && (
         <div className="bd-inline-notice is-warn" role="alert" data-t="trees-error">
           <span>文明数据未能读取，基础属性仍可查。</span>

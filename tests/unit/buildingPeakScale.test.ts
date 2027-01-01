@@ -72,10 +72,10 @@ describe('建筑详情七轴文明峰值引擎全量守恒与标杆', () => {
       else if (g.plottableCount === 5) { fiveIds.push(b.id); expect(g.currentSegments[0]!.axisIndices).toEqual([5, 6, 0, 1, 2]); }
       else if (g.plottableCount === 4) { fourIds.push(b.id); expect(g.currentSegments[0]!.axisIndices).toEqual([6, 0, 1, 2]); }
     }
-    expect([ownership, multiRows, appSlots, naSlots, plotSlots, unplotApp, uniqPeak, multiTie, allTied]).toEqual([1477, 1471, 159, 65, 152, 7, 65, 46, 48]);
+    expect([ownership, multiRows, appSlots, naSlots, plotSlots, unplotApp, uniqPeak, multiTie, allTied]).toEqual([1477, 1471, 161, 63, 154, 7, 65, 47, 49]);
     expect(singleIds.sort((a, b) => a - b)).toEqual([1021, 1189, 1251, 1665, 1734, 1889]);
     expect(under3.sort((a, b) => a - b)).toEqual([50, 487, 792]);
-    expect([sevenIds.sort((a, b) => a - b), fiveIds.length, fourIds.length, houseIds]).toEqual([[79, 82, 109, 234, 235, 236, 1806], 9, 12, [70]]);
+    expect([sevenIds.sort((a, b) => a - b), fiveIds.length, fourIds.length, houseIds]).toEqual([[45, 79, 82, 109, 234, 235, 236, 1806], 8, 12, [70]]);
   });
 
   it('城镇中心 109、城堡 82、房屋 70、船坞 45、城楼 1665、教堂 1806、养鱼场 199 与攻城厂 49 标杆校验', () => {
@@ -110,8 +110,40 @@ describe('建筑详情七轴文明峰值引擎全量守恒与标杆', () => {
     expect([housePeak.expectedCount, housePeak.axes.ma.status, housePeak.axes.gar.peak, housePeak.axes.gar.holders[0]?.civ]).toEqual([55, 'signed-only', 5, 'Khmer']);
     expect(buildBuildingPeakPortraitView({ building: house, baseStats: buildingBase(house), currentStats: buildingBase(house), singleOwnerZh: null, peakModel: housePeak, treesPending: false, treesError: false }).geometry.vertices.find((v) => v.key === 'gar')).toMatchObject({ ratio: 0, x: 130, y: 120 });
 
-    const { peakModel: dockPeak } = getCachedBuildingImperialPeak(CORE_CATALOG, getB(45));
-    expect([dockPeak.axes.atk.applicable, dockPeak.axes.rng.applicable]).toEqual([false, false]);
+    const dock = getB(45), dockBase = buildingBase(dock);
+    const { peakModel: dockPeak } = getCachedBuildingImperialPeak(CORE_CATALOG, dock);
+    expect([dockPeak.axes.atk.applicable, dockPeak.axes.atk.peak, dockPeak.axes.atk.holders.length, dockPeak.axes.rng.applicable, dockPeak.axes.rng.peak, dockPeak.axes.rng.allTied, dockPeak.axes.hp.peak, dockPeak.axes.los.peak]).toEqual([true, 7, 47, true, 6, true, 4356, 22]);
+    const dockLoad = buildBuildingPeakPortraitView({ building: dock, baseStats: dockBase, currentStats: dockBase, singleOwnerZh: null, peakModel: null, treesPending: true, treesError: false });
+    expect([dockLoad.cells.find((c) => c.key === 'atk')!.refStatus, dockLoad.cells.find((c) => c.key === 'rng')!.refStatus]).toEqual(['loading', 'loading']);
+    const britDock = resolveBuildingCondition({ core: CORE, trees: TREES, building: dock, search: '?civ=Britons&age=4&profile=full', surface: 'overview' });
+    const dockView = buildBuildingPeakPortraitView({ building: dock, baseStats: dockBase, currentStats: britDock.currentStats!, singleOwnerZh: null, peakModel: dockPeak, treesPending: false, treesError: false });
+    expect([dockView.geometry.plottableCount, dockView.geometry.shouldFillArea, dockView.hasGap]).toEqual([7, true, false]);
+    expect(dockView.extraStats.map((s) => [s.label, s.valueText])).toEqual([['攻击间隔 · 当前', '3 秒'], ['最小射程 · 当前', '0']]);
+    expect(dockView.dockNote).toBe('普通船坞在黑暗时代或未驻扎渔船时不开火。每驻扎 1 艘渔船多射 1 箭，封建时代最多 3 箭，城堡时代最多 4 箭，帝王时代最多 5 箭。铁匠铺科技可提高攻击力，射程固定为 6。马来升级后请查看巨港页。');
+    expect(dockView.dockNote).not.toContain('不代表能够开火');
+    const dockHtml = renderToStaticMarkup(createElement(BuildingPeakPortrait, {
+      b: dock, civ: 'Britons', invalidCivKind: null, unavailableCivZh: null, singleOwnerEn: null, singleOwnerZh: null, age: 4, minAge: 1, ageAdjustedTo: null, profile: 'full', selectedTechCount: 3, removedTechs: [], portrait: dockView, treesPending: false, treesError: false, armourOpen: false,
+      onArmourOpenChange: () => {}, onSelectBase: () => {}, onSelectFull: () => {}, onSelectAge: () => {}, onClearCiv: () => {}, onRequestChangeCiv: () => {}, onRetryTrees: () => {}, onOpenHolders: () => {},
+    }));
+    const dockNoteMatch = dockHtml.match(/data-t="dock-note"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? '';
+    expect([...dockNoteMatch.matchAll(/class="num nw">([^<]+)</g)].map((m) => m[1])).toEqual(['1 艘渔船', '1 箭', '3 箭', '4 箭', '5 箭', '6']);
+    for (const [age, maxP] of [[1, 0], [2, 3], [3, 4], [4, 5]] as const) {
+      const rank = buildBuildingCivRankBase(CORE_CATALOG, dock, age);
+      expect(rank.visibleCols).toHaveLength(11);
+      expect(rank.entries).toHaveLength(56);
+      for (const e of rank.entries) {
+        const gar = calculateGeneralGarrison(CORE_CATALOG, dock, { civ: e.row.civ, age, techs: [], rows: [] });
+        expect([gar.baseProjectiles, gar.maxProjectiles, e.row.rng]).toEqual([0, maxP, 6]);
+      }
+      if (age === 3) expect(rank.entries.filter((e) => e.row.atk === 6).map((e) => e.row.civ)).toEqual(['Bohemians']);
+      if (age === 4) {
+        expect([rank.entries.filter((e) => e.row.atk === 7).length, rank.entries.filter((e) => e.row.atk === 6).length]).toEqual([47, 9]);
+        const malay = rank.entries.find((e) => e.row.civ === 'Malay')!.row;
+        expect(malay.hp).toBeCloseTo(1980, 6);
+        expect([malay.atk, malay.rng]).toEqual([7, 6]);
+      }
+    }
+    expect(getB(1189).id).toBe(1189);
     expect(resolveBuildingCondition({ core: CORE, trees: TREES, building: getB(1665), search: '?civ=Sicilians&age=4&profile=full', surface: 'overview' }).currentStats!.atk).toBe(12);
     expect([getCachedBuildingImperialPeak(CORE_CATALOG, getB(68)).peakModel.axes.gar.holders[0]?.civ, getCachedBuildingImperialPeak(CORE_CATALOG, getB(2556)).peakModel.axes.gar.holders[0]?.civ]).toEqual(['Gurjaras', 'Tupi']);
     expect(calculateGeneralGarrison(CORE_CATALOG, getB(1806), { civ: 'Georgians', age: 3, techs: [], rows: [{ unitId: 83, count: '1', entry: 'enter' }, { unitId: 285, count: '1', entry: 'deposit' }] })).toMatchObject({ capacity: 10, maxProjectiles: 5, totalProjectiles: 2 });

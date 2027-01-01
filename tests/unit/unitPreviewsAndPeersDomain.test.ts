@@ -4,7 +4,7 @@
  * (#1339 / #1456 / #1811 / #1881 / #1941).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { civByEn, loadCore, loadTrees, type Core } from '../../src/data';
+import { civByEn, civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { ageComparison } from '../../src/domain/ageComparison';
 import { displayUnitAge } from '../../src/domain/availabilityAge';
 import { buildFamilies } from '../../src/domain/family';
@@ -55,6 +55,7 @@ import {
   clampRadarRatio,
   classifyUnitArchetype,
   deriveTechShortEffect,
+  isMultiProjectileUnit,
   RADAR_SCALES,
   STAT_BAR_ATK_MAX,
   statBarScale,
@@ -202,6 +203,62 @@ describe('Unit core preview, portrait radar/DPS & core routes (#1941)', () => {
     const toggled = computeTechToggleOutcome('Franks', fullIds[0]!, new Set(fullIds), 4, fullIds.map((id) => core.techById[id]!), core.techById);
     expect(toggled?.sortedNext).not.toContain(fullIds[0]!);
     expect(knight.id).toBe(38);
+  });
+
+  it('issue 2821: 255x56 全量扫描多弹丸裸 DPS 脚注，区分合法归属与非法跨国输入', () => {
+    const subforms = core.units.filter((u) => u.form).map((owner) => ({ unit: projectSubformUnit(owner, owner.form!), owner }));
+    expect(subforms).toHaveLength(7);
+    const catalog255 = [...core.units.map((unit) => ({ unit, owner: unit })), ...subforms];
+    expect(catalog255).toHaveLength(255);
+    const staticMultiIds = catalog255.filter(({ unit }) => isMultiProjectileUnit(unit)).map(({ unit }) => unit.id);
+    expect(staticMultiIds).toHaveLength(22);
+    expect(subforms.filter(({ unit }) => isMultiProjectileUnit(unit)).map(({ unit }) => unit.id)).toEqual([1980]);
+
+    const fullLegal: string[] = [];
+    const fullIllegal: string[] = [];
+    const bonusLegal: string[] = [];
+    const bonusFallback: string[] = [];
+    const subformDyn: string[] = [];
+    for (const { unit, owner } of catalog255) {
+      if (isMultiProjectileUnit(unit)) continue;
+      for (const civ of civs) {
+        const res = buildUnitCorePreview({ ctx, unit, owner, civ: civ.en, mode: 'full-tech', requestedAge: 4 });
+        const bonusRes = buildUnitCorePreview({ ctx, unit, owner, civ: civ.en, mode: 'civ-bonus', requestedAge: 4 });
+        const key = `${civ.en}:${unit.id}`;
+        const legal = owner.civs.includes(civ.en);
+        if (res.dps.isMultiProjectile) {
+          expect(res.dps.footnote).toBe('按单发主攻击 ÷ 间隔，不含额外弹道');
+          if (unit.formOrigin) subformDyn.push(key);
+          if (legal) {
+            fullLegal.push(key);
+            if (bonusRes.dps.isMultiProjectile) {
+              expect(bonusRes.dps.footnote).toBe('按单发主攻击 ÷ 间隔，不含额外弹道');
+              bonusLegal.push(key);
+            } else {
+              expect(bonusRes.dps.footnote).toBe('单次主攻击 ÷ 攻击间隔');
+              bonusFallback.push(key);
+            }
+          } else {
+            fullIllegal.push(key);
+          }
+        } else if (legal) {
+          expect(bonusRes.dps.isMultiProjectile, key).toBe(false);
+        }
+      }
+    }
+    const expectedFull = [
+      'Armenians:21', 'Armenians:442', 'Armenians:539',
+      'Jurchens:1948',
+      'Khmer:1120', 'Khmer:1122', 'Khmer:279', 'Khmer:542',
+      'Mayans:6', 'Mayans:7',
+      'Shu:1948', 'Shu:24', 'Shu:4', 'Shu:492',
+      'Wu:1942',
+    ];
+    expect(fullLegal.sort()).toEqual(expectedFull);
+    expect(fullIllegal.sort()).toEqual(['Mayans:1010', 'Mayans:1012', 'Mayans:1155']);
+    expect(bonusLegal.sort()).toEqual(['Armenians:21', 'Armenians:442', 'Armenians:539']);
+    expect(bonusFallback).toHaveLength(12);
+    expect(subformDyn).toEqual([]);
   });
 });
 

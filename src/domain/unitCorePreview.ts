@@ -7,6 +7,7 @@ import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled
 import { CIV_TECH_EXTRAS, unitRelicBonus, type CivRelicBonus } from './effects';
 import { formatHp } from './hpFormat';
 import { RES_ZH } from './ratings';
+import { computeSecondaryProjectileExtraCount } from './secondaryProjectileModel';
 import { uniqueBy } from './shared/rankViewHelpers';
 import {
   applicableSimCostTechs,
@@ -347,7 +348,12 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
     valueText: fmtFixed2(simStats.rof),
     delta: rofApplicable ? deltaOf(base.rof, simStats.rof, sourceTotals.scalar.rof, true, unit.id === 331 ? '秒' : ' 秒', 'fixed2') : null,
   };
-  const dps = buildUnitPortraitDps(unit, base, simStats, sourceTotals.scalar.dps, true);
+  const unmodeledSet = applicableUnmodeledTechIds(avail, unit.id, unit.combatAbility ?? 0, unit.chargeType ?? 0, unit.cls);
+  const activeUnmodeled =
+    mode === 'full-tech' ? avail.filter((r) => unmodeledSet.has(r.t.id) && militaryTechAge(civ, r.t.id, r.t.age) <= activeAge).map((r) => r.t.id) : [];
+  const detectIds = mode === 'full-tech' ? [...new Set<number>([...fullSel, ...activeUnmodeled])] : mode === 'custom' ? [...fullSel] : [];
+  const detectTechs = detectIds.map((id) => techById.get(id)).filter((t): t is Tech => t !== undefined);
+  const dps = buildUnitPortraitDps(unit, base, simStats, sourceTotals.scalar.dps, true, computeSecondaryProjectileExtraCount(civ, activeAge, unit, detectTechs) > 0);
   const radar = buildUnitPortraitRadar(unit, base, simStats, dps, true, gridDeltas);
 
   const extendedChanges: UnitCoreExtendedChange[] = [
@@ -388,13 +394,9 @@ export function buildUnitCorePreview(input: UnitCorePreviewInput): UnitCorePrevi
         : { hasTechs: false, techCount: 0, qualifier: '', text: `帝王时代 · 本单位在${civZh}无已建模数值或造价科技` }
       : null;
 
-  const unmodeledSet = applicableUnmodeledTechIds(avail, unit.id, unit.combatAbility ?? 0, unit.chargeType ?? 0, unit.cls);
-  const activeUnmodeled =
-    mode === 'full-tech' ? avail.filter((r) => unmodeledSet.has(r.t.id) && militaryTechAge(civ, r.t.id, r.t.age) <= activeAge).map((r) => r.t.id) : [];
-  const detectIds = mode === 'full-tech' ? [...new Set<number>([...fullSel, ...activeUnmodeled])] : mode === 'custom' ? [...fullSel] : [];
   const relicBonus = unitRelicBonus(civ, unit);
   const unmodeled: UnitCoreUnmodeledItem[] = [
-    ...detectUnitUnmodeled({ unit, civ, age: activeAge, selectedTechs: detectIds.map((id) => techById.get(id)).filter((t): t is Tech => t !== undefined) }).map(
+    ...detectUnitUnmodeled({ unit, civ, age: activeAge, selectedTechs: detectTechs }).map(
       (i) => ({
         kind: 'mechanism' as const,
         pill: i.pill,

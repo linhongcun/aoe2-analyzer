@@ -126,9 +126,10 @@ export function buildUnitPortraitDps(
   cur: Pick<StatSet, 'atk' | 'rof'>,
   dpsTotals: SourceTotals | undefined,
   hasComparison: boolean,
+  hasExtraProjectiles = false,
 ): UnitPortraitDpsView {
   const hasAttack = unitHasAttack(unit),
-    isMulti = isMultiProjectileUnit(unit);
+    isMulti = isMultiProjectileUnit(unit) || hasExtraProjectiles;
   if (!(hasAttack && unit.rof > 0 && base.rof > 0 && cur.rof > 0)) {
     return {
       applicable: false,

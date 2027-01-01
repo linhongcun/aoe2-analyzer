@@ -40,7 +40,7 @@ export function evaluateNavalWaterEcoAxis(
   ctx: CivEvalContext, simCtx: SimContext, age: EvalAge, unitRankCache: UnitRankCache = new Map(),
 ): Record<string, NavalWaterEcoAxisEvidence> {
   const bDock = ctx.core.buildingById[45]!, bHarbor = ctx.core.buildingById[1189]!, t624 = ctx.core.techById[624]!, uFish13 = ctx.core.unitById[13]!;
-  if (buildingRankCategory(bDock) !== 'C') throw new Error(`Expected Dock 45 to be buildingRankCategory C, got ${buildingRankCategory(bDock)}`);
+  if (buildingRankCategory(bDock) !== 'A') throw new Error(`Expected Dock 45 to be buildingRankCategory A, got ${buildingRankCategory(bDock)}`);
 
   const fishBaseline = fishingShipGatherBaseline(ctx.eco);
   const baseFishTrapFood = fishTrapFoodAmount(ctx.eco).base;
