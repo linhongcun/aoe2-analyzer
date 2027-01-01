@@ -273,11 +273,11 @@ export function calculateSiege(
     return unknown('攻方时代无效。');
   }
   if (civ) {
-    if (!DAT.civs[civ]?.dat) return unknown('当前文明的单位可用性或效果数据未核实。');
+    if (!Object.hasOwn(DAT.civs, civ) || !DAT.civs[civ]?.dat) return unknown('当前文明的单位可用性或效果数据未核实。');
     if (!u.civs.includes(civ)) return unknown('所选文明无法训练当前单位，暂不计算。', 'untrainable');
   }
   if (defenderCiv) {
-    if (!DAT.civs[defenderCiv]?.dat) return unknown('当前守方文明的建筑效果数据未核实。');
+    if (!Object.hasOwn(DAT.civs, defenderCiv) || !DAT.civs[defenderCiv]?.dat) return unknown('当前守方文明的建筑效果数据未核实。');
     if (!b.civs.includes(defenderCiv)) return unknown('所选守方文明无法建造当前建筑，暂不计算。', 'unbuildable');
     if (!techCtx?.trees || !techCtx?.techs) return unknown('缺少科技目录或科技树数据，暂不计算守方文明。');
   }

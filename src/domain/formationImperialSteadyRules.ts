@@ -41,7 +41,7 @@ const EPS = 1e-9;
 
 /** 数据驱动读取文明帝王阶段前已生效的被动人口上限加成（ECO.civEco bonus res: 32 add）。 */
 export function resolveImperialSteadyPopCapMilli(civ: string): number {
-  const rows = ECO.civEco[civ] ?? [];
+  const rows = Object.hasOwn(ECO.civEco, civ) ? (ECO.civEco[civ] ?? []) : [];
   let bonus = 0;
   for (const entry of rows) {
     if (entry.source !== 'bonus' || entry.age > 4) continue;
@@ -69,7 +69,7 @@ export function imperialFarmWoodCost(ctx: ProductionContext, civ: string): numbe
     return spec ? spec.woodCost : 0;
   }
   let cost = ctx.core.buildingById[FARM_BUILDING_ID]?.cost.Wood ?? 60;
-  for (const entry of DAT.civs[civ]?.bonus ?? []) {
+  for (const entry of Object.hasOwn(DAT.civs, civ) ? (DAT.civs[civ]?.bonus ?? []) : []) {
     if (entry.age > 4) continue;
     for (const effect of entry.eco) {
       if (effect.a !== 100 && effect.a !== 104) continue;

@@ -60,13 +60,13 @@ function requiredPaidSet(branches: Closure[], needed: number): Closure {
 
 /** Complete count-of prerequisites. Ambiguous alternative paid paths are not selected for the player. */
 export function researchResolver(data: ArmyResearchData, civ: string, age: number, completed: ReadonlySet<number> = new Set()) {
-  const context = data.civs[civ];
+  const context = Object.hasOwn(data.civs, civ) ? data.civs[civ] : undefined;
   const globalDisabled = globalRegionalDisabled(data);
   const disablers = civConditionalDisablers(data, context);
   const memo = new Map<number, Closure>();
   let revision = completed.size;
   const available = (id: number) => {
-    const n = data.nodes[id];
+    const n = Object.hasOwn(data.nodes, id) ? data.nodes[id] : undefined;
     if (!context || !n || (n.civ >= 0 && n.civ !== context.id) || context.disabled.includes(id)) return false;
     return !globalDisabled.has(id) || !!context.enabled?.includes(id);
   };
@@ -76,11 +76,11 @@ export function researchResolver(data: ArmyResearchData, civ: string, age: numbe
       revision = completed.size;
     }
     if (memo.has(id)) return memo.get(id)!;
-    if (!data.nodes[id] || !context) return fail(`研究 t:${id} 身份或文明未知`);
+    const node = Object.hasOwn(data.nodes, id) ? data.nodes[id] : undefined;
+    if (!node || !context) return fail(`研究 t:${id} 身份或文明未知`);
     if (!available(id)) return fail(`研究 t:${id} 在本文明不可用`, 'unavailable');
     if (AGE_BY_TECH[id]) return AGE_BY_TECH[id]! <= age ? ok() : fail('尚未到达所需时代', 'unavailable');
     if (stack.has(id)) return fail(`研究 t:${id} 的前置有循环，未核实`);
-    const node = data.nodes[id]!;
     // Construction is a context prerequisite only; no building/age expenditure is charged.
     if (data.buildingTechs.includes(id)) return ok();
     const next = new Set(stack).add(id);
@@ -220,7 +220,7 @@ export function armyResearchChoices(ctx: ProductionContext, config: ArmyCostConf
 export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig, data = ARMY_RESEARCH): ArmyCostResult {
   const age = Number(config.age);
   const blocked: string[] = [];
-  if (!civByEn(config.civ) || !data.civs[config.civ]) blocked.push('文明无效，请重新选择；原方案已保留。');
+  if (!civByEn(config.civ) || !Object.hasOwn(data.civs, config.civ)) blocked.push('文明无效，请重新选择；原方案已保留。');
   if (!/^[1-4]$/.test(config.age)) blocked.push('时代无效，请重新选择；原方案已保留。');
   const ledger = new Map<string, ResearchEntry>();
   const all = new Set<number>();
@@ -229,7 +229,7 @@ export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig,
   const manualDone = new Set(config.done);
   const badRows = new Map<number, string>();
   // Removing the last row retains a legitimate research-only intention.
-  const targetScope = config.targets.length
+  const targetScope = !blocked.length && config.targets.length
     ? new Set(
         armyResearchChoices(
           ctx,

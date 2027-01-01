@@ -116,7 +116,7 @@ function getCivAgeAvail(
 ): { availEligible: ReadonlySet<number>; availShapeTechs: ReadonlySet<number> } | null {
   if (!Object.isFrozen(ctx.core) || !Object.isFrozen(data.units) || (upgradeData.unitUpgradeTechs && !Object.isFrozen(upgradeData.unitUpgradeTechs))) return null;
   const byKey = nestedWeakMap(civAgeAvailCache, [ctx.core, ctx.trees, data.units, upgradeData.unitUpgradeTechs ?? EMPTY_UPG_KEY], () => new Map<string, { availEligible: ReadonlySet<number>; availShapeTechs: ReadonlySet<number> }>());
-  const key = `${baseConfig.civ}:${baseConfig.age}:${data.civs[baseConfig.civ]?.startingScoutId ?? ''}`;
+  const key = `${baseConfig.civ}:${baseConfig.age}:${(Object.hasOwn(data.civs, baseConfig.civ) ? data.civs[baseConfig.civ]?.startingScoutId : undefined) ?? ''}`;
   let entry = byKey.get(key);
   if (!entry) {
     const availEligible = new Set<number>();
@@ -147,7 +147,7 @@ export function prepareTechFilterReachability(
   status: Record<string, number>,
 ): TechFilterReachability | null {
   const buildingInfo = data.buildings[b.id];
-  const civData = data.civs[config.civ];
+  const civData = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ] : undefined;
   if (!buildingInfo || !civData || !b.civs.includes(config.civ)) return null;
 
   const upgradeData = technologyData(data);

@@ -93,7 +93,7 @@ export function activeDlc(dlc: string): string {
 export function normalizeBrowseFilters(filters: BrowseFilters): BrowseFilters & { sort: BrowseSort } {
   return {
     q: filters.q,
-    ty: filters.ty in TYPE_ZH ? filters.ty : '',
+    ty: Object.hasOwn(TYPE_ZH, filters.ty) ? filters.ty : '',
     dlc: activeDlc(filters.dlc),
     sort: normalizeBrowseSort(filters.sort),
   };
@@ -250,7 +250,7 @@ export function formatRequirementError(condition: RequirementCondition): string 
   return condition.ref.kind === 'unit' ? '找不到该单位，请重新选择。' : '找不到该科技，请重新选择。';
 }
 
-export const typeLabel = (ty: string) => (ty in TYPE_ZH ? TYPE_ZH[ty as CivType] : ty);
+export const typeLabel = (ty: string) => (Object.hasOwn(TYPE_ZH, ty) ? TYPE_ZH[ty as CivType] : ty);
 
 const DESC_COVERED_TYPE_MAP: ReadonlyMap<string, CivType> = new Map([
   ['骑兵', 'cav'],

@@ -1,6 +1,6 @@
 /** 带清晰游戏建筑图标的防御建筑定制选择器（复用 PickerShell 与 useFixedPopover，issue 2636）。 */
 import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { buildingAge } from '../../domain/availabilityAge';
+import { buildingAge, treeBlocks } from '../../domain/availabilityAge';
 import { AGE_ZH } from '../../domain/ratings';
 import { norm, pyMatch } from '../../domain/searchText';
 import type { Building, Trees } from '../../domain/types';
@@ -164,7 +164,7 @@ export function BuildingOptionPicker({
         <div ref={listRef} className="cp-list uop-list" id={lid} role="listbox" aria-label={label} hidden={!filtered.length}>
           {filtered.map((b, idx) => {
             const sel = String(b.id) === value;
-            const bAge = civ && trees.t[civ] ? buildingAge(b, civ, trees) : b.age;
+            const bAge = civ && treeBlocks(trees, civ) ? buildingAge(b, civ, trees) : b.age;
             return (
               <div
                 key={b.id} id={`${lid}-${idx}`} data-idx={idx} data-option-value={String(b.id)} data-building={String(b.id)}

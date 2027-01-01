@@ -1,6 +1,6 @@
 /** issue 2613：4 门控 2D 混编实战次级入口与防御建筑战斗科技交集（零 core.ts 静态边、零 features/duel 导入）。 */
 import { DATA_SOURCES } from '../data/sources';
-import { buildingAge, militaryTechAge } from './availabilityAge';
+import { buildingAge, militaryTechAge, treeBlocks } from './availabilityAge';
 import { BALLISTICS_TECH_ID } from './ballistics';
 import { buildingSimTechs } from './buildingSim';
 import { contactFighterError } from './contactValidate';
@@ -34,7 +34,7 @@ export function collectDefenseBuildingCombatTechIds(
   b: Building,
   civ: string,
 ): number[] {
-  if (!civ || !gctx.trees.t[civ]) return [];
+  if (!civ || !treeBlocks(gctx.trees, civ)) return [];
   const st = civStatus(gctx.trees, civ);
   const byId = new Map<number, Tech>();
 
@@ -114,12 +114,12 @@ export function buildSiegeDuelHref(input: SiegeDuelLinkInput): string | null {
 
   // 门控 2
   if (!DEFENSE_BUILDING_ID_SET.has(building.id)) return null;
-  if (!defenderCiv || !trees.t[defenderCiv]) return null;
+  if (!defenderCiv || !treeBlocks(trees, defenderCiv)) return null;
   if (!building.civs.includes(defenderCiv)) return null;
   if (buildingAge(building, defenderCiv, trees) > defenderAge) return null;
 
   // 门控 3
-  if (!attackerCiv || !trees.t[attackerCiv]) return null;
+  if (!attackerCiv || !treeBlocks(trees, attackerCiv)) return null;
 
   // 门控 4
   if (unit.cls.includes(16) || unit.b === 45) return null;

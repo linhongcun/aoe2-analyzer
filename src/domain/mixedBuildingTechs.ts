@@ -50,7 +50,7 @@ export function collectBuildingCombatTechs(
   b: Building,
   civ: string,
 ): MixedBuildingTechItem[] {
-  if (!civ || !gctx.trees.t[civ]) return [];
+  if (!civ || !Object.hasOwn(gctx.trees.t, civ)) return [];
   const st = civStatus(gctx.trees, civ);
   const byId = new Map<number, { t: Tech; buildingNumeric: boolean; buildingBallistics: boolean; buildingGarrison: boolean; buildingSpecial: boolean }>();
   const ensure = (t: Tech) => {
@@ -228,7 +228,7 @@ export function computeEraMixedCombatTechIdsWithBuildings({
   readonly unitIds: readonly number[];
   readonly buildings?: readonly MixedBuildingInput[];
 }): number[] {
-  if (!civByEn(civ) || !gctx.trees.t[civ]) return [];
+  if (!civByEn(civ) || !Object.hasOwn(gctx.trees.t, civ)) return [];
   const status = civStatus(gctx.trees, civ);
   const rows: MixedFieldUnitEntry[] = unitIds.map((uid) => {
     const resolved = resolveUnitOrForm(gctx.core.units, gctx.core.unitById, uid);

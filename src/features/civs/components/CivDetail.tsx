@@ -133,7 +133,7 @@ function CivReading({ c, techTree: TechTree }: { c: Civ; techTree: TechTreeCompo
         ? location.hash === '#history'
           ? '#patches'
           : location.hash
-        : TAB_ANCHOR[tab]
+        : Object.hasOwn(TAB_ANCHOR, tab) && TAB_ANCHOR[tab]
           ? '#' + TAB_ANCHOR[tab]
           : '';
       return navigate({ pathname: location.pathname, search: next.toString() ? '?' + next : '', hash: nextHash }, { replace: true, state: browseState });

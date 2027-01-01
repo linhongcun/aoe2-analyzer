@@ -284,7 +284,7 @@ function classifyTechOnRow(
   const techMechs = allRowMechs.filter((m) => m.techId === tech.id);
 
   const costs: readonly TrainingCostTech[] =
-    resolved?.training.costs ?? (ctx.trees.t[input.civ] ? applicableTrainingTechs(ctx, owner, input.civ, effAge) : []);
+    resolved?.training.costs ?? (Object.hasOwn(ctx.trees.t, input.civ) ? applicableTrainingTechs(ctx, owner, input.civ, effAge) : []);
   const costItem = costs.find((c) => c.tech.id === tech.id);
   const isNumeric = Boolean(availEntry?.ef);
   const isTrample = isModeledMeleeTrampleTech(unit, tech);

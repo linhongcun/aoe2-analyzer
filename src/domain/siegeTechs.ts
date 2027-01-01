@@ -24,7 +24,7 @@ export function buildTechById(techs: readonly Tech[]): Record<number, Tech> {
 /** 纯数据提取命中当前建筑生存属性（hp/ma/pa/barm/bdr/regenPerMin）的守方防御科技；石墙 117 绝不返回围墙 379。 */
 export function siegeArmorTechs(building: Building, defenderCiv = '', ctx?: SiegeTechContext): SiegeDefenderTech[] {
   if (defenderCiv !== '') {
-    if (!DAT.civs[defenderCiv]?.dat || !building.civs.includes(defenderCiv)) return [];
+    if (!Object.hasOwn(DAT.civs, defenderCiv) || !DAT.civs[defenderCiv]?.dat || !building.civs.includes(defenderCiv)) return [];
     if (!ctx?.techs || !ctx?.trees) return [];
   }
   if (ctx?.techs) {
@@ -58,18 +58,18 @@ export function siegeArmorTechs(building: Building, defenderCiv = '', ctx?: Sieg
 }
 
 function hitsCivTechExtra(u: Unit, civ: string, techEn: string, attackerAge?: SiegeTargetAge, statSet: ReadonlySet<string> = SIEGE_ATTACKER_STATS): boolean {
-  if (!civ) return false;
+  const civExtras = civ && Object.hasOwn(CIV_TECH_EXTRAS, civ) ? CIV_TECH_EXTRAS[civ] : undefined;
   return Boolean(
-    CIV_TECH_EXTRAS[civ]?.[techEn]?.some(
-      (x) => !x.b && x.pred(u) && (attackerAge === undefined || x.age <= attackerAge) && x.fx.some((f) => statSet.has(f.s)),
-    ),
+    civExtras &&
+      Object.hasOwn(civExtras, techEn) &&
+      civExtras[techEn]?.some((x) => !x.b && x.pred(u) && (attackerAge === undefined || x.age <= attackerAge) && x.fx.some((f) => statSet.has(f.s))),
   );
 }
 
 /** issue 2628：判断某攻方科技对冲车是否为纯移速科技（如蒙古操练 Tech 6），供预算榜过滤与 UI 徽章使用。 */
 export function isSiegeSpeedOnlyTech(u: Unit, tech: Tech, civ = '', attackerAge?: SiegeTargetAge): boolean {
   if (!isRamUnitId(u.id)) return false;
-  const entry = DAT.techs[tech.en];
+  const entry = Object.hasOwn(DAT.techs, tech.en) && DAT.techs[tech.en];
   if (!entry) return false;
   const hitsSpd = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => f.s === 'spd'));
   const hitsCombat = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)));
@@ -80,7 +80,7 @@ export function isSiegeSpeedOnlyTech(u: Unit, tech: Tech, civ = '', attackerAge?
 
 /** 判断某攻方科技对该单位是否为纯造价科技（仅降训练造价，不改战斗属性或文明额外攻击效果）。 */
 export function isSiegeCostOnlyTech(u: Unit, tech: Tech, civ = '', attackerAge?: SiegeTargetAge): boolean {
-  const entry = DAT.techs[tech.en];
+  const entry = Object.hasOwn(DAT.techs, tech.en) && DAT.techs[tech.en];
   if (!entry) return false;
   const hitsCombat = entry.combat && entry.rules.some((r) => !r.b && r.t.includes(u.id) && r.fx.some((f) => SIEGE_ATTACKER_STATS.has(f.s)));
   const hitsExtra = hitsCivTechExtra(u, civ, tech.en, attackerAge);
@@ -94,7 +94,7 @@ export function isSiegeCostOnlyTech(u: Unit, tech: Tech, civ = '', attackerAge?:
  */
 export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, attackerAge?: SiegeTargetAge): Tech[] {
   if (!isSiegeCalculableUnit(u)) return [];
-  if (civ && (!DAT.civs[civ]?.dat || !u.civs.includes(civ) || !ctx.trees)) return [];
+  if (civ && (!Object.hasOwn(DAT.civs, civ) || !DAT.civs[civ]?.dat || !u.civs.includes(civ) || !ctx.trees)) return [];
   const techById = buildTechById(ctx.techs);
   const selectedTree = civ && ctx.trees ? civStatus(ctx.trees, civ) : null;
   const treeCache = new Map<string, Record<string, number>>();

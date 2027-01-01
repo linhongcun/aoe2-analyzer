@@ -47,8 +47,8 @@ interface RawSiegeInputs {
 
 function normalizeSiegeInputs(raw: RawSiegeInputs, catalog: SiegeCatalog, options: { explicitAage: boolean }): SiegeDecodeWithTrim {
   const target = catalog.buildings.find((b) => b.id === raw.bldg) ?? catalog.buildings.find((b) => b.id === SIEGE_DEFAULT_BUILDING_ID)!;
-  const civ = DAT.civs[raw.civ]?.dat ? raw.civ : '';
-  const dciv = DAT.civs[raw.dciv]?.dat ? raw.dciv : '';
+  const civ = Object.hasOwn(DAT.civs, raw.civ) && DAT.civs[raw.civ]?.dat ? raw.civ : '';
+  const dciv = Object.hasOwn(DAT.civs, raw.dciv) && DAT.civs[raw.dciv]?.dat ? raw.dciv : '';
   const knownUnit = catalog.units.find((u) => u.id === raw.unit);
   const resolvedUnit = raw.unitIssue === 'ok' && knownUnit ? knownUnit : catalog.units.find((u) => u.id === SIEGE_DEFAULT_UNIT_ID);
   const resolvedUnitId = resolvedUnit ? resolvedUnit.id : SIEGE_DEFAULT_UNIT_ID;
