@@ -235,7 +235,10 @@ describe('科技详情领域引擎：冲突、报价、行内试算、关系、U
   });
 
   it('研究关系、URL 编解码/清洗、跨规则唯一选中（608/199/624）与多加成唯一键（463）', () => {
-    expect(buildTechRelations(CORE.techById[906]!, CORE, '', null, trees)).toMatchObject({ catalogPrevious: { id: 199 }, preIsCatalogOnly: true });
+    expect(buildTechRelations(CORE.techById[906]!, CORE, '', null, trees)).toMatchObject({ catalogPrevious: null, catalogNext: [CORE.techById[65]!], preIsCatalogOnly: false });
+    expect(buildTechRelations(CORE.techById[199]!, CORE, '', null, trees)).toMatchObject({ catalogPrevious: null, catalogNext: [CORE.techById[200]!], preIsCatalogOnly: false });
+    expect(CORE.techs.filter((t) => buildTechRelations(t, CORE, '', null, trees).preIsCatalogOnly)).toEqual([]);
+    expect(buildTechRelations({ ...CORE.techById[906]!, pre: 199 }, CORE, '', null, trees)).toMatchObject({ catalogPrevious: { id: 199 }, preIsCatalogOnly: true });
     const hc = CORE.techById[249]!;
     expect(buildTechRelations(hc, CORE, '', null, trees)).toMatchObject({ isMultiChoice: true, directNeededCount: 2 });
     expect(buildTechRelations(hc, CORE, '', null, trees).directPrereqs).toHaveLength(3);
