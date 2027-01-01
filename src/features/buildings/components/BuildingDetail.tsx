@@ -12,6 +12,7 @@ import { buildingBase } from '../../../domain/buildingSim';
 import { AGE_ZH } from '../../../domain/ratings';
 import { siegeArmorTechs, SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Tech, Unit } from '../../../domain/types';
+import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { CivAvailability } from '../../../shared/ui/CivAvailability';
 import { DetailSource } from '../../../shared/ui/DetailBlocks';
 import type { DetailChapterItem } from '../../../shared/ui/DetailChapterNav';
@@ -93,7 +94,12 @@ export default function BuildingDetail() {
 
   const produced = productionEntries(b.units.map((uid) => core.unitById[uid]).filter((u): u is Unit => !!u), core.fam);
   const techs = b.techs.map((tid) => core.techById[tid]).filter((t): t is Tech => !!t);
-  const prodAvailable = civ ? produced.filter((entry) => unitRowAvailability(entry.u.civs, entry.elite, civ).membership === 'in').length : null;
+  const prodAvailable = civ
+    ? produced.filter((entry) => {
+        const training = trainingAtBuilding(entry.u, b.id);
+        return (training ? rowMembership([training.civs], civ) : unitRowAvailability(entry.u.civs, entry.elite, civ).membership) === 'in';
+      }).length
+    : null;
   const techAvailable = civ ? techs.filter((t) => rowMembership([t.civs], civ) === 'in').length : null;
 
   const peakEntry = showCivRank && trees ? getCachedBuildingImperialPeak({ core, trees }, b) : null;

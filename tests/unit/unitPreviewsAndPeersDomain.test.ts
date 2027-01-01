@@ -6,7 +6,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civByEn, civs, loadCore, loadTrees, type Core } from '../../src/data';
 import { ageComparison } from '../../src/domain/ageComparison';
-import { displayUnitAge } from '../../src/domain/availabilityAge';
+import { displayUnitAge, EARLY_UNIT_AGES, SPEARMAN_UNIT_ID } from '../../src/domain/availabilityAge';
+import { parseSide } from '../../src/domain/duelState';
 import { buildFamilies } from '../../src/domain/family';
 import { formatProductionNumber, ratePerMinute } from '../../src/domain/formatTime';
 import { CUMAN_MERCENARY_KIPCHAK_ID } from '../../src/domain/gameIds';
@@ -65,7 +66,7 @@ import { ECO } from '../../src/data/eco';
 import { evaluateUnitPreviewTools } from '../../src/features/units/logic/unitPreviewTools';
 import { productionBuildings, DEFAULT_PRODUCTION } from '../../src/domain/production';
 import { upgradeComparison } from '../../src/domain/upgradeComparison';
-import { switchSideForm } from '../../src/features/duel/logic/duelSide';
+import { resolve, switchSideForm } from '../../src/features/duel/logic/duelSide';
 import {
   buildCivSwitchTarget,
   buildCoreBaseTarget,
@@ -419,5 +420,47 @@ describe('Unit sustained preview & peer comparisons (#1811 / #1881)', () => {
     expect(computeUnitSustainedPreview({ u: petard, core, trees: null, treesPending: true, canTrain: false, isAlternateForm: false })).toMatchObject({ kind: 'loading', mode: 'generic', productionHref: '/production' });
     expect(computeUnitSustainedPreview({ u: halb, core, trees: null, treesError: true, canTrain: false, isAlternateForm: false })).toMatchObject({ kind: 'error', mode: 'generic', productionHref: '/production' });
     expect(computeUnitSustainedPreview({ u: etg, core, trees: null, treesError: true, context: { en: 'Franks', zh: '法兰克' }, canTrain: false, isAlternateForm: false })).toBeNull();
+  });
+
+  it('unitPreviewTools 放行全部 10 项提前解锁单位双侧 PK，非提前与黑暗长矛兵及原型链键严格 fail-closed', () => {
+    const evalDuel = (unitId: number, civ: string, age: number, oppId: number, oppCiv: string) =>
+      evaluateUnitPreviewTools({ unit: core.unitById[unitId]!, core, trees, treesPending: false, treesError: false, filterCiv: civ, filterAge: String(age), pickedCiv: '', pickedAge: '', pickedOppId: oppId, pickedOppCiv: oppCiv }).duel;
+    const earlyPairs = Object.entries(EARLY_UNIT_AGES).flatMap(([civ, map]) => Object.entries(map).map(([id, age]) => [civ, Number(id), age] as const));
+    expect(earlyPairs).toHaveLength(10);
+    for (const [civ, uid, age] of earlyPairs) {
+      const oppId = age === 2 ? 74 : 38;
+      const oppCiv = 'Britons';
+      for (const [aId, aCiv, bId, bCiv] of [[uid, civ, oppId, oppCiv], [oppId, oppCiv, uid, civ]] as const) {
+        const duel = evalDuel(aId, aCiv, age, bId, bCiv);
+        expect(duel.ready, `${aCiv}:${aId} vs ${bCiv}:${bId}@${age}`).toBe(true);
+        const q = new URLSearchParams(duel.href!.split('?')[1]);
+        const sA = parseSide(q.get('a'), { uid: aId, civ: aCiv, age, techs: 'c' });
+        const sB = parseSide(q.get('b'), { uid: bId, civ: bCiv, age, techs: 'c' });
+        expect([resolve(ctx, core.unitById, sA, aId).u.id, resolve(ctx, core.unitById, sB, bId).u.id, sA.civ, sB.civ, sA.age, sB.age]).toEqual([aId, bId, aCiv, bCiv, age, age]);
+      }
+      if (age === 2) expect(evalDuel(uid, civ, 2, 38, oppCiv).ready, `${civ}:${uid}@2 vs Knight`).toBe(false);
+    }
+    let blockedNonEarly = 0;
+    for (const [eCiv, uid, age] of earlyPairs) {
+      for (const civ of core.unitById[uid]!.civs) {
+        if (civ === eCiv || (EARLY_UNIT_AGES[civ]?.[uid] ?? Infinity) <= age) continue;
+        expect(evalDuel(uid, civ, age, 74, 'Britons').ready, `non-early ${civ}:${uid}@${age}`).toBe(false);
+        expect(evalDuel(74, 'Britons', age, uid, civ).ready, `non-early opp ${civ}:${uid}@${age}`).toBe(false);
+        if (age === 3) {
+          expect(evalDuel(uid, civ, age, 38, 'Britons').ready, `non-early ${civ}:${uid}@${age} vs 38`).toBe(false);
+          expect(evalDuel(38, 'Britons', age, uid, civ).ready, `non-early opp ${civ}:${uid}@${age} vs 38`).toBe(false);
+        }
+        blockedNonEarly++;
+      }
+    }
+    expect(blockedNonEarly).toBe(418);
+    const nonArmSpear = core.unitById[SPEARMAN_UNIT_ID]!.civs.filter((c) => c !== 'Armenians');
+    expect(nonArmSpear).toHaveLength(55);
+    for (const civ of nonArmSpear) expect(evalDuel(SPEARMAN_UNIT_ID, civ, 1, 74, 'Britons').ready, `spear ${civ}`).toBe(false);
+    expect(evalDuel(SPEARMAN_UNIT_ID, 'Armenians', 1, 74, 'Britons').ready).toBe(true);
+    for (const key of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+      const res = evaluateUnitPreviewTools({ unit: core.unitById[283]!, core, trees, treesPending: false, treesError: false, filterCiv: key, filterAge: '3', pickedCiv: key, pickedAge: '', pickedOppId: 38, pickedOppCiv: 'Britons' });
+      expect([res.minAge, res.duel.ready], key).toEqual([core.unitById[283]!.age, false]);
+    }
   });
 });

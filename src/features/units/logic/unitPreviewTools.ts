@@ -1,5 +1,5 @@
 import { civByEn, type Core } from '../../../data';
-import { SPEARMAN_UNIT_ID, trainingUnitAge } from '../../../domain/availabilityAge';
+import { trainingUnitAge } from '../../../domain/availabilityAge';
 import { unitHasNormalAttack } from '../../../domain/duelFighter';
 import { DUEL_NUMERIC_BOUNDS } from '../../../domain/duelParams';
 import { fmtSide, type Mode, type TechSpec } from '../../../domain/duelState';
@@ -82,9 +82,6 @@ export interface UnitPreviewToolsResult {
 
 const FREE_SUMMON_NOTE = '库曼雇佣兵免费召唤。无法独立训练，不提供等资源对战。';
 const UNTRAINABLE_NOTE = '当前条件不能独立训练，请改选文明或时代。';
-
-const duelMinAge = (u: Pick<Unit, 'id' | 'age'>, civ: string): number =>
-  u.id === SPEARMAN_UNIT_ID && civ !== 'Armenians' ? Math.max(u.age, 2) : u.age;
 
 const prodFail = (isTrial: boolean, note: string): UnitProductionToolState => ({
   ready: false, isTrial, civZh: '', ageLabel: '', buildingId: null, buildingName: '',
@@ -254,8 +251,8 @@ export function evaluateUnitPreviewTools(input: UnitPreviewToolsInput): UnitPrev
       if (!oppCivValid) {
         duel = duelFail('请选择可参战的对手和文明。', true, oppUnit);
       } else {
-        const minA = duelMinAge(unit, effectiveCiv);
-        const minB = duelMinAge(oppUnit, oppCivValid);
+        const minA = trainingUnitAge(effectiveCiv, unit.id, unit.age);
+        const minB = trainingUnitAge(oppCivValid, oppUnit.id, oppUnit.age);
         if (effectiveAge !== null && minB > effectiveAge) {
           duel = duelFail(`${oppUnit.zh}的参照时代为${AGE_ZH[minB] ?? minB}，请另选对手。`, true, oppUnit, oppCivValid);
         } else if (effectiveAge !== null && minA > effectiveAge) {
