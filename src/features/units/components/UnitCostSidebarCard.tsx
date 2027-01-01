@@ -59,11 +59,12 @@ export function UnitCostSidebarCard({
   const garrisonSummary = useMemo(() => (trees && garrisonCiv ? unitGarrisonSummary({ core, trees }, u.id, garrisonCiv) : null), [core, trees, u.id, garrisonCiv]);
   const firstGarrisonHost = garrisonSummary?.kind === 'hosts' ? garrisonSummary.rows.find((row) => Boolean(row.href)) : undefined;
 
+  const isSingleTrain = sustainedPreview?.kind === 'single-train';
   const isProdUnready = sustainedPreview?.kind === 'loading' || sustainedPreview?.kind === 'error';
   const productionHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.productionHref : '/production';
-  const trainTotalHref = sustainedPreview?.kind === 'ready' ? sustainedPreview.trainTotalHref : '/production?mode=train-total';
+  const trainTotalHref = sustainedPreview?.kind === 'ready' || sustainedPreview?.kind === 'single-train' ? sustainedPreview.trainTotalHref : '/production?mode=train-total';
   const defaultProductionCiv = sustainedPreview?.kind === 'ready' && sustainedPreview.mode === 'generic' ? sustainedPreview.defaultProductionCiv : null;
-  const sharedDefaultCiv = isProdUnready ? null : (defaultProductionCiv ?? toolLinks.defaultCiv);
+  const sharedDefaultCiv = isProdUnready || isSingleTrain ? null : (defaultProductionCiv ?? toolLinks.defaultCiv);
   const hasSharedDefaultNote = Boolean(sharedDefaultCiv && !alternate);
   const blocked = Boolean(context && !canTrain);
   const isSingleCiv = owner.civs.length === 1;
@@ -154,8 +155,12 @@ export function UnitCostSidebarCard({
           </div>
         ) : (
           <>
-            <Link id="unit-aside-production" className="ds-cta-secondary" data-t="unit-aside-production" aria-describedby={hasSharedDefaultNote ? 'unit-aside-production-default' : undefined} to={productionHref}>持续生产计算</Link>
-            <Link className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>训练总价（数量待填）</Link>
+            {!isSingleTrain && (
+              <Link id="unit-aside-production" className="ds-cta-secondary" data-t="unit-aside-production" aria-describedby={hasSharedDefaultNote ? 'unit-aside-production-default' : undefined} to={productionHref}>持续生产计算</Link>
+            )}
+            <Link id={isSingleTrain ? 'unit-aside-train-total' : undefined} className="ds-cta-secondary" data-t="unit-aside-train-total" to={trainTotalHref}>
+              {isSingleTrain && sustainedPreview.kind === 'single-train' ? <>训练总价（<span className="num nw">{sustainedPreview.trainLimit} 名</span>）</> : '训练总价（数量待填）'}
+            </Link>
             {hasSharedDefaultNote && sharedDefaultCiv && (
               <p id="unit-aside-production-default" className="ud-prod-default ds-text2-xs" data-t="unit-aside-production-default">
                 未选文明，<span className="nw">默认按<span className="ud-prod-default-civ ds-inline-sm"><CivIcon c={sharedDefaultCiv} alt="" />{sharedDefaultCiv.zh}</span>带入；</span><span className="nw">进入后可改选。</span>

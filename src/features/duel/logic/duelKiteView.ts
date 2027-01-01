@@ -10,6 +10,7 @@ import type { SimContext } from '../../../domain/simulator';
 import type { Unit } from '../../../domain/types';
 import { DATA_SOURCES } from '../../../shared/utils/dataInfo';
 import { isUnavail, resolve, type Resolved, type SideState } from './duelSide';
+import { clampHeroCountForMixed } from './duelHeroPolicy';
 import { singleDuelHasModeledSplash } from './friendlyFireView';
 import type { MixedSideView } from './mixedDuel';
 
@@ -28,8 +29,9 @@ export const rawUid = (raw: string | null) => {
   return Number.isSafeInteger(uid) && uid > 0 ? uid : null;
 };
 
-const clampMixedQty = (value: number) => String(Math.max(1, Math.floor(value) || 10));
-const budgetMixedQty = (value: number | null) => (value !== null && Number.isFinite(value) && Math.floor(value) >= 1 ? String(Math.floor(value)) : '');
+const clampMixedQty = (unit: Pick<Unit, 'trainLimit'>, value: number) => String(clampHeroCountForMixed(unit, Math.max(1, Math.floor(value) || 10)));
+const budgetMixedQty = (unit: Pick<Unit, 'trainLimit'>, value: number | null) =>
+  value !== null && Number.isFinite(value) && Math.floor(value) >= 1 ? String(clampHeroCountForMixed(unit, Math.floor(value))) : '';
 
 export function buildEnterMixedParams(
   a: Resolved,
@@ -58,8 +60,8 @@ export function buildEnterMixedParams(
   return encodeMixedDuel({
     rule: MIXED_RULE,
     data: mixedDataVersion(DATA_SOURCES),
-    a: side(a, eq ? budgetMixedQty(counts.cntA) : clampMixedQty(counts.na), kite.a),
-    b: side(b, eq ? budgetMixedQty(counts.cntB) : clampMixedQty(counts.nb), kite.b),
+    a: side(a, eq ? budgetMixedQty(a.owner, counts.cntA) : clampMixedQty(a.owner, counts.na), kite.a),
+    b: side(b, eq ? budgetMixedQty(b.owner, counts.cntB) : clampMixedQty(b.owner, counts.nb), kite.b),
     ...(seed !== undefined ? { seed } : {}),
     ...(keepFfOff ? { friendlyFire: false as const } : {}),
     ...(elevation ? { elevation } : {}),

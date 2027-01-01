@@ -6,13 +6,16 @@ import { DUEL_NUMERIC_META, type DuelNumericError } from '../logic/duelNumericDr
 import { NumericStepper } from './DuelSharedParts';
 
 export function DuelNumericField({
-  fieldKey, label, value, invalid, stepper = false, onChange,
+  fieldKey, label, value, invalid, stepper = false, boundsOverride, describedByError = invalid, describedByExtra, onChange,
 }: {
   fieldKey: DuelNumericKey; label: string; value: string; invalid: boolean; stepper?: boolean;
+  boundsOverride?: { min: number; max: number } | null; describedByError?: boolean; describedByExtra?: string;
   onChange: (key: DuelNumericKey, raw: string) => void;
 }) {
   const meta = DUEL_NUMERIC_META[fieldKey];
-  const bounds = DUEL_NUMERIC_BOUNDS[fieldKey];
+  const baseBounds = DUEL_NUMERIC_BOUNDS[fieldKey];
+  const bounds = boundsOverride ?? baseBounds;
+  const describedBy = [describedByError ? meta.errorId : '', describedByExtra ?? ''].filter(Boolean).join(' ') || undefined;
   const inputClass = invalid ? 'num duel-num-input is-invalid' : 'num duel-num-input';
   return (
     <label>
@@ -29,7 +32,7 @@ export function DuelNumericField({
           decLabel={`减少${label}`}
           incLabel={`增加${label}`}
           invalid={invalid}
-          describedBy={invalid ? meta.errorId : undefined}
+          describedBy={describedBy}
           onChange={(raw) => onChange(fieldKey, raw)}
         />
       ) : (
@@ -42,7 +45,7 @@ export function DuelNumericField({
             className={inputClass}
             value={value}
             aria-invalid={invalid ? 'true' : undefined}
-            aria-describedby={invalid ? meta.errorId : undefined}
+            aria-describedby={describedBy}
             onChange={(e) => onChange(fieldKey, e.target.value)}
           />
         </span>
@@ -83,6 +86,65 @@ export function DuelFieldErrors({ errors }: { errors: readonly DuelNumericError[
         ))}
       </div>
     </div>
+  );
+}
+
+export function DuelHeroBudgetRecoveryCard({
+  block,
+  onApplyPrimary,
+  onApplySecondary,
+  resultElRef,
+  headingRef,
+}: {
+  block: Extract<import('../logic/duelHeroPolicy').DuelHeroBlock, { kind: 'budget' }>;
+  onApplyPrimary: () => void;
+  onApplySecondary: () => void;
+  resultElRef?: (el: HTMLDivElement | null) => void;
+  headingRef?: import('react').RefObject<HTMLHeadingElement>;
+}) {
+  const { primary, secondary, message } = block;
+  return (
+    <section id="duel-res" className="posbox duel-hero-recovery" data-t="duel-hero-budget-block" ref={resultElRef} aria-labelledby="duel-hero-budget-title">
+      <h2 id="duel-hero-budget-title" ref={headingRef} tabIndex={-1} className="duel-hero-recovery-title">
+        群战结果未生成
+      </h2>
+      <p id="duel-hero-budget-reason" className="duel-hero-recovery-reason" role="alert">
+        <Icon name="triangle-alert" className="ic" />
+        <span>{message}</span>
+      </p>
+      <div className="duel-hero-recovery-actions">
+        <div className="duel-hero-recovery-item">
+          <button
+            type="button"
+            className="duel-hero-recovery-btn is-primary"
+            data-t="duel-hero-fix-budget"
+            disabled={!primary.enabled}
+            aria-describedby={!primary.enabled ? 'duel-hero-primary-disabled' : undefined}
+            onClick={() => { if (primary.enabled) onApplyPrimary(); }}
+          >
+            按单英雄等价预算对比
+          </button>
+          {!primary.enabled && (
+            <p id="duel-hero-primary-disabled" className="note duel-hero-disabled-note">{primary.disabledReason}</p>
+          )}
+        </div>
+        <div className="duel-hero-recovery-item">
+          <button
+            type="button"
+            className="duel-hero-recovery-btn"
+            data-t="duel-hero-fix-n"
+            disabled={!secondary.enabled}
+            aria-describedby={!secondary.enabled ? 'duel-hero-secondary-disabled' : undefined}
+            onClick={() => { if (secondary.enabled) onApplySecondary(); }}
+          >
+            {secondary.label}
+          </button>
+          {!secondary.enabled && (
+            <p id="duel-hero-secondary-disabled" className="note duel-hero-disabled-note">{secondary.disabledReason}</p>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

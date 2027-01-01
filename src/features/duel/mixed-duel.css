@@ -310,7 +310,10 @@
 }
 @media (max-width: 374px) {
   #duel .mix-row-inputs { grid-template-columns: minmax(0, 1fr); }
+  #duel .mix-ratio { grid-column: 1 / -1; }
   #duel .mix-qty-stepper { width: 100%; }
+  #duel .mix-ram-gar-grid > * { min-width: 0; }
+  #duel .mix-ram-gar-qty { max-width: 100%; }
 }
 @media (prefers-reduced-motion: no-preference) {
   #duel .mix-techs-chevron { transition: transform 0.15s ease; }

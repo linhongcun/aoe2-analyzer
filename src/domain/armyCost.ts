@@ -31,8 +31,8 @@ export { emptyArmyCost } from './armyCostConfig';
 export type { ArmyCostConfig } from './armyCostConfig';
 export { ARMY_RES, addArmyCost, hasDecimalCost, researchKey, researchPrice };
 export type { ArmyResearchPrice };
-export const researchId = (key: string): number | null =>
-  /^t:(0|[1-9]\d*)$/.test(key) && Number.isSafeInteger(Number(key.slice(2))) ? Number(key.slice(2)) : null;
+const heroLimitOf = (u: Unit | null): number | null => (u && typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null);
+const researchId = (key: string): number | null => /^t:(0|[1-9]\d*)$/.test(key) && Number.isSafeInteger(Number(key.slice(2))) ? Number(key.slice(2)) : null;
 interface Closure {
   ids: Set<number>;
   error: string;
@@ -150,9 +150,8 @@ export interface ArmyTrainingLine {
   /** 已按可解码条目计入但另含未解码资源或条件效果的估算科技名列表（去重）。 */
   estimatedTechs: string[];
 }
-function productionShell(civ: string, age: number, techs: number[] = []) {
-  return { civ, age, techs, rows: [], walk: 0, farm: 0 };
-}
+export { researchId };
+function productionShell(civ: string, age: number, techs: number[] = []) { return { civ, age, techs, rows: [], walk: 0, farm: 0 }; }
 function unitUnlocks(ctx: ProductionContext, civ: string, age: number, unit: Unit): number[] {
   if (productionBuildings(ctx, productionShell(civ, age), unit).length) return [];
   return PRODUCTION_UNLOCK_TECH_IDS.filter((id) => productionBuildings(ctx, productionShell(civ, age, [id]), unit).length);
@@ -402,7 +401,8 @@ export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig,
     incomplete: false,
     lines: config.rows.map((row) => {
       const unit = ctx.core.unitById[row.unit] ?? null;
-      const qtyValue = /^\d+$/.test(row.qty) && +row.qty >= 1 && +row.qty <= 1000 ? +row.qty : null;
+      const parsedQty = /^\d+$/.test(row.qty) ? Number(row.qty) : null;
+      const qtyValue = parsedQty !== null && parsedQty >= 1 && parsedQty <= 1000 ? parsedQty : null;
       const base = {
         unit,
         trainCount: unitTrainCount(unit),
@@ -415,63 +415,61 @@ export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig,
       };
       if (blocked.length) return { ...base, status: 'unavail', reason: '文明或时代无效，原行已保留' };
       if (!unit) return { ...base, status: 'pending', reason: row.unit ? '无法识别单位形态，原行已保留' : '请选择兵种形态' };
-      if (!productionBuildings(ctx, productionShell(config.civ, age, activeTechs), unit).length)
-        return { ...base, status: 'unavail', reason: '当前文明、时代或必要解锁条件下不可训练' };
+      if (!productionBuildings(ctx, productionShell(config.civ, age, activeTechs), unit).length) return { ...base, status: 'unavail', reason: '当前文明、时代或必要解锁条件下不可训练' };
+      const lim = heroLimitOf(unit);
+      if (lim !== null && parsedQty !== null && parsedQty > lim) return { ...base, status: 'badqty', reason: `同场仅限 ${lim} 名，请减少数量。` };
       if (qtyValue === null) return { ...base, status: 'badqty', reason: '新增训练数量须为1–1000的正整数，未计入本行训练费' };
       return { ...base, status: 'ok', reason: '' };
     }),
   };
+  const heroBuckets = new Map<number, { lim: number; name: string; idxs: number[]; sum: number }>();
+  training.lines.forEach((line, idx) => {
+    const lim = line.status === 'unavail' ? null : heroLimitOf(line.unit);
+    if (!line.unit || lim === null) return;
+    const raw = config.rows[idx]!.qty;
+    const qty = line.qtyValue ?? (/^\d+$/.test(raw) ? Number(raw) : 0);
+    const cur = heroBuckets.get(line.unit.id) ?? { lim, name: line.unit.zh, idxs: [], sum: 0 };
+    cur.idxs.push(idx);
+    cur.sum += qty;
+    heroBuckets.set(line.unit.id, cur);
+  });
+  for (const bucket of heroBuckets.values()) {
+    if (bucket.idxs.length < 2 || bucket.sum <= bucket.lim) continue;
+    const dupMsg = bucket.idxs.length === 2 ? `${bucket.name}合计 ${bucket.sum} 名，请删除一行。` : `${bucket.name}合计 ${bucket.sum} 名，请移除重复行。`;
+    for (const idx of bucket.idxs) {
+      const line = training.lines[idx]!;
+      const raw = config.rows[idx]!.qty;
+      line.status = 'badqty';
+      const rq = line.qtyValue ?? (/^\d+$/.test(raw) ? Number(raw) : 0);
+      line.reason = rq > bucket.lim ? `同场仅限 ${bucket.lim} 名，请减少数量。` : dupMsg;
+    }
+  }
   const trainingTotal: Cost = {};
   const sim = makeSimContext(ctx.core.techs, ctx.trees);
   for (const [index, line] of training.lines.entries()) {
     const unit = line.unit;
-    const related = unit
-      ? new Set([
-          ...armyCombatResearch(sim, unit, config.civ, age, data).map((x) => x.t.id),
-          ...armyPopulationResearch(sim, unit, config.civ, age, data).map((t) => t.id),
-          ...applicableTrainingTechs(sim, unit, config.civ, age).map((x) => x.tech.id),
-        ])
-      : new Set<number>();
-    for (const entry of ledger.values())
-      if (entry.id !== null && related.has(entry.id) && !entry.beneficiaries.includes(index)) entry.beneficiaries.push(index);
-    const unknownSelected = [...ledger.values()].some(
-      (e) => e.status === 'invalid' && e.problem !== 'price' && (e.id === null || !data.nodes[e.id] || related.has(e.id!)),
-    );
+    const related = unit ? new Set([...armyCombatResearch(sim, unit, config.civ, age, data).map((x) => x.t.id), ...armyPopulationResearch(sim, unit, config.civ, age, data).map((t) => t.id), ...applicableTrainingTechs(sim, unit, config.civ, age).map((x) => x.tech.id)]) : new Set<number>();
+    for (const entry of ledger.values()) if (entry.id !== null && related.has(entry.id) && !entry.beneficiaries.includes(index)) entry.beneficiaries.push(index);
+    const unknownSelected = [...ledger.values()].some((e) => e.status === 'invalid' && e.problem !== 'price' && (e.id === null || !data.nodes[e.id] || related.has(e.id!)));
     if (unknownSelected) badRows.set(index, '所选研究或其效果未核实，不能确认目标状态单价');
     if (unit && line.status === 'ok' && !badRows.has(index)) {
       // Unlocks/combat actions may contain unrelated resource markers. Only unit-targeted
       // training-cost research belongs in unitCost; unknown cost effects remain blocked there.
-      const techs = applicableTrainingTechs(sim, unit, config.civ, age)
-        .filter(({ tech }) => all.has(tech.id) && ledger.get(researchKey(tech.id))?.problem !== 'identity')
-        .map(({ tech }) => tech);
+      const techs = applicableTrainingTechs(sim, unit, config.civ, age).filter(({ tech }) => all.has(tech.id) && ledger.get(researchKey(tech.id))?.problem !== 'identity').map(({ tech }) => tech);
       const quote = unitCost(unit, config.civ, priceAge(unit.age, age), techs);
       const unknownUndecoded = quote.undecoded.filter((u) => u.attr !== undefined || u.res === undefined || !NON_PRICING_RESOURCE_SET.has(u.res));
       const hasInvalidCostOp = unknownUndecoded.some((u) => u.attr !== undefined || u.res === undefined);
       const appliedIds = new Set(quote.appliedTechs.map((t) => t.id));
-      const canPrice =
-        !quote.discount.unsupported.length &&
-        !hasInvalidCostOp &&
-        (unknownUndecoded.length === 0 || (quote.appliedTechs.length > 0 && unknownUndecoded.every((u) => appliedIds.has(u.techId))));
+      const canPrice = !quote.discount.unsupported.length && !hasInvalidCostOp && (unknownUndecoded.length === 0 || (quote.appliedTechs.length > 0 && unknownUndecoded.every((u) => appliedIds.has(u.techId))));
       if (!canPrice) badRows.set(index, '目标状态训练费用修正未核实');
       else {
         const batches = batchesForQty(line.qtyValue!, line.trainCount);
-        line.billedBatches = batches;
-        line.deliveredQty = deliveredQty(line.qtyValue!, line.trainCount);
-        line.cost = quote.cost;
-        line.subtotal = {};
+        line.billedBatches = batches; line.deliveredQty = deliveredQty(line.qtyValue!, line.trainCount); line.cost = quote.cost; line.subtotal = {};
         for (const r of ARMY_RES) line.subtotal[r] = (quote.cost[r] ?? 0) * batches;
         line.estimatedTechs = [...new Set(unknownUndecoded.map((u) => u.tech))];
       }
     }
-    if (badRows.has(index)) {
-      line.status = 'unavail';
-      line.reason = badRows.get(index)!;
-      line.billedBatches = null;
-      line.deliveredQty = null;
-      line.cost = null;
-      line.subtotal = null;
-      line.estimatedTechs = [];
-    }
+    if (badRows.has(index)) { line.status = 'unavail'; line.reason = badRows.get(index)!; line.billedBatches = null; line.deliveredQty = null; line.cost = null; line.subtotal = null; line.estimatedTechs = []; }
     if (line.subtotal) addArmyCost(trainingTotal, line.subtotal);
   }
   for (const entry of ledger.values()) if (entry.status === 'planned' && entry.cost) addArmyCost(researchTotal, entry.cost);

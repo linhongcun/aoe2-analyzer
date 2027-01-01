@@ -1,7 +1,7 @@
 /**
  * issue 2075：混编单侧防御建筑槽容器（零建筑默认折叠单行轻入口 + 1–3 座紧凑摘要卡 + 超 120 实体警示条）。
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Core } from '../../../data';
 import { MIXED_MAX_BUILDINGS_PER_SIDE, type MixedBuildingInput, type MixedSideInput } from '../../../domain/mixedDuelParams';
 import { SIM2D_MAX_PER_SIDE } from '../../../domain/sim2d/client';
@@ -19,6 +19,7 @@ interface MixedBuildingsSectionProps {
   readonly entityCounts: MixedSideEntityCounts;
   readonly onChangeBuildings: (next: MixedBuildingInput[] | undefined, announcement?: string) => void;
   readonly onJumpTech: (buildingIndex: number, hasMurderHoles: boolean) => void;
+  readonly onDraftInvalidChange?: (slotIndex: number, invalid: boolean) => void;
 }
 
 export function MixedBuildingsSection({
@@ -30,11 +31,20 @@ export function MixedBuildingsSection({
   entityCounts,
   onChangeBuildings,
   onJumpTech,
+  onDraftInvalidChange,
 }: MixedBuildingsSectionProps) {
   const sideLabel = `${side.toUpperCase()} 方`;
   const age = /^[1-4]$/.test(input.age) ? Number(input.age) : 4;
   const buildings = input.buildings ?? [];
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ side: 'a' | 'b'; index: number }>).detail;
+      if (detail && detail.side === side && Number.isInteger(detail.index)) setExpandedIdx(detail.index);
+    };
+    window.addEventListener('mix-expand-bldg', handler);
+    return () => window.removeEventListener('mix-expand-bldg', handler);
+  }, [side]);
 
   const availBuildings = useMemo(
     () => availableDefenseBuildings({ core, trees }, input.civ, age),
@@ -113,6 +123,7 @@ export function MixedBuildingsSection({
             civ={input.civ}
             core={core}
             trees={trees}
+            sideInput={input}
             selectedTechIds={input.techs}
             availableBuildings={availBuildings}
             slotView={slotView}
@@ -120,12 +131,14 @@ export function MixedBuildingsSection({
             onToggleExpand={() => setExpandedIdx((cur) => (cur === i ? null : i))}
             onChange={(nextSlot, msg) => onChangeBuildings(buildings.map((item, k) => (k === i ? nextSlot : item)), msg)}
             onDelete={() => {
+              onDraftInvalidChange?.(i, false);
               const nextList = buildings.filter((_, k) => k !== i);
               setExpandedIdx((cur) => (cur === i ? null : cur !== null && cur > i ? cur - 1 : cur));
               onChangeBuildings(nextList.length ? nextList : undefined, `${sideLabel}已删除第 ${i + 1} 座防御建筑`);
               requestAnimationFrame(() => document.getElementById(`mix-${side}-bldg-add`)?.focus());
             }}
             onJumpTech={onJumpTech}
+            onDraftInvalidChange={onDraftInvalidChange}
           />
         ))}
       </div>

@@ -11,6 +11,9 @@ import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { ArmyLedger } from './ArmyLedger';
 import { ProductionDuelHandoffBar } from './ProductionDuelHandoffBar';
 
+const getHeroTrainLimit = (u: { trainLimit?: number } | null | undefined): number | null =>
+  u && typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null;
+
 const RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 
 function ResourceGrid({ cost, primary = false }: { cost: Cost; primary?: boolean }) {
@@ -41,8 +44,17 @@ export function ArmyResultsPanel({
   const estimatedLines = result?.hasValue ? result.training.lines.filter((l) => l.status === 'ok' && l.estimatedTechs.length > 0) : [];
   const estimatedCount = estimatedLines.length;
   const estimatedTechNames = [...new Set(estimatedLines.flatMap((l) => l.estimatedTechs))];
+  const heroBadLines = (result?.training.lines ?? []).flatMap((line, index) =>
+    getHeroTrainLimit(line.unit) !== null && line.status === 'badqty' && (line.reason.includes('同场仅限') || line.reason.includes('合计'))
+      ? [{ index, reason: line.reason }]
+      : [],
+  );
+  const hasHeroError = !result?.blocked.length && heroBadLines.length > 0;
+  const hasDuplicateHero = heroBadLines.some((item) => item.reason.includes('合计'));
+  const hasSingleHeroOver = heroBadLines.some((item) => item.reason.includes('同场仅限'));
+  const heroAlertText = hasDuplicateHero && !hasSingleHeroOver ? '请移除重复的英雄行。' : `请修正第 ${(heroBadLines[0]?.index ?? 0) + 1} 行数量。`;
   const duelHandoff = useMemo(() => {
-    if (!context || !result || result.blocked.length > 0 || config.rows.length === 0) return null;
+    if (!context || !result || result.blocked.length > 0 || hasHeroError || config.rows.length === 0) return null;
     const simCtx = makeSimContext(context.core.techs, context.trees);
     const parsedAge = /^[1-4]$/.test(config.age) ? Number(config.age) : null;
     return buildArmyCostDuelHandoff({
@@ -55,7 +67,7 @@ export function ArmyResultsPanel({
       ledger: result.ledger,
       dataVersion: mixedDataVersion(DATA_SOURCES),
     });
-  }, [context, config.civ, config.age, config.rows.length, result]);
+  }, [context, config.civ, config.age, config.rows.length, hasHeroError, result]);
   return (
     <div className="army-results">
       <section className="army-card ds-panel">
@@ -75,8 +87,23 @@ export function ArmyResultsPanel({
               <p key={e}>{e}</p>
             ))}
           </div>
+        ) : hasHeroError ? (
+          <div className="train-total-alert ds-grid-sm" role="alert" data-testid="army-cost-hero-alert">
+            <p>{heroAlertText}</p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const target = document.getElementById(`army-qty-${heroBadLines[0]?.index ?? 0}`);
+                target?.scrollIntoView({ block: 'center', behavior: 'auto' });
+                target?.focus({ preventScroll: true });
+              }}
+            >
+              返回修改
+            </button>
+          </div>
         ) : null}
-        {!result?.hasValue ? (
+        {hasHeroError ? null : !result?.hasValue ? (
           <p className="note">
             {config.rows.length || config.targets.length ? '当前没有可完整计入的项目，请查看各项原因。' : '添加兵种并核对研究状态后查看费用。'}
           </p>
@@ -136,7 +163,7 @@ export function ArmyResultsPanel({
         ))}
         {!result?.ledger.length && <p className="note">暂无研究动作。</p>}
       </section>
-      {result?.partial && (
+      {result?.partial && !hasHeroError && (
         <section className="army-card ds-panel">
           <h2>未计入清单</h2>
           <ul>

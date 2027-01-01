@@ -225,7 +225,8 @@ export function buildPeerDuelSpec(colA: PeerColumn, colB: PeerColumn, unitById: 
   const civB = effOwnerB.civs.includes(civA) ? civA : contextCiv && effOwnerB.civs.includes(contextCiv) ? contextCiv : effOwnerB.civs[0]!;
   const age = Math.max(1, Math.min(4, Math.max(duelMinAge(effOwnerA, civA), duelMinAge(effOwnerB, civB))));
   const techs: TechSpec = age === 4 ? 'f' : 'c';
-  const single = colA.unit.rof <= 0 || colB.unit.rof <= 0 || colA.unit.cls.includes(36) || colB.unit.cls.includes(36);
+  const isLim = (u: Unit) => typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0;
+  const single = colA.unit.rof <= 0 || colB.unit.rof <= 0 || isLim(colA.unit) || isLim(colB.unit);
   const mode: Mode = single ? '1' : 'r';
   const params = new URLSearchParams({
     a: fmtSide({ uid: effUidA, civ: civA, age, ageSet: true, techs }),

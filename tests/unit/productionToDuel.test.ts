@@ -247,7 +247,7 @@ describe('productionToDuel 训练总价费用与造船匠偷注清零及四态�
               civ: c.en,
               age,
               selectedTechIds: [],
-              lines: [{ unit: u, status: 'ok', qtyValue: 10, deliveredQty: 10, trainCount: 1 }],
+              lines: [{ unit: u, status: 'ok', qtyValue: u.trainLimit && u.trainLimit > 0 ? u.trainLimit : 10, deliveredQty: u.trainLimit && u.trainLimit > 0 ? u.trainLimit : 10, trainCount: 1 }],
               dataVersion: DATA_VER,
             });
             if (!h.enabled) continue;

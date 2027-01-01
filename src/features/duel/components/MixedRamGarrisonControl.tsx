@@ -19,6 +19,7 @@ import type { Unit } from '../../../domain/types';
 import { unitAvailable } from '../../../domain/unitAvailability';
 import { projectSubformUnit, resolveUnitOrForm } from '../../../domain/unitForm';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
+import { getMixedHeroTrainLimit, isHeroExhaustedElsewhere, remainingMixedHeroQuota } from '../logic/mixedHeroPolicy';
 import { NumericStepper } from './DuelSharedParts';
 
 const GROUP_LABEL = {
@@ -89,9 +90,23 @@ export function MixedRamGarrisonControl({
   }
 
   const occUnit = garrison && /^[1-9]\d*$/.test(garrison.uid) ? resolveUnitOrForm(core.units, core.unitById, Number(garrison.uid))?.unit : undefined;
+  const occHeroLim = getMixedHeroTrainLimit(occUnit);
+  const ramQty = /^[1-9]\d*$/.test(ramQtyRaw) ? Number(ramQtyRaw) : 0;
+  const effRamQty = Math.max(1, ramQty);
+  const eligibleFiltered: { u: Unit }[] = [];
+  let hiddenHeroName = '';
+  for (const entry of eligibleUnits) {
+    const hLim = getMixedHeroTrainLimit(entry.u);
+    if (hLim !== null && entry.u.id !== occUnit?.id) {
+      if (ramQty >= 2) { if (!hiddenHeroName) hiddenHeroName = entry.u.zh; continue; }
+      if (isHeroExhaustedElsewhere(core, input, entry.u, { kind: 'ram', rowIndex })) continue;
+    }
+    eligibleFiltered.push(entry);
+  }
+  const remQuota = occHeroLim !== null ? remainingMixedHeroQuota(core, input, occUnit, { kind: 'ram', rowIndex }) : null;
+  const maxPerRam = occHeroLim !== null && remQuota !== null ? Math.max(0, Math.floor(remQuota / effRamQty)) : RAM_GARRISON_CAPACITY;
   const occGroup = occUnit ? classifyRamOccupant(occUnit) : null;
   const boosts = Boolean(occUnit && doesRamOccupantBoost(occUnit));
-  const ramQty = /^[1-9]\d*$/.test(ramQtyRaw) ? Number(ramQtyRaw) : 0;
   const perRam = garrison && /^[1-6]$/.test(garrison.qty) ? Number(garrison.qty) : 0;
   const totalOcc = ramQty * perRam;
   const hasError = garErrors.length > 0;
@@ -106,7 +121,7 @@ export function MixedRamGarrisonControl({
             label={`${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台冲车的乘员`}
             value={occUnit}
             civ={input.civ}
-            list={eligibleUnits}
+            list={eligibleFiltered}
             formatLabel={formatUnitLabel}
             optionBadge={(item) => {
               const g = classifyRamOccupant(item);
@@ -115,20 +130,25 @@ export function MixedRamGarrisonControl({
             invalid={hasError}
             describedBy={hasError ? `${prefix}-gar-err-${rowIndex}` : `${prefix}-gar-note-${rowIndex}`}
             onChange={(nextUnit) => {
-              const keepQty = garrison && /^[1-6]$/.test(garrison.qty) ? garrison.qty : '1';
+              const nextLim = getMixedHeroTrainLimit(nextUnit);
+              const keepQty = nextLim !== null
+                ? String(Math.min(nextLim, Math.max(1, Number(garrison?.qty) || 1)))
+                : garrison && /^[1-6]$/.test(garrison.qty) ? garrison.qty : '1';
               onChangeGarrison({ uid: String(nextUnit.id), qty: keepQty });
             }}
           />
         </div>
         <div className="mix-ram-gar-qty">
-          <label htmlFor={`${prefix}-gar-qty-${rowIndex}`}>每台人数（上限 {RAM_GARRISON_CAPACITY} 名）</label>
+          <label htmlFor={`${prefix}-gar-qty-${rowIndex}`}>
+            {occUnit && occHeroLim !== null ? <>每台人数（{occUnit.zh}限 <span className="num nw">{occHeroLim} 名</span>）</> : <>每台人数（上限 <span className="num nw">{RAM_GARRISON_CAPACITY} 名</span>）</>}
+          </label>
           <NumericStepper
             wrapClass="mix-qty-stepper"
             inputId={`${prefix}-gar-qty-${rowIndex}`}
             inputClass="num"
             value={garrison ? garrison.qty : '0'}
             min={garrison ? 1 : 0}
-            max={RAM_GARRISON_CAPACITY}
+            max={occHeroLim !== null ? Math.max(1, maxPerRam) : RAM_GARRISON_CAPACITY}
             decLabel={`减少${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台人数`}
             incLabel={`增加${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台人数`}
             inputAriaLabel={`${side.toUpperCase()} 方第 ${rowIndex + 1} 行每台冲车人数`}
@@ -178,6 +198,9 @@ export function MixedRamGarrisonControl({
             '请选择有效乘员与 1–6 名人数。'
           )}
         </p>
+      )}
+      {hiddenHeroName && !hasError && (
+        <p className="note mix-ram-gar-note">多台冲车不能选{hiddenHeroName}，请减至 <span className="num nw">1 台</span>。</p>
       )}
       <p className="note mix-ram-gar-entities" data-testid={`${prefix}-gar-entities-${rowIndex}`}>{entityLine}</p>
     </div>

@@ -27,7 +27,17 @@ import { ARMY_COST_EXAMPLE_CONFIG, ARMY_COST_EXAMPLE_PROMPT, canShowArmyCostExam
 import { readProductionDrafts, saveArmyCostDraft } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
 import { buildProductionTargets } from './productionTargets';
+import { QtyStepper } from './QtyStepper';
 import './productionModes.css';
+
+const getHeroTrainLimit = (u: { trainLimit?: number } | null | undefined): number | null =>
+  u && typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null;
+const heroQtyOnSwitch = (u: { trainLimit?: number; trainCount?: number }, qty: string): string | undefined => {
+  const lim = getHeroTrainLimit(u);
+  if (lim !== null) return String(lim);
+  const tc = unitTrainCount(u);
+  return tc > 1 && (qty === '' || qty === '1') ? String(tc) : undefined;
+};
 
 export default function ArmyCost({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
   const location = useLocation();
@@ -54,7 +64,8 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
 
   const share = useShareLink({ stateKey: location.search });
   const result = useMemo(() => (context && config && !decoded.dataChanged ? evaluateArmyCost(context, config) : null), [context, config, decoded.dataChanged]);
-  const supplyHref = config && result && !result.blocked.length ? armySupplyHref(config) : null;
+  const hasHeroError = Boolean(result?.training.lines.some((line) => getHeroTrainLimit(line.unit) !== null && line.status === 'badqty' && (line.reason.includes('同场仅限') || line.reason.includes('合计'))));
+  const supplyHref = config && result && !result.blocked.length && !hasHeroError ? armySupplyHref(config) : null;
   const configCiv = config?.civ;
   const configAge = config?.age;
   const units = useMemo(
@@ -122,7 +133,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
       <ToolPageHeader
         className="prod-head" title={PRODUCTION_MODE_LABELS.army} description="从已完成科技起算，补齐阵容要多少训练与研究费？"
         top={<ProductionCrumbs crumb={PRODUCTION_MODE_LABELS.army} legacyTarget={targets.legacy} />} subnav={<ProductionModeNav targets={targets} />}
-        dock={<CalcDock actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: !config || decoded.dataChanged, onClick: copy }]} resultId={editing || !config ? undefined : 'army-result-title'} note={share.status} />}
+        dock={<CalcDock actions={[{ label: '复制方案链接', icon: 'copy', primary: true, disabled: !config || decoded.dataChanged || hasHeroError, onClick: copy }]} resultId={editing || !config ? undefined : 'army-result-title'} note={share.status} />}
       />
       <ProductionTransferBanner
         armySummary={
@@ -218,7 +229,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   {config.rows.map((row, index) => {
                     const unit = context?.core.unitById[row.unit];
                     const line = result?.training.lines[index];
-                    const tc = unitTrainCount(unit), isPair = tc > 1, rowHasError = Boolean(line && line.status !== 'ok' && line.reason);
+                    const tc = unitTrainCount(unit), isPair = tc > 1, heroLim = getHeroTrainLimit(unit), rowHasError = Boolean(line && line.status !== 'ok' && line.reason);
                     const zhLabel = unit?.zh ?? (row.unit ? `未知单位 ${row.unit}` : '选择兵种');
                     return (
                       <article className="army-unit-row" key={index}>
@@ -243,15 +254,33 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                           </button>
                         </div>
                         <div className="army-fields ds-grid-2">
-                          <label>
-                            新增训练数量
-                            <input
-                              aria-label={`兵种 ${index + 1} 数量`} id={`army-qty-${index}`} aria-describedby={rowHasError ? `army-row-error-${index}` : undefined}
-                              className="num" inputMode="numeric" value={row.qty}
-                              aria-invalid={(row.qty !== '' && (!/^\d+$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000)) || undefined}
-                              onChange={(e) => rowEdit(index, { qty: e.target.value })}
-                            />
-                          </label>
+                          {heroLim !== null ? (
+                            <div className="army-field">
+                              <label htmlFor={`army-qty-${index}`}>新增训练数量</label>
+                              <QtyStepper
+                                id={`army-qty-${index}`}
+                                value={row.qty}
+                                bounds={{ min: 1, max: heroLim }}
+                                inputLabel={`兵种 ${index + 1} 数量`}
+                                decrementLabel={`兵种 ${index + 1} 数量减 1`}
+                                incrementLabel={`兵种 ${index + 1} 数量加 1`}
+                                placeholder={`1–${heroLim}`}
+                                invalid={Boolean(line && line.status === 'badqty' && row.qty !== '')}
+                                describedBy={rowHasError ? `army-row-error-${index}` : undefined}
+                                onChange={(qty) => rowEdit(index, { qty })}
+                              />
+                            </div>
+                          ) : (
+                            <label>
+                              新增训练数量
+                              <input
+                                aria-label={`兵种 ${index + 1} 数量`} id={`army-qty-${index}`} aria-describedby={rowHasError ? `army-row-error-${index}` : undefined}
+                                className="num" inputMode="numeric" value={row.qty}
+                                aria-invalid={(row.qty !== '' && (!/^\d+$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000)) || undefined}
+                                onChange={(e) => rowEdit(index, { qty: e.target.value })}
+                              />
+                            </label>
+                          )}
                           <div><span className="note">{isPair ? '目标状态每对单价' : '目标状态单价'}</span>{line?.cost ? <CostView c={line.cost} /> : <span>待核算</span>}</div>
                         </div>
                         {rowHasError && line?.reason && (
@@ -262,6 +291,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                         {line?.subtotal && (
                           <div className="army-line-total ds-wrap">
                             <span>{isPair && line.billedBatches !== null ? <>本行训练费（<span className="num nw">{line.billedBatches} 对</span>）</> : '本行训练费'}</span>
+                            {heroLim !== null && <span className="prod-hero-limit-tag">同场限 <span className="num nw">{heroLim} 名</span></span>}
                             <CostView c={line.subtotal} />
                           </div>
                         )}
@@ -282,12 +312,18 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                       selectedUnitId={picker < config.rows.length ? config.rows[picker]?.unit : undefined}
                       editingRowIndex={picker < config.rows.length ? picker : undefined} onClose={closePicker}
                       onSelect={(u) => {
-                        const index = picker, tc = unitTrainCount(u), defaultQty = String(tc);
+                        const index = picker;
+                        const heroLim = getHeroTrainLimit(u);
+                        const defaultQty = heroLim !== null ? String(heroLim) : String(unitTrainCount(u));
                         update({
                           ...config,
                           rows: index === config.rows.length
                             ? [...config.rows, { unit: u.id, qty: defaultQty }]
-                            : config.rows.map((r, i) => (i === index ? { ...r, unit: u.id, ...(tc > 1 && (r.qty === '' || r.qty === '1') ? { qty: defaultQty } : {}) } : r)),
+                            : config.rows.map((r, i) => {
+                                if (i !== index) return r;
+                                const nextQty = heroQtyOnSwitch(u, r.qty);
+                                return nextQty !== undefined ? { ...r, unit: u.id, qty: nextQty } : { ...r, unit: u.id };
+                              }),
                         });
                         setPicker(null);
                         requestAnimationFrame(() => document.getElementById(`army-qty-${index}`)?.focus());
@@ -302,7 +338,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                   <button type="button" className="btn" ref={addRef} disabled={config.rows.length >= 12 || !context} onClick={() => setPicker(config.rows.length)}>
                     <Icon name="plus" />添加兵种
                   </button>
-                  <p className="note">每行 <span className="nw num">1–1000 名</span>，最多 <span className="nw num">12 行</span>。{config.rows.length >= 12 && '已达行数上限，请删除一行后再添加。'}</p>
+                  <p className="note">常规单位每行 <span className="nw num">1–1000 名</span>，最多 <span className="nw num">12 行</span>。{config.rows.length >= 12 && '已达行数上限，请删除一行后再添加。'}</p>
                   <div className="army-supply-entry">
                     {supplyHref ? <Link className="community-tool-entry" to={supplyHref}>用这些兵种规划持续生产</Link> : <button className="btn" type="button" disabled>用这些兵种规划持续生产</button>}
                     <p className="note">{supplyHref ? '带入原兵种和研究记录。生产建筑与座数在下一页设置。' : '请先准备带兵种、有效文明与时代的当前版本账本。'}</p>

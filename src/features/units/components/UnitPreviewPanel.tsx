@@ -325,8 +325,19 @@ export default function UnitPreviewPanel({
 
         <div className="ec-tool-cards">
           <div className="ec-tool-card" data-testid="unit-tool-production">
-            <div className="ec-tool-card-head"><span className="ec-tool-card-title">持续生产与训练总价</span></div>
-            {tools.production.ready && tools.production.productionHref && tools.production.trainTotalHref ? (
+            <div className="ec-tool-card-head"><span className="ec-tool-card-title">{tools.production.trainLimit ? '单次训练' : '持续生产与训练总价'}</span></div>
+            {tools.production.ready && tools.production.trainLimit && tools.production.trainTotalHref ? (
+              <>
+                <p className="ec-preview-muted">
+                  同场限 <span className="num nw">{tools.production.trainLimit} 名</span>，阵亡后可再训练。
+                </p>
+                <div className="ec-preview-badges">
+                  <Link className="ec-tool-link" to={tools.production.trainTotalHref} onClick={(e) => onOpenTool(entry.familyId, activeUnit.id, tools.production.trainTotalHref!, e)}>
+                    训练总价（<span className="num nw">{tools.production.trainLimit} 名</span>）
+                  </Link>
+                </div>
+              </>
+            ) : tools.production.ready && tools.production.productionHref && tools.production.trainTotalHref ? (
               <>
                 {tools.production.siteOptions.length >= 2 && tools.production.seconds !== null && (
                   <div className="usp-site-block" data-t="preview-site-block">

@@ -359,10 +359,24 @@ export function SupplyRow({ context, row, index, update, onCommitCount, line }: 
   onCommitCount: () => void;
   line?: ProductionLine;
 }) {
-  const { original, setup, unit, buildings, issue, availableBuilding, validCount } = row;
+  const { original, setup, unit, buildings, issue, availableBuilding, validCount, isHeroExempt, trainLimit } = row;
   const composingRef = useRef(false);
   const label = `第 ${index + 1} 行`, id = `army-supply-row-${index}`;
   const sourceCount = /^\d+$/.test(original.qty) && Number(original.qty) >= 1 && Number(original.qty) <= 1000 ? Number(original.qty) : null;
+  if (isHeroExempt) {
+    return (
+      <article className="production-row supply-row is-hero-exempt" aria-labelledby={id + '-title'} data-testid="army-supply-hero-row">
+        <div className="supply-unit">
+          {unit && <UnitIcon u={unit} />}
+          <h3 id={id + '-title'}>
+            <span className="num nw">{label}</span> · {unit?.zh ?? original.unit}
+          </h3>
+          {sourceCount === null ? <small className="note">来源数量待核对</small> : <small className="note">来源 <span className="num nw">{sourceCount} 名</span></small>}
+        </div>
+        <p className="note supply-hero-exempt-note">唯一英雄 · 同场限 <span className="num nw">{trainLimit ?? 1} 名</span>，不计入持续补给</p>
+      </article>
+    );
+  }
   return (
     <article className="production-row supply-row" aria-labelledby={id + '-title'} data-testid="army-supply-row">
       <div className="supply-unit">

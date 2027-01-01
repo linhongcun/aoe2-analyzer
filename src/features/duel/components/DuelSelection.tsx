@@ -77,6 +77,8 @@ export function Side({
   autoSwitchNotice = null,
   onDismissAutoSwitch,
   hideHead = false,
+  hideTransfer = false,
+  heroBlockedBudget = false,
 }: {
   k: 'a' | 'b';
   side: SideState;
@@ -99,6 +101,8 @@ export function Side({
   autoSwitchNotice?: DuelAutoSwitchInfo | null;
   onDismissAutoSwitch?: () => void;
   hideHead?: boolean;
+  hideTransfer?: boolean;
+  heroBlockedBudget?: boolean;
 }) {
   const core = useCore()!;
   const simCtx = useMemo(() => ctx ?? makeSimContext(context.core.techs, context.trees), [ctx, context.core.techs, context.trees]);
@@ -112,7 +116,7 @@ export function Side({
         : null,
     [context, k, side, count],
   );
-  const transferLink = transfer ? (
+  const transferLink = !hideTransfer && transfer ? (
     <Link className="duel-transfer-link" to={'/production?' + encodeTrainTotal(transfer.config)} state={productionTransferState(transfer.notice)} replace={false}>
       <Icon name="calculator" />
       <span>算 {k.toUpperCase()} 方{side.isSubform ? '原单位' : ''}训练总价</span>
@@ -303,7 +307,7 @@ export function Side({
         <RelicCountSelector variant="duel" side={k} value={relics} maxRelics={relicBonus.maxRelics} perRelicAtk={relicBonus.perRelicAtk} maxAtk={relicBonus.maxAtk} ageLocked={side.age < relicBonus.minAge} onChange={onRelicsChange} />
       )}
       <div data-t={`pk-cost-${k}`}>
-        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} budgetMode={budgetMode} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} />
+        <TrainingPrice quote={side.training} sel={side.sel} bud={bud} budgetMode={budgetMode} count={count} batches={batches} trainCount={tc} formOrigin={u.formOrigin} hideOutcome={heroBlockedBudget} />
         <CostDiscountBlock unit={owner.zh} civ={civZh} d={side.disc} />
       </div>
       {time && (

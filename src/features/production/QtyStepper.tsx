@@ -1,4 +1,5 @@
 /** 内联数量步进器（Issue 1281）：保留直接键盘输入，非法手工输入由纯函数确定性恢复。 */
+import { useRef } from 'react';
 import { canStepQuantity, stepQuantity, type QtyStepBounds } from '../../domain/qtyStepper';
 import { Icon } from '../../shared/ui/Icon';
 import './qtyStepper.css';
@@ -31,6 +32,7 @@ export function QtyStepper({
   onChange,
 }: QtyStepperProps) {
   const isInvalid = invalid === true;
+  const committedRef = useRef<string | null>(null);
   return (
     <div className={isInvalid ? 'qty-stepper is-invalid' : 'qty-stepper'}>
       <button
@@ -53,6 +55,19 @@ export function QtyStepper({
         aria-label={inputLabel}
         aria-invalid={isInvalid ? true : undefined}
         aria-describedby={describedBy}
+        onFocus={() => { committedRef.current = value; }}
+        onBlur={() => { committedRef.current = null; }}
+        onKeyDown={(event) => {
+          if (disabled) return;
+          if (event.key === 'Escape' && committedRef.current !== null) {
+            event.preventDefault();
+            onChange(committedRef.current);
+          } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            const delta = event.key === 'ArrowUp' ? 1 : -1;
+            if (canStepQuantity(value, delta, bounds)) onChange(stepQuantity(value, delta, bounds));
+          }
+        }}
         onChange={(event) => onChange(event.target.value)}
       />
       <button

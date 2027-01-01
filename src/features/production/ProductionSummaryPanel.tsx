@@ -76,7 +76,14 @@ export function ProductionSummaryPanel({
           <p>当前方案无法计算，请先修正以下项目：</p>
           {fieldErrorTargets.length > 0 && (
             <div className="production-error-jumps">
-              {fieldErrorTargets.map((target) => <button key={target.id} type="button" className="btn production-error-jump" onClick={() => onJumpError(target)}>{target.label}</button>)}
+              <button type="button" className="btn production-error-jump" onClick={() => onJumpError(fieldErrorTargets[0]!)}>
+                返回修改
+              </button>
+              {fieldErrorTargets.slice(1).map((target) => (
+                <button key={target.id} type="button" className="btn production-error-jump" onClick={() => onJumpError(target)}>
+                  {target.label}
+                </button>
+              ))}
             </div>
           )}
           <ul>{errors.map((e, i) => <li key={i}>{e}</li>)}</ul>

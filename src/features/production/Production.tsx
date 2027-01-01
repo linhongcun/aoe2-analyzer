@@ -51,6 +51,7 @@ import { stripSupplyGtr, useProductionActions } from './useProductionActions';
 import { useProductionFieldReveal } from './useProductionFieldReveal';
 import { useProductionStepHistory, type ProductionFieldJumpTarget } from './useProductionStepHistory';
 import { useRelicRetryFocus } from './useRelicRetryFocus';
+import { evaluateLegacyHeroRows, filterSustainedProductionUnits } from './productionHeroPolicy';
 import './production-workspace.css';
 import './productionSupply.css';
 import './productionModes.css';
@@ -297,8 +298,6 @@ function ProductionBody({
     ],
     [activeFlDraftErrors, activeSdropDraftError],
   );
-  const errors = useMemo(() => [...new Set([...linkErrors, ...result.errors, ...draftErrorList])], [draftErrorList, linkErrors, result.errors]);
-
   useEffect(() => { if (!linkErrors.length && !result.errors.length) saveProductionDraft(config); }, [config, linkErrors.length, result.errors.length]);
 
   const productionTargets = useMemo(
@@ -306,20 +305,24 @@ function ProductionBody({
     [ctx, config, location.search, migration],
   );
   const relicRetryHandlers = useRelicRetryFocus({ relic, expanded: supplyExpanded, search: location.search, summaryTitleId: 'production-summary-title' });
-  const units = useMemo(() => productionUnits(ctx, config), [ctx, config]);
+  const units = useMemo(() => filterSustainedProductionUnits(productionUnits(ctx, config)), [ctx, config]);
+  const heroIssues = useMemo(() => evaluateLegacyHeroRows(ctx, config), [ctx, config]);
+  const heroErrors = useMemo(() => [...heroIssues.values()].map((h) => h.summaryText), [heroIssues]);
+  const errors = useMemo(() => [...new Set([...linkErrors, ...result.errors, ...draftErrorList, ...heroErrors])], [draftErrorList, heroErrors, linkErrors, result.errors]);
   const unitEntries = useMemo(() => units.map((u) => ({ u })), [units]);
   const rowStates = useMemo(
     () => config.rows.map((row, index) => {
       const unit = ctx.core.unitById[row.unit];
+      const heroIssue = heroIssues.get(index);
       const buildings = unit ? productionBuildings(ctx, config, unit) : [];
       return {
-        row, index, unit, buildings,
-        unitInvalid: !units.some((u) => u.id === row.unit),
-        buildingInvalid: !buildings.includes(row.building),
-        countInvalid: !/^\d+$/.test(row.count) || +row.count > BUILDING_LIMIT,
+        row, index, unit, buildings, heroIssue,
+        unitInvalid: !heroIssue && !units.some((u) => u.id === row.unit),
+        buildingInvalid: !heroIssue && !buildings.includes(row.building),
+        countInvalid: !heroIssue && (!/^\d+$/.test(row.count) || +row.count > BUILDING_LIMIT),
       };
     }),
-    [ctx, config, units],
+    [ctx, config, units, heroIssues],
   );
   const rowLines = useMemo(() => matchProductionLines(config, result, rowStates), [config, result, rowStates]);
   const hasInvalidProductionInput = rowStates.some((row) => row.countInvalid) || draftErrorList.length > 0;
@@ -363,6 +366,7 @@ function ProductionBody({
     if (civByEn(config.civ) === undefined) list.push({ id: 'production-civ', label: '修正文明' });
     if (![1, 2, 3, 4].includes(config.age)) list.push({ id: 'production-age', label: '修正时代' });
     for (const s of rowStates) {
+      if (s.heroIssue) list.push({ id: `production-unit-${s.index}`, label: `修正需求 ${s.index + 1} 单位` });
       if (s.unitInvalid) list.push({ id: `production-unit-${s.index}`, label: `修正需求 ${s.index + 1} 单位` });
       if (s.buildingInvalid) list.push({ id: `production-building-${s.index}`, label: `修正需求 ${s.index + 1} 专用生产建筑` });
       if (s.countInvalid) list.push({ id: `production-count-${s.index}`, label: `修正需求 ${s.index + 1} 建筑数量` });

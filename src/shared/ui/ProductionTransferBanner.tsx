@@ -62,7 +62,13 @@ function ProductionModeTransferText({ value }: { value: Extract<ProductionTransf
           </p>
         ))}
         {value.skipped.map((row, i) => (
-          <p key={i}>{row.reason === 'pending' ? '待选行未带入。' : `已跳过${row.name}：${row.reason === 'current' ? '当前不可用' : '目标模式不可选'}。`}</p>
+          <p key={i}>
+            {row.reason === 'pending'
+              ? '待选行未带入。'
+              : row.reason === 'hero'
+                ? `已跳过${row.name}：唯一英雄不持续生产。`
+                : `已跳过${row.name}：${row.reason === 'current' ? '当前不可用' : '目标模式不可选'}。`}
+          </p>
         ))}
         {!value.count && <p>{total ? '训练列表为空。' : '下面是默认方案。'}</p>}
         {value.walk != null && (
@@ -104,7 +110,9 @@ function ProductionModeTransferText({ value }: { value: Extract<ProductionTransf
               {index > 0 ? '、' : ''}
               {row.reason === 'pending'
                 ? '待选行'
-                : `${row.name}（${row.reason === 'current' ? '当前不可用' : `${value.source === 'total' ? '持续生产' : '训练总价'}不可选`}）`}
+                : row.reason === 'hero'
+                  ? `${row.name}（唯一英雄不持续生产）`
+                  : `${row.name}（${row.reason === 'current' ? '当前不可用' : `${value.source === 'total' ? '持续生产' : '训练总价'}不可选`}）`}
             </span>
           ))}
           。{value.source === 'total' && !value.count ? '下面是默认方案。' : ''}

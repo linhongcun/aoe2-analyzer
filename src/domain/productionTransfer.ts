@@ -10,7 +10,7 @@ import { makeSimContext, simTechs } from './simulator';
 import { emptyTrainTotal, evaluateTrainTotal, type TrainTotalConfig } from './trainTotal';
 import type { Unit } from './types';
 
-export interface TransferSkippedRow { name: string; reason: 'current' | 'pending' | 'target'; }
+export interface TransferSkippedRow { name: string; reason: 'current' | 'pending' | 'target' | 'hero'; }
 export interface ProductionContextChange { kind: 'civ' | 'age' | 'both'; fromCiv: string; toCiv: string; fromAge: number; toAge: number; }
 export interface ProductionRestoredLine {
   unitId: number; name: string; qty?: string; buildingId?: number; buildingName?: string;
@@ -64,7 +64,9 @@ export function trainTotalToProduction(ctx: ProductionContext, source: TrainTota
   config.techs = evaluated.techs.filter((c) => c.selected && !c.invalidReason && (c.selectable || c.free)).map((c) => c.id).filter((id) => available.has(id) && !free.has(id));
   const skipped: TransferSkippedRow[] = [];
   for (const [index, line] of evaluated.lines.entries()) {
+    const heroLim = line.unit && typeof line.unit.trainLimit === 'number' && Number.isFinite(line.unit.trainLimit) && line.unit.trainLimit > 0 ? Math.trunc(line.unit.trainLimit) : null;
     if (line.status === 'pending') skipped.push({ name: '', reason: 'pending' });
+    else if (heroLim !== null) skipped.push({ name: line.unit!.zh, reason: 'hero' });
     else if (evaluated.blocked.length || line.status === 'unavail' || !line.unit) skipped.push({ name: line.unit?.zh ?? `单位 ${source.rows[index]!.unit}`, reason: 'current' });
     else {
       const building = productionBuildings(ctx, config, line.unit)[0];
@@ -73,7 +75,8 @@ export function trainTotalToProduction(ctx: ProductionContext, source: TrainTota
     }
   }
   const carried = config.rows.length;
-  if (!carried) config.rows = DEFAULT_PRODUCTION.rows.map((r) => ({ ...r }));
+  const allHeroSkipped = !carried && skipped.length > 0 && skipped.every((s) => s.reason === 'hero');
+  if (!carried && !allHeroSkipped) config.rows = DEFAULT_PRODUCTION.rows.map((r) => ({ ...r }));
   return { config, notice: notice('total', carried, skipped) };
 }
 

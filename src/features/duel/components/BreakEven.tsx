@@ -9,6 +9,7 @@ import type { SimContext } from '../../../domain/simulator';
 import { Icon } from '../../../shared/ui/Icon';
 import { useShareLink } from '../../../shared/ui/useShareLink';
 import { useBreakEven2d, useBreakEvenStageScrollFocus } from '../hooks/useBreakEven2d';
+import { buildBreakEvenHeroLimit } from '../logic/duelHeroPolicy';
 import { breakEvenEntryNote, buildBreakEvenRowViews, buildBreakEvenSnapshot, buildBreakEvenVerdictView, type BreakEvenBattleInput, type BreakEvenSnapshot } from '../logic/breakEven2dView';
 import type { Resolved } from '../logic/duelSide';
 import { BreakEvenHeaderAndVerdicts } from './BreakEvenHeaderAndVerdicts';
@@ -33,9 +34,23 @@ interface QuickJob { readonly sig: string; readonly snapshot: BreakEvenSnapshot;
 interface QuickDone { readonly sig: string; readonly snapshot: BreakEvenSnapshot; readonly r: BreakEvenResult; readonly assumeHitSides: readonly string[] }
 
 export function BreakEven(props: BreakEvenProps) {
+  const heroLimit = buildBreakEvenHeroLimit(props.sideA, props.sideB);
   const scheduleOpenFocus = useBreakEvenStageScrollFocus({ mode: props.mode, currentNa: props.currentNa, nb: props.nb });
-  const onOpen = useCallback((n: number, nb: number) => { scheduleOpenFocus(n, nb); props.onOpen(n, nb); }, [scheduleOpenFocus, props]);
-  return <BreakEvenPanel key={props.mode} {...props} onOpen={onOpen} />;
+  const onOpen = useCallback((n: number, nb: number) => {
+    const safeNb = heroLimit.bMax !== null ? Math.min(heroLimit.bMax, nb) : nb;
+    if (heroLimit.aBlocked || (heroLimit.bMax !== null && safeNb > heroLimit.bMax)) return;
+    scheduleOpenFocus(n, safeNb);
+    props.onOpen(n, safeNb);
+  }, [scheduleOpenFocus, props, heroLimit.aBlocked, heroLimit.bMax]);
+  if (heroLimit.aBlocked) {
+    return (
+      <div className="be-entry" data-t="be-hero-blocked">
+        <p className="note">A 方不能增兵，无法推算盈亏平衡。</p>
+      </div>
+    );
+  }
+  const safeNb = heroLimit.bMax !== null ? Math.min(heroLimit.bMax, props.nb) : props.nb;
+  return <BreakEvenPanel key={props.mode} {...props} nb={safeNb} onOpen={onOpen} />;
 }
 
 function BreakEvenPanel(props: BreakEvenProps) {

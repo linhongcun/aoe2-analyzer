@@ -19,7 +19,7 @@ export function focusElementClearOfChrome(el: HTMLElement): void {
   const topbar = document.querySelector('header.topbar');
   const safeTop = (topbar ? Math.max(0, topbar.getBoundingClientRect().bottom) : 0) + 12;
   const sticky = document.querySelector<HTMLElement>('[data-testid="duel-sticky-result"]');
-  const safeBottom = sticky ? Math.max(0, window.innerHeight - sticky.getBoundingClientRect().top) + 12 : 16;
+  const safeBottom = sticky && getComputedStyle(sticky).position === 'fixed' ? Math.max(0, window.innerHeight - sticky.getBoundingClientRect().top) + 12 : 16;
   const rect = el.getBoundingClientRect();
   if (rect.top < safeTop || rect.bottom > window.innerHeight - safeBottom) {
     const behavior = prefersReducedMotion() ? 'auto' : 'smooth';

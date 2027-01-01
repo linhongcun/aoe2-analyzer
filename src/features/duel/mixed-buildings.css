@@ -116,6 +116,8 @@
   background: var(--color-surface); color: var(--color-text); text-align: center; font-size: var(--fs-sm);
 }
 #duel .mix-bldg-fill-btn { font-weight: 600; }
+#duel .mix-bldg-gar-qty button:disabled { opacity: 0.45; cursor: not-allowed; }
+#duel .mix-bldg-gar-row .mix-field-error { margin-top: 2px; }
 /* —— 2D 回放建筑开关、图例与血条 —— */
 #duel .br-range-toggle {
   min-height: 44px; min-width: 44px; padding: 0 var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-sm);

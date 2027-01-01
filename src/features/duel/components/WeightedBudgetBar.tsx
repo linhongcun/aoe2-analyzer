@@ -15,6 +15,7 @@ export function WeightedBudgetBar({
   cntA,
   cntB,
   hasInputErrors,
+  hideCapControls = false,
   onSelectBudget,
 }: {
   bud: number;
@@ -23,6 +24,7 @@ export function WeightedBudgetBar({
   cntA: number | null;
   cntB: number | null;
   hasInputErrors: boolean;
+  hideCapControls?: boolean;
   onSelectBudget: (nextBud: number) => void;
 }) {
   const readNarrow = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 720px)').matches;
@@ -40,7 +42,7 @@ export function WeightedBudgetBar({
   const hasStone =
     bothAvail &&
     ((A.training.price.cost.Stone ?? 0) > 0 || (B.training.price.cost.Stone ?? 0) > 0);
-  const fitBud = bothAvail
+  const fitBud = bothAvail && !hideCapControls
     ? fit2dWeightedBudget(
         A.training.price.cost,
         unitTrainCount(A.owner),
@@ -107,7 +109,7 @@ export function WeightedBudgetBar({
             </button>
           )}
         </div>
-        {bothAvail && !hasInputErrors && (
+        {bothAvail && !hasInputErrors && !hideCapControls && (
           <span
             className={`wbb-cap-pill ds-pill ${overCap ? 'is-over' : 'is-in'}`}
             data-t="weighted-cap-pill"

@@ -16,6 +16,7 @@ import { PairHintLine } from '../../../shared/ui/PairTrainingHint';
 import { UnitPicker } from '../../../shared/ui/UnitPicker';
 import { NumWrappedText } from '../../../shared/ui/widgets';
 import { mixedRowCivElevationNotes } from '../logic/duelEnvView';
+import { clampSingleHeroEnterQty, getMixedHeroTrainLimit, isHeroExhaustedElsewhere, remainingMixedHeroQuota } from '../logic/mixedHeroPolicy';
 import { selectedTechsOf } from '../logic/duelSide';
 import { formatMixedIdentitySubtitle, type MixedRowView, type MixedSideView } from '../logic/mixedDuel';
 import type { MixedAuraFrontlineHint, MixedRowRoleTag } from '../logic/mixedFormationView';
@@ -59,6 +60,11 @@ export function MixedRowCard({
         ? '本行数值与践踏科技：'
         : '本行数值科技：';
   const tc = owner ? unitTrainCount(owner) : 1;
+  const heroLim = getMixedHeroTrainLimit(owner);
+  const heroRem = heroLim !== null ? remainingMixedHeroQuota(core, input, owner, { kind: 'field', rowIndex: index }) : null;
+  const ramGarHeroLim = state?.ramGarrison?.unit ? getMixedHeroTrainLimit(state.ramGarrison.unit) : null;
+  const qtyMax = heroLim !== null && heroRem !== null ? Math.max(1, heroRem) : ramGarHeroLim !== null ? ramGarHeroLim : 200;
+  const filteredUnits = units.filter((item) => item.u.id === owner?.id || !isHeroExhaustedElsewhere(core, input, item.u, { kind: 'field', rowIndex: index }));
   const statRows: readonly [string, ReactNode, string?][] = r
     ? [
         ['生命值', formatHp(r.F.hp), 'num nw'],
@@ -93,13 +99,16 @@ export function MixedRowCard({
             value={owner}
             civ={input.civ}
             unavailableGroupTitle={civByEn(input.civ) ? `${civByEn(input.civ)!.zh}不可用（选择后需修改本方文明）` : undefined}
-            list={units}
+            list={filteredUnits}
             formatLabel={formatUnitLabel}
             invalid={hasUnitError}
             describedBy={hasUnitError ? `${prefix}-unit-${index}-error` : `${prefix}-identity-${index}`}
             onChange={(unit) => {
               const unitTc = unitTrainCount(unit);
-              const nextQty = unitTc > 1 && (row.qty === '' || row.qty === '1') ? String(unitTc) : undefined;
+              const nextHeroLim = getMixedHeroTrainLimit(unit);
+              const nextQty = nextHeroLim !== null
+                ? String(clampSingleHeroEnterQty(unit, Number(row.qty) || 1))
+                : unitTc > 1 && (row.qty === '' || row.qty === '1') ? String(unitTc) : undefined;
               const clearGar = row.garrison && !isRamUnitId(unit.id);
               onChangeRow({
                 uid: String(unit.id),
@@ -117,7 +126,7 @@ export function MixedRowCard({
             inputClass="num"
             value={row.qty}
             min={1}
-            max={200}
+            max={qtyMax}
             decLabel={`减少${label}第 ${index + 1} 行数量`}
             incLabel={`增加${label}第 ${index + 1} 行数量`}
             inputAriaLabel={`${label}第 ${index + 1} 行数量`}
@@ -141,6 +150,12 @@ export function MixedRowCard({
         </PairHintLine>
       )}
       <p id={`${prefix}-identity-${index}`} className="note mix-identity">{formatMixedIdentitySubtitle(u, row.uid, formatUnitLabel, age, input.civ)}</p>
+      {heroLim !== null && !hasQtyError && (
+        <p className="note mix-hero-cap-note">本方{owner!.zh}限 <span className="num nw">{heroLim} 名</span></p>
+      )}
+      {ramGarHeroLim !== null && state?.ramGarrison?.unit && !hasQtyError && (
+        <p className="note mix-hero-cap-note">乘员为{state.ramGarrison.unit.zh}，限 <span className="num nw">{ramGarHeroLim} 台</span>。</p>
+      )}
       {unitErrorNode}
       {qtyIssueText && <p className="mix-field-error" data-t={`${prefix}-qty-convert-${index}`}>{qtyIssueText}</p>}
       {qtyErrorNode}
