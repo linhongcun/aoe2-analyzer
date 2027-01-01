@@ -1,4 +1,4 @@
-/* 沙盘地图选择、黑森林/游牧试算、安全矿消耗与阿拉伯地图策略推演样式。
+/* 沙盘地图选择、黑森林/游牧试算与安全矿消耗样式。
  * 全部规则限定 #builds.pane，100% 消费 tokens.css 语义令牌，不含 overflow: hidden 护栏防非 Portal CivPicker 裁切。 */
 
 /* —— 四图选择器、来源胶囊与地图参数 —— */
@@ -114,79 +114,6 @@
 #builds.pane .bo-mine-extrap-foot { color: var(--color-muted); }
 #builds.pane .tl-mine-depleted-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--color-bad-soft); color: var(--color-bad); font-size: var(--fs-xs); font-weight: 700; }
 
-/* —— 地图策略外壳、阿拉伯行军/转矿与通用原语 —— */
-#builds.pane .sbx-ms-skeleton { min-height: 56px; margin: var(--space-3) 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
-#builds.pane .sbx-ms-shell { margin: var(--space-3) 0; padding: 0; min-width: 0; color: var(--color-text); }
-#builds.pane .sbx-ms-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); width: 100%; min-height: 56px; padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-lg); background: transparent; color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
-#builds.pane .sbx-ms-toggle:hover { background: var(--color-surface-2); }
-#builds.pane .sbx-ms-toggle-main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-#builds.pane .sbx-ms-toggle-ico { width: 18px; height: 18px; color: var(--color-accent); flex: none; }
-#builds.pane .sbx-ms-toggle-title { font-size: var(--fs-body); font-weight: 700; color: var(--color-text); }
-#builds.pane .sbx-ms-toggle-metrics { flex: 1 1 260px; min-width: 0; font-size: var(--fs-sm); color: var(--color-text-2); line-height: 1.45; }
-#builds.pane .sbx-ms-toggle-metrics strong, #builds.pane .sbx-ms-ctx-sync strong { color: var(--color-text); font-weight: 700; }
-#builds.pane .sbx-ms-toggle-cta { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--color-link); font-size: var(--fs-sm); font-weight: 700; }
-#builds.pane .sbx-ms-toggle-cta .ic, #builds.pane .sbx-ms-btn .ic, #builds.pane .sbx-ms-ghost-btn .ic { width: 16px; height: 16px; flex: none; }
-#builds.pane .sbx-ms-body { padding: 0 var(--space-4) var(--space-4); border-top: 1px solid var(--color-line); min-width: 0; }
-#builds.pane .sbx-ms-panel { display: grid; gap: var(--space-3); padding-top: var(--space-3); min-width: 0; }
-#builds.pane .sbx-ms-panel > * { min-width: 0; }
-#builds.pane .sbx-ms-scout-caveat { margin: 0; padding: 6px 14px 8px; font-size: var(--fs-xs); color: var(--color-muted); border-top: 1px solid var(--color-line); }
-
-#builds.pane .sbx-ms-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-tag); color: var(--color-text-2); font-size: var(--fs-xs); font-weight: 600; line-height: 1.4; }
-#builds.pane .sbx-ms-pill.is-neutral { background: var(--color-surface-2); color: var(--color-muted); }
-#builds.pane .sbx-ms-pill.is-link { background: var(--color-link-soft); border-color: var(--color-link); color: var(--color-link); }
-#builds.pane .sbx-ms-inline-arrow { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
-#builds.pane .sbx-ms-mini-ic { width: 14px; height: 14px; flex: none; vertical-align: -2px; }
-#builds.pane .sbx-ms-muted { margin: 0; font-size: var(--fs-xs); color: var(--color-muted); line-height: 1.5; }
-#builds.pane .sbx-ms-ctl-label { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-2); }
-#builds.pane .sbx-ms-status, #builds.pane .sbx-ms-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-3) 0 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); font-size: var(--fs-sm); color: var(--color-text-2); }
-#builds.pane .sbx-ms-error { border-color: var(--color-bad); border-left: 3px solid var(--color-bad); background: var(--color-bad-soft); color: var(--color-text); }
-#builds.pane .sbx-ms-error > .ic { color: var(--color-bad); width: 18px; height: 18px; flex: none; }
-
-#builds.pane .sbx-ms-ctx-bar { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); min-width: 0; }
-#builds.pane .sbx-ms-ctx-head, #builds.pane .sbx-ms-block-head, #builds.pane .sbx-ms-block-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
-#builds.pane .sbx-ms-ctx-sync { font-size: var(--fs-sm); color: var(--color-text-2); min-width: 0; }
-#builds.pane .sbx-ms-ctx-controls, #builds.pane .sbx-ms-badges, #builds.pane .sbx-ms-reloc-actions, #builds.pane .sbx-ms-reloc-btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--space-2); min-width: 0; }
-#builds.pane .sbx-ms-follow-tag { padding: 2px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-muted); font-size: var(--fs-xs); }
-#builds.pane .sbx-ms-age-picker.agep-inline .agep-radio { min-height: 44px; min-width: 44px; }
-#builds.pane .sbx-ms-phys-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; border-radius: var(--radius-sm); color: var(--color-link); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; }
-#builds.pane .sbx-ms-phys-link:hover { text-decoration: underline; }
-#builds.pane .sbx-ms-phys-link .ic { width: 15px; height: 15px; }
-#builds.pane .sbx-ms-btn, #builds.pane .sbx-ms-ghost-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-decoration: none; cursor: pointer; max-width: 100%; }
-#builds.pane .sbx-ms-btn:hover:not(:disabled), #builds.pane .sbx-ms-ghost-btn:hover:not(:disabled) { border-color: var(--color-accent-border); }
-#builds.pane .sbx-ms-btn.is-primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-#builds.pane .sbx-ms-btn.is-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
-#builds.pane .sbx-ms-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-#builds.pane .sbx-ms-banner { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: var(--fs-xs); line-height: 1.55; color: var(--color-text); min-width: 0; }
-#builds.pane .sbx-ms-banner > .ic { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-#builds.pane .sbx-ms-banner.is-info { border-color: var(--color-link); border-left: 3px solid var(--color-link); background: var(--color-link-soft); }
-#builds.pane .sbx-ms-banner.is-info > .ic { color: var(--color-link); }
-#builds.pane .sbx-ms-banner.is-warn { border-color: var(--color-warn); border-left: 3px solid var(--color-warn); background: var(--color-warn-soft); }
-#builds.pane .sbx-ms-banner.is-warn > .ic { color: var(--color-warn); }
-#builds.pane .sbx-ms-block { display: grid; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); min-width: 0; }
-#builds.pane .sbx-ms-block-head h3 { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--color-text); }
-#builds.pane .sbx-ms-block-foot > .sbx-ms-banner { flex: 1 1 280px; }
-#builds.pane .sbx-ms-hero-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-accent-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
-#builds.pane .sbx-ms-hero-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-#builds.pane .sbx-ms-hero-title { font-size: var(--fs-body); font-weight: 700; color: var(--color-text); }
-#builds.pane .sbx-ms-hero-sub { font-size: var(--fs-xs); color: var(--color-muted); margin-top: 2px; }
-#builds.pane .sbx-ms-hero-metric { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-#builds.pane .sbx-ms-hero-metric strong { font-size: var(--fs-h3); color: var(--color-accent); }
-#builds.pane .sbx-ms-hero-metric span { font-size: var(--fs-xs); color: var(--color-muted); }
-#builds.pane .sbx-ms-unit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-#builds.pane .sbx-ms-unit-card { display: grid; gap: 4px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface-2); min-width: 0; }
-#builds.pane .sbx-ms-unit-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-#builds.pane .sbx-ms-unit-name { display: grid; gap: 1px; min-width: 0; }
-#builds.pane .sbx-ms-unit-name strong { font-size: var(--fs-sm); color: var(--color-text); }
-#builds.pane .sbx-ms-unit-sec { margin-left: auto; font-size: var(--fs-body); color: var(--color-text); }
-#builds.pane .sbx-ms-unit-sub { margin: 0; font-size: var(--fs-xs); color: var(--color-muted); }
-#builds.pane .sbx-ms-hidden-notes { display: grid; gap: 4px; }
-#builds.pane .sbx-ms-dark-ref { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface-2); font-size: var(--fs-xs); color: var(--color-text-2); }
-#builds.pane .sbx-ms-reloc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
-#builds.pane .sbx-ms-reloc-metrics { display: grid; gap: 4px; min-width: 0; flex: 1 1 240px; }
-#builds.pane .sbx-ms-reloc-main { font-size: var(--fs-sm); color: var(--color-text); }
-#builds.pane .sbx-ms-feedback { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--color-link); }
-#builds.pane .sbx-ms-foot-note { padding-top: 2px; }
-
 #builds.pane .sbx-map-card:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* —— 容器与响应式断点（issue 2620：通用独占首行 + 4 图 2x2，实图 36x36） —— */
 @container cbo-start (max-width: 690px) {
@@ -201,12 +128,6 @@
   #builds.pane .sbx-nomad-step-stock { justify-items: start; }
 }
 @media (max-width: 720px) {
-  #builds.pane .bo-mine-grid, #builds.pane .sbx-ms-unit-grid { grid-template-columns: minmax(0, 1fr); }
-  #builds.pane .bo-mine-card, #builds.pane .sbx-ms-toggle { padding: var(--space-3); }
-  #builds.pane .sbx-ms-body { padding: 0 var(--space-3) var(--space-3); }
-  #builds.pane .sbx-ms-reloc-actions, #builds.pane .sbx-ms-reloc-btn-group, #builds.pane .sbx-ms-reloc-actions .sbx-ms-btn, #builds.pane .sbx-ms-block-foot .sbx-ms-btn { width: 100%; }
-}
-@media (max-width: 480px) {
-  #builds.pane .sbx-ms-toggle-metrics { flex-basis: 100%; order: 3; }
-  #builds.pane .sbx-ms-hero-metric { align-items: flex-start; }
+  #builds.pane .bo-mine-grid { grid-template-columns: minmax(0, 1fr); }
+  #builds.pane .bo-mine-card { padding: var(--space-3); }
 }

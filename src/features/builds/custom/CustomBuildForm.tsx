@@ -35,7 +35,6 @@ export function CustomBuildForm({
   onOpenSummary,
   siteDistances,
   mapGoldDefaults,
-  harassmentRevealSignal,
   revealRequest,
   updateDraft,
   setTimelineSetting,
@@ -404,7 +403,6 @@ export function CustomBuildForm({
         core={core}
         siteDistances={siteDistances}
         mapGoldDefaults={mapGoldDefaults}
-        harassmentRevealSignal={harassmentRevealSignal}
         revealRequest={revealRequest}
         updateDraft={updateDraft}
         setTimelineSetting={setTimelineSetting}

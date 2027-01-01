@@ -10,7 +10,7 @@ import { ECO } from '../../src/data/eco';
 import { getMapAvailableMatchSizes, getMapPhysicalModel } from '../../src/data/mapModels';
 import { extractMapGoldRelocateDistances, resolveBuildMapEnv } from '../../src/domain/buildMapEnv';
 import { calculateBreachLedger } from '../../src/domain/mapAnalysisCombat';
-import { createMapAnalysisContext } from '../../src/domain/mapAnalysisTravel';
+import { createMapAnalysisContext } from '../../src/domain/mapTravelCore';
 import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { decodeSiege, encodeSiege } from '../../src/domain/siege';
 import { resolveLivestockUnitFood } from '../../src/domain/mapHerdPresets';

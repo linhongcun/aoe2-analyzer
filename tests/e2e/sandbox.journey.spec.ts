@@ -1,7 +1,7 @@
 /**
  * Sandbox core journey: direct free-planner entry, civ/map environment & legacy link degradation,
  * 5 opening start presets & fail-closed validation, representative civ mechanics, stale edit tracking,
- * and lazy-loaded Arabia map strategy panel / Arena strategy redirect link.
+ * and lightweight Arabia / Arena strategy redirect links with zero legacy panel chunks.
  */
 import {
   expect,
@@ -162,46 +162,42 @@ test('representative civ mechanics & stale edit detection with clean restoration
   await expect(page.getByTestId('cbo-goal-summary')).toContainText('村民');
 });
 
-test('map strategy lazy chunk isolation (Arabia & Arena + relicIncome chunk)', async ({ browser }) => {
-  // 1. Generic map loads zero map-strategy or relicIncome chunks
-  await withIsolatedPage(browser, async (p) => {
-    const reqs: string[] = [];
-    p.on('request', (req) => reqs.push(req.url()));
-    await p.goto('./#/sandbox?v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
-    await expect(p.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
-    await expect(p.getByTestId('sandbox-map-strategy')).toHaveCount(0);
-    expect(reqs.filter((u) => /SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
-  });
+test('map strategy lightweight links & legacy chunk isolation (Generic, Arabia & Arena)', async ({ browser }) => {
+  const legacyChunkRe = /SandboxMapStrategySlot|SandboxArabiaStrategyPanel|SandboxArenaStrategyPanel|\/assets\/relicIncome-/;
+  const cases = [
+    { q: 'v=1&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', testId: null, lead: '', cta: '', href: null, click: false },
+    { q: 'v=1&map=arabia&civ=Spanish&opp=Byzantines&opp=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1', testId: 'sandbox-arabia-strategy-link', lead: '快攻转金、高地、步弓骑兵', cta: '前往阿拉伯战略', href: '#/strategy?map=arabia&topic=feudal-pressure&civ=Spanish', click: true },
+    { q: 'v=1&map=arabia&civ=Generic&age=2&bld=101:1&prod=83:109:1,448:101:1', testId: 'sandbox-arabia-strategy-link', lead: '快攻转金、高地、步弓骑兵', cta: '前往阿拉伯战略', href: '#/strategy?map=arabia&topic=feudal-pressure', click: false },
+    { q: 'v=1&map=arena&civ=Spanish&opp=Byzantines&opp=Franks&bld=101:2&prod=83:109:1,38:101:2', testId: 'sandbox-arena-strategy-link', lead: '圣物争夺、拍堡、直帝', cta: '前往竞技场战略', href: '#/strategy?map=arena&topic=relics&civ=Spanish', click: true },
+  ] as const;
 
-  // 2. Arabia expands on demand without loading Arena or relicIncome
-  await withIsolatedPage(browser, async (p) => {
-    const reqs: string[] = [];
-    p.on('request', (req) => reqs.push(req.url()));
-    await p.goto('./#/sandbox?v=1&map=arabia&civ=Franks&age=2&bld=101:1&prod=83:109:1,448:101:1');
-    await expect(p.getByTestId('sandbox-map-strategy')).toBeVisible({ timeout: 20_000 });
-    expect(reqs.filter((u) => /SandboxArabiaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
-    await p.getByTestId('sbx-ms-toggle').click();
-    await expect(p.getByTestId('arabia-strategy-panel')).toBeVisible();
-    expect(reqs.some((u) => /SandboxArabiaStrategyPanel/.test(u))).toBe(true);
-    expect(reqs.filter((u) => /SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
-  });
-
-  // 3. Arena shows lightweight strategy link without lazy panel chunks, strips opp & routes cleanly
-  await withIsolatedPage(browser, async (p) => {
-    const reqs: string[] = [];
-    p.on('request', (req) => reqs.push(req.url()));
-    await p.goto('./#/sandbox?v=1&map=arena&civ=Spanish&opp=Byzantines&opp=Franks&bld=101:2&prod=83:109:1,38:101:2');
-    const link = p.getByTestId('sandbox-arena-strategy-link');
-    await expect(link).toBeVisible({ timeout: 20_000 });
-    await expect(p.getByTestId('sandbox-map-strategy').or(p.getByTestId('bo-legacy-notice'))).toHaveCount(0);
-    await expect.poll(() => hashParams(p).get('opp')).toBeNull();
-    expect(reqs.filter((u) => /SandboxMapStrategySlot|SandboxArenaStrategyPanel|\/assets\/relicIncome-/.test(u))).toEqual([]);
-    await expect(link).toHaveAttribute('href', '#/strategy?map=arena&topic=relics&civ=Spanish');
-    await expectNoHorizontalOverflow(p);
-    await expectAxeClean(p, { include: '.sbx-origin-bar', tags: SANDBOX_AXE_TAGS });
-    await link.click();
-    await expect(p).toHaveURL(/#\/strategy\?map=arena&topic=relics&civ=Spanish$/);
-  });
+  for (const c of cases) {
+    await withIsolatedPage(browser, async (p) => {
+      const reqs: string[] = [];
+      p.on('request', (req) => reqs.push(req.url()));
+      await p.goto(`./#/sandbox?${c.q}`);
+      await expect(p.locator('.cbo-result')).toBeVisible({ timeout: 20_000 });
+      await expect(p.getByTestId('sandbox-map-strategy').or(p.getByTestId('bo-legacy-notice'))).toHaveCount(0);
+      expect(reqs.filter((u) => legacyChunkRe.test(u))).toEqual([]);
+      if (!c.testId || !c.href) {
+        await expect(p.getByTestId('sandbox-arabia-strategy-link').or(p.getByTestId('sandbox-arena-strategy-link'))).toHaveCount(0);
+        return;
+      }
+      const link = p.getByTestId(c.testId);
+      await expect(link).toBeVisible();
+      await expect(link).toHaveText(c.cta);
+      await expect(link).toHaveAttribute('href', c.href);
+      await expect(p.locator('.sbx-origin-bar', { has: link }).locator('> span').first()).toHaveText(c.lead);
+      await expect.poll(() => hashParams(p).get('opp')).toBeNull();
+      await expectNoHorizontalOverflow(p);
+      await expectAxeClean(p, { include: '.sbx-origin-bar', tags: SANDBOX_AXE_TAGS });
+      if (c.click) {
+        await link.click();
+        await expect(p).toHaveURL(new RegExp(`${c.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+        await expect(p.getByRole('alert')).toHaveCount(0);
+      }
+    });
+  }
 });
 
 test('更多建筑折叠入口：360/390 0-3 座开合、步进不折叠、箭头与标题同行、边缘命中及键盘、1280 对照', async ({ page }) => {

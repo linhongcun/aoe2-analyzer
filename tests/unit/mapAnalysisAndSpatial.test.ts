@@ -20,7 +20,7 @@ import {
   evaluateRangeCoverage,
 } from '../../src/domain/mapAnalysisCombat';
 import { calculateForwardDropLedger } from '../../src/domain/mapForwardDrop';
-import { calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from '../../src/domain/mapAnalysisTravel';
+import { calculateTravelTime, createMapAnalysisContext, MAP_GAME_SPEED_STANDARD } from '../../src/domain/mapTravelCore';
 import type { MapAnalysisContext } from '../../src/domain/mapAnalysisTypes';
 import { resolveMapCalibrationSummary } from '../../src/domain/mapCalibrationSummary';
 import { knownDistanceFromTiles, type UnknownDistanceMetric } from '../../src/domain/mapModel';

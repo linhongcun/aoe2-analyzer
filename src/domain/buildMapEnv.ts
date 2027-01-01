@@ -6,8 +6,7 @@ import { MAP_CATALOG_LITE_BY_ID } from '../data/mapCatalogLite';
 import { getIndexedMapAvailableSizes, getMapModelIndex, MODELED_BUILD_MAP_IDS } from '../data/mapModelsIndex';
 import type { BuildOrder } from './buildOrder';
 import type { SiteDistanceKey, SiteDistances } from './buildSimPhysics';
-import type { DistanceMetric, DistanceTier, EnclosedKind, MapHerdPresetId, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
-import { hasMapHerdChoice } from './mapHerdPresets';
+import type { DistanceMetric, DistanceTier, EnclosedKind, MapPhysicalModel, MapZoneMineralSpec } from './mapModelTypes';
 import { resolveEffectiveForestTier, resolveMapCalibrationLightSummary, resolveMapCalibrationSummary } from './mapCalibrationSummary';
 import { lookupMapModelSync } from './mapSpatial';
 
@@ -357,21 +356,6 @@ export function extractMapGoldRelocateDistances(model: MapPhysicalModel | null, 
     thirdGoldIsOutsideWall,
     thirdSourceLabelZh,
   };
-}
-
-export function buildPureMapModelHref(mapId: string | null | undefined, tier?: DistanceTier, herd?: MapHerdPresetId): string {
-  const id = mapId?.trim();
-  if (!id) return '/maps';
-  const sp = new URLSearchParams({ map: id });
-  if (tier && tier !== 'typical') sp.set('seed', tier);
-  if (herd === 'cow' && (getMapModelIndex(id, '1v1')?.hasHerdChoice || hasMapHerdChoice(lookupMapModelSync(id, '1v1')))) sp.set('herd', 'cow');
-  return `/maps?${sp.toString()}`;
-}
-
-export function clampStrategyAge(age: number): 2 | 3 | 4 {
-  if (age <= 2) return 2;
-  if (age >= 4) return 4;
-  return 3;
 }
 
 export function mapHasWater(mapId: string | null | undefined): boolean {
