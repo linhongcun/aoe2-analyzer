@@ -1,3 +1,4 @@
+import { treeBlocks } from './availabilityAge';
 import type { Trees } from './types';
 
 const civStatusCache = new WeakMap<Trees, Map<string, Record<string, number>>>();
@@ -12,7 +13,7 @@ export function civStatus(trees: Trees, civ: string): Record<string, number> {
   const cached = byCiv.get(civ);
   if (cached) return cached;
   const s: Record<string, number> = {};
-  (trees.t[civ] ?? []).forEach((b) =>
+  (treeBlocks(trees, civ) ?? []).forEach((b) =>
     b[3].forEach((c) => {
       s[c[2] + c[3]] = c[4];
     }),

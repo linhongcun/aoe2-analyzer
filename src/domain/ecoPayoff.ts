@@ -82,6 +82,7 @@ const GATHER_TASK_SCOPE_ZH: Record<string, string> = {
 };
 
 const op = (n: number, kind: string | undefined, v: number) => (kind === 'set' ? v : kind === 'mul' ? n * v : n + v);
+const own = <T>(m: Readonly<Record<PropertyKey, T>>, k: PropertyKey): T | undefined => (Object.hasOwn(m, k) ? m[k] : undefined);
 const unique = (x: string[]) => [...new Set(x)];
 
 type CivEcoTechRecord = NonNullable<typeof eco.civEcoTechs>[string];
@@ -208,7 +209,7 @@ export function payoffAvailable(ctx: ProductionContext, config: Pick<EcoPayoffCo
 
 /** issue 2614：收益页专用免费科技判定（覆盖法兰克 14/13/12、维京 213/249、缅甸伐木、波希米亚采矿）。 */
 export function freePayoffTechs(ctx: ProductionContext, config: Pick<EcoPayoffConfig, 'civ' | 'age'>): Set<number> {
-  const entries = (DAT.civs[config.civ]?.bonus ?? []).filter((r) => r.age <= config.age);
+  const entries = (own(DAT.civs, config.civ)?.bonus ?? []).filter((r) => r.age <= config.age);
   const zeroes = entries.flatMap((r) => r.eco).filter((e) => e.tid !== undefined && e.op === 'set' && e.v === 0);
   const resName: Record<string, string> = { Food: '食物', Wood: '木材', Gold: '黄金', Stone: '石料' };
   return new Set(
@@ -235,7 +236,7 @@ export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: 
     allTime = 1;
   const notes: string[] = [],
     warnings: string[] = [];
-  const rows = [...(eco.civEco[config.civ] ?? [])].filter((r) => r.age <= config.age).sort((a, b) => a.age - b.age);
+  const rows = [...(own(eco.civEco, config.civ) ?? [])].filter((r) => r.age <= config.age).sort((a, b) => a.age - b.age);
   for (const row of rows)
     for (const e of row.effects) {
       if (e.kind === 'res' && e.res === 85) {
@@ -281,7 +282,7 @@ export function payoffResearch(config: Pick<EcoPayoffConfig, 'civ' | 'age'>, t: 
     notes.push('当前时代的城镇中心工作效率');
   }
   const resourceName: Record<string, GatherRes> = { 食物: 'Food', 木材: 'Wood', 黄金: 'Gold', 石料: 'Stone' };
-  for (const row of DAT.civs[config.civ]?.bonus ?? []) {
+  for (const row of own(DAT.civs, config.civ)?.bonus ?? []) {
     if (row.age > config.age) continue;
     for (const e of row.eco)
       if (e.tid === t.id && e.op === 'set' && e.v === 0) {
@@ -350,19 +351,19 @@ function collectMissingPrereqIds(ctx: ProductionContext, id: number, known: Read
 
 export function calculateEcoPayoff(ctx: ProductionContext, config: EcoPayoffConfig): EcoPayoffResult {
   const errors: string[] = [];
-  const target = ctx.core.techById[config.target] ?? null;
+  const target = own(ctx.core.techById, config.target) ?? null;
   const targetCategory = payoffTargetCategory(config.target);
-  const available = payoffAvailable(ctx, config);
-  const allowed = new Set(available.map((t) => t.id));
-  const free = freePayoffTechs(ctx, config);
+  const validCiv = civByEn(config.civ) !== undefined;
+  const allowed = new Set(validCiv ? payoffAvailable(ctx, config).map((t) => t.id) : []);
+  const free = validCiv ? freePayoffTechs(ctx, config) : new Set<number>();
   const known = new Set([...config.known, ...free]);
-  if (civByEn(config.civ) === undefined) errors.push('文明不存在，请重新选择。');
+  if (!validCiv) errors.push('文明不存在，请重新选择。');
   if (![1, 2, 3, 4].includes(config.age)) errors.push('时代无效。');
   if (!isPayoffTargetId(config.target) || !target) errors.push('请选择支持的经济科技作为目标。');
   else if (!allowed.has(config.target)) errors.push(`${target.zh}在当前文明或时代不可用。`);
   for (const id of config.known) {
     if (allowed.has(id)) continue;
-    const knownTech = ctx.core.techById[id];
+    const knownTech = own(ctx.core.techById, id);
     errors.push(knownTech ? `已有科技「${knownTech.zh}」在当前文明或时代不可用。` : `已有科技 ID ${id} 在当前文明或时代不可用。`);
   }
   const checkPre = (id: number, label: string) => {

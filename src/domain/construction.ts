@@ -77,6 +77,7 @@ export interface ConstructionResult {
   rows: ConstructionLine[];
   gather: GatherModel | null;
 }
+const own = <T>(m: Readonly<Record<PropertyKey, T>> | undefined, k: PropertyKey): T | undefined => (m && Object.hasOwn(m, k) ? m[k] : undefined);
 const unique = (ids: number[]) => [...new Set(ids)].sort((a, b) => a - b);
 export { constructionBuildingAge };
 export function constructionBuildings(ctx: ConstructionContext, config: Pick<ConstructionConfig, 'civ' | 'age'>) {
@@ -121,7 +122,7 @@ const GATHER_TECH_IDS: ReadonlySet<number> = new Set(
     .filter(([, tech]) => hasGatherAttrEffect(tech.effects))
     .map(([id]) => Number(id)),
 );
-const shapeTechs = (id: number) => (id === 236 ? [64] : (GARRISON_TECH_DATA.unitUpgradeTechs?.[id] ?? []));
+const shapeTechs = (id: number) => (id === 236 ? [64] : (own(GARRISON_TECH_DATA.unitUpgradeTechs, id) ?? []));
 function shapeTechsWithPrereqs(ctx: ConstructionContext, buildingId: number): Set<number> {
   const ids = new Set<number>();
   const add = (id: number) => {
@@ -160,7 +161,7 @@ export function constructionTechs(ctx: ConstructionContext, config: Construction
   );
 }
 function freeConstructionTechsWithLegal(ctx: ConstructionContext, config: ConstructionConfig, legal: ReadonlySet<number>) {
-  const b = ctx.core.buildingById[config.buildingId];
+  const b = own(ctx.core.buildingById, config.buildingId);
   if (!b) return new Set<number>();
   const rawFree = freeGarrisonTechs(ctx, b, { civ: config.civ, age: config.age, techs: config.techs, rows: [] });
   if (!rawFree.length) return new Set<number>();
@@ -239,9 +240,9 @@ export function calculateConstruction(ctx: ConstructionContext, config: Construc
     gather: null,
   };
   const { errors, warnings, applied } = result;
-  const b = ctx.core.buildingById[config.buildingId],
-    cd = CONSTRUCTION_DATA.civs[config.civ],
-    bd = CONSTRUCTION_DATA.buildings[config.buildingId];
+  const b = own(ctx.core.buildingById, config.buildingId),
+    cd = own(CONSTRUCTION_DATA.civs, config.civ),
+    bd = own(CONSTRUCTION_DATA.buildings, config.buildingId);
   if (!cd || civByEn(config.civ) === undefined) errors.push('文明不存在。');
   if (![1, 2, 3, 4].includes(config.age)) errors.push('时代须为黑暗至帝王时代。');
   if (!b || !bd) errors.push('建筑不存在。');
@@ -274,7 +275,7 @@ export function calculateConstruction(ctx: ConstructionContext, config: Construc
     result.fieldErrors.farm = message;
     errors.push(message);
   }
-  if (config.task !== '' && !(config.task in CONSTRUCTION_TASKS)) errors.push('原采集任务无效。');
+  if (config.task !== '' && !own(CONSTRUCTION_TASKS, config.task)) errors.push('原采集任务无效。');
   if (typeof config.hasTownCenter !== 'boolean') errors.push('请明确是否已完成过首座城镇中心。');
   const legal = legalTechsEntry(ctx, config).ids;
   if (config.techs.length > 200 || unique(config.techs).length !== config.techs.length || config.techs.some((id) => !legal.has(id)))
@@ -429,25 +430,32 @@ export function decodeConstruction(search: string, ctx?: ConstructionContext): {
   for (const key of q.keys()) if (!fields.includes(key) || q.getAll(key).length !== 1) errors.push('方案链接含未知或重复参数。');
   if (fields.some((k) => !q.has(k)) || q.get('cv') !== '1') errors.push('方案链接版本无效或缺少必要参数。');
   const techs = q.get('techs') ?? '';
-  if (techs && !/^\d+(?:,\d+)*$/.test(techs)) errors.push('科技参数格式无效。');
-  if (!/^[1-9]\d{0,5}$/.test(q.get('building') ?? '') || !/^[1-4]$/.test(q.get('age') ?? '') || !/^[01]$/.test(q.get('tc') ?? ''))
+  if (techs && !/^[1-9]\d*(?:,[1-9]\d*)*$/.test(techs)) errors.push('科技参数格式无效。');
+  const buildingRaw = q.get('building') ?? '';
+  const civRaw = q.get('civ') ?? '';
+  const ageRaw = q.get('age') ?? '';
+  const okBuilding = /^[1-9]\d{0,5}$/.test(buildingRaw);
+  const okAge = /^[1-4]$/.test(ageRaw);
+  const age = okAge ? +ageRaw : 3;
+  if (!okBuilding || !okAge || !/^[01]$/.test(q.get('tc') ?? ''))
     errors.push('建筑、时代或首座城镇中心参数无效。');
-  if (!CONSTRUCTION_DATA.buildings[q.get('building') ?? ''] || !CONSTRUCTION_DATA.civs[q.get('civ') ?? '']) errors.push('方案链接的建筑或文明不存在。');
-  const ids = techs ? techs.split(',').map(Number) : [];
+  if (!own(CONSTRUCTION_DATA.buildings, buildingRaw) || !own(CONSTRUCTION_DATA.civs, civRaw)) errors.push('方案链接的建筑或文明不存在。');
+  const rawIds = techs ? techs.split(',').map(Number) : [];
+  const ids = [...new Set(rawIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
   if (ctx) {
-    const legal = legalTechsEntry(ctx, { civ: q.get('civ') ?? '', age: Number(q.get('age')) }).ids;
-    if (ids.some((id) => !legal.has(id))) errors.push('方案链接含当前文明或时代不可用的科技。');
+    const legal = legalTechsEntry(ctx, { civ: civRaw, age }).ids;
+    if (rawIds.some((id) => !legal.has(id))) errors.push('方案链接含当前文明或时代不可用的科技。');
   }
-  if (unique(ids).length !== ids.length || ids.some((id) => !Number.isSafeInteger(id))) errors.push('科技参数重复或超出范围。');
+  if (ids.length !== rawIds.length) errors.push('科技参数重复或超出范围。');
   if (count(q.get('builders') ?? '') === null || count(q.get('baseline') ?? '') === null) errors.push('方案链接的施工人数和基准人数须为 1–200 的整数。');
   if (distance(q.get('walk') ?? '') === null || distance(q.get('farm') ?? '') === null) errors.push('方案链接的采集距离无效。');
   const task = q.get('task') ?? '';
-  if (task !== '' && !(task in CONSTRUCTION_TASKS)) errors.push('采集任务参数无效。');
+  if (task !== '' && !own(CONSTRUCTION_TASKS, task)) errors.push('采集任务参数无效。');
   return {
     config: {
-      buildingId: Number(q.get('building')),
-      civ: q.get('civ') ?? '',
-      age: Number(q.get('age')),
+      buildingId: okBuilding ? +buildingRaw : 70,
+      civ: civRaw,
+      age,
       techs: ids,
       builders: q.get('builders') ?? '',
       baseline: q.get('baseline') ?? '',

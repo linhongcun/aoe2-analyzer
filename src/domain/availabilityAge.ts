@@ -1,4 +1,4 @@
-import type { Building, Tech, Trees } from './types';
+import type { Building, Tech, TreeBlock, Trees } from './types';
 
 /**
  * 固定科技树的建筑行：0/1 为黑暗、2/3 为封建、4/5 为城堡、6/7 为帝王。
@@ -10,17 +10,14 @@ export function treeRowAge(row: number): number {
 }
 
 export function buildingAge(building: Pick<Building, 'id' | 'age'>, civ: string, trees: Trees): number {
-  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
-  const block = Array.isArray(blocks) ? blocks.find((entry) => entry[0] === building.id) : undefined;
+  const block = treeBlocks(trees, civ)?.find((entry) => entry[0] === building.id);
   return block ? treeRowAge(block[1]) : building.age;
 }
 
 /** 固定科技树中该文明已点亮节点的最早行时代；未点亮或无该文明时返回 Infinity。不代替四套科技可用性。 */
 export function treeNodeEarliestAge(trees: Trees, civ: string, kind: 'u' | 't', id: number): number {
-  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
-  if (!Array.isArray(blocks)) return Infinity;
   let earliest = Infinity;
-  for (const block of blocks) {
+  for (const block of treeBlocks(trees, civ) ?? []) {
     for (const cell of block[3]) {
       if (cell[2] === kind && cell[3] === id && cell[4] === 1) {
         const age = treeRowAge(cell[0]);
@@ -33,9 +30,7 @@ export function treeNodeEarliestAge(trees: Trees, civ: string, kind: 'u' | 't', 
 
 /** 固定科技树中该文明指定节点是否已点亮。 */
 export function hasLitTreeNode(trees: Trees, civ: string, kind: 'u' | 't', id: number): boolean {
-  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
-  if (!Array.isArray(blocks)) return false;
-  return blocks.some((block) => block[3].some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
+  return (treeBlocks(trees, civ) ?? []).some((block) => block[3].some((cell) => cell[2] === kind && cell[3] === id && cell[4] === 1));
 }
 
 const litTreeIdsCache = new WeakMap<Trees, Map<string, Set<number>>>();
@@ -51,12 +46,9 @@ export function litTreeIds(trees: Trees, civ: string, kind: 'u' | 't'): Set<numb
   const cached = byKey.get(key);
   if (cached) return cached;
   const ids = new Set<number>();
-  const blocks = Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
-  if (Array.isArray(blocks)) {
-    for (const block of blocks) {
-      for (const cell of block[3]) {
-        if (cell[2] === kind && cell[4] === 1) ids.add(cell[3]);
-      }
+  for (const block of treeBlocks(trees, civ) ?? []) {
+    for (const cell of block[3]) {
+      if (cell[2] === kind && cell[4] === 1) ids.add(cell[3]);
     }
   }
   byKey.set(key, ids);
@@ -140,4 +132,9 @@ export function trainingUnitAge(civ: string, id: number, catalogAge: number, ext
 /** 展示口径：Armenians 长矛兵按黑暗，其他文明按封建；不得用于生产/费用/战斗。登记见 techAvailability.ts。 */
 export function displayUnitAge(id: number, catalogAge: number, civ = ''): number {
   return id === SPEARMAN_UNIT_ID ? (civ === 'Armenians' ? 1 : 2) : catalogAge;
+}
+
+/** 安全读取固定科技树中的文明分块（防原型链键误命中）；缺失时返回 undefined。 */
+export function treeBlocks(trees: Trees, civ: string): readonly TreeBlock[] | undefined {
+  return Object.hasOwn(trees.t, civ) ? trees.t[civ] : undefined;
 }

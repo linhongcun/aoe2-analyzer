@@ -1,4 +1,5 @@
 import type { Core } from '../data';
+import { treeBlocks } from './availabilityAge';
 import { treeAge } from './treeAge';
 import { treeNodeIdentity } from './treeIdentity';
 import type { TreeCell, Trees } from './types';
@@ -26,7 +27,7 @@ function itemType(kind: 'u' | 't', type: string | null | undefined): string {
 }
 
 export function unavailableSummary(trees: Trees, core: Catalog, civ: string): UnavailableSummary | null {
-  const blocks = trees.t[civ];
+  const blocks = treeBlocks(trees, civ);
   if (!blocks) return null;
   const groups = new Map<number, UnavailableGroup>(), groupedCells = new Map<number, TreeCell[]>();
   for (const [id, , , cells] of blocks) {

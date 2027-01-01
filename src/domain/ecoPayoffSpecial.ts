@@ -36,7 +36,7 @@ export function payoffTcWorkRate(civ: string, age: number): number {
   const tcUnitId = TC_BY_AGE[Math.max(0, Math.min(TC_BY_AGE.length - 1, age - 1))] ?? TC_BY_AGE[0]!;
   const target = `unit:${tcUnitId}`;
   let rate = 1;
-  const rows = [...(eco.civEco[civ] ?? [])].filter((r) => r.age <= age).sort((a, b) => a.age - b.age);
+  const rows = [...(Object.hasOwn(eco.civEco, civ) ? (eco.civEco[civ] ?? []) : [])].filter((r) => r.age <= age).sort((a, b) => a.age - b.age);
   for (const row of rows) {
     for (const e of row.effects) {
       if (e.kind === 'attr' && e.attr === 'workRate' && e.target === target && typeof e.v === 'number' && Number.isFinite(e.v)) {

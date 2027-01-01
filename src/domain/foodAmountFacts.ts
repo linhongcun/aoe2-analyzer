@@ -5,7 +5,7 @@
  */
 import { ECO } from '../data/eco';
 import type { Core } from '../data';
-import { treeRowAge } from './availabilityAge';
+import { treeBlocks, treeRowAge } from './availabilityAge';
 import { DAT } from './datEffects';
 import type { Trees } from './types';
 
@@ -184,7 +184,7 @@ function farmModelFacts(): FarmFoodModel {
 }
 
 function techNode(trees: Trees, civ: string, techId: number) {
-  for (const block of trees.t[civ] ?? []) {
+  for (const block of treeBlocks(trees, civ) ?? []) {
     for (const cell of block[3]) {
       if (cell[2] === 't' && cell[3] === techId) return cell;
     }
@@ -193,7 +193,7 @@ function techNode(trees: Trees, civ: string, techId: number) {
 }
 
 function hasUnknownResource69Effect(civ: string): boolean {
-  const rec = DAT.civs[civ];
+  const rec = Object.hasOwn(DAT.civs, civ) ? DAT.civs[civ] : undefined;
   if (!rec) return false;
   const bonusHit = rec.bonus.some((entry) => entry.tech !== SICILIAN_FARM_BONUS_TECH && entry.eco.some((e) => e.res === FARM_FOOD_DEPENDENCY_RES));
   const teamHit = civ !== CHINESE && rec.team.eco.some((e) => e.res === FARM_FOOD_DEPENDENCY_RES);
