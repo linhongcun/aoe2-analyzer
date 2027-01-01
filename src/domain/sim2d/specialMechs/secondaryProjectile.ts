@@ -27,6 +27,7 @@ export function createSecondaryProjectileHook(
       if (cfg.mode === 'scatter-self') {
         const disp = cfg.dispersion ?? attacker.accuracyDispersion ?? 0.6;
         const scatterR = Math.max(0.25, disp * Math.min(distAim, attacker.fighter.rng) * 0.16);
+        const aRow = attacker.rowIndex >= 0 ? telemetry[attacker.side].rows[attacker.rowIndex] : undefined;
         for (let k = 1; k <= cfg.count; k++) {
           const [s1, u1] = nextRand(attacker.rngState);
           const [s2, u2] = nextRand(s1);
@@ -34,6 +35,8 @@ export function createSecondaryProjectileHook(
           ctx.recordStochasticRoll?.();
           const r = scatterR * Math.sqrt(u1);
           const theta = u2 * Math.PI * 2;
+          telemetry[attacker.side].secondaryFired += 1;
+          if (aRow) aRow.secondaryFired += 1;
           ctx.spawnProjectile({
             attackerId: attacker.id,
             startX: attacker.x - primary.dirX * 0.12 * k,

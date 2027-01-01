@@ -7,6 +7,7 @@ import { isOrganicLandTarget } from './targetClassifier';
 import { createSpecialLookup, unitSpecialConfig, type Sim2dSpecialLookup } from './unitSpecial';
 
 const EPS = 1e-6;
+const HP_EPS = 1e-9;
 
 export function createOnHitDotHook(
   input: Sim2dInput,
@@ -41,7 +42,7 @@ export function createOnHitDotHook(
       list.length = write;
     },
     onHit(ctx, attacker, target, hit) {
-      if (hit.isDot || hit.isReflection || target.side === attacker.side || !target.alive) return;
+      if (hit.isDot || hit.isReflection || target.side === attacker.side || !target.alive || target.hp <= HP_EPS) return;
       const cfg =
         attacker.entityKind === 'building' && attacker.buildingIndex !== undefined
           ? (attacker.side === 'a' ? input.buildings?.a : input.buildings?.b)?.[attacker.buildingIndex]?.onHitDot
@@ -96,7 +97,7 @@ export function createOnHitSlowHook(
       }
     },
     onHit(ctx, attacker, target, hit) {
-      if (hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !target.alive) return;
+      if (hit.isDot || hit.isReflection || !hit.isMelee || hit.isSplash || target.side === attacker.side || !target.alive || target.hp <= HP_EPS) return;
       const cfg = unitSpecialConfig(lookup, attacker)?.onHitSlow;
       if (!cfg || !isOrganicLandTarget(target)) return;
 

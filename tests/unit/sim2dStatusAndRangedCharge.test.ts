@@ -9,6 +9,10 @@ import {
 } from '../../src/domain/sim2d';
 import { releaseMeleeOpenerChargeShot, solveInterceptForSpeed, type RangedChargeFireHost } from '../../src/domain/sim2d/combatRangedCharge';
 import { createRuntimeUnit } from '../../src/domain/sim2d/formation';
+import { createSpecialMechTelemetry } from '../../src/domain/sim2d/specialMechs';
+import { createOnHitDotHook, createOnHitSlowHook } from '../../src/domain/sim2d/specialMechs/onHitEffects';
+import { createRangedChargeHook } from '../../src/domain/sim2d/specialMechs/rangedCharge';
+import type { Sim2dHookContext, Sim2dInput } from '../../src/domain/sim2d';
 import { buildModeledMechanismView, resolveRowSpecialTelemetry } from '../../src/features/duel/logic/duelModeledCopy';
 import { selectedTechsOf } from '../../src/features/duel/logic/duelSide';
 import { computeSim2dEngagedSeconds } from '../../src/features/duel/logic/sim2dAdapter';
@@ -287,5 +291,104 @@ describe('陆战 6 组充能远程爆发、弹道学提前量、火绳枪弹速�
     const bPart = partitionDuelSpecialMechanisms(collectDuelUnmodeled(bEntries), { engineMode: 'sim2d', activeSim2dMechs: new Set(SIM2D_SPECIAL_MECH_ORDER) });
     const bView = buildModeledMechanismView(bPart.modeled[0]!, bPart.modeled[0]!.mechanisms.find((m) => m.sim2dMechId === 'ranged-charge')!, bEntries, resolveRowSpecialTelemetry(bolas.ok.summary.specialTelemetry?.a, 0), { simSummary: bolas.ok.summary, group: true, mixed: false });
     expect([CORE.techById[1379]?.zh, bView.active, bView.detail.includes('穿透充能掷石绳'), bView.detail.includes('马隆突袭')]).toEqual(['突袭', true, true, false]);
+  });
+});
+
+describe('issue 2795: AC2 overkill status guards, HP_EPS=1e-9 & AC4 Muisca mirror symmetry', () => {
+  it('AC2: blocks overkill Tupi poison across tiers 1-2 and preserves tier-3 live stacking to 9 decimals', () => {
+    const tupiAcc1 = (n: number) => {
+      const b = buildSim2dSpecialBundle(ctx, [{ resolved: mustRes({ uid: 492, civ: 'Tupi', age: 4, techs: 'f' }), count: n }], [{ resolved: mustRes({ uid: 4, civ: 'Franks', age: 4, techs: [] }), count: 1 }]);
+      return {
+        bundle: b,
+        ok: mustOk(runSim2d({
+          a: [{ ...b.a[0]!, fighter: { ...b.a[0]!.fighter, acc: 1 } }],
+          b: [{ ...b.b[0]!, fighter: { ...b.b[0]!.fighter, hp: 8 } }],
+          options: { seed: SIM2D_DEFAULT_SEED, maxTime: 5, recordReplay: false, enabledHookIds: b.enabledHookIds },
+        })),
+      };
+    };
+    const [t1, t5] = [tupiAcc1(1), tupiAcc1(5)];
+    const [s1, s5] = [t1.ok, t5.ok];
+    const [n30, nVil, nPal] = [
+      mustOk(runMatch([specItem(492, 'Tupi', 30)], [specItem(4, 'Franks', 1)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(492, 'Tupi', 10)], [specItem(83, 'Franks', 1)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(492, 'Tupi', 2)], [specItem(569, 'Franks', 1)], { recordReplay: false }).res),
+    ];
+    expect([
+      t1.bundle.a[0]!.special?.onHitDot?.kind,
+      s1.summary.a.rows[0]!.combatBreakdown.primaryDirect.hits, s1.summary.specialTelemetry!.a.poisonTriggers,
+      s5.summary.a.rows[0]!.shotsHit, s5.summary.a.rows[0]!.combatBreakdown.primaryDirect.hits, s5.summary.specialTelemetry!.a.poisonTriggers, s5.summary.specialTelemetry!.a.poisonDamage,
+      n30.summary.specialTelemetry!.a.poisonTriggers, n30.summary.specialTelemetry!.a.poisonDamage, n30.summary.a.rows[0]!.combatBreakdown.primaryDirect.hits,
+      nVil.summary.specialTelemetry!.a.poisonTriggers, nPal.summary.specialTelemetry!.a.poisonTriggers,
+    ]).toEqual(['poison', 1, 0, 3, 1, 0, 0, 3, 0, 4, 4, 12]);
+    expect(nPal.summary.specialTelemetry!.a.poisonDamage).toBeCloseTo(60, 9);
+    expect(nPal.summary.duration).toBeCloseTo(29.85, 9);
+    expect(nPal.summary.b.total.hp).toBeCloseTo(96, 9);
+  });
+
+  it('AC2: blocks overkill bleed/slow/bolas-slow, keeps rangedChargeDamage and isolates HP_EPS=1e-9 from time EPS=1e-6', () => {
+    const [liao, shu, bolas] = [
+      mustOk(runMatch([specItem(1922, 'Khitans', 10)], [specItem(4, 'Franks', 1)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(1961, 'Shu', 10)], [specItem(4, 'Franks', 1)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(2571, 'Mapuche', 10)], [specItem(4, 'Franks', 1)], { recordReplay: false }).res),
+    ];
+    expect([
+      liao.summary.specialTelemetry!.a.bleedTriggers, shu.summary.specialTelemetry!.a.slowTriggers,
+      bolas.summary.specialTelemetry!.a.rangedChargeSlows, bolas.summary.specialTelemetry!.a.rangedChargeDamage,
+    ]).toEqual([1, 4, 2, 30]);
+
+    for (const [hp, want] of [[-1, 0], [0, 0], [1e-9, 0], [1.01e-9, 1], [5e-7, 1], [1e-6, 1]] as const) {
+      const f = synthFighter({ hp: 100 });
+      const atk = createRuntimeUnit({ id: 0, side: 'a', rowIndex: 0, slotInRow: 0, uid: 1, fighter: f, x: 0, y: 0, facing: 0, battleSeed: 1, isDynamicSpawn: false });
+      const tgt = createRuntimeUnit({ id: 1, side: 'b', rowIndex: 0, slotInRow: 0, uid: 2, fighter: f, x: 1, y: 0, facing: Math.PI, battleSeed: 1, isDynamicSpawn: false });
+      tgt.alive = true;
+      tgt.hp = hp;
+      const input: Sim2dInput = {
+        a: [{ uid: 1, count: 1, fighter: f, special: { onHitDot: { kind: 'poison', dps: 1, duration: 5, totalPerHit: 5 }, onHitSlow: { speedMult: 0.85, duration: 3 }, rangedCharge: { mode: 'ranged-burst', variant: 'bolas', maxCharge: 1, rechargeRate: 0.1, range: 6, minRange: 0, targetMask: 0, count: 1, speed: 7, dispersion: 0, hasGuidance: false, attacks: { 穿刺: 5 }, onHitSlow: { speedMult: 0.85, duration: 3 } } } }],
+        b: [{ uid: 2, count: 1, fighter: f }],
+      };
+      const tel = createSpecialMechTelemetry();
+      const hCtx: Sim2dHookContext = { time: 0, dt: 0.05, units: [atk, tgt], spawnUnit: () => null, spawnProjectile: () => undefined, emitEffect: () => undefined };
+      createOnHitDotHook(input, tel).onHit?.(hCtx, atk, tgt, { damage: 35, appliedDamage: 35, isStray: false, isSplash: false, isPassThrough: false, isMelee: false });
+      createOnHitSlowHook(input, tel).onHit?.(hCtx, atk, tgt, { damage: 35, appliedDamage: 35, isStray: false, isSplash: false, isPassThrough: false, isMelee: true });
+      createRangedChargeHook(input, tel).onHit?.(hCtx, atk, tgt, { damage: 35, appliedDamage: 35, isStray: false, isSplash: false, isPassThrough: false, isMelee: false, rangedChargeRole: 'primary', appliesSlowOnHit: { speedMult: 0.85, duration: 3 } });
+      expect([tel.a.poisonTriggers, tel.a.slowTriggers, tel.a.rangedChargeSlows, tel.a.rangedChargeDamage], `hp=${hp}`).toEqual([want, want, want, 35]);
+    }
+  });
+
+  it('AC4: keeps Muisca temple guard (2587) mirror symmetry A<->B exact without attacker HP guard and 4-pair side-swap symmetry', () => {
+    const [m1, m10, mOverkill] = [
+      mustOk(runMatch([specItem(2587, 'Muisca', 1)], [specItem(2587, 'Muisca', 1)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(2587, 'Muisca', 10)], [specItem(2587, 'Muisca', 10)], { recordReplay: false }).res),
+      mustOk(runMatch([specItem(2587, 'Muisca', 10)], [specItem(4, 'Franks', 1)], { recordReplay: false }).res),
+    ];
+    const tg1 = synthFighter({ hp: 1, attack: { 近战: 10 }, rof: 1 });
+    const mSynth = mustOk(runSim2d({
+      a: [{ uid: 2587, count: 1, fighter: tg1, special: { onHitAttackSpeed: { rofDelta: -0.2, duration: 5, maxSelfStacks: 5 } } }],
+      b: [{ uid: 2587, count: 1, fighter: tg1, special: { onHitAttackSpeed: { rofDelta: -0.2, duration: 5, maxSelfStacks: 5 } } }],
+      options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, enabledHookIds: ['on-hit-attack-speed'] },
+    }));
+    expect([
+      m1.summary.duration, m1.summary.specialTelemetry!.a.atkSpeedTriggers, m1.summary.specialTelemetry!.b.atkSpeedTriggers,
+      mSynth.summary.duration, mSynth.summary.specialTelemetry!.a.atkSpeedTriggers, mSynth.summary.specialTelemetry!.b.atkSpeedTriggers,
+      m10.summary.duration, m10.summary.specialTelemetry!.a.atkSpeedTriggers, m10.summary.specialTelemetry!.b.atkSpeedTriggers,
+      mOverkill.summary.specialTelemetry!.a.atkSpeedTriggers, mOverkill.summary.a.rows[0]!.combatBreakdown.primaryDirect.hits,
+    ]).toEqual([12.95, 11, 11, 0.55, 1, 1, 16.85, 110, 110, 3, 3]);
+
+    for (const [a, b, pick] of [
+      [specItem(1657, 'Burgundians', 10), specItem(6, 'Khitans', 1), (t: NonNullable<typeof m1.summary.specialTelemetry>['a']) => t.meleeReflectionDamage],
+      [specItem(492, 'Tupi', 30), specItem(4, 'Franks', 1), (t: NonNullable<typeof m1.summary.specialTelemetry>['a']) => t.poisonTriggers],
+      [specItem(1003, 'Portuguese', 5), specItem(569, 'Franks', 10), (t: NonNullable<typeof m1.summary.specialTelemetry>['a']) => t.secondaryFired + t.secondaryDamage],
+      [specItem(2571, 'Mapuche', 10), specItem(4, 'Franks', 1), (t: NonNullable<typeof m1.summary.specialTelemetry>['a']) => t.rangedChargeSlows + t.rangedChargeDamage],
+    ] as const) {
+      const [fwd, swp] = [mustOk(runMatch([a], [b], { recordReplay: false }).res).summary, mustOk(runMatch([b], [a], { recordReplay: false }).res).summary];
+      expect([
+        Number.isFinite(fwd.duration) && Number.isFinite(fwd.a.total.hp) && Number.isFinite(fwd.b.total.hp),
+        fwd.a.total.hp >= 0 && fwd.b.total.hp >= 0 && fwd.duration === swp.duration,
+        Math.abs(fwd.a.total.hp - swp.b.total.hp) === 0 && Math.abs(fwd.b.total.hp - swp.a.total.hp) === 0,
+        Math.abs(fwd.a.total.damageDealt - swp.b.total.damageDealt) === 0 && Math.abs(fwd.b.total.damageDealt - swp.a.total.damageDealt) === 0,
+        pick(fwd.specialTelemetry!.a) === pick(swp.specialTelemetry!.b) && pick(fwd.specialTelemetry!.b) === pick(swp.specialTelemetry!.a),
+      ], `${a.spec.uid}v${b.spec.uid}`).toEqual([true, true, true, true, true]);
+    }
   });
 });
