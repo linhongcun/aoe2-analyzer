@@ -204,9 +204,9 @@ describe('strategy case study viewer contract & verbatim specs (issue 2689)', ()
       expect(f2.details.costLine).toContain('700 对 700 资');
       expect(f2.details.costLine).toContain('箭羽 150 资对升武士 140 资');
       expect(f2.details.costLine).toContain('850 对 840 资');
-      expect(f2.details.standGroundResult).toContain('22.70 秒');
+      expect(f2.details.standGroundResult).toContain('21.15 秒');
       expect(f2.details.standGroundResult).toContain('6/10');
-      expect(f2.details.standGroundResult).toContain('23.16 秒');
+      expect(f2.details.standGroundResult).toContain('20.77 秒');
     }
 
     // F5 九折整兵差 21 资（禁止等总价/等兵价）
@@ -227,7 +227,7 @@ describe('strategy case study viewer contract & verbatim specs (issue 2689)', ()
         { winner: '弓骑混编', wins: 8, runs: 10 },
         { winner: '长矛掷矛', wins: 2, runs: 10 },
       ]);
-      expect(p3.outcome.metricsLine).toContain('4.3 / 0.7');
+      expect(p3.outcome.metricsLine).toContain('5.9 / 0.6');
     }
     expect(p3.premise.join(' ')).toContain('斥候清空后步弓拉扯');
     expect(p3.premise.join(' ')).toContain('1,480 对 1,500 资');

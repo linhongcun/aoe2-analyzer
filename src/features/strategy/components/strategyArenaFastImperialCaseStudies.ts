@@ -34,11 +34,11 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
           costText: '约 2,490 资',
           conditionLines: ['8 翼骑、10 火枪、2 炮', '二级弓甲、骑兵攻防、血统、畜牧'],
           sides: [
-            { winner: '土耳其', wins: 8, runs: 10 },
-            { winner: '西班牙', wins: 2, runs: 10 },
+            { winner: '土耳其', wins: 6, runs: 10 },
+            { winner: '西班牙', wins: 4, runs: 10 },
           ],
-          avgSurvivors: ['均存 2.0', '均存 0.4'],
-          defaultSingleText: '双方全灭 37.30 秒',
+          avgSurvivors: ['均存 1.2', '均存 0.8'],
+          defaultSingleText: '土耳其胜 37.35 秒',
           replayLabel: '带入单位 PK',
           replaySchemeText: '（护炮）',
           replayAriaLabel: '带入单位 PK（护炮）',
@@ -51,11 +51,11 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
           costText: '约 2,515 资',
           conditionLines: ['17 火枪、2 炮', '仅火枪二级弓甲，无骑兵科技'],
           sides: [
-            { winner: '土耳其', wins: 0, runs: 10 },
-            { winner: '西班牙', wins: 10, runs: 10 },
+            { winner: '土耳其', wins: 2, runs: 10 },
+            { winner: '西班牙', wins: 8, runs: 10 },
           ],
-          avgSurvivors: ['均存 0.0', '均存 2.9'],
-          defaultSingleText: '西班牙胜 34.95 秒',
+          avgSurvivors: ['均存 0.4', '均存 1.5'],
+          defaultSingleText: '土耳其胜 30.50 秒',
           replayLabel: '带入单位 PK',
           replaySchemeText: '（无前排）',
           replayAriaLabel: '带入单位 PK（无前排）',
@@ -88,15 +88,15 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
         {
           label: '默认单局 · 种子 188329',
           lines: [
-            '护炮 · 37.30 秒，双方全灭，平局。',
-            '无前排 · 34.95 秒，西班牙胜。土耳其剩 0/19，西班牙剩 5/20。',
+            '护炮 · 37.35 秒，土耳其胜。土耳其剩 2/20，西班牙剩 0/20。',
+            '无前排 · 30.50 秒，土耳其胜。土耳其剩 2/19，西班牙剩 0/20。',
           ],
         },
         {
           label: '另跑 10 局随机模拟（不含默认局）',
           lines: [
-            '护炮 · 土耳其 8 胜，均存 2.0。西班牙 2 胜，均存 0.4。',
-            '无前排 · 土耳其 0 胜，均存 0.0。西班牙 10 胜，均存 2.9。',
+            '护炮 · 土耳其 6 胜，均存 1.2。西班牙 4 胜，均存 0.8。',
+            '无前排 · 土耳其 2 胜，均存 0.4。西班牙 8 胜，均存 1.5。',
           ],
         },
         {
@@ -113,8 +113,8 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
     groupLabel: '科技自检 · 前排科技',
     question: '土耳其翼骑火枪打西班牙骑士，能省前排科技吗？',
     premise: [
-      '土耳其帝王 10 翼骑、10 火枪，约 1,750 资。西班牙城堡 13 骑士，满城堡骑科，约 1,755 资。',
-      '只变土耳其科技。配兵不变，造价仍差 5 资。',
+      '土耳其帝王 10 翼骑、10 火枪，约 1,750 资。西班牙城堡 11 骑士，满城堡骑科，约 1,485 资。',
+      '只变土耳其科技。配兵不变，造价仍差 265 资。',
     ],
     outcome: {
       kind: 'dual-scheme-monte-carlo',
@@ -126,11 +126,11 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
           name: '满科技',
           conditionLines: ['满城堡骑科', '火枪二级弓甲'],
           sides: [
-            { winner: '土耳其', wins: 9, runs: 10 },
-            { winner: '西班牙', wins: 1, runs: 10 },
+            { winner: '土耳其', wins: 10, runs: 10 },
+            { winner: '西班牙', wins: 0, runs: 10 },
           ],
-          avgSurvivors: ['均存 4.9', '均存 0.2'],
-          defaultSingleText: '土耳其胜 57.35 秒',
+          avgSurvivors: ['均存 7.9', '均存 0.0'],
+          defaultSingleText: '土耳其胜 43.90 秒',
           replayLabel: '带入单位 PK',
           replaySchemeText: '（满科技）',
           replayAriaLabel: '带入单位 PK（满科技）',
@@ -145,8 +145,8 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
             { winner: '土耳其', wins: 0, runs: 10 },
             { winner: '西班牙', wins: 10, runs: 10 },
           ],
-          avgSurvivors: ['均存 0.0', '均存 6.3'],
-          defaultSingleText: '西班牙胜 44.85 秒',
+          avgSurvivors: ['均存 0.0', '均存 3.5'],
+          defaultSingleText: '西班牙胜 45.95 秒',
           replayLabel: '带入单位 PK',
           replaySchemeText: '（裸直帝）',
           replayAriaLabel: '带入单位 PK（裸直帝）',
@@ -159,7 +159,7 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
       rows: [
         {
           label: '双方编组',
-          lines: ['土耳其帝王时代，10 翼骑、10 火枪手。西班牙城堡时代，13 骑士。'],
+          lines: ['土耳其帝王时代，10 翼骑、10 火枪手。西班牙城堡时代，11 骑士。'],
         },
         {
           label: '双方科技',
@@ -171,20 +171,20 @@ export const ARENA_FAST_IMPERIAL_CASE_STUDIES: readonly StrategyDualSchemeCaseSt
         },
         {
           label: '近似造价',
-          lines: ['土耳其 1,750 资，西班牙 1,755 资，相差 5 资。两套编组不变，只变土耳其科技。'],
+          lines: ['土耳其 1,750 资，西班牙 1,485 资，相差 265 资。两套编组不变，只变土耳其科技。'],
         },
         {
           label: '默认单局 · 种子 188329',
           lines: [
-            '满科技 · 57.35 秒，土耳其胜。土耳其剩 5/20，西班牙剩 0/13。',
-            '裸直帝 · 44.85 秒，西班牙胜。土耳其剩 0/20，西班牙剩 5/13。',
+            '满科技 · 43.90 秒，土耳其胜。土耳其剩 8/20，西班牙剩 0/11。',
+            '裸直帝 · 45.95 秒，西班牙胜。土耳其剩 0/20，西班牙剩 3/11。',
           ],
         },
         {
           label: '另跑 10 局随机模拟（不含默认局）',
           lines: [
-            '满科技 · 土耳其 9 胜，均存 4.9。西班牙 1 胜，均存 0.2。',
-            '裸直帝 · 土耳其 0 胜，均存 0.0。西班牙 10 胜，均存 6.3。',
+            '满科技 · 土耳其 10 胜，均存 7.9。西班牙 0 胜，均存 0.0。',
+            '裸直帝 · 土耳其 0 胜，均存 0.0。西班牙 10 胜，均存 3.5。',
           ],
         },
         {

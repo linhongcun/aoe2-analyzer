@@ -84,7 +84,7 @@ describe('2D ranged splash friendly fire, bal∈{0,1,2} & telemetry conservation
     const celt3A = [{ r: mustResolve(358, 'Celts', 3, [67, 68, 74, 76, 602]), count: 18 }, { r: mustResolve(280, 'Celts', 3, [67, 68, 74, 76, 602]), count: 4 }];
     const frank3B = [{ r: mustResolve(38, 'Franks', 3, [39, 67, 68, 81, 82]), count: 16 }];
     const [celtCastleOn, celtCastleOff] = [runResolved(celt3A, frank3B), runResolved(celt3A, frank3B, { friendlyFireOnAllies: false })];
-    const grpA = [{ r: mustResolve(588, 'Slavs', 4, 'f'), count: 16 }];
+    const grpA = [{ r: mustResolve(588, 'Slavs', 4, 'f'), count: 12 }];
     const grpB = [{ r: mustResolve(569, 'Franks', 4, 'f'), count: 16 }];
     const [grpOn, grpOff] = [runResolved(grpA, grpB), runResolved(grpA, grpB, { friendlyFireOnAllies: false })];
     expect([
@@ -172,7 +172,7 @@ describe('2D ranged splash friendly fire, bal∈{0,1,2} & telemetry conservation
       [...mixOn.summary.a.rows.map((r) => r.alive), ...mixOn.summary.b.rows.map((r) => r.alive)],
       [...mixOn.summary.a.rows.map((r) => r.hp), ...mixOn.summary.b.rows.map((r) => r.hp)],
     ]);
-    expect(mixOff.summary).toMatchObject({ duration: 7, ticks: 140, status: 'win', winner: 'a' });
+    expect(mixOff.summary).toMatchObject({ duration: 7.2, ticks: 144, status: 'win', winner: 'a' });
     expect(mixOff.summary.a.total).toMatchObject({ alive: 5, hp: 308, lost: 0, friendlyFireDamage: 0, friendlyFireKills: 0 });
     expect(mixOff.summary.a.total.lostCost.total).toBe(0);
 
@@ -181,15 +181,15 @@ describe('2D ranged splash friendly fire, bal∈{0,1,2} & telemetry conservation
 
     const ethA = [{ r: mustResolve(588, 'Ethiopians', 4), count: 6 }];
     for (const sc of [
-      { b: [{ r: mustResolve(567, 'Franks', 4), count: 10 }], onDuration: 8.65, onTicks: 173, offDuration: 7.8, offTicks: 156 },
+      { b: [{ r: mustResolve(567, 'Franks', 4), count: 10 }], onDuration: 8.6, onTicks: 172, offDuration: 7.8, offTicks: 156 },
       { b: [{ r: mustResolve(567, 'Franks', 4), count: 25 }], onDuration: 8.55, onTicks: 171, offDuration: 7.75, offTicks: 155 },
     ] as const) {
       const bundle = prepBundle(ethA, sc.b);
       const [on, off] = [runAcceptedBundle(bundle, true), runAcceptedBundle(bundle, false)];
       const final = finalRowState(on.replay!);
       expect(on.summary).toMatchObject({ duration: sc.onDuration, ticks: sc.onTicks, status: 'win', winner: 'a' });
-      expect(on.summary.a.total).toMatchObject({ alive: 5, hp: 350, lost: 1, friendlyFireDamage: 70, friendlyFireKills: 1 });
-      expect(on.summary.a.total.lostCost).toMatchObject({ Wood: 160, Gold: 135, total: 295 });
+      expect(on.summary.a.total).toMatchObject({ alive: 4, hp: 280, lost: 2, friendlyFireDamage: 140, friendlyFireKills: 2 });
+      expect(on.summary.a.total.lostCost).toMatchObject({ Wood: 320, Gold: 270, total: 590 });
       expect([final.time, final.activeProjectiles, final.alive, final.hp]).toEqual([
         on.summary.duration, 0,
         [...on.summary.a.rows.map((r) => r.alive), ...on.summary.b.rows.map((r) => r.alive)],

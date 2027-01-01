@@ -40,8 +40,8 @@ export const WARRIOR_PRIEST_BENCHMARKS: readonly WarriorPriestBenchmarkRow[] = [
   { id: 'wp-vs-scout', label: '1 对 1 · 裸斥候', outcome: 'win', summary: '己方胜 · 8.50 秒 · 余 30.0 HP', wpQty: 1, targetUid: 448, targetTechs: [], href: safeWpMixHref(1, 448, []) },
   { id: 'wp-vs-scout-up', label: '1 对 1 · 强化斥候', outcome: 'win', summary: '己方胜 · 12.50 秒 · 余 3.0 HP', wpQty: 1, targetUid: 448, targetTechs: ['67', '81', '435'], href: safeWpMixHref(1, 448, ['67', '81', '435']) },
   { id: 'wp-vs-lightcav', label: '1 对 1 · 裸轻骑', outcome: 'loss', summary: '标靶胜 · 8.55 秒 · 余 5.0 HP', wpQty: 1, targetUid: 546, targetTechs: [], href: safeWpMixHref(1, 546, []) },
-  { id: 'wp-2v1-lightcav-bare', label: '2 对 1 · 裸轻骑', outcome: 'win', summary: '己方胜 · 4.60 秒 · 存活 2/2 · 余 112.0 HP', wpQty: 2, targetUid: 546, targetTechs: [], href: safeWpMixHref(2, 546, []) },
-  { id: 'wp-2v1-lightcav-full', label: '2 对 1 · 满科技轻骑', outcome: 'win', summary: '己方胜 · 8.55 秒 · 存活 1/2 · 余 80.0 HP', wpQty: 2, targetUid: 546, targetTechs: ['39', '67', '68', '81', '82', '435'], href: safeWpMixHref(2, 546, ['39', '67', '68', '81', '82', '435']) },
+  { id: 'wp-2v1-lightcav-bare', label: '2 对 1 · 裸轻骑', outcome: 'win', summary: '己方胜 · 4.80 秒 · 存活 2/2 · 余 112.0 HP', wpQty: 2, targetUid: 546, targetTechs: [], href: safeWpMixHref(2, 546, []) },
+  { id: 'wp-2v1-lightcav-full', label: '2 对 1 · 满科技轻骑', outcome: 'win', summary: '己方胜 · 8.50 秒 · 存活 1/2 · 余 80.0 HP', wpQty: 2, targetUid: 546, targetTechs: ['39', '67', '68', '81', '82', '435'], href: safeWpMixHref(2, 546, ['39', '67', '68', '81', '82', '435']) },
 ];
 
 export const RELIC_ESCORT_UNIT_OPTIONS = [448, 546, 441, 38, 753, 93, 358, 4] as const;

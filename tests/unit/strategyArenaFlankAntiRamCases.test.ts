@@ -181,19 +181,19 @@ describe('strategyArenaFlankAntiRam R1-R8 case studies & 15 calibrated duel link
 
     // 全 15 条链逐条过 decodeMixedDuel + resolveMixedSide + analyzeMixedTechIssues 零错，并实跑核验
     const lockedExpected: Record<string, { winner: 'a' | 'b'; dur: number; rolls: number; aAlive: number; bAlive: number }> = {
-      'r1-xbow-baseline': { winner: 'b', dur: 34.90, rolls: 0, aAlive: 0, bAlive: 17 },
-      'r2-ratha-melee': { winner: 'a', dur: 21.15, rolls: 0, aAlive: 11, bAlive: 0 },
-      'r2-chukonu': { winner: 'a', dur: 24.80, rolls: 0, aAlive: 12, bAlive: 0 },
-      'r3-mangudai-kite': { winner: 'a', dur: 53.55, rolls: 0, aAlive: 3, bAlive: 0 },
-      'r3-mangudai-stand': { winner: 'b', dur: 41.00, rolls: 0, aAlive: 0, bAlive: 8 },
-      'r4-ratha-gar': { winner: 'a', dur: 23.75, rolls: 0, aAlive: 8, bAlive: 0 },
-      'r4-mangudai-gar': { winner: 'a', dur: 44.15, rolls: 0, aAlive: 10, bAlive: 0 },
-      'r5-elite-ratha-arb': { winner: 'a', dur: 31.25, rolls: 0, aAlive: 20, bAlive: 0 },
-      'r5-elite-mangudai-arb': { winner: 'a', dur: 45.70, rolls: 0, aAlive: 8, bAlive: 0 },
-      'r6-elite-ratha-pal': { winner: 'a', dur: 29.45, rolls: 0, aAlive: 26, bAlive: 0 },
-      'r6-elite-mangudai-pal': { winner: 'a', dur: 65.35, rolls: 0, aAlive: 20, bAlive: 0 },
-      'r7-ratha-ranged-kite': { winner: 'a', dur: 39.10, rolls: 433, aAlive: 18, bAlive: 0 },
-      'r7-ratha-melee-halb': { winner: 'b', dur: 10.35, rolls: 0, aAlive: 0, bAlive: 35 },
+      'r1-xbow-baseline': { winner: 'b', dur: 33.50, rolls: 0, aAlive: 0, bAlive: 17 },
+      'r2-ratha-melee': { winner: 'a', dur: 23.00, rolls: 0, aAlive: 11, bAlive: 0 },
+      'r2-chukonu': { winner: 'a', dur: 24.45, rolls: 0, aAlive: 12, bAlive: 0 },
+      'r3-mangudai-kite': { winner: 'a', dur: 55.85, rolls: 0, aAlive: 3, bAlive: 0 },
+      'r3-mangudai-stand': { winner: 'b', dur: 42.35, rolls: 0, aAlive: 0, bAlive: 8 },
+      'r4-ratha-gar': { winner: 'a', dur: 24.10, rolls: 0, aAlive: 7, bAlive: 0 },
+      'r4-mangudai-gar': { winner: 'a', dur: 43.80, rolls: 0, aAlive: 10, bAlive: 0 },
+      'r5-elite-ratha-arb': { winner: 'a', dur: 26.85, rolls: 0, aAlive: 22, bAlive: 0 },
+      'r5-elite-mangudai-arb': { winner: 'a', dur: 49.60, rolls: 0, aAlive: 5, bAlive: 0 },
+      'r6-elite-ratha-pal': { winner: 'a', dur: 35.85, rolls: 0, aAlive: 20, bAlive: 0 },
+      'r6-elite-mangudai-pal': { winner: 'a', dur: 75.00, rolls: 0, aAlive: 13, bAlive: 0 },
+      'r7-ratha-ranged-kite': { winner: 'a', dur: 42.60, rolls: 449, aAlive: 16, bAlive: 0 },
+      'r7-ratha-melee-halb': { winner: 'b', dur: 10.30, rolls: 0, aAlive: 0, bAlive: 33 },
       'r8-mangudai-arb-kite': { winner: 'a', dur: 33.25, rolls: 0, aAlive: 6, bAlive: 0 },
       'r8-mangudai-arb-stand': { winner: 'b', dur: 29.45, rolls: 0, aAlive: 0, bAlive: 10 },
     };
@@ -223,8 +223,8 @@ describe('strategyArenaFlankAntiRam R1-R8 case studies & 15 calibrated duel link
         if (batchOut.status === 'ok') {
           expect(batchOut.batch.aWins).toBe(10);
           expect(batchOut.batch.bWins).toBe(0);
-          expect(batchOut.batch.duration.mean).toBeCloseTo(38.25, 2);
-          expect(batchOut.batch.aAlive.mean).toBeCloseTo(19.5, 1);
+          expect(batchOut.batch.duration.mean).toBeCloseTo(39.36, 2);
+          expect(batchOut.batch.aAlive.mean).toBeCloseTo(15.0, 1);
         }
       }
     }

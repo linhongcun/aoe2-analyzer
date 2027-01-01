@@ -390,8 +390,8 @@ test('F1-F5 case study viewer: focus-one, keyboard nav, F2 comparison, details r
   await expect(section.locator('#af-cs-detail-btn-F2')).toBeFocused();
   await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('箭羽 150 资对升武士 140 资');
   await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('850 对 840 资');
-  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('22.70 秒');
-  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('23.16 秒');
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('21.15 秒');
+  await expect(section.locator('#af-cs-detail-panel-F2')).toContainText('20.77 秒');
 
   // Switch to F5 auto-collapses details and keeps 21-res diff; verify all 5 href byte lengths
   const hrefBytes: number[] = [];

@@ -251,8 +251,8 @@ test('护炮混编（战略页带入）：合并去重、单局/十局分离、�
   const panel = page.locator('[data-t="replay-multi-panel"]');
   await expect(panel).toContainText('有效返回 10 / 10 局', { timeout: 20_000 });
   await expect(panel).toContainText('另跑样本（不含当前局）');
-  await expect(panel.locator('[data-t="replay-multi-current"]')).toHaveText('当前默认单局：双方同时全灭（37.30 秒）');
-  await expect(page.locator('[data-testid="mixed-result"]')).toContainText('本次交锋双方同时全灭');
+  await expect(panel.locator('[data-t="replay-multi-current"]')).toHaveText('当前默认单局：A 胜（37.35 秒）');
+  await expect(page.locator('[data-testid="mixed-result"]')).toContainText('A 方 · 土耳其 获胜');
   await expect(panel).toContainText('占比与均值按实际返回的 10 局计算（含未分）。初始站位固定，仅对弹道命中与散射抽样。不能推断实战胜率。');
   await expect(panel.locator('[data-t="replay-multi-dist"]')).toHaveCount(1);
   await expect(panel.locator('[data-t="replay-multi-dist"]')).toHaveAttribute('role', 'group');
@@ -260,17 +260,17 @@ test('护炮混编（战略页带入）：合并去重、单局/十局分离、�
   await expect(panel.locator('[data-t="replay-multi-counts"], .br-count-group, [data-t="replay-multi-incomplete"], [data-t="replay-multi-compute-ms"]')).toHaveCount(0);
   await expect(panel).not.toContainText('模型胜负分布');
   await expect(panel).not.toContainText('本机计算耗时');
-  await expect(panel).toContainText('36.52 游戏秒');
-  await expect(panel).toContainText('范围 25.7–44.1 游戏秒');
-  await expect(panel).toContainText('2 个');
-  await expect(panel).toContainText('范围 0–4 · 均损 1732');
-  await expect(panel).toContainText('0.4 个');
-  await expect(panel).toContainText('范围 0–2 · 均损 2342');
+  await expect(panel).toContainText('34.17 游戏秒');
+  await expect(panel).toContainText('范围 30.65–38.05 游戏秒');
+  await expect(panel).toContainText('1.2 个');
+  await expect(panel).toContainText('范围 0–2 · 均损 1950');
+  await expect(panel).toContainText('0.8 个');
+  await expect(panel).toContainText('范围 0–2 · 均损 2224');
   await expect(panel).toContainText('批量运行不改变当前局战果、回放位置、种子与分享链接。');
   const bars = await readBarRatios(page);
   expect(bars.map((b) => [b.label, b.value, b.widthPct])).toEqual([
-    ['A 胜', '8 局 · 80%', 80],
-    ['B 胜', '2 局 · 20%', 20],
+    ['A 胜', '6 局 · 60%', 60],
+    ['B 胜', '4 局 · 40%', 40],
     ['平局', '0 局 · 0%', 0],
     ['未分', '0 局 · 0%', 0],
   ]);
@@ -336,11 +336,11 @@ test('火枪手群战换种子/恢复/跑十局不复活，及失马、双塔驻
   await expect(page).not.toHaveURL(/seed=/);
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(panel).toContainText('有效返回 10 / 10 局', { timeout: 20_000 });
-  await expect(panel.locator('[data-t="replay-multi-current"]')).toHaveText('当前默认单局：B 胜（27.70 秒）');
-  await expect(panel).toContainText('28.56 游戏秒');
-  await expect(panel).toContainText('范围 27–31.15 游戏秒');
-  await expect(panel).toContainText('6.5 个');
-  await expect(panel).toContainText('范围 6–8 · 均损 473');
+  await expect(panel.locator('[data-t="replay-multi-current"]')).toHaveText('当前默认单局：B 胜（24.70 秒）');
+  await expect(panel).toContainText('24.85 游戏秒');
+  await expect(panel).toContainText('范围 24.2–25.05 游戏秒');
+  await expect(panel).toContainText('8.2 个');
+  await expect(panel).toContainText('范围 7–10 · 均损 243');
   expect((await readBarRatios(page)).map((b) => [b.label, b.value])).toEqual([
     ['A 胜', '0 局 · 0%'],
     ['B 胜', '10 局 · 100%'],
@@ -361,9 +361,9 @@ test('火枪手群战换种子/恢复/跑十局不复活，及失马、双塔驻
   await openRoute(page, '/duel?a=1225.Bulgarians.3.c&b=24.Britons.3.c&m=n&na=17&nb=30', '[data-t="replay-multi-run"]', { viewport: { width: 360, height: 800 }, theme: 'light', waitFonts: true });
   await page.locator('[data-t="replay-multi-run"]').click();
   await expect(panel).toContainText('有效返回 10 / 10 局', { timeout: 20_000 });
-  await expect(panel.locator('[data-t="replay-multi-dismount-a"]')).toHaveText('均 14.1 骑 + 2.9 下马');
+  await expect(panel.locator('[data-t="replay-multi-dismount-a"]')).toHaveText('均 14.9 骑 + 2.1 下马');
   await expect(panel).toContainText('范围 17–17 · 彻底均损 0');
-  await expect(panel.locator('[data-t="replay-multi-mounted-lost-a"]')).toHaveText('失马全损均损 377');
+  await expect(panel.locator('[data-t="replay-multi-mounted-lost-a"]')).toHaveText('失马全损均损 273');
   expect((await measurePanel(page)).subOverlaps).toEqual([]);
   await expectNoHorizontalOverflow(page, 'bulgarians 360 light');
   await expectNoWrappedNums(page, '[data-t="replay-multi-panel"]', 'bulgarians 360 light num.nw');
@@ -381,7 +381,7 @@ test('火枪手群战换种子/恢复/跑十局不复活，及失马、双塔驻
   await expect(panel).toContainText('有效返回 10 / 10 局', { timeout: 20_000 });
   await expect(panel.locator('[data-t="replay-multi-bldg-a"]')).toHaveText('建筑均存 2 / 2 座');
   await expect(panel.locator('[data-t="replay-multi-gar-a"]')).toHaveText('驻军均存 10 / 10 人');
-  await expect(panel).toContainText('范围 30–33 · 均损 1231');
+  await expect(panel).toContainText('范围 31–33 · 均损 1173');
   expect((await measurePanel(page)).subOverlaps).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
   await applyTheme(page, 'dark');

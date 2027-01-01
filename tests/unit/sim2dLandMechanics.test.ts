@@ -52,8 +52,8 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     expect(rRam.status).toBe('ok');
     if (rRam.status === 'ok') {
       const row = rRam.summary.a.rows[0]!;
-      expect(row.combatBreakdown.primaryDirect).toEqual({ hits: 30, damage: 120 });
-      expect(row.combatBreakdown.meleeSplash).toEqual({ hits: 195, damage: 780 });
+      expect(row.combatBreakdown.primaryDirect).toEqual({ hits: 35, damage: 140 });
+      expect(row.combatBreakdown.meleeSplash).toEqual({ hits: 190, damage: 760 });
       expect(breakdownSum(row.combatBreakdown)).toBeCloseTo(row.damageDealt, 9);
     }
 
@@ -64,10 +64,10 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     expect(rKh.status).toBe('ok');
     if (rKh.status === 'ok') {
       const bd = rKh.summary.a.rows[0]!.combatBreakdown;
-      expect(bd.primaryDirect).toEqual({ hits: 19, damage: 230.5 });
-      expect(bd.primaryPassThrough).toEqual({ hits: 29, damage: 233.5 });
-      expect(bd.secondaryDirect).toEqual({ hits: 17, damage: 146 });
-      expect(bd.secondaryPassThrough).toEqual({ hits: 25, damage: 149.5 });
+      expect(bd.primaryDirect).toEqual({ hits: 15, damage: 192.5 });
+      expect(bd.primaryPassThrough).toEqual({ hits: 19, damage: 161.5 });
+      expect(bd.secondaryDirect).toEqual({ hits: 15, damage: 142 });
+      expect(bd.secondaryPassThrough).toEqual({ hits: 16, damage: 96 });
       expect(breakdownSum(bd)).toBeCloseTo(rKh.summary.a.rows[0]!.damageDealt, 9);
     }
 
@@ -94,9 +94,9 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     const res = runSim2d({ a: bundle.a, b: bundle.b, options: { seed: SIM2D_DEFAULT_SEED, recordReplay: false, enabledHookIds: bundle.enabledHookIds } });
     expect(res.status).toBe('ok');
     if (res.status === 'ok') {
-      expect(res.summary.specialTelemetry!.b.meleeShieldBlocks).toBe(14);
-      expect(res.summary.a.rows[0]!.damageDealt).toBeCloseTo(312, 6);
-      expect(breakdownSum(res.summary.a.rows[0]!.combatBreakdown)).toBeCloseTo(312, 6);
+      expect(res.summary.specialTelemetry!.b.meleeShieldBlocks).toBe(9);
+      expect(res.summary.a.rows[0]!.damageDealt).toBeCloseTo(214.5, 6);
+      expect(breakdownSum(res.summary.a.rows[0]!.combatBreakdown)).toBeCloseTo(214.5, 6);
     }
   });
 
@@ -256,24 +256,24 @@ describe('issue 2628: sim2d land mechanics, combatBreakdown, ram garrison & symm
     expect(uru.model.tableRows.filter((r) => r.side === 'a' && r.mechLabel.startsWith('蓄力增伤攻击'))).toHaveLength(0);
     expect(uru.model.tableRows.filter((r) => r.side === 'a' && r.contribution.includes('额外伤'))).toHaveLength(0);
 
-    // Khmer 542 (47/93/623): 4 mutually-exclusive projectile rows, exact sum 759.5, no duplicate
+    // Khmer 542 (47/93/623): 4 mutually-exclusive projectile rows, exact sum 592, no duplicate
     const kh = buildLedger(mustResolve(542, 'Khmer', 4, [47, 93, 623]));
     const khRows = kh.model.tableRows.filter((r) => r.side === 'a');
     expect(khRows.map((r) => r.mechLabel)).toEqual(['主弹首中', '主弹穿透', '副弹首中', '副弹穿透']);
-    expect(khRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('19 次 · 230.5 点');
-    expect(khRows.find((r) => r.mechLabel === '主弹穿透')?.contribution).toBe('29 次 · 233.5 点');
-    expect(khRows.find((r) => r.mechLabel === '副弹首中')?.contribution).toBe('17 次 · 146 点');
-    expect(khRows.find((r) => r.mechLabel === '副弹穿透')?.contribution).toBe('25 次 · 149.5 点');
+    expect(khRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('15 次 · 192.5 点');
+    expect(khRows.find((r) => r.mechLabel === '主弹穿透')?.contribution).toBe('19 次 · 161.5 点');
+    expect(khRows.find((r) => r.mechLabel === '副弹首中')?.contribution).toBe('15 次 · 142 点');
+    expect(khRows.find((r) => r.mechLabel === '副弹穿透')?.contribution).toBe('16 次 · 96 点');
 
-    // Shu 492 (47/437/1069): exact extra 2 per volley, 106 fired, split stray & secondary
+    // Shu 492 (47/437/1069): exact extra 2 per volley, split stray & secondary
     const shu = buildLedger(mustResolve(492, 'Shu', 4, [47, 437, 1069]));
     const shuRows = shu.model.tableRows.filter((r) => r.side === 'a');
     expect(shuRows.map((r) => r.mechLabel)).toEqual(['主弹首中', '主弹偏矢', '副弹首中']);
-    expect(shuRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('32 次 · 291.5 点');
+    expect(shuRows.find((r) => r.mechLabel === '主弹首中')?.contribution).toBe('32 次 · 294 点');
     expect(shuRows.find((r) => r.mechLabel === '主弹偏矢')?.contribution).toBe('1 次 · 5 点');
     const shuSec = shuRows.find((r) => r.mechLabel === '副弹首中')!;
-    expect(shuSec.contribution).toContain('发射 68 枚');
-    expect(shuSec.contribution).toContain('命中 49 次 · 98.5 点');
+    expect(shuSec.contribution).toContain('发射 63 枚');
+    expect(shuSec.contribution).toContain('命中 39 次 · 82.5 点');
     expect(shuSec.detail).toContain('每轮最多依次发射 2 支副箭');
     expect(shuSec.detail).not.toContain('额外发射 1 枚');
   });

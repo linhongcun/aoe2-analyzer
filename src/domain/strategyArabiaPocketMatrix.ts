@@ -214,8 +214,8 @@ export const ARABIA_POCKET_DUEL_CASES: readonly ArabiaPocketDuelCase[] = [
     budgetNote: '预算 960 对 960 资 · 双方站桩',
     conditionTag: '随机交战',
     deterministic: false,
-    singleResult: 'A 胜 · 28.60 秒 · 存 12/12（零损）',
-    batch10Result: 'A 10/10 · 均 28.60 秒 · 均存 12.0 / 0.0 · 零损',
+    singleResult: 'A 胜 · 23.95 秒 · 存 12/12（零损）',
+    batch10Result: 'A 10/10 · 均 23.95 秒 · 均存 12.0 / 0.0 · 零损',
     extraNote: '固定样本对照，不随上方己方文明改变；中国在涉及兵种封建战斗与训练价零加成。',
     href: () => safeMixHref({
       rule: MIXED_RULE,
@@ -231,8 +231,8 @@ export const ARABIA_POCKET_DUEL_CASES: readonly ArabiaPocketDuelCase[] = [
     budgetNote: '预算 1,480 对 1,480 资 · 中性标靶中国 · 站桩',
     conditionTag: '随机交战',
     deterministic: false,
-    singleResult: 'A 胜 · 55.05 秒 · 存 13/20（2.69×）',
-    batch10Result: 'A 10/10 · 均 58.06 秒 · 均存 12.3 / 0.0 · 战损比 2.47×',
+    singleResult: 'A 胜 · 55.80 秒 · 存 12/20（2.39×）',
+    batch10Result: 'A 10/10 · 均 54.60 秒 · 均存 12.8 / 0.0 · 战损比 2.65×',
     extraNote: '不含研究费；页底「回查科技体检」只针对单兵入口，不影响混编实算。',
     href: () => safeMixHref({
       rule: MIXED_RULE,
@@ -248,8 +248,8 @@ export const ARABIA_POCKET_DUEL_CASES: readonly ArabiaPocketDuelCase[] = [
     budgetNote: '预算 1,480 对 1,500 资 · 双方满科，A 方斥候清空后步弓拉扯',
     conditionTag: 'A 方拉扯',
     deterministic: false,
-    singleResult: 'A 胜 · 124.65 秒 · 存 4/20（1.25×）',
-    batch10Result: 'A 8/10（B 2/10）· 均 114.77 秒 · 均存 4.3 / 0.7 · 战损比 1.24×',
+    singleResult: 'A 胜 · 121.95 秒 · 存 5/20（1.33×）',
+    batch10Result: 'A 8/10（B 2/10）· 均 110.37 秒 · 均存 5.9 / 0.6 · 战损比 1.37×',
     extraNote: '含 A 方拉扯条件；页底「回查科技体检」只针对单兵入口，不影响混编实算。',
     href: () => safeMixHref({
       rule: MIXED_RULE,
@@ -265,7 +265,7 @@ export const ARABIA_POCKET_DUEL_CASES: readonly ArabiaPocketDuelCase[] = [
     budgetNote: '预算 960 对 960 资 · 纯近战站桩',
     conditionTag: '确定性单局',
     deterministic: true,
-    singleResult: 'A 胜 · 21.90 秒 · 存 12/12（零损）',
+    singleResult: 'A 胜 · 18.90 秒 · 存 12/12（零损）',
     batch10Result: null,
     extraNote: '纯近战，结果确定。无需重复运行。',
     href: () => safeMixHref({
@@ -282,7 +282,7 @@ export const ARABIA_POCKET_DUEL_CASES: readonly ArabiaPocketDuelCase[] = [
     budgetNote: '预算 952 对 960 资 · 纯近战站桩',
     conditionTag: '确定性单局',
     deterministic: true,
-    singleResult: 'A 胜 · 17.00 秒 · 存 13/14 · 战损比 14.12×',
+    singleResult: 'A 胜 · 16.25 秒 · 存 11/14 · 战损比 4.71×',
     batch10Result: null,
     extraNote: '纯近战，结果确定。无需重复运行。',
     href: () => safeMixHref({

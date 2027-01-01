@@ -48,15 +48,15 @@ describe('sim2d 编队与英雄光环、铁浮屠近战格挡盾与契丹札甲�
   });
 
   it('罗马百夫长/精锐百夫长：光环覆盖、不叠加、单兵不误显已失效与阵亡撤销', () => {
-    const mixOn = runMatch([item(1793, 'Romans', 20), item(1792, 'Romans', 5)], [item(569, 'Franks', 25)]);
+    const mixOn = runMatch([item(1793, 'Romans', 28), item(1792, 'Romans', 2)], [item(569, 'Franks', 25)]);
     const okOn = mustOk(mixOn.res);
-    const okOff = mustOk(runMatch([item(1793, 'Romans', 20), item(1792, 'Romans', 5)], [item(569, 'Franks', 25)], { withHooks: false }).res);
+    const okOff = mustOk(runMatch([item(1793, 'Romans', 28), item(1792, 'Romans', 2)], [item(569, 'Franks', 25)], { withHooks: false }).res);
     const telA = okOn.summary.specialTelemetry!.a;
     expect([
       telA.auraPeakCovered, telA.rows[1]!.auraPeakCovered, telA.rows[0]!.auraPeakCovered,
       telA.rows[0]!.chargeHits > 0, telA.rows[1]!.chargeHits > 0, telA.rows[0]!.chargeHits + telA.rows[1]!.chargeHits,
       okOn.summary.a.total.damageDealt > okOff.summary.a.total.damageDealt,
-    ]).toEqual([20, 20, 0, true, true, telA.chargeHits, true]);
+    ]).toEqual([28, 28, 0, true, true, telA.chargeHits, true]);
 
     expect(okOn.replay!.events.find((e) => e.kind === 'aura_source_lost' && e.side === 'a')).toBeDefined();
     const vm = buildSim2dReplayViewModel({ kind: 'mixed', summary: okOn.summary, replay: okOn.replay!, aRows: mixOn.bundle.a, bRows: mixOn.bundle.b, aCivZh: '罗马', bCivZh: '法兰克' });

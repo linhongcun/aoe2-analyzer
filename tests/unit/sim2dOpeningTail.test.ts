@@ -87,8 +87,8 @@ describe('issue 2151+2147: opening cutoff stays isolated from winner-side projec
     expect(out.summary.opening).toMatchObject({
       side: 'a',
       startAt: 0.9,
-      endAt: 2.8,
-      duration: 1.9,
+      endAt: 2.75,
+      duration: 1.85,
       endReason: 'enemy-annihilated',
       volleys: 1,
       volleyTimes: [0.9],

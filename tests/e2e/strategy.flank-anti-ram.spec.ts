@@ -87,13 +87,13 @@ test('56-civ comparison search/filter/assign focus, R1-R8 switching, 5 tool link
   await expect(cases).toContainText('8 组防守战例');
   await expect(cases.locator('a')).toHaveCount(1);
   await cases.locator('#far-cs-btn-R2').click();
-  await expect(cases.locator('#far-cs-panel-R2')).toContainText('24.80 秒');
+  await expect(cases.locator('#far-cs-panel-R2')).toContainText('24.45 秒');
   await expect(cases.locator('#far-cs-panel-R2')).toContainText('12/22');
   await expect(cases.locator('a')).toHaveCount(2);
   await cases.locator('#far-cs-btn-R7').click();
   await expect(cases.locator('#far-cs-panel-R7')).toContainText('另跑 10 局（不含默认局）');
-  await expect(cases.locator('#far-cs-panel-R7')).toContainText('433 次掷骰');
-  await expect(cases.locator('#far-cs-panel-R7')).toContainText('10.35 秒');
+  await expect(cases.locator('#far-cs-panel-R7')).toContainText('449 次掷骰');
+  await expect(cases.locator('#far-cs-panel-R7')).toContainText('10.30 秒');
 
   // 5 条工具深链完整可用
   const tools = page.locator('.st-tools-card a.st-tool-link');

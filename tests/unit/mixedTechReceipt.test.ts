@@ -471,7 +471,7 @@ describe('mixedTechReceipt unified per-row hints & telemetry cross-check', () =>
     expect(r1.outcome.sim2d!.summary.duration).toBe(r2.outcome.sim2d!.summary.duration);
     expect(r1.outcome.sim2d!.summary.a.total.alive).toBe(r2.outcome.sim2d!.summary.a.total.alive);
     expect(r1.outcome.sim2d!.summary.b.total.alive).toBe(r2.outcome.sim2d!.summary.b.total.alive);
-    expect(Math.round(r1.outcome.sim2d!.summary.specialTelemetry!.a.rows[0]!.regenHealed)).toBe(22);
+    expect(Math.round(r1.outcome.sim2d!.summary.specialTelemetry!.a.rows[0]!.regenHealed)).toBe(21);
 
     const transfer = mixedTrainingTransfer({ core: CORE, trees: ctx.trees }, berbersWith579, 'a', r1.aView);
     expect('to' in transfer).toBe(true);

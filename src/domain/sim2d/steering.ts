@@ -16,6 +16,7 @@ import type { SpatialGrid } from './spatialGrid';
 import { unitSpecialConfig, type Sim2dSpecialLookup } from './specialMechs/unitSpecial';
 import {
   combatEdgeDistance,
+  compareMeleeOrder,
   compareMirrorTie,
   compareRangedFireOrder,
   computeFlankDirection,
@@ -48,6 +49,8 @@ export interface SteeringScratch {
   neighbors: number[];
   aliveA: Sim2dRuntimeUnit[];
   aliveB: Sim2dRuntimeUnit[];
+  meleeA: Sim2dRuntimeUnit[];
+  meleeB: Sim2dRuntimeUnit[];
   rangedA: Sim2dRuntimeUnit[];
   rangedB: Sim2dRuntimeUnit[];
   aliveBuildings: Sim2dRuntimeUnit[];
@@ -64,6 +67,8 @@ export function createSteeringScratch(cap: number): SteeringScratch {
     neighbors: [],
     aliveA: [],
     aliveB: [],
+    meleeA: [],
+    meleeB: [],
     rangedA: [],
     rangedB: [],
     aliveBuildings: [],
@@ -142,17 +147,13 @@ export function runPhase1Steering(ctx: Phase1Context): void {
     if (u.outlineRadius > maxOutB) maxOutB = u.outlineRadius;
   }
 
-  for (let i = 0; i < units.length; i++) {
-    const u = units[i]!;
-    if (!u.alive || u.targetId < 0 || u.targetId >= units.length) continue;
-    const t = units[u.targetId]!;
-    if (!t.alive) continue;
-    if (!u.fighter.ranged) scratch.meleeSlots[t.id]!++;
-  }
-
+  const meleeA = scratch.meleeA;
+  const meleeB = scratch.meleeB;
   const rangedA = scratch.rangedA;
   const rangedB = scratch.rangedB;
   const aliveBuildings = scratch.aliveBuildings;
+  meleeA.length = 0;
+  meleeB.length = 0;
   rangedA.length = 0;
   rangedB.length = 0;
   aliveBuildings.length = 0;
@@ -169,6 +170,13 @@ export function runPhase1Steering(ctx: Phase1Context): void {
 
     // issue 2726：逐发连射期间锁步，保留后续被动碰撞分离但禁止选敌、后撤与新前摇。
     if (u.activeBurst != null) {
+      if (!u.fighter.ranged) {
+        const btId = u.activeBurst.targetId >= 0 ? u.activeBurst.targetId : u.targetId;
+        if (btId >= 0 && btId < units.length) {
+          const bt = units[btId]!;
+          if (bt.alive && bt.side !== u.side) scratch.meleeSlots[bt.id]!++;
+        }
+      }
       u.vx = 0;
       u.vy = 0;
       u.state = SIM2D_UNIT_STATE.Attacking;
@@ -197,6 +205,8 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           u.state = SIM2D_UNIT_STATE.Windup;
           if (u.fighter.ranged) {
             scratch.incomingDmg[wt.id]! += estimateRangedDamage(u, wt) * SIM2D_PHYSICS.WINDUP_INCOMING_WEIGHT;
+          } else if (!u.windupIsRangedCharge && wt.side !== u.side) {
+            scratch.meleeSlots[wt.id]!++;
           }
           continue;
         }
@@ -235,6 +245,20 @@ export function runPhase1Steering(ctx: Phase1Context): void {
           continue;
         }
       }
+      if (u.side === 'a') meleeA.push(u);
+      else meleeB.push(u);
+      continue;
+    }
+
+    if (u.side === 'a') rangedA.push(u);
+    else rangedB.push(u);
+  }
+
+  // issue 2791：两侧自由近战单位独立按镜像全序排序，Gauss-Seidel 边选敌边预占敌方槽位
+  for (const sideList of [meleeA, meleeB]) {
+    if (sideList.length > 1) sideList.sort(compareMeleeOrder);
+    for (let i = 0; i < sideList.length; i++) {
+      const u = sideList[i]!;
       const target =
         u.side === 'a'
           ? selectMeleeTarget(u, aliveB, units, scratch.meleeSlots, maxCombatB)
@@ -248,6 +272,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         u.state = SIM2D_UNIT_STATE.Idle;
         continue;
       }
+      scratch.meleeSlots[target.id]!++;
       // issue 2037：近战切换目标时复位卡死计时与进展基准，防止旧目标贴身残留触发乒乓震荡
       if (u.targetId !== target.id) {
         u.targetId = target.id;
@@ -282,11 +307,7 @@ export function runPhase1Steering(ctx: Phase1Context): void {
         u.vy = 0;
         u.state = SIM2D_UNIT_STATE.Idle;
       }
-      continue;
     }
-
-    if (u.side === 'a') rangedA.push(u);
-    else rangedB.push(u);
   }
 
   // issue 2024：两侧远程单位各自独立按镜像全序分火，写入目标集合严格不相交

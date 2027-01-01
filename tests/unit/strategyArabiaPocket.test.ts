@@ -384,20 +384,20 @@ describe('strategyArabiaPocket 4-layer supply, deep-links, matrix56 & P1-P5 real
     });
 
     expect(results[0]!.single.winner).toBe('a');
-    expect(results[0]!.single.duration).toBeCloseTo(28.60, 2);
+    expect(results[0]!.single.duration).toBeCloseTo(23.95, 2);
     expect(results[0]!.batch!.aWins).toBe(10);
 
     expect(results[1]!.single.winner).toBe('a');
-    expect(results[1]!.single.duration).toBeCloseTo(55.05, 2);
-    expect(results[1]!.batch!.duration.mean).toBeCloseTo(58.055, 2);
+    expect(results[1]!.single.duration).toBeCloseTo(55.80, 2);
+    expect(results[1]!.batch!.duration.mean).toBeCloseTo(54.60, 2);
 
     expect(results[2]!.single.winner).toBe('a');
-    expect(results[2]!.single.duration).toBeCloseTo(124.65, 2);
+    expect(results[2]!.single.duration).toBeCloseTo(121.95, 2);
     expect(results[2]!.batch!.aWins).toBe(8);
-    expect(results[2]!.batch!.duration.mean).toBeCloseTo(114.77, 2);
+    expect(results[2]!.batch!.duration.mean).toBeCloseTo(110.365, 2);
 
-    expect(results[3]!.single.duration).toBeCloseTo(21.90, 2);
-    expect(results[4]!.single.duration).toBeCloseTo(17.00, 2);
+    expect(results[3]!.single.duration).toBeCloseTo(18.90, 2);
+    expect(results[4]!.single.duration).toBeCloseTo(16.25, 2);
   });
 
   it('exposes extended unitId & upgrade quote fields on ArabiaPocketMatrixRow (issue 2682)', () => {

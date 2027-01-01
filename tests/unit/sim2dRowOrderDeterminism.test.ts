@@ -47,7 +47,7 @@ describe('sim2d cross-class row-order determinism', () => {
       r1.replay!.events.find((e) => e.kind === 'row_depleted' && e.side === 'a')?.rowIndex,
       r2.replay!.events.find((e) => e.kind === 'row_depleted' && e.side === 'a')?.rowIndex,
     ]).toEqual([
-      'a', 'a', 35.55, 35.55, 4, 4, 80, 80, byUidRowStats(r2.summary.a), byUidRowStats(r2.summary.b),
+      'a', 'a', 33.95, 33.95, 4, 4, 120, 120, byUidRowStats(r2.summary.a), byUidRowStats(r2.summary.b),
       true, true, ['长枪兵'], ['长枪兵'], k2.a.activatedAt, 1, 1, true, true, 1, 0,
     ]);
     expect(r1.summary.a.kite.retreated).toBeCloseTo(r2.summary.a.kite.retreated, 9);

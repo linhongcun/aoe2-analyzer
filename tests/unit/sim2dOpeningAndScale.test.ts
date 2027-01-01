@@ -129,15 +129,15 @@ describe('2D 远程先手真源、五类截止、建筑攻速与 OpeningTracker'
     expect(organYes.out.summary.keyTimes.meleeContactAt).toBeCloseTo(8.05, 6);
 
     expect(runUnits([item(559, 'Chinese', 5)], [item(569, 'Franks', 8)]).out.summary.opening).toMatchObject({
-      side: 'a', startAt: 0.7, endAt: 5.4, duration: 4.7, endReason: 'melee-contact', volleys: 2, volleyTimes: [0.7, 4], releaseCount: 10, isMixedRof: false,
+      side: 'a', startAt: 0.7, endAt: 5.15, duration: 4.45, endReason: 'melee-contact', volleys: 2, volleyTimes: [0.7, 4], releaseCount: 10, isMixedRof: false,
     });
     expect(runUnits([item(1901, 'Chinese', 5)], [item(569, 'Franks', 8)]).out.summary.opening).toMatchObject({
-      side: 'a', startAt: 0.85, endAt: 2.2, duration: 1.35, endReason: 'melee-contact', volleys: 1, releaseCount: 5,
+      side: 'a', startAt: 0.85, endAt: 2.15, duration: 1.3, endReason: 'melee-contact', volleys: 1, releaseCount: 5,
     });
     expect(runUnits([item(492, 'Britons', 20)], [item(74, 'Franks', 1)]).out.summary).toMatchObject({
       winner: 'a',
       keyTimes: { returnFireAt: null },
-      opening: { side: 'a', startAt: 0.9, endAt: 2.8, duration: 1.9, endReason: 'enemy-annihilated', volleys: 1, volleyTimes: [0.9], releaseCount: 20, isMixedRof: false },
+      opening: { side: 'a', startAt: 0.9, endAt: 2.75, duration: 1.85, endReason: 'enemy-annihilated', volleys: 1, volleyTimes: [0.9], releaseCount: 20, isMixedRof: false },
     });
 
     const bbc = runUnits([item(546, 'Chinese', 1)], [item(36, 'Teutons', 1)], true);

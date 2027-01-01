@@ -131,7 +131,7 @@ describe('issue 2586 duelRadar: 情景清单、基准去重、临界精度与无
     const highReplaySum = runWithEl('a', true);
     expect(flatSum.winner).toBe('b');
     expect(highSum.winner).toBe('a');
-    expect(highSum.a.total.alive).toBe(20);
+    expect(highSum.a.total.alive).toBe(11);
     expect(highReplaySum.a.total.hp).toBe(highSum.a.total.hp);
   });
 

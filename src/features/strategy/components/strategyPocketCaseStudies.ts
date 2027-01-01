@@ -29,8 +29,8 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       techLines: ['斥候：无。掷矛手：箭羽。'],
       costLine: '纯兵价 960 对 960 资，不含研究费。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '斥候骑兵胜 · 28.60 秒 · 存 12/12（零损）',
-      batch10Result: '斥候骑兵 10/10 · 均 28.60 秒 · 均存 12.0 / 0.0 · 零损',
+      defaultSingleResult: '斥候骑兵胜 · 23.95 秒 · 存 12/12（零损）',
+      batch10Result: '斥候骑兵 10/10 · 均 23.95 秒 · 均存 12.0 / 0.0 · 零损',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
     replay: {
@@ -47,7 +47,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
     outcome: {
       kind: 'monte-carlo',
       sides: [{ winner: '弓骑混编', wins: 10, runs: 10 }],
-      metricsLine: '均存 12.3/20 · 战损比 2.47×',
+      metricsLine: '均存 12.8/20 · 战损比 2.65×',
       sampleNote: SAMPLE_NOTE_MONTE_CARLO,
     },
     details: {
@@ -59,8 +59,8 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       ],
       costLine: '纯兵价 1,480 对 1,480 资，不含研究费。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '弓骑混编胜 · 55.05 秒 · 存 13/20（2.69×）',
-      batch10Result: '弓骑混编 10/10 · 均 58.06 秒 · 均存 12.3 / 0.0 · 战损比 2.47×',
+      defaultSingleResult: '弓骑混编胜 · 55.80 秒 · 存 12/20（2.39×）',
+      batch10Result: '弓骑混编 10/10 · 均 54.60 秒 · 均存 12.8 / 0.0 · 战损比 2.65×',
       noteLine: '页底「回查科技体检」只针对单兵入口，不影响混编实算。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
@@ -81,7 +81,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
         { winner: '弓骑混编', wins: 8, runs: 10 },
         { winner: '长矛掷矛', wins: 2, runs: 10 },
       ],
-      metricsLine: '均存 4.3 / 0.7 · 战损比 1.24×',
+      metricsLine: '均存 5.9 / 0.6 · 战损比 1.37×',
       sampleNote: SAMPLE_NOTE_MONTE_CARLO,
     },
     details: {
@@ -93,8 +93,8 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       ],
       costLine: '纯兵价 1,480 对 1,500 资，差 20 资，不含研究费。',
       defaultSingleSeed: 188329,
-      defaultSingleResult: '弓骑混编胜 · 124.65 秒 · 存 4/20（1.25×）',
-      batch10Result: '弓骑混编 8/10（长矛掷矛 2/10）· 均 114.77 秒 · 均存 4.3 / 0.7 · 战损比 1.24×',
+      defaultSingleResult: '弓骑混编胜 · 121.95 秒 · 存 5/20（1.33×）',
+      batch10Result: '弓骑混编 8/10（长矛掷矛 2/10）· 均 110.37 秒 · 均存 5.9 / 0.6 · 战损比 1.37×',
       noteLine: '页底「回查科技体检」只针对单兵入口，不影响混编实算。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
@@ -112,7 +112,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
     outcome: {
       kind: 'deterministic',
       winner: '法兰克斥候胜',
-      metricsLine: '存 12/12 · 零损 · 21.90 秒',
+      metricsLine: '存 12/12 · 零损 · 18.90 秒',
       sampleNote: SAMPLE_NOTE_DETERMINISTIC,
     },
     details: {
@@ -120,7 +120,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       matchupLines: ['12 法兰克 0 科斥候（54 血） 对 12 中国 0 科斥候（45 血）'],
       techLines: ['法兰克：无。中国：无。'],
       costLine: '纯兵价 960 对 960 资，不含研究费。',
-      deterministicResult: '法兰克斥候胜 · 21.90 秒 · 存 12/12（零损）',
+      deterministicResult: '法兰克斥候胜 · 18.90 秒 · 存 12/12（零损）',
       noteLine: '纯近战，结果确定。无需重复运行。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
@@ -138,7 +138,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
     outcome: {
       kind: 'deterministic',
       winner: '马扎尔斥候胜',
-      metricsLine: '存 13/14 · 战损比 14.12× · 17.00 秒',
+      metricsLine: '存 11/14 · 战损比 4.71× · 16.25 秒',
       sampleNote: SAMPLE_NOTE_DETERMINISTIC,
     },
     details: {
@@ -146,7 +146,7 @@ export const POCKET_CASE_STUDIES: readonly StrategyCaseStudyItem[] = [
       matchupLines: ['14 马扎尔斥候（68 食、免费锻造） 对 12 中国 0 科斥候'],
       techLines: ['马扎尔：锻造（免费）。中国：无。'],
       costLine: '纯兵价 952 对 960 资，少花 8 资多 2 骑，不含研究费。',
-      deterministicResult: '马扎尔斥候胜 · 17.00 秒 · 存 13/14 · 战损比 14.12×',
+      deterministicResult: '马扎尔斥候胜 · 16.25 秒 · 存 11/14 · 战损比 4.71×',
       noteLine: '纯近战，结果确定。无需重复运行。',
       neutralTargetLine: NEUTRAL_TARGET_LINE,
     },
