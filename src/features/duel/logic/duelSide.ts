@@ -4,7 +4,7 @@ import { BALLISTICS_TECH_ID, ballisticsScope, isBallisticsActiveForUnit } from '
 import { resolveFallbackUnit } from '../../../domain/civUnitFallback';
 import type { CostDiscount } from '../../../domain/costDiscount';
 import { hasIgnoreArmor } from '../../../domain/damageCore';
-import { resolveFriendlyFireDamage, type FriendlyFireDamageInfo } from '../../../domain/datEffects';
+import { DAT, resolveFriendlyFireDamage, type FriendlyFireDamageInfo } from '../../../domain/datEffects';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { applicableUnmodeledTechIds } from '../../../domain/duelUnmodeled';
 import { getProjectileGuidanceScope, keepsScopedUnmodeledTech } from '../../../domain/duelUnmodeledEco';
@@ -315,12 +315,14 @@ export function resolve(ctx: SimContext, byId: Record<number, Unit>, spec: SideS
       if (typeof d === 'number' && Number.isFinite(d) && d > 0) projectileSpeedDelta += d;
     }
   }
+  const civGuidanceDelta = DAT.civProjectileGuidance?.[civ]?.[String(u.id)];
+  const hasCivGuidance = typeof civGuidanceDelta === 'number' && Number.isFinite(civGuidanceDelta) && civGuidanceDelta > 0;
+  if (hasCivGuidance) projectileSpeedDelta += civGuidanceDelta;
   const projectileGuidance =
     selectedTechs.some((t) => {
       const scope = getProjectileGuidanceScope(t.en);
       return Boolean(scope?.tracking && t.civs.includes(civ) && scope.units.includes(u.id));
-    }) ||
-    (civ === 'Spanish' && (u.id === 420 || u.id === 691));
+    }) || hasCivGuidance;
   const friendlyFire = resolveFriendlyFireDamage(u, civ, age, selectedTechs);
   const secondaryVolley = resolveSecondaryVolley(u, S, { civ, age, selectedTechs });
   const accBoosts = [...accBoostByTechId.values()].filter((boost) => boost.to > boost.from);

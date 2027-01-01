@@ -262,6 +262,18 @@
       },
       "propertyNames": {"type": "string", "minLength": 1}
     },
+    "civProjectileGuidance": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "patternProperties": {
+          "^[0-9]+$": {"type": "number", "exclusiveMinimum": 0}
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "propertyNames": {"type": "string", "minLength": 1}
+    },
     "combatAbilityBase": {
       "type": "object",
       "additionalProperties": {"type": "integer", "minimum": 0},
@@ -270,7 +282,7 @@
   },
   "required": [
     "meta", "techs", "civs", "generic", "costDiscounts", "ballistics", "projectilePoison",
-    "projectilePassThrough", "projectileGuidance", "combatAbilityBase"
+    "projectilePassThrough", "projectileGuidance", "civProjectileGuidance", "combatAbilityBase"
   ],
   "additionalProperties": false,
   "$defs": {

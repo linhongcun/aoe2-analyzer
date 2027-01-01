@@ -310,6 +310,63 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
         self.assertTrue(generic_techs.isdisjoint(range(1311, 1323)))
         self.assertFalse(any('Vedic' in g.get('name', '') or 'Masonry Researched' in g.get('name', '') for g in self.fx.get('generic', [])))
 
+    def test_civ_projectile_guidance_exact_and_fail_closed(self):
+        self.assertEqual(self.fx['civProjectileGuidance'], {'Spanish': {'420': 3.5, '691': 3.5}})
+        self.assertEqual(list(self.fx['projectileGuidance'].keys()), ['Arquebus'])
+
+        from projectile_scope import transform_closure
+
+        civs = json.loads((ROOT / 'data/game/civs.json').read_text(encoding='utf-8'))
+        dat_path = dat_source.CACHE / f"empires2_x2_p1.{dat_source.DAT['commit'][:7]}.dat"
+        if not dat_path.exists():
+            self.skipTest('pinned .dat cache absent')
+        parsed = dat_source.parse(dat_path)
+        at, ae, ac = parsed['Techs'], parsed['Effects'], parsed['Civs']
+        dat_units = ac[1]['Units']
+        adat = {effects_build.CIV_DAT.get(c['Name'], c['Name']): i for i, c in enumerate(ac)}
+        subforms = effects_build.catalog_subforms(self.units)
+        units_and_subforms = self.units + subforms
+        unit_forms = transform_closure(dat_units, [u['id'] for u in self.units])
+        for sf in subforms:
+            unit_forms[sf['id']] = {sf['id']}
+        bld_forms = transform_closure(dat_units, [b['id'] for b in self.blds])
+        attacking_blds = [b for b in self.blds if effects_build.building_can_attack(b)]
+        build_tech_ids = {btid for btid in (parsed.get('BuildTech') or {}).values() if isinstance(btid, int) and btid >= 0}
+        fx_triggered_ids = effects_build.fx_triggered_techs(ae)
+        run_extract = lambda m_at, m_ae, m_ac: effects_build.build_civ_projectile_guidance(
+            civs, adat, m_ac, m_ae, m_at, self.tech_by_id, build_tech_ids, fx_triggered_ids,
+            units_and_subforms, attacking_blds, unit_forms, bld_forms, dat_units,
+        )
+        self.assertEqual(run_extract(at, ae, ac), {'Spanish': {'420': 3.5, '691': 3.5}})
+
+        sp_idx = adat['Spanish']
+        sp_tree = ac[sp_idx]['TechTreeID']
+        # 负例 1：团队加成出现弹速/追踪命令
+        m_ac, m_ae = copy.deepcopy(ac), copy.deepcopy(ae)
+        m_ae.append({'Name': 'FakeTeamGuid', 'EffectCommands': [{'Type': 0, 'A': 374, 'B': -1, 'C': 19, 'D': 1.0}]})
+        m_ac[sp_idx]['TeamBonusID'] = len(m_ae) - 1
+        with self.assertRaises(ValueError):
+            run_extract(at, m_ae, m_ac)
+        # 负例 2：TechTree 仅追踪无提速（不对称能力）
+        m_ae = copy.deepcopy(ae)
+        m_ae[sp_tree]['EffectCommands'] = [c for c in m_ae[sp_tree]['EffectCommands'] if not (c['Type'] == 0 and c['A'] == 374 and c['C'] == 5)]
+        with self.assertRaises(ValueError):
+            run_extract(at, m_ae, ac)
+        # 负例 3：TechTree 仅提速无追踪（不对称能力）
+        m_ae = copy.deepcopy(ae)
+        m_ae[sp_tree]['EffectCommands'] = [c for c in m_ae[sp_tree]['EffectCommands'] if not (c['Type'] == 0 and c['A'] == 374 and c['C'] == 19)]
+        with self.assertRaises(ValueError):
+            run_extract(at, m_ae, ac)
+        # 负例 4：TechTree 命中可攻击建筑弹丸
+        m_ae = copy.deepcopy(ae)
+        castle_proj = next(p for p in dat_units[82]['Projectiles'] if p >= 0)
+        m_ae[sp_tree]['EffectCommands'].extend([
+            {'Type': 0, 'A': castle_proj, 'B': -1, 'C': 19, 'D': 1.0},
+            {'Type': 0, 'A': castle_proj, 'B': -1, 'C': 5, 'D': float(dat_units[castle_proj]['Speed']) + 2.0},
+        ])
+        with self.assertRaises(ValueError):
+            run_extract(at, m_ae, ac)
+
 
 if __name__ == '__main__':
     unittest.main()

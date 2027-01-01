@@ -652,8 +652,8 @@ def build_civ_supply(d, civ_en, dat_civ, age_of):
     }
 
 
-def build_building_pop(d, dat_civ):
-    """从固定 .dat 确定性提取基础建筑人口上限与文明自动人口增量（issue 2581，仅写入顶层 buildingPop）。"""
+def build_building_pop(d, dat_civ, civ_en):
+    """从固定 .dat 确定性提取基础建筑人口上限与文明/团队自动人口增量，仅写入顶层 buildingPop。"""
     u_units = d['Civs'][1]['Units']
     techs = d['Techs']
     base_ids = (70, 109, 1734, 2556)
@@ -691,6 +691,28 @@ def build_building_pop(d, dat_civ):
             if c.get('Type') in (0, 4, 5) and c.get('C') == 21 and c.get('A') in tracked:
                 raise ValueError('检测到未登记的自动建筑人口科技 Tech %d (Civ %d, cmd=%r)' % (tid, t['Civ'], c))
 
+    team = {}
+    for cid, en in sorted(civ_en.items()):
+        team_eid = d['Civs'][cid].get('TeamBonusID', -1)
+        civ_team_pop = {}
+        for c in eff(d, team_eid):
+            if c.get('C') != 21:
+                continue
+            if c.get('Type') != 0 or c.get('B') != -1:
+                raise ValueError('文明 %s 团队加成建筑人口命令类型/类别非法：%r' % (en, c))
+            bid = c.get('A')
+            if type(bid) is not int or bid < 0 or bid >= len(u_units) or u_units[bid] is None:
+                raise ValueError('文明 %s 团队加成建筑人口目标非法：%r' % (en, c))
+            base_pop = u_units[bid].get('PopSpace') or 0
+            if base_pop != 0:
+                raise ValueError('文明 %s 团队加成建筑 %d 基础人口非零(%r)，Set 命令不等价于增量：%r' % (en, bid, base_pop, c))
+            bid_key = str(bid)
+            if bid_key in civ_team_pop:
+                raise ValueError('文明 %s 团队加成存在重复建筑人口目标 %d：%r' % (en, bid, c))
+            civ_team_pop[bid_key] = _require_pos_int(c.get('D'), '%s TeamBonus building %d D' % (en, bid))
+        if civ_team_pop:
+            team[en] = civ_team_pop
+
     return {
         'base': base,
         'civAdd': {
@@ -700,6 +722,7 @@ def build_building_pop(d, dat_civ):
                 'buildings': inca_buildings,
             }
         },
+        'team': team,
     }
 
 
@@ -1147,7 +1170,7 @@ def main():
         pre = [r for r in T[i]['RequiredTechs'] if r >= 0 and r not in (101, 102, 103, 104)]
         out['ageReq'][str(a)] = {'tech': i, 'req': req(pre[0]) if pre else None}
     out['civSupply'] = build_civ_supply(d, civ_en, dat_civ, age_of)
-    out['buildingPop'] = build_building_pop(d, dat_civ)
+    out['buildingPop'] = build_building_pop(d, dat_civ, civ_en)
     # 键序排序：与 units.json 的排序解耦，输出确定
     (ROOT / 'data/game/eco.json').write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':'), sort_keys=True))
 

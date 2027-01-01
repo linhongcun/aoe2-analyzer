@@ -1710,9 +1710,21 @@
           },
           "required": ["Incas"],
           "additionalProperties": false
+        },
+        "team": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "patternProperties": {
+              "^[0-9]+$": {"type": "integer", "minimum": 1}
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          },
+          "propertyNames": {"type": "string", "minLength": 1}
         }
       },
-      "required": ["base", "civAdd"],
+      "required": ["base", "civAdd", "team"],
       "additionalProperties": false
     }
   }

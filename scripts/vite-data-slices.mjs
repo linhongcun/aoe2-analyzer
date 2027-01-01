@@ -4,7 +4,7 @@
  * - virtual:map-models-index：< 2.5 KiB 紧凑静态标量索引（含 5 值 EnclosedKind 与 40 路由字典）
  * - virtual:map-model/<mapId>/<size>：16 档单模型按需懒包
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build as esbuild } from 'esbuild';
 
@@ -269,8 +269,44 @@ async function buildBonusSimSliceJson(root = process.cwd()) {
   return JSON.stringify(mod.exports.evalBonusSimSlice());
 }
 
+export function stripEffectsAuditFields(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.civs || typeof raw.civs !== 'object') return raw;
+  const stripEntry = (entry) => {
+    if (!entry || typeof entry !== 'object' || !('linked' in entry)) return entry;
+    const { linked: _linked, ...rest } = entry;
+    return rest;
+  };
+  const civs = {};
+  for (const [civEn, civRec] of Object.entries(raw.civs)) {
+    if (!civRec || typeof civRec !== 'object') {
+      civs[civEn] = civRec;
+      continue;
+    }
+    const nextCiv = { ...civRec };
+    if (Array.isArray(civRec.bonus)) nextCiv.bonus = civRec.bonus.map(stripEntry);
+    if (Array.isArray(civRec.conditional)) nextCiv.conditional = civRec.conditional.map(stripEntry);
+    if (civRec.fresh && typeof civRec.fresh === 'object') {
+      const fresh = {};
+      for (const [k, fr] of Object.entries(civRec.fresh)) {
+        fresh[k] = fr && typeof fr === 'object' ? { ok: fr.ok } : fr;
+      }
+      nextCiv.fresh = fresh;
+    }
+    civs[civEn] = nextCiv;
+  }
+  return { ...raw, civs };
+}
+
 export function dataSlicesPlugin() {
   const root = resolve(process.cwd());
+  const effectsPath = resolve(root, 'data/game/effects.json');
+  const effectsTargets = new Set([effectsPath]);
+  try {
+    effectsTargets.add(realpathSync(effectsPath));
+  } catch {
+    // 合成根目录下可能不存在 effects.json
+  }
+  let isBuild = false;
   let modelMapCache = null;
   let bonusSimSliceCache = null;
   const getModelsByKey = () => {
@@ -283,6 +319,9 @@ export function dataSlicesPlugin() {
 
   return {
     name: 'aoe2-data-slices',
+    configResolved(cfg) {
+      isBuild = cfg.command === 'build';
+    },
     buildStart() {
       modelMapCache = null;
       bonusSimSliceCache = null;
@@ -294,6 +333,23 @@ export function dataSlicesPlugin() {
       return null;
     },
     async load(id) {
+      if (isBuild && typeof id === 'string' && !id.startsWith('\0')) {
+        const cleanId = id.split('?', 1)[0];
+        if (cleanId) {
+          const resolvedId = resolve(cleanId);
+          let matched = effectsTargets.has(resolvedId);
+          if (!matched) {
+            try {
+              matched = effectsTargets.has(realpathSync(resolvedId));
+            } catch {
+              matched = false;
+            }
+          }
+          if (matched) {
+            return JSON.stringify(stripEffectsAuditFields(JSON.parse(readFileSync(cleanId, 'utf8'))));
+          }
+        }
+      }
       if (id === `\0${V_BUILD_ORDER_SCOPES}`) {
         return `export default ${buildOrderScopesJson(root)};`;
       }
