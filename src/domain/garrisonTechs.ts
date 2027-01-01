@@ -58,7 +58,7 @@ function getFreeEligibilityMap(
   config: Pick<Config, 'civ' | 'age'>,
   data: GarrisonTechData,
 ): Map<number, boolean> | null {
-  const disabledArr = data.civs[config.civ]?.disabled;
+  const disabledArr = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ]?.disabled : undefined;
   if (!Object.isFrozen(ctx.core) || !Object.isFrozen(data.techs) || (disabledArr && !Object.isFrozen(disabledArr))) return null;
   let byTrees = freeEligibilityCache.get(ctx.core);
   if (!byTrees) {
@@ -98,7 +98,7 @@ export function freeGarrisonTechs(
   status: Record<string, number> = civStatus(ctx.trees, config.civ),
   shapeUpgrades: ReadonlySet<number> = shapeUpgradeSet(data),
 ): number[] {
-  const freeList = data.civs[config.civ]?.free ?? [];
+  const freeList = Object.hasOwn(data.civs, config.civ) ? (data.civs[config.civ]?.free ?? []) : [];
   if (!freeList.length) return [];
   const disabled = disabledTechSet(data.civs, config.civ);
   const availCache = getFreeEligibilityMap(ctx, config, data) ?? new Map<number, boolean>();

@@ -43,7 +43,7 @@ export function sanitizeMixedDuelBuildings(gctx: GeneralGarrisonContext, input: 
   const cleanSide = (sideInput: MixedSideInput): MixedSideInput => {
     if (!sideInput.buildings?.length) return sideInput;
     const age = /^[1-4]$/.test(sideInput.age) ? Number(sideInput.age) : null;
-    const civValid = Boolean(sideInput.civ && gctx.trees.t[sideInput.civ]);
+    const civValid = Boolean(sideInput.civ && Object.hasOwn(gctx.trees.t, sideInput.civ));
     if (!civValid || age === null) return sideInput;
 
     const availMap = new Map(availableDefenseBuildings(gctx, sideInput.civ, age).map((b) => [b.id, b]));
@@ -115,7 +115,7 @@ export function sanitizeMixedDuelBuildings(gctx: GeneralGarrisonContext, input: 
 export function canonicalizeSideBuildingGarrisons(gctx: GeneralGarrisonContext, sideInput: MixedSideInput): MixedSideInput {
   if (!sideInput.buildings?.length) return sideInput;
   const age = /^[1-4]$/.test(sideInput.age) ? Number(sideInput.age) : null;
-  if (!sideInput.civ || !gctx.trees.t[sideInput.civ] || age === null) return sideInput;
+  if (!sideInput.civ || !Object.hasOwn(gctx.trees.t, sideInput.civ) || age === null) return sideInput;
   let mutated = false;
   const buildings = sideInput.buildings.map((slot) => {
     if (!slot.garrison?.length) return slot;

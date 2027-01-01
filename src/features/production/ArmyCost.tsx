@@ -70,7 +70,8 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
     for (const e of result?.ledger ?? []) keys.add(e.key);
     return [...keys].map((key) => {
       const entry = result?.ledger.find((e) => e.key === key);
-      return { key, scoped: scoped.has(key), entry, name: entry?.name ?? ARMY_RESEARCH.nodes[key.slice(2)]?.name ?? `未识别研究 ${key}` };
+      const nid = key.slice(2);
+      return { key, scoped: scoped.has(key), entry, name: entry?.name ?? (Object.hasOwn(ARMY_RESEARCH.nodes, nid) ? ARMY_RESEARCH.nodes[nid]?.name : undefined) ?? `未识别研究 ${key}` };
     });
   }, [context, config, result]);
 

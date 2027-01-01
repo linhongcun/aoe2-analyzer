@@ -136,7 +136,7 @@ export function resolveLegacyDashboardRedirect(
 
   if (subValues.length > 0) {
     cleanParams.delete('sub');
-    if (subMap && subValues.length === 1 && subValues[0] && subMap[subValues[0]]) {
+    if (subMap && subValues.length === 1 && subValues[0] && Object.hasOwn(subMap, subValues[0]) && subMap[subValues[0]]) {
       explicitValidSub = subMap[subValues[0]]!;
     } else {
       subInvalid = true;
@@ -149,7 +149,7 @@ export function resolveLegacyDashboardRedirect(
 
   // Priority: explicit valid sub > cross-board legacy anchor > same-domain anchor > matching state.focusSection > exclusive param > default.
   if (!target && !fallbackTab && anchorInfo) {
-    const cross = LEGACY_CROSS_ANCHORS[anchorInfo.anchorId];
+    const cross = Object.hasOwn(LEGACY_CROSS_ANCHORS, anchorInfo.anchorId) ? LEGACY_CROSS_ANCHORS[anchorInfo.anchorId] : undefined;
     if (cross && (!hasTab || cross.allowedTabs.includes(tab))) {
       target = { slug: cross.slug, ...(cross.sub ? { sub: cross.sub } : {}) };
     } else if (sameDomainAnchor(tab, anchorInfo.slug)) {

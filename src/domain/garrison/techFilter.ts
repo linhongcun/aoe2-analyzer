@@ -31,7 +31,7 @@ function getGarrisonTechsCacheBucket(
     const bucket = nestedWeakMap(garrisonTechsCache, [ctx.core, ctx.trees, data, b], () => new Map<string, Tech[]>());
     return { bucket, key: `${config.civ}:${config.age}` };
   }
-  const civ = data.civs[config.civ];
+  const civ = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ] : undefined;
   if (
     data.units !== GENERAL_GARRISON_DATA.units ||
     data.buildings !== GENERAL_GARRISON_DATA.buildings ||

@@ -214,8 +214,8 @@ export function researchPrice(
   active: ReadonlySet<number>,
   before: ReadonlySet<number> = active,
 ): ArmyResearchPrice {
-  const node = data.nodes[id];
-  const context = data.civs[civ];
+  const node = Object.hasOwn(data.nodes, id) ? data.nodes[id] : undefined;
+  const context = Object.hasOwn(data.civs, civ) ? data.civs[civ] : undefined;
   let baseCost: Cost | null = null;
   const modifiers: ArmyResearchPrice['modifiers'] = [];
   const bad = (reason: string): ArmyResearchPrice => ({

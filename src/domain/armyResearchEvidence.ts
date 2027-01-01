@@ -15,7 +15,7 @@ export const ARMY_RESEARCH_STATES = {
 export function armyResearchConditions(data: ArmyResearchData, config: ArmyCostConfig, entries: ResearchEntry[], id: number | null) {
   const completed = new Set(entries.filter((e) => e.id !== null && ['done', 'inferred-done'].includes(e.status)).map((e) => e.id!));
   const resolver = researchResolver(data, config.civ, Number(config.age), completed);
-  const context = data.civs[config.civ];
+  const context = Object.hasOwn(data.civs, config.civ) ? data.civs[config.civ] : undefined;
   const result: { id: number; parent: number; name: string; state: string; count: number; requires: number[] }[] = [];
   const seen = new Set<number>();
   const visit = (parent: number) => {

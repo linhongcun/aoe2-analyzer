@@ -138,7 +138,7 @@ function parseChurchAura(raw: string): readonly GatherRes[] | null {
   if (!raw) return null;
   const mapped: GatherRes[] = [];
   for (const token of raw.split(',')) {
-    const res = FC_TOKEN_TO_RES[token];
+    const res = Object.hasOwn(FC_TOKEN_TO_RES, token) ? FC_TOKEN_TO_RES[token] : undefined;
     if (!res || mapped.includes(res)) return null;
     mapped.push(res);
   }

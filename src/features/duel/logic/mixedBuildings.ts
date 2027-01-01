@@ -2,7 +2,7 @@
  * issue 2075：#/duel 混编防御建筑槽领域适配、三路建筑科技并集、驻军候选过滤、120 实体上限唯一真源与 URL 领域层清洗。
  * 零静态 CORE/raw/JSON 导入，严格守住 issue 412 懒加载分包与 lint:layers 门禁。
  */
-import { buildingAge, militaryTechAge } from '../../../domain/availabilityAge';
+import { buildingAge, militaryTechAge, treeBlocks } from '../../../domain/availabilityAge';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { applicableTrainingTechs } from '../../../domain/duelTrainingCost';
 import {
@@ -123,7 +123,7 @@ const posInt = (raw: string): number | null => (/^[1-9]\d*$/.test(raw) && Number
 
 /** 按文明与时代动态过滤首批 9 种陆战防御建筑。 */
 export function availableDefenseBuildings(ctx: GeneralGarrisonContext, civ: string, age: number): Building[] {
-  if (!civ || !ctx.trees.t[civ] || !Number.isInteger(age) || age < 1 || age > 4) return [];
+  if (!civ || !treeBlocks(ctx.trees, civ) || !Number.isInteger(age) || age < 1 || age > 4) return [];
   const out: Building[] = [];
   for (const id of SIM2D_DEFENSE_BUILDING_IDS) {
     const b = ctx.core.buildingById[id];
@@ -152,7 +152,7 @@ export function getMixedBuildingGarrisonCandidates(
   age: number,
   selectedTechIds: readonly number[] = [],
 ): MixedBuildingGarrisonCandidate[] {
-  if (!civ || !gctx.trees.t[civ] || !b.civs.includes(civ) || age < buildingAge(b, civ, gctx.trees)) return [];
+  if (!civ || !treeBlocks(gctx.trees, civ) || !b.civs.includes(civ) || age < buildingAge(b, civ, gctx.trees)) return [];
   const rawCands = getGarrisonCandidates(gctx, b, { civ, age, techs: [], rows: [] });
   const filtered: { c: GarrisonCandidate; defaultEntry: MixedGarrisonEntry; isRelic: boolean; unit?: Unit }[] = [];
   for (const c of rawCands) {
@@ -246,7 +246,7 @@ export function resolveMixedBuildingSlot(params: {
   const bid = posInt(slotInput.bid);
   const b = bid !== null ? gctx.core.buildingById[bid] : undefined;
   const isKnownDefense = bid !== null && (SIM2D_DEFENSE_BUILDING_IDS as readonly number[]).includes(bid);
-  const validCiv = Boolean(civ && gctx.trees.t[civ]);
+  const validCiv = Boolean(civ && treeBlocks(gctx.trees, civ));
   const validAge = age !== null && age >= 1 && age <= 4;
   const available = Boolean(b && isKnownDefense && validCiv && validAge && b.civs.includes(civ) && buildingAge(b, civ, gctx.trees) <= age!);
 

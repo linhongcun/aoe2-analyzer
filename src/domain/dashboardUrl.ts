@@ -143,7 +143,7 @@ const ANCHOR_INDEX: Readonly<Record<string, { readonly slug: DashboardSlug; read
 export function boardAnchorTarget(hash: string): { readonly slug: DashboardSlug; readonly sub?: string; readonly anchorId: string } | null {
   const id = hash.trim().replace(/^#/, '').toLowerCase();
   if (!id) return null;
-  const exact = ANCHOR_INDEX[id];
+  const exact = Object.hasOwn(ANCHOR_INDEX, id) ? ANCHOR_INDEX[id] : undefined;
   return exact ? { ...exact, anchorId: id } : null;
 }
 

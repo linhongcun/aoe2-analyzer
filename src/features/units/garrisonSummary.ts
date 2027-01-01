@@ -46,7 +46,7 @@ function earliestHost(
 ): UnitGarrisonHost | null {
   const pending: UnitGarrisonHost = { building, age: null, config: null, result: null, href: null };
   try {
-    if (!data.units[unitId] || !data.civs[civ]) return pending;
+    if (!data.units[unitId] || !Object.hasOwn(data.civs, civ) || !data.civs[civ]) return pending;
     const firstAge = getGarrisonBuildingAge(building, civ, ctx.trees);
     if (!Number.isSafeInteger(firstAge) || firstAge < 1 || firstAge > 4) return pending;
     for (let age = firstAge; age <= 4; age++) {
