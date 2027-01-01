@@ -41,8 +41,8 @@ import { useSandboxOpeningText } from './useSandboxOpeningText';
 import { useSandboxReadingState } from './useSandboxReadingState';
 import { useSandboxResultSharing } from './useSandboxResultSharing';
 
-const CF_CHUNK_RE = /\/SandboxCounterfactualTab-.*\.js$/;
-const DUEL_MODAL_CHUNK_RE = /\/SandboxDuelExportModal-.*\.js$/;
+const CF_CHUNK_RE = /^\/(?:assets\/SandboxCounterfactualTab-[^/]+\.js|src\/features\/builds\/custom\/SandboxCounterfactualTab\.tsx)$/;
+const DUEL_MODAL_CHUNK_RE = /^\/(?:assets\/SandboxDuelExportModal-[^/]+\.js|src\/features\/builds\/custom\/SandboxDuelExportModal\.tsx)$/;
 const loadCounterfactualTab = () => import('./SandboxCounterfactualTab');
 const loadDuelExportModal = () => import('./SandboxDuelExportModal');
 

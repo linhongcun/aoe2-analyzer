@@ -60,7 +60,7 @@ describe('CombatTeamBonusSection (issue 2692)', () => {
     expect(summaryMatch).not.toBeNull();
     const summaryText = summaryMatch![1]!.replace(/<[^>]+>/g, '');
     expect(summaryText).toBe('命中 56 条 已显示 12 条');
-    expect(summaryText).not.toMatch(/27|10|19|仅文本/);
+    expect(summaryText).not.toMatch(/27|11|18|仅文本/);
 
     const coverageIdx = html.indexOf('class="team-coverage"');
     const gridIdx = html.indexOf('class="combat-card-grid combat-team-grid"');
@@ -74,8 +74,8 @@ describe('CombatTeamBonusSection (issue 2692)', () => {
     const coverageHtml = html.slice(coverageIdx);
     expect(coverageHtml).toContain('全部 <span class="num nw">56 个文明</span>（不随筛选变化）');
     expect(coverageHtml).toContain('<dt>工具已计入</dt><dd class="num nw">27</dd>');
-    expect(coverageHtml).toContain('<dt>部分计入</dt><dd class="num nw">10</dd>');
-    expect(coverageHtml).toContain('<dt>仅文本</dt><dd class="num nw">19</dd>');
+    expect(coverageHtml).toContain('<dt>部分计入</dt><dd class="num nw">11</dd>');
+    expect(coverageHtml).toContain('<dt>仅文本</dt><dd class="num nw">18</dd>');
     expect(coverageHtml).toContain('计入状态仅说明站内工具建模覆盖度，不代表实战强弱。');
   });
 
@@ -118,14 +118,14 @@ describe('CombatTeamBonusSection (issue 2692)', () => {
     const loadingHtml = renderSection({}, 'loading');
     const loadingCoverage = loadingHtml.slice(loadingHtml.indexOf('class="team-coverage"'));
     expect(loadingCoverage).toContain('正在加载全部 <span class="num nw">56 个文明</span>的计入状态…');
-    expect(loadingCoverage).not.toMatch(/27|10|19|仅文本|<dd>/);
+    expect(loadingCoverage).not.toMatch(/27|11|18|仅文本|<dd>/);
     expect(loadingHtml).toContain('计入状态加载中');
     expect(loadingHtml).not.toContain('team-fallback-banner');
 
     const unavailHtml = renderSection({}, 'unavailable');
     const unavailCoverage = unavailHtml.slice(unavailHtml.indexOf('class="team-coverage"'));
     expect(unavailCoverage).toContain('全部 <span class="num nw">56 个文明</span>的计入状态暂不可用');
-    expect(unavailCoverage).not.toMatch(/27|10|19|仅文本|<dd>/);
+    expect(unavailCoverage).not.toMatch(/27|11|18|仅文本|<dd>/);
     expect(unavailHtml).toContain('计入状态暂不可用，仍可筛选团队加成。');
     expect(unavailHtml).toContain('重试计入状态');
     expect(unavailHtml).toContain('combat-level-pill level-pending');

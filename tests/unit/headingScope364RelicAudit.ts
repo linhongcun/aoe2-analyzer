@@ -3,8 +3,11 @@ import ts from 'typescript';
 export const RELIC_RETRY_CONSUMER = 'src/shared/hooks/useRelicIncomeData.ts';
 export const RELIC_RETRY_CONSUMERS = Object.freeze([RELIC_RETRY_CONSUMER]);
 export const RELIC_RETRY_LITERAL = '../../data/relicIncome';
+export const RETRYABLE_MODULE_CONSUMER = 'src/features/builds/custom/useRetryableModule.ts';
 const RELIC_RETRY_PATH_REGEX = '/\\/(?:assets\\/relicIncome-[^/]+\\.js|src\\/data\\/relicIncome\\.ts)$/';
 const RELIC_ERROR_URL_REGEX = String.raw`/https?:\/\/\S+\/(?:assets\/relicIncome-[^/\s"'()]+\.js|src\/data\/relicIncome\.ts)(?:\?[^\s"'()]*)?/i`;
+const RETRYABLE_JS_URL_REGEX = String.raw`/https?:\/\/[^\s"'()<>]+\/(?:assets\/[^/\s"'()<>]+\.js|src\/[^\s"'()<>?]+\.tsx?)(?:\?[^\s"'()<>#]*)?/i`;
+const RETRYABLE_PATH_PREFIX_REGEX = '/^\\/(?:assets\\/|src\\/)/';
 const SK = ts.SyntaxKind;
 
 function walkAst(node: ts.Node, visit: (node: ts.Node) => void) {
@@ -243,5 +246,205 @@ export function isAuditedRelicRetryImport(text: string, path: string) {
     baseOk && retryUrlOk && guardOk &&
     hasExactRetryImportBlock(nonliteral[0]!, source) && hasExactRetryUrlMutations(source) && hasExpectedModuleUrlSources(source) &&
     hasExactErrorExtractor(source) && hasExactEntriesExtractor(source) && hasExactPerformanceExtractor(source) && hasExactObserverExtractor(source)
+  );
+}
+
+const isNot = (n: ts.Node | undefined, pred: (inner: ts.Node) => boolean) =>
+  Boolean(n && ts.isPrefixUnaryExpression(n) && n.operator === SK.ExclamationToken && pred(n.operand));
+
+const isRequiredParam = (p: ts.ParameterDeclaration | undefined, name: string) =>
+  Boolean(p && isId(p.name, name) && !p.questionToken && !p.initializer);
+
+const isChainProp = (n: ts.Node | undefined, parts: readonly string[]): boolean => {
+  if (parts.length === 1) return isId(n, parts[0]!);
+  if (!n || !ts.isPropertyAccessExpression(n)) return false;
+  return n.name.text === parts[parts.length - 1] && isChainProp(n.expression, parts.slice(0, -1));
+};
+
+const isRegexTestCall = (n: ts.Node | undefined, source: ts.SourceFile, regexText: string, argName: string) =>
+  Boolean(
+    n && ts.isCallExpression(n) && n.arguments.length === 1 && isId(n.arguments[0], argName) &&
+    ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'test' &&
+    ts.isRegularExpressionLiteral(n.expression.expression) && n.expression.expression.getText(source) === regexText,
+  );
+
+const isReturnNullIf = (stmt: ts.Statement | undefined, checkCond: (cond: ts.Expression) => boolean) =>
+  Boolean(stmt && ts.isIfStatement(stmt) && !stmt.elseStatement && checkCond(stmt.expression) &&
+    ((ts.isReturnStatement(stmt.thenStatement) && isNull(stmt.thenStatement.expression)) ||
+      (ts.isBlock(stmt.thenStatement) && stmt.thenStatement.statements.length === 1 &&
+        ts.isReturnStatement(stmt.thenStatement.statements[0]!) && isNull(stmt.thenStatement.statements[0]!.expression))));
+
+const isReturnLoaderFallback = (stmt: ts.Statement | undefined) => {
+  const ret = stmt && ts.isReturnStatement(stmt) ? stmt : stmt && ts.isBlock(stmt) && stmt.statements.length === 1 && ts.isReturnStatement(stmt.statements[0]!) ? stmt.statements[0]! : undefined;
+  return Boolean(ret?.expression && ts.isCallExpression(ret.expression) && ret.expression.arguments.length === 0 && isProp(ret.expression.expression, 'loaderRef', 'current'));
+};
+
+const isGlobalOrStickyOr = (e: ts.Expression, obj: string) =>
+  isBin(e, SK.BarBarToken) && isProp(e.left, obj, 'global') && isProp(e.right, obj, 'sticky');
+
+function flattenAnd(expr: ts.Expression): ts.Expression[] {
+  return isBin(expr, SK.AmpersandAmpersandToken) ? [...flattenAnd(expr.left), ...flattenAnd(expr.right)] : [expr];
+}
+
+function flattenOr(expr: ts.Expression): ts.Expression[] {
+  return isBin(expr, SK.BarBarToken) ? [...flattenOr(expr.left), ...flattenOr(expr.right)] : [expr];
+}
+
+function hasExactAppRelativeFn(source: ts.SourceFile) {
+  const fn = findSingleFn(source, 'appRelativePathname');
+  const body = fn?.body;
+  if (!fn || !body || fn.parameters.length !== 1 || !isRequiredParam(fn.parameters[0], 'pathname')) return false;
+  const tries = collectAst(body, ts.isTryStatement);
+  if (tries.length !== 1 || !tries[0]!.catchClause || tries[0]!.tryBlock.statements.length !== 5) return false;
+  const stmts = [...tries[0]!.tryBlock.statements];
+  const baseHrefInit = findSingleConstInit(stmts[0]!, 'baseHref')?.initializer;
+  const baseUrlInit = findSingleConstInit(stmts[1]!, 'baseUrl')?.initializer;
+  const baseUrlOk = Boolean(isNew(baseUrlInit, 'URL', 2) && isStr(baseUrlInit.arguments![0], '.') && isId(baseUrlInit.arguments![1], 'baseHref'));
+  const baseHrefOk = Boolean(
+    baseHrefInit && ts.isConditionalExpression(baseHrefInit) &&
+    isProp(baseHrefInit.whenTrue, 'document', 'baseURI') && isWinLoc(baseHrefInit.whenFalse, 'href') &&
+    baseHrefInit.getText(source).includes("typeof document !== 'undefined'"),
+  );
+  const originGuardOk = isReturnNullIf(stmts[2], (c) => isOriginBin(c, 'baseUrl', SK.ExclamationEqualsEqualsToken));
+  const prefixGuardOk = isReturnNullIf(stmts[3], (c) =>
+    Boolean(ts.isPrefixUnaryExpression(c) && c.operator === SK.ExclamationToken && isMethodCall(c.operand, 'pathname', 'startsWith', 1) && isProp(c.operand.arguments[0], 'baseUrl', 'pathname')),
+  );
+  const retStmt = stmts[4]!;
+  if (!ts.isReturnStatement(retStmt) || !retStmt.expression) return false;
+  const retOk = retStmt.expression.getText(source) === '`/${pathname.slice(baseUrl.pathname.length)}`';
+  const returns = collectReturns(body);
+  return baseHrefOk && baseUrlOk && originGuardOk && prefixGuardOk && retOk && returns.every((e) => isNull(e) || e === retStmt.expression);
+}
+
+function hasExactResolveChunkFn(source: ts.SourceFile) {
+  const fn = findSingleFn(source, 'resolveSameOriginChunkUrl');
+  const body = fn?.body;
+  if (!fn || !body || fn.parameters.length !== 2 || !isRequiredParam(fn.parameters[0], 'candidate') || !isRequiredParam(fn.parameters[1], 'chunkPattern')) return false;
+  const entryGuard = isReturnNullIf(body.statements[0], (c) => {
+    const disjuncts = flattenOr(c);
+    return (
+      disjuncts.length === 3 &&
+      disjuncts[0]!.getText(source) === "typeof window === 'undefined'" &&
+      isProp(disjuncts[1], 'chunkPattern', 'global') &&
+      isProp(disjuncts[2], 'chunkPattern', 'sticky')
+    );
+  });
+  const tries = collectAst(body, ts.isTryStatement);
+  if (!entryGuard || tries.length !== 1 || !tries[0]!.catchClause || tries[0]!.tryBlock.statements.length !== 6) return false;
+  const stmts = [...tries[0]!.tryBlock.statements];
+  const parsedInit = findSingleConstInit(stmts[0]!, 'parsed')?.initializer;
+  const appPathInit = findSingleConstInit(stmts[2]!, 'appPath')?.initializer;
+  const parsedOk = Boolean(isNew(parsedInit, 'URL', 1) && isId(parsedInit.arguments![0], 'candidate'));
+  const originOk = isReturnNullIf(stmts[1], (c) => isOriginBin(c, 'parsed', SK.ExclamationEqualsEqualsToken));
+  const appPathOk = Boolean(isCall(appPathInit, 'appRelativePathname', 1) && isProp(appPathInit.arguments[0], 'parsed', 'pathname'));
+  const prefixOk = isReturnNullIf(stmts[3], (c) =>
+    isBin(c, SK.BarBarToken) && isBin(c.left, SK.EqualsEqualsEqualsToken) && isId(c.left.left, 'appPath') && isNull(c.left.right) &&
+    isNot(c.right, (inner) => isRegexTestCall(inner, source, RETRYABLE_PATH_PREFIX_REGEX, 'appPath')),
+  );
+  const patternOk = isReturnNullIf(stmts[4], (c) => isNot(c, (inner) => isMethodCall(inner, 'chunkPattern', 'test', 1) && isId(inner.arguments[0], 'appPath')));
+  const retOk = Boolean(ts.isReturnStatement(stmts[5]!) && isProp(stmts[5]!.expression, 'parsed', 'href'));
+  return parsedOk && originOk && appPathOk && prefixOk && patternOk && retOk && collectReturns(body).every((e) => isNull(e) || isProp(e, 'parsed', 'href'));
+}
+
+function hasExactExtractFailedFn(source: ts.SourceFile) {
+  const fn = findSingleFn(source, 'extractFailedChunkUrl');
+  const body = fn?.body;
+  if (!fn || !body || fn.parameters.length !== 2 || !isRequiredParam(fn.parameters[0], 'error') || !isRequiredParam(fn.parameters[1], 'chunkPattern')) return false;
+  const entryGuard = isReturnNullIf(body.statements[0], (c) => isGlobalOrStickyOr(c, 'chunkPattern'));
+  const matchInit = findSingleConstInit(body, 'match')?.initializer;
+  const matchOk = Boolean(matchInit && ts.isConditionalExpression(matchInit) && isMethodCall(matchInit.whenTrue, 'JS_URL_RE', 'exec', 1) && isId(matchInit.whenTrue.arguments[0], 'message'));
+  const loops = collectAst(body, ts.isForStatement);
+  if (!entryGuard || !matchOk || loops.length !== 1) return false;
+  const loop = loops[0]!;
+  const initDecl = loop.initializer && ts.isVariableDeclarationList(loop.initializer) && loop.initializer.declarations.length === 1 ? loop.initializer.declarations[0]! : undefined;
+  const reverseOk = Boolean(
+    initDecl && isId(initDecl.name, 'i') && isBin(initDecl.initializer, SK.MinusToken) &&
+    isProp(initDecl.initializer.left, 'entries', 'length') && isNum(initDecl.initializer.right, '1') &&
+    isBin(loop.condition, SK.GreaterThanEqualsToken) && isId(loop.condition.left, 'i') && isNum(loop.condition.right, '0') &&
+    isBin(loop.incrementor, SK.MinusEqualsToken) && isId(loop.incrementor.left, 'i') && isNum(loop.incrementor.right, '1'),
+  );
+  const perfEntriesOk = Boolean(isMethodCall(findSingleConstInit(body, 'entries')?.initializer, 'performance', 'getEntriesByType', 1) &&
+    isStr((findSingleConstInit(body, 'entries')?.initializer as ts.CallExpression | undefined)?.arguments[0], 'resource'));
+  const calls = collectAst(body, (n): n is ts.CallExpression => isCall(n, 'resolveSameOriginChunkUrl', 2));
+  const returns = collectReturns(body);
+  return reverseOk && perfEntriesOk && calls.length === 2 && calls.every((c) => isId(c.arguments[1], 'chunkPattern')) &&
+    returns.every((e) => isNull(e) || isId(e, 'resolved'));
+}
+
+function hasExactWithRetryQueryFn(source: ts.SourceFile) {
+  const fn = findSingleFn(source, 'withRetryQuery');
+  const body = fn?.body;
+  if (!fn || !body || fn.parameters.length !== 2 || !isRequiredParam(fn.parameters[0], 'rawUrl') || !isRequiredParam(fn.parameters[1], 'attempt')) return false;
+  const stmts = [...body.statements];
+  if (stmts.length !== 5) return false;
+  const retryInit = findSingleConstInit(stmts[0]!, 'retryUrl')?.initializer;
+  const newOk = Boolean(isNew(retryInit, 'URL', 1) && isId(retryInit.arguments![0], 'rawUrl'));
+  const setStmt = stmts[3]!;
+  const setOk = Boolean(
+    ts.isExpressionStatement(setStmt) && ts.isCallExpression(setStmt.expression) && setStmt.expression.arguments.length === 2 &&
+    ts.isPropertyAccessExpression(setStmt.expression.expression) && setStmt.expression.expression.name.text === 'set' &&
+    isRetrySearchParams(setStmt.expression.expression) && isStr(setStmt.expression.arguments[0], 'retry') &&
+    isCall(setStmt.expression.arguments[1], 'String', 1) && isId((setStmt.expression.arguments[1] as ts.CallExpression).arguments[0], 'attempt'),
+  );
+  return newOk && isEmptyRetryPropStmt(stmts[1]!, 'search') && isEmptyRetryPropStmt(stmts[2]!, 'hash') && setOk &&
+    ts.isReturnStatement(stmts[4]!) && isId(stmts[4]!.expression, 'retryUrl');
+}
+
+function hasExactHookContract(source: ts.SourceFile, nonliteralCall: ts.CallExpression) {
+  const hookFn = findSingleFn(source, 'useRetryableModule');
+  const paramType = hookFn?.parameters[0]?.type;
+  const patternProp = paramType && ts.isTypeLiteralNode(paramType)
+    ? paramType.members.find((m): m is ts.PropertySignature => ts.isPropertySignature(m) && isId(m.name, 'chunkPattern'))
+    : undefined;
+  const paramOk = Boolean(patternProp && !patternProp.questionToken && patternProp.type && ts.isTypeReferenceNode(patternProp.type) && isId(patternProp.type.typeName, 'RegExp'));
+  const jsUrlInit = findSingleConstInit(source, 'JS_URL_RE')?.initializer;
+  const regexOk = Boolean(jsUrlInit && ts.isRegularExpressionLiteral(jsUrlInit) && jsUrlInit.getText(source) === RETRYABLE_JS_URL_REGEX);
+  const loadInit = findSingleConstInit(source, 'loadModule')?.initializer;
+  if (!paramOk || !regexOk || !loadInit || !ts.isArrowFunction(loadInit) || !ts.isBlock(loadInit.body) || loadInit.body.statements.length !== 2) return false;
+  const [entryGuard, tryStmt] = loadInit.body.statements;
+  const entryOk = Boolean(entryGuard && ts.isIfStatement(entryGuard) && !entryGuard.elseStatement && isReturnLoaderFallback(entryGuard.thenStatement) &&
+    entryGuard.expression.getText(source) === "!targetUrl || typeof window === 'undefined'");
+  if (!entryOk || !tryStmt || !ts.isTryStatement(tryStmt) || !tryStmt.catchClause || !isReturnLoaderFallback(tryStmt.catchClause.block.statements[0]) || tryStmt.catchClause.block.statements.length !== 1) return false;
+  const stmts = [...tryStmt.tryBlock.statements];
+  if (stmts.length !== 6) return false;
+  const retryInit = findSingleConstInit(stmts[0]!, 'retryUrl')?.initializer;
+  const appPathInit = findSingleConstInit(stmts[1]!, 'appPath')?.initializer;
+  const patternInit = findSingleConstInit(stmts[2]!, 'pattern')?.initializer;
+  const guardInit = findSingleConstInit(stmts[3]!, 'sameChunkAsset')?.initializer;
+  const conjuncts = guardInit ? flattenAnd(guardInit) : [];
+  const guardOk = Boolean(
+    conjuncts.length === 6 &&
+    isOriginBin(conjuncts[0]!, 'retryUrl', SK.EqualsEqualsEqualsToken) &&
+    isBin(conjuncts[1], SK.ExclamationEqualsEqualsToken) && isId(conjuncts[1]!.left, 'appPath') && isNull(conjuncts[1]!.right) &&
+    isRegexTestCall(conjuncts[2], source, RETRYABLE_PATH_PREFIX_REGEX, 'appPath') &&
+    isNot(conjuncts[3], (inner) => isProp(inner, 'pattern', 'global')) &&
+    isNot(conjuncts[4], (inner) => isProp(inner, 'pattern', 'sticky')) &&
+    isMethodCall(conjuncts[5], 'pattern', 'test', 1) && isId(conjuncts[5]!.arguments[0], 'appPath'),
+  );
+  const ifOk = Boolean(ts.isIfStatement(stmts[4]!) && !stmts[4]!.elseStatement && isNot(stmts[4]!.expression, (inner) => isId(inner, 'sameChunkAsset')) && isReturnLoaderFallback(stmts[4]!.thenStatement));
+  const retExpr = ts.isReturnStatement(stmts[5]!) ? stmts[5]!.expression : undefined;
+  const unwrapped = retExpr && ts.isAsExpression(retExpr) ? retExpr.expression : retExpr;
+  const failedWrites = collectAst(source, (n): n is ts.BinaryExpression => isBin(n, SK.EqualsToken) && isChainProp(n.left, ['failedUrlRef', 'current']));
+  const capturedInit = findSingleConstInit(source, 'captured')?.initializer;
+  const failedWritesOk =
+    failedWrites.length === 2 &&
+    failedWrites.filter((w) => isNull(w.right)).length === 1 &&
+    failedWrites.filter((w) => isId(w.right, 'captured')).length === 1 &&
+    Boolean(isCall(capturedInit, 'extractFailedChunkUrl', 2) && isId(capturedInit.arguments[0], 'error') && isProp(capturedInit.arguments[1], 'patternRef', 'current'));
+  return Boolean(
+    isCall(retryInit, 'withRetryQuery', 2) && isId(retryInit.arguments[0], 'targetUrl') && isId(retryInit.arguments[1], 'attempt') &&
+    isCall(appPathInit, 'appRelativePathname', 1) && isProp(appPathInit.arguments[0], 'retryUrl', 'pathname') &&
+    isProp(patternInit, 'patternRef', 'current') && guardOk && ifOk && unwrapped === nonliteralCall && failedWritesOk,
+  );
+}
+
+export function isAuditedRetryableModuleImport(text: string, path: string) {
+  if (path !== RETRYABLE_MODULE_CONSUMER) return false;
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const nonliteral = collectAst(source, (n): n is ts.CallExpression => isImportCall(n) && Boolean(n.arguments[0] && !ts.isStringLiteralLike(n.arguments[0])));
+  if (nonliteral.length !== 1 || !isProp(nonliteral[0]!.arguments[0], 'retryUrl', 'href')) return false;
+  return (
+    hasExactRetryUrlMutations(source) && hasExactAppRelativeFn(source) && hasExactResolveChunkFn(source) &&
+    hasExactExtractFailedFn(source) && hasExactWithRetryQueryFn(source) && hasExactHookContract(source, nonliteral[0]!)
   );
 }

@@ -4,9 +4,11 @@ import ecoRaw from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
 import { loadCore, loadTrees } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
+import { loadMapModel, resetMapModelsLoaderForTest } from '../../src/data/mapModelsLoader';
 import { checkSemantics, type Action, type BuildOrder, type Task } from '../../src/domain/buildOrder';
 import { simulateBuild, type BuildTimeline, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { createStage1PrefixCache, type Stage1PrefixCache } from '../../src/domain/buildSimStage1Checkpoint';
+import { lookupMapModelSync } from '../../src/domain/mapSpatial';
 import { DEFAULT_INITIAL_SETUP_CONFIG, resolveOpeningState } from '../../src/domain/sandboxStartConfig';
 import {
   CUSTOM_BUILD_SCHEMA_VERSION, FORAGE_BUSH_FOOD, computeSteadyState,
@@ -197,7 +199,7 @@ describe('代表路线、市场/封建过渡/直帝与仿真力学', () => {
     expect([locked.status, locked.blockers.some((x) => x.code === 'override_conflict'), locked.bestAttempt?.params.landing]).toEqual(['infeasible', true, { food: 8, wood: 6, gold: 6, stone: 0 }]);
   }, 20_000);
 
-  it('求解器迭代记录开关、显式金石种子与 Arabia 派生矿量分支', () => {
+  it('求解器迭代记录开关、显式金石种子与 Arabia 派生矿量分支', async () => {
     const seedGoal = { schemaVersion: 1, civ: 'Bengalis', targetAge: 3, milestoneBuildings: [{ buildingId: 82, count: 1 }], steadyProduction: [{ unitId: 1759, buildingId: 82, count: 1 }, { unitId: 83, buildingId: 109, count: 1 }], maxIterations: 1 };
     const plain = planCustomBuild(ctx, seedGoal);
     const seeded = planCustomBuild(ctx, seedGoal, { initialSeedOffset: { stoneStartVilDelay: 10, goldStartVilDelay: 2 } });
@@ -211,8 +213,15 @@ describe('代表路线、市场/封建过渡/直帝与仿真力学', () => {
     const noTrace = planCustomBuild(ctx, seedGoal, { recordIterationTrace: false });
     expect([Object.hasOwn(plain, 'iterationTrace'), Object.hasOwn(noTrace, 'iterationTrace'), noTrace.status === plain.status, noTrace.iterations]).toEqual([true, false, true, plain.iterations]);
 
-    const arabia = planCustomBuild(ctx, { ...seedGoal, mapContext: { mapId: 'arabia' } });
-    expect([arabia.goal.mapContext?.mineCaps, arabia.simOptions?.mineCaps]).toEqual([{ gold: 5600, stone: 1750 }, { gold: 5600, stone: 1750 }]);
+    expect(lookupMapModelSync('arabia', '1v1')).toBeUndefined();
+    try {
+      await loadMapModel('arabia', '1v1');
+      const arabia = planCustomBuild(ctx, { ...seedGoal, mapContext: { mapId: 'arabia' } });
+      expect([arabia.goal.mapContext?.mineCaps, arabia.simOptions?.mineCaps]).toEqual([{ gold: 5600, stone: 1750 }, { gold: 5600, stone: 1750 }]);
+    } finally {
+      resetMapModelsLoaderForTest();
+    }
+    expect(lookupMapModelSync('arabia', '1v1')).toBeUndefined();
   }, 10_000);
 
   it('求解热路径等价回归：格鲁吉亚三靶场、单 TC 稳态与纵深锚点、前缀缓存开关与无 custom 开局', () => {

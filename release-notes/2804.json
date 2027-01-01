@@ -1,0 +1,5 @@
+{
+  "issue": 2804,
+  "bump": "patch",
+  "summary": "消除 CustomBuildLoader 冷载闭包泄漏（-816.53 KB），加固可重试分包同源与子路径校验，并同步 6 组单测与加成看板 E2E 真值（#2804）"
+}
