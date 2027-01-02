@@ -1,6 +1,7 @@
 /** 自定义开局配置目录：按固定科技树与持续生产同源规则过滤可选项。 */
 import type { Core } from '../../../data';
 import { ECO } from '../../../data/eco';
+import { DAT } from '../../../domain/datEffects';
 import { buildingAge, litTreeIds, militaryTechAge } from '../../../domain/availabilityAge';
 import { freeEcoTechIds } from '../../../domain/customBuildPlanner/steadyState';
 import { productionBuildings, productionTechAge, productionUnits, type ProductionConfig } from '../../../domain/production';
@@ -131,8 +132,9 @@ function isEcoTechAvailable(ctx: CustomPlannerDataContext, civ: string, age: Cus
   if (!tech) return false;
   if (techId === 506) return civ === 'Hindustanis' && age >= 3;
   if (!ECO.ecoTechs[techId]) return false;
-  if (civ !== 'Generic' && (ECO.ecoTechDisabledCivs?.[String(techId)] ?? []).includes(civ)) return false;
   if (civ === 'Generic') return tech.age <= age;
+  if ((ECO.ecoTechDisabledCivs?.[String(techId)] ?? []).includes(civ)) return false;
+  if (DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) && DAT.treeDisabled[civ]?.includes(techId)) return false;
   return tech.civs.includes(civ) && litTreeIds(ctx.trees, civ, 't').has(techId) && productionTechAge(tech, civ) <= age;
 }
 

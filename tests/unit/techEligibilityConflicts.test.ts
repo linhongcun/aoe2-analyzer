@@ -6,15 +6,21 @@ import { describe, expect, it } from 'vitest';
 import { civs } from '../../src/data';
 import { ARMY_RESEARCH } from '../../src/data/armyResearch';
 import { CORE } from '../../src/data/core';
-import { hasLitTreeNode } from '../../src/domain/availabilityAge';
+import { ECO } from '../../src/data/eco';
+import { hasLitTreeNode, litTreeIds } from '../../src/domain/availabilityAge';
 import { buildNavalCombatBonusesAndUnmodeled, type NavalBranchEval } from '../../src/domain/civEvaluationNavalEvidence';
 import type { NavalEvaluationData } from '../../src/domain/civEvaluationTypes';
+import { filterCivsByRequirements, parseRequirements } from '../../src/domain/civRequirements';
+import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner/validateGoal';
 import { DAT } from '../../src/domain/datEffects';
 import { availableHealingTechs, DEFAULT_HEALING_CONFIG } from '../../src/domain/garrisonHealing';
+import { productionTechAge } from '../../src/domain/production';
 import { siegeAttackerTechs } from '../../src/domain/siegeTechs';
 import { simTechs } from '../../src/domain/simulator';
 import { techEffectEntries } from '../../src/domain/techDetailView';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
+import { createCustomBuildCatalog, reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
+import { cloneCustomBuildDraft, decodeCustomBuildQuery, DEFAULT_CUSTOM_BUILD_DRAFT } from '../../src/features/builds/custom/customBuildCodec';
 import { TechAffects } from '../../src/features/techs/components/TechAffects';
 import { TechResearchSidebarCard } from '../../src/features/techs/components/TechResearchSidebarCard';
 import {
@@ -208,6 +214,57 @@ describe('bidirectional tech eligibility conflicts and positive-disabled filteri
       expect(html).toContain('data-t="affects-conflict"');
       expect(html).toContain('研究资格待核，暂不列出该文明的名单。');
       expect(html).not.toContain('无法研究');
+    }
+  });
+
+  it('closes sandbox Guilds (T15) across all 3 layers with 56x14 + Generic zero drift', () => {
+    const ecoTechIds = [202, 14, 55, 278, 213, 203, 13, 182, 279, 249, 221, 15, 12, 506];
+    const plannerCtx = { core: CORE, trees: TREES };
+    const rulesFor = rulesForCustomBuild(plannerCtx);
+    const driftFromDat: string[] = [];
+    for (const civ of [...civs.map((c) => c.en), 'Generic']) {
+      const cat = createCustomBuildCatalog(plannerCtx, civ, 4);
+      const dis = civ !== 'Generic' && DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) ? DAT.treeDisabled[civ]! : [];
+      for (const id of ecoTechIds) {
+        const tech = CORE.techById[id]!;
+        const ecoDis = civ !== 'Generic' && (ECO.ecoTechDisabledCivs?.[String(id)] ?? []).includes(civ);
+        const rawOk = id === 506 ? civ === 'Hindustanis' : Boolean(ECO.ecoTechs[id]) && !ecoDis && (civ === 'Generic' ? tech.age <= 4 : tech.civs.includes(civ) && litTreeIds(TREES, civ, 't').has(id) && productionTechAge(tech, civ) <= 4);
+        const expectedOk = rawOk && !(civ !== 'Generic' && dis.includes(id));
+        if (rawOk !== expectedOk) driftFromDat.push(`${civ}:${id}`);
+        expect(cat.techs.find((x) => x.techId === id)?.available, `cat:${civ}:${id}`).toBe(expectedOk);
+        const dec = decodeCustomBuildQuery(new URLSearchParams(`v=1&civ=${civ}&age=4&tech=${id}`), rulesFor);
+        expect(dec.draft.ecoTechs.includes(id), `dec:${civ}:${id}`).toBe(expectedOk);
+        const val = validateCustomBuildGoal(plannerCtx, {
+          civ, targetAge: 4, milestoneBuildings: id === 506 ? [{ buildingId: 82, count: 1 }] : [],
+          techs: { ecoTechs: [id] },
+        });
+        expect(val.ok, `val:${civ}:${id}`).toBe(expectedOk);
+      }
+    }
+    expect(driftFromDat).toEqual(['Bulgarians:15', 'Japanese:15']);
+    for (const civ of ['Bulgarians', 'Japanese']) {
+      const dec = decodeCustomBuildQuery(new URLSearchParams(`v=1&civ=${civ}&age=4&tech=15`), rulesFor);
+      expect([dec.draft.ecoTechs, dec.notices]).toEqual([[], ['经济科技「15」在当前文明或目标时代不可用，已移除。']]);
+      const rec = reconcileDraftForCivAge(plannerCtx, { ...cloneCustomBuildDraft(DEFAULT_CUSTOM_BUILD_DRAFT), civ, targetAge: 4, ecoTechs: [15] });
+      expect([rec.draft.ecoTechs, rec.notices]).toEqual([[], ['行会在当前文明或目标时代不可用，已从过程经济科技移除。']]);
+      const val = validateCustomBuildGoal(plannerCtx, { civ, targetAge: 4, techs: { ecoTechs: [15] } });
+      expect(val.ok).toBe(false);
+      if (!val.ok) expect(val.errors[0]?.messageZh).toBe(`科技 15 在 ${civ} 目标时代不可用。`);
+    }
+  });
+
+  it('filters all 7 forward conflicts in civRequirements while keeping reverse 4 fail-closed and proto keys safe', () => {
+    const reqCtx = { units: CORE.units, techs: CORE.techs, trees: TREES };
+    const pick = (token: string) => filterCivsByRequirements(civs, parseRequirements([token]), reqCtx).map((c) => c.en);
+    const t15 = pick('t:15'), t321 = pick('t:321'), t910 = pick('t:910'), t252 = pick('t:252'), t441 = pick('t:441');
+    expect([t15.length, t321.length, t910.length]).toEqual([37, 35, 11]);
+    expect([t15.includes('Bulgarians'), t15.includes('Japanese'), t15.includes('Malay')]).toEqual([false, false, false]);
+    expect(['Bulgarians', 'Franks', 'Saracens', 'Shu', 'Gurjaras'].map((c) => t321.includes(c))).toEqual([false, false, false, false, false]);
+    expect([t910.includes('Jurchens'), t252.includes('Mapuche'), t441.includes('Shu')]).toEqual([false, false, false]);
+    expect(pick('u:441')).toEqual([...CORE.unitById[441]!.civs].sort());
+    const protoCivs = PROTO_KEYS.map((en) => ({ ...civs[0]!, en }));
+    for (const token of ['t:15', 't:321', 't:910']) {
+      expect(filterCivsByRequirements(protoCivs, parseRequirements([token]), reqCtx)).toEqual([]);
     }
   });
 });
