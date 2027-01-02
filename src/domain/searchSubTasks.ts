@@ -428,4 +428,16 @@ export const SEARCH_SUB_TASKS: readonly SearchItem[] = Object.freeze([
     aliases: ['驻军回血', '回血', '治疗', '草药', '驻扎回血', '驻军治疗', 'garrison healing'],
     badge: '子任务',
   },
+  {
+    kind: 'page',
+    id: 'building-garrison-firepower',
+    zh: '驻军火力与容量（建筑详情）',
+    en: '',
+    py: 'zhujunhuoliyurongliangjianzhuxiangqing',
+    pyi: 'zjhlyrljzxq',
+    href: '/building/82?tab=garrison&civ=Britons&age=3',
+    sub: '城堡 · 测算驻军容量、单兵贡献与额外箭数。',
+    aliases: ['驻军火力', '驻军箭数', '驻军容量', '箭塔箭数', '城堡箭数', '船坞驻军', '驻扎射箭', 'garrison firepower'],
+    badge: '子任务',
+  },
 ]);

@@ -11,8 +11,8 @@ import { buildFullSearchIndex } from './searchTestIndex';
 const fullIndex = buildFullSearchIndex();
 
 describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', () => {
-  it('registers all 25 direct entries with zero heavy runtime imports and clean badges', () => {
-    expect(SEARCH_SUB_TASKS).toHaveLength(27);
+  it('registers all 28 direct entries with zero heavy runtime imports and clean badges', () => {
+    expect(SEARCH_SUB_TASKS).toHaveLength(28);
     const src = readFileSync('src/domain/searchSubTasks.ts', 'utf8');
     expect(src).not.toMatch(/from\s+['"][^'"]*(?:core|mapModels|sandboxMapCapability|features\/)/);
 
@@ -84,6 +84,16 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
       href: '/building/82?tab=garrison&gmode=heal&civ=Britons&age=3',
       badge: '子任务',
     });
+    expect(byId.get('building-garrison-firepower')).toMatchObject({
+      zh: '驻军火力与容量（建筑详情）',
+      en: '',
+      py: 'zhujunhuoliyurongliangjianzhuxiangqing',
+      pyi: 'zjhlyrljzxq',
+      href: '/building/82?tab=garrison&civ=Britons&age=3',
+      sub: '城堡 · 测算驻军容量、单兵贡献与额外箭数。',
+      badge: '子任务',
+    });
+    expect(byId.get('building-garrison-firepower')?.aliases).toEqual(['驻军火力', '驻军箭数', '驻军容量', '箭塔箭数', '城堡箭数', '船坞驻军', '驻扎射箭', 'garrison firepower']);
     expect(PAGE_SEARCH_EXTRAS.strategy?.aliases).toContain('战略');
     expect(byId.get('about-data')).toMatchObject({ zh: '关于数据', href: '/about-data', badge: '资料' });
     expect(byId.get('production-army-supply')).toMatchObject({ zh: '阵容补给', href: '/production?mode=army-supply', badge: '子模式' });
@@ -117,6 +127,11 @@ describe('searchSubTasks static index & atomic dashboard ranking (issue 2643)', 
     expect(search(fullIndex, '圣物收益')[0]?.href).toBe('/dashboards/gold-and-cost');
     expect(search(fullIndex, '圣物收入')[0]?.href).toBe('/dashboards/gold-and-cost');
     expect(search(fullIndex, '驻军回血')[0]?.href).toBe('/building/82?tab=garrison&gmode=heal&civ=Britons&age=3');
+    const firepowerHref = '/building/82?tab=garrison&civ=Britons&age=3';
+    for (const q of ['驻军火力', '驻军箭数', '驻军容量', '箭塔箭数', '城堡箭数', '船坞驻军', '驻扎射箭', 'garrison firepower', 'zhujunhuoli', 'zjhl']) {
+      expect(search(fullIndex, q)[0], q).toMatchObject({ id: 'building-garrison-firepower', href: firepowerHref });
+    }
+    expect(search(fullIndex, '驻军').slice(0, 2).map((it) => it.id)).toEqual(['building-garrison-healing', 'building-garrison-firepower']);
     const herbal = search(fullIndex, '草药');
     expect(herbal.some((it) => it.id === 'building-garrison-healing')).toBe(true);
   });
