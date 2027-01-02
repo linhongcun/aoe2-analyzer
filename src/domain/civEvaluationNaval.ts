@@ -4,13 +4,13 @@ import { evaluateNavalCombatAxes } from './civEvaluationNavalCombat';
 import { evaluateNavalWaterEcoAxis } from './civEvaluationNavalEco';
 import {
   assembleEvalCivs, buildEvalSliceMeta, NAVAL_AXES, topAxesByScore,
-  type CivEvalContext, type EvalAge, type NavalAxisKey, type NavalAxisMeta, type NavalCivEvalEntry, type NavalEvaluationData, type UnitRankCache,
+  type CivEvalContext, type EvalAge, type NavalAxisKey, type NavalAxisMeta, type NavalCivEvalEntry, type NavalCivEvalRuntimeEntry, type NavalEvaluationData, type UnitRankCache,
 } from './civEvaluationTypes';
 import { makeSimContext } from './simulator';
 
 export interface EvaluateNavalCivsOptions { civList?: readonly string[]; unitRankCache?: UnitRankCache }
 
-export const topNavalAxes = (entry: NavalCivEvalEntry, axes: readonly NavalAxisMeta[] = NAVAL_AXES, limit = 3): { key: NavalAxisKey; zh: string; shareLabel: string; score: number }[] =>
+export const topNavalAxes = (entry: Pick<NavalCivEvalRuntimeEntry, 'scores'>, axes: readonly NavalAxisMeta[] = NAVAL_AXES, limit = 3): { key: NavalAxisKey; zh: string; shareLabel: string; score: number }[] =>
   topAxesByScore(entry.scores, axes, limit);
 
 export function evaluateNavalCivs(ctx: CivEvalContext, age: EvalAge = 4, opts: EvaluateNavalCivsOptions = {}): NavalEvaluationData {

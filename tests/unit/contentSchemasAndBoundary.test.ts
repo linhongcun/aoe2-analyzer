@@ -35,7 +35,8 @@ const MISSING_REQUIRED_CASES: readonly [string, readonly (string | number)[]][] 
   ['charge_attack', ['tech']],
   ['buildings', [0, 'en']],
   ['garrison_healing', ['hostIds']],
-  ['civ_evaluation_naval_a4', ['civs', 'Malay', 'axes', 'water_eco', 'defenseCheck', 'maxProj']],
+  ['civ_evaluation_naval_a4', ['civs', 'Malay', 'axes', 'water_eco', 'status']],
+  ['civ_evaluation', ['civs', 'Franks', 'axes', 'cavalry', 'lines']],
   ['scripted_unmodeled_mechanisms', ['techs', 0, 'units']],
 ];
 
@@ -106,15 +107,20 @@ const STRUCTURE_MUTATIONS: Mutation[] = [
   { file: 'civ_evaluation', path: ['civs', 'Franks', 'scores', 0], value: 11 },
   { file: 'civ_evaluation', path: ['meta', 'slice', 'goldState'], value: 'no-gold' },
   { file: 'civ_evaluation_a4_none', path: ['civs', 'Franks', 'axes', 'defense', 'freeGoldTechs'], value: [] },
-  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas', 0], value: 10.5 },
-  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas', 0], value: -10.5 },
-  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'axes', 'economy', 'nonTradeGold', 'extraField'], value: 'bad' },
-  { file: 'civ_evaluation_a4_none', path: ['civs', 'Persians', 'axes', 'ranged', 'freeGoldTechs', 0, 'disclaimer'], value: '' },
+  { file: 'civ_evaluation', path: ['rubric'], value: {} },
+  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'deltas'], value: [0, 0, 0, 0, 0, 0, 0] },
+  { file: 'civ_evaluation_a4_none', path: ['civs', 'Turks', 'axes', 'economy', 'nonTradeGold'], value: {} },
+  { file: 'civ_evaluation_a4_none', path: ['civs', 'Persians', 'axes', 'ranged', 'freeGoldTechs'], value: [] },
+  { file: 'civ_evaluation', path: ['civs', 'Franks', 'axes', 'cavalry', 'lines'], value: [{ id: 1, zh: '甲' }, { id: 2, zh: '乙' }] },
+  { file: 'civ_evaluation', path: ['civs', 'Franks', 'axes', 'cavalry', 'lines', 0, 'summary'], value: 'dead' },
+  { file: 'civ_evaluation', path: ['civs', 'Franks', 'axes', 'defense', 'lines'], value: [] },
+  { file: 'civ_evaluation', path: ['civs', 'Aztecs', 'axes', 'cavalry', 'lines'], value: [{ id: 1, zh: '骑' }] },
   { file: 'civ_evaluation_naval_a4', path: ['meta', 'slice', 'goldState'], value: 'none' },
   { file: 'civ_evaluation_naval_a4', path: ['civs', 'Vikings', 'axes', 'demo', 'status'], value: 'no-free-unit' },
-  { file: 'civ_evaluation_naval_a4', path: ['civs', 'Vikings', 'axes', 'water_eco', 'defenseCheck', 'atk'], value: 3 },
-  { file: 'civ_evaluation_naval_a4', path: ['civs', 'Vikings', 'axes', 'water_eco', 'defenseCheck', 'canShoot'], value: true },
-  { file: 'civ_evaluation_naval_a3', path: ['civs', 'Malay', 'axes', 'water_eco', 'defenseCheck', 'maxProj'], value: 0 },
+  { file: 'civ_evaluation_naval_a4', path: ['rubric'], value: {} },
+  { file: 'civ_evaluation_naval_a4', path: ['civs', 'Vikings', 'axes', 'water_eco', 'defenseCheck'], value: {} },
+  { file: 'civ_evaluation_naval_a4', path: ['civs', 'Vikings', 'axes', 'galley', 'lines'], value: [] },
+  { file: 'civ_evaluation_naval_a3', path: ['civs', 'Malay', 'axes', 'water_eco', 'factors'], value: [] },
   { file: 'civ_evaluation_naval_a2', path: ['civs', 'Mayans', 'scores', 5], value: 10.5 },
   { file: 'units', path: [0, 'arms'], value: [['Cavalry', 1, 'extra']] },
   { file: 'techs', path: [0, 'pre'], value: '22' },
@@ -152,7 +158,7 @@ const SOURCE_MUTATIONS: Mutation[] = [
 ];
 
 describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入口防线', () => {
-  it('全目录零问题覆盖、17 份构建期 Schema 绑定、45 项深层结构变异与 6 项来源变异均被拒收', () => {
+  it('全目录零问题覆盖、17 份构建期 Schema 绑定、49 项深层结构变异与 6 项来源变异均被拒收', () => {
     const walk = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.json') ? [join(dir, e.name)] : []));
     const fullCheck = checkDirectory(process.cwd());
@@ -221,7 +227,18 @@ describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入
     delete (badEco.civEco.Wei[0]!.spawn as unknown as Record<string, unknown>).commands;
     expect(validateDocument('data/game/eco.json', badEco).valid).toBe(false);
     expect(validateDocument('data/game/eco.json', rewriteAt(eco, ['ageReq', '2', 'req'], { n: 1, of: [{ privateRequirement: 12 }] })).valid).toBe(false);
-    expect(validateDocument('data/game/civ_evaluation_a4_none.json', rewriteAt(cached('civ_evaluation_a4_none'), ['civs', 'Turks', 'deltas', 0], 0.5)).valid).toBe(true);
+    expect(
+      validateDocument(
+        'data/game/civ_evaluation_a4_none.json',
+        rewriteAt(cached('civ_evaluation_a4_none'), ['civs', 'Turks', 'axes', 'cavalry', 'lines', 0, 'zh'], '重装轻骑兵'),
+      ).valid,
+    ).toBe(true);
+    expect(
+      validateDocument(
+        'data/game/civ_evaluation_a4_none.json',
+        rewriteAt(cached('civ_evaluation_a4_none'), ['civs', 'Turks', 'deltas'], [0, 0, 0, 0, 0, 0, 0]),
+      ).valid,
+    ).toBe(false);
 
     const badModels = structuredClone(mapModels) as unknown as { meta: { checkedAt: string }; maps: { matchSize: string; sizePreset: string; topology: { widthTiles: number; heightTiles: number }; teamLayout: { availableRoles: string[] } }[] };
     badModels.meta.checkedAt = '2099-01-01';

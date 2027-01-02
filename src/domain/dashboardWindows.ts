@@ -3,13 +3,14 @@ import {
   LAND_AXES,
   NAVAL_AXES,
   type AxisStatus,
-  type CivEvalEntry,
-  type CivEvaluationData,
+  type CivEvalRuntimeEntry,
+  type CivEvaluationRuntimeData,
   type EvalAge,
   type LandAxisKey,
   type NavalAxisKey,
   type NavalAxisStatus,
-  type NavalEvaluationData,
+  type NavalCivEvalRuntimeEntry,
+  type NavalEvaluationRuntimeData,
 } from './civEvaluationTypes';
 import { rankCompetition, sliceTopWithTies, sumTenths, toTenth, type RankedRow } from './shared/rankViewHelpers';
 import type { Civ } from './types';
@@ -111,16 +112,16 @@ function assertCompleteSlice<K extends string, S extends string>(
   }
 }
 
-export const assertCompleteLandSlice = (slice: CivEvaluationData, civs: CivCatalog): void =>
+export const assertCompleteLandSlice = (slice: CivEvaluationRuntimeData, civs: CivCatalog): void =>
   assertCompleteSlice(slice, 'land', ['full', 'none'], LAND_AXES, ['ok', 'locked', 'no-free-unit', 'none'], civs, '陆战');
 
-export const assertCompleteNavalSlice = (slice: NavalEvaluationData, civs: CivCatalog): void =>
+export const assertCompleteNavalSlice = (slice: NavalEvaluationRuntimeData, civs: CivCatalog): void =>
   assertCompleteSlice(slice, 'naval', ['full'], NAVAL_AXES, ['ok', 'age-locked', 'missing-line'], civs, '海战');
 
-const assertLandAge = (slice: CivEvaluationData, expectedAge: EvalAge, label: string) => {
+const assertLandAge = (slice: CivEvaluationRuntimeData, expectedAge: EvalAge, label: string) => {
   if (slice.meta.slice.age !== expectedAge) throw new Error(`${label}评估切片所属时代不完整。`);
 };
-const assertSameLandAge = (a: CivEvaluationData, b: CivEvaluationData) => {
+const assertSameLandAge = (a: CivEvaluationRuntimeData, b: CivEvaluationRuntimeData) => {
   if (a.meta.slice.age !== b.meta.slice.age) throw new Error('满金与缺金评估切片所属时代不一致。');
 };
 
@@ -136,11 +137,11 @@ function pickDistinctPair<T extends { en: string }>(
   return { a: a!, b: b! };
 }
 
-function extractFieldMilPeak(entry: CivEvalEntry): { readonly peak10: number; readonly peaks: readonly ScissorsPeakUnit[] } {
+function extractFieldMilPeak(entry: CivEvalRuntimeEntry): { readonly peak10: number; readonly peaks: readonly ScissorsPeakUnit[] } {
   const candidates = FIELD_MIL_AXIS_KEYS.flatMap((axis, i) => {
     const ev = entry.axes[axis];
     if (ev.status !== 'ok') return [];
-    const first = ev.lines[0];
+    const first = ev.lines?.[0];
     const unitZh = first?.zh.trim() || null;
     return [{ axis, score10: toTenth(entry.scores[i] ?? 0), unitId: unitZh && first && Number.isFinite(first.id) ? first.id : null, unitZh }];
   });
@@ -149,7 +150,7 @@ function extractFieldMilPeak(entry: CivEvalEntry): { readonly peak10: number; re
   return { peak10, peaks: candidates.filter((c) => c.score10 === peak10).map(({ axis, unitId, unitZh }) => ({ axis, unitId, unitZh })) };
 }
 
-export function computeScissorsRanking(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): ScissorsResult {
+export function computeScissorsRanking(fullSlice: CivEvaluationRuntimeData, noneSlice: CivEvaluationRuntimeData, civs: CivCatalog): ScissorsResult {
   assertCompleteLandSlice(fullSlice, civs);
   assertCompleteLandSlice(noneSlice, civs);
   assertSameLandAge(fullSlice, noneSlice);
@@ -183,7 +184,7 @@ export function computeScissorsRanking(fullSlice: CivEvaluationData, noneSlice: 
   };
 }
 
-export function computeAgeWindows(a2: CivEvaluationData, a3: CivEvaluationData, a4: CivEvaluationData, civs: CivCatalog): AgeWindowsResult {
+export function computeAgeWindows(a2: CivEvaluationRuntimeData, a3: CivEvaluationRuntimeData, a4: CivEvaluationRuntimeData, civs: CivCatalog): AgeWindowsResult {
   for (const s of [a2, a3, a4]) assertCompleteLandSlice(s, civs);
   assertLandAge(a2, 2, '封建陆战');
   assertLandAge(a3, 3, '城堡陆战');
@@ -205,7 +206,7 @@ export function computeAgeWindows(a2: CivEvaluationData, a3: CivEvaluationData, 
   return { rows, feudal, castlePeak, lateBloom, flatCount: rows.length - castleRows.length - lateRows.length, representative: pickDistinctPair(castlePeak, lateBloom, rows) };
 }
 
-export function computePolarization(slice: CivEvaluationData, civs: CivCatalog): PolarizationResult {
+export function computePolarization(slice: CivEvaluationRuntimeData, civs: CivCatalog): PolarizationResult {
   assertCompleteLandSlice(slice, civs);
   assertLandAge(slice, 4, '帝王陆战');
   const rows: PolarizationRow[] = civs.map((civ) => {
@@ -233,7 +234,7 @@ export function computePolarization(slice: CivEvaluationData, civs: CivCatalog):
   };
 }
 
-export function computeNavalWindow(slice: NavalEvaluationData, civs: CivCatalog): NavalWindowResult {
+export function computeNavalWindow(slice: NavalEvaluationRuntimeData, civs: CivCatalog): NavalWindowResult {
   assertCompleteNavalSlice(slice, civs);
   const leaders = NAVAL_AXES.map((axis, idx) => {
     const okRows = civs.flatMap((civ) => slice.civs[civ.en]!.axes[axis.key].status === 'ok' ? [{ en: civ.en, score10: toTenth(slice.civs[civ.en]!.scores[idx] ?? 0) }] : []);
@@ -242,7 +243,7 @@ export function computeNavalWindow(slice: NavalEvaluationData, civs: CivCatalog)
     return { axis: axis.key, unlocked: true, score10, leaders: okRows.filter((r) => r.score10 === score10).map((r) => r.en).sort(enCompare) };
   });
   const rows: NavalOverallRow[] = civs.map((civ) => {
-    const entry = slice.civs[civ.en]!;
+    const entry: NavalCivEvalRuntimeEntry = slice.civs[civ.en]!;
     const scores10 = entry.scores.map(toTenth);
     return {
       en: civ.en, scores10, sum10: scores10.reduce((acc, v) => acc + v, 0), max10: Math.max(...scores10),
@@ -253,7 +254,7 @@ export function computeNavalWindow(slice: NavalEvaluationData, civs: CivCatalog)
   return { age: slice.meta.slice.age, leaders, overall, representative: { a: overall[0]?.item.en ?? rows[0]?.en ?? '', b: overall[1]?.item.en ?? rows[1]?.en ?? '' } };
 }
 
-export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEvaluationData, span: EcoCliffSpan, civs: CivCatalog): LandEcoCliffResult {
+export function computeLandEcoCliff(fromSlice: CivEvaluationRuntimeData, toSlice: CivEvaluationRuntimeData, span: EcoCliffSpan, civs: CivCatalog): LandEcoCliffResult {
   assertCompleteLandSlice(fromSlice, civs);
   assertCompleteLandSlice(toSlice, civs);
   const fromAge: 2 | 3 = span === '24' ? 2 : 3;
@@ -268,7 +269,7 @@ export function computeLandEcoCliff(fromSlice: CivEvaluationData, toSlice: CivEv
   return { span, fromAge, toAge: 4, ranked, topWithTies: sliceTopWithTies(ranked, 5), maxAbsDelta10: Math.max(1, ...rows.map((r) => Math.abs(r.delta10))) };
 }
 
-export function computeNoGoldEcoShift(fullSlice: CivEvaluationData, noneSlice: CivEvaluationData, civs: CivCatalog): NoGoldEcoShiftResult {
+export function computeNoGoldEcoShift(fullSlice: CivEvaluationRuntimeData, noneSlice: CivEvaluationRuntimeData, civs: CivCatalog): NoGoldEcoShiftResult {
   assertCompleteLandSlice(fullSlice, civs);
   assertCompleteLandSlice(noneSlice, civs);
   assertSameLandAge(fullSlice, noneSlice);

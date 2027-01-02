@@ -1,16 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { civEvaluationNavalDestForAge, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
+import { buildAllNavalEvaluations, loadCivEvalContext } from '../../scripts/civ_evaluation_lib';
 import { computeNavalUnitPower, techCostMultiplier } from '../../src/domain/civEvaluationNavalCombat';
 import { NAVAL_ECO_TECH_IDS } from '../../src/domain/civEvaluationNavalEco';
 import { buildNavalCombatBonusesAndUnmodeled, type NavalBranchEval } from '../../src/domain/civEvaluationNavalEvidence';
 import { matchesNavalAxisBonus } from '../../src/domain/civEvaluationNavalPool';
 import {
-  ALL_NAVAL_SLICES,
-  navalSliceKey,
   type EvalAge,
   type NavalCombatAxisKey,
-  type NavalEvalSliceKey,
   type NavalEvaluationData,
 } from '../../src/domain/civEvaluationTypes';
 import { civStatus, makeSimContext } from '../../src/domain/simulator';
@@ -18,9 +14,7 @@ import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 
 const ctx = loadCivEvalContext();
 const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
-const slices = Object.fromEntries(
-  ALL_NAVAL_SLICES.map((s) => [navalSliceKey(s.age), JSON.parse(readFileSync(civEvaluationNavalDestForAge(s.age), 'utf8')) as NavalEvaluationData]),
-) as Record<NavalEvalSliceKey, NavalEvaluationData>;
+const slices = buildAllNavalEvaluations(ctx);
 
 const COMBAT_AXES: readonly NavalCombatAxisKey[] = ['galley', 'fire', 'hulk', 'demo', 'siege_ship'];
 

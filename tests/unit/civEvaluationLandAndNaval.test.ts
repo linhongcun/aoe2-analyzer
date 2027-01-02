@@ -4,13 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  buildCivEvaluation,
-  buildNavalEvaluation,
-  civEvaluationDestForSlice,
-  civEvaluationNavalDestForAge,
-  DEFAULT_CIV_EVALUATION_DEST,
-  formatCivEvaluationJson,
-  loadCivEvalContext,
+  buildAllLandEvaluations, buildAllNavalEvaluations, buildCivEvaluation, buildNavalEvaluation,
+  civEvaluationDestForSlice, civEvaluationNavalDestForAge, DEFAULT_CIV_EVALUATION_DEST,
+  formatCivEvaluationJson, loadCivEvalContext, slimCivEvaluation, slimNavalEvaluation,
 } from '../../scripts/civ_evaluation_lib';
 import { clearCivEvaluationSlice, loadCivEvaluation } from '../../src/data/civEvaluation';
 import { clearNavalEvaluationSlice, loadNavalEvaluation, peekNavalEvaluation } from '../../src/data/civEvaluationNaval';
@@ -49,10 +45,10 @@ import {
   navalSliceFilename,
   navalSliceKey,
   unitRankCacheKey,
-  type CivEvaluationData,
+  type CivEvaluationRuntimeData,
   type LandEvalSliceKey,
   type NavalEvalSliceKey,
-  type NavalEvaluationData,
+  type NavalEvaluationRuntimeData,
   type UnitRankCache,
 } from '../../src/domain/civEvaluationTypes';
 import { modeledFullProjectiles } from '../../src/domain/duelFighter';
@@ -64,13 +60,15 @@ import { NumWrappedText } from '../../src/shared/ui/widgets';
 const ctx = loadCivEvalContext();
 const simCtx = makeSimContext(ctx.core.techs, ctx.trees);
 const pinnedText = readFileSync(DEFAULT_CIV_EVALUATION_DEST, 'utf8');
-const pinned = JSON.parse(pinnedText) as CivEvaluationData;
-const pinnedLand = Object.fromEntries(
-  ALL_LAND_SLICES.map((s) => [landSliceKey(s.age, s.goldState), JSON.parse(readFileSync(civEvaluationDestForSlice(s), 'utf8')) as CivEvaluationData]),
-) as Record<LandEvalSliceKey, CivEvaluationData>;
-const pinnedNaval = Object.fromEntries(
-  ALL_NAVAL_SLICES.map((s) => [navalSliceKey(s.age), JSON.parse(readFileSync(civEvaluationNavalDestForAge(s.age), 'utf8')) as NavalEvaluationData]),
-) as Record<NavalEvalSliceKey, NavalEvaluationData>;
+const pinned = JSON.parse(pinnedText) as CivEvaluationRuntimeData;
+const sharedEvalCache: UnitRankCache = new Map();
+const pinnedLand = buildAllLandEvaluations(ctx, sharedEvalCache), pinnedNaval = buildAllNavalEvaluations(ctx, sharedEvalCache);
+const diskLand = Object.fromEntries(
+  ALL_LAND_SLICES.map((s) => [landSliceKey(s.age, s.goldState), JSON.parse(readFileSync(civEvaluationDestForSlice(s), 'utf8')) as CivEvaluationRuntimeData]),
+) as Record<LandEvalSliceKey, CivEvaluationRuntimeData>;
+const diskNaval = Object.fromEntries(
+  ALL_NAVAL_SLICES.map((s) => [navalSliceKey(s.age), JSON.parse(readFileSync(civEvaluationNavalDestForAge(s.age), 'utf8')) as NavalEvaluationRuntimeData]),
+) as Record<NavalEvalSliceKey, NavalEvaluationRuntimeData>;
 
 function max2PtWindow(vals: readonly number[]): number {
   let max = 0;
@@ -131,7 +129,7 @@ describe('陆战 7 维客观评估引擎、6 切面守恒与正则/短板清洗'
     expect(topLandAxes(evaluated.civs.Turks!)[0]?.key).toBe('ranged');
     for (const meso of ['Aztecs', 'Incas', 'Mayans', 'Muisca', 'Tupi']) expect(evaluated.civs[meso]!.axes.cavalry.status).toBe('none');
     expect(evaluated.civs.Mapuche!.axes.cavalry.score).toBeGreaterThan(0);
-    expect(formatCivEvaluationJson(evaluated)).toBe(pinnedText);
+    expect(formatCivEvaluationJson(slimCivEvaluation(evaluated))).toBe(pinnedText);
     expect(buildCivEvaluation(ctx, { civList: ['Turks', 'Franks'] }).civs.Turks!.scores).toEqual(pinned.civs.Turks!.scores);
     expect(() => evaluateCivs(ctx, { age: 4, goldState: 'full', theater: 'naval' })).toThrow(/naval/i);
     expect(buildLandRubric('188329', '2026-10-28').cards).toHaveLength(4);
@@ -344,8 +342,8 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
       .fn()
       .mockReturnValueOnce(new Promise<Response>((_, r) => { rejectOld = r; }))
       .mockReturnValueOnce(new Promise<Response>((r) => { resolveNew = r; }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(pinnedLand.a4_none)))
-      .mockResolvedValueOnce(new Response(JSON.stringify(pinnedLand.a4_none)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(diskLand.a4_none)))
+      .mockResolvedValueOnce(new Response(JSON.stringify(diskLand.a4_none)))
       .mockResolvedValueOnce(new Response(JSON.stringify({ ...structuredClone(pinned), schemaVersion: 999 })));
     vi.stubGlobal('fetch', fetchMock);
     const a = loadCivEvaluation(true);
@@ -376,19 +374,19 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     expect(idleLoader).not.toHaveBeenCalled();
 
     let attempts = 0;
-    const cache = new Map<NavalEvalSliceKey, NavalEvaluationData>();
+    const cache = new Map<NavalEvalSliceKey, NavalEvaluationRuntimeData>();
     const fakeMod: NavalLoaderMod = {
       peekNavalEvaluation: (k) => cache.get(k) ?? null,
       clearNavalEvaluationSlice: (k) => void cache.delete(k),
-      loadNavalEvaluation: vi.fn(async (age = 4) => { const d = pinnedNaval[navalSliceKey(age)]; cache.set(navalSliceKey(age), d); return d; }),
+      loadNavalEvaluation: vi.fn(async (age = 4) => { const d = diskNaval[navalSliceKey(age)]; cache.set(navalSliceKey(age), d); return d; }),
     };
     const flaky = vi.fn(async () => (++attempts === 1 ? Promise.reject(new Error('chunk fail')) : fakeMod));
     await act(async () => { view!.update(h(Harness, { age: 4, enabled: true, loader: flaky })); });
     expect(snaps.at(-1)?.error).toBe(true);
     await act(async () => { snaps.at(-1)!.retry(); });
-    expect([flaky.mock.calls.length, snaps.at(-1)?.data]).toEqual([2, pinnedNaval.naval_a4]);
+    expect([flaky.mock.calls.length, snaps.at(-1)?.data]).toEqual([2, diskNaval.naval_a4]);
 
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => pinnedNaval.naval_a2 })));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => diskNaval.naval_a2 })));
     clearNavalEvaluationSlice('naval_a2');
     expect(peekNavalEvaluation('naval_a2')).toBeNull();
     const loaded = await loadNavalEvaluation(2);
@@ -426,7 +424,7 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     expect(scoreEcoNoGoldResilience(synthCtx, 'Muisca', 4, [])).toBe(scoreEcoNoGoldResilience({ ...ctx, generateResource: { resources: {}, modifiers: [], units: {} } }, 'Muisca', 4, []));
     expect(buildNonTradeGoldProfile(synthCtx, 'Muisca', 4, []).combatGold).toBe('无战斗产金单位');
 
-    const rankOf = (data: CivEvaluationData, en: string) => {
+    const rankOf = (data: typeof pinnedLand.a4_full, en: string) => {
       const target = data.civs[en]!.axes.economy.score;
       return 1 + Object.values(data.civs).filter((e) => e.axes.economy.score > target).length;
     };
@@ -490,6 +488,7 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     expect([v3.score, v3.factors.includes('经济科技费用折扣（9 项）'), v3.gaps[0]?.includes('缺钻井采金法'), v4.score, v4.factors.includes('经济科技费用折扣（11 项）')]).toEqual([3.3, true, true, 4.9, true]);
     expect([pinnedLand.a3_full.civs.Burmese!.axes.economy.score, pinnedLand.a4_full.civs.Shu!.axes.economy.score, pinnedLand.a4_full.civs.Tupi!.axes.economy.score, pinnedLand.a4_full.civs.Dravidians!.axes.economy.score]).toEqual([6.0, 3.6, 2.7, 8.2]);
     expect([pinnedLand.a4_full.civs.Muisca!.axes.monk.unmodeled, pinnedLand.a3_full.civs.Muisca!.axes.monk.unmodeled]).toEqual([['僧侣信仰恢复加速与聚落治疗附近单位，未压入单标量'], ['僧侣信仰恢复加速与聚落治疗附近单位，未压入单标量']]);
+    expect(slimNavalEvaluation(pinnedNaval.naval_a4)).toEqual(diskNaval.naval_a4);
     expect([pinnedLand.a3_none.civs.Portuguese!.axes.monk.emptyReason, pinnedLand.a4_none.civs.Portuguese!.axes.monk.emptyReason, pinnedLand.a3_none.civs.Aztecs!.axes.monk.emptyReason]).toEqual([
       '当前无持续训练零黄金的宗教单位；僧侣训练仍需 80 金，缺金态本轴不计分。', '当前无持续训练零黄金的宗教单位；僧侣训练仍需 80 金，缺金态本轴不计分。', '当前无持续训练零黄金的宗教单位；僧侣训练仍需 100 金，缺金态本轴不计分。',
     ]);

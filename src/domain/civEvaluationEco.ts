@@ -55,7 +55,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
 
   for (const c of ctx.civs) {
     const st = civStatus(ctx.trees, c.en);
-    const activeEcoRows = ((ctx.eco.civEco[c.en] ?? []) as EcoRowLike[]).filter((r) => !isGsEcoRow(r) && r.source !== 'team' && r.age <= age);
+    const activeEcoRows = (((Object.hasOwn(ctx.eco.civEco, c.en) ? ctx.eco.civEco[c.en] : undefined) ?? []) as EcoRowLike[]).filter((r) => !isGsEcoRow(r) && r.source !== 'team' && r.age <= age);
     const activeEffects = activeEcoRows.flatMap((r) => r.effects);
     const factors: string[] = [];
     const addF = (s: string) => pushUnique(factors, s);
@@ -133,7 +133,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
 
     // F3: Free, early, and discounted techs
     let f3 = 0;
-    const freeIds = new Set<number>((GARRISON_TECH_DATA.civs[c.en]?.free ?? []).filter((id) => { const t = ctx.core.techById[id]; return !!t && militaryTechAge(c.en, id, t.age) <= age; }));
+    const freeIds = new Set<number>(((Object.hasOwn(GARRISON_TECH_DATA.civs, c.en) ? GARRISON_TECH_DATA.civs[c.en]?.free : undefined) ?? []).filter((id) => { const t = ctx.core.techById[id]; return !!t && militaryTechAge(c.en, id, t.age) <= age; }));
     const freeEco = [...freeIds].filter((id) => gatherPool.includes(id) || (isNone ? id === 12 : [12, 15, 48].includes(id)));
     const freeUtil = [...freeIds].filter((id) => [8, 280, 315].includes(id));
     const freeMil = [...freeIds].filter((id) => !freeEco.includes(id) && !freeUtil.includes(id) && !(isNone && (MINING_GATHER_TECH_IDS.has(id) || [15, 17, 48].includes(id))));
@@ -225,8 +225,8 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     let f6 = 0;
     const hasB = (bid: number) => hasBuildingAtAge(ctx, bid, c.en, age);
     if (!isNone) {
-      const uniqueMarket = MARKET_DATA.uniqueFees[c.en];
-      if (MARKET_DATA.civFees[c.en]) { f6 += 0.9; addF('市场特惠手续费（5%）'); }
+      const uniqueMarket = Object.hasOwn(MARKET_DATA.uniqueFees, c.en) ? MARKET_DATA.uniqueFees[c.en] : undefined;
+      if (Object.hasOwn(MARKET_DATA.civFees, c.en) && MARKET_DATA.civFees[c.en]) { f6 += 0.9; addF('市场特惠手续费（5%）'); }
       else if (uniqueMarket && (ctx.core.techById[uniqueMarket.tech]?.age ?? 99) <= age) { f6 += 0.3; addF('独特科技降低市场手续费'); }
       else if (marketHasGuilds(c.en) && (ctx.core.techById[MARKET_DATA.guilds.tech]?.age ?? 99) <= age) f6 += 0.15;
       if (age >= 3) {
@@ -241,7 +241,7 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     if (hasB(1734)) { f6 += 1.45; addF('特色经济建筑「大庄园」'); }
     if (hasPasture) { f6 += 1.45; addF('特色经济建筑「牧场」'); }
     if (hasB(MULE_CART_ID)) {
-      const hasMuleDisc = (DAT.costDiscounts[c.en] ?? []).some((d) => d.groups.some((g) => g.units.includes(MULE_CART_ID)));
+      const hasMuleDisc = (Object.hasOwn(DAT.costDiscounts, c.en) ? (DAT.costDiscounts[c.en] ?? []) : []).some((d) => d.groups.some((g) => g.units.includes(MULE_CART_ID)));
       const hasStartMule = activeEcoRows.some((r) => /mule cart/i.test(r.label ?? r.name ?? '') && r.effects.some((e) => e.kind === 'res' && e.res === 234));
       f6 += isNone ? 0.3 : 0.35;
       addF(hasMuleDisc ? '特色经济建筑「骡车」（移动资源点，造价 −25%）' : hasStartMule ? '特色经济建筑「骡车」（移动资源点，开局获赠骡车）' : '特色经济建筑「骡车」');

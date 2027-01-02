@@ -12,7 +12,7 @@ import evalA4FullUrl from '../../data/game/civ_evaluation.json?url';
 import {
   DEFAULT_LAND_SLICE,
   landSliceKey,
-  type CivEvaluationData,
+  type CivEvaluationRuntimeData,
   type EvalAge,
   type EvalTheater,
   type GoldState,
@@ -86,7 +86,7 @@ export function createEvalSliceStore<K extends string, T>(cfg: { urls: Readonly<
   return { clear, peek, load };
 }
 
-const landStore = createEvalSliceStore<LandEvalSliceKey, CivEvaluationData>({
+const landStore = createEvalSliceStore<LandEvalSliceKey, CivEvaluationRuntimeData>({
   urls: { a4_full: evalA4FullUrl, a4_none: evalA4NoneUrl, a3_full: evalA3FullUrl, a3_none: evalA3NoneUrl, a2_full: evalA2FullUrl, a2_none: evalA2NoneUrl },
   theater: 'land',
   label: '客观能力评估数据',
@@ -94,30 +94,30 @@ const landStore = createEvalSliceStore<LandEvalSliceKey, CivEvaluationData>({
 
 export const clearCivEvaluationSlice = (key: LandEvalSliceKey): void => landStore.clear(key);
 
-export function loadCivEvaluation(reload?: boolean): Promise<CivEvaluationData>;
-export function loadCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, reload?: boolean): Promise<CivEvaluationData>;
+export function loadCivEvaluation(reload?: boolean): Promise<CivEvaluationRuntimeData>;
+export function loadCivEvaluation(slice: { age: EvalAge; goldState: GoldState }, reload?: boolean): Promise<CivEvaluationRuntimeData>;
 export function loadCivEvaluation(
   sliceOrReload: boolean | { age: EvalAge; goldState: GoldState } = DEFAULT_LAND_SLICE,
   reload = false,
-): Promise<CivEvaluationData> {
+): Promise<CivEvaluationRuntimeData> {
   const isBool = typeof sliceOrReload === 'boolean';
   const slice = isBool ? DEFAULT_LAND_SLICE : sliceOrReload;
   return landStore.load(landSliceKey(slice.age, slice.goldState), slice, isBool ? sliceOrReload : reload);
 }
 
 export interface CivEvaluationState {
-  data: CivEvaluationData | null;
+  data: CivEvaluationRuntimeData | null;
   error: boolean;
   retry: () => void;
 }
 
-const isEvaluationData = (v: unknown): v is CivEvaluationData => !!v && typeof v === 'object' && 'schemaVersion' in v && 'civs' in v;
+const isEvaluationData = (v: unknown): v is CivEvaluationRuntimeData => !!v && typeof v === 'object' && 'schemaVersion' in v && 'civs' in v;
 
-export function useCivEvaluation(initialData?: CivEvaluationData): CivEvaluationState;
-export function useCivEvaluation(slice: { age: EvalAge; goldState: GoldState; enabled?: boolean }, initialData?: CivEvaluationData): CivEvaluationState;
+export function useCivEvaluation(initialData?: CivEvaluationRuntimeData): CivEvaluationState;
+export function useCivEvaluation(slice: { age: EvalAge; goldState: GoldState; enabled?: boolean }, initialData?: CivEvaluationRuntimeData): CivEvaluationState;
 export function useCivEvaluation(
-  sliceOrInitial?: CivEvaluationData | { age: EvalAge; goldState: GoldState; enabled?: boolean },
-  initialDataArg?: CivEvaluationData,
+  sliceOrInitial?: CivEvaluationRuntimeData | { age: EvalAge; goldState: GoldState; enabled?: boolean },
+  initialDataArg?: CivEvaluationRuntimeData,
 ): CivEvaluationState {
   const initialData = isEvaluationData(sliceOrInitial) ? sliceOrInitial : initialDataArg;
   const age: EvalAge = !isEvaluationData(sliceOrInitial) && sliceOrInitial ? sliceOrInitial.age : DEFAULT_LAND_SLICE.age;
@@ -127,7 +127,7 @@ export function useCivEvaluation(
   const matchingInitial = initialData && initialData.meta.slice.age === age && initialData.meta.slice.goldState === goldState ? initialData : undefined;
 
   const [trackedKey, setTrackedKey] = useState<LandEvalSliceKey>(key);
-  const [state, setState] = useState<{ key: LandEvalSliceKey; data: CivEvaluationData | null; error: boolean }>(() => ({
+  const [state, setState] = useState<{ key: LandEvalSliceKey; data: CivEvaluationRuntimeData | null; error: boolean }>(() => ({
     key,
     data: matchingInitial ?? landStore.peek(key),
     error: false,
