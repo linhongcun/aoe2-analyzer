@@ -52,7 +52,6 @@
       "los": {"type": "number"},
       "pop": {"type": "number"},
       "desc": {"type": "string"},
-      "descEn": {"type": "string"},
       "civs": {
         "type": "array",
         "items": {"$ref": "common.defs.json#/$defs/nonEmptyString"}
@@ -112,7 +111,7 @@
     },
     "required": [
       "id", "en", "zh", "age", "pic", "cost", "hp", "ma", "pa", "barm", "bt", "gar", "atk", "rng",
-      "minr", "rof", "los", "pop", "desc", "descEn", "civs", "units", "techs", "py", "pyi"
+      "minr", "rof", "los", "pop", "desc", "civs", "units", "techs", "py", "pyi"
     ],
     "additionalProperties": false
   },

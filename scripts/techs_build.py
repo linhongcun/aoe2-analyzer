@@ -119,7 +119,7 @@ def build_techs(cache_dir, corrections, load_dat_techs):
         if ra and ra[0] in buildings and ra[0] != t['b']:
             print('building fix', t['id'], t['en'], t['b'], '->', ra[0])
             t['b'] = ra[0]
-        t['bz'], t['ben'] = buildings.get(t['b'], ('?', '?'))
+        t['bz'] = buildings.get(t['b'], ('?', '?'))[0]
         req = {r for r in dat_techs[t['id']]['RequiredTechs'] if r >= 0} if 0 <= t['id'] < len(dat_techs) else set()
         if t['pre'] not in techs or t['pre'] not in req:
             t['pre'] = None

@@ -68,7 +68,6 @@ function unitIdentitySafe(value: unknown): value is Unit {
     (typeof value.pic === 'number' || typeof value.pic === 'string') &&
     (value.from_ === null || Number.isSafeInteger(value.from_)) &&
     typeof value.bz === 'string' &&
-    typeof value.ben === 'string' &&
     (value.dlc === null || Number.isFinite(value.dlc))
   );
 }

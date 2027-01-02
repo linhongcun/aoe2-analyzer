@@ -28,7 +28,6 @@
           "armc": {"$ref": "#/items/properties/armc"},
           "cls": {"$ref": "#/items/properties/cls"},
           "attackDelaySeconds": {"$ref": "#/items/properties/attackDelaySeconds"},
-          "frameDelay": {"$ref": "#/items/properties/frameDelay"},
           "garrisonCapacity": {"$ref": "#/items/properties/garrisonCapacity"},
           "combatAbility": {"$ref": "#/items/properties/combatAbility"},
           "datClass": {"$ref": "#/items/properties/datClass"},
@@ -128,7 +127,6 @@
       },
       "chargeMultiProjectiles": {"type": "boolean"},
       "attackDelaySeconds": {"type": "number", "minimum": 0},
-      "frameDelay": {"type": "integer", "minimum": 0},
       "tt": {"type": "number"},
       "trainCount": {"type": "integer", "minimum": 2},
       "populationSpace": {"type": "number", "exclusiveMinimum": 0},
@@ -415,7 +413,6 @@
         ]
       },
       "bz": {"type": "string"},
-      "ben": {"type": "string"},
       "py": {"type": "string", "pattern": "^[a-z]*$"},
       "pyi": {"type": "string", "pattern": "^[a-z]*$"},
       "conversionResistance": {
@@ -461,7 +458,7 @@
     "required": [
       "id", "en", "zh", "type", "age", "b", "pic", "from_", "cost", "hp", "atk", "ma", "pa", "rng",
       "minr", "spd", "los", "rof", "tt", "acc", "blast", "combatAbility", "datClass", "atks", "arms",
-      "armc", "desc", "civs", "cls", "up", "bz", "ben", "py", "pyi"
+      "armc", "desc", "civs", "cls", "up", "bz", "py", "pyi"
     ],
     "additionalProperties": false
   },

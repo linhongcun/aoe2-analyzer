@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,15 @@ import mapCatalog from '../../data/game/mapCatalog.json';
 import mapModels from '../../data/game/mapModels.json';
 import units from '../../data/game/units.json';
 import { checkDirectory, LEGACY_SOURCE_BASELINE, ratchetProblems, schemaFileFor, validateDocument } from '../../scripts/content-schema.mjs';
+// @ts-expect-error 纯 JS 构建插件脚本，无类型声明
+import { dataSlicesPlugin, stripEcoAuditFields } from '../../scripts/vite-data-slices.mjs';
 import { isPublicSourceText, isPublicSourceUrl } from '../../src/content/schema/policy.mjs';
+import { buildOrders } from '../../src/data/buildOrders';
+import { armenianContext } from '../../src/domain/armenianEconomy';
+import type { EcoData } from '../../src/domain/buildSim';
+import { simScope, simSupport } from '../../src/domain/buildSimCoverage';
+import { mechanismContext, mechanismStartingBuildings } from '../../src/domain/buildSimMechanismMeta';
+import { georgianContext } from '../../src/domain/georgianEconomy';
 import { gatherModel } from '../../src/domain/realCost';
 
 type Mutation = { file: string; path: (string | number)[]; value: unknown };
@@ -301,6 +309,127 @@ describe('内容与生成 JSON Schema 全覆盖、公开来源边界与动态入
       expect(strict.stderr).toContain('data/game/construction.json');
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('构建期 eco 审计键精准剥离（412 键 / 8 豁免）、两文明语义回归与 4 项已裁剪目录字段 Schema 拒收', async () => {
+    const rawEco = loadGame('eco') as EcoData;
+    const rawJson = JSON.stringify(rawEco);
+    const stripped = stripEcoAuditFields(rawEco) as EcoData;
+    const strippedJson = JSON.stringify(stripped);
+    expect(JSON.stringify(rawEco)).toBe(rawJson);
+    expect(stripEcoAuditFields(stripped)).toEqual(stripped);
+    expect(Buffer.byteLength(rawJson, 'utf8') - Buffer.byteLength(strippedJson, 'utf8')).toBe(9554);
+
+    const tally = (doc: EcoData) => {
+      let freeTech = 0;
+      let nonFree = 0;
+      let nullLabel = 0;
+      let strLabel = 0;
+      let rowName = 0;
+      const keptNulls: Record<string, number> = {};
+      for (const [civEn, rows] of Object.entries(doc.civEco)) {
+        for (const row of rows) {
+          if (typeof row.name === 'string') rowName++;
+          for (const eff of row.effects as unknown as Array<Record<string, unknown>>) {
+            if (Object.hasOwn(eff, 'techName')) {
+              if (eff.kind === 'freeTech') freeTech++;
+              else nonFree++;
+            }
+            if (Object.hasOwn(eff, 'label')) {
+              if (eff.label === null) {
+                nullLabel++;
+                const key = `${civEn}:${String(row.tech)}`;
+                keptNulls[key] = (keptNulls[key] ?? 0) + 1;
+              } else if (typeof eff.label === 'string') strLabel++;
+            }
+          }
+        }
+      }
+      return { counts: [freeTech, nonFree, nullLabel, strLabel, rowName] as const, keptNulls };
+    };
+
+    expect(tally(rawEco).counts).toEqual([33, 288, 92, 40, 258]);
+    const afterTally = tally(stripped);
+    expect(afterTally.counts).toEqual([33, 0, 8, 0, 258]);
+    expect(afterTally.keptNulls).toEqual({ 'Armenians:949': 1, 'Armenians:957': 3, 'Georgians:925': 1, 'Georgians:926': 2, 'Georgians:934': 1 });
+
+    const nonCivKeys = Object.keys(rawEco).filter((k) => k !== 'civEco');
+    expect(nonCivKeys).toHaveLength(23);
+    for (const key of nonCivKeys) {
+      expect((stripped as unknown as Record<string, unknown>)[key], key).toEqual((rawEco as unknown as Record<string, unknown>)[key]);
+    }
+
+    // 合成反例：豁免的 5 条 bonus 行上非 null 字符串 label 仍须剥离，仅 label === null 豁免
+    const synthEco = structuredClone(rawEco);
+    for (const [civEn, techId] of [
+      ['Georgians', 925],
+      ['Georgians', 926],
+      ['Georgians', 934],
+      ['Armenians', 949],
+      ['Armenians', 957],
+    ] as const) {
+      const row = synthEco.civEco[civEn]!.find((r) => r.source === 'bonus' && r.tech === techId)!;
+      (row.effects[0] as unknown as Record<string, unknown>).label = 'audit-tag';
+    }
+    const synthStripped = stripEcoAuditFields(synthEco) as EcoData;
+    expect(tally(synthStripped).counts).toEqual([33, 0, 3, 0, 258]);
+    expect(tally(synthStripped).keptNulls).toEqual({ 'Armenians:957': 2, 'Georgians:926': 1 });
+
+    // dataSlicesPlugin() serve/build 双模式加载校验
+    type SlicePlugin = { configResolved: (cfg: { command: 'serve' | 'build' }) => void; load: (id: string) => Promise<string | null> };
+    const ecoPath = resolve('data/game/eco.json');
+    const ecoRealQuery = `${realpathSync(ecoPath)}?raw`;
+    const servePlugin = dataSlicesPlugin() as SlicePlugin;
+    servePlugin.configResolved({ command: 'serve' });
+    expect(await servePlugin.load(ecoPath)).toBeNull();
+    expect(await servePlugin.load(ecoRealQuery)).toBeNull();
+
+    const buildPlugin = dataSlicesPlugin() as SlicePlugin;
+    buildPlugin.configResolved({ command: 'build' });
+    const loadedRaw = await buildPlugin.load(ecoPath);
+    const loadedQuery = await buildPlugin.load(ecoRealQuery);
+    expect(typeof loadedRaw).toBe('string');
+    expect(loadedRaw!.startsWith('{')).toBe(true);
+    expect(loadedQuery).toBe(loadedRaw);
+    const builtEco = JSON.parse(loadedRaw!) as EcoData;
+    expect(builtEco).toEqual(stripped);
+
+    // 生产切片后格鲁吉亚/亚美尼亚两文明完整语义回归（起始建筑 1808 + 支持性 + 数值损坏拒收反例）
+    for (const [label, doc] of [
+      ['raw', rawEco],
+      ['built', builtEco],
+    ] as const) {
+      const gCtx = georgianContext(doc);
+      expect([gCtx.start, gCtx.elevation, gCtx.church, gCtx.reasons], `${label}:Georgians`).toEqual([true, true, true, []]);
+      expect(mechanismStartingBuildings('Georgians', mechanismContext(doc, 'Georgians')), `${label}:startBuildings`).toContain(1808);
+      expect(simScope(doc, buildOrders, 'Georgians').buildings.has(1808), `${label}:scope1808`).toBe(true);
+      expect(simSupport(doc, 'Georgians', buildOrders), `${label}:supportGeo`).toEqual({ supported: true, reasons: [] });
+      const aCtx = armenianContext(doc);
+      expect([aCtx.discount, aCtx.relic, aCtx.reasons], `${label}:Armenians`).toEqual([true, true, []]);
+      expect(simSupport(doc, 'Armenians', buildOrders), `${label}:supportArm`).toEqual({ supported: true, reasons: [] });
+    }
+
+    const badGeo = structuredClone(builtEco);
+    (badGeo.civEco.Georgians!.find((r) => r.tech === 925)!.effects[0] as unknown as { v: number }).v = 2;
+    expect([georgianContext(badGeo).start, simSupport(badGeo, 'Georgians', buildOrders).supported]).toEqual([false, false]);
+    const badArm = structuredClone(builtEco);
+    (badArm.civEco.Armenians!.find((r) => r.tech === 957)!.effects[0] as unknown as { v: number }).v = 2;
+    expect([armenianContext(badArm).relic, simSupport(badArm, 'Armenians', buildOrders).supported]).toEqual([false, false]);
+
+    // 4 项已裁剪目录字段（5 路径）Schema additionalProperties 拒收
+    const unitsRaw = loadGame('units') as Array<Record<string, unknown>>;
+    const formIdx = unitsRaw.findIndex((u) => 'form' in u);
+    expect(formIdx).toBeGreaterThanOrEqual(0);
+    for (const [file, path, val] of [
+      ['buildings', [0, 'descEn'], 'Barracks'],
+      ['techs', [0, 'ben'], 'Barracks'],
+      ['units', [0, 'ben'], 'Barracks'],
+      ['units', [0, 'frameDelay'], 0],
+      ['units', [formIdx, 'form', 'frameDelay'], 0],
+    ] as const) {
+      const res = validateDocument(`data/game/${file}.json`, rewriteAt(loadGame(file), path, val));
+      expect([res.valid, res.problems.some((p) => p.code === 'schema' && p.keyword === 'additionalProperties')], `${file}:${path.join('.')}`).toEqual([false, true]);
     }
   });
 });

@@ -359,7 +359,7 @@ describe('扳指精确间隔投影与罗马百夫长蓄力参数', () => {
       }
       if (u.id === 1747 || u.id === 1749 || u.id === 2582 || u.id === 2584) {
         expect(html).not.toContain('data-blast-field="level" data-blast-level="' + u.blastAttackLevel + '">周边单位');
-        expect(html).not.toContain('33%');
+        expect(visible(html)).not.toContain('33%');
       }
     }
 

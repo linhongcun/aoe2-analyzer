@@ -70,7 +70,6 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     desc: owner.desc,
     civs: owner.civs,
     bz: owner.bz,
-    ben: owner.ben,
     dlc: owner.dlc,
     py: owner.py,
     pyi: owner.pyi,
@@ -106,7 +105,6 @@ export function projectSubformUnit(owner: Unit, form: UnitForm): Unit {
     projectilePassThrough: form.projectilePassThrough,
     projectilePassThroughRatio: form.projectilePassThroughRatio,
     attackDelaySeconds: form.attackDelaySeconds,
-    frameDelay: form.frameDelay,
     garrisonCapacity: form.garrisonCapacity,
     formOrigin: { ownerId: owner.id, ownerZh: owner.zh, ownerCost: owner.cost, ownerTt: owner.tt, ownerBz: owner.bz, kind: form.kind },
   };

@@ -383,15 +383,54 @@ export function stripEffectsAuditFields(raw) {
   return { ...raw, civs };
 }
 
+const ECO_KEEP_NULL_LABEL_TECHS = Object.freeze({
+  Georgians: new Set([925, 926, 934]),
+  Armenians: new Set([949, 957]),
+});
+
+export function stripEcoAuditFields(raw) {
+  if (!raw || typeof raw !== 'object' || !raw.civEco || typeof raw.civEco !== 'object') return raw;
+  const civEco = {};
+  for (const [civEn, rows] of Object.entries(raw.civEco)) {
+    const keepNullTechs = Object.hasOwn(ECO_KEEP_NULL_LABEL_TECHS, civEn) ? ECO_KEEP_NULL_LABEL_TECHS[civEn] : null;
+    civEco[civEn] = Array.isArray(rows)
+      ? rows.map((row) => {
+          if (!row || typeof row !== 'object' || !Array.isArray(row.effects)) return row;
+          const keepNullLabel = Boolean(keepNullTechs && row.source === 'bonus' && keepNullTechs.has(row.tech));
+          let changed = false;
+          const effects = row.effects.map((eff) => {
+            if (!eff || typeof eff !== 'object') return eff;
+            const dropLabel = Object.hasOwn(eff, 'label') && !(keepNullLabel && eff.label === null);
+            const dropTechName = eff.kind !== 'freeTech' && Object.hasOwn(eff, 'techName');
+            if (!dropLabel && !dropTechName) return eff;
+            changed = true;
+            const next = { ...eff };
+            if (dropLabel) delete next.label;
+            if (dropTechName) delete next.techName;
+            return next;
+          });
+          return changed ? { ...row, effects } : row;
+        })
+      : rows;
+  }
+  return { ...raw, civEco };
+}
+
 export function dataSlicesPlugin() {
   const root = resolve(process.cwd());
-  const effectsPath = resolve(root, 'data/game/effects.json');
-  const effectsTargets = new Set([effectsPath]);
-  try {
-    effectsTargets.add(realpathSync(effectsPath));
-  } catch {
-    // 合成根目录下可能不存在 effects.json
-  }
+  const collectTargets = (rel) => {
+    const abs = resolve(root, rel);
+    const targets = new Set([abs]);
+    try {
+      targets.add(realpathSync(abs));
+    } catch {
+      // 合成根目录下可能不存在对应数据文件
+    }
+    return targets;
+  };
+  const effectsTargets = collectTargets('data/game/effects.json');
+  const ecoTargets = collectTargets('data/game/eco.json');
+  const matchesTargets = (resolvedId, realId, targets) => targets.has(resolvedId) || (realId !== null && targets.has(realId));
   let isBuild = false;
   let modelMapCache = null;
   let bonusSimSliceCache = null;
@@ -430,16 +469,19 @@ export function dataSlicesPlugin() {
         const cleanId = id.split('?', 1)[0];
         if (cleanId) {
           const resolvedId = resolve(cleanId);
-          let matched = effectsTargets.has(resolvedId);
-          if (!matched) {
+          let realId = null;
+          if (!effectsTargets.has(resolvedId) && !ecoTargets.has(resolvedId)) {
             try {
-              matched = effectsTargets.has(realpathSync(resolvedId));
+              realId = realpathSync(resolvedId);
             } catch {
-              matched = false;
+              realId = null;
             }
           }
-          if (matched) {
+          if (matchesTargets(resolvedId, realId, effectsTargets)) {
             return JSON.stringify(stripEffectsAuditFields(JSON.parse(readFileSync(cleanId, 'utf8'))));
+          }
+          if (matchesTargets(resolvedId, realId, ecoTargets)) {
+            return JSON.stringify(stripEcoAuditFields(JSON.parse(readFileSync(cleanId, 'utf8'))));
           }
         }
       }

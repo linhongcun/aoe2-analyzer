@@ -44,7 +44,6 @@ export type UnitForm = Pick<
   | 'armc'
   | 'cls'
   | 'attackDelaySeconds'
-  | 'frameDelay'
   | 'garrisonCapacity'
   | 'combatAbility'
   | 'datClass'
@@ -188,8 +187,6 @@ export interface Unit {
   chargeMultiProjectiles?: boolean;
   /** 目录基础出手前摇（秒）。可缺失，零是有效读数。 */
   attackDelaySeconds?: number;
-  /** 同一目录形态的上游原始帧值。 */
-  frameDelay?: number;
   tt: number;
   acc: number;
   /** 由固定 DAT 读取的落点散布原值；缺失与显式零分别处理。 */
@@ -257,7 +254,6 @@ export interface Unit {
   armc: [string, number][];
   up: [Cost, number] | null;
   bz: string;
-  ben: string;
   dlc: number | null;
 }
 export interface Tech {
@@ -280,7 +276,6 @@ export interface Tech {
   descEn: string;
   civs: string[];
   bz: string;
-  ben: string;
   dlc: number | null;
   /** 独立免费更新引入的当前具名科技；与 DLC 首发互斥。 */
   introducedUpdate?: string;
@@ -391,7 +386,6 @@ export interface Building {
   /** 提供人口（仅当游戏说明中明确写出时） */
   pop: number;
   desc: string;
-  descEn: string;
   civs: string[];
   /** 该建筑格子中出现过的单位/科技（所有文明并集） */
   units: number[];
