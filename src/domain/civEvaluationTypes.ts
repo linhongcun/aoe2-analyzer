@@ -117,6 +117,12 @@ export interface CivEvaluationMeta { generatedBy: 'scripts/civ_evaluation_build.
 export interface CivEvaluationRubricCard { title: string; body: string }
 export interface CivEvaluationRubric { version: string; date: string; summary: string; cards: CivEvaluationRubricCard[] }
 export interface CivEvaluationData { schemaVersion: 1; meta: CivEvaluationMeta; axes: EvalAxisMeta[]; rubric: CivEvaluationRubric; civs: Record<string, CivEvalEntry> }
+interface RuntimeEvidenceLine { id: number; zh: string }
+interface RuntimeFieldAxisEval { score: number; status: AxisStatus; lines?: RuntimeEvidenceLine[] }
+interface RuntimePlainAxisEval { score: number; status: AxisStatus }
+interface CivEvalRuntimeAxes { cavalry: RuntimeFieldAxisEval; ranged: RuntimeFieldAxisEval; infantry: RuntimeFieldAxisEval; siege: RuntimeFieldAxisEval; monk: RuntimeFieldAxisEval; defense: RuntimePlainAxisEval; economy: RuntimePlainAxisEval }
+export interface CivEvalRuntimeEntry { scores: [number, number, number, number, number, number, number]; axes: CivEvalRuntimeAxes }
+export interface CivEvaluationRuntimeData { schemaVersion: 1; meta: CivEvaluationMeta; axes: EvalAxisMeta[]; civs: Record<string, CivEvalRuntimeEntry> }
 
 export interface NavalCombatAxisEvidence { score: number; status: NavalAxisStatus; emptyReason?: string; lines: NavalEvidenceLine[]; bonuses: string[]; gaps: string[]; unmodeled: string[] }
 export interface NavalDockDefenseCheck { buildingId: 45; buildingZh: string; canShoot: false; hp: number; ma: number; pa: number; garrisonCap: number; summary: string }
@@ -127,6 +133,11 @@ export interface NavalCivEvalAxes { galley: NavalCombatAxisEvidence; fire: Naval
 export interface NavalCivEvalEntry { scores: [number, number, number, number, number, number]; axes: NavalCivEvalAxes }
 export interface NavalEvaluationMeta { generatedBy: 'scripts/civ_evaluation_build.ts'; patch: string; date: string; commit: string; sha256: string; civCount: number; slice: NavalEvalSlice }
 export interface NavalEvaluationData { schemaVersion: 1; meta: NavalEvaluationMeta; axes: NavalAxisMeta[]; rubric: CivEvaluationRubric; civs: Record<string, NavalCivEvalEntry> }
+interface NavalRuntimeCombatAxisEval { score: number; status: NavalAxisStatus }
+interface NavalRuntimeWaterEcoAxisEval { score: number; status: 'ok' }
+interface NavalCivEvalRuntimeAxes { galley: NavalRuntimeCombatAxisEval; fire: NavalRuntimeCombatAxisEval; hulk: NavalRuntimeCombatAxisEval; demo: NavalRuntimeCombatAxisEval; siege_ship: NavalRuntimeCombatAxisEval; water_eco: NavalRuntimeWaterEcoAxisEval }
+export interface NavalCivEvalRuntimeEntry { scores: [number, number, number, number, number, number]; axes: NavalCivEvalRuntimeAxes }
+export interface NavalEvaluationRuntimeData { schemaVersion: 1; meta: NavalEvaluationMeta; axes: NavalAxisMeta[]; civs: Record<string, NavalCivEvalRuntimeEntry> }
 
 /** Shared numeric, weighted normalization & slice assembly helpers reused across Land & Naval evaluators. */
 export const evalClamp = (v: number, lo = 0, hi = 10): number => clamp(v, lo, hi);

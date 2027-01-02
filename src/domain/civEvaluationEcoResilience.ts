@@ -57,7 +57,7 @@ export const hasMountedInAge = (ctx: CivEvalContext, civEn: string, age: EvalAge
 export function findVillagerPopReductionTech(ctx: CivEvalContext, civEn: string, age: EvalAge, status: Readonly<Record<string, number>>): VillagerPopTechInfo | null {
   for (const t of ctx.core.techs) {
     if (t.age > age || !t.civs.includes(civEn) || status['t' + t.id] !== 1) continue;
-    const hit = (DAT.techs[t.en]?.eco ?? []).find(
+    const hit = (Object.hasOwn(DAT.techs, t.en) ? (DAT.techs[t.en]?.eco ?? []) : []).find(
       (e) => e.a === 110 && e.op === 'set' && typeof e.v === 'number' && e.v < 0 && e.v > -1 && ((e.t?.includes(VILLAGER_ID) ?? false) || e.cls === 4),
     );
     if (!hit) continue;
@@ -74,7 +74,7 @@ export function scoreLandCostDiscounts(
   ctx: CivEvalContext, civ: Civ, age: EvalAge, activeEcoRows: readonly EcoRowLike[], addF: (s: string) => void, goldState: GoldState = 'full',
 ): number {
   let f5 = 0;
-  for (const d of DAT.costDiscounts[civ.en] ?? []) {
+  for (const d of Object.hasOwn(DAT.costDiscounts, civ.en) ? (DAT.costDiscounts[civ.en] ?? []) : []) {
     const landUnits = new Set<number>();
     let bestDrop = 0, isGoldOnly = false, isWoodOrFoodOnly = false;
     for (const g of d.groups) {
@@ -219,8 +219,8 @@ export function isGenerateResourceActiveForCiv(
 
 export function scoreEcoNoGoldResilience(ctx: CivEvalContext, civEn: string, age: EvalAge, activeEcoRows: readonly EcoRowLike[]): number {
   let gain = 0;
-  const uniqueMarket = MARKET_DATA.uniqueFees[civEn];
-  if (MARKET_DATA.civFees[civEn]) gain += 1.45;
+  const uniqueMarket = Object.hasOwn(MARKET_DATA.uniqueFees, civEn) ? MARKET_DATA.uniqueFees[civEn] : undefined;
+  if (Object.hasOwn(MARKET_DATA.civFees, civEn) && MARKET_DATA.civFees[civEn]) gain += 1.45;
   else if (uniqueMarket && (ctx.core.techById[uniqueMarket.tech]?.age ?? 99) <= age) gain += 0.75;
   else if (marketHasGuilds(civEn) && (ctx.core.techById[MARKET_DATA.guilds.tech]?.age ?? 99) <= age) gain += 0.2;
 
@@ -244,7 +244,8 @@ export function scoreEcoNoGoldResilience(ctx: CivEvalContext, civEn: string, age
     const u = ctx.core.unitById[Number(uidStr)];
     if (!u || !u.civs.includes(civEn) || trainingUnitAge(civEn, u.id, u.age) > age) continue;
     if (!isGenerateResourceActiveForCiv(ctx.generateResource, ctx.core, entry.resMul, civEn, age)) continue;
-    const autoMul = ctx.generateResource.resources?.[String(entry.resMul)]?.autoMul?.[civEn];
+    const autoMulMap = ctx.generateResource.resources?.[String(entry.resMul)]?.autoMul;
+    const autoMul = autoMulMap && Object.hasOwn(autoMulMap, civEn) ? autoMulMap[civEn] : undefined;
     combatGoldBonus = Math.max(combatGoldBonus, autoMul && autoMul > 1.01 ? 0.4 : 0.28);
   }
   gain += combatGoldBonus;

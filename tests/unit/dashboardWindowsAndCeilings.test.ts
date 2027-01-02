@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { civs, loadCore, loadTrees, type Core } from '../../src/data';
-import type { CivEvaluationData, NavalEvaluationData } from '../../src/domain/civEvaluationTypes';
+import type { CivEvaluationRuntimeData, NavalEvaluationRuntimeData } from '../../src/domain/civEvaluationTypes';
 import {
   computeDominance,
   computeEarlyUnlocks,
@@ -37,8 +37,8 @@ import type { Trees } from '../../src/domain/types';
 // @ts-expect-error 分层脚本为纯 JS 模块。
 import { coreStaticViolations, parseImports, sourceFiles } from '../../scripts/check-layers.mjs';
 
-const readLand = (f: string) => JSON.parse(readFileSync(`data/game/${f}`, 'utf8')) as CivEvaluationData;
-const readNaval = (f: string) => JSON.parse(readFileSync(`data/game/${f}`, 'utf8')) as NavalEvaluationData;
+const readLand = (f: string) => JSON.parse(readFileSync(`data/game/${f}`, 'utf8')) as CivEvaluationRuntimeData;
+const readNaval = (f: string) => JSON.parse(readFileSync(`data/game/${f}`, 'utf8')) as NavalEvaluationRuntimeData;
 const [a4Full, a4None, a3Full, a3None, a2Full, a2None] = [
   readLand('civ_evaluation.json'),
   readLand('civ_evaluation_a4_none.json'),
@@ -111,6 +111,11 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     const emptyNone = structuredClone(a4None);
     emptyNone.civs.Magyars!.axes.cavalry.lines = [];
     expect(computeScissorsRanking(a4Full, emptyNone, civs).rows.find((r) => r.en === 'Magyars')?.noneMilPeakAxes).toEqual([
+      { axis: 'cavalry', unitId: null, unitZh: null },
+    ]);
+    const undefLinesNone = structuredClone(a4None);
+    delete undefLinesNone.civs.Magyars!.axes.cavalry.lines;
+    expect(computeScissorsRanking(a4Full, undefLinesNone, civs).rows.find((r) => r.en === 'Magyars')?.noneMilPeakAxes).toEqual([
       { axis: 'cavalry', unitId: null, unitZh: null },
     ]);
     const disNone = structuredClone(a4None);

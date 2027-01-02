@@ -12,7 +12,7 @@ import { CORE } from '../../src/data/core';
 import { ECO } from '../../src/data/eco';
 import { hasLitTreeNode, litTreeIds } from '../../src/domain/availabilityAge';
 import { buildNavalCombatBonusesAndUnmodeled, type NavalBranchEval } from '../../src/domain/civEvaluationNavalEvidence';
-import type { NavalEvaluationData } from '../../src/domain/civEvaluationTypes';
+import { evaluateNavalCivs } from '../../src/domain/civEvaluationNaval';
 import { filterCivsByRequirements, parseRequirements } from '../../src/domain/civRequirements';
 import { validateCustomBuildGoal } from '../../src/domain/customBuildPlanner/validateGoal';
 import { DAT } from '../../src/domain/datEffects';
@@ -150,9 +150,9 @@ describe('bidirectional tech eligibility conflicts and positive-disabled filteri
   });
 
   it('filters disabled 910 in naval evidence helper and keeps naval A4 unmodeled clean', () => {
-    const navalA4 = JSON.parse(readFileSync('data/game/civ_evaluation_naval_a4.json', 'utf8')) as NavalEvaluationData;
-    expect(navalA4.civs.Jurchens!.axes.fire.unmodeled).toEqual(['喷火船：充能远程攻击 · 虹吸管']);
     const evalCtx = loadCivEvalContext();
+    const navalA4 = evaluateNavalCivs(evalCtx, 4, { civList: ['Jurchens'] });
+    expect(navalA4.civs.Jurchens!.axes.fire.unmodeled).toEqual(['喷火船：充能远程攻击 · 虹吸管']);
     const jurchens = evalCtx.civs.find((c) => c.en === 'Jurchens')!;
     const fireShip = evalCtx.core.unitById[529]!;
     const fakeRank = buildUnitCivRank(SIM_CTX, fireShip, 4);

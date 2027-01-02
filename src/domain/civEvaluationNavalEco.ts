@@ -46,12 +46,13 @@ export function evaluateNavalWaterEcoAxis(
   const baseFishTrapFood = fishTrapFoodAmount(ctx.eco).base;
   const fishRowByCiv = new Map(cachedUnitRank(unitRankCache, simCtx, uFish13, age).rows.map((r) => [r.civ, r]));
   const harborArrowsByCiv = garrisonArrowsFor(ctx, bHarbor, age);
+  const dockArrowsByCiv = garrisonArrowsFor(ctx, bDock, age);
   const poolTechs = NAVAL_ECO_TECH_IDS[age], dockFormTarget = DOCK_FORM_TARGET_BY_AGE[age];
   const details = new Map<string, WaterEcoDetail>();
 
   for (const c of ctx.civs) {
     const st = civStatus(ctx.trees, c.en);
-    const allEcoRows = ((ctx.eco.civEco[c.en] ?? []) as EcoRowLike[]).filter((r) => !isGsEcoRow(r) && r.age <= age);
+    const allEcoRows = (((Object.hasOwn(ctx.eco.civEco, c.en) ? ctx.eco.civEco[c.en] : undefined) ?? []) as EcoRowLike[]).filter((r) => !isGsEcoRow(r) && r.age <= age);
     const activeEffects = allEcoRows.filter((r) => r.source !== 'team').flatMap((r) => r.effects);
     const teamEffects = allEcoRows.filter((r) => r.source === 'team').flatMap((r) => r.effects);
     const resIds = new Set<number>(activeEffects.filter((e): e is EcoEffectLike & { res: number } => e.kind === 'res' && typeof e.res === 'number').map((e) => e.res));
@@ -118,7 +119,7 @@ export function evaluateNavalWaterEcoAxis(
       if (st['t380'] !== 1) addG('缺加热射击');
     }
 
-    for (const d of DAT.costDiscounts[c.en] ?? []) {
+    for (const d of Object.hasOwn(DAT.costDiscounts, c.en) ? (DAT.costDiscounts[c.en] ?? []) : []) {
       let bestDrop = 0, rawShipHits = 0, isGoldOnly = false;
       for (const g of d.groups) {
         const ships = g.units.filter((uid) => ALL_COMBAT_SHIP_IDS.has(uid));
@@ -144,7 +145,7 @@ export function evaluateNavalWaterEcoAxis(
     if (shipTrainMul < 0.99) { pB += Math.min(0.55, (1 / shipTrainMul - 1) * 3.2); addF(`战船训练速度 +${Math.round((1 / shipTrainMul - 1) * 100)}%`); }
     const t1404 = ctx.core.techById[1404];
     if (st['t1404'] === 1 && t1404 && t1404.civs.includes(c.en) && militaryTechAge(c.en, 1404, t1404.age) <= age) { pB += 0.65; addF(`独特科技「${t1404.zh}」（全船坞单位建造提速 +33%）`); }
-    const freeNavalIds = (GARRISON_TECH_DATA.civs[c.en]?.free ?? []).filter((tid) => { const t = ctx.core.techById[tid]; return poolTechs.includes(tid) && !!t && militaryTechAge(c.en, tid, t.age) <= age; });
+    const freeNavalIds = ((Object.hasOwn(GARRISON_TECH_DATA.civs, c.en) ? GARRISON_TECH_DATA.civs[c.en]?.free : undefined) ?? []).filter((tid) => { const t = ctx.core.techById[tid]; return poolTechs.includes(tid) && !!t && militaryTechAge(c.en, tid, t.age) <= age; });
     if (freeNavalIds.length > 0) { pB += Math.min(0.85, freeNavalIds.length * 0.42); addF(`免费海战科技：${freeNavalIds.map((id) => ctx.core.techById[id]?.zh ?? String(id)).join('、')}`); }
     // Tech 376 (Elite Cannon Galleon upgrade) lives on unit slot u691 in trees.json rather than t376.
     const isOwnedDiscountTech = (tid: number) => (tid === 376 ? st['u691'] === 1 : st['t' + tid] === 1);
@@ -156,7 +157,7 @@ export function evaluateNavalWaterEcoAxis(
     if (res85Vals.length > 0) { const minV = Math.min(...res85Vals); pB += Math.min(0.75, (1 - minV) * 4.5); addF(`全科技费用 -${Math.round((1 - minV) * 100)}%`); }
 
     let dockWoodMul = 1;
-    for (const d of DAT.costDiscounts[c.en] ?? []) for (const g of d.groups) if (g.units.includes(45) && g.res.includes('Wood')) dockWoodMul *= tierAtAge(g.tiers, age);
+    for (const d of Object.hasOwn(DAT.costDiscounts, c.en) ? (DAT.costDiscounts[c.en] ?? []) : []) for (const g of d.groups) if (g.units.includes(45) && g.res.includes('Wood')) dockWoodMul *= tierAtAge(g.tiers, age);
     for (const e of teamEffects) if (e.kind === 'attr' && e.target === 'unit:45' && e.attr === 'cost' && e.op === 'mul' && typeof e.v === 'number' && e.v < 0.99) dockWoodMul *= e.v;
     if (dockWoodMul < 0.99) { pB += Math.min(0.65, (1 - dockWoodMul) * 4.0); addF(`码头木材费用 -${Math.round((1 - dockWoodMul) * 100)}%（${fmtTrim(150 * dockWoodMul)} 木）`); }
     pB = evalClamp(pB, 0, 4.2);
@@ -168,7 +169,8 @@ export function evaluateNavalWaterEcoAxis(
     if (hasHarbor) {
       const availH = buildingSimTechs(simCtx, bHarbor, c.en).filter((x) => militaryTechAge(c.en, x.t.id, x.t.age) <= age);
       const sH = simulateBuilding(simCtx, bHarbor, c.en, age, new Set(availH.map((x) => x.t.id)));
-      const baseProj = harborArrowsByCiv[c.en]?.baseProjectiles ?? 1, maxProj = harborArrowsByCiv[c.en]?.maxProjectiles ?? baseProj;
+      const harborArrows = Object.hasOwn(harborArrowsByCiv, c.en) ? harborArrowsByCiv[c.en] : undefined;
+      const baseProj = harborArrows?.baseProjectiles ?? 1, maxProj = harborArrows?.maxProjectiles ?? baseProj;
       const antiShip = Math.max(0, sH.bonus['船只'] ?? 0);
       pC = evalClamp(evalClamp(0.3 + 0.035 * (sH.atk + antiShip) + 0.03 * sH.rng + 0.025 * maxProj, 0.8, 1.6) + (st['t380'] === 1 && age >= 3 ? 0.35 : 0) + evalClamp((sH.hp / 1800 - 1) * 0.45, 0, 0.45), 0, 2.4);
       defenseCheck = {
@@ -184,9 +186,11 @@ export function evaluateNavalWaterEcoAxis(
       pC = evalClamp(0.2 + evalClamp(((sD.hp - 1800) / 1800) * 0.75, 0, 0.75) + evalClamp(((sD.ma + sD.pa) / 12) * 0.25, 0, 0.3) + heatedTerm, 0, 2.4);
       if (sD.hp >= 2400) addF(`码头高耐久（${Math.round(sD.hp)} HP）`);
       if (heatedTerm > 0) addF('已拥有加热射击（箭塔/城堡对船只伤害提升）');
+      const dockArrows = Object.hasOwn(dockArrowsByCiv, c.en) ? dockArrowsByCiv[c.en] : undefined;
+      const dockBaseProj = dockArrows?.baseProjectiles ?? 0, dockMaxProj = dockArrows?.maxProjectiles ?? 0;
       defenseCheck = {
         buildingId: 45, buildingZh: '普通码头', canShoot: false, hp: Math.round(sD.hp), ma: Math.round(sD.ma), pa: Math.round(sD.pa), garrisonCap: bDock.gar,
-        summary: `普通码头无主动射击防御能力（${Math.round(sD.hp)} HP，${Math.round(sD.ma)}/${Math.round(sD.pa)} 甲，容 ${bDock.gar}；目录伪攻击已过滤，不计伪攻击分值）`,
+        summary: `普通码头空驻不开火（${Math.round(sD.hp)} HP，${Math.round(sD.ma)}/${Math.round(sD.pa)} 甲，容 ${bDock.gar}；空驻 ${dockBaseProj} 箭，驻扎渔船可防卫开火最多 ${dockMaxProj} 箭；仅计无驻军主动防御分值，弱于马来巨港）`,
       };
     }
 

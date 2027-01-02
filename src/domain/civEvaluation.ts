@@ -6,7 +6,7 @@ import { ALL_MIL_BRANCHES, EXCLUDED_MIL_UNIT_IDS, evaluateMilitaryAxes } from '.
 import { evaluateDefenseAxis, evaluateMonkAxis, RELIGIOUS_UNIT_IDS } from './civEvaluationSystems';
 import {
   assembleEvalCivs, buildEvalSliceMeta, DEFAULT_LAND_SLICE, LAND_AXES, topAxesByScore,
-  type CivEvalContext, type CivEvalEntry, type CivEvalSlice, type CivEvaluationData, type EvalAxisMeta, type EvalDeltaTuple, type LandAxisKey, type UnitRankCache,
+  type CivEvalContext, type CivEvalEntry, type CivEvalRuntimeEntry, type CivEvalSlice, type CivEvaluationData, type EvalAxisMeta, type EvalDeltaTuple, type LandAxisKey, type UnitRankCache,
 } from './civEvaluationTypes';
 import { makeSimContext } from './simulator';
 
@@ -37,7 +37,7 @@ export function auditMilitaryUnitPool(core: Pick<Core, 'units' | 'unitById'>): P
   return { totalUnits: core.units.length, navalCount, religiousCount, excludedCount, assignedCount: seen.size, duplicates, unassigned, missingInCore };
 }
 
-export const topLandAxes = (entry: CivEvalEntry, axes: readonly EvalAxisMeta[] = LAND_AXES, limit = 3): { key: LandAxisKey; zh: string; shareLabel: string; score: number }[] =>
+export const topLandAxes = (entry: Pick<CivEvalRuntimeEntry, 'scores'>, axes: readonly EvalAxisMeta[] = LAND_AXES, limit = 3): { key: LandAxisKey; zh: string; shareLabel: string; score: number }[] =>
   topAxesByScore(entry.scores, axes, limit);
 
 export function evaluateCivs(ctx: CivEvalContext, slice: CivEvalSlice = DEFAULT_LAND_SLICE, opts: EvaluateCivsOptions = {}): CivEvaluationData {

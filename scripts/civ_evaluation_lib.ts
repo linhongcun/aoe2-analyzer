@@ -22,15 +22,20 @@ import {
   navalSliceFilename,
   navalSliceKey,
   type ArmyResearchLite,
+  type AxisStatus,
   type CivEvalContext,
+  type CivEvalRuntimeEntry,
   type CivEvalSlice,
   type CivEvaluationData,
+  type CivEvaluationRuntimeData,
   type EvalAge,
   type GenerateResourceLite,
   type GoldState,
   type LandEvalSliceKey,
+  type NavalCivEvalRuntimeEntry,
   type NavalEvalSliceKey,
   type NavalEvaluationData,
+  type NavalEvaluationRuntimeData,
   type RelicIncomeLite,
   type UnitRankCache,
 } from '../src/domain/civEvaluationTypes';
@@ -140,7 +145,54 @@ export function buildAllNavalEvaluations(
   return out;
 }
 
-/** Formats evaluation payload (land or naval) as deterministic compact JSON with trailing newline. */
-export function formatCivEvaluationJson(payload: CivEvaluationData | NavalEvaluationData): string {
+/** Projects full land evaluation payload down to the minimal Level B runtime JSON contract. */
+export function slimCivEvaluation(full: CivEvaluationData): CivEvaluationRuntimeData {
+  const civs: Record<string, CivEvalRuntimeEntry> = {};
+  for (const [en, entry] of Object.entries(full.civs)) {
+    const field = (ax: { score: number; status: AxisStatus; lines: readonly { id: number; zh: string }[] }) =>
+      ax.status === 'ok' && ax.lines.length > 0
+        ? { score: ax.score, status: ax.status, lines: [{ id: ax.lines[0]!.id, zh: ax.lines[0]!.zh }] }
+        : { score: ax.score, status: ax.status };
+    const plain = (ax: { score: number; status: AxisStatus }) => ({ score: ax.score, status: ax.status });
+    civs[en] = {
+      scores: entry.scores,
+      axes: {
+        cavalry: field(entry.axes.cavalry),
+        ranged: field(entry.axes.ranged),
+        infantry: field(entry.axes.infantry),
+        siege: field(entry.axes.siege),
+        monk: field(entry.axes.monk),
+        defense: plain(entry.axes.defense),
+        economy: plain(entry.axes.economy),
+      },
+    };
+  }
+  return { schemaVersion: full.schemaVersion, meta: full.meta, axes: full.axes, civs };
+}
+
+/** Projects full naval evaluation payload down to the minimal runtime JSON contract. */
+export function slimNavalEvaluation(full: NavalEvaluationData): NavalEvaluationRuntimeData {
+  const civs: Record<string, NavalCivEvalRuntimeEntry> = {};
+  for (const [en, entry] of Object.entries(full.civs)) {
+    const pick = <S extends string>(ax: { score: number; status: S }) => ({ score: ax.score, status: ax.status });
+    civs[en] = {
+      scores: entry.scores,
+      axes: {
+        galley: pick(entry.axes.galley),
+        fire: pick(entry.axes.fire),
+        hulk: pick(entry.axes.hulk),
+        demo: pick(entry.axes.demo),
+        siege_ship: pick(entry.axes.siege_ship),
+        water_eco: pick(entry.axes.water_eco),
+      },
+    };
+  }
+  return { schemaVersion: full.schemaVersion, meta: full.meta, axes: full.axes, civs };
+}
+
+/** Formats evaluation payload (land or naval, full or runtime) as deterministic compact JSON with trailing newline. */
+export function formatCivEvaluationJson(
+  payload: CivEvaluationData | NavalEvaluationData | CivEvaluationRuntimeData | NavalEvaluationRuntimeData,
+): string {
   return JSON.stringify(payload) + '\n';
 }

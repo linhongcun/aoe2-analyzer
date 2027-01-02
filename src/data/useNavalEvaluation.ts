@@ -9,13 +9,13 @@
  * 3) retry() safely guards optional cachedMod?.clearNavalEvaluationSlice(key) when chunk import failed.
  */
 import { useEffect, useState } from 'react';
-import { navalSliceKey, type EvalAge, type NavalEvalSliceKey, type NavalEvaluationData } from '../domain/civEvaluationTypes';
+import { navalSliceKey, type EvalAge, type NavalEvalSliceKey, type NavalEvaluationRuntimeData } from '../domain/civEvaluationTypes';
 import { handleDynamicImportError } from '../shared/utils/chunkRecoveryBrowser';
 
 export type NavalLoaderMod = typeof import('./civEvaluationNaval');
 
 export interface NavalEvaluationState {
-  data: NavalEvaluationData | null;
+  data: NavalEvaluationRuntimeData | null;
   error: boolean;
   retry: () => void;
 }
@@ -26,7 +26,7 @@ const defaultLoadNavalModule = (): Promise<NavalLoaderMod> => import('./civEvalu
 export function useNavalEvaluation(
   age: EvalAge,
   enabled: boolean,
-  initialData?: NavalEvaluationData,
+  initialData?: NavalEvaluationRuntimeData,
   loadModule: () => Promise<NavalLoaderMod> = defaultLoadNavalModule,
 ): NavalEvaluationState {
   const key = navalSliceKey(age);
@@ -35,7 +35,7 @@ export function useNavalEvaluation(
   const loadedMod = resolvedMods.get(loadModule) ?? null;
 
   const [trackedSlot, setTrackedSlot] = useState<NavalEvalSliceKey | null>(activeSlot);
-  const [state, setState] = useState<{ slot: NavalEvalSliceKey | null; data: NavalEvaluationData | null; error: boolean }>(() => ({
+  const [state, setState] = useState<{ slot: NavalEvalSliceKey | null; data: NavalEvaluationRuntimeData | null; error: boolean }>(() => ({
     slot: activeSlot,
     data: enabled ? (matchingInitial ?? loadedMod?.peekNavalEvaluation(key) ?? null) : null,
     error: false,

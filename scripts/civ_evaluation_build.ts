@@ -28,6 +28,8 @@ import {
   DEFAULT_CIV_EVALUATION_DEST,
   formatCivEvaluationJson,
   loadCivEvalContext,
+  slimCivEvaluation,
+  slimNavalEvaluation,
 } from './civ_evaluation_lib';
 import { parseCivListArg, targetsProtectedOutput, writeOrCheckText } from './lib/cli-build';
 
@@ -99,8 +101,8 @@ if (args.mode === 'single') {
   if (args.check && !existsSync(out)) throw new Error(`${basename(out)} missing; run ${REPRO}`);
   const payload =
     args.slice.theater === 'naval'
-      ? buildNavalEvaluation(ctx, { age: args.slice.age, ...(args.civList ? { civList: args.civList } : {}) })
-      : buildCivEvaluation(ctx, { slice: args.slice, ...(args.civList ? { civList: args.civList } : {}) });
+      ? slimNavalEvaluation(buildNavalEvaluation(ctx, { age: args.slice.age, ...(args.civList ? { civList: args.civList } : {}) }))
+      : slimCivEvaluation(buildCivEvaluation(ctx, { slice: args.slice, ...(args.civList ? { civList: args.civList } : {}) }));
   const label = args.slice.theater === 'naval' ? navalSliceKey(args.slice.age) : landSliceKey(args.slice.age, args.slice.goldState);
   writeOrCheckText(out, formatCivEvaluationJson(payload), {
     check: args.check,
@@ -124,11 +126,17 @@ if (args.mode === 'single') {
   };
   if (args.mode === 'all' || args.theater === 'land') {
     const allLand = buildAllLandEvaluations(ctx, unitRankCache);
-    for (const slice of ALL_LAND_SLICES) emitSlice(civEvaluationDestForSlice(slice), landSliceFilename(slice.age, slice.goldState), allLand[landSliceKey(slice.age, slice.goldState)]);
+    for (const slice of ALL_LAND_SLICES)
+      emitSlice(
+        civEvaluationDestForSlice(slice),
+        landSliceFilename(slice.age, slice.goldState),
+        slimCivEvaluation(allLand[landSliceKey(slice.age, slice.goldState)]),
+      );
   }
   if (args.mode === 'all' || args.theater === 'naval') {
     const allNaval = buildAllNavalEvaluations(ctx, unitRankCache);
-    for (const slice of ALL_NAVAL_SLICES) emitSlice(civEvaluationNavalDestForAge(slice.age), navalSliceFilename(slice.age), allNaval[navalSliceKey(slice.age)]);
+    for (const slice of ALL_NAVAL_SLICES)
+      emitSlice(civEvaluationNavalDestForAge(slice.age), navalSliceFilename(slice.age), slimNavalEvaluation(allNaval[navalSliceKey(slice.age)]));
   }
   if (args.check) console.log(`civ evaluation all ${sliceCount} slices pinned reproduction OK (${ctx.civs.length} civs, DE ${ctx.metaSource.patch})`);
 }
