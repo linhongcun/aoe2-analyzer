@@ -432,10 +432,10 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     };
 
     for (const [k, expScore, expRank] of [
-      ['a4_full', 6.6, 20],
-      ['a4_none', 4.0, 30],
-      ['a3_full', 6.0, 20],
-      ['a3_none', 4.1, 27],
+      ['a4_full', 6.7, 19],
+      ['a4_none', 3.9, 31],
+      ['a3_full', 4.6, 30],
+      ['a3_none', 2.4, 43],
     ] as const) {
       const m = pinnedLand[k].civs.Muisca!.axes.economy;
       expect([m.score, rankOf(pinnedLand[k], 'Muisca'), m.factors.some((f) => f.includes('产资源'))], k).toEqual([expScore, expRank, false]);
@@ -469,5 +469,29 @@ describe('海战 6 维客观评估、28 船坞池、5 艘多弹丸战船与异�
     expect([jur.ranged.bonuses, jur.siege.bonuses].map((bs) => bs.includes('独特科技「霹雳炸弹」'))).toEqual([true, true]);
     expect([jur.ranged.unmodeled.some((u) => u.includes('掷弹兵')), jur.siege.unmodeled.some((u) => u.includes('重型火箭推车'))]).toEqual([true, true]);
     expect(JSON.stringify(pinnedLand.a4_none.civs.Jurchens)).not.toContain('霹雳炸弹');
+  });
+
+  it('陆战经济与僧侣真值回归：契丹牧场季移、升代实费单调、禁用科技过滤与僧侣文案', () => {
+    const kh = (k: LandEvalSliceKey) => pinnedLand[k].civs.Khitans!.axes.economy;
+    expect([kh('a4_full').score, kh('a4_none').score, kh('a4_full').factors[0], kh('a4_none').factors[0]]).toEqual([
+      5.3, 4.8, '通用采集科技持有 8/9（牧场替代农田，不计重犁与马轭，辅助计畜牧季移）', '通用采集科技持有 5/5（牧场替代农田，不计重犁与马轭，辅助计畜牧季移）',
+    ]);
+    for (const k of ['a3_full', 'a3_none', 'a2_full', 'a2_none'] as const) expect(kh(k).factors[0], k).toMatch(/（牧场替代农田，不计重犁与马轭）$/);
+    const hasAgeDisc = (k: LandEvalSliceKey, en: string) => pinnedLand[k].civs[en]!.axes.economy.factors.includes('升时代资源费用折价');
+    expect([hasAgeDisc('a2_full', 'Muisca'), hasAgeDisc('a2_none', 'Muisca'), hasAgeDisc('a3_full', 'Muisca'), hasAgeDisc('a4_full', 'Muisca'),
+      pinnedLand.a2_full.civs.Muisca!.axes.economy.score, pinnedLand.a2_none.civs.Muisca!.axes.economy.score]).toEqual([false, false, true, true, 3.0, 2.7]);
+    expect([hasAgeDisc('a2_full', 'Italians'), hasAgeDisc('a3_full', 'Italians'), hasAgeDisc('a4_full', 'Italians'),
+      hasAgeDisc('a2_full', 'Byzantines'), hasAgeDisc('a3_full', 'Byzantines'), hasAgeDisc('a4_full', 'Byzantines')]).toEqual([true, true, true, false, false, true]);
+    const stripAge = (en: string) => ({ ...ctx, eco: { ...ctx.eco, civEco: { ...ctx.eco.civEco, [en]: (ctx.eco.civEco[en] ?? []).map((r) => ({ ...r, effects: r.effects.filter((e) => e.kind !== 'techCost' || ![101, 102, 103].includes(e.tech ?? -1)) })) } } });
+    const dM = ([2, 3, 4] as const).map((a) => evaluateEconomyAxis(ctx, a, 'full').Muisca!.score - evaluateEconomyAxis(stripAge('Muisca'), a, 'full').Muisca!.score);
+    const dI = ([2, 3, 4] as const).map((a) => evaluateEconomyAxis(ctx, a, 'full').Italians!.score - evaluateEconomyAxis(stripAge('Italians'), a, 'full').Italians!.score);
+    expect([dM[0] === 0, dM[1]! > 0, dM[2]! > dM[1]!, dI.every((v) => v > 0)]).toEqual([true, true, true, true]);
+    const v3 = pinnedLand.a3_full.civs.Vietnamese!.axes.economy, v4 = pinnedLand.a4_full.civs.Vietnamese!.axes.economy;
+    expect([v3.score, v3.factors.includes('经济科技费用折扣（9 项）'), v3.gaps[0]?.includes('缺钻井采金法'), v4.score, v4.factors.includes('经济科技费用折扣（11 项）')]).toEqual([3.3, true, true, 4.9, true]);
+    expect([pinnedLand.a3_full.civs.Burmese!.axes.economy.score, pinnedLand.a4_full.civs.Shu!.axes.economy.score, pinnedLand.a4_full.civs.Tupi!.axes.economy.score, pinnedLand.a4_full.civs.Dravidians!.axes.economy.score]).toEqual([6.0, 3.6, 2.7, 8.2]);
+    expect([pinnedLand.a4_full.civs.Muisca!.axes.monk.unmodeled, pinnedLand.a3_full.civs.Muisca!.axes.monk.unmodeled]).toEqual([['僧侣信仰恢复加速与聚落治疗附近单位，未压入单标量'], ['僧侣信仰恢复加速与聚落治疗附近单位，未压入单标量']]);
+    expect([pinnedLand.a3_none.civs.Portuguese!.axes.monk.emptyReason, pinnedLand.a4_none.civs.Portuguese!.axes.monk.emptyReason, pinnedLand.a3_none.civs.Aztecs!.axes.monk.emptyReason]).toEqual([
+      '当前无持续训练零黄金的宗教单位；僧侣训练仍需 80 金，缺金态本轴不计分。', '当前无持续训练零黄金的宗教单位；僧侣训练仍需 80 金，缺金态本轴不计分。', '当前无持续训练零黄金的宗教单位；僧侣训练仍需 100 金，缺金态本轴不计分。',
+    ]);
   });
 });

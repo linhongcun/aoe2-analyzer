@@ -84,7 +84,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(imp.rows.filter((r) => r.noneMilPeakAxes.some((p) => p.axis === 'monk')).map((r) => r.en)).toEqual(['Bohemians']);
     expect(imp.representative).toEqual({ a: 'Teutons', b: 'Byzantines' });
     expect(imp.kpis.largestDrop.ens).toEqual(['Teutons']);
-    expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(9);
+    expect(sliceTopWithTies(imp.rankings.drop)).toHaveLength(8);
     expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.drop, 5)).toHaveLength(5);
     expect(sliceTopWithTies(computeScissorsRanking(a2Full, a2None, civs).rankings.noneMilPeak)).toHaveLength(10);
     expect(sliceTopWithTies(computeScissorsRanking(a3Full, a3None, civs).rankings.noneMilPeak)).toHaveLength(9);
@@ -123,7 +123,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect([aw.castlePeak.length, aw.lateBloom.length, aw.flatCount]).toEqual([21, 33, 2]);
     expect(aw.feudal.slice(0, 3).map((r) => [r.item.en, r.item.a2Sum10])).toEqual([
       ['Cumans', 392],
-      ['Sicilians', 356],
+      ['Sicilians', 357],
       ['Portuguese', 344],
     ]);
     expect(formatAvgFromSum10(aw.feudal[0]!.item.a2Sum10, 7)).toBe('5.60');
@@ -139,14 +139,14 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
     expect(computePolarization(a4Full, civs).rows).toHaveLength(56);
 
     const cliff34 = computeLandEcoCliff(a3Full, a4Full, '34', civs);
-    // F1 行会改读真源后：Armenians -24、Aztecs -15、Danes -12
+    // F1 行会改读真源后：Armenians -24、Aztecs -15、Romans -12
     expect(cliff34.topWithTies.slice(0, 4).map((r) => [r.item.en, r.item.delta10])).toEqual([
       ['Armenians', -24],
       ['Celts', -20],
       ['Aztecs', -15],
-      ['Danes', -12],
+      ['Romans', -12],
     ]);
-    expect(computeLandEcoCliff(a2Full, a4Full, '24', civs).maxAbsDelta10).toBe(45);
+    expect(computeLandEcoCliff(a2Full, a4Full, '24', civs).maxAbsDelta10).toBe(44);
     expect(cliff34.topWithTies).toHaveLength(5);
 
     const shift4 = computeNoGoldEcoShift(a4Full, a4None, civs);
@@ -154,7 +154,7 @@ describe('dashboard windows, scissors, eco-cliff & URL codec (#1794 / #1872)', (
       5,
       'Vietnamese',
       'Bohemians',
-      -47,
+      -48,
     ]);
     expect(computeNoGoldEcoShift(a3Full, a3None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians']);
     expect(computeNoGoldEcoShift(a2Full, a2None, civs).gains.map((r) => r.item.en)).toEqual(['Saracens', 'Burgundians', 'Danes']);
