@@ -288,11 +288,22 @@
         "minItems": 1
       },
       "propertyNames": {"type": "string", "minLength": 1}
+    },
+    "treeEnabled": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {"type": "integer", "minimum": 1},
+        "uniqueItems": true,
+        "minItems": 1
+      },
+      "propertyNames": {"type": "string", "minLength": 1}
     }
   },
   "required": [
     "meta", "techs", "civs", "generic", "costDiscounts", "ballistics", "projectilePoison",
-    "projectilePassThrough", "projectileGuidance", "civProjectileGuidance", "combatAbilityBase", "treeDisabled"
+    "projectilePassThrough", "projectileGuidance", "civProjectileGuidance", "combatAbilityBase", "treeDisabled",
+    "treeEnabled"
   ],
   "additionalProperties": false,
   "$defs": {

@@ -8,7 +8,7 @@ import { applicableUnmodeledTechIds } from './duelUnmodeled';
 import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { isModeledMeleeTrampleTech } from './meleeTrample';
 import { isModeledPassThroughTech, isModeledRangedSplashTech } from './rangedAoe';
-import { civStatus, simTechs, type SimContext } from './simulator';
+import { civStatus, isNumericSimTech, simTechs, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
 import { resolveUnitOrForm } from './unitForm';
 import { applicablePopSpaceTechs } from './unitPopulation';
@@ -191,14 +191,16 @@ export function collectFieldMixedTechOptions({
     if (!u || !owner || isDuelExcludedUnit(u.id) || !civValid || !owner.civs.includes(civ)) return;
     const avail = simTechs(ctx, u, civ);
     const unmodeledIds = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
-    for (const { t, ef, chargeOnly } of avail) {
-      if ((ef === null && !keepsScopedUnmodeledTech(t, civ, u.id, u.chargeType ?? 0, u.cls)) || !status['t' + t.id]) continue;
+    for (const item of avail) {
+      const { t, chargeOnly } = item;
+      const hasNumeric = isNumericSimTech(item);
+      if ((!hasNumeric && !keepsScopedUnmodeledTech(t, civ, u.id, u.chargeType ?? 0, u.cls)) || !status['t' + t.id]) continue;
       const opt = ensureOpt(t, i, isRamGarrison);
       const flags = applyUnitCombatTechFlags(opt, {
         unit: u,
         civ,
         tech: t,
-        hasNumericEffect: Boolean(ef),
+        hasNumericEffect: hasNumeric,
         chargeOnly,
         unmodeledIds,
       });

@@ -8,6 +8,7 @@ import { prereqChain, toggleSelected } from './prereq';
 import { isRamUnitId } from './ramGarrison';
 import { isSiegeCalculableUnit, minSiegeAttackerAge } from './siegeCatalog';
 import type { SiegeDefenderTech, SiegeTargetAge, SiegeTechContext } from './siegeTypes';
+import { isTechEnabledInStatus } from './techEligibility';
 import type { Building, Effect, Tech, Unit } from './types';
 import { isUnitCostAttribute } from './unitCostAttrs';
 
@@ -105,7 +106,7 @@ export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, 
       status = civStatus(ctx.trees, civEn);
       treeCache.set(civEn, status);
     }
-    return Boolean(status['t' + techId]) && !(DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civEn) && DAT.treeDisabled[civEn]?.includes(techId));
+    return isTechEnabledInStatus(civEn, techId, status);
   };
   const statSet = isRamUnitId(u.id) ? SIEGE_RAM_ATTACKER_STATS : SIEGE_ATTACKER_STATS;
   const found: Tech[] = [];
@@ -117,7 +118,7 @@ export function siegeAttackerTechs(u: Unit, civ: string, ctx: SiegeTechContext, 
     const tech = techById[entry.id];
     if (!tech || tech.en !== en) continue;
     if (civ) {
-      if (!tech.civs.includes(civ) || !selectedTree?.['t' + tech.id] || (DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) && DAT.treeDisabled[civ]?.includes(tech.id))) continue;
+      if (!tech.civs.includes(civ) || !selectedTree || !isTechEnabledInStatus(civ, tech.id, selectedTree)) continue;
     } else {
       if (tech.type === 'UniqueTech') continue;
       if (!u.civs.some((c) => tech.civs.includes(c) && civHasInTree(c, tech.id))) continue;

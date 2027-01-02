@@ -21,7 +21,7 @@ import type {
   StartingScoutControlView,
   StartingScoutStatus,
 } from './sandboxDuelTypes';
-import { civStatus, simTechs, type SimContext } from './simulator';
+import { civStatus, isNumericSimTech, simTechs, type SimContext } from './simulator';
 import type { Tech, Trees, Unit } from './types';
 
 export { evaluateUnitCombatEligibility, formatSandboxClock, parseSandboxTimeInput };
@@ -53,7 +53,7 @@ export function filterExplicitMilitaryTechs(params: {
     const avail = simTechs(simCtx, u, civ);
     for (const item of avail) {
       if (status['t' + item.t.id] !== 1) continue;
-      if (item.ef !== null || keepsScopedUnmodeledTech(item.t, civ, u.id, u.chargeType ?? 0, u.cls)) {
+      if (isNumericSimTech(item) || keepsScopedUnmodeledTech(item.t, civ, u.id, u.chargeType ?? 0, u.cls)) {
         keptCandidates.set(item.t.id, item.t);
       }
     }
@@ -72,7 +72,7 @@ export function filterExplicitMilitaryTechs(params: {
   for (const entry of omittedUnits) {
     const avail = simTechs(simCtx, entry.unit, civ);
     for (const item of avail) {
-      if (item.ef === null || status['t' + item.t.id] !== 1) continue;
+      if (!isNumericSimTech(item) || status['t' + item.t.id] !== 1) continue;
       addOmittedTarget(item.t.id, entry.zh);
     }
     const costs = applicableTrainingTechs(simCtx, entry.unit, civ, age);

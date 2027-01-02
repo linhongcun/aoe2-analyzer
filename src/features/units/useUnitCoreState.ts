@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { civByEn } from '../../data';
 import { applicableSimCostTechs, mergeSimCostTechs } from '../../domain/simEffectiveCost';
-import { baseStats, makeSimContext, simTechs, unitHashLocation } from '../../domain/simulator';
+import { baseStats, isNumericSimTech, makeSimContext, simTechs, unitHashLocation } from '../../domain/simulator';
 import type { Civ, StatSet, Tech, Trees, Unit, UnitForm } from '../../domain/types';
 import {
   buildUnitCorePreview,
@@ -247,7 +247,7 @@ export function useUnitCoreState({
     const costTechs = u.formOrigin ? [] : applicableSimCostTechs(simCtx, u, effectiveCiv);
     const costIds = new Set(costTechs.map((item) => item.tech.id));
     const merged = mergeSimCostTechs(avail, costTechs);
-    const selectableTechs = merged.filter((row) => row.ef !== null || costIds.has(row.t.id)).map((row) => row.t);
+    const selectableTechs = merged.filter((row) => isNumericSimTech(row) || costIds.has(row.t.id)).map((row) => row.t);
     return { avail, costTechs, selectableTechs, selectableIdSet: new Set(selectableTechs.map((t) => t.id)) };
   }, [simCtx, u, effectiveCiv]);
 

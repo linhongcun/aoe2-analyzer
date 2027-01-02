@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { civs } from '../../src/data';
 import { damageSources } from '../../src/domain/damageBreakdown';
 import { duel, fighterFrom } from '../../src/domain/duel';
 import { TEAM_BONUSES } from '../../src/domain/effects';
-import { allNumeric, applyEffects, parseUnitPath, presetUpTo, simTechs, simulate, totalCost, unitPath, type SimStep } from '../../src/domain/simulator';
+import { allNumeric, applyEffects, isNumericSimTech, numericSimTechs, parseUnitPath, presetUpTo, simTechs, simulate, totalCost, unitPath, type SimStep } from '../../src/domain/simulator';
 import { ctx, unit, units } from './helpers';
 
 const full = (en: string, civ: string, team = new Set<number>()) => {
@@ -237,6 +238,86 @@ describe('Issue 1653 攻速精确间隔乘子 m 与展示字段 v 兼容', () =>
     applyEffects(legacyV, [{ s: 'rof', v: 0.25 }]);
     expect(legacyV.rofx).toBe(1.25);
     expect(legacyV.rof / legacyV.rofx).toBe(1.6);
+  });
+});
+
+describe('SimTech discriminated union and numericSimTechs partition invariants', () => {
+  it('partitions all 56 x 248 owned pairs cleanly with zero empty ef arrays', () => {
+    let total = 0;
+    let numericCount = 0;
+    let textCount = 0;
+    const emptyEf: string[] = [];
+    for (const c of civs) {
+      for (const u of units) {
+        if (!u.civs.includes(c.en)) continue;
+        const all = simTechs(ctx, u, c.en);
+        const numeric = numericSimTechs(ctx, u, c.en);
+        const text = all.filter((x) => !isNumericSimTech(x));
+        total += all.length;
+        numericCount += numeric.length;
+        textCount += text.length;
+        expect(numeric.length + text.length).toBe(all.length);
+        const numIds = new Set(numeric.map((x) => x.t.id));
+        expect(numIds.size).toBe(numeric.length);
+        for (const item of numeric) {
+          expect(Array.isArray(item.ef)).toBe(true);
+          if (item.ef.length === 0) emptyEf.push(`${c.en}:u${u.id}:t${item.t.id}`);
+        }
+        for (const item of text) {
+          expect(item.ef).toBeNull();
+          expect(numIds.has(item.t.id)).toBe(false);
+        }
+      }
+    }
+    expect(emptyEf).toEqual([]);
+    expect([numericCount, textCount, total]).toEqual([15269, 8882, 24151]);
+  });
+
+  it('keeps relic carriers free of text-only and Conscription leaks in numericSimTechs', () => {
+    let instances = 0;
+    for (const uid of [125, 775, 1811]) {
+      const u = unitById(uid);
+      for (const c of civs) {
+        if (!u.civs.includes(c.en)) continue;
+        instances++;
+        const numeric = numericSimTechs(ctx, u, c.en);
+        expect(numeric.every((x) => isNumericSimTech(x) && x.ef.length > 0)).toBe(true);
+        expect(numeric.some((x) => x.t.id === 315)).toBe(false);
+      }
+    }
+    expect(instances).toBe(58);
+  });
+
+  it('classifies Dravidians Wootz Steel (T832) across 15 units as numericSimTechs', () => {
+    const matched = units
+      .filter((u) => u.civs.includes('Dravidians') && numericSimTechs(ctx, u, 'Dravidians').some((x) => x.t.id === 832))
+      .map((u) => u.id);
+    expect(matched).toHaveLength(15);
+  });
+
+  it('keeps all 5 multi-projectile unique techs (12 pairs) text-only outside numericSimTechs', () => {
+    const pairs: [string, number, number][] = [
+      ['Shu', 1069, 4],
+      ['Shu', 1069, 24],
+      ['Shu', 1069, 492],
+      ['Shu', 1069, 1948],
+      ['Mayans', 485, 6],
+      ['Mayans', 485, 7],
+      ['Khmer', 623, 279],
+      ['Khmer', 623, 542],
+      ['Khmer', 623, 1120],
+      ['Khmer', 623, 1122],
+      ['Wu', 1081, 1942],
+      ['Jurchens', 997, 1948],
+    ];
+    for (const [civ, tid, uid] of pairs) {
+      const u = unitById(uid);
+      const entry = simTechs(ctx, u, civ).find((x) => x.t.id === tid);
+      expect(entry, `${civ}:t${tid}:u${uid}`).toBeDefined();
+      expect(entry!.ef).toBeNull();
+      expect(isNumericSimTech(entry!)).toBe(false);
+      expect(numericSimTechs(ctx, u, civ).some((x) => x.t.id === tid)).toBe(false);
+    }
   });
 });
 

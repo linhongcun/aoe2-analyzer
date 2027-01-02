@@ -17,7 +17,7 @@ import {
   type CostDelta,
   type SimEffectiveCostView,
 } from './simEffectiveCost';
-import { allNumeric, baseStats, simTechs, simulate, type SimContext, type SimStep } from './simulator';
+import { allNumeric, baseStats, isNumericSimTech, simTechs, simulate, type SimContext, type SimStep } from './simulator';
 import { unitTrainCount } from './trainBatch';
 import type { Cost, SimStats, StatSet, Tech, Trees, Unit } from './types';
 import {
@@ -209,7 +209,7 @@ export function sanitizeUnitSelectionForCiv(
   const costIds = new Set(costTechs.map((i) => i.tech.id));
   const ok = new Set(
     mergeSimCostTechs(avail, costTechs)
-      .filter((r) => (r.ef !== null || costIds.has(r.t.id)) && militaryTechAge(nextCiv, r.t.id, r.t.age) <= nextAge)
+      .filter((r) => (isNumericSimTech(r) || costIds.has(r.t.id)) && militaryTechAge(nextCiv, r.t.id, r.t.age) <= nextAge)
       .map((r) => r.t.id),
   );
   const unique = [...new Set(selectedIds)];

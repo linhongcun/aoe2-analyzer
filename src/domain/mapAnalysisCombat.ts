@@ -12,7 +12,7 @@ import {
   calculateSiege, isSiegeCalculableUnit, normalizeSiegeTechs, SIEGE_MANGONEL_IDS, SIEGE_MANGONEL_REASON, SIEGE_MAX_COUNT,
   siegeArmorTechs, siegeAttackerTechs, type SiegeConfig,
 } from './siege';
-import { applyEffects, simTechs, type SimContext } from './simulator';
+import { applyEffects, numericSimTechs, type SimContext } from './simulator';
 import type { Building, Effect, Tech } from './types';
 import { unitCost } from './unitCost';
 
@@ -143,8 +143,8 @@ export function calculateBreachLedger(ctx: MapAnalysisContext, input: BreachLedg
 
   const simCtx = getSimCtx(ctx), rawAttackerTechs = uniqueSortedIds(input.attackerTechIds);
   const speedTechPool = new Set(
-    simTechs(simCtx, unit, engineCiv)
-      .filter((item) => Boolean(item.ef?.some((e) => e.s === 'spd')) && militaryTechAge(engineCiv, item.t.id, item.t.age) <= input.attackerAge)
+    numericSimTechs(simCtx, unit, engineCiv)
+      .filter((item) => item.ef.some((e) => e.s === 'spd') && militaryTechAge(engineCiv, item.t.id, item.t.age) <= input.attackerAge)
       .map((item) => item.t.id),
   );
   const appliedSpeedTechIds = rawAttackerTechs.filter((id) => speedTechPool.has(id));

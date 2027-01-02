@@ -144,6 +144,7 @@ export interface DatFile {
   civProjectileGuidance?: Record<string, Readonly<Record<string, number>>>;
   combatAbilityBase?: Record<string, number>;
   treeDisabled?: Readonly<Record<string, readonly number[]>>;
+  treeEnabled?: Readonly<Record<string, readonly number[]>>;
 }
 const rawDat = raw as unknown as DatFile;
 let datTechsVersion = 0;

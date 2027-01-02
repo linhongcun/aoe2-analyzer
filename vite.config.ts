@@ -322,7 +322,7 @@ function manualChunks(id: string): string | undefined {
   if (rel === 'src/domain/relicIncome.ts') return 'relic-logic';
   if (CIVS_DATA_FILES.has(rel)) return 'civs-data';
   if (rel === 'src/domain/search.ts') return 'search';
-  if (rel === 'src/domain/datEffects.ts' || rel === 'data/game/effects.json') return 'datEffects';
+  if (rel === 'src/domain/datEffects.ts' || rel === 'src/domain/techEligibility.ts' || rel === 'data/game/effects.json') return 'datEffects';
   if (rel === 'src/domain/realCost.ts' || rel === 'src/data/eco.ts' || rel === 'src/data/raw/eco.ts' || rel === 'data/game/eco.json') return 'realCost';
   if (rel === 'src/data/construction.ts' || rel === 'data/game/construction.json') return 'construction';
   if (MAP_SHARED_FILES.has(rel)) return 'map-shared';

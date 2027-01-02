@@ -9,7 +9,7 @@ import { keepsScopedUnmodeledTech } from './duelUnmodeledEco';
 import { prereqChain } from './prereq';
 import type { BenchmarkOpponentPreset, CivSnapshotSupportResult, FrontlineRowSortable, SandboxDuelAge } from './sandboxDuelTypes';
 import { NON_COMBAT_ECO_UNIT_IDS, VILLAGER_FORM_UNIT_IDS } from './sandboxSnapshot';
-import { baseStats, civStatus, makeSimContext, simTechs, type SimContext } from './simulator';
+import { baseStats, civStatus, isNumericSimTech, makeSimContext, simTechs, type SimContext } from './simulator';
 import type { Trees, Unit } from './types';
 import { unitAvailable } from './unitAvailability';
 
@@ -30,9 +30,9 @@ export function computeStandardOpponentTechIds(
   const status = civStatus(trees, civ), allCandidateIds = new Set<number>(), kept = new Set<number>();
   for (const item of simTechs(simCtx, unit, civ)) {
     if (status['t' + item.t.id] !== 1) continue;
-    if (item.ef === null && !keepsScopedUnmodeledTech(item.t, civ, unit.id, unit.chargeType ?? 0, unit.cls)) continue;
+    if (!isNumericSimTech(item) && !keepsScopedUnmodeledTech(item.t, civ, unit.id, unit.chargeType ?? 0, unit.cls)) continue;
     allCandidateIds.add(item.t.id);
-    if (item.ef !== null && item.t.type !== 'UniqueTech' && militaryTechAge(civ, item.t.id, item.t.age) <= age) kept.add(item.t.id);
+    if (isNumericSimTech(item) && item.t.type !== 'UniqueTech' && militaryTechAge(civ, item.t.id, item.t.age) <= age) kept.add(item.t.id);
   }
   for (const item of applicableTrainingTechs(simCtx, unit, civ, age)) if (status['t' + item.tech.id] === 1) allCandidateIds.add(item.tech.id);
   for (let changed = true; changed; ) {

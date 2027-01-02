@@ -11,7 +11,7 @@ import { AGE_ZH } from './ratings';
 import { readQueryRelics } from './relicParams';
 import { civZhOf, clamp } from './shared/formatNumbers';
 import { applicableSimCostTechs, mergeSimCostTechs, presetCostTechIds, type SimCostTech } from './simEffectiveCost';
-import { allNumeric, presetUpTo, simTechs, type SimContext, type SimTech } from './simulator';
+import { allNumeric, isNumericSimTech, presetUpTo, simTechs, type SimContext, type SimTech } from './simulator';
 import { encodeSimWorkbenchQuery, parseSimWorkbenchQuery, type SimLastMemory, type SimWorkbenchTab } from './simWorkbenchCodec';
 import type { Tech, Unit } from './types';
 import { resolveUnitOrForm, type ResolvedUnitOrForm } from './unitForm';
@@ -86,7 +86,7 @@ export function pruneTechsForTarget(ctx: SimContext, unit: Unit, civ: string, ag
   }
   // 允许作为其他可用科技前置的适用未建模科技（如虹吸管之于燃烧弹）真实可选与 URL 往返，不改变数值预设集合
   const selectableAll = new Set(
-    avail.filter((x) => x.ef || costTechIds.has(x.t.id) || (unmodeledIds.has(x.t.id) && prereqOfOtherIds.has(x.t.id))).map((x) => x.t.id),
+    avail.filter((x) => isNumericSimTech(x) || costTechIds.has(x.t.id) || (unmodeledIds.has(x.t.id) && prereqOfOtherIds.has(x.t.id))).map((x) => x.t.id),
   );
   const okTechIds = new Set(avail.filter((x) => selectableAll.has(x.t.id) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));
   const prevList = [...new Set(prevSel)];
