@@ -119,10 +119,10 @@ export function CustomBuildForm({
             <span className="cbo-entity-name">{label}</span>
             <small><CostView c={opt.building.cost} /></small>
             {opt.buildingId === 109 && draft.civ === 'Britons' && draft.targetAge >= 3 && (
-              <span className="cbo-civ-tag num nw" data-testid="cbo-britons-tc-tag">不列颠 137.5 木 + 100 石</span>
+              <span className="cbo-civ-tag" data-testid="cbo-britons-tc-tag"><span className="nw">不列颠</span>{' '}<span className="nw"><span className="num nw">137.5 木</span> + <span className="num nw">100 石</span></span></span>
             )}
             {opt.buildingId === 109 && draft.civ === 'Cumans' && draft.targetAge === 2 && (
-              <span className="cbo-civ-tag num nw" data-testid="cbo-cumans-feudal-tc-tag">库曼封建上限 1 座 · 270 秒单人</span>
+              <span className="cbo-civ-tag" data-testid="cbo-cumans-feudal-tc-tag"><span className="nw">库曼封建上限</span>{' '}<span className="nw"><span className="num nw">1 座</span> · <span className="num nw">270 秒</span>单人</span></span>
             )}
           </span>
         </span>

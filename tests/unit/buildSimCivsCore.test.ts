@@ -6,6 +6,7 @@ import units from '../../data/game/units.json';
 import { civs } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { CORE } from '../../src/data/core';
+import { loadMapModel, resetMapModelsLoaderForTest } from '../../src/data/mapModelsLoader';
 import type { BuildOrder } from '../../src/domain/buildOrder';
 import { simulateBuild, simSupport, type EcoData, type UpgradeData } from '../../src/domain/buildSim';
 import { foragerWoodIncome, lumberFoodIncome, varangianGoldIncome } from '../../src/domain/buildSimCivRules';
@@ -24,7 +25,13 @@ import { gurjaraContext } from '../../src/domain/gurjaraEconomy';
 import { jurchenContext } from '../../src/domain/jurchenEconomy';
 import { khmerContext, khmerFarmRate } from '../../src/domain/khmerEconomy';
 import { mapucheContext, mapucheForagerFood } from '../../src/domain/mapucheEconomy';
-import { polishContext, polishStoneGold } from '../../src/domain/polishEconomy';
+import { litTreeIds } from '../../src/domain/availabilityAge';
+import { simScope } from '../../src/domain/buildSimCoverage';
+import { isMuleCartCiv, isSettlementCiv } from '../../src/domain/buildSimFarmRings';
+import { civMechanism } from '../../src/domain/buildSimMechanisms';
+import { MILLS } from '../../src/domain/civEcoSourceHelpers';
+import { TC_BY_AGE } from '../../src/domain/gameIds';
+import { polishContext, polishResearchSites, polishStoneGold } from '../../src/domain/polishEconomy';
 import { romanContext, romanFarmRate, romanBuilderMultiplier } from '../../src/domain/romanEconomy';
 import { slavicContext, slavicFarmRate } from '../../src/domain/slavicEconomy';
 import { weiRewardFamily, weiRewardsForCompletedResearch } from '../../src/domain/weiEconomy';
@@ -379,5 +386,87 @@ describe('沙盘单位升级费时、自由推演过渡预算与非 TC 研究速
     expect(ptAge.ageUps.map((x) => r1(x.reachAt - x.clickAt))).toEqual([130, 160, 190]);
     expect(durOf(runResearch('Bulgarians', 2, { type: 'upgrade', unit: 75 }, 12, false), 'upgrade', 75)).toMatchObject({ dur: 0, seqs: [] });
     expect(simSupport(E, 'Portuguese', buildOrders)).toEqual({ supported: true, reasons: [] });
+  });
+});
+
+describe('波兰研究建筑解析与全文明枚举', () => {
+  const trees = rawTrees as unknown as Trees;
+
+  it('polishResearchSites 覆盖 6 类建筑、缺 793/基建回退、非经济科技与原型/未知键', () => {
+    for (const id of [12, 13, 14]) expect(polishResearchSites(E, id)).toEqual([1734, 1711, 1720]);
+    for (const id of [55, 182, 278, 279]) expect(polishResearchSites(E, id)).toEqual([584, 585, 586, 587]);
+    for (const id of [202, 203, 221]) expect(polishResearchSites(E, id)).toEqual([562, 563, 564, 565]);
+    for (const id of [8, 22, 101, 102, 103, 213, 249, 280]) expect(polishResearchSites(E, id)).toEqual(TC_BY_AGE);
+    for (const id of [15, 17, 23, 48]) expect(polishResearchSites(E, id)).toEqual([84, 116, 137]);
+    for (const id of [34, 35, 65, 906]) expect(polishResearchSites(E, id)).toEqual([45, 47, 51, 133]);
+
+    const pCtx = polishContext(E);
+    const no793 = { poles: { ...pCtx, admitted: new Map() } };
+    const noInfra = { poles: { ...pCtx, infrastructure: null } };
+    for (const id of [12, 13, 14]) {
+      expect(polishResearchSites(E, id, no793)).toEqual(MILLS);
+      expect(polishResearchSites(E, id, noInfra)).toEqual(MILLS);
+    }
+    expect(polishResearchSites(E, 199)).toEqual([103]);
+    for (const bad of [999999, 'constructor', '__proto__', 'toString'] as const) {
+      expect(polishResearchSites(E, bad as unknown as number), String(bad)).toEqual([-1]);
+    }
+  });
+
+  it('56 国 x 199 项科技零不可建回退，波兰 3-TC 复算可行且重犁正常完成', async () => {
+    const techIds = Object.keys(E.techs).map(Number);
+    expect(techIds).toHaveLength(199);
+    let availablePairs = 0;
+    let customSitePairs = 0;
+    const badFallbacks: string[] = [];
+    for (const c of civs) {
+      const lit = litTreeIds(trees, c.en, 't');
+      const mech = civMechanism(c.en);
+      const scope = simScope(E, buildOrders, c.en);
+      for (const tid of techIds) {
+        if (!lit.has(tid)) continue;
+        availablePairs += 1;
+        if (!mech.researchSites) continue;
+        customSitePairs += 1;
+        const sites = mech.researchSites(E, tid, scope);
+        const invalid =
+          sites.length === 0 ||
+          sites.some(
+            (s) =>
+              s <= 0 ||
+              (s === 2556 && !isSettlementCiv(c.en)) ||
+              (s === 1808 && !isMuleCartCiv(c.en)) ||
+              ([1734, 1711, 1720].includes(s) && c.en !== 'Poles'),
+          );
+        if (invalid) badFallbacks.push(`${c.en}:${tid}->${JSON.stringify(sites)}`);
+      }
+    }
+    expect(availablePairs).toBeGreaterThan(0);
+    expect(customSitePairs).toBeGreaterThan(0);
+    expect(badFallbacks).toEqual([]);
+
+    await loadMapModel('arabia', '1v1');
+    try {
+      const poles = solveCustomBuildPlan(
+        { core: CORE, trees, eco: E, upgrades: ups },
+        {
+          civ: 'Poles',
+          targetAge: 3,
+          mapContext: { mapId: 'arabia' },
+          milestoneBuildings: [{ buildingId: 109, count: 2 }],
+          steadyProduction: [{ unitId: 83, buildingId: 109, count: 3 }],
+          techs: { loom: 'none', ecoTechs: [13, 14, 202, 203, 213] },
+          horizonSec: 1500,
+        },
+      );
+      expect(poles.status).toBe('feasible');
+      expect(poles.blockers).toEqual([]);
+      expect(poles.timeline!.anomalies.filter((a) => a.type === 'timeout')).toEqual([]);
+      const heavyPlow = poles.timeline!.observationTrace!.stepActions.find((a) => a.kind === 'research' && a.entityId === 13);
+      expect(heavyPlow?.startedAt).not.toBeNull();
+      expect(heavyPlow?.doneAt).not.toBeNull();
+    } finally {
+      resetMapModelsLoaderForTest();
+    }
   });
 });

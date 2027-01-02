@@ -88,7 +88,7 @@ export function emitOpeningSteps(input: {
     if (check.kind === 'build_dropoff_then_tc' && check.campSequence.length > 0) {
       const seq = check.campSequence;
       const firstCamp = seq[0]!;
-      const firstTask: Task = firstCamp.gatherTaskAfterBuilt;
+      const firstTask: Task = firstCamp.gatherTaskAfterBuilt === 'berries' && goal.mapFood.berries === 0 ? 'hunt' : firstCamp.gatherTaskAfterBuilt;
       const firstCampTask = isCampResourceTask(firstTask) && canBuildingServeCampTask(firstCamp.buildingId, firstTask) ? firstTask : undefined;
       emit(
         startVils,

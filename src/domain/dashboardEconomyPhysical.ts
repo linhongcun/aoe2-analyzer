@@ -48,17 +48,20 @@ function resolveLegalTechs(ctx: EconomyContext, civ: string, candidates: readonl
 
 function resolveSandboxTechsForCiv(ctx: EconomyContext, eco: EcoData, civ: string, baseIds: readonly number[], includeHandcart: boolean): {
   readonly legalSelected: readonly number[];
+  readonly paidSelected: readonly number[];
   readonly allWithFree: readonly number[];
   readonly hasFreeHandcart: boolean;
   readonly missingHandcart: boolean;
 } {
   const free = freeEcoTechIds(eco, civ, ECON_PHYS_TARGET_AGE, false);
+  const freeSet = new Set(free);
   const candidates = includeHandcart ? [...baseIds, HANDCART_TECH_ID] : [...baseIds];
   const legalSelected = resolveLegalTechs(ctx, civ, candidates);
+  const paidSelected = legalSelected.filter((id) => !freeSet.has(id));
   const allWithFree = [...new Set([...legalSelected, ...free])].sort((a, b) => a - b);
-  const hasFreeHandcart = free.includes(HANDCART_TECH_ID);
+  const hasFreeHandcart = freeSet.has(HANDCART_TECH_ID);
   const missingHandcart = includeHandcart && !legalSelected.includes(HANDCART_TECH_ID) && !hasFreeHandcart;
-  return { legalSelected, allWithFree, hasFreeHandcart, missingHandcart };
+  return { legalSelected, paidSelected, allWithFree, hasFreeHandcart, missingHandcart };
 }
 
 function buildSandboxReplayHref(civ: string, techIds: readonly number[]): string {
@@ -159,7 +162,7 @@ interface RawFarmMetrics {
 }
 
 function evalSingleCivFarm(ctx: EconomyContext, eco: EcoData, civ: string, civZh: string, farmCount: FarmScale, withHandcart: boolean): RawFarmMetrics {
-  const { legalSelected, allWithFree, hasFreeHandcart, missingHandcart } = resolveSandboxTechsForCiv(ctx, eco, civ, FARM_BASE_TECH_IDS, withHandcart);
+  const { legalSelected, paidSelected, allWithFree, hasFreeHandcart, missingHandcart } = resolveSandboxTechsForCiv(ctx, eco, civ, FARM_BASE_TECH_IDS, withHandcart);
   const goal = buildNormalizedGoal(ctx, eco, civ, legalSelected);
   const phys = buildCivCampPhysicsSnapshot(eco, goal, allWithFree, ECON_PHYS_TARGET_AGE);
   const f = phys.farm;
@@ -194,7 +197,6 @@ function evalSingleCivFarm(ctx: EconomyContext, eco: EcoData, civ: string, civZh
   const reseedLumberjacks = woodRatePerVil > 1e-9 ? reseedWoodPerMin / woodRatePerVil : 0;
   const netFoodPerEcoVil = farmRes.totalPerMin / (farmCount + reseedLumberjacks);
   // 沙盘深链仅透传文明在城堡合法的非免费科技（契丹不进此分支）
-  const linkTechs = resolveLegalTechs(ctx, civ, withHandcart ? [...FARM_BASE_TECH_IDS, HANDCART_TECH_ID] : [...FARM_BASE_TECH_IDS]);
   return {
     civ,
     civZh,
@@ -207,7 +209,7 @@ function evalSingleCivFarm(ctx: EconomyContext, eco: EcoData, civ: string, civZh
     reseedLumberjacks,
     hasFreeHandcart,
     missingHandcart,
-    sandboxHref: buildSandboxReplayHref(civ, linkTechs),
+    sandboxHref: buildSandboxReplayHref(civ, paidSelected),
   };
 }
 
@@ -388,7 +390,7 @@ export function computeWoodlineRetreatLeaderboard(ctx: EconomyContext): Woodline
   const eco = ECO as EcoData;
   const rows: Omit<WoodlineRetreatRankRow, 'rank' | 'tied' | 'approxCollision' | 'displayDecimals'>[] = [];
   for (const c of civs) {
-    const { legalSelected, allWithFree } = resolveSandboxTechsForCiv(ctx, eco, c.en, WOOD_BASE_TECH_IDS, false);
+    const { legalSelected, paidSelected, allWithFree } = resolveSandboxTechsForCiv(ctx, eco, c.en, WOOD_BASE_TECH_IDS, false);
     const goal = buildNormalizedGoal(ctx, eco, c.en, legalSelected);
     const phys = buildCivCampPhysicsSnapshot(eco, goal, allWithFree, ECON_PHYS_TARGET_AGE);
     const wp = phys.byTask.wood;
@@ -469,7 +471,7 @@ export function computeWoodlineRetreatLeaderboard(ctx: EconomyContext): Woodline
       verdictSubZh,
       settlementPopBonus,
       noteZh,
-      sandboxHref: buildSandboxReplayHref(c.en, legalSelected),
+      sandboxHref: buildSandboxReplayHref(c.en, paidSelected),
     });
   }
 

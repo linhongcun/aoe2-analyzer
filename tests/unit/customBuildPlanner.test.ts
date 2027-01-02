@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import ecoRaw from '../../data/game/eco.json';
 import units from '../../data/game/units.json';
-import { loadCore, loadTrees } from '../../src/data';
+import { loadCore, loadTrees, civs } from '../../src/data';
 import { buildOrders } from '../../src/data/buildOrders';
 import { loadMapModel, resetMapModelsLoaderForTest } from '../../src/data/mapModelsLoader';
 import { checkSemantics, type Action, type BuildOrder, type Task } from '../../src/domain/buildOrder';
@@ -16,6 +16,8 @@ import {
   validateCustomBuildGoal, type CustomBuildGoal, type CustomBuildPlannerContext, type CustomSimOptions,
 } from '../../src/domain/customBuildPlanner';
 import { campLabelForTask, campMeasureForTask, createPlanWriter } from '../../src/domain/customBuildPlanner/planHelpers';
+import { generateCandidatePlan } from '../../src/domain/customBuildPlanner/planGenerator';
+import { freeEcoTechIds } from '../../src/domain/customBuildPlanner/steadyState';
 
 let ctx: CustomBuildPlannerContext;
 const eco = ecoRaw as unknown as EcoData;
@@ -399,5 +401,97 @@ describe('代表路线、市场/封建过渡/直帝与仿真力学', () => {
     const tupiStep5 = tupi500.order?.steps[4];
     expect([tupiStep5?.actions.some((a) => a.type === 'build'), tupiStep5?.note]).toEqual([false, '新村民用已有聚落伐木。']);
     expect((tupi500.order?.steps ?? []).some((s) => (s.note ?? '').includes('免费'))).toBe(false);
+  }, 20_000);
+});
+
+describe('免费经济科技等价与 0-TC / 0 浆果边界', () => {
+  const unpaidCount = (tl: BuildTimeline) =>
+    (tl.observationTrace?.stepActions ?? []).filter((a) => a.kind === 'research' && a.paidAt === null).length;
+  const assertFreeTechEq = (label: string, base: CustomBuildGoal, extra: readonly number[]) => {
+    const callerEco = [...extra];
+    const freeSet = new Set(freeEcoTechIds(eco, base.civ, base.targetAge, false));
+    const imp = solveCustomBuildPlan(ctx, base);
+    const exp = solveCustomBuildPlan(ctx, { ...base, techs: { ...base.techs, ecoTechs: callerEco } });
+    expect(callerEco, `${label} caller`).toEqual([...extra]);
+    expect([exp.status, exp.milestones, exp.order?.steps, exp.timeline?.cashflowEvents], label).toEqual([imp.status, imp.milestones, imp.order?.steps, imp.timeline?.cashflowEvents]);
+    const ghosts = (exp.order?.steps ?? []).flatMap((s) => s.actions).filter((a) => a.type === 'research' && freeSet.has(a.tech));
+    expect([ghosts.length, unpaidCount(exp.timeline!)], `${label} ghost/unpaid`).toEqual([0, 0]);
+    return exp;
+  };
+
+  it('5 国免费经济科技显式与隐式四项全等、法兰克磨坊零回归及 3-TC 无未付', async () => {
+    const cases: readonly [string, readonly number[]][] = [
+      ['Franks', [14, 13, 12]], ['Vikings', [213, 249]], ['Burmese', [202, 203, 221]], ['Bohemians', [55, 182, 278, 279]], ['Byzantines', [8, 280]],
+    ];
+    for (const [civ, ids] of cases) {
+      const res = assertFreeTechEq(civ, { civ, targetAge: 4, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] }, ids);
+      if (civ === 'Franks') expect(res.order!.steps.flatMap((s) => s.actions).filter((a) => a.type === 'build' && a.building === 68)).toHaveLength(1);
+    }
+    await loadMapModel('arabia', '1v1');
+    try {
+      for (const civ of ['Vikings', 'Byzantines'] as const) {
+        const r3 = solveCustomBuildPlan(ctx, {
+          civ, targetAge: 3, mapContext: { mapId: 'arabia' }, milestoneBuildings: [{ buildingId: 109, count: 2 }],
+          steadyProduction: [{ unitId: 83, buildingId: 109, count: 3 }], techs: { loom: 'none', ecoTechs: freeEcoTechIds(eco, civ, 3, false) }, horizonSec: 1500,
+        });
+        expect(unpaidCount(r3.timeline!), civ).toBe(0);
+      }
+    } finally { resetMapModelsLoaderForTest(); }
+  }, 20_000);
+
+  it('穆伊斯卡非市场与带市场免费科技全等，拜占庭付费行会对照正常建市场付款', () => {
+    const base: CustomBuildGoal = { civ: 'Muisca', targetAge: 4, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] };
+    assertFreeTechEq('Muisca-none-15', base, [15]);
+    const m87 = assertFreeTechEq('Muisca-87-15', { ...base, milestoneBuildings: [{ buildingId: 87, count: 1 }] }, [15]);
+    expect([m87.status, m87.milestones?.imperialReach?.at, m87.goal.techs?.ecoTechs]).toEqual(['feasible', 1469.2, [15]]);
+    assertFreeTechEq('Muisca-87-15-48', { ...base, milestoneBuildings: [{ buildingId: 87, count: 1 }] }, [15, 48]);
+    assertFreeTechEq('Muisca-87-103-15-48', { ...base, milestoneBuildings: [{ buildingId: 87, count: 1 }, { buildingId: 103, count: 1 }] }, [15, 48]);
+    assertFreeTechEq('Muisca-sell-stone', { ...base, market: { strategy: 'sell-stone-fast-castle', sellStoneLots: 2 } }, [15, 48]);
+    const byzPaid = solveCustomBuildPlan(ctx, {
+      civ: 'Byzantines', targetAge: 4, milestoneBuildings: [{ buildingId: 87, count: 1 }],
+      steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], techs: { ecoTechs: [15] },
+    });
+    expect(byzPaid.order?.steps.flatMap((s) => s.actions).some((a) => a.type === 'build' && a.building === 84)).toBe(true);
+    const guilds = byzPaid.timeline?.observationTrace?.stepActions.find((a) => a.kind === 'research' && a.entityId === 15);
+    expect([guilds?.paidAt !== null, guilds?.doneAt !== null]).toEqual([true, true]);
+  }, 20_000);
+
+  it('亚美尼亚与格鲁吉亚 0-TC 在 6 浆果无矛盾磨坊、0 浆果切打猎解死锁', () => {
+    for (const civ of ['Armenians', 'Georgians'] as const) {
+      const mk = (berries: number) => solveCustomBuildPlan(ctx, {
+        civ, targetAge: 2, milestoneBuildings: [], steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }], mapFood: { berries },
+        opening: { version: 1, preset: 'standard', overrides: { townCenterCount: 0, villagers: 3, scouts: 0, food: 0, wood: 180, gold: 0, stone: 0 } },
+      });
+      const b6 = mk(6);
+      expect((b6.order?.steps ?? []).map((s) => s.note ?? '').filter((n) => /等待.*木材|建磨坊/.test(n)), `${civ}-b6-notes`).toEqual([]);
+      expect((b6.order?.steps ?? []).flatMap((s) => s.actions).some((a) => a.type === 'gather' && a.task === 'berries'), `${civ}-b6-gather`).toBe(true);
+      const b0 = mk(0);
+      const firstGather = b0.order!.steps[0]!.actions.find((a) => a.type === 'gather');
+      expect(firstGather?.type === 'gather' ? firstGather.task : '', `${civ}-b0-s1`).toBe('hunt');
+      const timeouts = b0.timeline!.anomalies.filter((a) => a.type === 'timeout').length;
+      const badNotes = (b0.order?.steps ?? []).map((s) => s.note ?? '').filter((n) => n.includes('采浆果'));
+      expect([timeouts, (b0.milestones?.feudalReach?.at ?? 0) > 0, badNotes.length], `${civ}-b0`).toEqual([0, true, 0]);
+    }
+  }, 20_000);
+
+  it('南美 4 国 0 浆果不重复建聚落，全 56 国 3 条黑暗分支零残留采浆果文案', () => {
+    const countSett = (res: ReturnType<typeof solveCustomBuildPlan>) =>
+      (res.order?.steps ?? []).flatMap((s) => s.actions).filter((a) => a.type === 'build' && a.building === 2556).reduce((s, a) => s + (a.type === 'build' ? (a.count ?? 1) : 0), 0);
+    for (const civ of ['Incas', 'Mapuche', 'Muisca', 'Tupi'] as const) {
+      const base = { civ, mapFood: { berries: 0 }, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] };
+      expect(countSett(solveCustomBuildPlan(ctx, { ...base, targetAge: 2 })), `${civ}-a2`).toBe(1);
+      expect(countSett(solveCustomBuildPlan(ctx, { ...base, targetAge: 3 })), `${civ}-a3`).toBe(2);
+      expect(countSett(solveCustomBuildPlan(ctx, { ...base, targetAge: 2, opening: { version: 1, preset: 'standard', overrides: { townCenterCount: 0, villagers: 3, scouts: 0, food: 200, wood: 200, gold: 100, stone: 100 } } })), `${civ}-0tc`).toBe(1);
+    }
+    const baseParams: Parameters<typeof generateCandidatePlan>[2] = { feudalClickVils: 18, feudalAddedVils: 2, heavyBuilders: 3, transitionFarms: 2, stoneStartVil: 99, goldStartVil: 99, landing: { food: 10, wood: 6, gold: 4, stone: 0 }, phaseSplits: {} };
+    const bad: string[] = [];
+    for (const c of civs) {
+      for (const [label, patch] of [['a2', { targetAge: 2 as const }], ['a3', { targetAge: 3 as const }], ['low', { targetAge: 2 as const, opening: { version: 1 as const, preset: 'standard' as const, overrides: { wood: 50 } } }]] as const) {
+        const v = validateCustomBuildGoal(ctx, { civ: c.en, ...patch, mapFood: { berries: 0 }, steadyProduction: [{ unitId: 83, buildingId: 109, count: 1 }] });
+        if (!v.ok) throw new Error(`${c.en}:${label}`);
+        if (generateCandidatePlan(v.normalized, computeSteadyState(ctx, v.normalized, eco), baseParams, eco, undefined, ctx.trees).order.steps.some((s) => (s.note ?? '').includes('采浆果'))) bad.push(`${c.en}:${label}`);
+      }
+    }
+    expect(bad).toEqual([]);
   }, 20_000);
 });
