@@ -152,3 +152,13 @@ export function buildTreeCellLabels(cells: readonly TreeCellLabelInput[]): Map<s
 
   return out;
 }
+
+/**
+ * 生成科技树格子的无障碍名称：压缩短名以中文逗号并列（严禁用半角或全角括号，防 NFKD 归一化后被剥除），
+ * 仅同列重名时直接使用带序号短名。
+ */
+export function treeCellAriaLabel(fullZh: string, label: TreeCellLabel): string {
+  if (label.compact !== fullZh) return `${fullZh}，${label.text}`;
+  if (label.duplicateHint !== null) return label.text;
+  return fullZh;
+}

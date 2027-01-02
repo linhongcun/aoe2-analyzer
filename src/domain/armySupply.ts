@@ -39,7 +39,9 @@ export function armySupplyResearch(ctx: ProductionContext, source: ArmyCostConfi
   );
   const evaluated = evaluateArmyCost(ctx, source);
   const ledger = evaluated.ledger;
-  const heroBad = evaluated.training.lines.find((line) => line.unit && heroLimitOf(line.unit) !== null && line.status === 'badqty');
+  const heroBad = evaluated.training.lines.find(
+    (line) => line.unit && heroLimitOf(line.unit) !== null && line.status === 'badqty' && (line.reason.includes('同场仅限') || line.reason.includes('合计')),
+  );
   const heroError = heroBad ? (heroBad.reason || '原账本中的唯一英雄数量有误，请返回原账本修正。') : '';
   const withSupport = (entry: ResearchEntry) => ({ entry, supported: entry.id !== null && available.has(entry.id) && entry.status !== 'invalid' });
   return {

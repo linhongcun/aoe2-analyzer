@@ -3,7 +3,7 @@ import { trainingUnitAge } from '../../domain/availabilityAge';
 import { productionBuildings, type ProductionConfig, type ProductionContext } from '../../domain/productionCatalog';
 import { AGE_ZH } from '../../domain/ratings';
 import { unitTrainCount } from '../../domain/trainBatch';
-import { encodeTrainTotal, type TrainTotalLine } from '../../domain/trainTotal';
+import { encodeTrainTotal } from '../../domain/trainTotal';
 import { requiredTrainingUnlockTech } from '../../domain/trainingUnlocks';
 import type { Trees, Unit } from '../../domain/types';
 import { trainingAtBuilding } from '../../domain/unitTrainingSites';
@@ -106,7 +106,9 @@ export function heroQtyOnSwitch(unit: Pick<Unit, 'trainLimit' | 'trainCount'>, c
   return tc > 1 && (currentQty === '' || currentQty === '1') ? String(tc) : undefined;
 }
 
-export function summarizeTrainTotalHeroState(lines: readonly TrainTotalLine[]): {
+export function summarizeTrainTotalHeroState(
+  lines: readonly { readonly unit: Unit | null; readonly status: 'ok' | 'pending' | 'badqty' | 'unavail'; readonly reason: string }[],
+): {
   hasHeroError: boolean;
   hasDuplicateHero: boolean;
   alertText: string | null;
@@ -115,19 +117,15 @@ export function summarizeTrainTotalHeroState(lines: readonly TrainTotalLine[]): 
   let firstErrorIndex: number | null = null;
   let hasSingleOver = false;
   let hasDuplicateHero = false;
-  const counts = new Map<number, number>();
-  lines.forEach((line) => {
-    const lim = getHeroTrainLimit(line.unit);
-    if (line.unit && lim !== null && line.status !== 'unavail') {
-      counts.set(line.unit.id, (counts.get(line.unit.id) ?? 0) + 1);
-    }
-  });
   lines.forEach((line, index) => {
     const lim = getHeroTrainLimit(line.unit);
     if (!line.unit || lim === null || line.status !== 'badqty') return;
+    const isDup = line.reason.includes('合计');
+    const isSingle = line.reason.includes('同场仅限');
+    if (!isDup && !isSingle) return;
     if (firstErrorIndex === null) firstErrorIndex = index;
-    if (line.reason.includes('合计')) hasDuplicateHero = true;
-    else if (line.reason.includes('同场仅限')) hasSingleOver = true;
+    if (isDup) hasDuplicateHero = true;
+    else hasSingleOver = true;
   });
   const hasHeroError = firstErrorIndex !== null && (hasSingleOver || hasDuplicateHero);
   const alertText = !hasHeroError

@@ -403,7 +403,7 @@ export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig,
     lines: config.rows.map((row) => {
       const unit = ctx.core.unitById[row.unit] ?? null;
       const parsedQty = /^\d+$/.test(row.qty) ? Number(row.qty) : null;
-      const qtyValue = parsedQty !== null && parsedQty >= 1 && parsedQty <= 1000 ? parsedQty : null;
+      const qtyValue = /^[1-9]\d*$/.test(row.qty) && parsedQty !== null && parsedQty >= 1 && parsedQty <= 1000 ? parsedQty : null;
       const base = {
         unit,
         trainCount: unitTrainCount(unit),
@@ -419,7 +419,7 @@ export function evaluateArmyCost(ctx: ProductionContext, config: ArmyCostConfig,
       if (!productionBuildings(ctx, productionShell(config.civ, age, activeTechs), unit).length) return { ...base, status: 'unavail', reason: '当前文明、时代或必要解锁条件下不可训练' };
       const lim = heroLimitOf(unit);
       if (lim !== null && parsedQty !== null && parsedQty > lim) return { ...base, status: 'badqty', reason: `同场仅限 ${lim} 名，请减少数量。` };
-      if (qtyValue === null) return { ...base, status: 'badqty', reason: '新增训练数量须为1–1000的正整数，未计入本行训练费' };
+      if (qtyValue === null) return { ...base, status: 'badqty', reason: lim !== null ? (lim === 1 ? '新增训练数量须为 1（同场限 1 名），未计入本行训练费。' : `新增训练数量须为 1–${lim} 的正整数，未计入本行训练费。`) : '新增训练数量须为 1–1000 的正整数，未计入本行训练费。' };
       return { ...base, status: 'ok', reason: '' };
     }),
   };

@@ -362,7 +362,7 @@ export function SupplyRow({ context, row, index, update, onCommitCount, line }: 
   const { original, setup, unit, buildings, issue, availableBuilding, validCount, isHeroExempt, trainLimit } = row;
   const composingRef = useRef(false);
   const label = `第 ${index + 1} 行`, id = `army-supply-row-${index}`;
-  const sourceCount = /^\d+$/.test(original.qty) && Number(original.qty) >= 1 && Number(original.qty) <= 1000 ? Number(original.qty) : null;
+  const sourceCount = /^[1-9]\d*$/.test(original.qty) && Number(original.qty) >= 1 && Number(original.qty) <= 1000 ? Number(original.qty) : null;
   if (isHeroExempt) {
     return (
       <article className="production-row supply-row is-hero-exempt" aria-labelledby={id + '-title'} data-testid="army-supply-hero-row">

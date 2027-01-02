@@ -26,18 +26,10 @@ import { armySupplyHref } from './armySupplyCodec';
 import { ARMY_COST_EXAMPLE_CONFIG, ARMY_COST_EXAMPLE_PROMPT, canShowArmyCostExample, ProdExampleGuide } from './ProdExampleGuide';
 import { readProductionDrafts, saveArmyCostDraft } from './productionDrafts';
 import { ProductionCrumbs, ProductionModeNav } from './ProductionModeNav';
+import { getHeroTrainLimit, heroQtyOnSwitch, summarizeTrainTotalHeroState } from './productionHeroPolicy';
 import { buildProductionTargets } from './productionTargets';
 import { QtyStepper } from './QtyStepper';
 import './productionModes.css';
-
-const getHeroTrainLimit = (u: { trainLimit?: number } | null | undefined): number | null =>
-  u && typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null;
-const heroQtyOnSwitch = (u: { trainLimit?: number; trainCount?: number }, qty: string): string | undefined => {
-  const lim = getHeroTrainLimit(u);
-  if (lim !== null) return String(lim);
-  const tc = unitTrainCount(u);
-  return tc > 1 && (qty === '' || qty === '1') ? String(tc) : undefined;
-};
 
 export default function ArmyCost({ context, loadingError }: { context: ProductionContext | null; loadingError: boolean }) {
   const location = useLocation();
@@ -64,7 +56,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
 
   const share = useShareLink({ stateKey: location.search });
   const result = useMemo(() => (context && config && !decoded.dataChanged ? evaluateArmyCost(context, config) : null), [context, config, decoded.dataChanged]);
-  const hasHeroError = Boolean(result?.training.lines.some((line) => getHeroTrainLimit(line.unit) !== null && line.status === 'badqty' && (line.reason.includes('同场仅限') || line.reason.includes('合计'))));
+  const hasHeroError = Boolean(result && summarizeTrainTotalHeroState(result.training.lines).hasHeroError);
   const supplyHref = config && result && !result.blocked.length && !hasHeroError ? armySupplyHref(config) : null;
   const configCiv = config?.civ;
   const configAge = config?.age;
@@ -276,7 +268,7 @@ export default function ArmyCost({ context, loadingError }: { context: Productio
                               <input
                                 aria-label={`兵种 ${index + 1} 数量`} id={`army-qty-${index}`} aria-describedby={rowHasError ? `army-row-error-${index}` : undefined}
                                 className="num" inputMode="numeric" value={row.qty}
-                                aria-invalid={(row.qty !== '' && (!/^\d+$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000)) || undefined}
+                                aria-invalid={(row.qty !== '' && (!/^[1-9]\d*$/.test(row.qty) || +row.qty < 1 || +row.qty > 1000)) || undefined}
                                 onChange={(e) => rowEdit(index, { qty: e.target.value })}
                               />
                             </label>

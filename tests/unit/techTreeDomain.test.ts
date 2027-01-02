@@ -27,7 +27,7 @@ import {
   TREE_PREVIEW_OPEN_DELAY_MS,
   treePreviewVisibleSession,
 } from '../../src/features/tree/logic/previewMachine';
-import { buildTreeCellLabels, COMPACT_TREE_NAMES, wrapTreeShortName } from '../../src/features/tree/logic/shortLabel';
+import { buildTreeCellLabels, COMPACT_TREE_NAMES, treeCellAriaLabel, wrapTreeShortName } from '../../src/features/tree/logic/shortLabel';
 import {
   AGE_ICON_COUNT,
   colImageCost,
@@ -326,8 +326,76 @@ describe('Tech tree viewport window, jump budget & short labels (issue 2617)', (
         expect(dup[0]!.duplicateHint).toBe('同名第 1 项');
         expect(dup[1]!.lines).toEqual(['精锐', '钦察 2']);
         expect(dup[1]!.duplicateHint).toBe('同名第 2 项');
+        expect(treeCellAriaLabel('精锐钦察', dup[0]!)).toBe('精锐钦察 1');
+        expect(treeCellAriaLabel('精锐钦察', dup[1]!)).toBe('精锐钦察 2');
       }
     }
+  });
+
+  it('keeps accessible names matching visible fallback labels across all 56 civs and 3 Intl.Segmenter locales', () => {
+    const removeParens = (s: string) => {
+      let prev = '';
+      let cur = s;
+      while (cur !== prev) {
+        prev = cur;
+        cur = cur.replace(/\([^()]*\)/g, '');
+      }
+      return cur;
+    };
+    const isSubseq = (haystack: readonly string[], needle: readonly string[]) => {
+      for (let i = 0; i + needle.length <= haystack.length; i++) {
+        if (needle.every((w, j) => w === haystack[i + j])) return true;
+      }
+      return false;
+    };
+    const locales = [undefined, 'zh-CN', 'en-US'] as const;
+    const segmenters = locales.map((loc) => new Intl.Segmenter(loc, { granularity: 'word' }));
+    const tokenize = (seg: Intl.Segmenter, s: string) => {
+      const cleaned = removeParens(s.toLowerCase().normalize('NFKD')).replace(/[^\p{L}\p{N}\s]+/gu, ' ').trim();
+      return [...seg.segment(cleaned)].map((part) => part.segment.trim()).filter(Boolean);
+    };
+    const labelSample = { compact: '精锐复合弓', lines: ['精锐', '复合弓'], text: '精锐复合弓', duplicateHint: null };
+    expect(treeCellAriaLabel('精锐复合弓箭手', labelSample)).toBe('精锐复合弓箭手，精锐复合弓');
+    for (const seg of segmenters) {
+      expect(isSubseq(tokenize(seg, '精锐复合弓箭手，精锐复合弓'), tokenize(seg, '精锐复合弓'))).toBe(true);
+      expect(isSubseq(tokenize(seg, '精锐复合弓箭手（精锐复合弓）'), tokenize(seg, '精锐复合弓'))).toBe(false);
+      expect(isSubseq(tokenize(seg, '精锐复合弓箭手 (精锐复合弓)'), tokenize(seg, '精锐复合弓'))).toBe(false);
+    }
+    let totalCells = 0;
+    let adjustedCells = 0;
+    const beforeFailNodes: string[] = [];
+    const beforeFailCivs = new Set<string>();
+    const afterFailNodes: string[] = [];
+    for (const c of civs) {
+      const L = layoutTree(trees, c.en, null, exists);
+      const inputs = L.cells.map((cell) => {
+        const entity = cell.k === 'u' ? core.unitById[cell.id]! : cell.k === 't' ? core.techById[cell.id]! : core.buildingById[cell.id]!;
+        return { triggerKey: cell.triggerKey, bid: cell.bid, row: cell.row, col: cell.col, zh: entity.zh };
+      });
+      const labels = buildTreeCellLabels(inputs);
+      for (const cell of L.cells) {
+        totalCells++;
+        const entity = cell.k === 'u' ? core.unitById[cell.id]! : cell.k === 't' ? core.techById[cell.id]! : core.buildingById[cell.id]!;
+        const model = buildTreePreviewModel({ kind: cell.k, id: cell.id, entity, trigger: { trigger: 'cell', mainAvail: cell.avail, cmpAvail: cell.cmpAvail }, mainCiv: { en: c.en, zh: c.zh } });
+        const lbl = labels.get(cell.triggerKey)!;
+        const oldName = cell.avail ? `${entity.zh}，${model.typeLabel}` : `${entity.zh}，不可用，${model.typeLabel}`;
+        const cellAria = treeCellAriaLabel(entity.zh, lbl);
+        const newName = cell.avail ? `${cellAria}，${model.typeLabel}` : `${cellAria}，不可用，${model.typeLabel}`;
+        const visible = cell.avail ? lbl.text : `${lbl.text} 不可用`;
+        if (cellAria !== entity.zh) adjustedCells++;
+        if (!isSubseq(tokenize(segmenters[0]!, oldName), tokenize(segmenters[0]!, visible))) {
+          beforeFailNodes.push(`${c.en}:${cell.k}${cell.id}`);
+          beforeFailCivs.add(c.en);
+        }
+        for (let li = 0; li < segmenters.length; li++) {
+          if (!isSubseq(tokenize(segmenters[li]!, newName), tokenize(segmenters[li]!, visible))) afterFailNodes.push(`${locales[li] ?? 'default'}:${c.en}:${cell.k}${cell.id}`);
+        }
+      }
+    }
+    expect([totalCells, adjustedCells, beforeFailCivs.size, beforeFailNodes.length, afterFailNodes]).toEqual([8158, 37, 14, 18, []]);
+    expect(beforeFailNodes).toContain('Bulgarians:u1255');
+    expect(beforeFailNodes).toContain('Cumans:u1233');
+    expect(beforeFailNodes).toContain('Cumans:u1260');
   });
 
   it('resolves all 3497 non-null links across 56 civs including 112 cross-type links with zero drift or ambiguity', () => {
