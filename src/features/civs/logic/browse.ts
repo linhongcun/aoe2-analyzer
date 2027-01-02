@@ -25,9 +25,9 @@ export interface BrowseSortOption {
 }
 
 export const BROWSE_SORT_OPTIONS: readonly BrowseSortOption[] = [
-  { value: 'az', label: 'A–Z', title: '按英文名排序', banner: '' },
-  { value: 'type', label: '按定位', title: '按首个类型排序', banner: '按首个类型排序' },
-  { value: 'dlc', label: '按资料片', title: '按首发顺序，从早到晚', banner: '按首发资料片从早到晚' },
+  { value: 'az', label: 'A–Z', title: 'A–Z：按英文名排序', banner: '' },
+  { value: 'type', label: '按定位', title: '按定位：按首个类型排序', banner: '按首个类型排序' },
+  { value: 'dlc', label: '按资料片', title: '按资料片：按首发顺序，从早到晚', banner: '按首发资料片从早到晚' },
 ];
 
 const TYPE_SORT_ORDER: readonly CivType[] = ['cav', 'arch', 'inf', 'naval', 'monk', 'siege', 'def', 'eco'];

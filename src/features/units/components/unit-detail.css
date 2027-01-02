@@ -292,7 +292,7 @@
 #unit.ud .dh-hero .dh-main { min-width: 0; }
 #unit.ud .dh-hero .dh-main > .ud-kicker { max-width: 56rem; margin-top: var(--space-2); color: var(--color-text-2); }
 #unit.ud .dh-hero .ud-tags { gap: var(--space-2); margin-top: var(--space-3); }
-#unit.ud .dh-hero .ud-tags :is(.ud-tag, .dlcb.big) { min-height: 32px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.25; }
+#unit.ud .dh-hero .ud-tags .ud-tag, #unit.ud .dh-hero .ud-tags .dlcb.big { min-height: 32px; padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); color: var(--color-text-2); font-size: var(--fs-sm); line-height: 1.25; }
 #unit.ud .dh-hero .ud-tags .dlcb.big { padding-left: 5px; }
 #unit.ud .dh-hero .ud-tags > a.ud-tag { min-width: 44px; min-height: 44px; padding-block: 4px; color: var(--color-text); }
 #unit.ud .dh-hero .ud-tags > a.ud-tag:hover { border-color: var(--color-accent-border); background: var(--color-accent-soft); color: var(--color-accent); }

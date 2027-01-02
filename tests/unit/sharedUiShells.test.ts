@@ -194,6 +194,16 @@ describe('DashboardSectionShell 四原语', () => {
     }
     expect(dashShellCss).toContain('.dash-anchor-nav');
     expect(dashShellCss).toContain('#dashboard .econ-mini-row { align-content: center; }');
+    expect((dashShellCss.match(/\.econ-est-item a\b/g) ?? []).length).toBe(3);
+    expect(readFileSync('src/features/builds/custom/sandboxPlanHeader.css', 'utf8')).toContain(
+      ":root[data-theme='dark'] #builds.pane .sbx-reading-shell .sbx-reading-tab.is-on .sbx-tab-badge { background: color-mix(in srgb, var(--color-bg) 36%, transparent); }",
+    );
+    const unitDetailCss = readFileSync('src/features/units/components/unit-detail.css', 'utf8');
+    expect(unitDetailCss).not.toContain(':is(.ud-tag, .dlcb.big)');
+    expect(unitDetailCss).toContain('#unit.ud .dh-hero .ud-tags .ud-tag, #unit.ud .dh-hero .ud-tags .dlcb.big');
+    const buildingListCss = readFileSync('src/features/buildings/components/building-list.css', 'utf8');
+    expect(buildingListCss).toContain('#buildings .b-age-guides { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }');
+    expect(buildingListCss).toContain('#buildings .b-age-guides a { display: inline-flex; align-items: center; min-height: 44px; }');
     act(() => tree.root.findByProps({ className: 'btn btn-secondary dash-expand-btn' }).props.onClick({ detail: 0 }));
     expect(onToggle).toHaveBeenCalledWith(true);
     act(() => tree.root.findByProps({ role: 'alert' }).findByType('button').props.onClick());

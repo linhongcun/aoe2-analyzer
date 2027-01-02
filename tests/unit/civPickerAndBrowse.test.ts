@@ -37,6 +37,7 @@ import {
 } from '../../src/features/bonuses/components/useBonusListReturn';
 import { matchesCivToolReturn, type CivToolSnapshot } from '../../src/features/civs/components/useCivToolReturn';
 import {
+  BROWSE_SORT_OPTIONS,
   browseCivs,
   browseDetailPath,
   formatRequirementError,
@@ -169,6 +170,12 @@ describe('目录预览选中、文明浏览排序/回程、科技树双轴定位
     expect(transitionCatalogViewport(false, true, { selectedId: 'Berbers', previewOpen: false, userClosed: true })).toEqual({ selectedId: 'Berbers', previewOpen: false, userClosed: true });
 
     expect([sortCivs(civs, 'az')[0]?.en, sortCivs(civs, 'type')[0]?.en, sortCivs(civs, 'dlc')[0]?.en]).toEqual(['Armenians', 'Bengalis', 'Britons']);
+    expect(BROWSE_SORT_OPTIONS.map((opt) => [opt.value, opt.label, opt.title])).toEqual([
+      ['az', 'A–Z', 'A–Z：按英文名排序'],
+      ['type', '按定位', '按定位：按首个类型排序'],
+      ['dlc', '按资料片', '按资料片：按首发顺序，从早到晚'],
+    ]);
+    for (const opt of BROWSE_SORT_OPTIONS) expect(opt.title.startsWith(`${opt.label}：`), opt.value).toBe(true);
     expect(browseCivs(civs, { q: '', ty: '', dlc: '', sort: 'az' }, parseRequirements(['u:38']), browseCtx).civs).toHaveLength(41);
     const kb = browseCivs(civs, { q: '', ty: '', dlc: '', sort: 'az' }, parseRequirements(['u:38', 't:435']), browseCtx).civs.map((c) => c.en);
     expect([kb.length, kb[0], kb.includes('Magyars'), kb.includes('Franks')]).toEqual([31, 'Armenians', true, false]);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""基础数值对账：data/game/units.json / buildings.json（aoe2techtree）vs 原版 .dat（dat_source，185872）。
+"""基础数值对账：data/game/units.json / buildings.json（aoe2techtree）vs 原版 .dat（dat_source，188329）。
 用法：python3 scripts/stats_crosscheck.py [--json out.json]   不修改任何数据文件。
 双射程（#22）：带远程蓄力攻击的单位（火焰弓箭手、楼船…），.dat 的 Range 是对建筑射程，
 对单位射程为 DisplayedRange（= Range − 蓄力射程差）。站点 rng 比对单位射程，rng + rngBd（差值，#38）比对建筑射程。
