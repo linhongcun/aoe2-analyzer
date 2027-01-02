@@ -2,7 +2,7 @@
 import { civByEn } from '../../data';
 import { ECO } from '../../data/eco';
 import { lookupMapModelSync } from '../mapSpatial';
-import { DAT } from '../datEffects';
+import { isTechEnabledForCiv } from '../techEligibility';
 import { buildingAge, litTreeIds } from '../availabilityAge';
 import { SAXONS_UNMODELED_NOTE_ZH, WU_UNMODELED_NOTE_ZH } from '../buildSimNotes';
 import { khitanSandboxSummaryNote } from '../khitanPasture';
@@ -161,7 +161,6 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
   const hasCastlePlan =
     milestones.some((x) => x.buildingId === 82 && x.count > 0) ||
     (goal.steadyProduction ?? []).some((x) => normalizeCivBuilding(goal.civ, x.buildingId).building === 82);
-  const treeDisabled = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, goal.civ) ? DAT.treeDisabled[goal.civ] : undefined;
   for (const id of techInput) {
     const t = ctx.core.techById[id];
     const grandTrunk = isHindustaniGrandTrunk(goal.civ, targetAge, id);
@@ -174,7 +173,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
     } else if (
       goal.civ === 'Generic'
         ? t.age > targetAge
-        : !t.civs.includes(goal.civ) || !litTreeIds(ctx.trees, goal.civ, 't').has(id) || treeDisabled?.includes(id) || productionTechAge(t, goal.civ) > targetAge
+        : !t.civs.includes(goal.civ) || !isTechEnabledForCiv(goal.civ, id, ctx.trees) || productionTechAge(t, goal.civ) > targetAge
     ) {
       errors.push(err('unavailable_tech', 'techs.ecoTechs', `科技 ${id} 在 ${goal.civ} 目标时代不可用。`));
     } else if (!ecoTechs.includes(id)) ecoTechs.push(id);
@@ -188,7 +187,7 @@ export function validateCustomBuildGoal(ctx: CustomBuildPlannerContext, goal: im
       !!t &&
       (goal.civ === 'Generic'
         ? t.age <= targetAge
-        : t.civs.includes(goal.civ) && litTreeIds(ctx.trees, goal.civ, 't').has(pre) && !treeDisabled?.includes(pre) && productionTechAge(t, goal.civ) <= targetAge);
+        : t.civs.includes(goal.civ) && isTechEnabledForCiv(goal.civ, pre, ctx.trees) && productionTechAge(t, goal.civ) <= targetAge);
     if (!ok) {
       errors.push(err('unavailable_tech', 'techs.ecoTechs', `科技 ${id} 的前置 ${pre} 不可用。`));
       return;

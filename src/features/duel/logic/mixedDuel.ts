@@ -1,7 +1,7 @@
 import { civByEn, type Core } from '../../../data';
 import { militaryTechAge } from '../../../domain/availabilityAge';
 import { isKiteEligible } from '../../../domain/contactKite';
-import { DAT } from '../../../domain/datEffects';
+import { isTechEnabledInStatus } from '../../../domain/techEligibility';
 import { isDuelExcludedUnit } from '../../../domain/duelBudget';
 import { DUEL_DEFAULT_SEED, DUEL_SEED_MAX } from '../../../domain/duelParams';
 import { fmtSide, type Mode } from '../../../domain/duelState';
@@ -85,12 +85,11 @@ export function canRecoverSingleDuelSide(ctx: SimContext, core: Core, input: Mix
     if (qty === null || qty > 200) return false;
   }
   const status = civStatus(ctx.trees, input.civ);
-  const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, input.civ) ? DAT.treeDisabled[input.civ] : undefined;
   const seenTechs = new Set<number>();
   for (const raw of input.techs) {
     const id = positiveId(raw);
     const tech = id === null ? undefined : core.techById[id];
-    if (id === null || !tech || seenTechs.has(id) || militaryTechAge(input.civ, id, tech.age) > age || !status['t' + id] || dis?.includes(id)) return false;
+    if (id === null || !tech || seenTechs.has(id) || militaryTechAge(input.civ, id, tech.age) > age || !isTechEnabledInStatus(input.civ, id, status)) return false;
     seenTechs.add(id);
   }
   return true;

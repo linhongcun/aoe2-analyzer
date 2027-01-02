@@ -5,7 +5,7 @@
 import { civByEn, type Core } from '../data';
 import { availableUnitAge, hasLitTreeNode, militaryTechAge, treeNodeEarliestAge } from './availabilityAge';
 import type { DistanceTier, MapMatchSize, MapPhysicalModel } from './mapModelTypes';
-import { makeSimContext, simTechs } from './simulator';
+import { makeSimContext, numericSimTechs } from './simulator';
 import type { StrategyAge, StrategyInvalidField } from './strategyRoute';
 import type { Trees } from './types';
 
@@ -118,8 +118,8 @@ export function getRelicAllowedTechIds(
 ): ReadonlySet<number> {
   const unit = core.unitById[carrierId];
   if (!unit) return new Set();
-  const simIds = simTechs(makeSimContext(core.techs, trees), unit, civ)
-    .filter((item) => item.ef !== null && item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
+  const simIds = numericSimTechs(makeSimContext(core.techs, trees), unit, civ)
+    .filter((item) => item.t.age <= age && militaryTechAge(civ, item.t.id, item.t.age) <= age)
     .map((item) => item.t.id);
   const extras = carrierId === 775 ? [39, 435, 81, 82, 80, 231, 252, 230, 492] : carrierId === 1811 ? [215, 231, 252, 921] : [231, 252, 230, 492];
   const out = new Set<number>();

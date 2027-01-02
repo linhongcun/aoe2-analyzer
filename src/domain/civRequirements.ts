@@ -1,6 +1,6 @@
 /** issue 206：文明的必备单位/科技交集。条件保留具体形态和类型；非法条件不会放宽结果。 */
 import type { Civ, Tech, Trees, Unit } from './types';
-import { DAT } from './datEffects';
+import { isTechEnabledInStatus } from './techEligibility';
 import { civStatus } from './simulator';
 import { UNIT_ALIASES } from '../data/aliases';
 
@@ -65,8 +65,8 @@ export function filterCivsByRequirements(list: readonly Civ[], conditions: reado
   return list.filter((civ) => {
     const status = civStatus(ctx.trees, civ.en);
     return resolved.every((r) => {
-      if (!r.ref || !r.entity?.civs.includes(civ.en) || status[`${r.ref.kind === 'unit' ? 'u' : 't'}${r.ref.id}`] !== 1) return false;
-      return r.ref.kind !== 'tech' || !(DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ.en) && DAT.treeDisabled[civ.en]?.includes(r.ref.id));
+      if (!r.ref || !r.entity?.civs.includes(civ.en)) return false;
+      return r.ref.kind === 'unit' ? status[`u${r.ref.id}`] === 1 : isTechEnabledInStatus(civ.en, r.ref.id, status);
     });
   });
 }

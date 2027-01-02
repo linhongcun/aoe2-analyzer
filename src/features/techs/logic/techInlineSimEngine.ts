@@ -9,7 +9,7 @@ import { AGE_ZH, RES_ZH } from '../../../domain/ratings';
 import { ARMY_RES } from '../../../domain/researchCostMath';
 import { applicableSimCostTechs, buildSimEffectiveCost, mergeSimCostTechs } from '../../../domain/simEffectiveCost';
 import { quoteSimTechPrice, summarizeSimResearch, type SimResearchSummary } from '../../../domain/simResearchCost';
-import { makeSimContext, simTechs, simulate } from '../../../domain/simulator';
+import { isNumericSimTech, makeSimContext, simTechs, simulate } from '../../../domain/simulator';
 import { hasInvalidUnitCombatData, minUnitSimAge, pruneTechsForTarget } from '../../../domain/simWorkbench';
 import type { TechEffectEntry } from '../../../domain/techDetailView';
 import type { Building, Effect, StatSet, Tech, Trees, Unit } from '../../../domain/types';
@@ -194,7 +194,7 @@ export function evaluateTechInlineSim(input: {
     : applicableSimCostTechs(simCtx, building!, civEn);
   const costTechIds = new Set(costTechs.map((item) => item.tech.id));
   const avail = mergeSimCostTechs(unit ? simTechs(simCtx, unit, civEn) : buildingSimTechs(simCtx, building!, civEn), costTechs);
-  const selectableAll = new Set(avail.filter((x) => x.ef || costTechIds.has(x.t.id)).map((x) => x.t.id));
+  const selectableAll = new Set(avail.filter((x) => isNumericSimTech(x) || costTechIds.has(x.t.id)).map((x) => x.t.id));
 
   if (!selectableAll.has(tech.id)) {
     return isUnit

@@ -8,7 +8,6 @@ import {
 import { civStatus } from './civStatus';
 import type { VisibleDiscount } from './costDiscount';
 import { clampBonusDamageResistance } from './damageCore';
-import { DAT } from './datEffects';
 import { costSum, DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON, unitHasNormalAttack, unitIsNonAttackingCaster } from './duel';
 import { fmtSide, type SideSpec } from './duelState';
 import { applicableTrainingTechs, quoteTraining, selectTrainingIds, type TrainingAgeMarker } from './duelTrainingCost';
@@ -16,7 +15,8 @@ import { applicableUnmodeledTechIds, detectUnitUnmodeled } from './duelUnmodeled
 import { TECH_EFFECTS, unitRelicBonus } from './effects';
 import { collectRankSources, type AutoGroup, type RankExplanation } from './rankSource';
 import { applicableSimCostTechs } from './simEffectiveCost';
-import { simTechs, simulate, type SimContext } from './simulator';
+import { isNumericSimTech, simTechs, simulate, type SimContext } from './simulator';
+import { isTechEnabledInStatus } from './techEligibility';
 import { encodeSimWorkbenchQuery } from './simWorkbenchCodec';
 import type { Tech, Unit } from './types';
 import type { AppliedCostOp } from './unitCost';
@@ -130,7 +130,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
     const rankQuote = priceEvidence && projectRankTrainingQuote(u.id, civ, training, estimatedCost, priceEvidence.discounts, priceEvidence.operations);
 
     const simCostTechs = applicableSimCostTechs(ctx, u, civ);
-    const allowedSimIds = new Set<number>([...avail.filter((x) => x.ef !== null).map((x) => x.t.id), ...simCostTechs.map((i) => i.tech.id)]);
+    const allowedSimIds = new Set<number>([...avail.filter(isNumericSimTech).map((x) => x.t.id), ...simCostTechs.map((i) => i.tech.id)]);
     const selTechIds = [...sel].sort((a, b) => a - b), simTechIds = selTechIds.filter((id) => allowedSimIds.has(id));
     const unmodeledSet = applicableUnmodeledTechIds(avail, u.id, u.combatAbility ?? 0, u.chargeType ?? 0, u.cls);
     const activeUnmodeledTechIds = avail.filter((x) => unmodeledSet.has(x.t.id) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id).sort((a, b) => a - b);
@@ -140,10 +140,9 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
     const rawPills = [...new Set(detectUnitUnmodeled({ unit: u, civ, age, selectedTechs: selectedTechsForDetect }).map((m) => m.pill))];
 
     const st = civStatus(ctx.trees, civ);
-    const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ) ? DAT.treeDisabled[civ] : undefined;
-    for (const t of genericBattleCandidates) if (st['t' + t.id] && !dis?.includes(t.id) && militaryTechAge(civ, t.id, t.age) <= age) unionGenericTechs.set(t.id, t);
+    for (const t of genericBattleCandidates) if (isTechEnabledInStatus(civ, t.id, st) && militaryTechAge(civ, t.id, t.age) <= age) unionGenericTechs.set(t.id, t);
     for (const item of costs) {
-      if (item.tech.type !== 'UniqueTech' && item.tech.age <= age && item.supported && !item.partial && st['t' + item.tech.id] && !dis?.includes(item.tech.id) && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) {
+      if (item.tech.type !== 'UniqueTech' && item.tech.age <= age && item.supported && !item.partial && isTechEnabledInStatus(civ, item.tech.id, st) && militaryTechAge(civ, item.tech.id, item.tech.age) <= age) {
         unionGenericTechs.set(item.tech.id, item.tech);
       }
     }
@@ -175,8 +174,7 @@ export function buildUnitCivRank(ctx: SimContext, u: Unit, requestedAge = 4, exp
 
   const unionList = [...unionGenericTechs.values()].sort((a, b) => a.age - b.age || a.id - b.id);
   for (const entry of pending) {
-    const dis = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, entry.row.civ) ? DAT.treeDisabled[entry.row.civ] : undefined;
-    entry.row.missingTechs = unionList.filter((t) => !(entry.st['t' + t.id] && !dis?.includes(t.id) && militaryTechAge(entry.row.civ, t.id, t.age) <= age)).map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
+    entry.row.missingTechs = unionList.filter((t) => !(isTechEnabledInStatus(entry.row.civ, t.id, entry.st) && militaryTechAge(entry.row.civ, t.id, t.age) <= age)).map((t) => ({ id: t.id, zh: t.zh, age: t.age }));
   }
 
   const commonMechanisms = extractCommonRankTags(pending, (p) => p.rawPills, (p, next) => { p.row.unmodeledPills = next; });

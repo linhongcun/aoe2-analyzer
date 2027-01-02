@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error 纯 JS 分层脚本
+import { parseImports, ROOT, sourceFiles } from '../../scripts/check-layers.mjs';
 import { civs } from '../../src/data';
 import { ARMY_RESEARCH } from '../../src/data/armyResearch';
 import { CORE } from '../../src/data/core';
@@ -17,6 +20,7 @@ import { availableHealingTechs, DEFAULT_HEALING_CONFIG } from '../../src/domain/
 import { productionTechAge } from '../../src/domain/production';
 import { siegeAttackerTechs } from '../../src/domain/siegeTechs';
 import { simTechs } from '../../src/domain/simulator';
+import { isTechDatOnlyEnabled, isTechEnabledForCiv, isTechEnabledInStatus, isTechTreeDisabled } from '../../src/domain/techEligibility';
 import { techEffectEntries } from '../../src/domain/techDetailView';
 import { buildUnitCivRank } from '../../src/domain/unitCivRank';
 import { createCustomBuildCatalog, reconcileDraftForCivAge, rulesForCustomBuild } from '../../src/features/builds/custom/customBuildCatalog';
@@ -53,6 +57,13 @@ const EXPECTED_TREE_DISABLED: Record<string, number[]> = {
   Jurchens: [910],
   Saracens: [321],
   Shu: [321],
+};
+
+const EXPECTED_TREE_ENABLED: Record<string, number[]> = {
+  Gurjaras: [321],
+  Malay: [15],
+  Mapuche: [252],
+  Shu: [441],
 };
 
 const renderWithRouter = (node: ReturnType<typeof createElement>) =>
@@ -265,6 +276,74 @@ describe('bidirectional tech eligibility conflicts and positive-disabled filteri
     const protoCivs = PROTO_KEYS.map((en) => ({ ...civs[0]!, en }));
     for (const token of ['t:15', 't:321', 't:910']) {
       expect(filterCivsByRequirements(protoCivs, parseRequirements([token]), reqCtx)).toEqual([]);
+    }
+  });
+
+  it('locks symmetric treeEnabled payload, 4 techEligibility exports, fail-closed semantics, and zero rebound/own imports', () => {
+    expect(DAT.treeEnabled).toEqual(EXPECTED_TREE_ENABLED);
+    for (const ids of Object.values(DAT.treeEnabled ?? {})) {
+      expect(ids).not.toContain(408);
+      expect(ids).not.toContain(1452);
+    }
+
+    expect(isTechTreeDisabled('Bulgarians', 15)).toBe(true);
+    expect(isTechTreeDisabled('Bulgarians', 321)).toBe(true);
+    expect(isTechTreeDisabled('Jurchens', 910)).toBe(true);
+    expect(isTechTreeDisabled('Britons', 15)).toBe(false);
+    expect(isTechDatOnlyEnabled('Malay', 15)).toBe(true);
+    expect(isTechDatOnlyEnabled('Gurjaras', 321)).toBe(true);
+    expect(isTechDatOnlyEnabled('Mapuche', 252)).toBe(true);
+    expect(isTechDatOnlyEnabled('Shu', 441)).toBe(true);
+    expect(isTechDatOnlyEnabled('Britons', 15)).toBe(false);
+
+    for (const [civ, tid] of [['Gurjaras', 321], ['Malay', 15], ['Mapuche', 252], ['Shu', 441]] as const) {
+      expect(isTechEnabledForCiv(civ, tid, TREES)).toBe(false);
+      expect(isTechEnabledInStatus(civ, tid, { [`t${tid}`]: 0 })).toBe(false);
+      expect(isTechEnabledInStatus(civ, tid, {})).toBe(false);
+    }
+    expect(isTechEnabledForCiv('Bulgarians', 15, TREES)).toBe(false);
+    expect(isTechEnabledInStatus('Bulgarians', 15, { t15: 1 })).toBe(false);
+    expect(isTechEnabledForCiv('Britons', 15, TREES)).toBe(true);
+    expect(isTechEnabledInStatus('Britons', 15, { t15: 1 })).toBe(true);
+
+    for (const key of PROTO_KEYS) {
+      expect(isTechTreeDisabled(key, 15)).toBe(false);
+      expect(isTechDatOnlyEnabled(key, 15)).toBe(false);
+      expect(isTechEnabledForCiv(key, 15, TREES)).toBe(false);
+      expect(isTechEnabledInStatus(key, 15, {})).toBe(false);
+      expect(isTechEnabledInStatus(key, 15, { t15: 1 })).toBe(true);
+      expect(isTechTreeDisabled(key, 15, {})).toBe(false);
+      expect(isTechDatOnlyEnabled(key, 15, {})).toBe(false);
+      expect(isTechEnabledInStatus('Britons', 15, Object.create({ t15: 1 }) as Record<string, number>, {})).toBe(false);
+    }
+    expect(isTechTreeDisabled('Bulgarians', 15, {})).toBe(false);
+    expect(isTechDatOnlyEnabled('Malay', 15, {})).toBe(false);
+    expect(isTechEnabledForCiv('Bulgarians', 15, TREES, {})).toBe(true);
+
+    const ALLOWLIST = new Set(['src/domain/armyCost.ts', 'src/domain/civEvaluationEco.ts']);
+    const excluded = new Set(['src/domain/datEffects.ts', 'src/domain/techEligibility.ts']);
+    const found: string[] = [];
+    for (const absPath of sourceFiles() as string[]) {
+      const rel = relative(ROOT, absPath).replace(/\\/g, '/');
+      if (excluded.has(rel)) continue;
+      if (/\.treeDisabled\b/.test(readFileSync(absPath, 'utf8'))) found.push(rel);
+    }
+    expect(found.filter((f) => !ALLOWLIST.has(f))).toEqual([]);
+
+    type ImportEdge = { to?: string | null; typeOnly?: boolean; dynamic?: boolean };
+    const edges = (parseImports(resolve(ROOT, 'src/domain/techEligibility.ts')) as ImportEdge[]).filter((e) => Boolean(e.to));
+    const runtimeTargets = edges.filter((e) => !e.typeOnly && !e.dynamic).map((e) => e.to!).sort();
+    expect(runtimeTargets).toEqual(['src/domain/availabilityAge.ts', 'src/domain/datEffects.ts']);
+    const allTargets = [...new Set(edges.map((e) => e.to!))].sort();
+    expect(allTargets).toEqual(['src/domain/availabilityAge.ts', 'src/domain/datEffects.ts', 'src/domain/types.ts']);
+    for (const forbidden of [
+      'src/domain/effects.ts',
+      'src/domain/civStatus.ts',
+      'src/domain/simulator.ts',
+      'src/data/core.ts',
+      'data/game/effects.json',
+    ]) {
+      expect(allTargets).not.toContain(forbidden);
     }
   });
 });

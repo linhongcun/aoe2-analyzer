@@ -25,7 +25,7 @@ import { resolveMeleeTrample, type MeleeTrampleInfo } from '../../../domain/mele
 import { prereqChain } from '../../../domain/prereq';
 import { resolvePassThrough, resolveRangedSplash, type PassThroughInfo, type RangedSplashInfo, type TechAccBoostInfo } from '../../../domain/rangedAoe';
 import { resolveSecondaryVolley } from '../../../domain/secondaryProjectileModel';
-import { simTechs, simulate, type SimContext } from '../../../domain/simulator';
+import { isNumericSimTech, simTechs, simulate, type SimContext } from '../../../domain/simulator';
 import type { StatSet, Tech, Unit } from '../../../domain/types';
 import type { SideSpec } from '../../../domain/duelState';
 import { resolveUnitOrFormFromMap } from '../../../domain/unitForm';
@@ -109,7 +109,7 @@ export function switchSideForm(ctx: SimContext, byId: Record<number, Unit>, spec
   const avail = simTechs(ctx, target, civ);
   const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0, target.cls);
   const allowed = new Set<number>([
-    ...avail.filter((x) => x.ef !== null || x.t.en === 'Ballistics').map((x) => x.t.id),
+    ...avail.filter((x) => isNumericSimTech(x) || x.t.en === 'Ballistics').map((x) => x.t.id),
     ...unmodeled,
     ...applicableTrainingTechs(ctx, owner, civ, age, earlyAgeMarker).map((x) => x.tech.id),
   ]);
@@ -175,7 +175,7 @@ export function switchSideCivWithFallback(
     const unmodeled = applicableUnmodeledTechIds(avail, target.id, target.combatAbility ?? 0, target.chargeType ?? 0, target.cls);
     const includeBallistics = ballisticsScope(target.id) === 'normal';
     const selectableAll = new Set<number>([
-      ...avail.filter((x) => x.ef !== null || (includeBallistics && x.t.id === BALLISTICS_TECH_ID)).map((x) => x.t.id),
+      ...avail.filter((x) => isNumericSimTech(x) || (includeBallistics && x.t.id === BALLISTICS_TECH_ID)).map((x) => x.t.id),
       ...unmodeled,
       ...applicableTrainingTechs(ctx, target, nextCiv, nextAge, earlyAgeMarker).map((x) => x.tech.id),
     ]);

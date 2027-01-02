@@ -4,7 +4,7 @@ import { militaryTechAge } from './availabilityAge';
 import type { MapAnalysisContext, TravelLegInput, TravelLegResult, TravelTimeInput, TravelTimeResult } from './mapAnalysisTypes';
 import type { TileRange } from './mapModelTypes';
 import { RESOURCE_KEYS } from './shared/formatNumbers';
-import { makeSimContext, simTechs, simulate, type SimContext } from './simulator';
+import { makeSimContext, numericSimTechs, simulate, type SimContext } from './simulator';
 import type { Cost, Trees } from './types';
 
 export const MAP_GAME_SPEED_STANDARD = 1.7;
@@ -47,7 +47,7 @@ function calculateTravelLeg(ctx: MapAnalysisContext, leg: TravelLegInput): { res
     const unit = ctx.core.unitById[leg.unitId];
     if (!unit) return { result: empty, error: `单位 ${leg.unitId} 不存在，无法计算行军时间。` };
     const simCtx = getSimCtx(ctx);
-    const validIds = new Set(simTechs(simCtx, unit, engineCiv).filter((x) => x.ef && militaryTechAge(engineCiv, x.t.id, x.t.age) <= leg.age).map((x) => x.t.id));
+    const validIds = new Set(numericSimTechs(simCtx, unit, engineCiv).filter((x) => militaryTechAge(engineCiv, x.t.id, x.t.age) <= leg.age).map((x) => x.t.id));
     const uniqueRaw = uniqueSortedIds(leg.techIds);
     appliedTechIds = uniqueRaw.filter((id) => validIds.has(id));
     droppedTechIds = uniqueRaw.filter((id) => !validIds.has(id));

@@ -12,7 +12,7 @@ import {
   type GeneralGarrisonContext,
   type GarrisonEntry,
 } from './garrisonGeneral';
-import { civStatus, makeSimContext, simTechs, simulate } from './simulator';
+import { civStatus, makeSimContext, numericSimTechs, simulate } from './simulator';
 import { TEAM_BONUSES } from './effects';
 import { productionTechAge } from './production';
 import { disabledTechSet, isCivTechEnabled } from './availabilityAge';
@@ -95,7 +95,7 @@ export function availableHealingTechs(ctx: HealingContext, c: HealingConfig): Te
   const disabled = disabledTechSet(GENERAL_GARRISON_DATA.civs, c.civ);
   const unit = simUnit(ctx, c);
   const ids = new Set<number>(Object.keys(GARRISON_HEALING_DATA.rateTechs).map(Number));
-  if (unit) for (const item of simTechs(makeSimContext(ctx.core.techs, ctx.trees), unit, c.civ)) if (item.ef?.some((e) => e.s === 'hp')) ids.add(item.t.id);
+  if (unit) for (const item of numericSimTechs(makeSimContext(ctx.core.techs, ctx.trees), unit, c.civ)) if (item.ef.some((e) => e.s === 'hp')) ids.add(item.t.id);
   // Training relocations/unlocks are relevant for the production leave-in
   // route even when they change no HP (Anarchy, Marauders, Chemistry, etc.).
   const locations = new Set(GENERAL_GARRISON_DATA.buildings[c.buildingId]?.predecessors ?? [c.buildingId]);

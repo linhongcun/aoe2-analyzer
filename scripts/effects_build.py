@@ -1425,24 +1425,56 @@ def main():
         combat_ability_base[str(uid)] = ca
     out['combatAbilityBase'] = combat_ability_base
 
-    # 正向禁用冲突：仅扫描各文明 tree_cmds + team_cmds 中的 Type=102 禁用项并与 trees.json 点亮集求交；
+    # 正向禁用冲突（treeDisabled）与反向未禁冲突（treeEnabled）对称真源；
     # 严禁并入 global_disabled_techs（避免混入 408 Spies 与区域科技 1452）。
-    tree_disabled = {}
     tree_blocks_by_civ = trees.get('t') or {}
+    civ_meta, all_reenabled = {}, set()
     for c in civs:
         en = c['en']
         ai = adat.get(en)
         if ai is None:
             continue
         civ_cmds = a_cmds(AC[ai]['TechTreeID']) + a_cmds(AC[ai]['TeamBonusID'])
-        disabled_ids = {int(round(cmd[4])) for cmd in civ_cmds if cmd[0] == 102 and cmd[4] >= 0}
-        if not disabled_ids:
-            continue
-        lit_ids = {cell[3] for block in (tree_blocks_by_civ.get(en) or ()) for cell in block[3] if cell[2] == 't' and cell[4] == 1}
-        overlap = sorted(disabled_ids & lit_ids)
+        dis_ids = {int(round(cmd[4])) for cmd in civ_cmds if cmd[0] == 102 and cmd[4] >= 0}
+        ena_ids = {
+            int(cmd[1])
+            for cmd in civ_cmds
+            if cmd[0] in (8, 18) and cmd[2] == 12 and abs(float(cmd[4]) - 1.0) < 1e-9 and cmd[1] >= 0
+        }
+        lit_ids = {
+            cell[3]
+            for block in (tree_blocks_by_civ.get(en) or ())
+            for cell in block[3]
+            if cell[2] == 't' and cell[4] == 1
+        }
+        civ_meta[en] = (ai, dis_ids, ena_ids, lit_ids)
+        all_reenabled.update(ena_ids)
+
+    regional_disabled = global_disabled_techs(AT, AE) & all_reenabled
+    tree_disabled, tree_enabled = {}, {}
+    for en, (ai, dis_ids, ena_ids, lit_ids) in civ_meta.items():
+        overlap = sorted(dis_ids & lit_ids)
         if overlap:
             tree_disabled[en] = overlap
+        rev = []
+        for t in techs:
+            tid = t['id']
+            if tid in lit_ids and en in (t.get('civs') or ()):
+                continue
+            if not (0 <= tid < len(AT)):
+                continue
+            at_civ = AT[tid]['Civ']
+            if not (at_civ < 0 or at_civ == ai):
+                continue
+            if tid in dis_ids:
+                continue
+            if tid in regional_disabled and tid not in ena_ids:
+                continue
+            rev.append(tid)
+        if rev:
+            tree_enabled[en] = sorted(rev)
     out['treeDisabled'] = dict(sorted(tree_disabled.items()))
+    out['treeEnabled'] = dict(sorted(tree_enabled.items()))
 
     # .dat 中不存在的站内单位/建筑（应为空）：其科技/加成作用范围由运行时回退到手工判定
     U0 = AC[0]['Units']

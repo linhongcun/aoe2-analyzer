@@ -19,18 +19,25 @@ import { getProjectileGuidanceScope, hasPositiveDamageReflection, projectileGuid
 import { applyEffectValue } from './numericEffects';
 import { keepsRankSource, type AutoOrigin, type RankProbe } from './rankSource';
 import { hasScriptedUnmodeledTechForUnit } from './scriptedUnmodeled';
+import { isTechEnabledInStatus, isTechTreeDisabled } from './techEligibility';
 
 export interface SimContext {
   techs: Tech[];
   trees: Trees;
   techByEn: Record<string, Tech>;
 }
-export interface SimTech {
+interface SimTechBase {
   t: Tech;
-  ef: Effect[] | null;
   scopeNote?: string;
   chargeOnly?: boolean;
 }
+export interface NumericSimTech extends SimTechBase {
+  ef: readonly Effect[];
+}
+export interface TextOnlySimTech extends SimTechBase {
+  ef: null;
+}
+export type SimTech = NumericSimTech | TextOnlySimTech;
 
 const techByEnCache = new WeakMap<readonly Tech[], Record<string, Tech>>();
 
@@ -143,8 +150,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   const cached = byCiv.get(civ);
   if (cached) return [...cached];
   const st = civStatus(ctx.trees, civ);
-  const dis = own(DAT.treeDisabled, civ);
-  const hasTech = (id: number) => !!st['t' + id] && !dis?.includes(id);
+  const hasTech = (id: number) => isTechEnabledInStatus(civ, id, st);
   const r: SimTech[] = [];
   const seen = new Set<number>();
   const add = (item: SimTech) => {
@@ -198,7 +204,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   for (const t of ctx.techs) {
     if (seen.has(t.id)) continue;
     if (t.type === 'UniqueTech') {
-      if (!t.civs.includes(civ) || dis?.includes(t.id)) continue;
+      if (!t.civs.includes(civ) || isTechTreeDisabled(civ, t.id)) continue;
       const datTech = DAT.techs[t.en];
       if (datTech?.excluded?.includes(u.id)) continue;
       const guidance = getProjectileGuidanceScope(t.en);
@@ -212,7 +218,7 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
       add({ t, ef: null });
       continue;
     }
-    if (st['t' + t.id] !== 1 || dis?.includes(t.id)) continue;
+    if (!hasTech(t.id)) continue;
     const guidance = getProjectileGuidanceScope(t.en);
     if (guidance) {
       if (t.civs.includes(civ) && !DAT.techs[t.en]?.excluded?.includes(u.id) && guidance.units.includes(u.id)) {
@@ -247,6 +253,13 @@ export function simTechs(ctx: SimContext, u: Unit, civ: string): SimTech[] {
   });
   byCiv.set(civ, r);
   return [...r];
+}
+
+export const isNumericSimTech = (item: SimTech): item is NumericSimTech => item.ef !== null;
+
+/** 该文明下对该单位具备可计算数值效果的科技子集（复用 simTechs WeakMap 缓存）。 */
+export function numericSimTechs(ctx: SimContext, u: Unit, civ: string): NumericSimTech[] {
+  return simTechs(ctx, u, civ).filter(isNumericSimTech);
 }
 
 export function civBonusNotes(u: Unit, civ: string): string[] {
@@ -335,10 +348,10 @@ export function simulate(
 }
 
 /** 所有可数值计入的科技 */
-export const allNumeric = (avail: readonly SimTech[]) => new Set(avail.filter((x) => x.ef).map((x) => x.t.id));
+export const allNumeric = (avail: readonly SimTech[]) => new Set(avail.filter(isNumericSimTech).map((x) => x.t.id));
 /** 时代预设：该时代及之前的全部可计入科技（按 civ 识别已登记的军事科技提前解锁） */
 export const presetUpTo = (avail: readonly SimTech[], age: number, civ: string) =>
-  new Set(avail.filter((x) => x.ef && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));
+  new Set(avail.filter((x) => isNumericSimTech(x) && militaryTechAge(civ, x.t.id, x.t.age) <= age).map((x) => x.t.id));
 
 export function simGroup(t: Tech): string {
   return t.type === 'UniqueTech' ? '城堡（独特科技）' : t.bz;

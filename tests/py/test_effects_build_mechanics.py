@@ -426,6 +426,53 @@ class EffectsBuildMechanicsTests(unittest.TestCase):
             missing_res['problems'],
         )
 
+    def test_tree_enabled_empty_contract_and_schema(self) -> None:
+        src = inspect.getsource(effects_build.main)
+        self.assertIn("out['treeEnabled'] = dict(sorted(tree_enabled.items()))", src)
+        self.assertNotIn('if tree_enabled:', src)
+
+        effects = json.loads((ROOT / 'data/game/effects.json').read_text(encoding='utf-8'))
+        self.assertEqual(
+            effects['treeEnabled'],
+            {'Gurjaras': [321], 'Malay': [15], 'Mapuche': [252], 'Shu': [441]},
+        )
+        for ids in effects['treeEnabled'].values():
+            self.assertNotIn(408, ids)
+            self.assertNotIn(1452, ids)
+
+        empty_case = copy.deepcopy(effects)
+        empty_case['treeEnabled'] = {}
+        missing_case = copy.deepcopy(effects)
+        missing_case.pop('treeEnabled', None)
+
+        script = (
+            "import { validateDocument } from './scripts/content-schema.mjs';"
+            "const payload = JSON.parse(await new Promise((res, rej) => {"
+            "  let buf = ''; process.stdin.setEncoding('utf8');"
+            "  process.stdin.on('data', (c) => { buf += c; });"
+            "  process.stdin.on('end', () => res(buf));"
+            "  process.stdin.on('error', rej);"
+            "}));"
+            "const out = payload.map((doc) => validateDocument('data/game/effects.json', doc));"
+            "console.log(JSON.stringify(out));"
+        )
+        proc = subprocess.run(
+            ['node', '--input-type=module', '-e', script],
+            input=json.dumps([empty_case, missing_case]),
+            text=True,
+            capture_output=True,
+            cwd=ROOT,
+            check=True,
+        )
+        empty_res, missing_res = json.loads(proc.stdout)
+        self.assertTrue(empty_res['valid'], empty_res)
+        self.assertEqual(empty_res['problems'], [])
+        self.assertFalse(missing_res['valid'], missing_res)
+        self.assertTrue(
+            any("must have required property 'treeEnabled'" in p['message'] for p in missing_res['problems']),
+            missing_res['problems'],
+        )
+
 
 if __name__ == '__main__':
     unittest.main()

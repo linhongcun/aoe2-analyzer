@@ -11,7 +11,7 @@ import { filterExplicitMilitaryTechs } from './sandboxDuelCore';
 import type { SandboxDuelAge, TimelineKeyNode } from './sandboxDuelTypes';
 import { extractSandboxSnapshotAt, timelineEndSec, type SandboxSnapshotLookup } from './sandboxSnapshot';
 export { findFirstCombatUnitTime, lastCombatBatchDoneAt };
-import { civStatus, makeSimContext, simTechs, type SimContext } from './simulator';
+import { civStatus, isNumericSimTech, makeSimContext, simTechs, type SimContext } from './simulator';
 import type { Trees, Unit } from './types';
 import { unitAvailable } from './unitAvailability';
 
@@ -40,7 +40,7 @@ function isGenericCombatRelevantTech(
   for (const u of units) {
     const probeCiv = u.civs.find((c) => Boolean(trees.t[c]) && unitAvailable({ core, trees }, c, u.id, reachedAge) && civStatus(trees, c)['t' + techId] === 1 && !CIV_TECH_EXTRAS[c]?.[tech.en]);
     if (!probeCiv || militaryTechAge(probeCiv, techId, tech.age) > reachedAge) continue;
-    if (simTechs(simCtx, u, probeCiv).some((x) => x.t.id === techId && (x.ef !== null || keepsScopedUnmodeledTech(x.t, probeCiv, u.id, u.chargeType ?? 0, u.cls)))) return true;
+    if (simTechs(simCtx, u, probeCiv).some((x) => x.t.id === techId && (isNumericSimTech(x) || keepsScopedUnmodeledTech(x.t, probeCiv, u.id, u.chargeType ?? 0, u.cls)))) return true;
     if (applicableTrainingTechs(simCtx, u, probeCiv, reachedAge).some((x) => x.tech.id === techId)) return true;
   }
   return false;

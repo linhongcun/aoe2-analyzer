@@ -4,7 +4,7 @@ import { militaryTechAge } from './availabilityAge';
 import { prereqChain } from './prereq';
 import { civZhOf } from './shared/formatNumbers';
 import { applicableSimCostTechs, mergeSimCostTechs } from './simEffectiveCost';
-import { parseUnitPath, simTechs, unitPath, type SimContext } from './simulator';
+import { isNumericSimTech, parseUnitPath, simTechs, unitPath, type SimContext } from './simulator';
 import type { Tech, Unit } from './types';
 import { resolveUnitCoreFullTechIds, unitCoreNaturalAge, type UnitCoreMode } from './unitCorePreview';
 
@@ -53,7 +53,7 @@ function selectableIdSetFor(ctx: SimContext, unit: Unit, civ: string): Set<numbe
   const costIds = new Set(costTechs.map((item) => item.tech.id));
   return new Set(
     mergeSimCostTechs(avail, costTechs)
-      .filter((row) => row.ef !== null || costIds.has(row.t.id))
+      .filter((row) => isNumericSimTech(row) || costIds.has(row.t.id))
       .map((row) => row.t.id),
   );
 }

@@ -4,7 +4,7 @@ import { DPS_UNAVAILABLE_REASON, NO_NORMAL_ATTACK_REASON } from './duel';
 import { formatHp } from './hpFormat';
 import { clampAxisRatio, type RadarClampKind } from './shared/radarGeometry';
 import { mergeSimCostTechs, type SimCostTech } from './simEffectiveCost';
-import { simGroup, type SimTech } from './simulator';
+import { isNumericSimTech, simGroup, type SimTech } from './simulator';
 import type { Effect, StatSet, Tech, Unit } from './types';
 import { deltaOf, EPSILON, fmtFixed2, fmtTrim2, type SourceTotals, type UnitCoreDeltaTone, type UnitCoreStatDelta } from './unitCoreDelta';
 
@@ -334,7 +334,7 @@ export function buildSelectableTechGroups(
     byGroup = new Map<string, UnitCoreSelectableTech[]>();
   for (const row of mergeSimCostTechs(avail, costTechs)) {
     const isCost = costTechIds.has(row.t.id);
-    if (row.ef === null && !isCost) continue;
+    if (!isNumericSimTech(row) && !isCost) continue;
     const age = militaryTechAge(civ, row.t.id, row.t.age),
       selected = selectedIds.has(row.t.id);
     const building = simGroup(row.t),
