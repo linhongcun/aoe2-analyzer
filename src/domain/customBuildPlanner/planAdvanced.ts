@@ -273,16 +273,20 @@ export function appendCastleLanding(input: {
     const missing = Math.max(0, b.count - (builtCounts.get(b.buildingId) ?? 0));
     if (missing > 0) castleActs.push({ type: 'build', building: b.buildingId, count: missing });
   }
+  const castleEcoTechActs: Action[] = [];
   for (const t of goal.techs.effectiveEcoTechs) {
     const tAge = (eco.ecoTechs[t] as { age?: number } | undefined)?.age ?? (t === 506 ? 3 : 1);
-    if (tAge === 3 && needResearchTech(t)) castleActs.push({ type: 'research', tech: t });
+    if (tAge === 3 && needResearchTech(t)) (castleHeavy.length ? castleEcoTechActs : castleActs).push({ type: 'research', tech: t });
   }
+  const bohemianChemTail: Action[] = [];
   if (goal.civ === 'Bohemians' && goal.techs.requiredUnlockTechs.includes(47)) {
     if ((builtCounts.get(209) ?? 0) === 0 && !castleActs.some((a) => a.type === 'build' && a.building === 209)) {
-      castleActs.push({ type: 'build', building: 209, count: 1 });
+      bohemianChemTail.push({ type: 'build', building: 209, count: 1 });
     }
-    castleActs.push({ type: 'research', tech: 47 });
+    bohemianChemTail.push({ type: 'research', tech: 47 });
   }
+  const splitCastleEcoStep = castleHeavy.length > 0 && castleEcoTechActs.length > 0;
+  if (!splitCastleEcoStep && bohemianChemTail.length) castleActs.push(...bohemianChemTail);
   if (wantStonePre && params.stoneStartVil > castleClick) {
     const moveSt = safeMove('wood', 'stone', 2).length ? safeMove('wood', 'stone', 2) : safeMove('hunt', 'stone', 2);
     if (moveSt.length) addSame('采石起点延后，升城前夕紧急调人采石。', [...moveSt, ...campOnce('stone')]);
@@ -292,6 +296,7 @@ export function appendCastleLanding(input: {
     if (moveG.length) addSame('采金起点延后，升城前夕紧急调人采金。', [...moveG, ...campOnce('gold')]);
   }
   addSame('到达城堡时代，立即开工重型与城堡目标建筑。', castleActs.length ? castleActs : [{ type: 'lure', target: 'deer' }], 'castle');
+  if (splitCastleEcoStep) addSame('重型建筑开工后研究城堡经济科技。', [...castleEcoTechActs, ...bohemianChemTail]);
   emitMarketTrades(addSame, goal.market, 'castle-arrival');
 
   if (castleHeavy.length) {
