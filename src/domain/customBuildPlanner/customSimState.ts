@@ -359,35 +359,64 @@ export function createCustomSimRuntime(custom: CustomSimOptions, campOptions?: N
       const darkEnd = feudalReachAt ?? targetAt;
       darkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, x.to - x.from), 0);
       const op = custom.opening;
-      if (op && (op.config.preset !== 'standard' || op.isCustomized)) {
+      const isNonStandardOpening = Boolean(op && (op.config.preset !== 'standard' || op.isCustomized));
+      const isStandardLowFood = Boolean(op && !isNonStandardOpening && op.stock.food < 50);
+      if (op && (isNonStandardOpening || isStandardLowFood)) {
         const foodRampIdx =
           op.stock.food < 50 ? Math.max(0, 8 - op.villagers) : op.villagers < 3 ? Math.max(0, 7 - op.villagers) : -1;
-        const foodExemptUntil =
+        const rawFoodExemptUntil =
           foodRampIdx >= 0 && villagerEvents && villagerEvents.length > 0
             ? villagerEvents[Math.min(villagerEvents.length - 1, foodRampIdx)]!.from
             : null;
-        const postTcWood =
-          op.townCenterCount === 0 ? Math.max(0, op.stock.wood - op.firstTcEffectiveCost.wood) : op.stock.wood;
-        const popExemptUntil =
-          (op.popUsed >= op.popCap || postTcWood < 25) && !op.noHouses && firstPopReadyAt !== null && firstPopReadyAt !== undefined
-            ? firstPopReadyAt
-            : null;
-        const residualIdle = (seg: IdleMetric): number => {
-          let lo = seg.from;
-          if (seg.cause === 'food' && foodExemptUntil !== null && lo < foodExemptUntil) lo = Math.min(seg.to, foodExemptUntil);
-          if (seg.cause === 'pop' && popExemptUntil !== null && lo < popExemptUntil) lo = Math.min(seg.to, popExemptUntil);
-          return Math.max(0, seg.to - lo);
-        };
-        effectiveTcIdleTotal = idle.reduce((s, x) => s + residualIdle(x), 0);
-        effectiveDarkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, residualIdle(x)), 0);
-        effectivePreTargetAgePopBlockSec = anomalies
-          .filter((a) => a.type === 'pop_block' && a.from < targetAt)
-          .reduce((s, a) => {
-            if (popExemptUntil !== null && a.from < popExemptUntil) {
-              return s + Math.max(0, a.to - Math.min(a.to, popExemptUntil));
+        if (isStandardLowFood) {
+          const foodExemptUntil = rawFoodExemptUntil !== null ? Math.min(rawFoodExemptUntil, 95) : null;
+          const tcResearchInWindow =
+            foodExemptUntil !== null
+              ? tcResearchIntervals.reduce((s, iv) => s + Math.max(0, Math.min(iv.to, foodExemptUntil) - Math.max(0, iv.from)), 0)
+              : 0;
+          let remainingBudget = Math.max(0, 45 - tcResearchInWindow);
+          let totalResidual = 0;
+          let darkMaxResidual = 0;
+          for (const seg of idle) {
+            const dur = Math.max(0, seg.to - seg.from);
+            let residual = dur;
+            if (seg.cause === 'food' && foodExemptUntil !== null && remainingBudget > 0 && seg.from < foodExemptUntil) {
+              const ov = Math.max(0, Math.min(seg.to, foodExemptUntil) - Math.max(0, seg.from));
+              const deduct = Math.min(ov, remainingBudget);
+              remainingBudget -= deduct;
+              residual = Math.max(0, dur - deduct);
             }
-            return s + Math.max(0, a.waitSec ?? a.to - a.from);
-          }, 0);
+            totalResidual += residual;
+            if (seg.from < darkEnd && residual > darkMaxResidual) darkMaxResidual = residual;
+          }
+          effectiveTcIdleTotal = totalResidual;
+          effectiveDarkMaxSingleTcIdleSec = darkMaxResidual;
+          // 标准开局严守原始卡房时长，不豁免 popExemptUntil
+        } else {
+          const foodExemptUntil = rawFoodExemptUntil;
+          const postTcWood =
+            op.townCenterCount === 0 ? Math.max(0, op.stock.wood - op.firstTcEffectiveCost.wood) : op.stock.wood;
+          const popExemptUntil =
+            (op.popUsed >= op.popCap || postTcWood < 25) && !op.noHouses && firstPopReadyAt !== null && firstPopReadyAt !== undefined
+              ? firstPopReadyAt
+              : null;
+          const residualIdle = (seg: IdleMetric): number => {
+            let lo = seg.from;
+            if (seg.cause === 'food' && foodExemptUntil !== null && lo < foodExemptUntil) lo = Math.min(seg.to, foodExemptUntil);
+            if (seg.cause === 'pop' && popExemptUntil !== null && lo < popExemptUntil) lo = Math.min(seg.to, popExemptUntil);
+            return Math.max(0, seg.to - lo);
+          };
+          effectiveTcIdleTotal = idle.reduce((s, x) => s + residualIdle(x), 0);
+          effectiveDarkMaxSingleTcIdleSec = idle.filter((x) => x.from < darkEnd).reduce((s, x) => Math.max(s, residualIdle(x)), 0);
+          effectivePreTargetAgePopBlockSec = anomalies
+            .filter((a) => a.type === 'pop_block' && a.from < targetAt)
+            .reduce((s, a) => {
+              if (popExemptUntil !== null && a.from < popExemptUntil) {
+                return s + Math.max(0, a.to - Math.min(a.to, popExemptUntil));
+              }
+              return s + Math.max(0, a.waitSec ?? a.to - a.from);
+            }, 0);
+        }
       }
     },
     naturalFoodState: food.naturalFoodState,
