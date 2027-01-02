@@ -1085,7 +1085,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
           obsRecorder.addUnitQueued({ unitId: VILLAGER_UNIT_ID, buildingId: TC, stepIndex: step, source: 'bonus_vil', queuedAt: t, startedAt: t, doneAt: t });
         }
       }
-      if (checkDrainPaidBirth && born >= finalVils && tcState?.kind === 'vil') drainPaidBirth = true;
+      if (checkDrainPaidBirth && !customRuntime?.shouldKeepTcVillagers() && born >= finalVils && tcState?.kind === 'vil') drainPaidBirth = true;
     }
   };
   const completeResearch = (p: Pending, t: number) => {
@@ -2576,6 +2576,7 @@ function runOnce(bo: BuildOrder, civ: string, eco: EcoData, ups: UpgradeData, P:
             obsRecorder?.noteUnitDone(tcState.obsUnit, t);
             customRuntime?.slotFinished(109, 0, VILLAGER_UNIT_ID, t);
             spawnPaidVillager(villagerStartedAt, tcBuiltCount >= 2 || horizonLimit !== undefined ? 0 : undefined, t, horizonActive);
+            drainPaidBirth = false;
           } else if (tcState.p) {
             const a = tcState.p.a;
             if (a.type === 'ageUp') {

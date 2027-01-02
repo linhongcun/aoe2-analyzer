@@ -177,12 +177,12 @@ export function evaluatePlan(
   const actualLanding = landingVillagersOverride ?? trace?.landingVillagers ?? { food: 0, wood: 0, gold: 0, stone: 0 };
   const actualSteady = withActualLanding(steady, actualLanding, trace?.landingEffectiveCamps, trace?.landingFarmAnchors);
 
-  // C1-C4: 严格零绕过（仅非标准或标准低食物开局消费有效 TC 闲置；卡房校验仅豁免非标准开局）
+  // C1-C4: 严格零绕过（非标准/标准满人口消费三项有效值；标准低食物仅消费有效 TC 闲置）
   const isNonStandardOpening = goal.opening.config.preset !== 'standard' || goal.opening.isCustomized;
-  const hasFoodOpeningWait = isNonStandardOpening || goal.opening.stock.food < 50;
-  const tcIdleCheck = hasFoodOpeningWait ? (trace?.effectiveTcIdleTotal ?? timeline.tcIdleTotal) : timeline.tcIdleTotal;
-  const darkMaxIdleCheck = hasFoodOpeningWait ? (trace?.effectiveDarkMaxSingleTcIdleSec ?? trace?.darkMaxSingleTcIdleSec ?? 0) : (trace?.darkMaxSingleTcIdleSec ?? 0);
-  const popBlockCheck = isNonStandardOpening ? (trace?.effectivePreTargetAgePopBlockSec ?? trace?.preTargetAgePopBlockSec ?? 0) : (trace?.preTargetAgePopBlockSec ?? 0);
+  const hasPopWait = isNonStandardOpening || (goal.opening.popUsed >= goal.opening.popCap && !goal.opening.noHouses);
+  const tcIdleCheck = hasPopWait || goal.opening.stock.food < 50 ? (trace?.effectiveTcIdleTotal ?? timeline.tcIdleTotal) : timeline.tcIdleTotal;
+  const darkMaxIdleCheck = hasPopWait || goal.opening.stock.food < 50 ? (trace?.effectiveDarkMaxSingleTcIdleSec ?? trace?.darkMaxSingleTcIdleSec ?? 0) : (trace?.darkMaxSingleTcIdleSec ?? 0);
+  const popBlockCheck = hasPopWait ? (trace?.effectivePreTargetAgePopBlockSec ?? trace?.preTargetAgePopBlockSec ?? 0) : (trace?.preTargetAgePopBlockSec ?? 0);
   if (orderErrors.length) out.push(makeBlocker('shape_invalid', `生成方案未通过语义校验：${orderErrors[0]}`, '调整生成顺序或初始分配。'));
   if (timeline.anomalies.some((x) => x.type === 'timeout')) out.push(makeBlocker('timeout', '模拟在时限内未完成。', '调整人口或资源配比。'));
   if (tcIdleCheck > 15 + 1e-9)

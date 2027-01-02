@@ -299,12 +299,12 @@ describe('issue 2587 module A: farm rings, woodline zones, counterfactual & unmo
   it('Khmer arena 25m 3-TC records 44 active farmers [32, 12, 0] and counterfactual wood gain', () => {
     const res = solveQuery('?v=1&civ=Khmer&map=arena&bld=109:2&tech=202,203&loom=0&prod=83:109:3&deer=3&hz=25');
     expect(res.status).toBe('feasible');
-    expect(res.timeline?.macroTrace?.farmRingSummary).toMatchObject({ anchors: 4, activeFarmers: 44, ringCounts: [32, 12, 0], directDeposit: true });
+    expect(res.timeline?.macroTrace?.farmRingSummary).toMatchObject({ anchors: 4, activeFarmers: 45, ringCounts: [32, 13, 0], directDeposit: true });
     expect(res.timeline?.macroTrace?.woodlineRefreshes).toBe(2);
     const cf = runWoodlineCounterfactual({ ctx: PLANNER_CTX, result: res, timeline: res.timeline! });
     expect(cf.status).toBe('computed');
-    expect(Math.round(cf.woodDelta ?? 0)).toBe(450);
-    expect(Math.round(cf.netEcoSurplusDelta ?? 0)).toBe(240);
+    expect(Math.round(cf.woodDelta ?? 0)).toBe(400);
+    expect(Math.round(cf.netEcoSurplusDelta ?? 0)).toBe(190);
     expect(summarizeWoodlineChipText(res.timeline?.macroTrace?.woodlineEndZones)).toBe('林线最远退 1 格');
   });
 

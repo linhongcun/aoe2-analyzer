@@ -421,7 +421,7 @@ describe('免费经济科技全链路一致与跨时代守卫', () => {
     for (const t of ['202,203,14,13,213,249', '202,203,14,13']) {
       const r = runQ(`v=1&civ=Vikings&map=arabia&age=3&bld=109:2&tech=${t}&prod=83:109:3&hz=25`);
       const cu = r.timeline!.ageUps.find((a) => a.age === 'castle')!;
-      expect([cu.clickAt, cu.reachAt, cu.clickVils, r.timeline!.steps.length, r.timeline!.macroTrace?.samples.at(-1)?.aliveVillagers, r.timeline!.steps.at(-1)!.stock]).toEqual([917.3, 1077.3, 33, 42, 75, { food: 272, wood: 208, gold: 162, stone: 0 }]);
+      expect([cu.clickAt, cu.reachAt, cu.clickVils, r.timeline!.steps.length, r.timeline!.macroTrace?.samples.at(-1)?.aliveVillagers, r.timeline!.steps.at(-1)!.stock]).toEqual([917.3, 1077.3, 33, 43, 75, { food: 272, wood: 208, gold: 162, stone: 0 }]);
     }
     for (const [civ, list, exp] of [
       ['Burmese', ['', '&tech=202', '&tech=202,203'], [958.3, 35, { food: 224, wood: 555, gold: 250, stone: 0 }]],
