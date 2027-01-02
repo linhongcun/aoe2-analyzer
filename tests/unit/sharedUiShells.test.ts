@@ -184,8 +184,16 @@ describe('DashboardSectionShell 四原语', () => {
     const card = tree.root.findByProps({ 'data-dash-board': 'econ-a3' });
     expect(card.props['data-dash-rank-scope']).toBe('');
     expect(card.props['data-rank-expanded']).toBeUndefined();
-    act(() => tree.root.findByProps({ className: 'econ-anchor-nav' }).findByType('button').props.onClick());
+    act(() => tree.root.findByProps({ className: 'dash-anchor-nav' }).findByType('button').props.onClick());
     expect(onJump).toHaveBeenCalledWith('dash-econ-resources');
+    const econCss = readFileSync('src/features/dashboard/views/economy/dashboard-economy.css', 'utf8');
+    const dashShellCss = readFileSync('src/features/dashboard/dashboard-shell.css', 'utf8');
+    for (const dead of ['.econ-anchor-nav', '.combat-section', '.ceil-section', '.econ-relic-row', '.econ-lithuania-tier']) {
+      expect(econCss, dead).not.toContain(dead);
+      expect(dashShellCss, dead).not.toContain(dead);
+    }
+    expect(dashShellCss).toContain('.dash-anchor-nav');
+    expect(dashShellCss).toContain('#dashboard .econ-mini-row { align-content: center; }');
     act(() => tree.root.findByProps({ className: 'btn btn-secondary dash-expand-btn' }).props.onClick({ detail: 0 }));
     expect(onToggle).toHaveBeenCalledWith(true);
     act(() => tree.root.findByProps({ role: 'alert' }).findByType('button').props.onClick());

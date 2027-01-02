@@ -168,6 +168,31 @@ describe('建筑详情唯一工作区入口、三态文案与零工具分组收�
     expect(noticeOnlyHtml).toContain('data-t="civ-unlock-status"');
     expect(noticeOnlyHtml).not.toContain('bd-tools-stack');
   });
+
+  it('聚落 2556 南美 4 国与特殊建筑 104/1251/1806 的 Hero、目录与速览生产计数三端同源', () => {
+    const entries = new Map(buildBuildingCatalog(core, readBuildingCatalogQuery(new URLSearchParams()).query).items.map((e) => [e.b.id, e]));
+    const cases: readonly (readonly [number, string, number, number])[] = [
+      [2556, 'Incas', 0, 4],
+      [2556, 'Muisca', 0, 4],
+      [2556, 'Tupi', 0, 4],
+      [2556, 'Mapuche', 4, 4],
+      [104, 'Bulgarians', 1, 3],
+      [104, 'Muisca', 2, 3],
+      [1251, 'Bulgarians', 2, 2],
+      [1806, 'Armenians', 2, 2],
+      [1806, 'Georgians', 1, 2],
+    ];
+    for (const [bId, civ, avail, total] of cases) {
+      const tag = `${bId}:${civ}`;
+      const html = renderBuildingRoute(`/building/${bId}?civ=${civ}`);
+      expect(html, tag).toContain(`data-hero-stat="prod"`);
+      expect(html, tag).toContain(`>可生产</span><span class="bd-hero-stat-val num nw">${avail}/${total}</span>`);
+      expect(html, tag).toContain(`data-t="catalog-count" data-available="${avail}" data-total="${total}"`);
+      const tools = evaluateBuildingPreviewTools({ entry: entries.get(bId)!, core, trees, treesError: false, pickedCiv: civ, pickedAge: '', tcChoice: null });
+      const zh = civs.find((c) => c.en === civ)?.zh ?? civ;
+      expect(tools.productionRoster.title, tag).toBe(`生产 · ${zh} ${avail} / 全文明 ${total}`);
+    }
+  });
 });
 
 interface MockElement {

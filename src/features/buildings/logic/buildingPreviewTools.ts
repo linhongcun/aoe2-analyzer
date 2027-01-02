@@ -1,5 +1,5 @@
 import type { Core } from '../../../data';
-import { unitRowAvailability } from '../../../domain/buildingDetailView';
+import { rowMembership, unitRowAvailability } from '../../../domain/buildingDetailView';
 import {
   DEFAULT_CONSTRUCTION,
   calculateConstruction,
@@ -12,6 +12,7 @@ import { hasGarrisonHealing } from '../../../domain/garrisonHealingData';
 import { AGE_ZH } from '../../../domain/ratings';
 import { SIEGE_DEFAULT_UNIT_ID, siegeBuildingEntryVerified } from '../../../domain/siege';
 import type { Trees } from '../../../domain/types';
+import { trainingAtBuilding } from '../../../domain/unitTrainingSites';
 import { parsePreviewAge, resolvePreviewCiv, summarizePreviewNames } from '../../../shared/utils/entityPreviewShared';
 import type { BuildingCatalogEntry } from './buildingCatalog';
 
@@ -103,7 +104,10 @@ export function evaluateBuildingPreviewTools(input: BuildingPreviewToolsInput): 
     : '';
 
   const civProd = effectiveCiv
-    ? prodUnits.filter((item) => unitRowAvailability(item.u.civs, item.elite, effectiveCiv).membership === 'in')
+    ? prodUnits.filter((item) => {
+        const training = trainingAtBuilding(item.u, b.id);
+        return (training ? rowMembership([training.civs], effectiveCiv) : unitRowAvailability(item.u.civs, item.elite, effectiveCiv).membership) === 'in';
+      })
     : prodUnits;
   const civTechs = effectiveCiv ? researchTechs.filter((t) => t.civs.includes(effectiveCiv)) : researchTechs;
   const civParam = effectiveCiv ? `&civ=${encodeURIComponent(effectiveCiv)}` : '';

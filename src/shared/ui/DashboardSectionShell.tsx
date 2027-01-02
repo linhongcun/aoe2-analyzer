@@ -59,8 +59,8 @@ function defaultScrollToSection(id: string): void {
   target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
-/** 专题内板块快跳条：默认保留 .econ-anchor-nav 既有类名并遵守 prefers-reduced-motion。 */
-export function AnchorJumpNav({ items, ariaLabel, className = 'econ-anchor-nav', onJump }: AnchorJumpNavProps) {
+/** 专题内板块快跳条：默认保留 .dash-anchor-nav 既有类名并遵守 prefers-reduced-motion。 */
+export function AnchorJumpNav({ items, ariaLabel, className = 'dash-anchor-nav', onJump }: AnchorJumpNavProps) {
   if (items.length === 0) return null;
   const handleJump = onJump ?? defaultScrollToSection;
   return (
