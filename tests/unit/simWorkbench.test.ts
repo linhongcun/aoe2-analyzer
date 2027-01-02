@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, it } from 'vitest';
+import { civs } from '../../src/data';
 import { CORE } from '../../src/data/core';
+import { trainingUnitAge } from '../../src/domain/availabilityAge';
 import { collapse } from '../../src/domain/family';
 import { buildBuildingConditionPatch, resolveBuildingCondition } from '../../src/domain/buildingConditionState';
 import { buildSimEffectiveCost, presetCostTechIds } from '../../src/domain/simEffectiveCost';
@@ -165,8 +167,16 @@ describe('科技模拟器独立工作台领域状态机与路由', () => {
       true, [], 1253,
     ]);
 
-    for (const [id, civ, wantAge] of [[358, 'Armenians', 2], [358, 'Franks', 3], [283, 'Burgundians', 3], [283, 'Franks', 4], [1258, 'Cumans', 2], [1258, 'Franks', 3]] as const) {
+    for (const [id, civ, wantAge] of [[93, 'Armenians', 1], [93, 'Franks', 2], [93, 'Britons', 2], [358, 'Armenians', 2], [358, 'Franks', 3], [283, 'Burgundians', 3], [283, 'Franks', 4], [1258, 'Cumans', 2], [1258, 'Franks', 3]] as const) {
       expect(minUnitSimAge(CORE.unitById[id]!, civ)).toBe(wantAge);
+    }
+    expect([mustReady('?u=93&civ=Armenians&age=1').age, explainUrlAdjustments('?u=93&civ=Armenians&age=1', mustReady('?u=93&civ=Armenians&age=1'), catalog)]).toEqual([1, null]);
+    for (const civ of ['Franks', 'Britons']) {
+      const q = `?u=93&civ=${civ}&age=1`, s = mustReady(q);
+      expect([s.age, s.minAge, explainUrlAdjustments(q, s, catalog)]).toEqual([2, 2, '单位最低为封建时代，已调整时代。']);
+    }
+    for (const c of civs) {
+      for (const u of CORE.units) expect(minUnitSimAge(u, c.en), `${c.en}:u${u.id}`).toBe(trainingUnitAge(c.en, u.formOrigin?.ownerId ?? u.id, u.age));
     }
     expect(transitionToUnit(mustReady('?u=4&civ=Franks&age=2&techs='), 38, catalog, ctx)).toMatchObject({ next: { mode: 'ready', age: 3 }, notice: expect.stringContaining('时代已调整为城堡时代') });
     const toCastle = transitionToAge(mustReady('?u=38&civ=Franks&age=4&techs=67,68,80,81,82'), 3, catalog, ctx);

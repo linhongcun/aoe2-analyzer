@@ -1,5 +1,6 @@
 /** issue 206：文明的必备单位/科技交集。条件保留具体形态和类型；非法条件不会放宽结果。 */
 import type { Civ, Tech, Trees, Unit } from './types';
+import { DAT } from './datEffects';
 import { civStatus } from './simulator';
 import { UNIT_ALIASES } from '../data/aliases';
 
@@ -57,13 +58,16 @@ export function resolveRequirements(conditions: readonly RequirementCondition[],
   });
 }
 
-/** 查询只检查固定科技树可用性；不替换单位、不将普通/精锐合并，不推断满科技。 */
+/** 查询检查固定科技树与 .dat 科技树禁用表（过滤正向冲突，反向 dat-only 维持 fail-closed）；不替换单位、不将普通/精锐合并，不推断满科技。 */
 export function filterCivsByRequirements(list: readonly Civ[], conditions: readonly RequirementCondition[], ctx: RequirementContext): Civ[] {
   const resolved = resolveRequirements(conditions, ctx);
   if (resolved.some((r) => r.error)) return [];
   return list.filter((civ) => {
     const status = civStatus(ctx.trees, civ.en);
-    return resolved.every((r) => r.ref && r.entity?.civs.includes(civ.en) && status[`${r.ref.kind === 'unit' ? 'u' : 't'}${r.ref.id}`] === 1);
+    return resolved.every((r) => {
+      if (!r.ref || !r.entity?.civs.includes(civ.en) || status[`${r.ref.kind === 'unit' ? 'u' : 't'}${r.ref.id}`] !== 1) return false;
+      return r.ref.kind !== 'tech' || !(DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, civ.en) && DAT.treeDisabled[civ.en]?.includes(r.ref.id));
+    });
   });
 }
 

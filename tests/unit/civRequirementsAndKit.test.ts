@@ -22,6 +22,7 @@ import {
   type CivRequirementFilters,
 } from '../../src/domain/civRequirements';
 import { civStatus } from '../../src/domain/civStatus';
+import { DAT } from '../../src/domain/datEffects';
 import { regionalUnitLines } from '../../src/domain/civUnits';
 import { search, withSearchPy } from '../../src/domain/search';
 import type { Civ } from '../../src/domain/types';
@@ -55,8 +56,9 @@ describe('文明必备条件筛选、搜索与分享 URL', () => {
   it('全部 199 科技与 248 单位单条件查询与科技树一致，AND 交集与形态区分正确', () => {
     expect([CORE.techs.length, CORE.units.length]).toEqual([199, 248]);
     for (const t of CORE.techs) {
-      const exp = civs.filter((c) => civStatus(trees, c.en)[`t${t.id}`] === 1);
-      expect([[...t.civs].sort(), select(`t:${t.id}`)], `t:${t.id}`).toEqual([names(exp).sort(), names(exp)]);
+      const lit = civs.filter((c) => civStatus(trees, c.en)[`t${t.id}`] === 1);
+      const exp = lit.filter((c) => !(DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, c.en) && DAT.treeDisabled[c.en]?.includes(t.id)));
+      expect([[...t.civs].sort(), select(`t:${t.id}`)], `t:${t.id}`).toEqual([names(lit).sort(), names(exp)]);
     }
     for (const u of CORE.units) {
       const exp = civs.filter((c) => civStatus(trees, c.en)[`u${u.id}`] === 1);

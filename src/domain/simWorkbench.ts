@@ -1,6 +1,6 @@
 /** 独立科技模拟器工作台（#/simulator）纯领域状态机（零 React / CORE_ISOLATED）。 */
 import { civByEn, civs } from '../data';
-import { EARLY_UNIT_AGES, militaryTechAge } from './availabilityAge';
+import { militaryTechAge, trainingUnitAge } from './availabilityAge';
 import { catalogCivByRouteEn } from './civRoute';
 import { resolveFallbackUnit } from './civUnitFallback';
 import { unitRelicBonus, type CivRelicBonus } from './effects';
@@ -72,7 +72,7 @@ export const activeSwitchCivForUnit = (owner: Pick<Unit, 'civs'>, currentCiv: st
 
 export function minUnitSimAge(unit: Unit, civ: string): number {
   const ownerId = unit.formOrigin?.ownerId ?? unit.id;
-  return (Object.hasOwn(EARLY_UNIT_AGES, civ) ? EARLY_UNIT_AGES[civ]?.[ownerId] : undefined) ?? unit.age;
+  return trainingUnitAge(civ, ownerId, unit.age);
 }
 
 export function pruneTechsForTarget(ctx: SimContext, unit: Unit, civ: string, age: number, prevSel: Iterable<number>, techById: Record<number, Tech>) {
