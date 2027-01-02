@@ -62,7 +62,6 @@ def combat_stats(row):
     )
     for key, field, types in [
         ('attackDelaySeconds', 'AttackDelaySeconds', (int, float)),
-        ('frameDelay', 'FrameDelay', (int,)),
         ('garrisonCapacity', 'GarrisonCapacity', (int,)),
     ]:
         value = row.get(field)
@@ -846,7 +845,6 @@ def main():
                 u['age'] = a
             assert u['age'] >= a, (u['id'], u['en'], u['age'], a)  # 升级单位时代不得低于升级科技时代
         u['bz'] = BN.get(u['b'], ('?', '?'))[0]
-        u['ben'] = BN.get(u['b'], ('?', '?'))[1]
         if u['from_'] not in units:
             u['from_'] = None
         source_unit = _DU[u['id']] if u['id'] < len(_DU) else None

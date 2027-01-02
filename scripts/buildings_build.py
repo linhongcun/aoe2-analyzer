@@ -275,7 +275,6 @@ def main():
                 los=s['LineOfSight'],
                 pop=(lambda m: int(m.group(1)) if m else 0)(re.search(r'[Pp]rovides\s+\+?(\d+)\s+population', e.get(str(o['hid'] - 79000), ''))),
                 desc=clean(z.get(str(o['hid'] - 79000), '')),
-                descEn=clean(e.get(str(o['hid'] - 79000), '')),
                 civs=sorted(o['civs']),
                 units=sorted(o['u']),
                 techs=sorted(o['t']),

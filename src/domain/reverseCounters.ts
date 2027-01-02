@@ -39,7 +39,7 @@ interface AvailabilityCore {
 type BuildingMap = Record<number, { zh: string } | undefined>;
 type BuildingLookup = { core: { buildingById: BuildingMap } } | { buildingById: BuildingMap } | BuildingMap;
 
-const NON_COMBAT_FORM_KEYS = new Set(['id', 'b', 'bz', 'ben', 'from_', 'civs', 'tt', 'age']);
+const NON_COMBAT_FORM_KEYS = new Set(['id', 'b', 'bz', 'from_', 'civs', 'tt', 'age']);
 const UNKNOWN_CLASS = '类别名称无法识别；这部分数据没有参与匹配。';
 const INVALID_DATA = '目录中的类别或数值异常，结果可能不完整。';
 const UNKNOWN_AVAILABILITY = '科技树资料异常或尚不可用，暂时无法确认筛选结果。';
