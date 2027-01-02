@@ -147,7 +147,7 @@ export function evaluateMonkAxis(
         ? ['强化教堂：可驻扎村民/僧侣并射箭防守且不可被招降（亚美尼亚首座获赠 1 枚圣物 / 格鲁吉亚 9 格内村民工作效率 +10%）']
         : []),
       ...(c.en === 'Bohemians' && (ctx.core.techById[785]?.age ?? 4) <= age ? ['胡斯革新将修道院科技黄金费用转为食物，未压入单标量'] : []),
-      ...(c.en === 'Muisca' ? ['修道院科技与单位回复机制未全部压入单标量'] : []),
+      ...(c.en === 'Muisca' ? ['僧侣信仰恢复加速与聚落治疗附近单位，未压入单标量'] : []),
     ];
 
     rawMonk.set(c.en, techPart + unitPart + Math.min(2.0, extra));
@@ -163,7 +163,7 @@ export function evaluateMonkAxis(
     if (goldState === 'none') {
       const mRow = monkRowByCiv.get(c.en);
       if (!mRow || mRow.gold > 0) {
-        out[c.en] = emptyMonk('no-free-unit', '当前无持续训练零黄金的宗教单位；僧侣训练仍需 100 金，缺金态本轴不计分。');
+        out[c.en] = emptyMonk('no-free-unit', `当前无持续训练零黄金的宗教单位；僧侣训练仍需${mRow ? ` ${Math.round(mRow.gold)} 金` : '黄金'}，缺金态本轴不计分。`);
         continue;
       }
       const freeGoldTechs = buildFreeGoldTechPrereqs(ctx, c.en, age, 'monk', meta.st);

@@ -71,11 +71,17 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
     const earlyExtraCount = applicableGather.filter((id) => { const t = ctx.core.techById[id]; return !!t && t.age > age && earlyEcoGatherTechAge(t, c.en, true) <= age; }).length;
     const ownedCount = applicableGather.filter((id) => owned11.has(id)).length;
     const missingGatherIds = applicableGather.filter((id) => !owned11.has(id));
-    const auxCount = ageAuxTechs.filter((id) => (id === 15 ? marketHasGuilds(c.en) : st['t' + id] === 1)).length;
+    const auxCount = ageAuxTechs.filter((id) => (id === 15 ? marketHasGuilds(c.en) : id === 12 && hasPasture ? st['t1012'] === 1 : st['t' + id] === 1)).length;
     const f1 = (ownedCount / Math.max(1, applicableGather.length)) * 1.25 + (ageAuxTechs.length > 0 ? (auxCount / ageAuxTechs.length) * 0.35 : 0);
     addF(
       `通用采集科技持有 ${ownedCount}/${applicableGather.length}${
-        hasPasture ? '（牧场替代农田，不计重犁与马轭）' : earlyExtraCount > 0 ? `（含提前一时代解锁 +${earlyExtraCount} 项）` : ''
+        hasPasture
+          ? age >= 4
+            ? '（牧场替代农田，不计重犁与马轭，辅助计畜牧季移）'
+            : '（牧场替代农田，不计重犁与马轭）'
+          : earlyExtraCount > 0
+            ? `（含提前一时代解锁 +${earlyExtraCount} 项）`
+            : ''
       }`,
     );
 
@@ -144,11 +150,14 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       f3 += 1.85; addF('通用经济科技提前一时代解锁');
     }
     if (activeEffects.some((e) => e.kind === 'res' && e.res === 85 && (e.v ?? 1) < 1)) { f3 += 1.35; addF('全科技费用随时代折价'); }
+    const disabledTechs = DAT.treeDisabled && Object.hasOwn(DAT.treeDisabled, c.en) ? new Set(DAT.treeDisabled[c.en]) : null;
     const discEco = new Set<number>(), discOther = new Set<number>();
     for (const e of activeEffects) {
       if (e.kind !== 'techCost' || e.tech === undefined || [101, 102, 103].includes(e.tech) || freeIds.has(e.tech)) continue;
+      if (disabledTechs?.has(e.tech)) continue;
       if (isNone && (MINING_GATHER_TECH_IDS.has(e.tech) || [15, 17, 48].includes(e.tech))) continue;
       const tt = ctx.core.techById[e.tech], isStdGather = gatherPool.includes(e.tech);
+      if (tt && st['t' + tt.id] !== 1) continue;
       if (tt && (isStdGather ? earlyEcoGatherTechAge(tt, c.en, true) : militaryTechAge(c.en, tt.id, tt.age)) > age) continue;
       if ((e.op === 'set' && (e.v ?? 1) === 0) || (e.op === 'mul' && (e.v ?? 1) < 0.99)) {
         (isStdGather || (isNone ? e.tech === 12 : [12, 15, 48].includes(e.tech)) ? discEco : discOther).add(e.tech);
@@ -181,9 +190,17 @@ export function evaluateEconomyAxis(ctx: CivEvalContext, age: EvalAge, goldState
       [activeEffects.some((e) => e.kind === 'techTime' && ageUpTechIds.includes(e.tech ?? -1) && (e.v ?? 1) < 0.9), 1.85, '升时代速度显著加快'],
     ];
     for (const [ok, pts, label] of f4Checks) if (ok) { f4 += pts; addF(label); }
-    const ageCostDisc = activeEffects.filter((e) => e.kind === 'techCost' && ageUpTechIds.includes(e.tech ?? -1) && (e.v ?? 1) < 1);
+    const ageCostDisc = activeEffects.filter((e) => {
+      if (e.kind !== 'techCost' || e.tech === undefined || !ageUpTechIds.includes(e.tech) || (e.v ?? 1) >= 1) return false;
+      const cost = ctx.eco.techs[e.tech]?.cost;
+      if (!cost) return false;
+      if (e.res === -1) return Object.values(cost).some((v) => (v ?? 0) > 0);
+      return typeof e.res === 'string' && Object.hasOwn(cost, e.res) && (cost[e.res as keyof typeof cost] ?? 0) > 0;
+    });
     if (ageCostDisc.length) {
-      f4 += new Set(ageCostDisc.map((e) => e.tech)).size >= 3 ? (ageCostDisc.every((e) => e.res === 'Gold') ? 0.55 : 1.1) : 0.7;
+      const discountedAges = new Set(ageCostDisc.map((e) => e.tech)).size;
+      const goldOnly = ageCostDisc.every((e) => e.res === 'Gold');
+      f4 += goldOnly ? (discountedAges >= 2 ? 0.55 : 0.25) : (discountedAges >= 3 ? 1.1 : 0.7);
       addF('升时代资源费用折价');
     }
     const ageResBox = activeEcoRows.filter((r) => r.age >= 2 && !isPostTcEcoRow(r) && r.effects.some((e) => e.kind === 'res' && typeof e.res === 'number' && [0, 1, 2, 3].includes(e.res) && (e.v ?? 0) > 0));
