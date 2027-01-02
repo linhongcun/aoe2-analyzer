@@ -93,6 +93,7 @@
 #builds.pane .sbx-reading-shell .sbx-tab-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--color-accent-soft); color: var(--color-accent); font-size: var(--fs-xs); font-weight: 700; line-height: 1.3; flex: none; }
 #builds.pane .sbx-reading-shell .sbx-tab-badge.is-zero { background: var(--color-surface-2); color: var(--color-muted); }
 #builds.pane .sbx-reading-shell .sbx-reading-tab.is-on .sbx-tab-badge { background: color-mix(in srgb, var(--color-on-selected) 18%, transparent); color: var(--color-on-selected); }
+:root[data-theme='dark'] #builds.pane .sbx-reading-shell .sbx-reading-tab.is-on .sbx-tab-badge { background: color-mix(in srgb, var(--color-bg) 36%, transparent); }
 #builds.pane .sbx-reading-shell .sbx-default-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-xs); color: var(--color-text-2); line-height: 1.4; }
 #builds.pane .sbx-reading-shell .sbx-default-id-sep { white-space: nowrap; }
 #builds.pane .sbx-reading-shell [role='tabpanel'][hidden] { display: none !important; }
