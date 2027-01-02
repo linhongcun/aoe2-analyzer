@@ -12,6 +12,7 @@ import {
   stripEffectLabels,
   type RawDatTech,
 } from './civEcoSourceHelpers';
+import { TC_BY_AGE } from './gameIds';
 
 export type PolishRawTech = RawDatTech;
 export interface PolishInfrastructure {
@@ -202,13 +203,24 @@ export function polishBuildOrder(order: BuildOrder, civ: string, eco: EcoData): 
   return changed ? { ...order, steps } : order;
 }
 
+const POLISH_NON_MILL_SITES: Readonly<Record<string, readonly number[]>> = {
+  'Lumber Camp': [562, 563, 564, 565],
+  'Mining Camp': [584, 585, 586, 587],
+  'Town Center': TC_BY_AGE,
+  Market: [84, 116, 137],
+  Dock: [45, 47, 51, 133],
+};
+
 export function polishResearchSites(eco: EcoData, tech: number, scope?: { poles?: PolishContext }): readonly number[] {
-  const context = scope?.poles ?? polishContext(eco);
-  const locations = context.infrastructure?.researchSites[tech];
-  if (!locations) return [eco.techs[tech]?.at ?? -1];
-  return locations.flatMap(([site]) =>
-    site === 68 ? (context.admitted.has(793) ? context.infrastructure!.folwarks.map((f) => f.unit) : MILLS) : site === 1808 || site === 2556 ? [] : [site!],
-  );
+  if (Object.hasOwn(eco.ecoTechs, tech)) {
+    const at = eco.ecoTechs[tech]?.at ?? '';
+    if (at === 'Mill') {
+      const context = scope?.poles ?? polishContext(eco);
+      return context.infrastructure && context.admitted.has(793) ? context.infrastructure.folwarks.map((f) => f.unit) : MILLS;
+    }
+    if (Object.hasOwn(POLISH_NON_MILL_SITES, at)) return POLISH_NON_MILL_SITES[at]!;
+  }
+  return [Object.hasOwn(eco.techs, tech) ? (eco.techs[tech]?.at ?? -1) : -1];
 }
 
 export const polishBuildingReady = (context: PolishContext | undefined, id: number, built: ReadonlyMap<number, number>): boolean =>

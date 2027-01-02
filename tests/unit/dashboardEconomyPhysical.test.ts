@@ -154,4 +154,33 @@ describe('dashboardEconomyPhysical', () => {
       expect(d2.draft.ecoTechs).toEqual(r1.draft.ecoTechs);
     }
   });
+
+  it('strips free eco techs from all 168 deep links while keeping paid techs', () => {
+    const farmNoHc = computeFarmRingsLeaderboard(ctx, 36, false);
+    const farmHc = computeFarmRingsLeaderboard(ctx, 36, true);
+    const wood = computeWoodlineRetreatLeaderboard(ctx);
+    const links = [
+      ...farmNoHc.ranked.map((r) => r.sandboxHref),
+      farmNoHc.khitansExcluded.sandboxHref,
+      ...farmHc.ranked.map((r) => r.sandboxHref),
+      farmHc.khitansExcluded.sandboxHref,
+      ...wood.ranked.map((r) => r.sandboxHref),
+    ];
+    expect(links).toHaveLength(168);
+    const techsOf = (href: string) => {
+      const p = new URLSearchParams(href.slice(href.indexOf('?') + 1));
+      const raw = p.get('tech');
+      return { civ: p.get('civ')!, techs: raw ? raw.split(',').map(Number) : [] };
+    };
+    for (const href of links) {
+      const { civ, techs } = techsOf(href);
+      const free = new Set(freeEcoTechIds(eco, civ, 3, false));
+      expect(techs.filter((id) => free.has(id)), href).toEqual([]);
+    }
+    expect(techsOf(farmHc.ranked.find((r) => r.civ === 'Vikings')!.sandboxHref).techs).toEqual([202, 203, 14, 13]);
+    expect(techsOf(farmHc.ranked.find((r) => r.civ === 'Franks')!.sandboxHref).techs).toEqual([202, 203, 213, 249]);
+    expect(techsOf(farmHc.ranked.find((r) => r.civ === 'Burmese')!.sandboxHref).techs).toEqual([14, 13, 213, 249]);
+    expect(techsOf(wood.ranked.find((r) => r.civ === 'Vikings')!.sandboxHref).techs).toEqual([202, 203]);
+    expect(techsOf(wood.ranked.find((r) => r.civ === 'Burmese')!.sandboxHref).techs).toEqual([213]);
+  });
 });
