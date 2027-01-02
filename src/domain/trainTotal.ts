@@ -491,15 +491,15 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
       return;
     }
     const lim = heroLimitOf(unit);
-    if (lim !== null && /^[1-9]\d*$/.test(row.qty) && Number(row.qty) > lim) {
+    if (lim !== null && /^\d+$/.test(row.qty) && Number(row.qty) > lim) {
       const reason = `同场仅限 ${lim} 名，请减少数量。`;
       lines.push({ ...base, unit, qtyValue: qtyOf(row.qty), status: 'badqty', reason, summary: `第 ${index + 1} 行（${unit.zh}）：${reason}` });
       return;
     }
     const count = qtyOf(row.qty);
     if (count == null) {
-      const reason = '训练数量须为 1–1000 的整数，未计入下面的小计。';
-      lines.push({ ...base, unit, status: 'badqty', reason, summary: rowSummary(index, unit.zh, reason, true) });
+      const reason = lim === null ? '训练数量须为 1–1000 的整数，未计入下面的小计。' : lim === 1 ? '训练数量须为 1（同场限 1 名），未计入下面的小计。' : `训练数量须为 1–${lim} 的整数，未计入下面的小计。`;
+      lines.push({ ...base, unit, status: 'badqty', reason, summary: rowSummary(index, unit.zh, reason, lim === null) });
       return;
     }
     const quote = quoteRow(config, unit, active, costs);
@@ -516,7 +516,7 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
     const raw = config.rows[idx]!.qty;
     const cur = heroBuckets.get(line.unit.id) ?? { lim, name: line.unit.zh, idxs: [], sum: 0 };
     cur.idxs.push(idx);
-    cur.sum += /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
+    cur.sum += /^\d+$/.test(raw) ? Number(raw) : 0;
     heroBuckets.set(line.unit.id, cur);
   });
   for (const bucket of heroBuckets.values()) {
@@ -525,7 +525,7 @@ export function evaluateTrainTotal(ctx: ProductionContext, config: TrainTotalCon
     for (const idx of bucket.idxs) {
       const line = lines[idx]!, raw = config.rows[idx]!.qty;
       line.status = 'badqty';
-      line.reason = /^[1-9]\d*$/.test(raw) && Number(raw) > bucket.lim ? `同场仅限 ${bucket.lim} 名，请减少数量。` : dupMsg;
+      line.reason = /^\d+$/.test(raw) && Number(raw) > bucket.lim ? `同场仅限 ${bucket.lim} 名，请减少数量。` : dupMsg;
       line.summary = `第 ${idx + 1} 行（${bucket.name}）：${line.reason}`;
       line.billedBatches = null; line.deliveredQty = null; line.cost = null; line.subtotal = null;
     }

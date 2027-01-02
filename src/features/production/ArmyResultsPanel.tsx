@@ -10,9 +10,7 @@ import { Icon } from '../../shared/ui/Icon';
 import { DATA_SOURCES } from '../../shared/utils/dataInfo';
 import { ArmyLedger } from './ArmyLedger';
 import { ProductionDuelHandoffBar } from './ProductionDuelHandoffBar';
-
-const getHeroTrainLimit = (u: { trainLimit?: number } | null | undefined): number | null =>
-  u && typeof u.trainLimit === 'number' && Number.isFinite(u.trainLimit) && u.trainLimit > 0 ? Math.trunc(u.trainLimit) : null;
+import { summarizeTrainTotalHeroState } from './productionHeroPolicy';
 
 const RES = ['Food', 'Wood', 'Gold', 'Stone'] as const;
 
@@ -44,15 +42,9 @@ export function ArmyResultsPanel({
   const estimatedLines = result?.hasValue ? result.training.lines.filter((l) => l.status === 'ok' && l.estimatedTechs.length > 0) : [];
   const estimatedCount = estimatedLines.length;
   const estimatedTechNames = [...new Set(estimatedLines.flatMap((l) => l.estimatedTechs))];
-  const heroBadLines = (result?.training.lines ?? []).flatMap((line, index) =>
-    getHeroTrainLimit(line.unit) !== null && line.status === 'badqty' && (line.reason.includes('同场仅限') || line.reason.includes('合计'))
-      ? [{ index, reason: line.reason }]
-      : [],
-  );
-  const hasHeroError = !result?.blocked.length && heroBadLines.length > 0;
-  const hasDuplicateHero = heroBadLines.some((item) => item.reason.includes('合计'));
-  const hasSingleHeroOver = heroBadLines.some((item) => item.reason.includes('同场仅限'));
-  const heroAlertText = hasDuplicateHero && !hasSingleHeroOver ? '请移除重复的英雄行。' : `请修正第 ${(heroBadLines[0]?.index ?? 0) + 1} 行数量。`;
+  const heroState = useMemo(() => summarizeTrainTotalHeroState(result?.training.lines ?? []), [result]);
+  const hasHeroError = !result?.blocked.length && heroState.hasHeroError;
+  const heroAlertText = heroState.alertText;
   const duelHandoff = useMemo(() => {
     if (!context || !result || result.blocked.length > 0 || hasHeroError || config.rows.length === 0) return null;
     const simCtx = makeSimContext(context.core.techs, context.trees);
@@ -94,7 +86,7 @@ export function ArmyResultsPanel({
               type="button"
               className="btn"
               onClick={() => {
-                const target = document.getElementById(`army-qty-${heroBadLines[0]?.index ?? 0}`);
+                const target = document.getElementById(`army-qty-${heroState.firstErrorIndex ?? 0}`);
                 target?.scrollIntoView({ block: 'center', behavior: 'auto' });
                 target?.focus({ preventScroll: true });
               }}

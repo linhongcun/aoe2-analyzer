@@ -34,6 +34,7 @@ export interface ProductionDuelLineInput {
   readonly qtyValue: number | null;
   readonly deliveredQty: number | null;
   readonly trainCount: number;
+  readonly reason?: string;
 }
 
 export interface ProductionDuelMergedRow {
@@ -76,6 +77,7 @@ const ARMY_COST_BOUNDARY_NOTE = '一次性研究与升级费不折算为兵力�
 
 const heroLimitOf = (unit: Pick<Unit, 'trainLimit'> | null | undefined): number | null =>
   unit && typeof unit.trainLimit === 'number' && Number.isFinite(unit.trainLimit) && unit.trainLimit > 0 ? Math.trunc(unit.trainLimit) : null;
+const isHeroLimitReason = (reason?: string): boolean => Boolean(reason && (reason.includes('同场仅限') || reason.includes('合计')));
 
 export function classifyProductionDuelUnitExclusion(unit: Unit): string | null {
   if (isDuelExcludedUnit(unit.id)) return '为免费召唤单位，单位 PK 不支持';
@@ -109,12 +111,14 @@ function collectAndMergeRows(lines: readonly ProductionDuelLineInput[]): {
     const heroLimit = heroLimitOf(line.unit);
     const rawQty = line.deliveredQty ?? line.qtyValue ?? 0;
     if (heroLimit !== null && rawQty > heroLimit) {
-      heroErrors.push(`${line.unit.zh}同场限 ${heroLimit} 名（当前 ${rawQty} 名）`);
+      const msg = `${line.unit.zh}同场限 ${heroLimit} 名（当前 ${rawQty} 名）`;
+      if (!heroErrors.includes(msg)) heroErrors.push(msg);
       continue;
     }
     if (line.status === 'pending' || line.status === 'badqty') {
-      if (heroLimit !== null) {
-        heroErrors.push(`${line.unit.zh}同场限 ${heroLimit} 名，请先修正数量`);
+      if (heroLimit !== null && isHeroLimitReason(line.reason)) {
+        const msg = `${line.unit.zh}同场限 ${heroLimit} 名，请先修正数量`;
+        if (!heroErrors.includes(msg)) heroErrors.push(msg);
         continue;
       }
       pendingCount += 1;

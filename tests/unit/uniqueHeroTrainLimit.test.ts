@@ -298,4 +298,93 @@ describe('Issue #2812 三国唯一英雄跨工具数量策略', () => {
     const enterSp = buildEnterMixedParams(cao, pal, '1', { na: 1, nb: 12, cntA: 10, cntB: 12 }, { a: false, b: false });
     expect([JSON.parse(enterSp.get('ma')!).rows[0].qty, JSON.parse(enterSp.get('mb')!).rows[0].qty]).toEqual(['1', '12']);
   });
+
+  it('跨模式前导零与唯一英雄矩阵、右栏零泄露、门控等价、firstErrorIndex 与 PK 去重', () => {
+    const tt = (rows: { unit: number; qty: string }[]) => evaluateTrainTotal(prodCtx, { civ: 'Wei', age: 4, ageRaw: null, techs: [], rows });
+    const ac = (rows: { unit: number; qty: string }[]) => evaluateArmyCost(prodCtx, { civ: 'Wei', age: '4', done: [], targets: [], rows });
+    const sup = (rows: { unit: number; qty: string }[]) => armySupplyResearch(prodCtx, { civ: 'Wei', age: '4', done: [], targets: [], rows }).heroError;
+
+    // 单行英雄非法/空值：均不得触发「同场仅限」/「合计」，右栏零 1–1000 泄露，ArmyCost/ArmySupply 均不死锁。
+    for (const q of ['', '0', '01', 'abc']) {
+      const rT = tt([{ unit: 1954, qty: q }]);
+      const rA = ac([{ unit: 1954, qty: q }]);
+      const lT = rT.lines[0]!, lA = rA.training.lines[0]!;
+      expect([lT.status, lT.qtyValue, lT.reason, lT.summary]).toEqual([
+        'badqty', null, '训练数量须为 1（同场限 1 名），未计入下面的小计。', '第 1 行（曹操）：训练数量须为 1（同场限 1 名），未计入下面的小计。',
+      ]);
+      expect([lA.status, lA.qtyValue, lA.reason]).toEqual(['badqty', null, '新增训练数量须为 1（同场限 1 名），未计入本行训练费。']);
+      for (const s of [lT.reason, lT.summary, lA.reason]) {
+        expect(s).not.toContain('1–1000');
+        expect(s).not.toContain('同场仅限');
+        expect(s).not.toContain('合计');
+      }
+      expect([summarizeTrainTotalHeroState(rT.lines).hasHeroError, summarizeTrainTotalHeroState(rA.training.lines).hasHeroError, sup([{ unit: 1954, qty: q }])]).toEqual([false, false, '']);
+    }
+
+    // 单行英雄超限（含前导零）：跨模式一致阻断并同步触发 ArmySupply heroError。
+    for (const q of ['2', '05', '01001']) {
+      const rows = [{ unit: 1954, qty: q }];
+      const rT = tt(rows), rA = ac(rows);
+      expect([rT.lines[0]!.status, rT.lines[0]!.reason, rT.total.Food ?? 0]).toEqual(['badqty', '同场仅限 1 名，请减少数量。', 0]);
+      expect([rA.training.lines[0]!.status, rA.training.lines[0]!.reason, rA.trainingTotal.Food ?? 0]).toEqual(['badqty', '同场仅限 1 名，请减少数量。', 0]);
+      expect([summarizeTrainTotalHeroState(rT.lines).hasHeroError, summarizeTrainTotalHeroState(rA.training.lines).hasHeroError, sup(rows)]).toEqual([true, true, '同场仅限 1 名，请减少数量。']);
+    }
+
+    // 重复行含前导零：'01'+'1' 与 '05'+'1' 在三处口径一致。
+    const dup01 = [{ unit: 1954, qty: '01' }, { unit: 1954, qty: '1' }];
+    const ttDup01 = tt(dup01), acDup01 = ac(dup01);
+    expect(ttDup01.lines.map((l) => [l.status, l.reason])).toEqual([['badqty', '曹操合计 2 名，请删除一行。'], ['badqty', '曹操合计 2 名，请删除一行。']]);
+    expect(acDup01.training.lines.map((l) => [l.status, l.reason])).toEqual([['badqty', '曹操合计 2 名，请删除一行。'], ['badqty', '曹操合计 2 名，请删除一行。']]);
+    expect([ttDup01.total.Food ?? 0, acDup01.trainingTotal.Food ?? 0, summarizeTrainTotalHeroState(ttDup01.lines).hasDuplicateHero, summarizeTrainTotalHeroState(acDup01.training.lines).hasDuplicateHero, sup(dup01)]).toEqual([0, 0, true, true, '曹操合计 2 名，请删除一行。']);
+
+    const dup05 = [{ unit: 1954, qty: '05' }, { unit: 1954, qty: '1' }];
+    const ttDup05 = tt(dup05), acDup05 = ac(dup05);
+    expect(ttDup05.lines.map((l) => l.reason)).toEqual(['同场仅限 1 名，请减少数量。', '曹操合计 6 名，请删除一行。']);
+    expect(acDup05.training.lines.map((l) => l.reason)).toEqual(['同场仅限 1 名，请减少数量。', '曹操合计 6 名，请删除一行。']);
+    expect([sup(dup05), summarizeTrainTotalHeroState(ttDup05.lines).alertText, summarizeTrainTotalHeroState(acDup05.training.lines).alertText]).toEqual(['同场仅限 1 名，请减少数量。', '请修正第 1 行数量。', '请修正第 1 行数量。']);
+
+    // 常规单位前导零 '05' 与空值 '' 保留 1–1000 口径且不计入训练费。
+    for (const q of ['', '05']) {
+      const rT = tt([{ unit: 1949, qty: q }]), rA = ac([{ unit: 1949, qty: q }]);
+      expect([rT.lines[0]!.status, rT.lines[0]!.qtyValue, rT.lines[0]!.reason, rT.lines[0]!.summary]).toEqual([
+        'badqty', null, '训练数量须为 1–1000 的整数，未计入下面的小计。', '第 1 行训练数量须为 1–1000 的整数，未计入下面的小计。',
+      ]);
+      expect([rA.training.lines[0]!.status, rA.training.lines[0]!.qtyValue, rA.training.lines[0]!.reason, rA.trainingTotal.Food ?? 0]).toEqual([
+        'badqty', null, '新增训练数量须为 1–1000 的正整数，未计入本行训练费。', 0,
+      ]);
+    }
+
+    // 首行英雄空值 + 次行英雄超限：summarizeTrainTotalHeroState 的 firstErrorIndex 必须指向次行 1；同英雄双行则按 heroBuckets 统一报错。
+    const synthT = summarizeTrainTotalHeroState([
+      { unit: byId[1954]!, status: 'badqty', reason: '训练数量须为 1（同场限 1 名），未计入下面的小计。' },
+      { unit: byId[1966]!, status: 'badqty', reason: '同场仅限 1 名，请减少数量。' },
+    ]);
+    const synthA = summarizeTrainTotalHeroState([
+      { unit: byId[1954]!, status: 'badqty', reason: '新增训练数量须为 1（同场限 1 名），未计入本行训练费。' },
+      { unit: byId[1966]!, status: 'badqty', reason: '同场仅限 1 名，请减少数量。' },
+    ]);
+    expect([synthT.hasHeroError, synthT.firstErrorIndex, synthT.alertText]).toEqual([true, 1, '请修正第 2 行数量。']);
+    expect([synthA.hasHeroError, synthA.firstErrorIndex, synthA.alertText]).toEqual([true, 1, '请修正第 2 行数量。']);
+    const mixedHeroRows = [{ unit: 1954, qty: '' }, { unit: 1954, qty: '2' }];
+    const mhT = summarizeTrainTotalHeroState(tt(mixedHeroRows).lines);
+    const mhA = summarizeTrainTotalHeroState(ac(mixedHeroRows).training.lines);
+    expect([mhT.hasHeroError, mhT.hasDuplicateHero, mhT.firstErrorIndex, mhT.alertText]).toEqual([true, true, 0, '请修正第 1 行数量。']);
+    expect([mhA.hasHeroError, mhA.hasDuplicateHero, mhA.firstErrorIndex, mhA.alertText]).toEqual([true, true, 0, '请修正第 1 行数量。']);
+
+    // productionToDuel：空值/'0'/'01' 回落 pending，超限/重复进 heroErrors 且严格去重防重复 key。
+    const emptyWithPal = buildTrainTotalDuelHandoff({ ctx, units: CORE.units, unitById: byId, techById: CORE.techById, civ: 'Wei', age: 4, selectedTechIds: [], lines: [...tt([{ unit: 1954, qty: '01' }]).lines, ...tt([{ unit: 1949, qty: '5' }]).lines], dataVersion: DATA_VER });
+    expect([emptyWithPal.enabled, emptyWithPal.errors]).toEqual([true, []]);
+    expect(emptyWithPal.warnings.some((w) => w.includes('曹操') && w.includes('待填写'))).toBe(true);
+
+    const armyEmptyWithPal = buildArmyCostDuelHandoff({ ctx, unitById: byId, techById: CORE.techById, civ: 'Wei', age: 4, ledger: [], lines: ac([{ unit: 1954, qty: '' }, { unit: 1949, qty: '5' }]).training.lines, dataVersion: DATA_VER });
+    expect([armyEmptyWithPal.enabled, armyEmptyWithPal.errors]).toEqual([true, []]);
+    expect(armyEmptyWithPal.warnings.some((w) => w.includes('曹操') && w.includes('待填写'))).toBe(true);
+
+    const dupLinesErr = buildTrainTotalDuelHandoff({ ctx, units: CORE.units, unitById: byId, techById: CORE.techById, civ: 'Wei', age: 4, selectedTechIds: [], lines: tt(dup01).lines, dataVersion: DATA_VER });
+    expect(dupLinesErr.enabled).toBe(false);
+    expect(dupLinesErr.errors).toEqual(['曹操同场限 1 名，请先修正数量']);
+    const overDupRaw = buildTrainTotalDuelHandoff({ ctx, units: CORE.units, unitById: byId, techById: CORE.techById, civ: 'Wei', age: 4, selectedTechIds: [], lines: [{ unit: byId[1954]!, status: 'ok', qtyValue: 5, deliveredQty: 5, trainCount: 1 }, { unit: byId[1954]!, status: 'ok', qtyValue: 5, deliveredQty: 5, trainCount: 1 }], dataVersion: DATA_VER });
+    expect(overDupRaw.enabled).toBe(false);
+    expect(overDupRaw.errors).toEqual(['曹操同场限 1 名（当前 5 名）']);
+  });
 });

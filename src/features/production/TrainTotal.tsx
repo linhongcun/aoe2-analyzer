@@ -301,7 +301,15 @@ export function TrainTotal({ context, migration }: { context: ProductionContext;
                     {line.status !== 'ok' && (
                       <p className="train-total-flag" id={rowErrorId}>
                         <Icon name={waiting ? 'info' : 'triangle-alert'} />
-                        {waiting ? <span>请填写训练数量（<span className="num nw">1–1000</span> 的整数）。填写后计入合计。</span> : line.reason}
+                        {waiting ? (
+                          heroLim === 1 ? (
+                            <span>请填写训练数量（同场限 <span className="num nw">1 名</span>）。填写后计入合计。</span>
+                          ) : heroLim !== null ? (
+                            <span>请填写训练数量（<span className="num nw">1–{heroLim}</span> 的整数）。填写后计入合计。</span>
+                          ) : (
+                            <span>请填写训练数量（<span className="num nw">1–1000</span> 的整数）。填写后计入合计。</span>
+                          )
+                        ) : line.reason}
                       </p>
                     )}
                     {line.status === 'ok' && line.cost && line.subtotal && (

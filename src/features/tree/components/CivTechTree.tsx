@@ -12,7 +12,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { useSticky } from '../../../shared/utils/sticky';
 import type { CoreTreesResources } from '../../../shared/utils/useCoreTrees';
 import { AGE_BANDS, HD, jumpScrollLeft, layoutTree, TH } from '../logic/layout';
-import { buildTreeCellLabels } from '../logic/shortLabel';
+import { buildTreeCellLabels, treeCellAriaLabel } from '../logic/shortLabel';
 import '../tree.css';
 import { JumpToBuilding, type JumpTarget } from './JumpToBuilding';
 import { TreeBuildingMedia, TreeCellMedia, useTreeMedia, type MediaStatus } from './TreeNodeMedia';
@@ -338,7 +338,7 @@ function TreeCanvas({
                   className={cls}
                   to={model.detailTo}
                   style={{ left: c.x, top: c.y }}
-                  aria-label={c.avail ? `${o.zh}，${model.typeLabel}` : `${o.zh}，不可用，${model.typeLabel}`}
+                  aria-label={c.avail ? `${treeCellAriaLabel(o.zh, label)}，${model.typeLabel}` : `${treeCellAriaLabel(o.zh, label)}，不可用，${model.typeLabel}`}
                   {...triggerProps}
                   aria-describedby={describedBy}
                   onClick={(e) => onTriggerClick(c.triggerKey, e, { nodeKey: c.triggerKey, triggerKind: 'cell', bid: c.bid, row: c.row, col: c.col, entityKind: c.k, entityId: c.id, destinationPath: destinationPathname(model.detailTo) })}
