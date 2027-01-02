@@ -250,7 +250,7 @@ export default function BuildingGarrisonWorkspace({
             healCivChangeRef={healCivChangeRef}
           />
         ) : civ ? (
-          <GeneralGarrisonPreview b={b} onInspectUnitHealing={handleInspectUnitHealing} />
+          <GeneralGarrisonPreview b={b} onInspectUnitHealing={hasGarrisonHealing(b.id) ? handleInspectUnitHealing : undefined} />
         ) : (
           <div className="healing-inline-civ-card" data-testid="garrison-needs-civ">
             <h3>选择文明后查看驻军</h3>

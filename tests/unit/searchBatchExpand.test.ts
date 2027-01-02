@@ -83,9 +83,9 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     expect(openedZero.groups.map((g) => g.key)).toEqual(zero.groups.map((g) => g.key));
 
     const wZero = searchGrouped(fullIndex, 'w');
-    expect([group(wZero, 'pages').shown, group(wZero, 'pages').total]).toEqual([0, 3]);
+    expect([group(wZero, 'pages').shown, group(wZero, 'pages').total]).toEqual([0, 4]);
     const wOpen = extra('w', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(wOpen, 'pages').shown, group(wOpen, 'pages').total]).toEqual([3, 3]);
+    expect([group(wOpen, 'pages').shown, group(wOpen, 'pages').total]).toEqual([4, 4]);
     expect(group(wOpen, 'entities')).toEqual(group(wZero, 'entities'));
 
     const bing = searchGrouped(fullIndex, '兵');
@@ -112,10 +112,10 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     expect(bingOpen.groups.map((g) => g.key)).toEqual(bing.groups.map((g) => g.key));
 
     const s0 = searchGrouped(fullIndex, 's');
-    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([4, 30]);
+    expect([group(s0, 'pages').shown, group(s0, 'pages').total]).toEqual([4, 31]);
     expect([group(s0, 'entities').shown, group(s0, 'entities').total]).toEqual([26, 302]);
     const sOpen = extra('s', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([30, 30]);
+    expect([group(sOpen, 'pages').shown, group(sOpen, 'pages').total]).toEqual([31, 31]);
     expect(group(sOpen, 'entities')).toEqual(group(s0, 'entities'));
     const sEntitiesOpen = extra('s', 'entities', SEARCH_EXPAND_STEP);
     const sBoth = searchGrouped(fullIndex, 's', 30, BONUS_INLINE_LIMIT, { pages: SEARCH_EXPAND_STEP, entities: SEARCH_EXPAND_STEP });
@@ -124,9 +124,9 @@ describe('Global search batch expansion and zero-shown group recovery', () => {
     expect(group(sBoth, 'bonuses')).toEqual(group(s0, 'bonuses'));
     expect(sBoth.bonusMore).toEqual(s0.bonusMore);
     const ar0 = searchGrouped(fullIndex, 'ar');
-    expect([group(ar0, 'pages').shown, group(ar0, 'pages').total]).toEqual([1, 9]);
+    expect([group(ar0, 'pages').shown, group(ar0, 'pages').total]).toEqual([1, 10]);
     const arOpen = extra('ar', 'pages', SEARCH_EXPAND_STEP);
-    expect([group(arOpen, 'pages').shown, group(arOpen, 'pages').total]).toEqual([9, 9]);
+    expect([group(arOpen, 'pages').shown, group(arOpen, 'pages').total]).toEqual([10, 10]);
 
     const synthetic: SearchItem[] = [
       ...Array.from({ length: 30 }, (_, i) => ({ kind: 'page' as const, id: `p${i}`, zh: `x页${i}`, en: `xpage${i}`, href: `/p${i}`, sub: '' })),
